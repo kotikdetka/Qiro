@@ -114,7 +114,7 @@ impl BuiltinTheme {
     pub fn preview(self) -> [u32; 3] {
         match self {
             BuiltinTheme::QiroLight => [0xeef0f3, 0x2f6fe8, 0xffffff],
-            BuiltinTheme::QiroDark => [0x151515, 0x0a84ff, 0x282828],
+            BuiltinTheme::QiroDark => [0x000000, 0x0a84ff, 0x2c2c2e],
             BuiltinTheme::Classic => [0x9bd494, 0xeaffdc, 0xffffff],
             BuiltinTheme::Day => [0x7ec4ea, 0xd7f0ff, 0xffffff],
             BuiltinTheme::Tinted => [0x485761, 0x5ca7d4, 0x6b808d],
@@ -122,13 +122,15 @@ impl BuiltinTheme {
         }
     }
 
-    /// The theme's chat background: none for Qiro's (the window shows
-    /// through, as before), the default Telegram wallpaper's colours for
+    /// The theme's chat background: none for Qiro Light (the window shows
+    /// through), black for Qiro Dark, the default Telegram wallpaper's colours for
     /// Classic (`WallPaper::ConstructDefault`, without its pattern), and
     /// the one-pixel `background.png` of the others.
     pub fn background(self) -> Option<ThemeBackground> {
         Some(match self {
-            BuiltinTheme::QiroLight | BuiltinTheme::QiroDark => return None,
+            BuiltinTheme::QiroLight => return None,
+            // mokaGram night: the chat and the gaps between panels are black.
+            BuiltinTheme::QiroDark => ThemeBackground::Solid(0x000000),
             BuiltinTheme::Classic => {
                 ThemeBackground::Gradient(vec![0xdbddbb, 0x6ba587, 0xd5d88d, 0x88b884])
             }
@@ -183,13 +185,14 @@ const QIRO_LIGHT: [u32; PaletteKey::COUNT] = [
     0xeceef1ff, 0x2f6fe8ff, 0xffffffff,
 ];
 
-// Qiro's dark palette (`docs/qiro-reference.md`): window #1c1c1c,
-// card #282828, hover #323232, accent #0a84ff; neutral grays, no blue cast.
+// Qiro's dark palette, mokaGram night: black chat (`background`), panels
+// and boxes #1c1c1d, menus and incoming bubbles #2c2c2e, field/hover
+// #303030, title #1a1a1a, accent #0a84ff; neutral grays, no blue cast.
 const QIRO_DARK: [u32; PaletteKey::COUNT] = [
-    0x1c1c1cff, 0xffffffff, 0xffffffff, 0x8e8e93ff, 0x323232ff, 0x3a3a3aff, 0x0a84ffff, 0xffffffff,
-    0x0a84ffff, 0x0a84ffff, 0x2b95ffff, 0xffffffff, 0xff5f57ff, 0xff7a73ff, 0x282828ff, 0x3a3a3aff,
-    0x3a3a3aff, 0x7c7c82ff, 0x282828ff, 0x48484aff, 0xffffff53, 0x1c1c1cff, 0x282828ff, 0x5a5a5fff,
-    0x282828ff, 0x0a84ffff, 0xffffffff,
+    0x1c1c1dff, 0xffffffff, 0xffffffff, 0x8e8e93ff, 0x303030ff, 0x3a3a3aff, 0x0a84ffff, 0xffffffff,
+    0x0a84ffff, 0x0a84ffff, 0x2b95ffff, 0xffffffff, 0xff5f57ff, 0xff7a73ff, 0x2c2c2eff, 0x3a3a3aff,
+    0x3a3a3aff, 0x7c7c82ff, 0x1c1c1dff, 0x48484aff, 0xffffff53, 0x1a1a1aff, 0x1c1c1dff, 0x5a5a5fff,
+    0x2c2c2eff, 0x0a84ffff, 0xffffffff,
 ];
 
 // Generated from tdesktop's palettes.

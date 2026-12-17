@@ -381,15 +381,15 @@ pub fn warning_bg() -> Rgba {
 // --- surfaces ---
 #[inline]
 pub fn bg_deep() -> Rgba {
-    pick_key(K::WindowBg, 0x1c1c1c, 0xf4f5f7, Some(0x0))
+    pick_key(K::WindowBg, 0x1c1c1d, 0xf4f5f7, Some(0x0))
 }
 #[inline]
 pub fn bg_canvas() -> Rgba {
-    pick_key(K::FilterInputInactiveBg, 0x282828, 0xffffff, Some(0x0))
+    pick_key(K::FilterInputInactiveBg, 0x1c1c1d, 0xffffff, Some(0x0))
 }
 #[inline]
 pub fn bg_subtle() -> Rgba {
-    pick_key(K::WindowBgOver, 0x323232, 0xe4e6ea, Some(0x0))
+    pick_key(K::WindowBgOver, 0x303030, 0xe4e6ea, Some(0x0))
 }
 #[inline]
 pub fn bg_black() -> Rgba {

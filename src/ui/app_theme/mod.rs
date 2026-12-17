@@ -332,7 +332,7 @@ impl QiroApp {
     /// `painted`, its palette drives Qiro's tokens and chats get its
     /// defaults; Qiro Light and Qiro Dark are not painted, so they look
     /// exactly as Qiro did before themes (token pairs, kit colours, accent
-    /// bubbles, no theme wallpaper).
+    /// bubbles; only Qiro Dark's black chat comes from `theme_wallpaper`).
     pub(crate) fn install_app_theme(&mut self, applied: Option<(ThemeId, Palette)>, painted: bool) {
         let painted = applied.as_ref().filter(|_| painted).map(|(_, p)| p);
         installed_state::set(painted.map(Palette::colors));
@@ -353,17 +353,21 @@ impl QiroApp {
     /// The app theme's chat background, for chats without a wallpaper.
     pub(super) fn theme_wallpaper(&self) -> Option<super::wallpaper::Wallpaper> {
         use super::wallpaper::Wallpaper;
-        let background = self
-            .preferences
-            .app_theme
-            .chat_defaults
-            .as_ref()?
-            .background
-            .as_ref()?;
+        let theme = &self.preferences.app_theme;
+        // Qiro's own themes are not painted: their background comes from
+        // the builtin itself (Qiro Dark's black chat).
+        let background = match &theme.chat_defaults {
+            Some(defaults) => defaults.background.clone(),
+            None => theme
+                .applied
+                .as_ref()
+                .and_then(|(id, _)| id.builtin())
+                .and_then(BuiltinTheme::background),
+        }?;
         Some(match background {
-            ThemeBackground::Solid(rgb) => Wallpaper::Solid(*rgb),
+            ThemeBackground::Solid(rgb) => Wallpaper::Solid(rgb),
             ThemeBackground::Gradient(colors) => {
-                Wallpaper::Fill(BackgroundFill::Freeform(colors.clone()), 0)
+                Wallpaper::Fill(BackgroundFill::Freeform(colors), 0)
             }
         })
     }
