@@ -222,7 +222,7 @@ impl QiroApp {
             .and_then(|path| sandboxed_display_path(path, &roots))
     }
 
-    fn community_userpic_on(
+    pub(in crate::ui) fn community_userpic_on(
         &self,
         community_id: i64,
         size: f32,

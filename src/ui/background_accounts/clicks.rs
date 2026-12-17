@@ -30,6 +30,12 @@ impl QiroApp {
             self.request_message_attention(None, dnd, cx);
         }
         for queued in drain.notifications {
+            if !self
+                .delivery
+                .first_announcement(queued.chat_id, queued.message_id)
+            {
+                continue;
+            }
             let plan = plan_alert(AlertInput {
                 flash_enabled: false,
                 sound_wanted: queued.sound.is_some(),

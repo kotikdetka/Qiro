@@ -450,13 +450,15 @@ impl QiroShell {
                                 | "Subscriptions"
                                 | "ExtrasPage"
                         );
+                    // DESIGN.md: a box over Settings has a back arrow on
+                    // the left (it returns to the page) and the ✕ on the right.
                     let dialog = if in_settings {
-                        super::settings_window::as_settings_sheet(dialog, window)
+                        super::settings_window::as_settings_sheet(dialog, window).back_button(true)
                     } else if settings_open {
                         // Any other box over Settings is as wide as its card
                         // and centred on it, never wider or stuck to the top.
                         let (w, _) = super::settings_window::settings_card_size(window);
-                        dialog.w(w).max_w(w).centered()
+                        dialog.w(w).max_w(w).centered().back_button(true)
                     } else if app_c.read(cx).profile_modal_active() {
                         // A box over the profile card is never wider than it.
                         let w = px(super::profile_modal::MODAL_WIDTH);

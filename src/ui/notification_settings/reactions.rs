@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::ui::status_note::StatusNote;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use qiro::lang::{keys, tr, tr_with};
 
 impl QiroApp {
@@ -193,7 +194,7 @@ impl QiroApp {
             .flex()
             .flex_col()
             .gap_1()
-            .px_4()
+            .px(px(22.))
             .py_3()
             .rounded(px(22.))
             .bg(cx.theme().tokens.group_box)
@@ -236,7 +237,12 @@ impl QiroApp {
                 &["notifications.poll_votes"],
             ),
         ] {
-            let row = self.reaction_source_row(cx, kind, label);
+            let current = match kind {
+                ReactionSourceKind::Message => settings.message_reaction_source,
+                ReactionSourceKind::Story => settings.story_reaction_source,
+                ReactionSourceKind::PollVote => settings.poll_vote_source,
+            };
+            let row = self.reaction_source_row(cx, kind, label, current);
             section = section.child(self.setting_spot(ids, row, cx));
         }
         section = section
@@ -250,8 +256,7 @@ impl QiroApp {
                         .gap_2()
                         .child(
                             div()
-                                .text_size(px(13.))
-                                .text_color(cx.theme().muted_foreground)
+                                .text_size(px(14.))
                                 .child(tr(keys::Q_PREFS_SHOW_SENDER_AND_EMOJI_IN)),
                         )
                         .child(
@@ -276,8 +281,7 @@ impl QiroApp {
                         .gap_2()
                         .child(
                             div()
-                                .text_size(px(13.))
-                                .text_color(cx.theme().muted_foreground)
+                                .text_size(px(14.))
                                 .child(tr_with(
                                     keys::Q_PREFS_SOUND,
                                     &[("sound_label", &sound_label.to_string())],
@@ -322,22 +326,16 @@ impl QiroApp {
         section.into_any_element()
     }
 
-    /// Parity slice: one reaction source's preset row (None / Contacts /
-    /// Everyone), mirroring the scope mute presets.
+    /// One reaction source: label left, the current pick right; a click
+    /// opens a small list of None / Contacts / Everyone with a check.
     pub(in crate::ui) fn reaction_source_row(
         &self,
         cx: &mut Context<Self>,
         kind: ReactionSourceKind,
         label: &str,
+        current: ReactionNotificationSource,
     ) -> AnyElement {
-        let mut row = div().flex().flex_wrap().gap_1().items_center();
-        row = row.child(
-            div()
-                .text_size(px(13.))
-                .text_color(cx.theme().muted_foreground)
-                .child(format!("{label}:")),
-        );
-        for (preset_label, source) in [
+        let presets = [
             (
                 tr(keys::SETTINGS_NO_BLOCKED_USERS),
                 ReactionNotificationSource::None,
@@ -347,17 +345,43 @@ impl QiroApp {
                 ReactionNotificationSource::Contacts,
             ),
             (tr(keys::Q_PREFS_EVERYONE), ReactionNotificationSource::All),
-        ] {
-            row = row.child(
-                Button::new(format!("reaction-source-{kind:?}-{source:?}"))
+        ];
+        let current_label = presets
+            .iter()
+            .find(|(_, source)| *source == current)
+            .map_or("", |(label, _)| *label);
+        let owner = cx.entity().downgrade();
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap_2()
+            .min_h(px(36.))
+            .child(div().text_size(px(14.)).child(label.to_string()))
+            .child(
+                Button::new(format!("reaction-source-{kind:?}"))
                     .small()
-                    .label(preset_label)
                     .ghost()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.apply_reaction_source(kind, source, cx);
-                    })),
-            );
-        }
-        row.into_any_element()
+                    .rounded_full()
+                    .label(current_label)
+                    .text_color(crate::ui::chat_theme::accent())
+                    .icon(IconName::ChevronDown)
+                    .dropdown_menu(move |mut menu, _, _| {
+                        for (preset_label, source) in presets {
+                            let owner = owner.clone();
+                            menu = menu.item(
+                                PopupMenuItem::new(preset_label)
+                                    .checked(source == current)
+                                    .on_click(move |_, _, cx| {
+                                        let _ = owner.update(cx, |this, cx| {
+                                            this.apply_reaction_source(kind, source, cx)
+                                        });
+                                    }),
+                            );
+                        }
+                        menu
+                    }),
+            )
+            .into_any_element()
     }
 }

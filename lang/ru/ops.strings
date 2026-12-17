@@ -911,3 +911,16 @@
 "qro_ops_call_participants#many" = "{count} участников";
 "qro_ops_call_participants#other" = "{count} участника";
 "qro_ops_quick_replies_typing_hint" = "Быстрые ответы доступны в любом личном чате: введите /.";
+"qro_ops_storage_type_photo" = "Фото";
+"qro_ops_storage_type_video" = "Видео";
+"qro_ops_storage_type_voice" = "Голосовые сообщения";
+"qro_ops_storage_type_round" = "Видеосообщения";
+"qro_ops_storage_type_files" = "Файлы";
+"qro_ops_storage_type_music" = "Музыка";
+"qro_ops_storage_type_gifs" = "GIF";
+"qro_ops_storage_type_secret" = "Секретные медиа и файлы";
+"qro_ops_storage_type_thumbs" = "Миниатюры";
+"qro_ops_storage_type_stickers" = "Стикеры";
+"qro_ops_storage_type_avatars" = "Фото профилей";
+"qro_ops_storage_type_wallpapers" = "Обои";
+"qro_ops_storage_type_other" = "Другое";

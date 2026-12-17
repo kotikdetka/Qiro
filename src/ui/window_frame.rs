@@ -437,24 +437,34 @@ fn traffic_lights(window: &Window) -> AnyElement {
         .flex()
         .flex_none()
         .items_center()
-        .gap(px(8.))
-        .mr(px(12.))
+        .mr(px(8.))
+        // Each dot's hit area is 20×28 (the 12 px dot plus the 8 px gap),
+        // so the dots meet edge to edge and a click between them still
+        // lands: a bare 12 px target kept missing.
         .children(dots.into_iter().map(|(id, color, icon, area)| {
             div()
                 .id(id)
-                .size(px(12.))
+                .w(px(20.))
+                .h(px(28.))
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded_full()
-                .bg(color)
                 .window_control_area(area)
                 .child(
                     div()
-                        .opacity(0.)
-                        .group_hover("window-dots", |style| style.opacity(1.))
-                        .text_color(gpui_kit::black().opacity(0.55))
-                        .child(Icon::new(icon).size_2()),
+                        .size(px(12.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_full()
+                        .bg(color)
+                        .child(
+                            div()
+                                .opacity(0.)
+                                .group_hover("window-dots", |style| style.opacity(1.))
+                                .text_color(gpui_kit::black().opacity(0.55))
+                                .child(Icon::new(icon).size_2()),
+                        ),
                 )
         }))
         .into_any_element()

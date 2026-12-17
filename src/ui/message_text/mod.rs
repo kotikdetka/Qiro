@@ -759,6 +759,8 @@ fn pre_block(run: &TextRun, id: &str, font: Pixels, cx: &mut Context<QiroApp>) -
                 .pl_3()
                 .pr_1()
                 .justify_between()
+                // The strip rounds itself: GPUI does not clip a child to the parent's radius.
+                .rounded_t(px(14.))
                 .bg(super::chat_theme::code_text().opacity(0.06))
                 .child(
                     div()

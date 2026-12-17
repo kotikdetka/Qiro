@@ -60,6 +60,13 @@ impl QiroApp {
             self.request_message_attention(window, dnd, cx);
         }
         for queued in drain.notifications {
+            // A group message another signed-in account already announced.
+            if !self
+                .delivery
+                .first_announcement(queued.chat_id, queued.message_id)
+            {
+                continue;
+            }
             let plan = qiro::notify_focus::plan_alert(qiro::notify_focus::AlertInput {
                 flash_enabled: false,
                 sound_wanted: queued.sound.is_some(),

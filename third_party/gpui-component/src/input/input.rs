@@ -948,6 +948,11 @@ impl RenderOnce for Input {
             })
             .input_h(self.size)
             .input_text_size(self.size)
+            // Qiro: every search field is the chat list's pill, 36 tall
+            // with 14 text, whatever size its screen asked for.
+            .when(search_field && !is_multi_line, |this| {
+                this.h(px(36.)).text_size(px(14.)).pl(px(12.))
+            })
             .items_center()
             .when(presentation.is_multi_line(), |this| {
                 this.h_auto()

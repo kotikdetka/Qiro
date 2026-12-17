@@ -641,3 +641,5 @@
 "qro_prefs_call_notification_open" = "Открыть";
 "qro_prefs_default_scale" = "Масштаб по умолчанию";
 "qro_prefs_messages_left" = "Все сообщения слева";
+"qro_prefs_ask_question_volunteers" = "Поддержку Telegram ведут добровольцы. Они отвечают так быстро, как могут, но это может занять время.";
+"qro_prefs_ask_question_faq_first" = "В FAQ Telegram есть советы и ответы на большинство вопросов — загляните туда сначала.";

@@ -73,8 +73,14 @@ impl QiroApp {
                 category.count,
                 &[("size", &(format_storage_bytes(category.size)).to_string())],
             );
-            let row = div().flex().items_center().justify_between().gap_2();
-            let label = category.label;
+            let row = div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap_2()
+                .min_h(px(32.))
+                .text_size(px(14.));
+            let label = storage_type_label(category.file_type);
             let right = div()
                 .text_size(px(13.))
                 .text_color(cx.theme().muted_foreground)
@@ -98,7 +104,7 @@ impl QiroApp {
                     )
                     .child(right)
                 }
-                None => row.child(div().text_sm().child(label)).child(right),
+                None => row.child(div().child(label)).child(right),
             });
         }
         let selected_size: i64 = categories
@@ -237,6 +243,25 @@ impl QiroApp {
             )
     }
 
+    /// DESIGN.md: chat lists show the chat's avatar (36 here); "Other
+    /// chats" gets a grey folder circle.
+    fn storage_chat_avatar(&self, chat_id: i64, title: &str, cx: &App) -> AnyElement {
+        if chat_id == 0 {
+            return div()
+                .size(px(36.))
+                .flex_none()
+                .rounded_full()
+                .bg(cx.theme().secondary)
+                .into_any_element();
+        }
+        let roots = self.media_display_roots();
+        let photo = self
+            .session()
+            .and_then(|s| s.chat_photo_path(qiro::ids::ChatId(chat_id)))
+            .and_then(|path| qiro::local_path::sandboxed_display_path(path, &roots));
+        crate::ui::chat_row::chat_avatar(title, photo.as_deref(), 36.).into_any_element()
+    }
+
     fn storage_chat_title(&self, chat_id: i64) -> String {
         if chat_id == 0 {
             return tr(keys::Q_OPS_OTHER_CHATS).to_string();
@@ -303,7 +328,7 @@ impl QiroApp {
             .flex()
             .flex_col()
             .w_full();
-        for (index, (chat_id, size, count)) in top.into_iter().enumerate() {
+        for (chat_id, size, count) in top {
             let title = if chat_id == 0 {
                 tr(keys::Q_OPS_OTHER_CHATS_2).to_string()
             } else {
@@ -315,11 +340,19 @@ impl QiroApp {
                     .items_center()
                     .gap_3()
                     .w_full()
-                    .h(px(44.))
-                    .when(index > 0, |row| {
-                        row.border_t_1().border_color(cx.theme().border)
-                    })
-                    .child(div().flex_1().min_w_0().truncate().text_sm().child(title))
+                    .h(px(52.))
+                    .px_2()
+                    .rounded(px(16.))
+                    .hover(|row| row.bg(cx.theme().secondary))
+                    .child(self.storage_chat_avatar(chat_id, &title, cx))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(px(15.))
+                            .child(title),
+                    )
                     .child(
                         div()
                             .flex_none()
@@ -512,4 +545,23 @@ impl QiroApp {
 
 fn categories_selected(app: &QiroApp) -> Vec<&'static str> {
     app.settings.storage_selected.iter().copied().collect()
+}
+
+/// The category's name in the interface language.
+fn storage_type_label(file_type: Option<&str>) -> &'static str {
+    tr(match file_type {
+        Some("fileTypePhoto") => keys::Q_OPS_STORAGE_TYPE_PHOTO,
+        Some("fileTypeVideo") => keys::Q_OPS_STORAGE_TYPE_VIDEO,
+        Some("fileTypeVoiceNote") => keys::Q_OPS_STORAGE_TYPE_VOICE,
+        Some("fileTypeVideoNote") => keys::Q_OPS_STORAGE_TYPE_ROUND,
+        Some("fileTypeDocument") => keys::Q_OPS_STORAGE_TYPE_FILES,
+        Some("fileTypeAudio") => keys::Q_OPS_STORAGE_TYPE_MUSIC,
+        Some("fileTypeAnimation") => keys::Q_OPS_STORAGE_TYPE_GIFS,
+        Some("fileTypeSecret") => keys::Q_OPS_STORAGE_TYPE_SECRET,
+        Some("fileTypeThumbnail") => keys::Q_OPS_STORAGE_TYPE_THUMBS,
+        Some("fileTypeSticker") => keys::Q_OPS_STORAGE_TYPE_STICKERS,
+        Some("fileTypeProfilePhoto") => keys::Q_OPS_STORAGE_TYPE_AVATARS,
+        Some("fileTypeWallpaper") => keys::Q_OPS_STORAGE_TYPE_WALLPAPERS,
+        _ => keys::Q_OPS_STORAGE_TYPE_OTHER,
+    })
 }

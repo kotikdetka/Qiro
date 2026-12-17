@@ -295,34 +295,50 @@ pub fn build_community_hub_dialog(
             );
         }
         for (community_id, name) in communities {
+            // DESIGN.md: a community row is a chat-list row: its picture,
+            // the name at 15, the whole row opens its chats; Info is a
+            // round icon button on the right.
+            let userpic =
+                this.community_userpic_on(community_id, 40., cx.theme().popover, cx);
             body = body.child(
                 div()
                     .id(format!("g10-hub-row-{community_id}"))
                     .flex()
                     .items_center()
-                    .justify_between()
-                    .gap_2()
-                    .child(div().flex_1().text_sm().font_semibold().child(name))
+                    .gap_3()
+                    .h(px(56.))
+                    .px_2()
+                    .rounded(px(18.))
+                    .cursor_pointer()
+                    .hover(|row| row.bg(cx.theme().secondary))
+                    .child(userpic)
                     .child(
-                        // Parity slice `parity:communities-chatlist-mode`:
-                        // enter chat-list mode for this community — closes
-                        // the hub, filters the main chat list to the
-                        // community's chats, and fires
-                        // `getCommunityFullInfo` so membership resolves.
-                        Button::new(format!("cm-hub-view-chats-{community_id}"))
-                            .label(tr(keys::Q_OPS_VIEW_CHATS))
-                            .ghost()
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.close_community_hub(cx);
-                                this.enter_community_chat_list_mode(community_id, cx);
-                                this.close_kit_dialog_if_done(DialogKind::CommunityHub, window, cx);
-                            })),
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(px(15.))
+                            .font_semibold()
+                            .child(name),
                     )
+                    // Parity slice `parity:communities-chatlist-mode`:
+                    // enter chat-list mode for this community — closes the
+                    // hub, filters the main chat list to the community's
+                    // chats, and fires `getCommunityFullInfo` so
+                    // membership resolves.
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.close_community_hub(cx);
+                        this.enter_community_chat_list_mode(community_id, cx);
+                        this.close_kit_dialog_if_done(DialogKind::CommunityHub, window, cx);
+                    }))
                     .child(
                         Button::new(format!("g10-hub-info-{community_id}"))
-                            .label(tr(keys::Q_OPS_INFO_2))
+                            .icon(gpui_kit::assets::IconName::Info)
                             .ghost()
+                            .rounded_full()
+                            .tooltip(tr(keys::Q_OPS_INFO_2).trim_start_matches('ℹ').trim())
                             .on_click(cx.listener(move |this, _, window, cx| {
+                                cx.stop_propagation();
                                 this.close_community_hub(cx);
                                 this.open_info_panel_target(
                                     InfoPanelTarget::Community(community_id),

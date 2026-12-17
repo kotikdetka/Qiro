@@ -145,7 +145,7 @@ impl QiroApp {
                 Button::new(action.id())
                     .icon(action.icon(facts))
                     .ghost()
-                    .xsmall()
+                    .rounded_full()
                     .tooltip(action.label(facts))
                     .on_click(cx.listener(move |this, _, _, cx| action.run(this, cx))),
             );
@@ -154,7 +154,7 @@ impl QiroApp {
         let more = Button::new("select-more")
             .icon(IconName::Ellipsis)
             .ghost()
-            .xsmall()
+            .rounded_full()
             .tooltip(tr(keys::PROFILE_ACTION_SHORT_MORE))
             .dropdown_menu(move |mut menu, _, _| {
                 for action in SelectBarAction::OVERFLOW {
@@ -176,18 +176,20 @@ impl QiroApp {
             .flex()
             .items_center()
             .gap_0p5()
-            .px_1p5()
-            .py_1()
-            .rounded(px(16.))
+            .pl_3()
+            .pr_1()
+            .h(px(44.))
+            .rounded(px(22.))
             .bg(cx.theme().accent.opacity(0.12))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .text_xs()
+                    .text_size(px(16.))
                     .font_semibold()
-                    .child(format!("{count} selected")),
+                    // The count alone: a label would not fit beside five actions.
+                    .child(count.to_string()),
             )
             .child(actions)
             .child(more)
@@ -195,7 +197,7 @@ impl QiroApp {
                 Button::new("select-cancel")
                     .icon(IconName::X)
                     .ghost()
-                    .xsmall()
+                    .rounded_full()
                     .tooltip(tr(keys::Q_CHATLIST_EXIT_SELECTION))
                     .on_click(cx.listener(|this, _, _, cx| this.exit_select_mode(cx))),
             )

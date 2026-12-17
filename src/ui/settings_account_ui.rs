@@ -71,38 +71,56 @@ impl QiroApp {
     /// The "Ask a Question" subpage: volunteers answer slowly, so offer
     /// the FAQ first (tdesktop `OpenAskQuestionConfirm`).
     pub(super) fn ask_question_page(&self, cx: &mut Context<Self>) -> AnyElement {
-        div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .child(
-                div()
-                    .id("ask-question-note")
-                    .text_sm()
-                    .child(qiro::settings_account::ASK_QUESTION_NOTE),
-            )
-            .child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .child(
-                        Button::new("ask-question-faq")
-                            .label(tr(keys::SETTINGS_FAQ_BUTTON))
-                            .outline()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.open_link(qiro::settings_account::FAQ_URL, cx)
-                            })),
-                    )
-                    .child(
-                        Button::new("ask-question-volunteer")
-                            .label(tr(keys::SETTINGS_ASK_OK))
-                            .primary()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.ask_support(cx);
-                            })),
-                    ),
-            )
-            .into_any_element()
+        // DESIGN.md: an info page is an empty state (accent circle, icon)
+        // with the text centred under it and full-width pill buttons.
+        let muted = gpui_kit::component::ActiveTheme::theme(&**cx).muted_foreground;
+        crate::ui::chrome::empty_state::empty_state(
+            "ask-question-note",
+            gpui_kit::assets::IconName::MessageCircleQuestionMark,
+            tr(keys::Q_PREFS_ASK_QUESTION_VOLUNTEERS),
+            cx,
+        )
+        .text_size(px(15.))
+        .child(
+            div()
+                .max_w(px(300.))
+                .text_center()
+                .text_size(px(14.))
+                .text_color(muted)
+                .child(tr(keys::Q_PREFS_ASK_QUESTION_FAQ_FIRST)),
+        )
+        .child(
+            div()
+                .w_full()
+                .max_w(px(300.))
+                .pt_2()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(
+                    Button::new("ask-question-volunteer")
+                        .label(tr(keys::SETTINGS_ASK_OK))
+                        .primary()
+                        .rounded_full()
+                        .w_full()
+                        .h(px(42.))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.ask_support(cx);
+                        })),
+                )
+                .child(
+                    Button::new("ask-question-faq")
+                        .label(tr(keys::SETTINGS_FAQ_BUTTON))
+                        .outline()
+                        .rounded_full()
+                        .w_full()
+                        .h(px(42.))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.open_link(qiro::settings_account::FAQ_URL, cx)
+                        })),
+                ),
+        )
+        .into_any_element()
     }
 
     fn ask_support(&mut self, cx: &mut Context<Self>) {

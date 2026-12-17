@@ -64,10 +64,19 @@ pub(super) enum InlineEmojiVisual {
 /// emoji never separates from the word before it.
 pub(super) const EMOJI_PLACEHOLDER: char = '\u{2003}';
 
-/// Edge of an inline custom emoji relative to its placeholder's width:
-/// Qiro draws `AdjustCustomEmojiSize(emojiSize)` = 20px next to 14px
-/// text. shortcut: the em-space advance stays 1em, so the picture overhangs
-/// its neighbours by 0.2em a side; widen the placeholder if that shows.
+/// A figure space (no break around it) before each placeholder: the slot
+/// grows to ~1.55em, so a 1.4em picture never overlaps its neighbour.
+pub(super) const EMOJI_PAD: char = '\u{2007}';
+/// Appends one emoji's stand-in (pad + placeholder) and returns its range.
+pub(super) fn push_emoji_slot(text: &mut String) -> Range<usize> {
+    let at = text.len();
+    text.push(EMOJI_PAD);
+    text.push(EMOJI_PLACEHOLDER);
+    at..text.len()
+}
+
+/// Edge of an inline emoji in ems: Qiro draws `AdjustCustomEmojiSize`
+/// = 20px next to 14px text (the slot is wider, `EMOJI_PAD`).
 const EMOJI_SCALE: f32 = 1.4;
 
 /// A press that moved less than this is a click, not a selection drag.
@@ -355,7 +364,7 @@ impl Laid {
 /// row): the glyph's box, enlarged a little and centred on the row.
 fn emoji_box(rect: Bounds<Pixels>, font: Pixels) -> Bounds<Pixels> {
     let advance = rect.size.width;
-    let edge = advance.max(font * 0.5) * EMOJI_SCALE;
+    let edge = font * EMOJI_SCALE;
     let origin = point(
         rect.origin.x - (edge - advance) / 2.,
         rect.origin.y + (rect.size.height - edge) / 2.,
@@ -377,7 +386,7 @@ fn emoji_bounds(layout: &TextLayout, range: &Range<usize>, font: Pixels) -> Opti
     } else {
         (end.x - font, end.y, font)
     };
-    let edge = advance.max(font * 0.5) * EMOJI_SCALE;
+    let edge = font * EMOJI_SCALE;
     let origin = point(
         left - (edge - advance) / 2.,
         top + (line_height - edge) / 2.,
@@ -879,7 +888,12 @@ fn selected_fallbacks(
 fn with_emoji_fallbacks(selected: &str, fallbacks: &[String]) -> String {
     let mut out = String::with_capacity(selected.len());
     let mut next = fallbacks.iter();
-    for ch in selected.chars() {
+    let mut chars = selected.chars().peekable();
+    while let Some(ch) = chars.next() {
+        // An emoji's pad goes with its placeholder.
+        if ch == EMOJI_PAD && chars.peek() == Some(&EMOJI_PLACEHOLDER) {
+            continue;
+        }
         if ch == EMOJI_PLACEHOLDER {
             if let Some(fallback) = next.next() {
                 out.push_str(fallback);

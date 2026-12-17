@@ -12,7 +12,9 @@ use super::export_state::ExportBox;
 use super::folder_share::finish_dialog;
 use super::shell::{DialogKind, QiroShell};
 use gpui_kit::component::button::*;
-use gpui_kit::component::checkbox::Checkbox;
+use super::settings_window::rows;
+use gpui_kit::assets::IconName;
+use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
@@ -206,69 +208,69 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) -> (AnyElement, AnyElement) {
         let settings = &draft.settings;
-        let muted = cx.theme().muted_foreground;
-        let heading = |text: &'static str| {
-            div()
-                .id(SharedString::from(format!("account-export-heading-{text}")))
-                .role(Role::Heading)
-                .aria_label(text)
-                .pt_2()
-                .text_sm()
-                .font_semibold()
-                .child(text)
-        };
-        let about = |text: &'static str| div().pl_6().text_size(px(13.)).text_color(muted).child(text);
+        let owner = cx.entity().downgrade();
+        // DESIGN.md: export options are settings rows: a switch on the
+        // right in a titled card, the explanation as the row's caption.
         let option = |section: Section| {
-            Checkbox::new(SharedString::from(format!("account-export-{section:?}")))
-                .label(section.label())
-                .checked(settings.is_on(section))
-                .on_click(cx.listener(move |this, &on, _, cx| {
-                    this.edit_account_export(cx, |s| s.set(section, on));
-                }))
+            let owner = owner.clone();
+            rows::switch_row(
+                SharedString::from(format!("account-export-{section:?}")),
+                section.label(),
+                section.about(),
+                settings.is_on(section),
+                move |&on, _, cx| {
+                    let _ = owner.update(cx, |this, cx| {
+                        this.edit_account_export(cx, |s| s.set(section, on))
+                    });
+                },
+                cx,
+            )
         };
-        let mut body = div().id("account-export").flex().flex_col().gap_2();
-        for section in ACCOUNT_SECTIONS {
-            body = body.child(option(section));
-            if let Some(text) = section.about() {
-                body = body.child(about(text));
-            }
-        }
-        body = body.child(heading(tr(keys::EXPORT_HEADER_CHATS)));
+        let mut body = div().id("account-export").flex().flex_col().gap_3();
+        body = body.child(rows::group(None, ACCOUNT_SECTIONS.into_iter().map(option)));
+        let mut chats: Vec<AnyElement> = Vec::new();
         for section in Section::CHATS {
-            body = body.child(option(section));
+            chats.push(option(section));
             if AccountSettings::offers_only_my(section) && settings.is_on(section) {
                 let locked = AccountSettings::only_my_locked(section);
-                body = body.child(
-                    div().pl_6().child(
-                        Checkbox::new(SharedString::from(format!(
-                            "account-export-only-my-{section:?}"
-                        )))
-                        .label(tr(keys::EXPORT_OPTION_ONLY_MY))
-                        .accessibility_label(tr_with(
-                            keys::Q_LEFTOVERS_ONLY_MY_MESSAGES_IN,
-                            &[("section", &(section.label().to_lowercase()).to_string())],
-                        ))
-                        .checked(settings.only_my(section))
-                        .disabled(locked)
-                        .on_click(cx.listener(
-                            move |this, &on, _, cx| {
-                                this.edit_account_export(cx, |s| s.set_only_my(section, on));
+                let owner = owner.clone();
+                chats.push(
+                    div()
+                        .pl_6()
+                        .when(locked, |this| this.opacity(0.5))
+                        .child(rows::switch_row(
+                            SharedString::from(format!("account-export-only-my-{section:?}")),
+                            tr(keys::EXPORT_OPTION_ONLY_MY),
+                            None,
+                            settings.only_my(section),
+                            move |&on, _, cx| {
+                                if locked {
+                                    return;
+                                }
+                                let _ = owner.update(cx, |this, cx| {
+                                    this.edit_account_export(cx, |s| s.set_only_my(section, on))
+                                });
                             },
-                        )),
-                    ),
+                            cx,
+                        ))
+                        .into_any_element(),
                 );
             }
         }
+        body = body.child(rows::group(Some(tr(keys::EXPORT_HEADER_CHATS)), chats));
         if settings.shows_media() {
-            body = body.child(heading(tr(keys::EXPORT_HEADER_MEDIA)));
-            let mut media = div().flex().flex_wrap().gap_x_4().gap_y_2();
+            // Media kinds are pills: the picked ones filled with the accent.
+            let mut media = div().flex().flex_wrap().gap_2().px(px(18.)).py_3();
             for (i, kind) in MediaKind::ALL.into_iter().enumerate() {
+                let on = settings.media.contains(kind);
                 media = media.child(
-                    Checkbox::new(("account-export-media", i))
+                    Button::new(("account-export-media", i))
                         .label(kind.label())
-                        .checked(settings.media.contains(kind))
-                        .on_click(cx.listener(move |this, &on, _, cx| {
-                            this.edit_account_export(cx, |s| s.media = s.media.with(kind, on));
+                        .rounded_full()
+                        .when(on, |this| this.primary())
+                        .when(on, |this| this.icon(IconName::Check))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.edit_account_export(cx, |s| s.media = s.media.with(kind, !on));
                         })),
                 );
             }
@@ -276,28 +278,30 @@ impl QiroApp {
                 keys::EXPORT_OPTION_SIZE_LIMIT,
                 &[("size", &(size_limit_label(settings.size_limit)).to_string())],
             );
-            body = body.child(media).child(
-                div()
-                    .id("account-export-size")
-                    .role(Role::Group)
-                    .aria_label(size_label.clone())
-                    .flex()
-                    .items_center()
-                    .gap_3()
-                    .child(
-                        div()
-                            .flex_1()
-                            .child(Slider::new(&draft.size_slider).bg(cx.theme().primary)),
-                    )
-                    .child(div().text_sm().child(size_label)),
-            );
+            let size = div()
+                .id("account-export-size")
+                .role(Role::Group)
+                .aria_label(size_label.clone())
+                .flex()
+                .items_center()
+                .gap_3()
+                .px(px(22.))
+                .pb_3()
+                .child(
+                    div()
+                        .flex_1()
+                        .child(Slider::new(&draft.size_slider).bg(cx.theme().primary)),
+                )
+                .child(div().text_sm().child(size_label));
+            body = body.child(rows::group(
+                Some(tr(keys::EXPORT_HEADER_MEDIA)),
+                [media.into_any_element(), size.into_any_element()],
+            ));
         }
-        body = body
-            .child(heading(tr(keys::EXPORT_HEADER_OTHER)))
-            .child(option(Section::Sessions));
-        if let Some(text) = Section::Sessions.about() {
-            body = body.child(about(text));
-        }
+        body = body.child(rows::group(
+            Some(tr(keys::EXPORT_HEADER_OTHER)),
+            [option(Section::Sessions)],
+        ));
         let format = RadioGroup::vertical("account-export-format")
             .selected_index(ExportFormat::ALL.iter().position(|f| *f == settings.format))
             .children(ExportFormat::ALL.iter().enumerate().map(|(i, f)| {
@@ -328,10 +332,13 @@ impl QiroApp {
                     .accessibility_label(tr(keys::Q_OPS_CHOOSE_THE_EXPORT_FOLDER))
                     .on_click(cx.listener(|this, _, _, cx| this.choose_account_export_folder(cx))),
             );
-        body = body
-            .child(heading(tr(keys::EXPORT_HEADER_FORMAT)))
-            .child(folder)
-            .child(format);
+        body = body.child(rows::group(
+            Some(tr(keys::EXPORT_HEADER_FORMAT)),
+            [
+                folder.px(px(22.)).py_2().into_any_element(),
+                div().px(px(22.)).pb_2().child(format).into_any_element(),
+            ],
+        ));
         if let Some(error) = &draft.error {
             body = body.child(
                 div()

@@ -48,9 +48,48 @@ pub(crate) struct NotifyDelivery {
     pub(super) polled_redraw: super::notifications::PolledRedraw,
     /// Qiro's own notification windows (`notify_windows`).
     pub(super) windows: super::notify_windows::NotifyWindows,
+    /// Supergroup and channel messages already announced: their ids are
+    /// the same on every account, so one message in a group two signed-in
+    /// accounts share is announced once, not once per account.
+    pub(super) announced: std::collections::VecDeque<(ChatId, qiro::ids::MessageId)>,
+}
+
+/// How many announced messages `first_announcement` keeps.
+const ANNOUNCED_KEEP: usize = 64;
+
+/// Whether `message_id` in `chat_id` is announced for the first time;
+/// records it. Only supergroups and channels (`-100…` ids) share ids across
+/// accounts; anything else always counts as first.
+fn first_announcement(
+    announced: &mut std::collections::VecDeque<(ChatId, qiro::ids::MessageId)>,
+    chat_id: ChatId,
+    message_id: Option<qiro::ids::MessageId>,
+) -> bool {
+    let Some(message_id) = message_id.filter(|_| chat_id.0 < -1_000_000_000_000) else {
+        return true;
+    };
+    let seen = (chat_id, message_id);
+    if announced.contains(&seen) {
+        return false;
+    }
+    if announced.len() >= ANNOUNCED_KEEP {
+        announced.pop_front();
+    }
+    announced.push_back(seen);
+    true
 }
 
 impl NotifyDelivery {
+    /// Whether `message_id` in `chat_id` is announced for the first time
+    /// ([`first_announcement`]).
+    pub(super) fn first_announcement(
+        &mut self,
+        chat_id: ChatId,
+        message_id: Option<qiro::ids::MessageId>,
+    ) -> bool {
+        first_announcement(&mut self.announced, chat_id, message_id)
+    }
+
     /// `account` logged out or was removed: what its notifications kept
     /// goes with it.
     pub(super) fn forget_account(&mut self, account: &qiro::ids::AccountKey) {
@@ -73,6 +112,26 @@ impl NotifyDelivery {
             notification_sounds: super::audio::NotificationSounds::new(audio_output.clone()),
             polled_redraw: super::notifications::PolledRedraw::new(std::time::Instant::now()),
             windows: super::notify_windows::NotifyWindows::new(),
+            announced: std::collections::VecDeque::new(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use qiro::ids::MessageId;
+
+    #[test]
+    fn a_shared_group_message_is_announced_once() {
+        let mut seen = std::collections::VecDeque::new();
+        let mut first =
+            |chat: i64, id: i64| first_announcement(&mut seen, ChatId(chat), Some(MessageId(id)));
+        assert!(first(-1_001_234_567_890, 7));
+        assert!(!first(-1_001_234_567_890, 7));
+        assert!(first(-1_001_234_567_890, 8));
+        // Private and basic-group ids are per account.
+        assert!(first(42, 7));
+        assert!(first(42, 7));
     }
 }

@@ -248,8 +248,9 @@ pub(in crate::ui) fn styled_longest_line(
     }
     let runs = styled_runs(text, entities);
     let mut measurer = Measurer::new(cx, font_size);
-    // A custom emoji stands in as one em space (`EMOJI_PLACEHOLDER`).
-    let emoji = measurer.advance(Face::default(), '\u{2003}');
+    // An emoji stands in as a figure space and an em space (`push_emoji_slot`).
+    let emoji = measurer.advance(Face::default(), '\u{2007}')
+        + measurer.advance(Face::default(), '\u{2003}');
     let (lines, ends_in_block) = line_widths(&runs, |face, c| measurer.advance(face, c), emoji);
     longest_with_extra(&lines, ends_in_block, last_line_extra)
 }

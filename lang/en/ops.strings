@@ -1251,3 +1251,16 @@
 "qro_ops_could_not_clear_the_call_history" = "could not clear the call history (error {code})";
 "lng_greeting_period_about" = "Choose how many days should pass after your last interaction with a recipient to send them a greeting in response to their message.";
 "qro_ops_quick_replies_typing_hint" = "You can access Quick Replies in any chat with a person by typing /.";
+"qro_ops_storage_type_photo" = "Photos";
+"qro_ops_storage_type_video" = "Videos";
+"qro_ops_storage_type_voice" = "Voice messages";
+"qro_ops_storage_type_round" = "Video messages";
+"qro_ops_storage_type_files" = "Files";
+"qro_ops_storage_type_music" = "Music";
+"qro_ops_storage_type_gifs" = "GIFs";
+"qro_ops_storage_type_secret" = "Secret media and files";
+"qro_ops_storage_type_thumbs" = "Thumbnails";
+"qro_ops_storage_type_stickers" = "Stickers";
+"qro_ops_storage_type_avatars" = "Profile photos";
+"qro_ops_storage_type_wallpapers" = "Wallpapers";
+"qro_ops_storage_type_other" = "Other";

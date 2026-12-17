@@ -71,9 +71,7 @@ pub(super) fn paragraph_text(
                 })
         });
         if let Some(visual) = visual {
-            let at = text.len();
-            text.push(super::super::selectable_text::EMOJI_PLACEHOLDER);
-            let range = at..text.len();
+            let range = super::super::selectable_text::push_emoji_slot(&mut text);
             // The picture carries no text styling; a link around it keeps
             // its click target.
             if let Some(link) = &run.link {
@@ -104,8 +102,7 @@ pub(super) fn paragraph_text(
             let piece = run.text.get(segment).unwrap_or_default();
             let at = text.len();
             if let Some(image) = sprite {
-                text.push(super::super::selectable_text::EMOJI_PLACEHOLDER);
-                let range = at..text.len();
+                let range = super::super::selectable_text::push_emoji_slot(&mut text);
                 let range_for_specks = range.clone();
                 if let Some(link) = &run.link {
                     targets.push(ClickTarget {

@@ -208,6 +208,7 @@ pub(crate) struct DialogProps {
     margin_top: Option<Pixels>,
     centered: bool,
     close_button: bool,
+    back_button: bool,
     title_size: Option<Pixels>,
 
     overlay: bool,
@@ -229,6 +230,7 @@ impl Default for DialogProps {
             keyboard: true,
             overlay_visible: false,
             close_button: true,
+            back_button: false,
             title_size: None,
             overlay_closable: true,
             entrance: DialogEntrance::default(),
@@ -548,6 +550,13 @@ impl Dialog {
         self
     }
 
+    /// A round 36 back arrow on the left of the title that closes the
+    /// dialog, for a box that stands on a page it returns to (Settings).
+    pub fn back_button(mut self, back_button: bool) -> Self {
+        self.props.back_button = back_button;
+        self
+    }
+
     pub fn close_button(mut self, close_button: bool) -> Self {
         self.props.close_button = close_button;
         self
@@ -748,6 +757,10 @@ impl RenderOnce for Dialog {
         let motion = cx.theme().motion_tokens();
         let closing = self.motion.is_some_and(|motion| motion.closing);
         let close_space = self.props.close_button;
+        // Only a titled box with its ✕ gets the arrow: a bare confirmation
+        // has neither, and the arrow would sit on its text.
+        let back_space =
+            self.props.back_button && self.props.close_button && self.title.is_some();
         let title_size = self.props.title_size;
         let visibility = self
             .motion
@@ -905,7 +918,12 @@ impl RenderOnce for Dialog {
                                                 .when_some(self.title, |this, title| {
                                                     this.child(
                                                         DialogTitle::new()
-                                                            .pl(paddings.left)
+                                                            // Clear of the 36 back button.
+                                                            .pl(if back_space {
+                                                                paddings.left + px(44.)
+                                                            } else {
+                                                                paddings.left
+                                                            })
                                                             // Clear of the 36 close button.
                                                             .pr(if close_space {
                                                                 paddings.right + px(36.)
@@ -955,6 +973,25 @@ impl RenderOnce for Dialog {
                                                     .child(footer),
                                             )
                                         })
+                                        .children(back_space.then(|| {
+                                            let top = (paddings.top - px(8.)).max(px(8.));
+                                            let left = (paddings.left - px(8.)).max(px(8.));
+                                            let back_bg = cx.theme().secondary;
+                                            gpui_base::DialogClose::new()
+                                                .absolute()
+                                                .top(top)
+                                                .left(left)
+                                                .trigger(|button| {
+                                                    Button::new("back")
+                                                        .with_base(button)
+                                                        .ghost()
+                                                        .rounded_full()
+                                                        .size(px(36.))
+                                                        .bg(back_bg)
+                                                        .icon(IconName::ArrowLeft)
+                                                        .accessibility_label("Back")
+                                                })
+                                        }))
                                         .children(self.props.close_button.then(|| {
                                             // A 36 round button, as the settings header's
                                             // close (Qiro `kRoundSize`), centred on the title.
