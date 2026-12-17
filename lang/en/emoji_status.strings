@@ -1,0 +1,16 @@
+// emoji_status: the emoji status selector and its "Set Status for..." box (tdesktop English).
+"lng_cancel" = "Cancel";
+"lng_emoji_status_for_submit" = "Set Status";
+"lng_emoji_status_for_title" = "Set Status for...";
+"lng_emoji_status_menu_duration_any" = "Set Status for {duration}";
+"lng_emoji_status_remove" = "Remove Status";
+"lng_emoji_status_remove_done" = "Emoji status removed. {link}";
+"lng_emoji_status_set_done" = "Emoji status set. {link}";
+"lng_emoji_status_undo" = "Undo";
+"lng_manage_messages_ttl_after_custom" = "Custom";
+"lng_weeks#one" = "{count} week";
+"lng_weeks#other" = "{count} weeks";
+"qro_emoji_status_collectibles" = "Collectibles";
+"qro_emoji_status_search" = "Search emoji statuses";
+"qro_emoji_status_selector" = "Emoji status";
+"qro_emoji_status_time_picker" = "Status duration";

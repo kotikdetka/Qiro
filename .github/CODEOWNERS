@@ -1,0 +1,28 @@
+# Changes here need the owner's review before they merge to main
+# (docs/decisions/release-secrets.md). These files decide what runs with the
+# release signing, notarization and package-publishing secrets.
+
+# For now every change needs the owner (owner's call, 2026-11-23). The
+# entries below stay so this line can be removed later without losing them.
+*                                  @kotikdetka
+
+/.github/                          @kotikdetka
+
+# Run by the release and packaging workflows.
+/scripts/build-*                   @kotikdetka
+/scripts/check-bundle-*            @kotikdetka
+/scripts/check-ffmpeg-tools.sh     @kotikdetka
+/scripts/ensure-metal-toolchain.sh @kotikdetka
+/scripts/linux-package.sh          @kotikdetka
+/scripts/macos-*                   @kotikdetka
+/scripts/release-*                 @kotikdetka
+/scripts/release_verify.py         @kotikdetka
+/scripts/legacy-releases.txt       @kotikdetka
+/scripts/update-install-smoke.py   @kotikdetka
+/scripts/site-flatpak-repo.sh      @kotikdetka
+/scripts/site-release-data.py      @kotikdetka
+/scripts/test_release_assemble.py  @kotikdetka
+/scripts/windows-common.ps1        @kotikdetka
+/scripts/windows-package.ps1       @kotikdetka
+/packaging/                        @kotikdetka
+/release-notes/                    @kotikdetka

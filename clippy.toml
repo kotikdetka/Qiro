@@ -1,0 +1,18 @@
+# Test code may unwrap, expect, panic and index (docs/contributing/panic-safety.md).
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+
+# Every open goes through `QiroApp::open_link` / `report_failed_open`
+# (src/ui/os_open.rs), which tells the user when the OS could not open it.
+disallowed-methods = [
+    { path = "gpui_kit::App::open_url", reason = "GPUI reports no failure: use QiroApp::open_link or os_open::open_link_in" },
+    { path = "gpui_kit::App::reveal_path", reason = "GPUI reports no failure: use QiroApp::reveal_in_folder" },
+    { path = "qiro::platform::open_external_url", reason = "a failed open must show a note: use QiroApp::open_link or open_web_link (src/ui/os_open.rs)" },
+    { path = "qiro::platform::open_mailto", reason = "a failed open must show a note: use QiroApp::open_mail_to (src/ui/os_open.rs)" },
+    { path = "qiro::platform::open_mailto_url", reason = "a failed open must show a note: use QiroApp::open_link (src/ui/os_open.rs)" },
+    { path = "qiro::platform::open_local_file", reason = "a failed open must show a note: use QiroApp::open_file (src/ui/os_open.rs)" },
+    { path = "qiro::platform::open_system_settings", reason = "a failed open must show a note: use QiroApp::open_system_settings (src/ui/os_open.rs)" },
+    { path = "qiro::platform::reveal_in_file_manager", reason = "a failed open must show a note: use QiroApp::reveal_in_folder (src/ui/os_open.rs)" },
+]

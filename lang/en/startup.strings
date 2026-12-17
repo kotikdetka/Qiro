@@ -1,0 +1,11 @@
+"qro_startup_failed_title" = "Couldn't open this account";
+"qro_startup_wrong_key" = "The saved key doesn't open your local data. If you restored this computer or moved your data, restore the key too, then try again.";
+"qro_startup_data_folder" = "Qiro can't read or write its data folder. Check that the disk is connected and has free space, and that you have permission to use the folder.";
+"qro_startup_key_locked" = "Qiro couldn't get the key that protects your local data. Allow access when your system asks, then try again.";
+"qro_startup_key_unreadable" = "Qiro couldn't read the key that protects your local data.";
+"qro_startup_key_missing" = "The key that protects your local data is missing. If you restored this computer or moved your data, restore the key too, then try again.";
+"qro_startup_library" = "A part of Qiro is missing or damaged. Install Qiro again.";
+"qro_startup_no_thread" = "Your computer refused to start a background task Qiro needs. Close some apps and try again.";
+"qro_startup_close_unconfirmed" = "Qiro couldn't confirm that this account's last connection closed. Quit Qiro and open it again to use this account.";
+"qro_startup_owner_stuck_title" = "Qiro isn't responding";
+"qro_startup_owner_stuck_body" = "Qiro is already running, but it didn't answer. Force it to quit, then open Qiro again.";

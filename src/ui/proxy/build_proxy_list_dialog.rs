@@ -1,0 +1,37 @@
+//! The proxy list box over the sign-in screen (tdesktop's `ProxiesBox`):
+//! the same body as Settings → Connection.
+
+use super::*;
+use qiro::lang::{keys, tr};
+
+impl QiroApp {
+    pub(super) fn close_proxy_list_box(&mut self, cx: &mut Context<Self>) {
+        self.auth_ui.proxy_list_open = false;
+        cx.notify();
+    }
+
+    pub(in crate::ui) fn build_proxy_list_dialog(
+        app: &Entity<QiroApp>,
+        shell: &Entity<QiroShell>,
+        dialog: Dialog,
+        cx: &mut App,
+    ) -> Dialog {
+        let on_close =
+            QiroShell::on_close_kind(app, shell, DialogKind::ProxyList, |this, _, cx| {
+                this.close_proxy_list_box(cx);
+            });
+        app.update(cx, |this, cx| {
+            let body = this.proxy_settings_body(cx).into_any_element();
+            dialog
+                .overlay(true)
+                .title(crate::ui::shell::dialog_title(tr(keys::PROXY_SETTINGS)))
+                .content(crate::ui::shell::scrollable_dialog_content({
+                    let body = Rc::new(std::cell::Cell::new(Some(body)));
+                    move |content, _, _| {
+                        content.child(body.take().unwrap_or_else(|| div().into_any_element()))
+                    }
+                }))
+                .on_close(on_close)
+        })
+    }
+}

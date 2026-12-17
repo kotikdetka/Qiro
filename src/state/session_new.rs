@@ -1,0 +1,54 @@
+//! `Session::new`: the initial value of every reducer field.
+use super::*;
+
+impl Session {
+    pub fn new(account: AccountKey, diagnostics: Arc<dyn DiagnosticSink>) -> Self {
+        let auth = AuthorizationState::WaitTdlibParameters;
+        Self {
+            account,
+            account_generation: AccountGeneration(1),
+            auth_view: view_for(&auth),
+            auth,
+            sign_in_origin: crate::account_data::SignInOrigin::Resumed,
+            connection: ConnectionState::Initial,
+            chats: HashMap::new(),
+            main_order: Vec::new(),
+            archive_order: Vec::new(),
+            chat_order_sync: Default::default(),
+            chat_list: Box::new(ChatListState::new()),
+            chats_state: Box::new(ChatsState::new()),
+            histories: HashMap::new(),
+            history_pruning: HistoryPruning::default(),
+            revision: 0,
+            messages: Box::new(MessagesState::new()),
+            media: Box::new(MediaState::new()),
+            stickers: Box::new(StickersState::new()),
+            groups: Box::new(GroupsState::new()),
+            open: OpenView::Closed,
+            window_chats: WindowViews::default(),
+            active_window_chats: std::collections::BTreeSet::new(),
+            app_active: true,
+            settings: Box::new(SettingsState::new()),
+            sync: UpdatesSync::default(),
+            auth_state: AuthState::new(),
+            users_state: UsersState::new(),
+            calls: Box::new(CallsState::new()),
+            threads: Box::new(ThreadsState::new()),
+            view_generation: ViewGeneration(1),
+            requests: RequestRegistry::default(),
+            acks: RequestAcks::default(),
+            shutdown: ShutdownPhase::Active,
+            last_seq: 0,
+            bots: Box::new(BotsState::new()),
+            communities: Box::new(CommunitiesState::new()),
+            payments: Box::new(PaymentsState::new()),
+            ton_wallet: Default::default(),
+            location: Default::default(),
+            search: SearchDomainState::new(),
+            my_user_id: None,
+            users: HashMap::new(),
+            stories: Box::new(StoriesState::new()),
+            diagnostics,
+        }
+    }
+}

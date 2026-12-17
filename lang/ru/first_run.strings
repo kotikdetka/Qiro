@@ -1,0 +1,13 @@
+// First-run onboarding: the experimental notice and the highlights
+// (src/ui/first_run_ui.rs).
+"qro_first_run_notice_title" = "Qiro — экспериментальная версия";
+"qro_first_run_notice_early" = "Qiro находится на ранней стадии разработки. Возможны ошибки, недостающие функции и изменения между версиями.";
+"qro_first_run_notice_risk" = "Программа предоставляется как есть, без каких-либо гарантий. Вы используете её на свой риск, а разработчики не несут ответственности за любой ущерб или убытки.";
+"qro_first_run_welcome" = "Добро пожаловать в Qiro";
+"qro_first_run_open_title" = "Открытый исходный код";
+"qro_first_run_open_body" = "Исходный код Qiro открыт. Лицензия — в файле LICENSE.";
+"qro_first_run_native_title" = "Нативный для каждой ОС";
+"qro_first_run_native_body" = "Написан на Rust, отрисовывается на GPU и работает на macOS, Windows и Linux.";
+"qro_first_run_telegram_title" = "Чаты, звонки и истории";
+"qro_first_run_telegram_body" = "Группы, каналы, голосовые и видеозвонки, истории и несколько аккаунтов одновременно.";
+"qro_first_run_replay" = "Показать приветствие";

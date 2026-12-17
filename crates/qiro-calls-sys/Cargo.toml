@@ -1,0 +1,18 @@
+[package]
+name = "qiro-calls-sys"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+description = "Raw FFI bindings for libqiro_calls (Telegram's tgcalls, LGPL-3.0, behind a C API), loaded at runtime"
+repository = "https://github.com/kotikdetka/Qiro"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+libloading = "0.9"
+
+[dev-dependencies]
+serde_json = "1"

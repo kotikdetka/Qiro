@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "target/wallet-card-preview.html"
+        ],
+        "createdAt": "2026-12-13T19:02:02.968Z",
+        "reason": "Claude: balance pill copies Qiro profile pill (h22, padding 9/7, info_profile_pills.cpp); throwaway preview"
+      }
+    ]
+  }
+}

@@ -1,0 +1,55 @@
+name: pages
+
+# Builds the product page in site/ and deploys it to GitHub Pages. The
+# version line and download sizes come from the latest published release,
+# so the page is rebuilt whenever a release is published. site/flatpak is
+# Qiro's Flatpak repo, rebuilt from the latest release's bundles.
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "scripts/site-release-data.py", "scripts/release_verify.py", "scripts/site-flatpak-repo.sh", ".github/workflows/pages.yml"]
+  repository_dispatch:
+    types: [site-refresh]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # FLATPAK_GPG_KEY lives in the `publish` environment (main and v* tags only).
+    environment: publish
+    steps:
+      - uses: actions/checkout@v7
+      - name: Release data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/site-release-data.py site/data/release.json
+      - name: Flatpak repo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FLATPAK_GPG_KEY: ${{ secrets.FLATPAK_GPG_KEY }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq flatpak ostree gnupg >/dev/null
+          bash scripts/site-flatpak-repo.sh site/flatpak
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

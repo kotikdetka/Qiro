@@ -1,0 +1,91 @@
+# Process-wide state in src/ui that every window shares, and why that is
+# safe (scripts/ui_statics.py, run by check-window-scope.py).
+# `path NAME[,NAME] | why`. State that paint writes for one window belongs
+# in a map keyed by WindowId instead (selectable_text.rs, spoiler_fx.rs).
+
+# Scoped: set before a draw and put back after it, inside one window's frame.
+src/ui/anim_layer.rs CURRENT,UNDER_LAYER | set and restored around one slice's draw
+src/ui/anim_layer.rs PAINT_SEQ | a paint-order counter; only its order matters
+src/ui/chat_palette.rs ACTIVE,OUTGOING | set and restored around one chat's draw
+src/ui/selectable_text.rs VIEWPORT | set and restored around one history's paint
+src/ui/image_budget.rs SCOPE,SCOPED | set and restored around one slice's draw; SCOPED carries its window
+src/ui/chat_theme.rs DARK,HIGH_CONTRAST,LAST | the app theme, the same in every window
+
+# Keyed by something that is in one window at a time, or that carries it.
+src/ui/image_budget.rs WHOLE | keyed by window scope (None: the main window)
+src/ui/image_budget.rs SLICES | keyed by slice entity, each with its own window
+src/ui/send_fly.rs CELLS | keyed by window scope and file
+src/ui/send_fly.rs FLIGHT | the flight names its window; only that window draws it, and the account leaving or the lock ends it
+src/ui/send_fly.rs SOURCE,TARGET,ORIGIN | the one flight's ends, drawn only in its window
+src/ui/sticker_player/display.rs DISPLAYS | keyed by window scope
+src/ui/emoji_effect.rs ANCHORS,ACTIVE | keyed by chat and message; a chat shows in one window
+src/ui/emoji_effect.rs NEXT_HEAD | an id counter
+src/ui/communities/requests.rs NEXT | an id counter: undo ids are unique across windows
+src/ui/premium_sticker_effect.rs NOTES | keyed by chat and message under one account (`keep_shown` clears it when the account changes); a chat shows in one window
+src/ui/message_effect_badge.rs BADGES,REPLAYS | keyed by chat and message; a chat shows in one window
+src/ui/message_effect_badge.rs APP | a weak handle to the one app
+src/ui/message_effect_play.rs WAITING | each entry names its message
+src/ui/spoiler_fx.rs REVEALS | keyed by reveal (message and spot)
+src/ui/spoiler_fx.rs TILE | the speck tile image cache
+src/ui/frame_clips.rs VIDEO_ASKS,ANSWERED | each ask is its clip's own, by display
+src/ui/frame_grid.rs GRIDS,PLAYING | keyed by display, shared by its windows on purpose
+src/ui/frame_clock.rs CONTENT_LATTICE | the main window's display clock by design
+src/ui/interface_zoom/mod.rs ZOOM,WINDOWS | the app zoom; WINDOWS lists every window's own zoom
+src/ui/window_frame.rs NATIVE_FRAME | an app setting
+src/ui/stat_chart/mod.rs CHARTS | keyed by the chart's data
+src/ui/image_budget/retired.rs RETIRED,SWEEPS,FRAME_DONE,WAKE,RETRY | the app's retired-image queue; waits on every window (SEEN is by WindowId)
+src/ui/image_budget.rs FRAME | counts every window's frames on purpose
+src/ui/image_budget.rs ACTIVITY,IDLE_TRIMMED | the app's idle trim
+
+# Caches: any window may read what another drew.
+src/ui/paragraph_cache.rs CACHE | a text shaping cache
+src/ui/history/text_measure.rs CHAR_WIDTHS | a glyph width cache
+src/ui/call_panel_backdrop.rs CACHE | an image cache
+src/ui/inline_video.rs MASKS | an image cache
+src/ui/message_media/surfaces.rs BLURRED | an image cache
+src/ui/render_decode.rs CACHE | an image cache
+src/ui/reply_pattern.rs CACHE | an image cache
+src/ui/round_seek.rs SHADES | an image cache
+src/ui/wallpaper.rs ROTATIONS | keyed by wallpaper
+src/ui/wallpaper_cache.rs CACHE,FADES,INLINE_SOURCES | keyed by wallpaper
+src/ui/emoji_sprites.rs ACTIVE | the emoji atlas
+src/ui/emoji_style_ui.rs PREVIEWS | an image cache
+src/ui/app_theme/mod.rs ACTIVE,COLORS | the app theme, the same in every window
+src/ui/touch_bar/mac/draw.rs FILES | an image cache
+
+# The app's own: not drawn per window.
+src/ui/audio/mod.rs VIDEO_OUTPUT | the one audio output
+src/ui/audio/engine.rs PANICKED_BUILD_WAKES | a counter
+src/ui/early_connect.rs FIRST | the first client, main thread only
+src/ui/location_picker/geolocation/macos.rs RUNNING | the one location request
+src/ui/location_picker/demo.rs NEXT_EXTRA | an id counter
+src/ui/platform_cursor.rs OS_PLATFORM | the platform handle
+src/ui/startup_failure.rs QUIT,GPU_GONE,QUIT_STAGE | app quit state
+src/ui/touch_bar/mac/mod.rs HOST,INBOX,SYNC_SCHEDULER,BAR_SCREEN,APPLIED,BINDING | the one Touch Bar, bound to the main window (BINDING names it)
+src/ui/video_player/mod.rs NEXT | an id counter
+src/ui/video_player/decoder_load.rs LOADS,REFRESHES | counters
+src/ui/video_player/controls/pip/open.rs LATEST,WRITING | the one Picture-in-Picture
+src/ui/presence.rs LAST_INPUT_MS | the app's last input, any window
+src/ui/tray_settings.rs WINDOW_SKIPS_TASKBAR | an app setting
+src/ui/window_control.rs CONNECTION | the X connection
+src/ui/first_run_ui.rs WRITING | a file write lock
+src/ui/notifications/debug_notification.rs CHECKED | a one-time check
+
+# Test platform hooks inside test-only modules.
+src/ui/composer_rtl.rs SHAPED | test hook
+src/ui/video_player/controls/pip/place.rs FRAMES | test hook
+src/ui/notifications/deliver.rs ASKS | test hook
+src/ui/frame_trace.rs COUNTS,LAST | a debug trace, off by default
+src/ui/chat_ui_state.rs NEXT | the ChatVisit counter: it only hands out unique ids, and every window may share it
+src/ui/notifications/linux_dbus.rs CONNECT_RETRY | one D-Bus session connection per process; the retry gate belongs to it, not to a window
+src/ui/notifications/native_extras.rs PARKED | typed notification replies keyed by (account, chat), held until that chat is on screen in any window
+src/ui/text_reveal.rs CURRENT | set and restored around one text block's build
+src/ui/bot_stream.rs PINNED | the stream demo's recording clock (demo-capture only)
+src/ui/dialogs/poll.rs NEXT | a counter that only has to give each option slot a number no other slot has
+src/ui/profile_photo_sources/camera.rs SHOTS | a counter that only has to give each camera shot file a name no other shot has
+src/ui/notifications/linux_dbus.rs NOTIFIER | the process's one D-Bus session connection, not a window's
+src/ui/media_viewer/screen_cover.rs X11_LAST | one cached X11 work-area answer; the entry carries its WindowId and bounds, so another window's read misses and asks the server
+src/ui/notifications/linux_dbus.rs PROBE | the process's one notification-daemon capability probe, asked on demand; not a window's
+src/ui/vanish/painted.rs PAINTED | keyed by chat and message; a chat shows in one window
+src/ui/story_editor/flow.rs NEXT | a process-wide counter that only makes rendered story file names unique; no window state
+src/ui/story_editor/paint.rs NEXT | a process-wide counter that only makes editor file names unique; no window state

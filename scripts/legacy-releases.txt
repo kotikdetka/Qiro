@@ -1,0 +1,3 @@
+emoji-sets-v1 emoji-set-noto.zip sha256:5901f09e92fac8ebf905f9ff15de51e823bd590b26a9646605ee2a824a03ef92
+emoji-sets-v1 emoji-set-twemoji.zip sha256:f767bf24fb1c3dc8fb1d1a4cf884599ae2e2b4b838397d27db4ea0ade0ea9b6f
+emoji-sets-v1 (release)

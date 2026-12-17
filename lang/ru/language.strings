@@ -1,0 +1,14 @@
+// Settings → Language (tdesktop boxes/language_box.cpp).
+"qro_translate_chats_hint" = "Предлагать переводить целые чаты с помощью панели над чатом";
+"qro_language_beta_title" = "Бета";
+"qro_language_beta_about" = "Переводы, над которыми сообщество Telegram ещё работает. Всё, что ещё не переведено, остаётся на английском.";
+"qro_language_translated_percent" = "Переведено на {percent}%";
+"qro_translate_chats_premium" = "Для перевода целых чатов нужен Telegram Premium.";
+
+// The t.me/setlanguage box (tdesktop lang/lang_cloud_manager.cpp).
+"qro_language_link_looking_up" = "Ищем язык…";
+"qro_language_link_progress" = "Прогресс";
+"qro_language_link_status" = "Статус";
+"qro_language_link_beta" = "Бета";
+"qro_language_link_about" = "Qiro переключит интерфейс на {lang_name}. Непереведённые строки останутся на английском. Вернуться можно в любой момент в разделе «Настройки → Язык».";
+"qro_language_link_already" = "Qiro уже использует этот язык. Выбрать другой можно в любой момент в разделе «Настройки → Язык».";

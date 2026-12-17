@@ -1,0 +1,15 @@
+Microsoft Visual C++ runtime (Windows package only)
+
+qiro.exe (with ThorVG compiled in) and tdjson.dll are built with Microsoft
+Visual C++ and link the C/C++ runtime statically (/MT; Rust's +crt-static), so
+the Windows package ships no vcruntime140*.dll or msvcp140*.dll and needs no
+Visual C++ Redistributable.
+
+The runtime library code linked into those files is Microsoft's. It is
+distributed as part of the program under the Microsoft Visual Studio license
+terms (https://visualstudio.microsoft.com/license-terms/), not under Qiro's
+MIT license, and remains the property of Microsoft Corporation. See also
+https://learn.microsoft.com/cpp/c-runtime-library/crt-library-features.
+
+The Universal CRT (ucrtbase.dll, api-ms-win-crt-*.dll) used by the FFmpeg
+DLLs is part of Windows 10 and later and is not shipped.

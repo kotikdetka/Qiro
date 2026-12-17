@@ -1,0 +1,12 @@
+// direct_messages (Telegram Desktop keys for a channel's direct messages, admin side).
+"lng_chat_status_direct" = "Direct messages";
+"lng_context_charge_fee" = "Charge Fee";
+"lng_context_fee_free" = "{name} can send messages for free.";
+"lng_context_fee_now" = "{name} pays {amount} per message.";
+"lng_context_mark_unread" = "Mark as unread";
+"lng_context_monoforum_ban" = "Ban user from channel";
+"lng_context_monoforum_unban" = "Unban user in channel";
+"lng_context_remove_fee" = "Remove Fee";
+"lng_monoforum_choose_to_reply" = "Choose a message to reply.";
+"qro_direct_couldnt_check_the_member_try_again" = "Couldn't check the member. Try again.";
+"lng_profile_delete_conversation" = "Delete chat";

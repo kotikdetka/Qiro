@@ -1,0 +1,25 @@
+# Install as kotikdetka/Qiro/.github/workflows/dashboard-data.yml.
+# Replace BOTH DASHBOARD_COMMIT_SHA placeholders with the dashboard implementation SHA.
+name: Publish dashboard repository state
+on:
+  push:
+    branches-ignore: [codex/dashboard-data]
+  pull_request_target:
+    types: [opened, synchronize, reopened, closed, edited, ready_for_review, converted_to_draft, labeled, unlabeled]
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+  workflow_dispatch:
+  schedule:
+    - cron: '2-59/15 * * * *'
+permissions:
+  contents: write
+  pull-requests: read
+concurrency:
+  group: dashboard-repository-projection
+  cancel-in-progress: false
+jobs:
+  project:
+    uses: kotikdetka/Qiro-dashboard/.github/workflows/project-data.yml@2158fd03286ad54e769f001fc0674bfc55c866f0
+    with:
+      implementation_ref: 2158fd03286ad54e769f001fc0674bfc55c866f0

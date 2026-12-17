@@ -1,0 +1,6 @@
+# Story posting parity with Telegram Desktop 7.4.5-7.4.7
+parity:stories-post-drafts
+parity:stories-post-upload-ring
+parity:stories-post-entry-points
+parity:stories-post-channel-and-drop
+parity:stories-post-remembered-privacy

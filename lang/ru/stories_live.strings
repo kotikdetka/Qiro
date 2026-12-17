@@ -1,0 +1,22 @@
+// stories_live: the live story in the story viewer (tdesktop English).
+"qro_live_story_failed" = "Не удалось отправить сообщение.";
+"qro_live_story_hide_comments" = "Скрыть комментарии";
+"qro_live_story_show_comments" = "Показать комментарии";
+"qro_stories_link_url_placeholder" = "https://… (необязательно, Premium)";
+"qro_stories_live_adding_stories_to_album" = "добавление историй в альбом";
+"qro_stories_live_creating_album" = "создание альбома";
+"qro_stories_live_deleting_album" = "удаление альбома";
+"qro_stories_live_loading_album_stories" = "загрузка историй альбома";
+"qro_stories_live_loading_albums" = "загрузка альбомов";
+"qro_stories_live_loading_archived_stories" = "загрузка архивных историй";
+"qro_stories_live_loading_chat_page_stories" = "загрузка историй чата";
+"qro_stories_live_loading_close_friends" = "загрузка близких друзей";
+"qro_stories_live_moving_stories" = "перемещение историй";
+"qro_stories_live_pinning_stories" = "закрепление историй";
+"qro_stories_live_removing_stories_from_album" = "удаление историй из альбома";
+"qro_stories_live_renaming_album" = "переименование альбома";
+"qro_stories_live_reordering_album_stories" = "переупорядочивание историй альбома";
+"qro_stories_live_reordering_albums" = "переупорядочивание альбомов";
+"qro_stories_live_saving_close_friends" = "сохранение близких друзей";
+"qro_stories_live_story_request" = "запрос истории";
+"qro_stories_live_updating_profile_stories" = "обновление историй профиля";

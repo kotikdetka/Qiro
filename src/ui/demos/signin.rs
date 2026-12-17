@@ -1,0 +1,81 @@
+//! Screenshot demos: sign-in and connection screens (injected auth states,
+//! no live Telegram).
+#![deny(clippy::indexing_slicing)]
+
+use crate::ui::app::QiroApp;
+use crate::ui::connect_ui::ConnectStage;
+use crate::ui::screenshot_demo::{DemoSpec, register_demos};
+use qiro::auth::StartupFailure;
+use qiro::telegram::envelope::{AuthorizationState, ConnectionState};
+
+register_demos![
+    DemoSpec::signed_out("need-tdjson", || {
+        (
+            ConnectStage::Blocked(StartupFailure::Library),
+            String::new(),
+        )
+    })
+    .auth_inputs(false),
+    DemoSpec::signed_out("wait-code", || {
+        (
+            ConnectStage::Shown(AuthorizationState::WaitCode {
+                code_length: Some(5),
+                delivery: Default::default(),
+            }),
+            "screenshot demo — WaitCode (injected auth, no live Telegram)".into(),
+        )
+    }),
+    DemoSpec::signed_out("wait-password", || {
+        (
+            ConnectStage::Shown(AuthorizationState::WaitPassword {
+                has_recovery_email: true,
+            }),
+            "screenshot demo — WaitPassword (injected auth, no live Telegram)".into(),
+        )
+    }),
+    DemoSpec::signed_out("wait-phone", || {
+        (
+            ConnectStage::Shown(AuthorizationState::WaitPhoneNumber),
+            "screenshot demo — WaitPhoneNumber (injected auth, no live Telegram)".into(),
+        )
+    })
+    .setup(|app, _, _| app.demo_phone_countries()),
+    // The phone step while connecting through a proxy: the connection
+    // strip shows its "Proxy settings" link.
+    DemoSpec::signed_out("wait-phone-proxy", || {
+        (
+            ConnectStage::Shown(AuthorizationState::WaitPhoneNumber),
+            "screenshot demo — WaitPhoneNumber via proxy (injected auth, no live Telegram)".into(),
+        )
+    })
+    .setup(|app, _, _| {
+        app.demo_phone_countries();
+        // The strip reads the session's connection, which a signed-out
+        // demo has none of.
+        let mut session = qiro::state::Session::new(
+            qiro::ids::AccountKey::primary(),
+            std::sync::Arc::new(qiro::diagnostics::MemorySink::new()),
+        );
+        session.auth = AuthorizationState::WaitPhoneNumber;
+        session.connection = ConnectionState::ConnectingToProxy;
+        app.demo_session = Some(Box::new(session));
+    }),
+    DemoSpec::signed_out("wait-premium", || {
+        (
+            ConnectStage::Shown(AuthorizationState::WaitPremiumPurchase {
+                premium_day_count: 365,
+                support_email_address: "premium-support@example.invalid".into(),
+                support_email_subject: "Premium sign-in".into(),
+            }),
+            "screenshot demo — WaitPremiumPurchase (injected auth, no live Telegram)".into(),
+        )
+    }),
+];
+
+impl QiroApp {
+    /// The phone step's country list and IP guess, as fixtures.
+    fn demo_phone_countries(&mut self) {
+        self.auth_ui.signin.demo_countries = crate::ui::signin_ui::demo_country_fixtures();
+        self.auth_ui.signin.demo_guess = Some("US".into());
+    }
+}

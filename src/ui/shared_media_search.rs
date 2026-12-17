@@ -1,0 +1,192 @@
+//! Search inside the gallery's Files, Music and Links tabs (tdesktop
+//! `info/media`: the Info search field, `EmptyWidget::setSearchQuery`).
+//! The field sits under the tab strip; the tab's `query` and its results
+//! decide everything the panel shows.
+#![deny(clippy::indexing_slicing)]
+
+use super::app::QiroApp;
+use super::empty_state::EmptyState;
+use crate::ui::status_note::StatusNote;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::input::Input;
+use gpui_kit::component::*;
+use gpui_kit::*;
+use qiro::connect::SEARCH_DEBOUNCE;
+use qiro::lang::{Key, keys, tr};
+use qiro::state::SharedMediaTab;
+
+use super::shared_media_search_state::SearchKey;
+
+/// tdesktop `lng_media_*_empty_search` for the searchable tabs.
+fn search_empty_key(tab: SharedMediaTab) -> Option<Key> {
+    match tab {
+        SharedMediaTab::Files => Some(keys::MEDIA_FILE_EMPTY_SEARCH),
+        SharedMediaTab::Music => Some(keys::MEDIA_SONG_EMPTY_SEARCH),
+        SharedMediaTab::Links => Some(keys::MEDIA_LINK_EMPTY_SEARCH),
+        _ => None,
+    }
+}
+
+impl QiroApp {
+    /// The search field under the tab strip, for a tab that searches.
+    pub(super) fn shared_media_search_row(
+        &self,
+        tab: SharedMediaTab,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if !self.session()?.shared_media_search_shown(tab) {
+            return None;
+        }
+        let input = self.media_search.input()?;
+        let muted = cx.theme().muted_foreground;
+        Some(
+            div()
+                .id("shared-media-search")
+                .debug_selector(|| "shared-media-search".into())
+                .px_3()
+                .py_2()
+                // Qiro's filled search pill, as in the chat list: no
+                // border, no focus ring, no line under it.
+                .child(crate::ui::chrome::list_parts::search_field(
+                    div()
+                        .h(px(self.row_density().search_field))
+                        .flex()
+                        .items_center()
+                        .pl(px(12.))
+                        .bg(cx.theme().secondary)
+                        .child(
+                            Icon::new(gpui_kit::assets::IconName::Search)
+                                .size(px(16.))
+                                .text_color(muted),
+                        )
+                        .child(
+                            div().flex_1().min_w_0().child(
+                                Input::new(input)
+                                    .cleanable(true)
+                                    .bordered(false)
+                                    .focus_bordered(false)
+                                    .bg(gpui_kit::transparent_black())
+                                    .aria_label(tr(keys::DLG_FILTER)),
+                            ),
+                        ),
+                    self.chrome_metrics(),
+                ))
+                .into_any_element(),
+        )
+    }
+
+    /// The empty state of a search that found nothing (tdesktop shows the
+    /// text alone, without the tab's invitation to share something).
+    pub(super) fn shared_media_search_empty_state(
+        &self,
+        tab: SharedMediaTab,
+        _cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let mut state = EmptyState::new(
+            ("shared-media-search-empty", tab.index() as u64),
+            IconName::SearchX,
+        );
+        if let Some(key) = search_empty_key(tab) {
+            state = state.hint(tr(key));
+        }
+        div()
+            .debug_selector(|| "shared-media-search-empty".into())
+            .flex_1()
+            .flex()
+            .child(state)
+            .into_any_element()
+    }
+
+    /// The field text changed: an empty text goes back to the plain list
+    /// at once, typing waits for a quiet moment.
+    pub(super) fn shared_media_search_typed(&mut self, text: &str, cx: &mut Context<Self>) {
+        let Some(key) = self.shared_media_search_key() else {
+            return;
+        };
+        if self.media_search.key() != Some(key) {
+            return;
+        }
+        let text = text.trim().to_string();
+        if text.is_empty() || self.live.is_none() {
+            if let Some(field) = self.media_search.field_mut() {
+                field.debounce = None;
+            }
+            self.search_shared_media_now(key, &text, cx);
+            return;
+        }
+        let waiting = self.spawn_scoped(cx, async move |this, cx| {
+            cx.background_executor().timer(SEARCH_DEBOUNCE).await;
+            this.update(cx, |this, cx| {
+                if this.media_search.key() == Some(key) {
+                    this.search_shared_media_now(key, &text, cx);
+                }
+            })
+            .ok();
+        });
+        if let Some(field) = self.media_search.field_mut() {
+            field.debounce = Some(waiting);
+        }
+    }
+
+    fn search_shared_media_now(&mut self, key: SearchKey, text: &str, cx: &mut Context<Self>) {
+        let (_, tab) = key;
+        if let Some(live) = self.live.as_mut() {
+            if live.driver.search_shared_media(tab, text).is_err() {
+                self.set_note(StatusNote::error(tr(keys::Q_OPS_COULD_NOT_LOAD_THAT_TAB)));
+            }
+        } else if let Some(session) = self.demo_session.as_mut() {
+            session.media.shared_media.begin_search(tab, text);
+        }
+        cx.notify();
+    }
+
+    /// The `(chat, tab)` the field belongs to: the open gallery's tab,
+    /// when it searches.
+    fn shared_media_search_key(&self) -> Option<SearchKey> {
+        let gallery = &self.session()?.media.shared_media;
+        let chat_id = gallery.chat_id()?;
+        (gallery.open() && gallery.active_tab.searchable()).then_some((chat_id, gallery.active_tab))
+    }
+
+    /// Called as the shell lays out. A field made for another chat or
+    /// tab is replaced by a fresh empty one, so every way of changing the
+    /// tab or closing the gallery leaves no text behind and no pending
+    /// search (its timer checks the key).
+    pub(super) fn keep_shared_media_search_field(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let key = self.shared_media_search_key();
+        if self.media_search.key() == key {
+            return;
+        }
+        // The user was typing in the old field: carry the cursor to the new
+        // one, so a tab change from elsewhere does not strand the keyboard
+        // on an input that is no longer drawn.
+        let was_typing = self
+            .media_search
+            .input()
+            .is_some_and(|input| input.read(cx).focus_handle(cx).is_focused(window));
+        self.media_search.reopen(key, window, cx);
+        // Only a field that is drawn takes the cursor, and focus moves after
+        // the frame (render itself only swaps the field).
+        let drawn = key.is_some_and(|(_, tab)| {
+            self.session()
+                .is_some_and(|session| session.shared_media_search_shown(tab))
+        });
+        if was_typing
+            && drawn
+            && let Some(input) = self.media_search.input().cloned()
+        {
+            window.defer(cx, move |window, cx| {
+                input.update(cx, |input, cx| input.focus(window, cx));
+            });
+        }
+    }
+}
+
+#[cfg(test)]
+#[cfg(feature = "demo-capture")]
+#[path = "shared_media_search_tests.rs"]
+mod tests;

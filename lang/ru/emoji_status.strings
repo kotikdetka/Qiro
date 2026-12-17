@@ -1,0 +1,5 @@
+// emoji_status: the emoji status selector and its "Set Status for..." box (tdesktop English).
+"qro_emoji_status_collectibles" = "Коллекционные";
+"qro_emoji_status_search" = "Поиск эмодзи-статусов";
+"qro_emoji_status_selector" = "Эмодзи-статус";
+"qro_emoji_status_time_picker" = "Длительность статуса";

@@ -1,0 +1,38 @@
+# Qiro secret scanning. Extends the gitleaks default ruleset with a custom
+# rule for Telegram API hashes, and allowlists the two reviewed synthetic
+# secret-chat key-fingerprint fixtures (exact secret values only — never
+# whole files).
+
+title = "Qiro gitleaks config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+description = "Telegram API hash: 32 hex chars assigned to an api-hash credential name"
+id = "telegram-api-hash"
+regex = '''(?i)(?:api[_-]?hash|telegram[_-]?api[_-]?hash)["']?\s*[:=]\s*["']?[0-9a-f]{32}["']?'''
+tags = ["telegram", "api"]
+
+# Global allowlist for the two reviewed synthetic fixtures. NOTE: this MUST
+# be the singular [allowlist] table — gitleaks silently ignores the plural
+# [[allowlists]] form for the global allowlist (its config struct only
+# defines `Allowlist`), so the previous [[allowlists]] entries had no effect
+# and any split PR re-adding these fixture lines failed the secret scan.
+# Each entry is the literal secret value — a match anywhere else with a
+# different value still fails the scan.
+[allowlist]
+regexes = [
+    # synthetic secret-chat key_hash test fixture: base64 of bytes 0x00..0x1f
+    # (src/telegram/envelope.rs test)
+    '''AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIj''',
+    # synthetic secret-chat key fingerprint demo fixture: deterministic
+    # xorshift output, commented NOT a real key (src/ui screenshot demo and
+    # the same fixture in a src/state.rs test)
+    '''GUYMUT5VLuA6j7l7taiDAR9tM\+Y30on50Cklur/t\+/w57sWo''',
+    # synthetic web proxy carrier bridge token and hook key: counting hex
+    # digits up and down, never a real value (crates/webview-host
+    # src/carrier/script.rs tests)
+    '''00112233445566778899aabbccddeeff''',
+    '''ffeeddccbbaa99887766554433221100''',
+]

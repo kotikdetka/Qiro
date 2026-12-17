@@ -1,0 +1,16 @@
+// Send Location's map picker (tdesktop ui/controls/location_picker.cpp).
+"qro_location_venues_failed" = "Не удалось загрузить места.";
+"qro_location_venues_retry" = "Повторить";
+"qro_location_denied" = "Qiro не может использовать вашу геопозицию. Включите её в настройках конфиденциальности системы или перетащите карту к нужному месту.";
+"qro_location_unavailable" = "Ваша геопозиция сейчас недоступна. Перетащите карту к нужному месту.";
+"qro_location_my_location" = "Показать мою геопозицию";
+"qro_location_map" = "Карта. Перетащите её, чтобы переместить метку.";
+"qro_location_close_search" = "Закрыть поиск";
+// A bot keyboard's "request location" button (tdesktop only says it is unavailable; Telegram X confirms, then sends).
+"qro_location_request_title" = "Поделиться геопозицией";
+"qro_location_request_text" = "Поделиться текущей геопозицией с {bot_name}?";
+"qro_location_request_locating" = "Определение геопозиции…";
+"qro_location_request_denied" = "Qiro не может использовать вашу геопозицию. Включите её в настройках конфиденциальности системы и повторите попытку.";
+"qro_location_request_unavailable" = "Ваша геопозиция сейчас недоступна. Повторите попытку чуть позже.";
+"qro_location_request_retry" = "Повторить";
+"qro_location_request_bot_only" = "Запросить геопозицию может только бот";

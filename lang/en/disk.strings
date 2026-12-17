@@ -1,0 +1,15 @@
+"qro_disk_almost_full" = "Disk is almost full. Automatic downloads are paused.";
+"qro_disk_full_title" = "Disk is full";
+"lng_settings_manage_local_storage" = "Manage local storage";
+"qro_disk_full_body" = "Qiro closed its connection to keep your data safe, and will reconnect when enough space is free.\n\nQiro can't clear its cached files while it's disconnected, so free up space outside Qiro first. Once it reconnects, you can clear them in Settings › Data and Storage.";
+"qro_disk_full_sizes" = "Available: {free}\nNeeded: {needed}";
+"qro_disk_full_needed" = "Needed: {needed}";
+"qro_disk_full_last_time" = "The disk was full. Free up space to keep Qiro running.";
+"qro_disk_unwritable_title" = "Can't write to Qiro's data";
+"qro_disk_unwritable_body" = "Qiro closed its connection to keep your data safe, because the disk that holds its data is missing or can only be read.\n\nReconnect the disk, or check it for errors. Qiro reconnects by itself once it can write there again.";
+"qro_disk_full_in_call" = "Disk is full. Qiro will disconnect when the call ends.";
+"qro_disk_full_notice" = "Qiro disconnected to keep your data safe. Free up space and it reconnects by itself.";
+"qro_disk_unwritable_notice" = "Qiro disconnected to keep your data safe. The disk that holds its data is missing or can only be read.";
+"qro_disk_show_cached_files" = "Show cached files";
+"qro_disk_download_no_room" = "Not enough disk space to finish this download. Free up space and it resumes by itself.";
+"qro_disk_database_size" = "Message database: {size}. Kept so chats open without the network; clearing the cache leaves it.";

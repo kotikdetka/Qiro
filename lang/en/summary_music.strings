@@ -1,0 +1,14 @@
+"lng_summarize_header_title" = "AI summary";
+"lng_summarize_header_about" = "Click to see original text";
+"lng_translate_show_original" = "Show Original";
+"qro_summarize_post" = "Summarize";
+"qro_summarize_failed" = "Could not summarize the post.";
+"lng_story_music_add_to_saved" = "Add to Saved Messages";
+"lng_story_music_add_to_profile" = "Add to Profile";
+"lng_choose_audio" = "Choose an audio file";
+"lng_photo_editor_audio_remove" = "Remove Audio";
+"lng_story_preparing_video" = "Preparing video...";
+"qro_story_music_reading" = "Reading the audio file…";
+"qro_story_music_about" = "Plays with the story, up to the first minute.";
+"qro_story_music_could_not_read" = "Could not read this audio file.";
+"qro_story_music_could_not_mix" = "Could not add the music to the story.";

@@ -1,0 +1,4 @@
+"qro_payment_card_processing_error" = "Извините, произошла ошибка обработки.";
+"qro_payment_card_smartglocal_error" = "Ошибка SmartGlocal: {id}";
+"qro_payment_card_stripe_error" = "Ошибка Stripe: {id}";
+"qro_payment_test_title" = "{title} (тест)";

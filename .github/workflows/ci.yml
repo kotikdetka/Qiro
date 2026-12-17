@@ -1,0 +1,523 @@
+name: ci
+
+on:
+  push:
+    branches: [main, "cursor/**"]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  linux:
+    name: linux-fmt-clippy-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: app name copy
+        run: bash scripts/check-app-name.sh
+      # docs/contributing/structure.md: file size limit and shared files.
+      - name: file size
+        run: bash scripts/check-file-size.sh
+      # docs/decisions/language-packs.md: no new hard-coded English.
+      - name: interface strings
+        run: python3 scripts/check-lang.py
+      - name: interface strings check tests
+        run: python3 -m unittest discover -s scripts -p 'test_lng_reuse.py'
+      # docs/decisions/sweep-window-slot-scope.md: async work names its window.
+      - name: window scope
+        run: python3 scripts/check-window-scope.py
+      - name: window scope check tests
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_dialog_hosts.py'
+          python3 -m unittest discover -s scripts -p 'test_note_hosts.py'
+          python3 -m unittest discover -s scripts -p 'test_main_frame_queues.py'
+      # docs/decisions/account-scoped-ui-state.md: the account's UI is OnScreen.
+      - name: screen state
+        run: python3 scripts/check-screen-state.py
+      # A box holding a `Submit` must be settled (src/ui/box_submits.rs).
+      - name: submit settle
+        run: python3 scripts/check-submit-settle.py
+      - name: screen state check tests
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_lock_surfaces.py'
+          python3 -m unittest discover -s scripts -p 'test_single_writers.py'
+      # docs/contributing/state-machines.md: stages are one enum, not flags.
+      - name: implicit state
+        run: python3 scripts/check-implicit-state.py
+      # The same page, "What CI checks": the shapes the state sweeps kept
+      # finding. Each has a baseline that only shrinks; a new hit fails.
+      - name: stage enums
+        run: python3 scripts/check-stage-enums.py
+      - name: request match
+        run: python3 scripts/check-request-match.py
+      - name: owned timers
+        run: python3 scripts/check-owned-timers.py
+      # docs/contributing/panic-safety.md, rule 6: no new panicking borrows.
+      - name: refcell borrows
+        run: python3 scripts/check-refcell-borrows.py
+      - name: shape guard tests
+        run: python3 -m unittest discover -s scripts -p 'test_shape_guard.py'
+      # src/ui/dismiss_layer.rs: click-to-dismiss layers never pass clicks through.
+      - name: click through
+        run: python3 scripts/check-click-through.py
+      # Issue #1401: app-wide handlers need the kit's state in every window.
+      - name: window root
+        run: python3 scripts/check-window-root.py
+      # The window layout is decided in src/ui/chrome, never at a render site.
+      - name: layout style
+        run: python3 scripts/check-layout-style.py
+      # A request a box waits on has a box that takes its answer by request id.
+      - name: dialog answers
+        run: python3 scripts/check-dialog-answers.py
+      # A drain of one-shot notes shows every note, not the last.
+      - name: drained notes
+        run: python3 scripts/check-drained-notes.py
+      - name: hotspots
+        if: github.event_name == 'pull_request'
+        run: bash scripts/check-hotspots.sh ${{ github.event.pull_request.base.sha }}
+      - name: fmt
+        run: cargo fmt --all -- --check
+      - name: clippy (core)
+        run: cargo clippy --no-default-features --all-targets --locked -- -D warnings
+      # A test that hangs fails here instead of holding the job for 6 hours.
+      - name: tests (core + replay)
+        timeout-minutes: 30
+        run: cargo test --no-default-features --locked -- --nocapture
+      # The netlink watcher against a real kernel, in a fresh network
+      # namespace (src/net_watch/watcher_tests.rs). Ubuntu's AppArmor keeps
+      # user namespaces from holding capabilities unless this is off. A
+      # kernel without the key has no such restriction; a failed write
+      # fails here, where the cause is.
+      - name: tests (network watcher, Linux namespace)
+        timeout-minutes: 10
+        run: |
+          key=kernel.apparmor_restrict_unprivileged_userns
+          if sysctl -n "$key" >/dev/null 2>&1; then
+            sudo sysctl -w "$key=0"
+          fi
+          cargo test --no-default-features --locked --lib net_watch -- --ignored --nocapture
+      # UI integration tests: windows, dialogs and clicks against the demo
+      # app. GPUI's test platform is headless (no display, no-op text
+      # system), so no Xvfb; the packages are what the UI binary links.
+      - name: apt dependencies (UI build)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake pkg-config nasm \
+            zlib1g-dev libssl-dev libgtk-3-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libwayland-dev libxcb1-dev libx11-xcb-dev libxcb-xkb-dev libfontconfig-dev \
+            libfreetype-dev libasound2-dev libvulkan-dev libdbus-1-dev libclang-dev dbus
+      - name: tests (UI, headless)
+        run: cargo test --features demo-capture --locked --bin qiro
+      # Library tests behind the ui feature (the D-Bus battery listener and
+      # tray) and the vendored Linux backend's own tests; the second package
+      # turns on gpui/test-support. The battery test starts a private
+      # dbus-daemon.
+      - name: tests (UI library, vendored Linux backend)
+        run: >-
+          cargo test -p gpui-pre-linux -p qiro --lib --features qiro/demo-capture --locked --
+          battery_signal tray_sni present_retry recovery_timers wayland::client::tests wayland::clipboard::tests
+      # Right-to-left text on this OS's real text engine
+      # (docs/decisions/rtl-sweep.md): one contract checked against CoreText,
+      # DirectWrite and cosmic-text alike, and the input engine's own suite,
+      # whose bidi tests never ran before. Every OS job runs both, unfiltered.
+      - name: tests (text contract, input engine)
+        run: |
+          cargo test -p qiro-text-conformance --locked
+          cargo test -p gpui-base --features test-support --lib --locked
+      # Launch smoke (docs/decisions/ci-launch-smoke.md), pushes only so the
+      # required PR check stays as it is: the real window under Xvfb with
+      # Mesa lavapipe (software Vulkan). Reuses the target/ the tests just built.
+      - name: apt dependencies (launch smoke)
+        if: github.event_name == 'push'
+        run: |
+          sudo apt-get install -y --no-install-recommends \
+            xvfb xauth mesa-vulkan-drivers imagemagick
+      - name: build UI binary (launch smoke)
+        if: github.event_name == 'push'
+        run: cargo build --features demo-capture --locked --bin qiro
+      # Also fails when the idle window's main thread wakes more than this
+      # often (docs/decisions/sweep-idle-heartbeat.md): parked frame sources
+      # wake it 0 times a second, the old heartbeat 1, unparked 60.
+      - name: launch smoke (Xvfb + lavapipe)
+        if: github.event_name == 'push'
+        env:
+          IDLE_MAX_MAIN_PER_S: "0.5"
+        run: bash scripts/ci-launch-smoke.sh target/debug/qiro "$RUNNER_TEMP/launch-smoke"
+      - name: launch smoke pictures
+        if: github.event_name == 'push' && always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: launch-smoke-linux
+          path: ${{ runner.temp }}/launch-smoke
+          retention-days: 7
+          if-no-files-found: ignore
+      # The panic lints (docs/contributing/panic-safety.md) over the UI and
+      # the Linux-only code. qiro-webview needs WebKitGTK, so it is left out.
+      # Clippy's in-tests allowances only see a plain `#[cfg(test)]`.
+      - name: test cfg form
+        run: "! grep -rn 'cfg(all(test' src crates --include='*.rs'"
+      - name: clippy (UI)
+        run: cargo clippy --features demo-capture --all-targets --locked -p qiro -p qiro-calls-sys -p qiro-webview-protocol -- -D warnings
+      # The vendored X11 / Windows GPUI backends only build on their own OS;
+      # their shared idle-frame decision is std-only and tested standalone.
+      - name: tests (vendored GPUI frame idle)
+        run: bash scripts/test-frame-idle.sh
+      - name: tests (vendored GPUI refresh interval)
+        run: bash scripts/test-refresh-interval.sh
+      - name: tests (vendored GPUI window list)
+        run: bash scripts/test-window-list.sh
+      - name: tests (vendored GPUI X11 scale)
+        run: bash scripts/test-x11-scale.sh
+      - name: tests (vendored GPUI timer queue)
+        run: bash scripts/test-timer-queue.sh
+      - name: tests (vendored GPUI timer thread steps)
+        run: bash scripts/test-timer-step.sh
+      - name: tests (vendored GPUI window messages)
+        run: bash scripts/test-gpui-message.sh
+      - name: tests (vendored GPUI device recovery)
+        run: bash scripts/test-device-recovery.sh
+      - name: tests (vendored GPUI input rate)
+        run: bash scripts/test-input-rate.sh
+      # Same for the notification extras shared by the macOS and Windows backends.
+      - name: tests (vendored GPUI notification extras)
+        run: bash scripts/test-notification-extras.sh
+      - name: tests (vendored GPUI sized fonts)
+        run: bash scripts/test-sized-fonts.sh
+      # The vendored opus-decoder is not a workspace member; its FFT is
+      # std-only and tested standalone.
+      - name: tests (vendored opus-decoder FFT)
+        run: bash scripts/test-opus-fft.sh
+      - name: tests (vendored blocking pool)
+        run: bash scripts/test-blocking-pool.sh
+      - name: secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          config-path: .gitleaks.toml
+
+  # Web proxy carriers against the real system web view (docs/decisions/web-proxies.md):
+  # WebKitGTK under Xvfb here, WebView2 in carrier-live-windows. Not a required
+  # check. The helper's clippy runs here because the UI clippy leaves it out.
+  carrier-live-linux:
+    name: carrier-live-linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: apt dependencies (WebKitGTK, Xvfb)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev \
+            libsoup-3.0-dev xvfb xauth dbus-x11
+      # Ubuntu 24.04 blocks the unprivileged user namespaces WebKitGTK's
+      # bubblewrap sandbox needs; allow them rather than turn the sandbox off.
+      - name: allow the web view sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: clippy (qiro-webview)
+        run: cargo clippy -p qiro-webview --all-targets --locked -- -D warnings
+      - name: carrier live tests (helper)
+        timeout-minutes: 30
+        env:
+          CARRIER_SOAK_SECS: "130"
+        run: dbus-run-session -- xvfb-run -a cargo test -p qiro-webview --locked --test carrier_live -- --ignored --test-threads=1 --nocapture
+      - name: carrier live tests (Qiro's host)
+        timeout-minutes: 30
+        env:
+          QIRO_CARRIER_HELPER: target/debug/qiro-webview
+          QIRO_WEBVIEW_CARRIER_LOOPBACK: "1"
+        run: dbus-run-session -- xvfb-run -a cargo test --no-default-features --locked --lib helper_live -- --ignored --nocapture
+
+  # On pushes, and on PRs that touch the carrier code (WebView2 has no other
+  # PR coverage).
+  carrier-live-windows:
+    name: carrier-live-windows
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: carrier code changed
+        id: changed
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" != pull_request ] || git diff --name-only "$BASE"...HEAD | grep -qE '^(crates/webview-host|crates/webview-protocol|src/proxy_carrier)/|^\.github/workflows/ci\.yml$'; then
+            echo run=true >> "$GITHUB_OUTPUT"
+          else
+            echo run=false >> "$GITHUB_OUTPUT"
+          fi
+      - uses: dtolnay/rust-toolchain@master
+        if: steps.changed.outputs.run == 'true'
+        with:
+          toolchain: 1.100.1
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        if: steps.changed.outputs.run == 'true'
+      - name: clippy (qiro-webview)
+        if: steps.changed.outputs.run == 'true'
+        run: cargo clippy -p qiro-webview --all-targets --locked -- -D warnings
+      - name: carrier live tests (helper)
+        if: steps.changed.outputs.run == 'true'
+        timeout-minutes: 30
+        env:
+          CARRIER_SOAK_SECS: "130"
+          # The helper's path-free trace of what WebView2 refused or cancelled.
+          QIRO_WEBVIEW_DEBUG: "1"
+        run: cargo test -p qiro-webview --locked --test carrier_live -- --ignored --test-threads=1 --nocapture
+      - name: carrier live tests (Qiro's host)
+        if: steps.changed.outputs.run == 'true'
+        timeout-minutes: 30
+        env:
+          QIRO_CARRIER_HELPER: target/debug/qiro-webview.exe
+          QIRO_WEBVIEW_DEBUG: "1"
+          QIRO_WEBVIEW_CARRIER_LOOPBACK: "1"
+        run: cargo test --no-default-features --locked --lib helper_live -- --ignored --nocapture
+
+  # The Windows network watcher (src/net_watch/watcher_tests.rs) and the
+  # rest of net_watch on a Windows kernel.
+  net-watch-windows:
+    name: net-watch-windows
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+      - uses: Swatinem/rust-cache@v2
+      - name: tests (network watcher, Windows)
+        timeout-minutes: 10
+        run: cargo test --no-default-features --locked --lib net_watch -- --nocapture
+
+  # Not required checks, main only. The packaging jobs live in reusable workflows shared
+  # with release.yml (docs/decisions/codex-release-pipeline.md); CI never passes
+  # the Telegram credential secrets, so these builds embed nothing.
+  # Linux: UI + native libs, relocatable package (docs/decisions/codex-linux-package.md).
+  # Each package workflow builds the call library it ships
+  # (qiro-calls.yml, docs/decisions/tgcalls-engine.md) for its own targets;
+  # the library's Rust tests run here.
+  calls-tests:
+    name: calls-tests
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/qiro-calls.yml
+    with:
+      mode: test
+
+  linux-package:
+    name: linux-package
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/package-linux.yml
+
+  # Every PR compiles the Windows build, so Windows-only code (the vendored
+  # GPUI platform under third_party/gpui-pre-windows, cfg(windows) code in
+  # src) can't break unseen until a push to main.
+  windows-check:
+    name: windows-check
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo check (UI, all targets)
+        run: cargo check --features demo-capture --all-targets --locked
+      # Windows behavior no hardware is needed for: renames onto a file a
+      # real handle holds, a failing ShellExecuteW, the timer thread's
+      # resolution and the file picker's path.
+      - name: tests (Windows file, shell and timer behavior)
+        run: >-
+          cargo test --no-default-features --locked --lib --
+          export::copy::tests::windows_ settings::tests::windows_ platform::tests::windows_
+      - name: tests (vendored GPUI timer and file picker)
+        run: >-
+          cargo test -p gpui-pre-windows -p qiro --lib --features qiro/demo-capture --locked --
+          timer_thread::tests file_picker_tests direct_write::tests clipboard::tests
+      # Right-to-left text on this OS's real text engine
+      # (docs/decisions/rtl-sweep.md): one contract checked against CoreText,
+      # DirectWrite and cosmic-text alike, and the input engine's own suite,
+      # whose bidi tests never ran before. Every OS job runs both, unfiltered.
+      - name: tests (text contract, input engine)
+        # bash stops at the first failing command; pwsh would run on past it.
+        shell: bash
+        run: |
+          cargo test -p qiro-text-conformance --locked
+          cargo test -p gpui-base --features test-support --lib --locked
+
+  # The message-widget runtime on Windows (docs/decisions/message-widgets.md):
+  # MSVC builds of QuickJS, litehtml and the sandbox, and Intl on the system
+  # ICU, which only Windows uses. Boots every corpus widget and paints it.
+  windows-widgets:
+    name: windows-widgets
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+      - uses: Swatinem/rust-cache@v2
+      - name: widget runtime tests (painter)
+        run: >-
+          cargo test --features demo-capture --locked --bin qiro --
+          widget_runtime:: widgets_state --skip smoke_tests
+      # One at a time under the debugger, so a native crash leaves its stack.
+      - name: widget runtime tests (boot real widgets)
+        shell: pwsh
+        env:
+          CFLAGS: /Z7
+          CXXFLAGS: /Z7
+        run: |
+          $json = cargo test --features demo-capture --locked --bin qiro --no-run --message-format=json
+          $exe = ($json | ForEach-Object { try { $_ | ConvertFrom-Json } catch { $null } } |
+            Where-Object { $_.executable -and $_.profile.test -and $_.target.name -eq 'qiro' } |
+            Select-Object -Last 1).executable
+          $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+          if (Test-Path $cdb) {
+            & $cdb -g -G -lines -c ".symfix+ ; .reload ; .ecxr ; kn 80 ; q" $exe smoke_tests --test-threads=1 --nocapture
+          } else {
+            & $exe smoke_tests --test-threads=1 --nocapture
+          }
+          exit $LASTEXITCODE
+
+  # Launch smoke on Windows (docs/decisions/ci-launch-smoke.md): the real window
+  # on a hosted runner without a GPU (WARP). Pushes only, not a required check.
+  windows-launch-smoke:
+    name: windows-launch-smoke
+    if: github.event_name == 'push'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+      - uses: Swatinem/rust-cache@v2
+      - name: build UI binary
+        run: cargo build --features demo-capture --locked --bin qiro
+      - name: launch smoke (WARP)
+        shell: pwsh
+        run: scripts/ci-launch-smoke.ps1 target/debug/qiro.exe "$env:RUNNER_TEMP/launch-smoke"
+      - name: launch smoke pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: launch-smoke-windows
+          path: ${{ runner.temp }}/launch-smoke
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # Windows zip (docs/decisions/codex-windows-package.md).
+  windows:
+    name: windows
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/package-windows.yml
+
+  # The release's Qiro.app, on a GitHub-hosted arm64 runner (never the
+  # personal Mac), so release packaging breaks show up before a tag does.
+  macos-package:
+    name: macos-package
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/package-macos.yml
+
+  # The Metal renderer's tests against the hosted Mac's device. On pushes, and on
+  # PRs that touch the renderer. Not a required check.
+  macos-metal:
+    name: macos-metal
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: renderer code changed
+        id: changed
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" != pull_request ] || git diff --name-only "$BASE"...HEAD | grep -qE '^third_party/gpui-pre-apple/|^\.github/workflows/ci\.yml$'; then
+            echo run=true >> "$GITHUB_OUTPUT"
+          else
+            echo run=false >> "$GITHUB_OUTPUT"
+          fi
+      - uses: dtolnay/rust-toolchain@master
+        if: steps.changed.outputs.run == 'true'
+        with:
+          toolchain: 1.100.1
+      - uses: Swatinem/rust-cache@v2
+        if: steps.changed.outputs.run == 'true'
+      - name: Metal toolchain
+        if: steps.changed.outputs.run == 'true'
+        run: bash scripts/ensure-metal-toolchain.sh
+      # The guard keeps the metallib test from dropping out of the run unnoticed.
+      - name: tests (Metal renderer)
+        if: steps.changed.outputs.run == 'true'
+        env:
+          QIRO_REQUIRE_METALLIB: '1'
+        run: cargo test -p gpui-pre-apple --lib --locked -- metal_renderer::tests text_system::tests::test_kept_fonts text_system::tests::test_adjacent_runs
+
+  # Right-to-left text on CoreText (docs/decisions/rtl-sweep.md), on every PR:
+  # the same text contract the Linux and Windows jobs check on their engines,
+  # and the input engine's suite. Not a required check.
+  macos-text:
+    name: macos-text
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+      - uses: Swatinem/rust-cache@v2
+      - name: tests (text contract, input engine)
+        run: |
+          cargo test -p qiro-text-conformance --locked
+          cargo test -p gpui-base --features test-support --lib --locked
+
+  # Packaging runs on pushes to main only; PRs get the Linux check. The macOS UI
+  # build runs after merge through qiro-ui-build.yml (push to main). Public PR
+  # workflows must never target the personal Mac.
+
+  # Not a required check (docs/decisions/codex-legal-compliance.md): fails when a
+  # crate brings a license that deny.toml does not allow, when a locked crate has
+  # a RustSec vulnerability or was yanked, or when THIRD_PARTY_LICENSES.md no
+  # longer matches Cargo.lock.
+  licenses:
+    name: licenses
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny@0.20.2,cargo-about@0.9.2
+      - name: crate licenses are on the allow-list
+        run: cargo deny --locked check licenses
+      - name: no known vulnerabilities or yanked crates
+        run: cargo deny --locked check advisories
+      - name: THIRD_PARTY_LICENSES.md is current
+        run: bash scripts/third-party-licenses.sh --check

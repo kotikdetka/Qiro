@@ -1,0 +1,3 @@
+# In-flight stages that hold nothing to match or cancel (scripts/check-stage-enums.py).
+# <rule>:<Enum>::<Variant> <count>. Only remove lines.
+bare:PaneMode::Connecting 1

@@ -1,0 +1,14 @@
+# qro_* keys whose English equals an lng_* text but means something else
+# (scripts/check-lang.py). One per line: the key, a space, and the reason the
+# meaning differs, e.g. "qro_door_open adjective (a state); lng_* has the verb".
+# Unlike scripts/lng-reuse-baseline.txt this list may grow, but every entry
+# needs a reason a reviewer can check.
+qro_chat_link_style_invalid style-link toast; the lng_* key is an AI compose tone error
+qro_misc_email_address form field label; lng_action_secure_email names a Passport document kind.
+qro_chatlist_email_address form field label; lng_action_secure_email names a Passport document kind.
+qro_money_email_address form field label; lng_action_secure_email names a Passport document kind.
+qro_people_topic_info_status a forum topic's status row; lng_proxy_box_status is the proxy connection status.
+qro_service_web_app a mini app with no title in a service message; lng_status_bot_app is the lowercase bot status line.
+qro_whats_new_retry reloads the What's New page; lng_story_upload_retry is the failed story's menu item and some languages word it as uploading again.
+qro_ops_err_try_again lowercase tail of a password error sentence; lng_story_upload_retry is a menu item for a failed story upload.
+qro_location_request_retry asks for the location again; lng_story_upload_retry is a menu item for a failed story upload.

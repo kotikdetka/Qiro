@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.kotikdetka.Qiro</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary=https://github.com/kotikdetka/Qiro/blob/main/LICENSE</project_license>
+  <name>Qiro</name>
+  <summary>Unofficial Telegram client</summary>
+  <developer id="io.github.kotikdetka">
+    <name>Idan Birman</name>
+  </developer>
+  <description>
+    <p>
+      Qiro is an independent desktop app for chatting on Telegram. It signs in to your
+      existing Telegram account and keeps your chats, groups and channels in sync with your
+      other devices.
+    </p>
+    <ul>
+      <li>Chats, groups, channels and forum topics, with folders and an archive</li>
+      <li>Photos, videos, files, voice notes, stickers, animated emoji and GIFs</li>
+      <li>Voice and video calls, and screen sharing</li>
+      <li>Stories, polls, reactions, replies and edits</li>
+      <li>Light and dark themes, accent colors and Telegram Desktop theme files</li>
+      <li>Several accounts, a local passcode and auto-lock</li>
+    </ul>
+    <p>
+      Qiro is not affiliated with, endorsed by, or sponsored by Telegram. It uses the
+      official Telegram API through TDLib.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.kotikdetka.Qiro.desktop</launchable>
+  <url type="homepage">https://kotikdetka.github.io/Qiro/</url>
+  <url type="bugtracker">https://github.com/kotikdetka/Qiro/issues</url>
+  <url type="vcs-browser">https://github.com/kotikdetka/Qiro</url>
+  <categories>
+    <category>Network</category>
+    <category>InstantMessaging</category>
+  </categories>
+  <keywords>
+    <keyword>telegram</keyword>
+    <keyword>tg</keyword>
+    <keyword>messenger</keyword>
+    <keyword>messaging</keyword>
+    <keyword>chat</keyword>
+  </keywords>
+  <branding>
+    <color type="primary" scheme_preference="light">#5fc7fb</color>
+    <color type="primary" scheme_preference="dark">#03263f</color>
+  </branding>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/kotikdetka/Qiro/main/docs/screenshots/flatpak/chat-light.png</image>
+      <caption>A group chat with a link preview and a reply</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/kotikdetka/Qiro/main/docs/screenshots/flatpak/channel-light.png</image>
+      <caption>A channel with photos and reactions</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/kotikdetka/Qiro/main/docs/screenshots/flatpak/poll-dark.png</image>
+      <caption>Polls and quizzes in the dark theme</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/kotikdetka/Qiro/main/docs/screenshots/flatpak/appearance-dark.png</image>
+      <caption>Themes and accent colors</caption>
+    </screenshot>
+  </screenshots>
+  <requires>
+    <display_length compare="ge">480</display_length>
+    <internet>always</internet>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <provides>
+    <binary>qiro</binary>
+    <mediatype>x-scheme-handler/tg</mediatype>
+  </provides>
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">intense</content_attribute>
+    <content_attribute id="social-audio">intense</content_attribute>
+    <content_attribute id="social-contacts">intense</content_attribute>
+    <content_attribute id="social-location">intense</content_attribute>
+    <content_attribute id="money-purchasing">intense</content_attribute>
+    <content_attribute id="money-advertising">moderate</content_attribute>
+  </content_rating>
+  <releases>
+    <release version="2026.1103.4954" date="2026-11-03">
+      <url type="details">https://github.com/kotikdetka/Qiro/releases</url>
+      <description>
+        <p>New ways to install: a macOS disk image, a Windows installer, Homebrew and Chocolatey. Inside Flatpak, Qiro now uses its Flatpak app id and hides settings that cannot work in the sandbox.</p>
+      </description>
+    </release>
+    <release version="2026.1103.4940" date="2026-11-03">
+      <url type="details">https://github.com/kotikdetka/Qiro/releases</url>
+      <description>
+        <p>New poll design, wallpapers set by the other person, and notifications that open the chat with the cursor in the message box.</p>
+      </description>
+    </release>
+    <release version="2026.1102.4879" date="2026-11-02">
+      <url type="details">https://github.com/kotikdetka/Qiro/releases</url>
+      <description>
+        <p>More picture formats can be sent as photos, and the cache is kept to 1 GB by default.</p>
+      </description>
+    </release>
+    <release version="2026.1031.4046" date="2026-10-31">
+      <url type="details">https://github.com/kotikdetka/Qiro/releases</url>
+      <description>
+        <p>Chats in their own windows use less memory and CPU, and voice notes take far less CPU.</p>
+      </description>
+    </release>
+    <release version="2026.1031.4016" date="2026-10-31">
+      <url type="details">https://github.com/kotikdetka/Qiro/releases</url>
+      <description>
+        <p>Lower memory use through long sessions, and less CPU when sounds play.</p>
+      </description>
+    </release>
+  </releases>
+</component>

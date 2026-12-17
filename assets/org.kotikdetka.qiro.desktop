@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Qiro
+Comment=Unofficial Telegram desktop client
+Exec=qiro %u
+Icon=qiro
+Terminal=false
+StartupWMClass=org.kotikdetka.qiro
+Categories=Network;Chat;
+MimeType=x-scheme-handler/tg;
+Actions=quit;
+
+[Desktop Action quit]
+Name=Quit Qiro
+Exec=qiro --quit
+Icon=application-exit

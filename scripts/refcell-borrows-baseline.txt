@@ -1,0 +1,2 @@
+# RefCell borrows that can panic (scripts/check-refcell-borrows.py).
+# <Type::function>::<receiver>.<call> <count>. Only remove lines or lower counts.

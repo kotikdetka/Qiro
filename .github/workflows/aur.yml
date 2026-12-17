@@ -1,0 +1,110 @@
+name: aur
+# The AUR package qiro-bin (packaging/aur/): written for a published
+# release, built, installed and run in an Arch Linux container, then pushed to
+# aur.archlinux.org when AUR_SSH_KEY is set (a stable release, or a manual run
+# with push=true). A pull request that changes the package tests it against
+# the latest release. docs/decisions/distribution-channels.md
+on:
+  # Sent by release-published.yml, so this runs main's code, never an old
+  # tag's (the `publish` environment takes main only).
+  repository_dispatch:
+    types: [release-published]
+  pull_request:
+    paths:
+      - 'packaging/aur/**'
+      - '.github/workflows/aur.yml'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (vYEAR.MONTHDAY.COMMITS); empty for the latest release'
+        required: false
+        default: ''
+      push:
+        description: 'Push the package to aur.archlinux.org'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Publishing trusts only the newest release whose files all match their
+  # signatures (scripts/release_verify.py): anyone with write access can
+  # replace an unsigned release's files or recreate an old release.
+  verify:
+    if: ${{ (github.event_name == 'repository_dispatch' && !github.event.client_payload.prerelease) || inputs.push }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: the release is the newest signed one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.client_payload.tag || inputs.tag }}
+        run: |
+          newest="$(python3 scripts/release_verify.py pick | python3 -c 'import json, sys; r = json.load(sys.stdin); print(r["tag_name"] if r else "")')"
+          [ -n "$TAG" ] || { echo "::error::name the release tag to publish"; exit 1; }
+          [ -n "$newest" ] && [ "$newest" = "$TAG" ] || { echo "::error::$TAG is not the newest signed release (${newest:-none}); not publishing"; exit 1; }
+          echo "publishing $TAG"
+
+  aur:
+    needs: verify
+    if: ${{ !failure() && !cancelled() && (github.event_name != 'repository_dispatch' || !github.event.client_payload.prerelease) }}
+    # Pushing uses AUR_SSH_KEY, which lives in the `publish` environment (main
+    # and v* tags only); test runs get no environment and push nothing.
+    environment: ${{ (github.event_name == 'repository_dispatch' || inputs.push) && 'publish' || '' }}
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 30
+    steps:
+      - name: tools
+        run: pacman -Syu --noconfirm --needed git openssh python github-cli
+      - uses: actions/checkout@v7
+      - name: version
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.client_payload.tag || inputs.tag }}
+        run: |
+          [ -n "$TAG" ] || TAG="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - name: write the package
+        run: |
+          useradd -m builder
+          echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
+          python packaging/aur/make-pkgbuild.py '${{ steps.v.outputs.version }}' /home/builder/qiro-bin
+          chown -R builder /home/builder/qiro-bin
+          cd /home/builder/qiro-bin
+          sudo -u builder makepkg --printsrcinfo > .SRCINFO
+          cat PKGBUILD
+      - name: build, install and run
+        run: |
+          cd /home/builder/qiro-bin
+          # mesa provides vulkan-driver, the one virtual dependency.
+          pacman -S --noconfirm --needed mesa
+          sudo -u builder makepkg --syncdeps --noconfirm
+          pacman -U --noconfirm qiro-bin-*.pkg.tar.zst
+          v="$(qiro --version)"
+          [ "$v" = 'Qiro ${{ steps.v.outputs.version }}' ] || { echo "installed --version: $v"; exit 1; }
+          test -f /usr/share/applications/org.kotikdetka.qiro.desktop
+          test -f /usr/share/icons/hicolor/256x256/apps/qiro.png
+          pacman -R --noconfirm qiro-bin
+          test ! -e /usr/lib/qiro
+      - name: push
+        if: ${{ github.event_name == 'repository_dispatch' || inputs.push }}
+        env:
+          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+        run: |
+          if [ -z "$AUR_SSH_KEY" ]; then echo '::notice::AUR_SSH_KEY is not set: the package was tested but not pushed'; exit 0; fi
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$AUR_SSH_KEY" > ~/.ssh/aur && chmod 600 ~/.ssh/aur
+          ssh-keyscan -t ed25519 aur.archlinux.org >> ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND='ssh -i ~/.ssh/aur -o IdentitiesOnly=yes'
+          git clone ssh://aur@aur.archlinux.org/qiro-bin.git aur
+          cp /home/builder/qiro-bin/PKGBUILD /home/builder/qiro-bin/.SRCINFO aur/
+          cd aur
+          git config user.name 'kotikdetka'
+          git config user.email 'kotikdetka@users.noreply.github.com'
+          git add PKGBUILD .SRCINFO
+          if git diff --cached --quiet; then echo 'AUR already has this version'; exit 0; fi
+          git commit -m 'Update to ${{ steps.v.outputs.version }}'
+          git push origin HEAD:master

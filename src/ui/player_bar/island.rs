@@ -1,0 +1,541 @@
+//! The music island: Qiro's player for music (`qiro/music/
+//! qiro_island.cpp`). A black pill centred in the chat header shows the
+//! cover, the title and moving bars; hovered, it opens into a card with the
+//! progress, the transport row and the volume / close row. Voice notes keep
+//! the strip (`player_bar`).
+//!
+//! The island is black in every theme, as Qiro's (`QColor(0, 0, 0)`):
+//! the cover and the white controls read over it.
+#![deny(clippy::indexing_slicing)]
+
+use super::*;
+use std::time::Duration;
+
+/// Secondary text on the island (Qiro's artist line, `#8e8e93`).
+pub(super) const ISLAND_MUTED: u32 = 0x8e8e93;
+/// The closed pill (Qiro: 37 high, 150..260 wide, padding 7, cover 24).
+const PILL_H: f32 = 37.;
+const PILL_MIN_W: f32 = 150.;
+const PILL_MAX_W: f32 = 260.;
+/// The open card (Qiro: 372 × 202, radius 46, padding 18, cover 58).
+const CARD_W: f32 = 372.;
+const CARD_H: f32 = 202.;
+const CARD_RADIUS: f32 = 46.;
+const OPEN_MS: u64 = 260;
+
+/// Which face the island shows: the pill, or the card while hovered.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(in crate::ui) enum IslandView {
+    #[default]
+    Pill,
+    Card,
+}
+
+fn white_a(alpha: f32) -> Hsla {
+    hsla(0., 0., 1., alpha)
+}
+
+/// Qiro's expand curve (0.387, 0.792): fast out, soft landing.
+fn ease_open(t: f32) -> f32 {
+    1. - (1. - t).powf(2.6)
+}
+
+impl QiroApp {
+    /// Music plays and a chat header is there to hold the island.
+    pub(in crate::ui) fn island_shows(&self) -> bool {
+        self.active_playback_kind() == PlaybackKind::Audio
+            && self.active_playback_id().is_some()
+            && self.playback.track_duration().is_some()
+            && self.active_position_secs().is_some()
+            && self.session().and_then(|s| s.open_chat_id()).is_some()
+    }
+
+    /// The header with the island centred over it, or the header alone.
+    pub(in crate::ui) fn with_island(
+        &mut self,
+        header: AnyElement,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        if !self.island_shows() {
+            return header;
+        }
+        let Some(island) = self.island(cx) else {
+            return header;
+        };
+        div()
+            .relative()
+            .child(header)
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        // A pill-high slot: the card grows down out of it,
+                        // drawn last so the header card's clip and the
+                        // history under it do not cut it.
+                        div()
+                            .h(px(PILL_H))
+                            .w(px(CARD_W))
+                            .flex()
+                            .justify_center()
+                            .items_start()
+                            .child(deferred(island).with_priority(2)),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn island_cover(&self) -> Option<std::path::PathBuf> {
+        let chat = self.playback.active.chat()?;
+        let id = self.active_playback_id()?;
+        let session = self.session()?;
+        let cover = session
+            .histories
+            .get(&chat.0)?
+            .ordered()
+            .into_iter()
+            .find(|m| m.id == id)
+            .and_then(|m| match &m.content {
+                MessageContent::Audio(audio) => audio.cover_file_id(),
+                _ => None,
+            })?;
+        let roots = self.media_display_roots();
+        session
+            .media
+            .files
+            .get(&cover.0)
+            .and_then(|file| file.usable_path())
+            .and_then(|path| qiro::local_path::sandboxed_display_path(path, &roots))
+    }
+
+    fn island(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let id = self.active_playback_id()?;
+        let duration = self.playback.track_duration()?;
+        let position = self.active_position_secs()?;
+        let chat = self.playback.active.chat()?;
+        let meta = self
+            .playback
+            .active
+            .track()
+            .and_then(|track| track.meta.clone())
+            .unwrap_or_else(|| self.track_meta_for(chat, id, PlaybackKind::Audio));
+        let playing = self.is_playing();
+        let cover = self.island_cover();
+        let view = self.playback.player.island;
+
+        let island = div()
+            .id("player-island")
+            .flex_none()
+            .occlude()
+            .overflow_hidden()
+            .bg(gpui_kit::black())
+            .text_color(gpui_kit::white())
+            .role(Role::Group)
+            .aria_label(tr(keys::Q_AV_NOW_PLAYING))
+            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                let view = if *hovered {
+                    IslandView::Card
+                } else {
+                    IslandView::Pill
+                };
+                if this.playback.player.island != view {
+                    this.playback.player.island = view;
+                    cx.notify();
+                }
+            }));
+
+        Some(match view {
+            IslandView::Pill => island
+                .h(px(PILL_H))
+                .min_w(px(PILL_MIN_W))
+                .max_w(px(PILL_MAX_W))
+                .rounded(px(PILL_H / 2.))
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .pl(px(7.))
+                .pr(px(11.))
+                .child(cover_square(cover, 24., 7.))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(px(13.))
+                        .font_weight(FontWeight::BOLD)
+                        .child(super::super::bidi_line::name_line(meta.title)),
+                )
+                .child(equalizer(playing))
+                .into_any_element(),
+            IslandView::Card => {
+                let body = self.island_card(meta, cover, duration, position, playing, cx);
+                island
+                    .w(px(CARD_W))
+                    .rounded(px(CARD_RADIUS))
+                    .child(body)
+                    .with_animation(
+                        "player-island-open",
+                        Animation::new(Duration::from_millis(OPEN_MS)),
+                        |card, t| {
+                            let t = if crate::ui::motion::interface_animations_off() {
+                                1.
+                            } else {
+                                ease_open(t)
+                            };
+                            card.h(px(PILL_H + (CARD_H - PILL_H) * t))
+                                .opacity(0.6 + 0.4 * t)
+                        },
+                    )
+                    .into_any_element()
+            }
+        })
+    }
+
+    fn island_card(
+        &mut self,
+        meta: TrackMeta,
+        cover: Option<std::path::PathBuf>,
+        duration: f64,
+        position: f64,
+        playing: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let slider = self.player_bar_slider(cx);
+        let elapsed = self.playback.scrub().preview().unwrap_or(position);
+        let progress = if duration > 0.0 {
+            (elapsed / duration).clamp(0.0, 1.0) as f32
+        } else {
+            0.0
+        };
+        let hover = self
+            .playback
+            .seek_hover()
+            .filter(|hover| hover.site == SeekSite::PlayerBar)
+            .map(|hover| hover.at);
+        let dragging = self.playback.scrub().is_dragging();
+        let (can_previous, can_next) = self.playlist_can_move();
+        let (repeat, order) = (self.playback.player.repeat, self.playback.player.order);
+        let muted = self.players.volume.is_muted();
+        let lyrics_open = matches!(
+            self.playback.player.lyrics,
+            super::lyrics_panel::LyricsPanel::Open { .. }
+        );
+        let muted_text: Hsla = rgb(ISLAND_MUTED).into();
+        let remaining = (duration - elapsed).max(0.0);
+
+        let head = div()
+            .flex()
+            .items_center()
+            .gap(px(14.))
+            .child(cover_square(cover, 58., 12.))
+            .child(
+                div()
+                    .id("player-island-jump")
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.))
+                    .role(Role::Button)
+                    .aria_label(tr(keys::Q_AV_GO_TO_MESSAGE))
+                    .cursor_pointer()
+                    .on_click(cx.listener(|this, _, window, cx| this.jump_to_playing(window, cx)))
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(px(15.))
+                            .font_weight(FontWeight::BOLD)
+                            .child(super::super::bidi_line::name_line(meta.title)),
+                    )
+                    .when(!meta.subtitle.is_empty(), |this| {
+                        this.child(
+                            div()
+                                .truncate()
+                                .text_size(px(13.))
+                                .text_color(muted_text)
+                                .child(super::super::bidi_line::one_line_plain(meta.subtitle)),
+                        )
+                    }),
+            );
+
+        let progress_row = div()
+            .flex()
+            .flex_col()
+            .gap(px(2.))
+            .child(
+                AudioScrubber::new(
+                    "player-island-seek",
+                    &slider,
+                    ScrubberFace::Line,
+                    gpui_kit::white(),
+                    QiroApp::seek_hover_handler(SeekSite::PlayerBar, cx),
+                )
+                .progress(progress)
+                .hover(hover)
+                .dragging(dragging),
+            )
+            .child(
+                div()
+                    .flex()
+                    .justify_between()
+                    .text_size(px(12.))
+                    .text_color(muted_text)
+                    .child(format_voice_duration(elapsed as i32))
+                    .child(format!("-{}", format_voice_duration(remaining as i32))),
+            );
+
+        let transport = div()
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(px(22.))
+            .child(
+                island_button(
+                    "player-island-order",
+                    IconName::Shuffle,
+                    20.,
+                    match order {
+                        OrderMode::InOrder => tr(keys::Q_AV_ORDER_IN_ORDER),
+                        OrderMode::Reverse => tr(keys::Q_AV_ORDER_NEWEST_FIRST),
+                        OrderMode::Shuffle => tr(keys::Q_AV_ORDER_SHUFFLE),
+                    },
+                    order != OrderMode::InOrder,
+                    true,
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.playback.player.order = this.playback.player.order.cycled();
+                    this.playback.player.shuffle.clear();
+                    cx.notify();
+                })),
+            )
+            .child(
+                island_button(
+                    "player-island-prev",
+                    IconName::SkipBack,
+                    26.,
+                    tr(keys::Q_AV_PREVIOUS_TRACK),
+                    false,
+                    can_previous,
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.player_step(Step::Previous, cx))),
+            )
+            .child(
+                island_button(
+                    "player-island-play",
+                    if playing {
+                        IconName::Pause
+                    } else {
+                        IconName::Play
+                    },
+                    30.,
+                    if playing {
+                        tr(keys::MAC_MENU_PLAYER_PAUSE)
+                    } else {
+                        tr(keys::Q_AV_PLAY)
+                    },
+                    false,
+                    true,
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.toggle_active_playback(cx))),
+            )
+            .child(
+                island_button(
+                    "player-island-next",
+                    IconName::SkipForward,
+                    26.,
+                    tr(keys::Q_AV_NEXT_TRACK),
+                    false,
+                    can_next,
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.player_step(Step::Next, cx))),
+            )
+            .child(
+                island_button(
+                    "player-island-repeat",
+                    if repeat == RepeatMode::One {
+                        IconName::Repeat1
+                    } else {
+                        IconName::Repeat
+                    },
+                    20.,
+                    match repeat {
+                        RepeatMode::Off => tr(keys::Q_AV_REPEAT_OFF),
+                        RepeatMode::One => tr(keys::Q_AV_REPEAT_THIS_TRACK),
+                        RepeatMode::All => tr(keys::Q_AV_REPEAT_ALL_TRACKS),
+                    },
+                    repeat != RepeatMode::Off,
+                    true,
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.playback.player.repeat = this.playback.player.repeat.cycled();
+                    cx.notify();
+                })),
+            );
+
+        let bottom = div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .child(
+                island_button(
+                    "player-island-volume",
+                    if muted {
+                        IconName::VolumeX
+                    } else {
+                        IconName::Volume2
+                    },
+                    18.,
+                    if muted {
+                        tr(keys::Q_AV_UNMUTE)
+                    } else {
+                        tr(keys::GROUP_CALL_CONTEXT_MUTE)
+                    },
+                    false,
+                    true,
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.toggle_playback_mute(cx))),
+            )
+            .child(
+                island_button(
+                    "player-island-lyrics",
+                    IconName::Quote,
+                    18.,
+                    tr(keys::Q_AV_LYRICS),
+                    lyrics_open,
+                    true,
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.toggle_lyrics(cx))),
+            )
+            .child(
+                island_button(
+                    "player-island-close",
+                    IconName::X,
+                    18.,
+                    tr(keys::Q_AV_CLOSE_PLAYER),
+                    false,
+                    true,
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.close_player(cx))),
+            );
+
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .justify_between()
+            .px(px(18.))
+            .pt(px(18.))
+            .pb(px(10.))
+            .child(head)
+            .child(progress_row)
+            .child(transport)
+            .child(bottom)
+            .into_any_element()
+    }
+}
+
+/// The track's cover, or a note on a dark square while it has none.
+fn cover_square(cover: Option<std::path::PathBuf>, size: f32, radius: f32) -> AnyElement {
+    match cover {
+        Some(path) => img(crate::ui::image_budget::sized_media(
+            &path,
+            (px(size), px(size)),
+            None,
+            crate::ui::image_budget::Fit::Cover,
+        ))
+        .size(px(size))
+        .flex_none()
+        .rounded(px(radius))
+        .object_fit(ObjectFit::Cover)
+        .into_any_element(),
+        None => div()
+            .size(px(size))
+            .flex_none()
+            .rounded(px(radius))
+            .bg(white_a(0.14))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                Icon::new(IconName::Music)
+                    .size(px(size * 0.5))
+                    .text_color(gpui_kit::white()),
+            )
+            .into_any_element(),
+    }
+}
+
+/// A white glyph button on the island; an `active` toggle sits on a faint
+/// circle (Qiro: radius 15, white at alpha 46), a pressed one on a
+/// brighter one.
+fn island_button(
+    id: &'static str,
+    icon: IconName,
+    glyph: f32,
+    label: &'static str,
+    active: bool,
+    enabled: bool,
+) -> Stateful<Div> {
+    let size = glyph + 12.;
+    div()
+        .id(id)
+        .size(px(size))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .role(Role::Button)
+        .aria_label(label)
+        .when(active, |this| this.bg(white_a(0.18)))
+        .when(enabled, |this| {
+            this.cursor_pointer()
+                .hover(|s| s.bg(white_a(0.12)))
+                .active(|s| s.bg(white_a(0.15)))
+        })
+        .child(Icon::new(icon).size(px(glyph)).text_color(if enabled {
+            white_a(1.)
+        } else {
+            white_a(0.3)
+        }))
+}
+
+/// Five bars on the pill's right (Qiro: 3 wide, gap 2, 16 tall), moving
+/// while the track plays. Qiro has no level meter, so they sway on a loop.
+fn equalizer(playing: bool) -> AnyElement {
+    let bars = move |t: f32| {
+        div()
+            .flex_none()
+            .h(px(16.))
+            .flex()
+            .items_center()
+            .gap(px(2.))
+            .children((0..5).map(move |i| {
+                let phase = i as f32 * 1.3;
+                let level = if playing {
+                    0.35 + 0.65 * (0.5 + 0.5 * (t * std::f32::consts::TAU * 2. + phase).sin())
+                } else {
+                    0.25
+                };
+                div()
+                    .w(px(3.))
+                    .h(px(16. * level))
+                    .rounded(px(1.5))
+                    .bg(gpui_kit::white())
+            }))
+    };
+    if playing && !crate::ui::motion::interface_animations_off() {
+        div()
+            .with_animation(
+                "player-island-bars",
+                Animation::new(Duration::from_millis(1600)).repeat(),
+                move |el, t| el.child(bars(t)),
+            )
+            .into_any_element()
+    } else {
+        bars(0.).into_any_element()
+    }
+}

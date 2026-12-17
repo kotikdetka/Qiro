@@ -1,0 +1,55 @@
+[package]
+name = "qiro-webview"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+description = "Qiro's mini-app window: a system web view (WKWebView, WebView2, WebKitGTK) in its own process, driven over stdin/stdout"
+repository = "https://github.com/kotikdetka/Qiro"
+publish = false
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "qiro-webview"
+path = "src/main.rs"
+
+[dependencies]
+qiro-webview-protocol = { path = "../webview-protocol" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The web proxy carrier's per-page bridge token (`--carrier`).
+getrandom = "0.4"
+# Windowing for the helper only. tao runs a GTK main loop on Linux, which
+# is exactly why the web view cannot live in the GPUI process
+# (docs/decisions/codex-miniapp-webview.md). `dbus` (Linux taskbar progress)
+# is not needed.
+tao = { version = "0.38", default-features = false, features = ["rwh_06", "x11"] }
+wry = "0.58"
+
+# `--capture <png>` (screenshot demos): WebKit's own snapshot, written as PNG.
+# `--carrier`: content rules and the App Nap activity. Same objc2
+# generation wry 0.58 links.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSGraphics", "NSGraphicsContext", "NSView", "NSWindow"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSString", "NSObject", "NSProcessInfo", "NSURL"] }
+objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "objc2-app-kit", "WKWebView", "WKSnapshotConfiguration", "WKContentRuleList", "WKContentRuleListStore", "WKPreferences", "WKUserContentController", "WKWebViewConfiguration", "WKNavigationDelegate", "WKNavigation", "WKNavigationAction", "WKNavigationResponse", "WKDownload"] }
+
+# `--carrier`: end at once when Qiro is gone (`_exit`, Linux parent death).
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# `--carrier`: dialogs, printing, WebRTC and content rules on the web view
+# wry builds (the same webkit2gtk major wry 0.58 links).
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+webkit2gtk = { version = "3", features = ["v2_38"] }
+
+# `--carrier`: script dialogs and the request filter on wry's WebView2, and
+# ending the process (same windows generation wry 0.58 links).
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }

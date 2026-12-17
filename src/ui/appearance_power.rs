@@ -1,0 +1,324 @@
+//! Appearance: interface font family, system accent refresh and the
+//! "Battery and animations" switches (tdesktop `settings_power_saving.cpp`,
+//! `chat/font` in `settings_chat.cpp`).
+#![deny(clippy::indexing_slicing)]
+
+use super::QiroApp;
+use super::settings_state::SystemAccent;
+use crate::ui::status_note::StatusNote;
+use gpui_kit::component::IndexPath;
+use gpui_kit::component::select::{SearchableVec, Select, SelectEvent, SelectItem, SelectState};
+use gpui_kit::component::theme::{ActiveTheme, Theme, installed_font_names};
+use gpui_kit::*;
+use qiro::lang::{keys, tr};
+use qiro::power_saving::{Flag, GROUPS, with_flag};
+use std::sync::OnceLock;
+
+/// The first entry of the font list: the platform default (`lng_font_default`).
+const DEFAULT_LABEL: &str = "Default";
+
+/// One row of the font family list, drawn in its own typeface the way
+/// tdesktop's `ChooseFontBox` previews each family. `None` is the platform
+/// default.
+#[derive(Debug, Clone)]
+pub(in crate::ui) struct FontChoice {
+    family: Option<SharedString>,
+}
+
+/// Settings → Appearance: the searchable font family list.
+pub(in crate::ui) type FontPicker = Entity<SelectState<SearchableVec<FontChoice>>>;
+
+impl SelectItem for FontChoice {
+    type Value = Option<SharedString>;
+
+    fn title(&self) -> SharedString {
+        self.family
+            .clone()
+            .unwrap_or_else(|| SharedString::from(DEFAULT_LABEL))
+    }
+
+    fn render(&self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let face = match &self.family {
+            Some(family) => family.clone(),
+            None => SharedString::from(interface_font("", cx)),
+        };
+        div()
+            .min_w_0()
+            .truncate()
+            .font_family(face)
+            .child(self.title())
+    }
+
+    fn value(&self) -> &Option<SharedString> {
+        &self.family
+    }
+}
+
+/// Installed font families, from the kit's list (enumerated once per run).
+fn installed_fonts(cx: &App) -> &'static [String] {
+    static FONTS: OnceLock<Vec<String>> = OnceLock::new();
+    FONTS.get_or_init(|| qiro::font_choice::choices(installed_font_names(cx).iter().cloned()))
+}
+
+/// The family to draw the interface in: the stored choice when it is still
+/// installed, else the platform default the theme started with.
+pub(super) fn interface_font(stored: &str, cx: &App) -> String {
+    static DEFAULT: OnceLock<String> = OnceLock::new();
+    let default = DEFAULT.get_or_init(|| cx.global::<Theme>().font_family.to_string());
+    if stored.trim().is_empty() {
+        return default.clone();
+    }
+    qiro::font_choice::resolve(stored, installed_fonts(cx))
+        .map_or_else(|| default.clone(), str::to_string)
+}
+
+/// The switch id for a power-saving flag.
+fn flag_id(flag: Flag) -> &'static str {
+    match flag {
+        Flag::Animations => "power-animations",
+        Flag::StickersPanel => "power-stickers-panel",
+        Flag::StickersChat => "power-stickers-chat",
+        Flag::EmojiPanel => "power-emoji-panel",
+        Flag::EmojiReactions => "power-emoji-reactions",
+        Flag::EmojiChat => "power-emoji-chat",
+        Flag::ChatBackground => "power-chat-background",
+        Flag::ChatSpoiler => "power-spoiler",
+        Flag::Calls => "power-calls",
+        Flag::EmojiStatus => "power-emoji-status",
+        Flag::ChatEffects => "power-chat-effects",
+    }
+}
+
+/// The catalog entry a power-saving switch is.
+fn flag_setting(flag: Flag) -> &'static [&'static str] {
+    match flag {
+        Flag::Animations => &["power.interface"],
+        Flag::StickersPanel => &["power.stickers_panel"],
+        Flag::StickersChat => &["power.stickers_chat"],
+        Flag::EmojiPanel => &["power.emoji_panel"],
+        Flag::EmojiReactions => &["power.emoji_reactions"],
+        Flag::EmojiChat => &["power.emoji_chat"],
+        Flag::ChatBackground => &["power.wallpaper_rotation"],
+        Flag::ChatSpoiler => &["power.spoiler_effect"],
+        Flag::Calls => &["power.calls"],
+        Flag::EmojiStatus => &["power.emoji_status"],
+        Flag::ChatEffects => &["power.message_effects"],
+    }
+}
+
+impl QiroApp {
+    /// Refresh the operating system's accent color. macOS and Windows read
+    /// it right away. On Linux the read runs on a background thread (it
+    /// spawns `gdbus`), so this only requests it and returns the cached
+    /// value; a task waiting on the read's receiver applies the result once it
+    /// lands (a read that starts while one is awaited takes the wait over).
+    pub(in crate::ui) fn refresh_system_accent(&mut self, cx: &mut Context<Self>) {
+        // Screenshot demos keep their fixture accent.
+        if self.demo_session.is_some() {
+            return;
+        }
+        let (landed, landing) = futures_channel::oneshot::channel::<()>();
+        let started = qiro::system_accent::refresh_then(move || {
+            let _ = landed.send(());
+        });
+        let color = qiro::system_accent::read();
+        if !started && !qiro::system_accent::pending() {
+            let waited = matches!(self.preferences.system_accent, SystemAccent::Reading { .. });
+            self.preferences.system_accent = SystemAccent::Read(color);
+            // The wait that was cancelled would have applied it.
+            if waited {
+                self.apply_appearance(cx);
+            }
+            return;
+        }
+        // Another refresh's wait still covers a read that is running; a
+        // read this call started has its own receiver, so it takes over.
+        if !started
+            && let SystemAccent::Reading { color: known, .. } = &mut self.preferences.system_accent
+        {
+            *known = color;
+            return;
+        }
+        // screen-scope: the system accent is an app-wide setting; it applies to whichever account is on screen.
+        let wait = cx.spawn(async move |this, cx| {
+            // Ends when the read thread says so, or drops its end.
+            let _ = landing.await;
+            let _ = this.update(cx, |this, cx| {
+                this.preferences.system_accent = SystemAccent::Read(qiro::system_accent::read());
+                this.apply_appearance(cx);
+                cx.notify();
+            });
+        });
+        self.preferences.system_accent = SystemAccent::Reading { color, _wait: wait };
+    }
+
+    /// The font family picker state: "Default" first, then the installed
+    /// families, searchable.
+    pub(super) fn new_font_picker(
+        stored: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> FontPicker {
+        let installed = installed_fonts(cx);
+        let mut items = vec![FontChoice { family: None }];
+        items.extend(installed.iter().map(|name| FontChoice {
+            family: Some(SharedString::from(name.clone())),
+        }));
+        let selected = qiro::font_choice::resolve(stored, installed)
+            .and_then(|name| installed.iter().position(|n| n == name))
+            .map_or(0, |ix| ix + 1);
+        let picker = cx.new(|cx| {
+            SelectState::new(
+                SearchableVec::new(items),
+                Some(IndexPath::new(selected)),
+                window,
+                cx,
+            )
+            .searchable(true)
+        });
+        cx.subscribe(
+            &picker,
+            |this, _, event: &SelectEvent<SearchableVec<FontChoice>>, cx| {
+                let SelectEvent::Confirm(value) = event;
+                let family = value
+                    .clone()
+                    .flatten()
+                    .map_or_else(String::new, |name| name.to_string());
+                this.set_appearance(cx, |a| a.font_family = family);
+            },
+        )
+        .detach();
+        picker
+    }
+
+    /// tdesktop's "Font family" row.
+    pub(in crate::ui) fn appearance_font_family_section(
+        &self,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let missing = !self.appearance.font_family.is_empty()
+            && qiro::font_choice::resolve(&self.appearance.font_family, installed_fonts(cx))
+                .is_none();
+        let hint = if missing {
+            tr(keys::Q_MISC_THIS_FONT_ISNT_INSTALLED_SO).to_string()
+        } else {
+            tr(keys::Q_MISC_THE_FONT_FOR_THE_WHOLE).to_string()
+        };
+        self.setting_spot(
+            &["appearance.font_family"],
+            self.appearance_section(
+                cx,
+                tr(keys::Q_MISC_FONT_FAMILY),
+                &hint,
+                Select::new(&self.preferences.font_picker)
+                    .search_placeholder(tr(keys::Q_MISC_SEARCH_FONTS))
+                    .accessibility_label(tr(keys::Q_MISC_INTERFACE_FONT_FAMILY))
+                    .menu_max_h(px(280.))
+                    .w(px(260.))
+                    .into_any_element(),
+            ),
+            cx,
+        )
+    }
+
+    /// "Battery and animations": one switch per category, checked while the
+    /// animation plays (tdesktop's checkboxes are the inverse of its flags),
+    /// then "Save Power on Low Battery" where the platform reports a
+    /// battery saver. While that saver forces everything on, the switches
+    /// are dimmed and a click explains why they do not change.
+    pub(in crate::ui) fn appearance_power_section(&self, cx: &mut Context<Self>) -> AnyElement {
+        let bits = self.appearance.power_saving;
+        let muted = cx.theme().muted_foreground;
+        let saver = qiro::battery_saving::state();
+        let forced = qiro::battery_saving::forcing_for(
+            saver,
+            qiro::battery_saving::thermal_hot(),
+            self.appearance.battery_saver.ignores(),
+        );
+        // One Qiro card per group, its title above it.
+        let mut groups = div().flex().flex_col().gap_4();
+        for group in &GROUPS {
+            let mut rows: Vec<AnyElement> = Vec::new();
+            for &(flag, label) in group.items {
+                let playing = bits & flag.bit() == 0;
+                let row = self.appearance_switch_row(
+                    cx,
+                    flag_id(flag),
+                    tr(label),
+                    "",
+                    playing,
+                    move |prefs, on| prefs.power_saving = with_flag(prefs.power_saving, flag, !on),
+                );
+                rows.push(self.setting_spot(flag_setting(flag), row, cx));
+            }
+            groups = groups.child(super::settings_window::rows::group(
+                group.title.map(tr),
+                rows,
+            ));
+        }
+        if forced {
+            // tdesktop dims the box and a click shows the toast.
+            groups = groups.relative().opacity(0.6).child(
+                // click-through-ok: covers the dimmed rows, which a click
+                // explains instead of toggling.
+                div()
+                    .id("power-forced-overlay")
+                    .absolute()
+                    .inset_0()
+                    .cursor_pointer()
+                    .occlude()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.set_status_note(StatusNote::silent(forced_message()), cx);
+                    })),
+            );
+        }
+        // The page heading already says "Battery and Animations"; the card
+        // opens with tdesktop's subtitle instead of repeating it.
+        let subtitle = div()
+            .px_4()
+            .text_sm()
+            .text_color(muted)
+            .child(tr(keys::SETTINGS_POWER_SUBTITLE))
+            .into_any_element();
+        let subtitle = self.setting_stand_in(saver.is_none(), &["power.save_power"], subtitle, cx);
+        let mut body = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(subtitle)
+            .child(groups);
+        if saver.is_some() {
+            body = body
+                .child(super::settings_window::rows::group(
+                    None,
+                    [self.setting_spot(
+                        &["power.save_power"],
+                        self.appearance_switch_row(
+                            cx,
+                            "power-auto",
+                            tr(keys::SETTINGS_POWER_AUTO),
+                            "",
+                            !self.appearance.battery_saver.ignores(),
+                            |prefs, on| {
+                                prefs.battery_saver = qiro::settings::BatterySaver::from(!on)
+                            },
+                        ),
+                        cx,
+                    )],
+                ))
+                .child(
+                    div()
+                        .px_4()
+                        .text_xs()
+                        .text_color(muted)
+                        .child(tr(keys::SETTINGS_POWER_AUTO_ABOUT)),
+                );
+        }
+        body.into_any_element()
+    }
+}
+
+/// tdesktop `lng_settings_power_turn_off`.
+fn forced_message() -> &'static str {
+    tr(keys::SETTINGS_POWER_TURN_OFF)
+}

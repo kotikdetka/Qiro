@@ -1,0 +1,372 @@
+//! App themes on a demo `QiroApp`: the applied palette reaches the kit
+//! and Qiro's tokens, chats get the theme's bubbles, and the editor
+//! previews live and reverts on cancel. Nothing here writes to disk.
+
+use super::editor::{EditorRow, EditorSource};
+use super::installed;
+use crate::ui::app::QiroApp;
+use crate::ui::keybindings::bind_keys;
+use crate::ui::screenshot_demo::ScreenshotDemo;
+use crate::ui::shell::QiroShell;
+use gpui_kit::component::Root;
+use gpui_kit::component::theme::ActiveTheme;
+use gpui_kit::{AppContext, Entity, Hsla, TestAppContext, VisualTestContext, px, rgb, size};
+use qiro::app_theme::{BuiltinTheme, PaletteKey, ThemeId};
+
+fn new_app(cx: &mut TestAppContext) -> (Entity<QiroApp>, VisualTestContext) {
+    cx.update(gpui_kit::init);
+    cx.update(bind_keys);
+    let slot = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let slot_in = slot.clone();
+    let demo = ScreenshotDemo::named("ready-chats");
+    let handle = cx.open_window(size(px(1100.), px(700.)), move |window, cx| {
+        let view = cx.new(|cx| QiroApp::new_with_demo(window, cx, None, Some(demo)));
+        *slot_in.borrow_mut() = Some(view.clone());
+        let shell = cx.new(|_| QiroShell::new(view));
+        Root::new(shell, window, cx)
+    });
+    let app: Entity<QiroApp> = slot.borrow().clone().unwrap();
+    let vcx = VisualTestContext::from_window(handle.into(), cx);
+    (app, vcx)
+}
+
+fn applied_id(app: &QiroApp) -> Option<&ThemeId> {
+    app.preferences.app_theme.applied.as_ref().map(|(id, _)| id)
+}
+
+/// Apply the prefs as they are now, in memory only.
+fn reapply(app: &mut QiroApp, cx: &mut gpui_kit::Context<QiroApp>) {
+    app.preferences.appearance_applied = None;
+    app.apply_appearance(cx);
+}
+
+#[gpui_kit::test]
+fn built_in_themes_drive_the_kit_tokens_and_chats(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx);
+    let vcx = &mut vcx;
+    app.update_in(vcx, |app, _, cx| {
+        app.appearance.night_theme = ThemeId::Builtin(BuiltinTheme::Night);
+        app.appearance.theme = qiro::settings::ThemeChoice::Dark;
+        app.appearance.auto_night = qiro::settings::AutoNight::Off;
+        reapply(app, cx);
+        assert!(cx.theme().is_dark());
+        assert_eq!(cx.theme().background, Hsla::from(rgb(0x282e33)));
+        assert_eq!(installed(PaletteKey::WindowBgActive), Some(0x3fc1b0ff));
+        assert_eq!(
+            Hsla::from(crate::ui::chat_theme::accent_strong()),
+            Hsla::from(rgb(0x3fc1b0))
+        );
+        // Chats without a theme get the theme's outgoing bubbles and
+        // background.
+        let (settings, dark) = app.default_chat_theme().expect("defaults");
+        assert!(dark);
+        assert_eq!(
+            settings.outgoing_fill,
+            Some(qiro::telegram::envelope::BackgroundFill::Solid(0x2a2f33))
+        );
+        assert!(app.theme_wallpaper().is_some());
+
+        // An accent recolours the day theme; Classic shows light.
+        app.appearance.theme = qiro::settings::ThemeChoice::Light;
+        app.appearance.day_theme = ThemeId::Builtin(BuiltinTheme::Classic);
+        app.appearance
+            .theme_accents
+            .insert("classic".into(), 0xd46c99);
+        reapply(app, cx);
+        assert!(!cx.theme().is_dark());
+        assert_eq!(app.applied_builtin_theme(), Some(BuiltinTheme::Classic));
+        assert_ne!(installed(PaletteKey::WindowBgActive), Some(0x40a7e3ff));
+
+        // High contrast keeps its own palette: nothing is installed.
+        app.appearance.theme = qiro::settings::ThemeChoice::HighContrast;
+        reapply(app, cx);
+        assert_eq!(installed(PaletteKey::WindowBg), None);
+        assert!(app.default_chat_theme().is_none());
+    });
+}
+
+/// Nobody who keeps the defaults sees a change: Qiro Light and Qiro Dark
+/// install no palette, so the token pairs, the kit's colours with the old
+/// accent override, the accent bubbles and the plain chat area stay.
+#[gpui_kit::test]
+fn qiro_themes_are_the_defaults_and_look_as_before(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx);
+    let vcx = &mut vcx;
+    app.update_in(vcx, |app, _, cx| {
+        for (choice, theme, accent_strong) in [
+            (
+                qiro::settings::ThemeChoice::Light,
+                BuiltinTheme::QiroLight,
+                0x2f6fe8,
+            ),
+            (
+                qiro::settings::ThemeChoice::Dark,
+                BuiltinTheme::QiroDark,
+                0x0a84ff,
+            ),
+        ] {
+            app.appearance = qiro::settings::AppearancePrefs {
+                theme: choice,
+                ..Default::default()
+            };
+            reapply(app, cx);
+            assert_eq!(app.applied_builtin_theme(), Some(theme));
+            assert_eq!(cx.theme().is_dark(), theme.is_dark());
+            assert_eq!(installed(PaletteKey::WindowBg), None);
+            assert!(app.default_chat_theme().is_none(), "accent bubbles stay");
+            assert!(app.theme_wallpaper().is_none());
+            let strong = crate::ui::chat_theme::accent_strong();
+            assert_eq!(Hsla::from(strong), Hsla::from(rgb(accent_strong)));
+            assert_eq!(cx.theme().primary, Hsla::from(strong));
+            // The old single accent still re-points the kit's primary.
+            app.appearance.accent_rgb = 0x8957e5;
+            reapply(app, cx);
+            assert_eq!(cx.theme().primary, Hsla::from(rgb(0x8957e5)));
+            assert_eq!(installed(PaletteKey::WindowBg), None);
+        }
+    });
+}
+
+#[gpui_kit::test]
+fn the_editor_previews_live_and_cancel_reverts(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx);
+    let vcx = &mut vcx;
+    app.update_in(vcx, |app, window, cx| {
+        app.appearance.day_theme = ThemeId::Builtin(BuiltinTheme::Day);
+        app.appearance.theme = qiro::settings::ThemeChoice::Light;
+        app.appearance.auto_night = qiro::settings::AutoNight::Off;
+        reapply(app, cx);
+        app.open_theme_editor(EditorSource::Current, window, cx);
+        assert!(app.preferences.app_theme.editor.is_some());
+        app.select_editor_row(EditorRow::Key(PaletteKey::WindowBg), window, cx);
+        app.editor_color_changed(Hsla::from(rgb(0x123456)), cx);
+        assert_eq!(installed(PaletteKey::WindowBg), Some(0x123456ff));
+        assert_eq!(cx.theme().background, Hsla::from(rgb(0x123456)));
+        assert!(!cx.theme().is_dark(), "darkness follows the chat list");
+        app.select_editor_row(EditorRow::Key(PaletteKey::DialogsBg), window, cx);
+        app.editor_color_changed(Hsla::from(rgb(0x123456)), cx);
+        assert!(cx.theme().is_dark(), "a dark chat list makes a dark theme");
+        app.select_editor_row(EditorRow::Background, window, cx);
+        app.editor_color_changed(Hsla::from(rgb(0x00ff00)), cx);
+        assert_eq!(
+            app.theme_wallpaper(),
+            Some(crate::ui::wallpaper::Wallpaper::Solid(0x00ff00))
+        );
+        app.close_theme_editor(cx);
+        assert_eq!(installed(PaletteKey::WindowBg), Some(0xffffffff));
+        assert!(!cx.theme().is_dark());
+    });
+}
+
+#[gpui_kit::test]
+fn omarchy_theme_is_followed_until_another_is_chosen(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx);
+    let vcx = &mut vcx;
+    let root = qiro::scratch::process_dir("qiro-omarchy-ui");
+    app.update(vcx, |app, cx| {
+        app.demo_omarchy(&root);
+        app.appearance.follow_omarchy = true;
+        reapply(app, cx);
+    });
+    app.read_with(vcx, |app, _| {
+        let (id, palette) = app.preferences.app_theme.applied.clone().expect("applied");
+        assert_eq!(id, ThemeId::Omarchy);
+        assert_eq!(palette.rgb(PaletteKey::WindowBg), 0x1a1b26);
+        assert_eq!(installed(PaletteKey::WindowBgActive), Some(0x7aa2f7ff));
+    });
+    app.update(vcx, |app, cx| {
+        app.choose_app_theme(ThemeId::Builtin(BuiltinTheme::Day), false, cx);
+        reapply(app, cx);
+    });
+    app.read_with(vcx, |app, _| {
+        assert!(!app.appearance.follow_omarchy);
+        assert_eq!(
+            app.preferences
+                .app_theme
+                .applied
+                .as_ref()
+                .map(|(id, _)| id.clone()),
+            Some(ThemeId::Builtin(BuiltinTheme::Day))
+        );
+    });
+    app.update(vcx, |app, cx| {
+        app.follow_omarchy(cx);
+        reapply(app, cx);
+    });
+    app.read_with(vcx, |app, _| {
+        assert_eq!(
+            app.preferences
+                .app_theme
+                .applied
+                .as_ref()
+                .map(|(id, _)| id.clone()),
+            Some(ThemeId::Omarchy)
+        );
+    });
+}
+
+/// Switching to a custom theme reads its file (and decodes its picture)
+/// off the UI thread: the theme on screen stays until the read is in,
+/// then the appearance is applied again (here the file is missing, so
+/// the built-in default for the mode shows).
+#[gpui_kit::test]
+fn a_custom_theme_is_read_off_the_ui_thread(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx);
+    let vcx = &mut vcx;
+    let missing = ThemeId::Custom("qiro-test-no-such-theme-b9".into());
+    app.update_in(vcx, |app, _, cx| {
+        app.appearance.theme = qiro::settings::ThemeChoice::Light;
+        app.appearance.auto_night = qiro::settings::AutoNight::Off;
+        app.appearance.day_theme = ThemeId::Builtin(BuiltinTheme::Night);
+        reapply(app, cx);
+        assert!(cx.theme().is_dark(), "Night shows");
+        app.appearance.day_theme = missing.clone();
+        reapply(app, cx);
+        assert!(cx.theme().is_dark(), "Night stays while the file is read");
+        assert_eq!(
+            applied_id(app),
+            Some(&ThemeId::Builtin(BuiltinTheme::Night))
+        );
+    });
+    vcx.run_until_parked();
+    app.update_in(vcx, |app, _, cx| {
+        assert!(!cx.theme().is_dark(), "the light default once it is read");
+        assert_eq!(applied_id(app), Some(&ThemeId::default_day()));
+    });
+}
+
+/// Edit on a custom theme reads it off the UI thread. Opening the current
+/// theme's editor meanwhile wins: the late read neither replaces that
+/// editor nor reports its own failure.
+#[gpui_kit::test]
+fn a_late_custom_read_leaves_a_newer_editor_alone(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx);
+    let vcx = &mut vcx;
+    let missing = "qiro-test-no-such-theme-b9-editor".to_string();
+    let note = app.read_with(vcx, |app, _| app.connection.status_note().to_string());
+    app.update_in(vcx, |app, window, cx| {
+        app.open_theme_editor(EditorSource::Custom(missing), window, cx);
+        assert!(app.preferences.app_theme.editor.is_none(), "still reading");
+        app.open_theme_editor(EditorSource::Current, window, cx);
+    });
+    vcx.run_until_parked();
+    app.read_with(vcx, |app, _| {
+        let editor = app.preferences.app_theme.editor.as_ref();
+        assert!(editor.is_some_and(|editor| editor.editing.is_none()));
+        assert_eq!(app.connection.status_note(), note);
+    });
+}
+
+/// Closing Settings while a custom theme is read for the editor: the
+/// editor does not pop up on its own afterwards.
+#[gpui_kit::test]
+fn closing_settings_drops_the_editor_read(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx);
+    let vcx = &mut vcx;
+    let missing = "qiro-test-no-such-theme-b9-closed".to_string();
+    let note = app.read_with(vcx, |app, _| app.connection.status_note().to_string());
+    app.update_in(vcx, |app, window, cx| {
+        app.open_theme_editor(EditorSource::Custom(missing), window, cx);
+        app.close_settings();
+    });
+    vcx.run_until_parked();
+    app.read_with(vcx, |app, _| {
+        assert!(app.preferences.app_theme.editor.is_none());
+        assert_eq!(app.connection.status_note(), note, "no load error either");
+    });
+}
+
+/// A custom day theme and a custom night theme: once both are read,
+/// switching between day and night shows the new mode's theme at once,
+/// never the other mode's for a moment.
+#[gpui_kit::test]
+fn switching_between_two_custom_themes_never_shows_the_other(cx: &mut TestAppContext) {
+    use qiro::app_theme::{ThemeFile, store};
+    let (app, mut vcx) = new_app(cx);
+    let vcx = &mut vcx;
+    let dir = QiroApp::themes_dir();
+    let day = "qiro-test-b9-custom-day".to_string();
+    let night = "qiro-test-b9-custom-night".to_string();
+    for (name, theme) in [(&day, BuiltinTheme::Day), (&night, BuiltinTheme::Night)] {
+        store::save(&dir, name, &ThemeFile::from_palette(&theme.palette())).expect("saved");
+    }
+    let show = |app: &Entity<QiroApp>, vcx: &mut VisualTestContext, dark: bool| {
+        app.update_in(vcx, |app, _, cx| {
+            app.appearance.theme = if dark {
+                qiro::settings::ThemeChoice::Dark
+            } else {
+                qiro::settings::ThemeChoice::Light
+            };
+            reapply(app, cx);
+            applied_id(app).cloned()
+        })
+    };
+    app.update_in(vcx, |app, _, _| {
+        app.appearance.auto_night = qiro::settings::AutoNight::Off;
+        app.appearance.day_theme = ThemeId::Custom(day.clone());
+        app.appearance.night_theme = ThemeId::Custom(night.clone());
+    });
+    // The first time each is read off the UI thread.
+    show(&app, vcx, false);
+    vcx.run_until_parked();
+    show(&app, vcx, true);
+    vcx.run_until_parked();
+    for dark in [false, true, false] {
+        let expected = ThemeId::Custom(if dark { night.clone() } else { day.clone() });
+        assert_eq!(show(&app, vcx, dark), Some(expected));
+    }
+    for name in [&day, &night] {
+        let _ = store::delete(&dir, name);
+    }
+}
+
+/// A custom theme file that could not be read stands for one appearance
+/// pass only: the pass after it reads the file again, instead of the
+/// session keeping the built-in fallback.
+#[test]
+fn a_failed_theme_read_is_read_again_by_the_next_pass() {
+    let mut themes = super::AppThemeUi::default();
+    let palette = BuiltinTheme::QiroLight.palette_with_accent(None);
+    themes.cache_palette("Mine".into(), None);
+    assert!(
+        themes.cached_palette("Mine").is_some_and(|p| p.is_none()),
+        "the pass that read it sees the failure"
+    );
+    themes.forget_failed("Mine");
+    assert!(
+        themes.cached_palette("Mine").is_none(),
+        "the next pass reads it"
+    );
+    // A read that worked stays cached.
+    themes.cache_palette("Mine".into(), Some(palette));
+    themes.forget_failed("Mine");
+    assert!(themes.cached_palette("Mine").is_some_and(|p| p.is_some()));
+}
+
+/// Scheduled auto-night waits on one timer held by its stage; turning the
+/// schedule off drops it, and nothing else wakes the app.
+#[gpui_kit::test]
+fn scheduled_auto_night_holds_one_timer_and_off_drops_it(cx: &mut TestAppContext) {
+    use crate::ui::appearance::NightClock;
+    use qiro::settings::AutoNight;
+    let (app, mut vcx) = new_app(cx);
+    app.update(&mut vcx, |app, cx| {
+        app.appearance.auto_night = AutoNight::Scheduled;
+        app.appearance.night_start_minutes = 0;
+        app.appearance.night_end_minutes = 720;
+        app.apply_appearance(cx);
+        assert!(matches!(
+            app.preferences.night_clock,
+            NightClock::Waiting { .. }
+        ));
+        app.appearance.auto_night = AutoNight::Off;
+        app.apply_appearance(cx);
+        assert!(matches!(app.preferences.night_clock, NightClock::Idle));
+        // The empty window never changes: nothing to wait for.
+        app.appearance.auto_night = AutoNight::Scheduled;
+        app.appearance.night_start_minutes = 600;
+        app.appearance.night_end_minutes = 600;
+        app.apply_appearance(cx);
+        assert!(matches!(app.preferences.night_clock, NightClock::Idle));
+    });
+}

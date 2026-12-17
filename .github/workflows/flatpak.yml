@@ -1,0 +1,180 @@
+# Builds the Flatpak manifest (packaging/flatpak) in the Flatpak build
+# container, lints it with flatpak-builder-lint, and checks the installed app
+# starts and finds every library. Pull requests build the release the
+# manifest names. The release workflow calls it on each new draft release
+# (`artifact`): it builds from that draft's tarballs and attaches the
+# bundles (qiro-linux-<arch>.flatpak) to the draft, because published
+# releases are immutable. The site serves them as Qiro's own Flatpak repo
+# after publishing (scripts/site-flatpak-repo.sh).
+name: flatpak
+
+on:
+  pull_request:
+    paths:
+      - packaging/flatpak/**
+      - assets/linux/**
+      - docs/screenshots/flatpak/**
+      - .github/workflows/flatpak.yml
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release to build (vYEAR.MONTHDAY.COMMITS); empty builds main's manifest. Nothing is attached.
+        required: false
+        default: ""
+  workflow_call:
+    secrets:
+      UPDATE_SIGNING_KEY:
+        required: false
+    inputs:
+      tag:
+        description: The draft release to build and attach the bundles to
+        type: string
+        required: true
+      artifact:
+        description: The release workflow's artifact holding the draft's files
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flatpak-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flatpak:
+    name: flatpak (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      # bubblewrap needs it to build and run the sandbox.
+      options: --privileged
+    defaults:
+      run:
+        shell: bash
+    env:
+      APP_ID: io.github.kotikdetka.Qiro
+      MANIFEST: packaging/flatpak/io.github.kotikdetka.Qiro.yml
+      TAG: ${{ inputs.tag }}
+      ARTIFACT: ${{ inputs.artifact }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # The image ships its runtimes in a lower overlayfs layer. When Flathub
+      # has a newer build, flatpak-builder updates them, and renaming a
+      # directory from a lower layer fails with "Invalid cross-device link"
+      # (release run 45134483691). A copy lives in the upper layer only.
+      - name: Make the preinstalled runtimes updatable
+        run: |
+          cp -a /var/lib/flatpak /var/lib/flatpak.copy
+          rm -rf /var/lib/flatpak
+          mv /var/lib/flatpak.copy /var/lib/flatpak
+          flatpak list --runtime --columns=ref
+
+      - uses: actions/download-artifact@v8
+        if: env.ARTIFACT != ''
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: ${{ runner.temp }}/release
+
+      - name: Point the manifest at this release
+        if: env.TAG != ''
+        run: bash packaging/flatpak/bump.sh "$TAG" ${ARTIFACT:+"$RUNNER_TEMP/release/release-out"}
+
+      # Screenshots are linked from main, so a pull request that adds or
+      # changes one cannot reach it yet: pull requests skip the URL check.
+      # The build lint always skips the screenshot errors that only
+      # a hosted screenshot mirror can satisfy.
+      - name: Validate the metainfo
+        run: |
+          net=()
+          [[ "${{ github.event_name }}" == pull_request ]] && net=(--no-net)
+          appstreamcli validate --strict "${net[@]}" --explain "assets/linux/$APP_ID.metainfo.xml"
+
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6.8
+        with:
+          manifest-path: ${{ env.MANIFEST }}
+          arch: ${{ matrix.arch }}
+          bundle: qiro-linux-${{ matrix.arch }}.flatpak
+          upload-artifact: ${{ github.event_name != 'pull_request' }}
+          artifact-name: qiro-flatpak-${{ matrix.arch }}
+
+      - name: Install flatpak-builder-lint
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.flatpak.Builder
+
+      - name: Lint the manifest
+        run: flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest "$MANIFEST"
+
+      - name: Lint the build
+        run: |
+          flatpak run --command=flatpak-builder-lint org.flatpak.Builder \
+            --exceptions --user-exceptions packaging/flatpak/lint-exceptions.json repo repo
+
+      - name: Install the build
+        run: |
+          flatpak remote-add --user --no-gpg-verify --if-not-exists qiro-ci "$PWD/repo"
+          flatpak install --user -y --noninteractive qiro-ci "$APP_ID"
+          exports="$HOME/.local/share/flatpak/exports/share"
+          test -f "$exports/applications/$APP_ID.desktop"
+          grep -qx "MimeType=x-scheme-handler/tg;" "$exports/applications/$APP_ID.desktop"
+          test -f "$exports/icons/hicolor/512x512/apps/$APP_ID.png"
+
+      - name: Smoke test inside the sandbox
+        run: |
+          XDG_RUNTIME_DIR="$(mktemp -d)"
+          export XDG_RUNTIME_DIR
+          run() { dbus-run-session -- flatpak run "$@"; }
+          run --command=qiro "$APP_ID" --version
+          run --command=sh "$APP_ID" -c '
+            cd /app/lib/qiro && ldd qiro qiro-webview ffmpeg ffprobe lib/*.so*' | tee ldd.txt
+          if grep -n "not found" ldd.txt; then
+            echo "::error::a library is missing inside the Flatpak"
+            exit 1
+          fi
+          # Qiro finds its helpers beside its real path, not /app/bin.
+          run --command=sh "$APP_ID" -c 'readlink -f /app/bin/qiro' | grep -qx /app/lib/qiro/qiro
+
+  publish:
+    name: sign and attach the bundles to the draft release
+    needs: flatpak
+    if: inputs.artifact != ''
+    runs-on: ubuntu-latest
+    # UPDATE_SIGNING_KEY; the caller passes `secrets: inherit`.
+    environment: update-signing
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: qiro-flatpak-*
+          merge-multiple: true
+          path: bundles
+      - name: Sign the bundles
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: bash scripts/release-sign-updates.sh bundles "${TAG#v}" qiro-linux-x86_64.flatpak qiro-linux-aarch64.flatpak
+      - uses: actions/upload-artifact@v7
+        with:
+          name: qiro-flatpak-signatures
+          path: bundles/*.sig
+          if-no-files-found: error
+      - name: Attach the bundles to the draft
+        run: |
+          [ "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true ] \
+            || { echo "::error::$TAG is not a draft"; exit 1; }
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber bundles/qiro-linux-x86_64.flatpak bundles/qiro-linux-aarch64.flatpak \
+            bundles/qiro-linux-x86_64.flatpak.sig bundles/qiro-linux-aarch64.flatpak.sig

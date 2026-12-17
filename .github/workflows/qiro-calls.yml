@@ -1,0 +1,258 @@
+name: qiro-calls
+# Builds libqiro_calls (tgcalls + tg_owt behind Qiro's C API,
+# docs/decisions/tgcalls-engine.md) on every platform we ship, loads it, and
+# uploads it. Runs on PRs that touch it. Each package workflow
+# (package-linux, package-macos, package-windows) calls it in build mode for
+# its own targets, so a package waits only for its own library and not for
+# the Rust tests; ci.yml and release.yml run those in test mode beside them.
+on:
+  pull_request:
+    paths:
+      - 'native/qiro-calls/**'
+      - 'scripts/build-tgcalls.sh'
+      - 'crates/qiro-calls-sys/**'
+      - 'src/calls/engine/tgcalls/**'
+      - 'scripts/build-ffmpeg.sh'
+      - '.github/workflows/qiro-calls.yml'
+  workflow_call:
+    inputs:
+      targets:
+        description: 'Space-separated targets to build (linux-x86_64 linux-aarch64 macos-arm64 windows-x86_64); empty builds all'
+        type: string
+        default: ''
+      mode:
+        description: "'build' uploads the library without the Rust tests (what a package waits for); 'test' runs the tests and uploads nothing; empty does both"
+        type: string
+        default: ''
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # The build matrix, cut down to the requested targets.
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      include: ${{ steps.plan.outputs.include }}
+    steps:
+      - id: plan
+        env:
+          TARGETS: ${{ inputs.targets }}
+        run: |
+          all='[
+            {"target": "linux-x86_64", "runner": "ubuntu-22.04", "lib": "libqiro_calls.so"},
+            {"target": "linux-aarch64", "runner": "ubuntu-22.04-arm", "lib": "libqiro_calls.so"},
+            {"target": "macos-arm64", "runner": "macos-15", "lib": "libqiro_calls.dylib"},
+            {"target": "windows-x86_64", "runner": "windows-2022", "lib": "qiro_calls.dll"}
+          ]'
+          wanted="$(jq -cn --arg t "$TARGETS" '$t | split(" ") | map(select(. != ""))')"
+          include="$(jq -c --argjson w "$wanted" 'map(select(($w | length) == 0 or (.target as $t | $w | index($t))))' <<<"$all")"
+          missing="$(jq -r --argjson inc "$include" 'map(select(. as $t | $inc | map(.target) | index($t) | not)) | join(" ")' <<<"$wanted")"
+          [ -z "$missing" ] || { echo "::error::unknown qiro-calls targets: $missing"; exit 1; }
+          echo "include=$include" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: qiro-calls (${{ matrix.target }})
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.include) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '14.0'
+    defaults:
+      run:
+        # Git Bash on Windows; the MSYS2 steps say so themselves.
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build git pkg-config nasm yasm \
+            zlib1g-dev libssl-dev libpulse-dev libasound2-dev \
+            libx11-dev libxcomposite-dev libxdamage-dev libxext-dev libxfixes-dev \
+            libxrandr-dev libxrender-dev libxtst-dev libdrm-dev libgbm-dev \
+            libepoxy-dev libglib2.0-dev libpipewire-0.3-dev
+      - name: macOS build dependencies
+        if: runner.os == 'macOS'
+        run: |
+          brew list ninja >/dev/null 2>&1 || brew install ninja
+          brew list nasm >/dev/null 2>&1 || brew install nasm
+      - name: restore OpenSSL build
+        id: openssl-cache
+        if: runner.os == 'macOS'
+        uses: actions/cache/restore@v6
+        with:
+          path: native/openssl/prefix
+          key: openssl-macos-${{ runner.arch }}-${{ hashFiles('scripts/build-openssl.sh') }}
+      - name: build OpenSSL
+        if: runner.os == 'macOS' && steps.openssl-cache.outputs.cache-hit != 'true'
+        run: bash scripts/build-openssl.sh
+      - name: save OpenSSL build
+        if: runner.os == 'macOS' && steps.openssl-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: native/openssl/prefix
+          key: openssl-macos-${{ runner.arch }}-${{ hashFiles('scripts/build-openssl.sh') }}
+      - name: use the built OpenSSL
+        if: runner.os == 'macOS'
+        run: echo "OPENSSL_ROOT_DIR=$PWD/native/openssl/prefix" >> "$GITHUB_ENV"
+      # MSYS2 UCRT64 builds FFmpeg as package-windows does (MinGW, shared),
+      # and gives the MSVC build make, perl and nasm (tdesktop's msys64 stage).
+      - name: Windows build dependencies
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            git make diffutils perl which
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-nasm
+            mingw-w64-ucrt-x86_64-zlib
+      # The same key as package-windows' FFmpeg, so either job's build serves both.
+      - name: restore FFmpeg build
+        id: ffmpeg-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: vendor/ffmpeg/prefix
+          key: ffmpeg-${{ runner.os == 'macOS' && 'macos' || runner.os == 'Windows' && 'windows' || 'linux' }}-${{ runner.arch }}-${{ hashFiles('scripts/build-ffmpeg.sh', 'native/qirovideo/*') }}
+      - name: build FFmpeg
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true' && runner.os != 'Windows'
+        run: bash scripts/build-ffmpeg.sh
+      - name: build FFmpeg (MSYS2 UCRT64)
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true' && runner.os == 'Windows'
+        shell: msys2 {0}
+        run: bash scripts/build-ffmpeg.sh
+      - name: save FFmpeg build
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: vendor/ffmpeg/prefix
+          key: ffmpeg-${{ runner.os == 'macOS' && 'macos' || runner.os == 'Windows' && 'windows' || 'linux' }}-${{ runner.arch }}-${{ hashFiles('scripts/build-ffmpeg.sh', 'native/qirovideo/*') }}
+      # After FFmpeg, whose MinGW build must not see MSVC's tools.
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+        with:
+          arch: x64
+      # tg_owt and the codec libraries only change with the pins in the
+      # script, so cache them apart from the C API, which changes often.
+      - name: restore tg_owt and codecs
+        id: deps-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: vendor/qiro-calls/work/deps
+          key: qiro-calls-deps-${{ matrix.target }}-${{ hashFiles('scripts/build-tgcalls.sh', 'scripts/build-ffmpeg.sh', 'native/qiro-calls/patches/libvpx-*') }}
+      - name: build libqiro_calls
+        if: runner.os != 'Windows'
+        run: bash scripts/build-tgcalls.sh
+      # MSYS2 bash with the MSVC environment from msvc-dev-cmd on its PATH;
+      # the script finds Visual Studio's MSBuild itself (VSINSTALLDIR).
+      - name: build qiro_calls.dll (MSVC)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        env:
+          MSYS2_PATH_TYPE: inherit
+        run: bash scripts/build-tgcalls.sh
+      - name: save tg_owt and codecs
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: vendor/qiro-calls/work/deps
+          key: qiro-calls-deps-${{ matrix.target }}-${{ hashFiles('scripts/build-tgcalls.sh', 'scripts/build-ffmpeg.sh', 'native/qiro-calls/patches/libvpx-*') }}
+      - name: load the library and read its protocol versions
+        env:
+          # The packages ship FFmpeg next to the library; here it's in the prefix.
+          LD_LIBRARY_PATH: vendor/ffmpeg/prefix/lib
+        run: |
+          lib="vendor/qiro-calls/lib/${{ matrix.lib }}"
+          python=python3
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            # Lay it out as the app bundle does, FFmpeg and OpenSSL beside the
+            # library, so loading proves its @loader_path rpath finds them.
+            dir="$RUNNER_TEMP/qiro-calls"
+            mkdir -p "$dir"
+            cp -L "$lib" vendor/ffmpeg/prefix/lib/*.dylib \
+              "$OPENSSL_ROOT_DIR"/lib/libssl.3.dylib "$OPENSSL_ROOT_DIR"/lib/libcrypto.3.dylib "$dir/"
+            lib="$dir/${{ matrix.lib }}"
+          elif [[ "$RUNNER_OS" == Windows ]]; then
+            # As the Windows package lays it out: FFmpeg's DLLs beside it
+            # (OpenSSL is linked in). Python loads a DLL's imports from the
+            # DLL's own directory, not from PATH.
+            dir="$(cygpath -u "$RUNNER_TEMP")/qiro-calls"
+            mkdir -p "$dir"
+            cp "$lib" vendor/ffmpeg/prefix/bin/*.dll "$dir/"
+            lib="$(cygpath -w "$dir/${{ matrix.lib }}")"
+            python=python
+          fi
+          "$python" - "$lib" <<'EOF'
+          import ctypes, sys
+          lib = ctypes.CDLL(sys.argv[1])
+          lib.qc_api_version.restype = ctypes.c_uint32
+          lib.qc_library_versions.restype = ctypes.c_char_p
+          lib.qc_max_layer.restype = ctypes.c_int32
+          versions = lib.qc_library_versions().decode().split("\n")
+          print("api", lib.qc_api_version(), "max layer", lib.qc_max_layer(), "versions", versions)
+          assert lib.qc_api_version() == 4
+          assert lib.qc_max_layer() >= 92, "tgcalls max layer"
+          assert len(versions) >= 3 and all(versions), "tgcalls registered no protocol versions"
+          EOF
+      - name: exported symbols are only the C API
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            syms="$(nm -gU vendor/qiro-calls/lib/${{ matrix.lib }} | awk '{print $NF}')"
+          elif [[ "$RUNNER_OS" == Windows ]]; then
+            # The "ordinal hint RVA name" rows of the export table.
+            syms="$(dumpbin -nologo -exports vendor/qiro-calls/lib/${{ matrix.lib }} | tr -d '\r' \
+              | awk 'NF == 4 && $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9A-Fa-f]+$/ && length($3) == 8 { print $4 }')"
+            grep -qx qc_api_version <<<"$syms" || { echo "error: qc_api_version is not exported" >&2; exit 1; }
+          else
+            syms="$(nm -D --defined-only vendor/qiro-calls/lib/${{ matrix.lib }} | awk '{print $NF}')"
+          fi
+          other="$(echo "$syms" | grep -v -E '^_?qc_' || true)"
+          if [[ -n "$other" ]]; then
+            echo "$other" | head -20
+            echo "error: symbols other than qc_* are exported" >&2
+            exit 1
+          fi
+          echo "$syms"
+      - name: the Rust bindings against the library
+        if: inputs.mode != 'build'
+        run: |
+          # Exported here: macOS drops DYLD_* when it starts the step's bash.
+          export LD_LIBRARY_PATH="$PWD/vendor/ffmpeg/prefix/lib"
+          export DYLD_LIBRARY_PATH="$PWD/vendor/ffmpeg/prefix/lib${OPENSSL_ROOT_DIR:+:$OPENSSL_ROOT_DIR/lib}"
+          # Windows: FFmpeg's DLLs; OpenSSL is linked into qiro_calls.dll.
+          export PATH="$PWD/vendor/ffmpeg/prefix/bin:$PATH"
+          # MSVC's link.exe ahead of Git Bash's /usr/bin/link, which would
+          # otherwise link the tests (msvc-dev-cmd's bash caveat).
+          if [[ "$RUNNER_OS" == Windows ]]; then cldir="$(dirname "$(command -v cl)")"; export PATH="$cldir:$PATH"; fi
+          cargo test -p qiro-calls-sys --locked
+      - name: the 1:1 engine against the library
+        if: inputs.mode != 'build'
+        run: |
+          export LD_LIBRARY_PATH="$PWD/vendor/ffmpeg/prefix/lib"
+          export DYLD_LIBRARY_PATH="$PWD/vendor/ffmpeg/prefix/lib${OPENSSL_ROOT_DIR:+:$OPENSSL_ROOT_DIR/lib}"
+          export PATH="$PWD/vendor/ffmpeg/prefix/bin:$PATH"
+          if [[ "$RUNNER_OS" == Windows ]]; then cldir="$(dirname "$(command -v cl)")"; export PATH="$cldir:$PATH"; fi
+          root="$PWD"
+          [[ "$RUNNER_OS" == Windows ]] && root="$(cygpath -m "$PWD")"
+          export QIRO_CALLS_LIB="$root/vendor/qiro-calls/lib/${{ matrix.lib }}"
+          cargo test --no-default-features --lib --locked calls::engine::tgcalls
+      - uses: actions/upload-artifact@v7
+        if: inputs.mode != 'test'
+        with:
+          name: qiro-calls-${{ matrix.target }}
+          path: |
+            vendor/qiro-calls/lib/
+            vendor/qiro-calls/include/
+            vendor/qiro-calls/share/
+          if-no-files-found: error

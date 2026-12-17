@@ -1,0 +1,62 @@
+//! The main window's title bar: Qiro's frame (`window_frame::FrameTitleBar`)
+//! with the update button and, in the offline demos the
+//! auth-cycling button.
+#![deny(clippy::indexing_slicing)]
+
+use super::app::{PaneMode, QiroApp};
+use super::window_frame::FrameTitleBar;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::menu::AppMenuBar;
+use gpui_kit::component::{ActiveTheme, Sizable, Size, StyledExt};
+use gpui_kit::prelude::FluentBuilder;
+use gpui_kit::*;
+use qiro::lang::{keys, tr};
+use qiro::layout_style::Look;
+
+/// `control` sizes the bar's buttons with the density
+/// (`QiroApp::control_size`); the bar's own height follows it through the
+/// kit theme (`Theme::title_bar_height`).
+pub(super) fn main_title_bar(
+    mode: PaneMode,
+    control: Size,
+    update: Option<AnyElement>,
+    menu_bar: Option<Entity<AppMenuBar>>,
+    strip: Look,
+    actions: super::chrome::frames::StripActions,
+    cx: &mut Context<QiroApp>,
+) -> impl IntoElement {
+    let show_cycle = mode == PaneMode::Synthetic;
+    // kit Phase 7: kit `TitleBar` — native-feel chrome (drag, double-click
+    // zoom, Linux min/max/close, macOS traffic-light inset) in theme tokens.
+    // The caption + action buttons ride as its children.
+    FrameTitleBar::new()
+        .strip(strip)
+        .on_close_window(cx.listener(|this, _, window, cx| {
+            this.exit_after_exports(super::export_quit::quit_app, window, cx);
+        }))
+        .when_some(menu_bar, |bar, menu| bar.menu(menu))
+        .child(
+            div()
+                .flex()
+                .gap_2()
+                .items_center()
+                .flex_none()
+                .when(
+                    update.is_some() || mode == PaneMode::Ready || show_cycle,
+                    |row| actions.frame(row, cx.theme()),
+                )
+                .children(update)
+                .when(show_cycle, |this| {
+                    this.child(
+                        Button::new("cycle-auth")
+                            .icon(IconName::RotateCcw)
+                            .ghost()
+                            .with_size(control)
+                            .tooltip(tr(keys::Q_MISC_CYCLE_AUTH_STATE))
+                            .accessibility_label(tr(keys::Q_MISC_CYCLE_AUTH_STATE))
+                            .on_click(cx.listener(|this, _, _, cx| this.cycle_auth(cx))),
+                    )
+                }),
+        )
+}

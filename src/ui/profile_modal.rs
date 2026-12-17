@@ -1,0 +1,393 @@
+//! Profile layer opened by clicking a sender's avatar in a group.
+//!
+//! Telegram Desktop's userpic click is `Element::fromLink` ->
+//! `showPeerInfo(from)` -> `Info::Memento`, whose `createLayer` yields an
+//! `Info::LayerWidget` (a dimmed modal layer over the window) whenever the
+//! window is wide enough for it, and a main-column section otherwise.
+//! Qiro's windows are always layer-wide, so the same profile content the
+//! right-hand info panel shows (`info_panel_parts`) is presented as a
+//! centered modal here: Escape or a click outside closes it.
+#![deny(clippy::indexing_slicing)]
+
+use super::app::QiroApp;
+use super::motion::{Glide, ease_out_circ};
+use crate::ui::dismiss_layer::DismissLayer;
+use gpui_kit::component::*;
+use gpui_kit::prelude::FluentBuilder;
+use gpui_kit::*;
+use qiro::lang::{keys, tr};
+use qiro::state::InfoPanelTarget;
+use qiro::telegram::envelope::MessageSender;
+use std::time::{Duration, Instant};
+
+/// Qiro `infoDesiredWidth`; at least `infoMinimalLayerMargin` (48)
+/// stays free on each side of a narrow window.
+pub(super) const MODAL_WIDTH: f32 = 392.;
+const MODAL_MARGIN: f32 = 48.;
+const OPEN_FADE: Duration = Duration::from_millis(160);
+const CLOSE_FADE: Duration = Duration::from_millis(110);
+/// How far the card rises while fading in.
+const RISE: f32 = 14.;
+
+/// Where the modal's fade stands; the glide (0 = hidden, 1 = shown) is
+/// part of the stage.
+enum ModalFade {
+    /// Shown (or fading in).
+    Open(Glide),
+    /// Fading out; the panel closes when the fade ends. The timer is held
+    /// here: the modal replaced (reopened) or dismissed drops it, so an old
+    /// timer never ends a newer fade.
+    Closing { glide: Glide, _timer: Task<()> },
+}
+
+impl ModalFade {
+    fn glide(&self) -> &Glide {
+        match self {
+            Self::Open(glide) | Self::Closing { glide, .. } => glide,
+        }
+    }
+
+    fn is_closing(&self) -> bool {
+        matches!(self, Self::Closing { .. })
+    }
+}
+
+/// The open profile modal: which panel it shows and its fade.
+pub(super) struct ProfileModal {
+    pub(super) target: InfoPanelTarget,
+    /// What the info column showed before the modal took it over: the
+    /// modal's close puts it back.
+    previous: Option<InfoPanelTarget>,
+    /// A media counter opened the shared-media gallery in the box (Qiro
+    /// swaps the box's content and shows a back arrow).
+    media: bool,
+    /// The gallery's tab row, and the tab it was last scrolled to, so the
+    /// active tab is shown whole (`shared_media_modal_tabs`).
+    fade: ModalFade,
+}
+
+impl QiroApp {
+    /// Avatar click: open the sender's profile as a modal; senders with
+    /// no profile (unknown chat) do nothing, like tdesktop.
+    pub(super) fn open_avatar_profile(
+        &mut self,
+        sender: MessageSender,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // Only the main window draws the modal (chat windows show no info
+        // panel): a click in a chat window opens it there, brought forward,
+        // and its search field is built with the main window.
+        if self.hand_to_main_window(cx, move |app, window, cx| {
+            app.open_avatar_profile(sender, window, cx);
+        }) {
+            return;
+        }
+        let Some(target) = self
+            .session()
+            .and_then(|session| session.avatar_profile_target(sender))
+        else {
+            return;
+        };
+        self.open_profile_modal_target(target, window, cx);
+    }
+
+    /// Show `target` as the centered profile card (the header's name click);
+    /// the right column stays for the header's panel toggle.
+    pub(super) fn open_profile_modal_target(
+        &mut self,
+        target: InfoPanelTarget,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.hand_to_main_window(cx, move |app, window, cx| {
+            app.open_profile_modal_target(target, window, cx);
+        }) {
+            return;
+        }
+        let now = Instant::now();
+        let mut glide = Glide::settled(0., now, ease_out_circ);
+        glide.go(1., OPEN_FADE, self.frame.window_active.get(), now);
+        // A modal opened from inside another keeps the column it found.
+        let previous = match self.dialogs.profile_modal.take() {
+            Some(modal) => modal.previous,
+            None => self
+                .session()
+                .and_then(|session| session.users_state.open_info_panel),
+        };
+        self.dialogs.profile_modal = Some(ProfileModal {
+            target,
+            previous,
+            media: false,
+            fade: ModalFade::Open(glide),
+        });
+        self.open_info_panel_target(target, window, cx);
+    }
+
+    /// Whether the modal is the presenter of the open info panel.
+    pub(super) fn profile_modal_active(&self) -> bool {
+        self.dialogs.profile_modal.as_ref().is_some_and(|modal| {
+            self.session()
+                .is_some_and(|session| session.users_state.open_info_panel == Some(modal.target))
+        })
+    }
+
+    /// A media counter in the box opened the gallery: the box shows it.
+    pub(super) fn profile_modal_show_media(&mut self) {
+        if self.profile_modal_active()
+            && let Some(modal) = self.dialogs.profile_modal.as_mut()
+        {
+            modal.media = true;
+        }
+    }
+
+    /// The box shows the shared-media gallery (or a Playlist page) in place
+    /// of the profile.
+    pub(super) fn profile_modal_shows_media(&self) -> bool {
+        self.profile_modal_active()
+            && self
+                .dialogs
+                .profile_modal
+                .as_ref()
+                .is_some_and(|modal| modal.media)
+            && self.session().is_some_and(|session| {
+                let media = &session.media.shared_media;
+                media.open() || media.playlist_user().is_some()
+            })
+    }
+
+    /// The gallery's back arrow (and Esc): the box shows the profile again.
+    pub(super) fn profile_modal_media_back(&mut self, cx: &mut Context<Self>) {
+        if self
+            .session()
+            .is_some_and(|session| session.media.shared_media.playlist_user().is_some())
+        {
+            self.close_playlist_ui(cx);
+            return;
+        }
+        if let Some(modal) = self.dialogs.profile_modal.as_mut() {
+            modal.media = false;
+        }
+        self.close_shared_media_ui(cx);
+    }
+
+    /// Fade the modal out, then close its panel (snaps when the window is
+    /// in the background).
+    pub(super) fn close_profile_modal(&mut self, cx: &mut Context<Self>) {
+        let animate = self.frame.window_active.get();
+        let Some(modal) = self.dialogs.profile_modal.as_mut() else {
+            return;
+        };
+        if modal.fade.is_closing() {
+            return;
+        }
+        let now = Instant::now();
+        let ModalFade::Open(mut glide) = std::mem::replace(
+            &mut modal.fade,
+            ModalFade::Open(Glide::settled(0., now, ease_out_circ)),
+        ) else {
+            return;
+        };
+        glide.go(0., CLOSE_FADE, animate, now);
+        if !animate || !glide.animating(now) {
+            if let Some(modal) = self.dialogs.profile_modal.take() {
+                self.restore_info_panel(modal, cx);
+            }
+            return;
+        }
+        let timer = self.spawn_screen(cx, async move |this, cx| {
+            cx.background_executor().timer(CLOSE_FADE).await;
+            this.update(cx, |this, cx| {
+                if let Some(modal) = this
+                    .dialogs
+                    .profile_modal
+                    .take_if(|modal| modal.fade.is_closing())
+                {
+                    this.restore_info_panel(modal, cx);
+                }
+            })
+            .ok();
+        });
+        if let Some(modal) = self.dialogs.profile_modal.as_mut() {
+            modal.fade = ModalFade::Closing {
+                glide,
+                _timer: timer,
+            };
+        }
+        cx.notify();
+    }
+
+    /// The modal's close: the info column goes back to what it showed
+    /// before (closed, or the chat's own info), not closed whatever it was;
+    /// a gallery the box showed closes with it.
+    fn restore_info_panel(&mut self, modal: ProfileModal, cx: &mut Context<Self>) {
+        if modal.media {
+            self.close_shared_media_ui(cx);
+        }
+        let Some(previous) = modal.previous else {
+            self.close_info_panel(cx);
+            return;
+        };
+        if !self.defer_in_main_window(cx, move |this, window, cx| {
+            this.open_info_panel_target(previous, window, cx);
+        }) {
+            self.close_info_panel(cx);
+        }
+    }
+
+    /// Run `f` with the main window, after this update; `false` when there
+    /// is no main window.
+    pub(super) fn defer_in_main_window(
+        &mut self,
+        cx: &mut Context<Self>,
+        f: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>) + 'static,
+    ) -> bool {
+        let Some(main) = self.main_window.handle else {
+            return false;
+        };
+        let screen = self.screen_epoch();
+        let app = cx.weak_entity();
+        cx.defer(move |cx| {
+            let _ = main.update(cx, |_, window, cx| {
+                let _ = app.update(cx, |this, cx| {
+                    this.in_screen_scope(screen, cx, |this, cx| {
+                        this.in_window_scope(None, cx, |this, cx| f(this, window, cx));
+                    });
+                });
+            });
+        });
+        true
+    }
+
+    /// The main window's chat changed under the modal: the modal belonged
+    /// to the old chat's member and goes, and the info column is what it
+    /// was before the modal, so the chat open's "the column follows the
+    /// chat" sees a column only when the user had one open.
+    pub(super) fn profile_modal_leaves_chat(&mut self, cx: &mut Context<Self>) {
+        if self.windows.scope.is_some() {
+            return;
+        }
+        self.dismiss_profile_modal();
+        cx.notify();
+    }
+
+    /// A button inside the modal navigated elsewhere (Message, a group in
+    /// common, Mute's Sound..., Share): the modal goes and the info column
+    /// is what it was before the modal, at once, so what the button opens
+    /// next (a chat whose column follows the old one) finds the user's
+    /// column, not the member's profile. Also on a switch: the column is
+    /// the session's and comes back with the account.
+    pub(super) fn dismiss_profile_modal(&mut self) {
+        let Some(modal) = self.dialogs.profile_modal.take() else {
+            return;
+        };
+        if let Some(live) = self.live.as_mut() {
+            live.driver.set_info_panel(modal.previous);
+        } else if let Some(session) = self.demo_session.as_mut() {
+            session.users_state.open_info_panel = modal.previous;
+        }
+        if modal.previous.is_none() {
+            self.common_groups.close();
+        }
+        if modal.media {
+            if let Some(live) = self.live.as_mut() {
+                live.driver.close_shared_media();
+            } else if let Some(session) = self.demo_session.as_mut() {
+                session.media.shared_media.close();
+            }
+        }
+    }
+
+    /// Another info target opens while the modal is up (a member row inside
+    /// a group's modal, Statistics): it takes the column, and the modal,
+    /// which shows only its own target, goes instead of coming back later
+    /// with a stale column to give back.
+    pub(super) fn profile_modal_replaced_by(&mut self, target: InfoPanelTarget) {
+        self.dialogs
+            .profile_modal
+            .take_if(|modal| modal.target != target);
+    }
+
+    /// The modal layer, above the window content.
+    pub(super) fn profile_modal_overlay(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if !self.profile_modal_active() {
+            return None;
+        }
+        self.profile_modal_overlay_body(window, cx)
+    }
+
+    /// `profile_modal_overlay` past its cheap check. A debug build reserves this
+    /// builder's whole frame on entry, so frames that show nothing skip
+    /// it (docs/decisions/main-thread-stack.md).
+    /// The outer function repeats this body's first check; keep the two in step.
+    #[inline(never)]
+    fn profile_modal_overlay_body(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if !self.profile_modal_active() {
+            return None;
+        }
+        let modal = self.dialogs.profile_modal.as_ref()?;
+        let now = Instant::now();
+        let shown = modal.fade.glide().value(now).clamp(0., 1.);
+        if modal.fade.glide().animating(now) {
+            self.request_animation_tick(60, cx);
+        }
+        let max_height = (window.viewport_size().height * 0.86).max(px(240.));
+        let media = self.profile_modal_shows_media();
+        let body = if media {
+            self.shared_media_view(true, cx)?
+        } else {
+            let (_title, content) = self.info_panel_parts(cx)?;
+            self.profile_scroll_body("profile-modal-body", content, cx)
+                .into_any_element()
+        };
+        let card = div()
+            .id("profile-modal-card")
+            .relative()
+            .top(px((1. - shown) * RISE))
+            .opacity(shown)
+            .w(px(MODAL_WIDTH.min(
+                f32::from(window.viewport_size().width) - 2. * MODAL_MARGIN,
+            )))
+            .max_h(max_height)
+            // The gallery fills the box: its lists scroll inside it.
+            .when(media, |card| card.h(max_height))
+            .flex()
+            .flex_col()
+            // Qiro: the box is radius 28 on the window colour, no title
+            // row and no close button: a click outside or Esc closes it.
+            .rounded(px(28.))
+            .bg(cx.theme().background)
+            .shadow_lg()
+            // The rounded corners cut what scrolls under them.
+            .clip_rounded()
+            .child(body);
+        Some(
+            DismissLayer::new(
+                "profile-modal",
+                cx.listener(|this, _, _, cx| this.close_profile_modal(cx)),
+            )
+            .layer(|layer| {
+                layer
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .bg(gpui_kit::black().opacity(0.45 * shown))
+            })
+            .content(card)
+            .into_any_element(),
+        )
+    }
+}
+
+#[cfg(test)]
+#[cfg(feature = "demo-capture")]
+#[path = "profile_modal_tests.rs"]
+mod profile_modal_tests;

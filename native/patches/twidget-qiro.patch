@@ -1,0 +1,51 @@
+--- a/twidget/core/src/renderer.cpp
++++ b/twidget/core/src/renderer.cpp
+@@ -3344,7 +3344,8 @@
+             std::string body;
+             serialize_node(c, body, 2);
+             size_t close = body.rfind("</body>");
+-            if (close != std::string::npos) {
++            // QIRO: no badge for an empty reason; the host draws its own over the frozen frame.
++            if (close != std::string::npos && !frozen_reason_.empty()) {
+                 std::string badge = "<div data-tw-badge=\"" + std::string(frozen_fatal_ ? "fatal" : "paused") + "\">";
+                 escape_text(frozen_reason_, badge);
+                 badge += "</div>";
+--- a/sandbox/packages/desktop/sandbox/include/twidget/widget_host.h
++++ b/sandbox/packages/desktop/sandbox/include/twidget/widget_host.h
+@@ -319,6 +319,13 @@
+     /// qid of the host's own post-load ack query; engine queries count up from 1.
+     static constexpr int kRenderAckQid = -1;
+ 
++    // QIRO: declared before the host thread. The validator and the renderer report diagnostics while
++    // they are built, and the host thread runs those reports at once, so the lock and the diagnostics
++    // have to exist first; declared after, a widget whose bundle was refused aborted the app (#1425).
++    mutable std::mutex mutex_;              // diagnostics_, waiters
++    std::condition_variable cv_;
++    WidgetDiagnostics diagnostics_;
++
+     JSThread hostThread_;
+     std::string html_;
+     /// The colour scheme ("light" | "dark") and the whole theme with its palette checked (host thread after start).
+@@ -331,10 +338,6 @@
+     std::unique_ptr<Renderer> renderer_;
+     SandboxEngine engine_;
+ 
+-    mutable std::mutex mutex_;              // diagnostics_, waiters
+-    std::condition_variable cv_;
+-    WidgetDiagnostics diagnostics_;
+-
+     // Host-thread state.
+     bool rendererReady_ = false;
+     bool engineStarted_ = false;
+--- a/sandbox/packages/desktop/sandbox/src/intl.cpp
++++ b/sandbox/packages/desktop/sandbox/src/intl.cpp
+@@ -303,7 +303,8 @@
+     struct tm tmv {};
+ #ifdef _WIN32
+     // Microsoft documents gmtime_s through the year 3000 only: a later time is not given to it.
+-    bool converted = t <= 32535215999LL && gmtime_s(&tmv, &t) == 0;
++    // QIRO: nor one before 1970, which the CRT also treats as an invalid parameter (it ends the app).
++    bool converted = t >= 0 && t <= 32535215999LL && gmtime_s(&tmv, &t) == 0;
+ #else
+     bool converted = gmtime_r(&t, &tmv) != nullptr;
+ #endif

@@ -1,0 +1,5 @@
+/* Only Qiro's C API leaves libqiro_calls (Linux linker version script). */
+{
+  global: qc_*;
+  local: *;
+};

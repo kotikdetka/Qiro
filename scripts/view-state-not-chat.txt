@@ -1,0 +1,69 @@
+# Fields of the per-view structs (the ones a chat window's `WindowSlot`
+# swaps in) that name one chat's ids but are not the chat's UI state
+# (docs/decisions/account-scoped-ui-state.md, section 9). Checked by
+# scripts/check-screen-state.py: in `ComposerUi`, `MessageUi`, `HistoryUi`,
+# `PickerUi`, `ShareUi` and `ViewerUi`, and in the src/ui structs they hold
+# (`MessageUi.a11y`, `HistoryUi.pull`), a field whose type holds a
+# `ChatId`, `MessageId`, `MessageKey`, `ChatMessage`, `DeleteConfirm`,
+# `ComposerReplyTo`, `ComposerEdit` or a raw `i64` (TDLib's ids; outside a
+# keyed map or set) is listed here with its reason, or it goes in `ChatUi`
+# (ui/chat_ui_state.rs), which is replaced whole when the chat shown
+# changes. A nested field is named by its path; `Option`, `Vec`, map
+# values and enum payloads are walked too (round 7: a variant's payload is
+# `Variant.0` or `Variant.field`). A name with `*` after it covers every
+# field under it.
+#
+#   <Struct>.<field> [*] | <why it may outlive the chat it names>
+
+ComposerUi.draft_load | carries its own chat and topic (the draft shown, the slot a restore asked for): a draft or restore for another slot never matches
+ComposerUi.draft_load.Restoring.slot | the slot that asked for its draft to be restored next frame; the restore runs only if that slot is still the open one
+
+
+HistoryUi.painted_ids | rebuilt by every paint of the history list
+HistoryUi.seen | carries its chat; read once at the next render
+HistoryUi.on_screen | rebuilt by every paint of the history list
+HistoryUi.reported_visible * | carries its chat and the open of its history: a repeat check, a new chat or a reopened one never matches
+HistoryUi.sponsored.spots * | rebuilt from the open chat's placed ads after every history render (sync_sponsored_spots)
+HistoryUi.ends | compared with the history synced next; a new chat's ends differ
+HistoryUi.anchor.Anchoring.landed | compared with the session's highlight, which is the open chat's; the anchor starts a new chat with none
+HistoryUi.anchor.Anchored.landed | compared with the session's highlight, which is the open chat's; the anchor starts a new chat with none
+
+HistoryUi.live_location_tick | the running tick task and the chat it ticks for; the task ends itself once that chat is no longer open (live_location_wait), and the next chat's tick replaces it
+
+ShareUi.forward.Bar.dest | the chat the forward bar waits in; kept across chats on purpose (dismiss_forward_for_view)
+ShareUi.forward.Picking.bar | the forward bar the share box was opened over, which leaving the box returns to; it goes with the bar (dismiss_forward_for_view)
+ViewerUi.clip.Playing.item | the media viewer's clip, which outlives a chat change (the viewer is the screen's)
+ViewerUi.clip.Gif.item | the media viewer's GIF clip, as ViewerUi.clip.Playing.item
+ViewerUi.pending_seek | a media-timestamp link's seek for the viewer's clip, as ViewerUi.clip.Playing.item
+
+ViewerUi.pending_seek | a media-timestamp link's seek for the viewer's clip, as ViewerUi.video
+ComposerUi.suggest.stickers_dismissed | carries its chat and text: another chat never matches
+MessageUi.a11y.focus.ArmedForFirst.0 | carries its chat; read against the chat viewed
+MessageUi.rendered_sponsored | each ad carries the chat painted; the next frame reports only the open chat's
+HistoryUi.anchor | the chat and topic the scroller last synced for: the check that resets it on a change
+HistoryUi.row_hover.under | the row under the pointer, rebuilt by every paint and move
+HistoryUi.row_hover.painted | the rows' hitboxes, rebuilt by every paint
+HistoryUi.stream_reveal.Finishing.message | the bot reply finishing its reveal: the reveal names its chat and starts over in another
+ShareUi.forward.Picking.share_at.chat_id | the viewer message the share box was opened at a position for; it lives as long as the box and `take_share_at` hands it out only for that very chat and message
+ShareUi.forward.Picking.share_at.message_id | as `ShareUi.forward.Picking.share_at.chat_id`
+# Round 7: walked through `Option`, `Vec`, map values and enums. Each of
+# these carries the chat it acts on, or holds no chat's ids at all (a time,
+# a sticker set, an effect).
+ComposerUi.inline_return * | carries the chat it came from (`origin`) and the bot's; it acts only once the bot's chat answers
+ComposerUi.send_menu * | the send menu carries its chat; it closes when the chat viewed is another (`send_effects`); the rest are effect ids
+ComposerUi.send_box * | the attachment tray's video editor: a sticker set id and times in ms, no chat's ids; the tray is keyed by draft slot
+MessageUi.menu * | carries its chat and message; its actions use them
+MessageUi.pending_link * | carries its chat and message (`msg_key`); run at the next render
+MessageUi.selection_drag * | one press gesture; carries its chat, and the release checks it
+MessageUi.request_share * | the bot's request carries its chat and message; the answer goes to them
+MessageUi.poll_voters_dialog * | carries its chat and message
+MessageUi.poll_add_option * | carries its chat and message
+MessageUi.fact_check_dialog * | carries its chat and message
+HistoryUi.rows * | rebuilt whenever `rows_key` (with its chat) changes; the ids inside are emoji status and album ids
+HistoryUi.rows_key * | what the rows were built from, its chat included: the check that rebuilds them on a change
+HistoryUi.reaction_fly * | carries its chat and message; drawn only on that row (`reaction_fly_for`)
+HistoryUi.aim * | a landing is ended by the history's sync when the chat or topic shown changes (`end_landing`); a goal is a thread root, dropped when the thread closes
+PickerUi.media_panel * | sticker set and emoji status ids; the reaction target carries its chat and message
+ViewerUi.photo_editor * | the editor's target carries its own chat or sticker set; it is not opened from a chat's history
+MessageUi.custom_emoji.Asked.emoji_id | a custom emoji's id, not a chat's: the card it shows is about that emoji and its set, the same in any chat
+HistoryUi.forum_peek.Chats.forum | the forum the user peeked at the chat list over; it counts only while that chat is the open one (`ForumPeek::is_for`), and opening any chat ends it

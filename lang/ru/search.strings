@@ -1,0 +1,23 @@
+// search filters and tabs (hand-written; tdesktop keys in misc and the other files).
+"qro_search_voice" = "Голосовые";
+"qro_search_date_any" = "За всё время";
+"qro_search_date_week" = "За неделю";
+"qro_search_date_month" = "За месяц";
+"qro_search_date_year" = "За год";
+"qro_search_date_older" = "Более старые";
+"qro_search_hint_chats" = "Введите запрос для поиска по чатам и сообщениям.";
+"qro_search_hint_channels" = "Введите запрос для поиска по каналам.";
+"qro_search_hint_posts" = "Введите запрос для поиска по постам публичных каналов.";
+"qro_search_none_photos" = "Нет фотографий.";
+"qro_search_none_videos" = "Нет видео.";
+"qro_search_none_downloads" = "Загрузок пока нет.";
+"qro_search_none_links" = "Нет ссылок.";
+"qro_search_none_files" = "Нет файлов.";
+"qro_search_none_music" = "Нет музыки.";
+"qro_search_none_voice" = "Нет голосовых сообщений.";
+"qro_business_start_page_how" = "Как?";
+"qro_search_scope" = "Область поиска";
+"qro_search_this_chat" = "Этот чат";
+"qro_search_my_chats" = "Мои чаты";
+"qro_search_all_types" = "Все типы";
+"qro_search_messages_hint" = "Поиск по сообщениям";

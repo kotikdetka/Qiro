@@ -1,0 +1,335 @@
+name: package-windows
+# Reusable: the Windows zip (docs/decisions/codex-windows-package.md).
+# windows-build: the UI release binary + core tests. windows-native: TDLib
+# (static OpenSSL/zlib/CRT) from source. windows-ffmpeg builds in parallel.
+# calls builds qiro_calls.dll (qiro-calls.yml) alongside them, and only
+# windows-package waits for it (docs/decisions/tgcalls-engine.md).
+# windows-test runs the core tests beside the release build, off its path.
+# windows-package: assemble, check and smoke the zip. Everything links the C runtime statically or uses the OS Universal
+# CRT, so no VC++ runtime DLL ships (docs/decisions/codex-release-pipeline.md).
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: 'Release version (the date, YYYY.M.D) stamped into the binary; empty for CI builds'
+        type: string
+        default: ''
+      embed_credentials:
+        description: 'Compile the Telegram api_id/api_hash secrets into the binary'
+        type: boolean
+        default: false
+    secrets:
+      TELEGRAM_API_ID:
+        required: false
+      TELEGRAM_API_HASH:
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  calls:
+    name: calls
+    uses: ./.github/workflows/qiro-calls.yml
+    with:
+      targets: windows-x86_64
+      mode: build
+
+  windows-build:
+    name: windows-build
+    runs-on: windows-latest
+    # The Telegram credentials live in the `build-credentials` environment,
+    # which deploys from main only; the caller passes `secrets: inherit`.
+    environment: ${{ inputs.embed_credentials && github.ref == 'refs/heads/main' && 'build-credentials' || '' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ !inputs.embed_credentials }}
+      # +crt-static comes from .cargo/config.toml. The secrets reach only this
+      # step, as compile-time env read by option_env! (src/credentials.rs).
+      - name: build release ui
+        env:
+          QIRO_RELEASE_VERSION: ${{ inputs.version }}
+          QIRO_BUILD_TELEGRAM_API_ID: ${{ inputs.embed_credentials && secrets.TELEGRAM_API_ID || '' }}
+          QIRO_BUILD_TELEGRAM_API_HASH: ${{ inputs.embed_credentials && secrets.TELEGRAM_API_HASH || '' }}
+        run: cargo build --release --features ui --locked
+      - name: build mini-app helper
+        run: cargo build --release --locked -p qiro-webview
+      # The executables ship together: the package step reads
+      # qiro-webview.exe next to qiro.exe (scripts/windows-package.ps1).
+      - uses: actions/upload-artifact@v7
+        with:
+          name: qiro-windows-exe
+          path: |
+            target/release/qiro.exe
+            target/release/qiro-webview.exe
+          retention-days: 3
+          if-no-files-found: error
+
+  windows-test:
+    name: windows-test
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+      - uses: Swatinem/rust-cache@v2
+      - name: tests (core + replay)
+        run: cargo test --no-default-features --locked -- --nocapture
+
+  windows-native:
+    name: windows-native
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: restore TDLib build
+        id: tdlib-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: native/prefix
+          key: tdlib-windows-mt-${{ runner.arch }}-${{ hashFiles('src/pins.rs', 'scripts/build-tdlib-windows.ps1', 'scripts/windows-common.ps1', 'native/patches/*') }}
+      # Incremental state (sources + objects) so a failure late in the cold
+      # build does not cost another 45 minutes. Saved even when the build fails.
+      # The "-mt-" prefix keeps the old dynamic-CRT build tree (stale cached
+      # OpenSSL paths) from being restored, and the pin hash keeps a tree
+      # checked out at an older TDLib commit from being restored after a pin
+      # bump (build-tdlib-windows.ps1 refuses a source tree at another commit).
+      - name: restore TDLib work tree
+        if: steps.tdlib-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            native/td
+            native/build
+          key: tdlib-windows-mt-work-${{ hashFiles('src/pins.rs', 'native/patches/*') }}-${{ github.run_id }}
+          restore-keys: tdlib-windows-mt-work-${{ hashFiles('src/pins.rs', 'native/patches/*') }}-
+      - name: build TDLib
+        if: steps.tdlib-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: scripts/build-tdlib-windows.ps1
+      - name: save TDLib work tree
+        if: always() && steps.tdlib-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            native/td
+            native/build
+          key: tdlib-windows-mt-work-${{ hashFiles('src/pins.rs', 'native/patches/*') }}-${{ github.run_id }}
+      - name: save TDLib build
+        if: steps.tdlib-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: native/prefix
+          key: tdlib-windows-mt-${{ runner.arch }}-${{ hashFiles('src/pins.rs', 'scripts/build-tdlib-windows.ps1', 'scripts/windows-common.ps1', 'native/patches/*') }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: qiro-windows-native
+          path: |
+            native/prefix/bin/tdjson.dll
+          retention-days: 3
+          if-no-files-found: error
+
+  # FFmpeg (LGPL, shared) with the ffmpeg/ffprobe programs + the qirovideo
+  # shim, built with MinGW-w64 (MSYS2 UCRT64): the DLLs and programs import
+  # only Windows system DLLs (the Universal CRT is part of Windows 10+).
+  windows-ffmpeg:
+    name: windows-ffmpeg
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v7
+      - name: restore FFmpeg build
+        id: ffmpeg-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: vendor/ffmpeg/prefix
+          key: ffmpeg-windows-${{ runner.arch }}-${{ hashFiles('scripts/build-ffmpeg.sh', 'native/qirovideo/*') }}
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            git make diffutils
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-nasm
+            mingw-w64-ucrt-x86_64-zlib
+      - name: build FFmpeg
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        run: bash scripts/build-ffmpeg.sh
+      - name: save FFmpeg build
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: vendor/ffmpeg/prefix
+          key: ffmpeg-windows-${{ runner.arch }}-${{ hashFiles('scripts/build-ffmpeg.sh', 'native/qirovideo/*') }}
+      # The decoder tests against this shim (the NV12 paths among them):
+      # QIRO_REQUIRE_VIDEO_LIB turns a missing shim into a failure. The
+      # tests find vendor/ffmpeg/prefix/bin/qirovideo.dll from the test
+      # binary's ancestors (src/video_decode/ffi.rs).
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+      - uses: Swatinem/rust-cache@v2
+      - name: decoder tests against the built FFmpeg
+        shell: pwsh
+        env:
+          QIRO_REQUIRE_VIDEO_LIB: '1'
+        run: cargo test --no-default-features --locked --lib video_decode -- --nocapture
+      - uses: actions/upload-artifact@v7
+        with:
+          name: qiro-windows-ffmpeg
+          path: |
+            vendor/ffmpeg/prefix/bin/*.dll
+            vendor/ffmpeg/prefix/bin/ffmpeg.exe
+            vendor/ffmpeg/prefix/bin/ffprobe.exe
+            vendor/ffmpeg/prefix/share/qirovideo/*
+          retention-days: 3
+          if-no-files-found: error
+
+  windows-package:
+    name: windows-package
+    runs-on: windows-latest
+    # For the embedded-credentials check below (see windows-build).
+    environment: ${{ inputs.embed_credentials && github.ref == 'refs/heads/main' && 'build-credentials' || '' }}
+    needs: [calls, windows-build, windows-test, windows-native, windows-ffmpeg]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - uses: actions/download-artifact@v8
+        with:
+          name: qiro-windows-exe
+          path: target/release
+      # A single-file artifact is stored at its root, so the download names
+      # the directory the package script reads tdjson.dll from.
+      - uses: actions/download-artifact@v8
+        with:
+          name: qiro-windows-native
+          path: native/prefix/bin
+      # The call library (lib/, include/, share/) from qiro-calls.yml, built
+      # against the same FFmpeg (same cache key) whose DLLs ship beside it.
+      - uses: actions/download-artifact@v8
+        with:
+          name: qiro-calls-windows-x86_64
+          path: vendor/qiro-calls
+      - uses: actions/download-artifact@v8
+        with:
+          name: qiro-windows-ffmpeg
+          path: vendor/ffmpeg/prefix
+      - name: package
+        shell: pwsh
+        run: scripts/windows-package.ps1
+      - name: check package (PE dependencies, no VC++ runtime DLLs)
+        shell: pwsh
+        run: |
+          scripts/check-bundle-pe.ps1 dist/windows/qiro-windows-x86_64
+          $vc = @(Get-ChildItem -File dist/windows/qiro-windows-x86_64 | Where-Object { $_.Name -match '^(vcruntime|msvcp|concrt)' })
+          if ($vc.Count) { throw "package ships VC++ runtime DLLs: $($vc.Name -join ', ')" }
+      - name: checker negative test (unbundled FFmpeg DLL must fail)
+        shell: pwsh
+        run: |
+          Copy-Item -Recurse dist/windows/qiro-windows-x86_64 "$env:RUNNER_TEMP/neg"
+          Get-ChildItem "$env:RUNNER_TEMP/neg" -Filter 'avutil-*.dll' | Remove-Item
+          pwsh -NoProfile -File scripts/check-bundle-pe.ps1 "$env:RUNNER_TEMP/neg"
+          if ($LASTEXITCODE -eq 0) { throw 'checker accepted a package missing avutil' }
+          $global:LASTEXITCODE = 0
+      - name: run from the extracted zip (clean PATH)
+        shell: pwsh
+        env:
+          WANT_EMBED: ${{ inputs.embed_credentials && secrets.TELEGRAM_API_ID != '' && secrets.TELEGRAM_API_HASH != '' }}
+        run: |
+          $x = Join-Path $env:RUNNER_TEMP 'extract'
+          Expand-Archive dist/windows/qiro-windows-x86_64.zip $x
+          $dir = Join-Path $x 'qiro-windows-x86_64'
+          . scripts/windows-common.ps1
+          $v = Invoke-QiroExe (Join-Path $dir 'qiro.exe') @('--version')
+          Write-Host $v
+          if ($v -notmatch '^Qiro \d') { throw "unexpected --version output: $v" }
+          $info = Invoke-QiroExe (Join-Path $dir 'qiro.exe') @('--build-info')
+          if ($info -ne 'ui') { throw "unexpected --build-info output: $info" }
+          $embedded = Invoke-QiroExe (Join-Path $dir 'qiro.exe') @('--embedded-credentials')
+          $want = if ($env:WANT_EMBED -eq 'true') { 'embedded' } else { 'none' }
+          Write-Host "embedded credentials: $embedded"
+          if ($embedded -ne $want) { throw "embedded credentials: got $embedded, want $want" }
+          pwsh -NoProfile -File scripts/check-bundle-load.ps1 $dir
+          if ($LASTEXITCODE -ne 0) { throw 'bundle load check failed' }
+          foreach ($clip in 'tests/fixtures/clip-h264-aac.mp4', 'tests/fixtures/clip-vp9.webm') {
+            $probe = Invoke-QiroExe (Join-Path $dir 'qiro.exe') @('--video-probe', (Resolve-Path $clip).Path)
+            Write-Host $probe
+            if ($probe -notmatch 'frames=10') { throw "video probe failed for ${clip}: $probe" }
+          }
+          $global:LASTEXITCODE = 0
+      # The ffmpeg.exe/ffprobe.exe Qiro runs (src/media_tools.rs finds them
+      # next to qiro.exe): from the extracted zip, started with nothing but
+      # the DLLs beside them. A missing tool or DLL fails the build.
+      - name: bundled ffmpeg and ffprobe run from the extracted zip
+        shell: bash
+        run: |
+          bash scripts/check-ffmpeg-tools.sh "$(cygpath -u "$RUNNER_TEMP")/extract/qiro-windows-x86_64" \
+            --expect-encoder h264_mf --expect-encoder mpeg4 --expect-encoder aac \
+            --expect-encoder mjpeg --expect-encoder png
+      # The setup.exe the website and Chocolatey offer: a per-user Inno Setup
+      # install of the same folder (packaging/windows/qiro.iss). Installed,
+      # run and uninstalled silently here, the way Chocolatey drives it.
+      - name: installer
+        shell: pwsh
+        run: |
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y | Out-Null }
+          . scripts/windows-common.ps1
+          $pkg = (Resolve-Path dist/windows/qiro-windows-x86_64).Path
+          $version = ((Invoke-QiroExe (Join-Path $pkg 'qiro.exe') @('--version')) -replace '^Qiro ', '').Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "unexpected version '$version'" }
+          & $iscc /Q "/DVersion=$version" "/DPackage=$pkg" "/DOutputDir=$((Resolve-Path dist/windows).Path)" packaging/windows/qiro.iss
+          if ($LASTEXITCODE -ne 0) { throw "iscc exited with $LASTEXITCODE" }
+          $setup = 'dist/windows/qiro-windows-x86_64-setup.exe'
+          (Get-FileHash -Algorithm SHA256 $setup).Hash.ToLowerInvariant() + '  qiro-windows-x86_64-setup.exe' |
+            Set-Content -NoNewline -Encoding ascii "$setup.sha256"
+          $p = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "setup exited with $($p.ExitCode)" }
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\Qiro'
+          $v = Invoke-QiroExe (Join-Path $app 'qiro.exe') @('--version')
+          if ($v -ne "Qiro $version") { throw "installed --version: $v" }
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Qiro_is1'
+          $entry = Get-ItemProperty $key
+          if ($entry.DisplayVersion -ne $version) { throw "uninstall entry version: $($entry.DisplayVersion)" }
+          if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'Qiro.lnk'))) { throw 'no Start menu shortcut' }
+          $un = Start-Process -FilePath (Join-Path $app 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          if ($un.ExitCode -ne 0) { throw "uninstall exited with $($un.ExitCode)" }
+          for ($i = 0; $i -lt 20 -and (Test-Path $app); $i++) { Start-Sleep -Milliseconds 500 }
+          if (Test-Path $app) { throw "uninstall left $app" }
+          if (Test-Path $key) { throw 'uninstall left its Settings > Apps entry' }
+          Get-Item $setup | Format-Table Name, Length
+      - uses: actions/upload-artifact@v7
+        with:
+          name: qiro-windows-x86_64
+          path: |
+            dist/windows/qiro-windows-x86_64.zip
+            dist/windows/qiro-windows-x86_64.zip.sha256
+            dist/windows/qiro-windows-x86_64-setup.exe
+            dist/windows/qiro-windows-x86_64-setup.exe.sha256
+          if-no-files-found: error

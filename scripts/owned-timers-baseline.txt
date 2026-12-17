@@ -1,0 +1,2 @@
+# Timers no stage owns (scripts/check-owned-timers.py).
+# <rule>:<Type::function> <count>. Only remove lines or lower counts.

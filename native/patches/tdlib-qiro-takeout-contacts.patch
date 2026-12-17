@@ -1,0 +1,322 @@
+diff --git a/td/generate/scheme/td_api.tl b/td/generate/scheme/td_api.tl
+index c2ab829dc..38d4782d0 100644
+--- a/td/generate/scheme/td_api.tl
++++ b/td/generate/scheme/td_api.tl
+@@ -12686,7 +12686,28 @@ testVectorString value:vector<string> = TestVectorString;
+ //@description A simple object containing a vector of objects that hold a string; for testing only @value Vector of objects
+ testVectorStringObject value:vector<testString> = TestVectorStringObject;
+ 
++//@description A saved phone contact returned by the Qiro takeout extension @phone_number Phone number @first_name First name @last_name Last name @date Date when saved
++qiroSavedContact phone_number:string first_name:string last_name:string date:int32 = QiroSavedContact;
++
++//@description Saved phone contacts returned by the Qiro takeout extension @contacts Saved contacts
++qiroSavedContacts contacts:vector<qiroSavedContact> = QiroSavedContacts;
++
++---functions---
++
++//@description Exports saved phone contacts through a contacts-only takeout session and finishes that session before returning; for users only. Telegram may require a takeout initialization delay
++getQiroSavedContacts = QiroSavedContacts;
++
++---types---
++//@description A server-selected range for exporting account messages @min_id Minimum server message identifier @max_id Maximum server message identifier
++qiroTakeoutMessageRange min_id:int32 max_id:int32 = QiroTakeoutMessageRange;
++
++//@description Server-selected ranges for exporting account messages @ranges The ranges
++qiroTakeoutMessageRanges ranges:vector<qiroTakeoutMessageRange> = QiroTakeoutMessageRanges;
++
+ ---functions---
++//@description Returns Telegram takeout message ranges; finishes the read-only session before responding. Available only to users
++getQiroTakeoutMessageRanges = QiroTakeoutMessageRanges;
++
+ 
+ //@description Returns the current authorization state. This is an offline method. For informational purposes only.
+ //-Use updateAuthorizationState instead to maintain the current authorization state. Can be called before initialization
+diff --git a/td/generate/scheme/telegram_api.tl b/td/generate/scheme/telegram_api.tl
+index cb0bf5510..36522e6da 100644
+--- a/td/generate/scheme/telegram_api.tl
++++ b/td/generate/scheme/telegram_api.tl
+@@ -28,6 +28,7 @@ inputStickerSetThumbLegacy#dbaeae9 stickerset:InputStickerSet volume_id:long loc
+ test.useConfigSimple = help.ConfigSimple;
+ test.parseInputAppEvent = InputAppEvent;
+ 
++invokeWithTakeoutPrefix#aca9fd2e takeout_id:long = Error;
+ invokeWithBusinessConnectionPrefix#dd289f8e connection_id:string = Error;
+ invokeWithGooglePlayIntegrityPrefix#1df92984 nonce:string token:string = Error;
+ invokeWithApnsSecretPrefix#0dae54f8 nonce:string secret:string = Error;
+diff --git a/td/telegram/OptionManager.cpp b/td/telegram/OptionManager.cpp
+index b46488373..dcc5c3598 100644
+--- a/td/telegram/OptionManager.cpp
++++ b/td/telegram/OptionManager.cpp
+@@ -44,6 +44,7 @@
+ #include "td/utils/misc.h"
+ #include "td/utils/port/Clocks.h"
+ #include "td/utils/SliceBuilder.h"
++#include "td/utils/utf8.h"
+ 
+ #include <cmath>
+ #include <functional>
+@@ -1150,10 +1151,19 @@ td_api::object_ptr<td_api::OptionValue> OptionManager::get_option_value_object(S
+     case 'I':
+       return td_api::make_object<td_api::optionValueInteger>(to_integer<int64>(value.substr(1)));
+     case 'S':
+-      return td_api::make_object<td_api::optionValueString>(value.substr(1).str());
++      return get_option_value_string_object(value.substr(1).str());
+   }
+ 
+-  return td_api::make_object<td_api::optionValueString>(value.str());
++  return get_option_value_string_object(value.str());
++}
++
++td_api::object_ptr<td_api::OptionValue> OptionManager::get_option_value_string_object(string value) {
++  // Internal list options join their items with '\xFF'. An older TDLib that loads them from a database written by a
++  // newer one doesn't know they are internal, and invalid UTF-8 would abort the JSON interface.
++  if (!check_utf8(value)) {
++    return td_api::make_object<td_api::optionValueEmpty>();
++  }
++  return td_api::make_object<td_api::optionValueString>(std::move(value));
+ }
+ 
+ void OptionManager::get_common_state(vector<td_api::object_ptr<td_api::Update>> &updates) {
+diff --git a/td/telegram/OptionManager.h b/td/telegram/OptionManager.h
+index 0338ab53d..4654fa914 100644
+--- a/td/telegram/OptionManager.h
++++ b/td/telegram/OptionManager.h
+@@ -82,6 +82,8 @@ class OptionManager {
+ 
+   static td_api::object_ptr<td_api::OptionValue> get_option_value_object(Slice value);
+ 
++  static td_api::object_ptr<td_api::OptionValue> get_option_value_string_object(string value);
++
+   void send_unix_time_update();
+ 
+   Td *td_;
+diff --git a/td/telegram/Requests.cpp b/td/telegram/Requests.cpp
+index 81b9d30ca..bd46981f9 100644
+--- a/td/telegram/Requests.cpp
++++ b/td/telegram/Requests.cpp
+@@ -6856,6 +6856,18 @@ void Requests::on_request(uint64 id, const td_api::removeContacts &request) {
+   CREATE_REQUEST(RemoveContactsRequest, UserId::get_user_ids(request.user_ids_));
+ }
+ 
++void Requests::on_request(uint64 id, const td_api::getQiroSavedContacts &request) {
++  CHECK_IS_USER();
++  CREATE_REQUEST_PROMISE();
++  td_->user_manager_->get_qiro_saved_contacts(std::move(promise));
++}
++
++void Requests::on_request(uint64 id, const td_api::getQiroTakeoutMessageRanges &request) {
++  CHECK_IS_USER();
++  CREATE_REQUEST_PROMISE();
++  td_->user_manager_->get_qiro_takeout_message_ranges(std::move(promise));
++}
++
+ void Requests::on_request(uint64 id, const td_api::getImportedContactCount &request) {
+   CHECK_IS_USER();
+   CREATE_COUNT_REQUEST_PROMISE();
+diff --git a/td/telegram/Requests.h b/td/telegram/Requests.h
+index 2ead58dd7..2a1a03842 100644
+--- a/td/telegram/Requests.h
++++ b/td/telegram/Requests.h
+@@ -1368,6 +1368,10 @@ class Requests {
+ 
+   void on_request(uint64 id, const td_api::removeContacts &request);
+ 
++  void on_request(uint64 id, const td_api::getQiroSavedContacts &request);
++
++  void on_request(uint64 id, const td_api::getQiroTakeoutMessageRanges &request);
++
+   void on_request(uint64 id, const td_api::getImportedContactCount &request);
+ 
+   void on_request(uint64 id, td_api::changeImportedContacts &request);
+diff --git a/td/telegram/UserManager.cpp b/td/telegram/UserManager.cpp
+index 3745b30f0..d4fd38ae5 100644
+--- a/td/telegram/UserManager.cpp
++++ b/td/telegram/UserManager.cpp
+@@ -118,6 +118,154 @@
+ 
+ namespace td {
+ 
++// Qiro export extensions finish every initialized session before responding.
++// Each stage owns a separate one-shot ResultHandler.
++template <class ResultType>
++class FinishQiroTakeoutQuery final : public Td::ResultHandler {
++  Promise<td_api::object_ptr<ResultType>> promise_;
++  Result<td_api::object_ptr<ResultType>> result_;
++
++ public:
++  FinishQiroTakeoutQuery(Promise<td_api::object_ptr<ResultType>> &&promise,
++                         Result<td_api::object_ptr<ResultType>> &&result)
++      : promise_(std::move(promise)), result_(std::move(result)) {
++  }
++  void send(int64 takeout_id) {
++    telegram_api::object_ptr<telegram_api::Function> prefix =
++        telegram_api::make_object<telegram_api::invokeWithTakeoutPrefix>(takeout_id);
++    bool success = result_.is_ok();
++    send_query(G()->net_query_creator().create_with_prefix(
++        prefix, telegram_api::account_finishTakeoutSession(success ? 1 : 0, success), DcId::main()));
++  }
++  void on_result(BufferSlice packet) final {
++    auto result = fetch_result<telegram_api::account_finishTakeoutSession>(packet);
++    if (result.is_error()) {
++      return on_error(result.move_as_error());
++    }
++    if (!result.move_as_ok()) {
++      return on_error(Status::Error(500, "Takeout session was not finished"));
++    }
++    promise_.set_result(std::move(result_));
++  }
++  void on_error(Status status) final {
++    if (result_.is_error()) {
++      promise_.set_error(result_.move_as_error());
++    } else {
++      promise_.set_error(std::move(status));
++    }
++  }
++};
++
++class GetQiroSavedContactsQuery final : public Td::ResultHandler {
++  Promise<td_api::object_ptr<td_api::qiroSavedContacts>> promise_;
++  int64 takeout_id_ = 0;
++
++ public:
++  explicit GetQiroSavedContactsQuery(Promise<td_api::object_ptr<td_api::qiroSavedContacts>> &&promise)
++      : promise_(std::move(promise)) {
++  }
++  void send(int64 takeout_id) {
++    takeout_id_ = takeout_id;
++    telegram_api::object_ptr<telegram_api::Function> prefix =
++        telegram_api::make_object<telegram_api::invokeWithTakeoutPrefix>(takeout_id);
++    send_query(G()->net_query_creator().create_with_prefix(prefix, telegram_api::contacts_getSaved(), DcId::main()));
++  }
++  void on_result(BufferSlice packet) final {
++    auto result = fetch_result<telegram_api::contacts_getSaved>(packet);
++    if (result.is_error()) {
++      return on_error(result.move_as_error());
++    }
++    vector<td_api::object_ptr<td_api::qiroSavedContact>> contacts;
++    for (auto &contact : result.move_as_ok()) {
++      contacts.push_back(td_api::make_object<td_api::qiroSavedContact>(
++          std::move(contact->phone_), std::move(contact->first_name_), std::move(contact->last_name_), contact->date_));
++    }
++    td_->create_handler<FinishQiroTakeoutQuery<td_api::qiroSavedContacts>>(
++        std::move(promise_), td_api::make_object<td_api::qiroSavedContacts>(std::move(contacts)))->send(takeout_id_);
++  }
++  void on_error(Status status) final {
++    td_->create_handler<FinishQiroTakeoutQuery<td_api::qiroSavedContacts>>(std::move(promise_), std::move(status))->send(takeout_id_);
++  }
++};
++
++class InitQiroContactsTakeoutQuery final : public Td::ResultHandler {
++  Promise<td_api::object_ptr<td_api::qiroSavedContacts>> promise_;
++
++ public:
++  explicit InitQiroContactsTakeoutQuery(Promise<td_api::object_ptr<td_api::qiroSavedContacts>> &&promise)
++      : promise_(std::move(promise)) {
++  }
++  void send() {
++    send_query(G()->net_query_creator().create(
++        telegram_api::account_initTakeoutSession(1, true, false, false, false, false, false, 0)));
++  }
++  void on_result(BufferSlice packet) final {
++    auto result = fetch_result<telegram_api::account_initTakeoutSession>(packet);
++    if (result.is_error()) {
++      return on_error(result.move_as_error());
++    }
++    td_->create_handler<GetQiroSavedContactsQuery>(std::move(promise_))->send(result.move_as_ok()->id_);
++  }
++  void on_error(Status status) final {
++    promise_.set_error(std::move(status));
++  }
++};
++
++class GetQiroTakeoutRangesQuery final : public Td::ResultHandler {
++  Promise<td_api::object_ptr<td_api::qiroTakeoutMessageRanges>> promise_;
++  int64 takeout_id_ = 0;
++
++ public:
++  explicit GetQiroTakeoutRangesQuery(Promise<td_api::object_ptr<td_api::qiroTakeoutMessageRanges>> &&promise)
++      : promise_(std::move(promise)) {
++  }
++  void send(int64 takeout_id) {
++    takeout_id_ = takeout_id;
++    telegram_api::object_ptr<telegram_api::Function> prefix =
++        telegram_api::make_object<telegram_api::invokeWithTakeoutPrefix>(takeout_id);
++    send_query(G()->net_query_creator().create_with_prefix(prefix, telegram_api::messages_getSplitRanges(), DcId::main()));
++  }
++  void on_result(BufferSlice packet) final {
++    auto result = fetch_result<telegram_api::messages_getSplitRanges>(packet);
++    if (result.is_error()) {
++      return on_error(result.move_as_error());
++    }
++    vector<td_api::object_ptr<td_api::qiroTakeoutMessageRange>> ranges;
++    for (auto &range : result.move_as_ok()) {
++      ranges.push_back(td_api::make_object<td_api::qiroTakeoutMessageRange>(range->min_id_, range->max_id_));
++    }
++    td_->create_handler<FinishQiroTakeoutQuery<td_api::qiroTakeoutMessageRanges>>(
++        std::move(promise_), td_api::make_object<td_api::qiroTakeoutMessageRanges>(std::move(ranges)))->send(takeout_id_);
++  }
++  void on_error(Status status) final {
++    td_->create_handler<FinishQiroTakeoutQuery<td_api::qiroTakeoutMessageRanges>>(
++        std::move(promise_), std::move(status))->send(takeout_id_);
++  }
++};
++
++class InitQiroRangesTakeoutQuery final : public Td::ResultHandler {
++  Promise<td_api::object_ptr<td_api::qiroTakeoutMessageRanges>> promise_;
++
++ public:
++  explicit InitQiroRangesTakeoutQuery(Promise<td_api::object_ptr<td_api::qiroTakeoutMessageRanges>> &&promise)
++      : promise_(std::move(promise)) {
++  }
++  void send() {
++    send_query(G()->net_query_creator().create(
++        telegram_api::account_initTakeoutSession(30, false, true, true, true, true, false, 0)));
++  }
++  void on_result(BufferSlice packet) final {
++    auto result = fetch_result<telegram_api::account_initTakeoutSession>(packet);
++    if (result.is_error()) {
++      return on_error(result.move_as_error());
++    }
++    td_->create_handler<GetQiroTakeoutRangesQuery>(std::move(promise_))->send(result.move_as_ok()->id_);
++  }
++  void on_error(Status status) final {
++    promise_.set_error(std::move(status));
++  }
++};
++
+ class GetContactsQuery final : public Td::ResultHandler {
+  public:
+   void send(int64 hash) {
+@@ -8427,6 +8575,17 @@ void UserManager::on_deleted_contacts(const vector<UserId> &deleted_contact_user
+   }
+ }
+ 
++void UserManager::get_qiro_saved_contacts(Promise<td_api::object_ptr<td_api::qiroSavedContacts>> &&promise) {
++  TRY_STATUS_PROMISE(promise, G()->close_status());
++  td_->create_handler<InitQiroContactsTakeoutQuery>(std::move(promise))->send();
++}
++
++void UserManager::get_qiro_takeout_message_ranges(
++    Promise<td_api::object_ptr<td_api::qiroTakeoutMessageRanges>> &&promise) {
++  TRY_STATUS_PROMISE(promise, G()->close_status());
++  td_->create_handler<InitQiroRangesTakeoutQuery>(std::move(promise))->send();
++}
++
+ void UserManager::get_imported_contact_count(Promise<int32> &&promise) {
+   TRY_STATUS_PROMISE(promise, G()->close_status());
+ 
+diff --git a/td/telegram/UserManager.h b/td/telegram/UserManager.h
+index 97370588c..983d0af2a 100644
+--- a/td/telegram/UserManager.h
++++ b/td/telegram/UserManager.h
+@@ -532,6 +532,10 @@ class UserManager final : public Actor {
+ 
+   void on_deleted_contacts(const vector<UserId> &deleted_contact_user_ids);
+ 
++  void get_qiro_saved_contacts(Promise<td_api::object_ptr<td_api::qiroSavedContacts>> &&promise);
++
++  void get_qiro_takeout_message_ranges(Promise<td_api::object_ptr<td_api::qiroTakeoutMessageRanges>> &&promise);
++
+   void get_imported_contact_count(Promise<int32> &&promise);
+ 
+   std::pair<vector<UserId>, vector<int32>> change_imported_contacts(vector<Contact> &contacts, int64 &random_id,

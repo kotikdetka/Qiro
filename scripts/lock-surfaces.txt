@@ -1,0 +1,133 @@
+# What the passcode lock does with each start that does not test a lock
+# gate itself: an OS window, a helper process, a capture, an app-wide key
+# hook or action handler, an account switch that skips the lock. Checked by
+# scripts/lock_surfaces.py (run by scripts/check-screen-state.py), which
+# says exactly what it proves.
+#
+# <path::fn> | <closer> | <reason>
+# closer: a method `close_for_lock` (src/ui/passcode/lock_gate.rs) calls;
+# `via:fn` when the start runs only through `fn`, which tests a gate;
+# `-` when the lock need not reach it (say why); `refuses` for a function
+# that must keep testing a gate itself.
+
+# Closed by the lock.
+src/ui/video_player/controls/pip/open.rs::open_pip_window | close_every_video_pip | a video PiP plays the account's media; it opens only from a viewer, which the lock closes too
+src/ui/notify_windows/mod.rs::open_popup | close_all_notify_windows | Qiro's notification windows show senders and text; one shown while locked hides the sender (`hide_sender`)
+src/ui/device_qr.rs::start | leave_device_link | the device-linking camera scanner is a helper window with the camera on, opened from Settings > Devices; the lock ends a scan or a consent and keeps only a link request already out
+src/profile_photo_camera.rs::start | close_cameras_for_lock | the profile or group photo camera; `start_camera` refuses a new start while locked
+src/media_tools.rs::spawn_capture | via:start_video_capture |the round video recorder; the lock cancels a running one (`cancel_recording`)
+
+# Refused while locked (they test a gate in a condition).
+src/ui/deep_links.rs::pump_deep_link | refuses | a launch or OS link waits for the unlock, as tdesktop's start links (`checkStartUrls`)
+src/ui/deep_links.rs::run_resolved_deep_link | refuses | the chat or box a link resolved to opens after the unlock
+src/ui/web_app_ui/spawn_mini_app_window.rs::spawn_mini_app_window | refuses | a mini app whose URL lands while locked would show, usable, over the lock; TDLib closes the launch
+src/ui/touch_bar/mod.rs::run_touch_bar_command | refuses | a touch queued before the lock engaged (the bar empties on the next throttled sync) is dropped, so it opens no chat and sends no sticker behind the lock screen
+src/ui/tray_lock.rs::toggle_notifications_from_tray | refuses | the tray's notifications toggle changes the setting from behind the lock screen; the menu leaves it out while locked and a click already on its way is dropped
+src/ui/tray_lock.rs::toggle_sounds_from_tray | refuses | as toggle_notifications_from_tray, for the sounds toggle
+src/ui/accounts.rs::switch_account | refuses | nothing behind the lock changes account; tdesktop empties the tray and Dock account items while locked
+src/ui/os_open.rs::open_link | refuses | nothing opens in the browser or mail client while locked: the open waits for the unlock (`wait_for_unlock`)
+src/ui/os_open.rs::open_web_link | refuses | as open_link: a 3-D Secure page, a withdrawal or a bot's URL opens after the unlock
+src/ui/os_open.rs::open_file | refuses | a file opened by a late answer would show over the lock
+src/ui/os_open.rs::open_file_then | refuses | as open_file; the caller hears the answer after the unlock
+src/ui/os_open.rs::reveal_in_folder_or | refuses | as open_file
+src/ui/os_open.rs::reveal_from | refuses | as open_file
+src/ui/security/passkey_ceremony.rs::tick_passkey_ceremony | refuses | the passkey ceremony's tick: under the lock it closes the ceremony instead of driving the key (round 16)
+src/ui/os_open.rs::open_mail_to | refuses | as open_link
+src/ui/os_open.rs::open_system_settings | refuses | as open_link
+src/ui/call_add_people.rs::open_call_add_people | refuses | the call window stays answerable under the lock, but Add People would list the contacts; tdesktop asks for the passcode first (`Panel::addPeople`)
+src/ui/group_calls.rs::open_group_call_title_dialog | refuses | a box over the call window; tdesktop hides the call panel's layers on lock (`hidePanelLayers`)
+src/ui/group_calls.rs::copy_rtmp_value | refuses | the stream URL and key are secrets, not drawn under the lock
+src/ui/group_calls.rs::replace_video_chat_rtmp_url | refuses | as copy_rtmp_value
+src/ui/group_call_settings.rs::open_group_call_settings | refuses | a box over the call window, with the share link rows
+src/ui/group_call_stream_boxes.rs::open_stream_overlay | refuses | the stream window's boxes, the stream key's among them; Leave/End is exempt (it reveals nothing, and is a manager's only way out, as tdesktop's `Panel::endCall`)
+src/ui/calls/live_pip.rs::open_stream_pip | refuses | the lock closes Picture-in-Picture, so the stream window would close for a PiP that never shows
+src/ui/shell.rs::close_kit_dialog_if_done | refuses | every flag reads closed under the lock, so a close from a late continuation would close a box whose flag is set; the sync after the unlock closes it
+src/ui/export_quit.rs::exit_held_by_export | refuses | the "Stop and quit?" box cannot show over the lock: a Quit there stops the exports and quits
+src/ui/player_bar.rs::publish_now_playing | refuses | Now Playing names the sender or the song: off under the lock, as tdesktop's system media controls
+src/ui/player_bar.rs::drain_media_commands | refuses | media keys do nothing under the lock
+src/ui/passcode/lock_gate.rs::connect_waits_for_unlock | refuses | the master key is cleared under the lock: `start_connection` and `open_client` ask it, so a connection waits for the unlock
+src/ui/background_accounts/mod.rs::ensure_background_accounts | refuses | as start_connection: a background account would fail on the cleared key and never be retried
+src/ui/passcode/lock_gate.rs::intercept_keys_unlocked | refuses | the app's key interceptors all go through it: no shortcut, capture or viewer key acts on a key typed on the lock screen
+
+# Not the lock's.
+src/ui/chat_window/view.rs::open_chat_window | - | a chat window draws the lock screen itself (`render_locked`, with its own `LockField`), as tdesktop locks every window
+src/ui/startup_failure/device_loss.rs::reopen_main_window | - | the main window, which draws the lock screen
+src/main.rs::open_main_window | - | the main window, which draws the lock screen
+src/main.rs::run_screenshot_demo | - | screenshot demo only
+src/ui/calls/open_window.rs::open_call_window | - | the call window shows the call, not the chats; tdesktop leaves its call panel up while locked (`closeAdditionalWindows` does not close it), so a call can be answered
+src/ui/group_call_window.rs::open_group_call_window | - | as the 1:1 call window: tdesktop leaves the group call panel up while locked
+src/ui/screen_chooser_window.rs::open_screen_chooser_window | - | opened from a call window's Share Screen, which the lock leaves usable
+src/ui/interface_zoom/mod.rs::open_window | - | the platform wrapper every window opens through (interface zoom); a window type the lock layer does not name draws nothing while locked
+src/ui/whats_new.rs::open_window | - | the What's New window shows release notes only; while locked it draws nothing (`lock_layer`, `LockRole::Blank`)
+src/ui/startup_failure.rs::show_alert | - | the startup failure alert, shown before any account or lock exists
+src/ui/demos/media.rs::demo_starting_camera | - | screenshot demo only
+src/ui/sticker_set_box/demo.rs::demo_owned_sticker_set | - | screenshot demo only
+src/ui/background_accounts/calls.rs::answer_background_call | - | a ringing call's Answer switches to the call's account even while locked: calls stay usable under the lock, as tdesktop's call panel does
+src/ui/chat_window/mod.rs::new | - | the interceptor only notes the window an input came from; it acts on nothing, and the lock field uses the note
+src/ui/keybindings/mod.rs::trace_keys | - | prints keys only with QIRO_TRACE_KEYS set, a debug switch
+src/ui/keybindings/pinned_chat_rows.rs::setup_app_menus | - | Hide, Hide Others and Show All: window management only
+src/ui/os_menus/mod.rs::register_actions | - | every Dock and menu-bar item runs through `on_app` into a method that tests the gate (`run_window_menu` through `os_menu_session_usable`, `open_dock_account`) or touches no account (notifications toggle, player, Quit, as tdesktop's Dock menu)
+src/ui/profile_photo_sources/mod.rs::run_ffmpeg | - | converts a photo or video the user picked into the profile picture; no device, no window
+src/composer/media_options.rs::photo_size_of | - | ffprobe on a file being sent: no device, no window
+src/composer/media_options.rs::scaled_photo_for_send | - | converts a photo being sent: no device, no window
+src/sticker_video.rs::encode_sticker | - | encodes a sticker the user made: no device, no window
+src/video/mod.rs::extract_frames | - | reads frames from a video file: no device, no window
+src/video/mod.rs::probe_with_ffprobe | - | ffprobe on a video file: no device, no window
+src/video/mod.rs::write_video_note_thumbnail | - | a recorded round video's thumbnail: no device, no window
+src/video_edit.rs::probe_source | - | ffprobe on a video being edited: no device, no window
+src/video_edit.rs::run_h264 | - | encodes an edited video: no device, no window
+src/story_music.rs::probe_story_music | - | ffprobe on music picked for a story: no device, no window
+src/story_music.rs::mix_story_music | - | mixes music into a story being posted: no device, no window
+src/video_encoder.rs::encoders_of | - | lists ffmpeg's encoders: no device, no window
+src/video_encoder.rs::quiet_command_for | - | builds an ffmpeg command for the conversions above
+src/media_tools.rs::command | - | builds an ffmpeg or ffprobe command for the conversions above
+src/media_tools.rs::runs | - | checks that a media tool runs
+src/child_timeout.rs::stdout_within | - | runs a short probe command and reads its output
+src/platform.rs::os_open_now | - | every open goes through src/ui/os_open.rs (clippy.toml disallows the raw opens elsewhere), whose opens refuse while locked, listed above
+src/platform.rs::reveal_now | - | as os_open_now
+src/link_handler.rs::run_xdg_mime | - | registers Qiro as the tg: link handler on Linux at startup
+src/notify/mod.rs::run_notification_command | - | a Linux notification; its text follows the lock (the sender hidden while locked, `deliver.rs`)
+src/notify_call.rs::run_call_command | - | an incoming call's Linux notification: calls stay usable under the lock
+src/proxy_carrier/helper.rs::spawn | - | the proxy carrier helper process: networking only, nothing shown
+src/cli_shim.rs::main | - | the command-line shim that starts Qiro
+src/update_install.rs::launch_helper | - | the updater's install helper: nothing of the account
+src/update_install.rs::probe_binary | - | the updater checks a downloaded binary runs
+src/update_install.rs::spawn_app | - | the updater restarts Qiro, which starts locked
+src/update_install/macos.rs::hdiutil_mounts | - | the updater lists mounted images
+src/update_install/macos.rs::launch | - | the updater restarts Qiro, which starts locked
+src/update_install/macos.rs::unpack | - | the updater unpacks a download
+
+# What runs while locked: the steps of the main frame's upkeep and of the
+# poll pass outside their `lock_waits()` gate. Everything behind the gate
+# waits for the unlock with its state kept (docs/decisions/
+# lock-is-a-render-state.md, "What runs while locked").
+# <path::fn -> method> | runs-locked | <why it shows and starts nothing>
+src/ui/app_render/frame_upkeep.rs::frame_upkeep -> frame_profile_tick | runs-locked | the frame profiler's counters, a debug build feature
+src/ui/app_render/frame_upkeep.rs::frame_upkeep -> flush_notifications | runs-locked | notification delivery goes on under the lock with the sender hidden; a click only shows the window (`run_notification_action`, `switch_account` refuse), and a call pick answers the call, which stays usable
+src/ui/notifications/mod.rs::poll_live -> set_window_scope | runs-locked | puts the main window's state in place for the pass
+src/ui/notifications/mod.rs::poll_live -> looked_at | runs-locked | pure: the `app_active` value, false while locked; starts and shows nothing
+src/ui/notifications/mod.rs::poll_live -> settle_preview_waits | runs-locked | a notification waiting for its photo shows when the photo lands, as `deliver_notifications` shows under the lock; a locked settle shows the generic text with no photo (`settle_preview_wait`) and starts nothing
+src/ui/notifications/mod.rs::poll_live -> polled_chrome | runs-locked | reads the status line to decide a redraw
+src/ui/notifications/mod.rs::poll_live -> sync_presence | runs-locked | online and idle presence; a locked Qiro is idle
+src/ui/notifications/mod.rs::poll_live -> apply_pending_keybindings | runs-locked | loads the account's key bindings; binds, starts nothing
+src/ui/notifications/mod.rs::poll_live -> drain_background_clicks | runs-locked | replies and Mark as read typed into an OS notification; a chat open is queued for the render, which only shows the window while locked
+src/ui/notifications/mod.rs::poll_live -> drain_account_clicks | runs-locked | sorts other accounts' notification clicks; the switch they ask for is refused while locked (`switch_account`)
+src/ui/notifications/mod.rs::poll_live -> sync_rows_on_screen | runs-locked | records which rows were drawn, for redraws and auto-download
+src/ui/notifications/mod.rs::poll_live -> clear_device_qr | runs-locked | closes the device-linking scanner
+src/ui/notifications/mod.rs::poll_live -> video_pip_account_ended | runs-locked | closes Picture-in-Picture of an account that logged out
+src/ui/notifications/mod.rs::poll_live -> forget_sends_after_auth | runs-locked | forgets composer state of a client that signed out
+src/ui/notifications/mod.rs::poll_live -> poll_device_qr | runs-locked | keeps the scanner's result for the Devices page; the lock closed the scanner, and the result is drawn after the unlock
+src/ui/notifications/mod.rs::poll_live -> drain_account_notices | runs-locked | keeps a login review's outcome as state the unlocked frame draws
+src/ui/notifications/mod.rs::poll_live -> check_video_pip | runs-locked | closes Picture-in-Picture whose message went
+src/ui/notifications/mod.rs::poll_live -> check_playing_track | runs-locked | stops the player when its track or chat went
+src/ui/notifications/mod.rs::poll_live -> refetch_open_contacts | runs-locked | asks again for a contact list that was invalidated; shows nothing
+src/ui/notifications/mod.rs::poll_live -> refetch_open_folder_links | runs-locked | asks again for a link list a link edit outdated; shows nothing
+src/ui/notifications/mod.rs::poll_live -> poll_chat_export_progress | runs-locked | an export's progress, for the redraw; the export keeps running under the lock
+src/ui/notifications/mod.rs::poll_live -> finish_successful_sends | runs-locked | clears the drafts of messages that were sent
+src/ui/notifications/mod.rs::poll_live -> progress_inline_mode | runs-locked | sends an inline query that waited for its bot; its results are drawn after the unlock
+src/ui/notifications/mod.rs::poll_live -> deliver_notifications | runs-locked | notifications and sounds go on under the lock, with the sender hidden; a locked Qiro counts as not looked at (`app_active`)
+src/ui/notifications/mod.rs::poll_live -> redraw_polled | runs-locked | asks for a redraw, which draws only the lock screen
+src/ui/notifications/mod.rs::poll_live -> discard_stopped_media_playback | runs-locked | drops a parked play whose download failed
+src/ui/notifications/mod.rs::poll_live -> resume_play_intent | runs-locked | starts a voice note or song parked for its download, as tdesktop's player streams it from the click and plays on while locked; the lock dropped every parked clip (`drop_play_intents_for_lock`), and nothing is drawn
+src/ui/notifications/mod.rs::poll_live -> restart_live_connection | runs-locked | a remote log out under the lock: the old client closes, and the new connection waits for the unlock (`connect_waits_for_unlock`)
+src/ui/notifications/mod.rs::poll_live -> set_note | runs-locked | the status note of an answer (a failed send, a lost connection), as `connection.set_note` did before round 15; it opens and starts nothing, and the lock screen draws no toast over the chats

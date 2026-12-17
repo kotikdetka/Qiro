@@ -1,0 +1,4 @@
+// tone upload (tdesktop RingtonesBox "Upload Sound").
+"qro_tone_delete_failed" = "Не удалось удалить звук. Повторите попытку.";
+"qro_tone_upload_failed" = "Не удалось добавить звук. Повторите попытку.";
+"qro_tone_uploading" = "Загрузка…";
