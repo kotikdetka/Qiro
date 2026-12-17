@@ -11,7 +11,7 @@ use base64::Engine as _;
 use std::io::Read;
 
 /// The public half of the release workflow's `UPDATE_SIGNING_KEY`.
-const RELEASE_KEY: &str = "DFMKvYjUG6kiN6NP0t/qA6ZeQIF1RI9BItY6C8ppHnQ=";
+const RELEASE_KEY: &str = "HB1gNiJcc6Senpzx7DuVJNi+OTqAY393O7zftPwWMRQ=";
 
 /// A signature file is one line of base64; anything bigger is not one.
 const MAX_SIGNATURE_BYTES: u64 = 1024;
@@ -179,7 +179,7 @@ mod tests {
     #[test]
     fn the_release_script_signature_verifies_with_the_release_key() {
         let sha = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
-        let sig = b"oH9S/8ckvZRcD+8McRRAEDu9DA6gIxm7HG3+GXfCgw+5JfDMJ62OgGHZslMM3fqq24OY4/3bXRk59VmAK5lTBg==\n";
+        let sig = b"DdqREoucWOwfoja6EzLZySa3WRZKXmdEPAugQQ8b3ps4T59gh8Yqsadc+Xh1NwzuE5NhItUrv39k4RhWdjWKDw==\n";
         assert!(verifies(
             RELEASE_KEY,
             "0.0.1",
