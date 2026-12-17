@@ -167,7 +167,7 @@ pub(super) fn chooser_row(
             div()
                 .min_w_0()
                 .truncate()
-                .text_xs()
+                .text_size(px(13.))
                 .text_color(if online { primary } else { muted })
                 .child(super::bidi_line::one_line_plain(line)),
         )

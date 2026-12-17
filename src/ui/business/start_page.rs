@@ -280,7 +280,7 @@ impl QiroApp {
                     .flex()
                     .justify_center()
                     .py_2()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .bg(cx.theme().muted)
                     .child(preview),
             )

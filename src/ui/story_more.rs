@@ -919,7 +919,7 @@ impl QiroApp {
                 .relative()
                 .w(w)
                 .h(h)
-                .rounded_md()
+                .rounded(px(16.))
                 .overflow_hidden()
                 .bg(chrome::frame_bg())
                 .children(still.map(|path| {

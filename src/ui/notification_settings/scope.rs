@@ -684,7 +684,7 @@ impl QiroApp {
                         .flex()
                         .items_center()
                         .gap_2()
-                        .child(div().text_xs().text_color(muted).child(if failed {
+                        .child(div().text_size(px(13.)).text_color(muted).child(if failed {
                             tr(keys::Q_PREFS_EXCEPTIONS_UNAVAILABLE_REOPEN_THE_DIALOG)
                         } else {
                             tr(keys::Q_PREFS_LOADING)
@@ -710,7 +710,7 @@ impl QiroApp {
         if ids.is_empty() {
             list = list.child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(keys::Q_PREFS_NO_EXCEPTIONS_EVERY_CHAT_USES)),
             );

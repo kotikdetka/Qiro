@@ -45,7 +45,7 @@ fn theme_tile(
     cx: &App,
 ) -> Stateful<Div> {
     let theme = cx.theme();
-    let bubble = |color: u32, width: f32| div().h(px(10.)).w(px(width)).rounded_md().bg(rgb(color));
+    let bubble = |color: u32, width: f32| div().h(px(10.)).w(px(width)).rounded(px(16.)).bg(rgb(color));
     div()
         .id(id.into())
         .flex()

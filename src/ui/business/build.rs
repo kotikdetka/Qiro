@@ -220,7 +220,7 @@ impl QiroApp {
                     .gap_3()
                     .px_2()
                     .py_2()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .cursor_pointer()
                     .role(gpui_kit::Role::Button)
                     .aria_label(tr(title))

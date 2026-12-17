@@ -100,9 +100,9 @@ impl QiroApp {
             .flex_col()
             .gap_1()
             .p_2()
-            .rounded_md()
-            .border_1()
-            .border_color(cx.theme().border)
+            // DESIGN.md: a card in a box is 22, filled, no border.
+            .rounded(px(22.))
+            .bg(cx.theme().secondary)
             .child(div().text_xs().font_semibold().child(tr(keys::Q_AV_CHAT_2)));
         if !call.are_messages_allowed {
             section = section.child(

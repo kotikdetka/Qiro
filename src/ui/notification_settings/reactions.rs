@@ -210,7 +210,7 @@ impl QiroApp {
                     )
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(px(13.))
                             .text_color(cx.theme().muted_foreground)
                             .child(if loaded {
                                 tr(keys::Q_PREFS_SET).to_string()
@@ -250,7 +250,7 @@ impl QiroApp {
                         .gap_2()
                         .child(
                             div()
-                                .text_xs()
+                                .text_size(px(13.))
                                 .text_color(cx.theme().muted_foreground)
                                 .child(tr(keys::Q_PREFS_SHOW_SENDER_AND_EMOJI_IN)),
                         )
@@ -276,7 +276,7 @@ impl QiroApp {
                         .gap_2()
                         .child(
                             div()
-                                .text_xs()
+                                .text_size(px(13.))
                                 .text_color(cx.theme().muted_foreground)
                                 .child(tr_with(
                                     keys::Q_PREFS_SOUND,
@@ -333,7 +333,7 @@ impl QiroApp {
         let mut row = div().flex().flex_wrap().gap_1().items_center();
         row = row.child(
             div()
-                .text_xs()
+                .text_size(px(13.))
                 .text_color(cx.theme().muted_foreground)
                 .child(format!("{label}:")),
         );

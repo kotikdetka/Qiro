@@ -353,7 +353,7 @@ impl QiroApp {
                     div()
                         .id("earn-boost-link")
                         .p_2()
-                        .rounded_md()
+                        .rounded(px(16.))
                         .bg(cx.theme().secondary)
                         .text_sm()
                         .text_center()

@@ -516,7 +516,7 @@ impl QiroApp {
             .mx_4()
             .mb_2()
             .p_1()
-            .rounded_md()
+            .rounded(px(16.))
             .border_1()
             .glass_or(GlassRole::Menu, cx, |this| {
                 this.border_color(cx.theme().border)
@@ -543,7 +543,7 @@ impl QiroApp {
                     .gap_2()
                     .px_2()
                     .py_1()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .role(gpui_kit::Role::ListBoxOption)
                     .aria_label(label)
                     .cursor_pointer()

@@ -160,7 +160,7 @@ impl QiroApp {
                             .gap_3()
                             .px_2()
                             .py_1()
-                            .rounded_md()
+                            .rounded(px(16.))
                             .bg(super::chat_theme::fill_muted())
                             .cursor_pointer()
                             .tab_index(0)

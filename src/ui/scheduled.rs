@@ -522,9 +522,7 @@ impl QiroApp {
             .gap_2()
             .px_3()
             .py_2()
-            .rounded_md()
-            .border_1()
-            .border_color(cx.theme().border)
+            .rounded(px(26.))
             .bg(cx.theme().popover)
             .child(div().text_sm().font_semibold().child(kind.picker_title()))
             .child(
@@ -537,7 +535,7 @@ impl QiroApp {
                 this.child(
                     div()
                         .id("schedule-error")
-                        .text_xs()
+                        .text_size(px(13.))
                         .text_color(cx.theme().danger)
                         .child(error),
                 )
@@ -688,9 +686,9 @@ impl QiroApp {
             .gap_1()
             .px_2()
             .py_1()
-            .rounded_md()
-            .border_1()
-            .border_color(cx.theme().border)
+            // DESIGN.md: a card in a box is 22, filled, no border.
+            .rounded(px(22.))
+            .bg(cx.theme().secondary)
             .child(
                 div()
                     .text_sm()
@@ -870,10 +868,11 @@ impl QiroApp {
                     .flex()
                     .flex_col()
                     .gap_1()
-                    .px_2()
-                    .py_1()
-                    .rounded_md()
-                    .bg(cx.theme().sidebar)
+                    .px_4()
+                    .py_3()
+                    // DESIGN.md: a card in a box is 22, padding 16.
+                    .rounded(px(22.))
+                    .bg(cx.theme().secondary)
                     .child(
                         div()
                             .flex()
@@ -893,10 +892,14 @@ impl QiroApp {
                                     .flex_col()
                                     .min_w_0()
                                     .w_full()
-                                    .child(div().text_sm().child(preview))
+                                    .child(div().text_sm().min_w_0().child(
+                                        // Emoji in the active set's art, like the chat list.
+                                        super::emoji_sprites::one_line(&preview, px(14.))
+                                            .unwrap_or_else(|| preview.clone().into_any_element()),
+                                    ))
                                     .child(
                                         div()
-                                            .text_xs()
+                                            .text_size(px(13.))
                                             .text_color(cx.theme().muted_foreground)
                                             .child(label),
                                     ),

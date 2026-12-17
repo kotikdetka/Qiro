@@ -185,7 +185,7 @@ impl QiroApp {
                     .gap_3()
                     .h(px(52.))
                     .px_2()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .role(gpui_kit::Role::Button)
                     .aria_label(tr_with(keys::Q_OPS_SEND, &[("name", &name.to_string())]))
                     .tab_index(0)

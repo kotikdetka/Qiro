@@ -438,7 +438,7 @@ pub(in crate::ui) fn audio_row(
             .relative()
             .size(px(44.))
             .flex_none()
-            .rounded_md()
+            .rounded(px(16.))
             .overflow_hidden()
             .role(gpui_kit::Role::Button)
             .aria_label(label)

@@ -66,7 +66,7 @@ impl QiroApp {
                     .child(div().text_sm().child(tr(keys::Q_PREFS_SOUND_VOLUME)))
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(px(13.))
                             .text_color(cx.theme().muted_foreground)
                             .child(format!("{percent}%")),
                     ),
@@ -82,7 +82,7 @@ impl QiroApp {
             })
             .child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(keys::Q_PREFS_HOW_LOUD_QIRO_PLAYS_MESSAGE)),
             )

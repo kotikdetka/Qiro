@@ -242,7 +242,7 @@ impl QiroApp {
                             .flex_col()
                             .px_2()
                             .py_1()
-                            .rounded_md()
+                            .rounded(px(16.))
                             .cursor_pointer()
                             .role(gpui_kit::Role::Button)
                             .aria_label(format!("{name}: {}", day_summary(&intervals)))

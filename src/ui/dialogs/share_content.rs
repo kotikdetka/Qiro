@@ -16,7 +16,7 @@ impl ShareContentDialog {
         Self {
             query: cx.new(|cx| {
                 TextareaState::new(window, cx)
-                    .placeholder(tr(keys::Q_OPS_SEARCH_CONTACTS))
+                    .placeholder(tr(keys::Q_OPS_SEARCH_CONTACTS)).search_field()
                     .auto_grow(1, 1)
                     .submit_on_enter(false)
             }),

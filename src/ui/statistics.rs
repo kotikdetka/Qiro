@@ -407,7 +407,7 @@ pub(super) fn stats_row(id: SharedString, cx: &App) -> Stateful<Div> {
         .gap_2()
         .px_1()
         .py_1()
-        .rounded_md()
+        .rounded(px(16.))
         .hover(|style| style.bg(cx.theme().secondary_hover))
 }
 

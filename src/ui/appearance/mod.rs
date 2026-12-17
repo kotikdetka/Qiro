@@ -193,7 +193,10 @@ impl QiroApp {
         Theme::update(cx, |theme| {
             let colors = &mut theme.colors;
             if painted {
+                // A theme repaints the colours, never the shape: its
+                // controls stay Qiro's filled pills (DESIGN.md "Форма").
                 super::app_theme::kit_colors::apply(colors, &palette);
+                super::app_theme::kit_colors::apply_qiro_controls(colors, &palette);
             } else {
                 // Qiro's own surfaces (DESIGN.md): the kit's stock colours
                 // are near black, so its fills follow the Qiro palette too.
@@ -223,7 +226,7 @@ impl QiroApp {
             // The rem size stays at the kit's default: the interface scale
             // zooms whole windows instead (below), so scaling rems too
             // would apply it twice.
-            theme.filled_controls = !painted && !hc;
+            theme.filled_controls = !hc;
             theme.font_size = px(BASE_REM_PX);
             theme.font_family = family.into();
         });
@@ -425,7 +428,7 @@ impl QiroApp {
             .id(id.into())
             .px_3()
             .py_1()
-            .rounded_md()
+            .rounded(px(16.))
             .border_1()
             .border_color(if selected {
                 theme.primary

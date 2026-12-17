@@ -163,9 +163,8 @@ impl QiroApp {
             .flex()
             .flex_col()
             .w(px(320.))
-            .rounded_md()
-            .border_1()
-            .border_color(cx.theme().border)
+            .rounded(px(26.))
+            .bg(cx.theme().popover)
             .bg(bg_canvas())
             .child(
                 div()

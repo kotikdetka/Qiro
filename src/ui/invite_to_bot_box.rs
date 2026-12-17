@@ -197,7 +197,7 @@ impl QiroApp {
                     .gap_3()
                     .px_2()
                     .py_1()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .cursor_pointer()
                     .hover(|row| row.bg(cx.theme().secondary))
                     .on_click(cx.listener(move |this, _, _, cx| {

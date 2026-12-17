@@ -332,19 +332,24 @@ impl QiroApp {
             .gap_2()
             .px_2()
             .py_1()
-            .rounded_md()
+            .rounded(px(16.))
             .bg(cx.theme().accent.opacity(0.12))
             .child(
                 div()
                     .flex_1()
+                    .flex()
+                    .items_center()
+                    .gap_2()
                     .text_sm()
                     .font_semibold()
-                    .child(format!("👥 {name}")),
+                    .child(Icon::new(gpui_kit::assets::IconName::Users).size(px(16.)))
+                    .child(name),
             )
             .child(
                 Button::new("community-mode-clear")
-                    .label("✕")
+                    .icon(IconName::Close)
                     .ghost()
+                    .rounded_full()
                     .tooltip(tr(keys::Q_CHATLIST_SHOW_ALL_CHATS))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.exit_community_chat_list_mode(cx);

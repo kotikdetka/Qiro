@@ -89,7 +89,7 @@ impl QiroApp {
                     .w_full()
                     .px_2()
                     .py_1p5()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .cursor_pointer()
                     .text_sm()
                     .role(gpui_kit::Role::Button)
@@ -239,7 +239,7 @@ impl QiroApp {
                 .gap_2()
                 .px_2()
                 .py_1p5()
-                .rounded_md()
+                .rounded(px(16.))
                 .bg(if editing == Some(message_id) {
                     cx.theme().selection
                 } else {

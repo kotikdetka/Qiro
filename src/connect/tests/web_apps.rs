@@ -108,6 +108,7 @@ fn open_web_app_sends_theme_and_keeps_the_launch_context() {
     assert_eq!(
         h.driver.session.bots.web_apps.open_result().cloned(),
         Some(WebAppOpenResult::Opened {
+            request: extra,
             bot_user_id: 42,
             chat_id: Some(5),
             source: LaunchSource::InlineButton,

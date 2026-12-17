@@ -45,7 +45,7 @@ impl AdminDialog {
     pub(crate) fn promote(window: &mut Window, cx: &mut Context<QiroApp>, chat_id: ChatId) -> Self {
         let search_input = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_REST_SEARCH_MEMBERS))
+                .placeholder(tr(keys::Q_REST_SEARCH_MEMBERS)).search_field()
                 .auto_grow(1, 1)
                 .submit_on_enter(false)
         });

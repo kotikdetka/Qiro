@@ -113,7 +113,7 @@ impl QiroApp {
             .flex()
             .items_center()
             .justify_center()
-            .rounded_md()
+            .rounded(px(16.))
             .cursor_pointer()
             .hover(move |style| style.bg(hover_bg))
             .role(Role::Button)

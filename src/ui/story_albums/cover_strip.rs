@@ -447,7 +447,7 @@ impl QiroApp {
                 .child(tr(keys::Q_MEDIA_COVER_PREVIEW_LOADING))
                 .into_any_element(),
         };
-        let mut frames = div().flex().size_full().rounded_md().overflow_hidden();
+        let mut frames = div().flex().size_full().rounded(px(16.)).overflow_hidden();
         for (index, frame) in cover.frames.iter().enumerate() {
             let tile = div()
                 .id(("story-cover-frame", index))
@@ -507,7 +507,7 @@ impl QiroApp {
             .left(relative(fraction))
             .ml(px(-HANDLE_WIDTH / 2.0))
             .w(px(HANDLE_WIDTH))
-            .rounded_md()
+            .rounded(px(16.))
             .border_2()
             .border_color(cx.theme().primary)
             .bg(gpui_kit::white().opacity(0.35));
@@ -557,7 +557,7 @@ impl QiroApp {
                     .justify_center()
                     .h(px(PREVIEW_HEIGHT))
                     .w_full()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .overflow_hidden()
                     .bg(chrome::frame_bg())
                     .child(preview),

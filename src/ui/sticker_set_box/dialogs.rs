@@ -60,7 +60,7 @@ impl QiroApp {
                             .child(Input::new(&input))
                             .child(
                                 div()
-                                    .text_xs()
+                                    .text_size(px(13.))
                                     .text_color(text_muted())
                                     .child(format!("{length}/{SET_NAME_MAX}")),
                             ),
@@ -320,7 +320,7 @@ impl QiroApp {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .rounded_md()
+                            .rounded(px(16.))
                             .text_xl()
                             .cursor_pointer()
                             .when(picked, |cell| cell.bg(cx.theme().accent))
@@ -433,7 +433,7 @@ impl QiroApp {
                         .id(("sticker-pick-cell", index as u64))
                         .size(px(64.))
                         .p_1()
-                        .rounded_md()
+                        .rounded(px(16.))
                         .cursor_pointer()
                         .hover(|style| style.bg(cx.theme().accent))
                         .child(match still {
@@ -468,7 +468,7 @@ impl QiroApp {
                         .test_support()
                         .size(px(64.))
                         .p_1()
-                        .rounded_md()
+                        .rounded(px(16.))
                         .cursor_pointer()
                         .hover(|style| style.bg(cx.theme().accent))
                         .child(match still {
@@ -512,7 +512,7 @@ impl QiroApp {
                             .when(!gifs.is_empty(), |body| {
                                 body.child(
                                     div()
-                                        .text_xs()
+                                        .text_size(px(13.))
                                         .text_color(text_muted())
                                         .child(qiro::sticker_video::GIFS_CAPTION),
                                 )

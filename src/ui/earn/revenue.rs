@@ -391,7 +391,7 @@ impl QiroApp {
             .flex()
             .gap_3()
             .p_2()
-            .rounded_md()
+            .rounded(px(16.))
             .cursor_pointer()
             .role(gpui_kit::Role::Button)
             .aria_label(tr(keys::CREDITS_SUMMARY_EARN_TITLE))

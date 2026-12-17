@@ -1,6 +1,5 @@
 //! Methods moved out of `web_app_ui.rs` to keep files under 1000 lines.
 
-use super::helper_pipe::{HelperWriter, Line, read_bounded_line};
 use super::*;
 use crate::ui::status_note::StatusNote;
 use qiro::lang::{keys, tr, tr_with};
@@ -8,58 +7,36 @@ use qiro::lang::{keys, tr, tr_with};
 impl QiroApp {
     pub(super) fn spawn_mini_app_window(
         &mut self,
+        request: qiro::ids::RequestId,
         launch: WebAppLaunch,
         window: Option<qiro::ids::ChatId>,
         cx: &mut Context<Self>,
     ) {
+        // The helper started at the tap for this very open call, if any.
+        let warm = self.mini_apps.warm.adopt(request, launch.bot_user_id);
         // An app whose URL lands while Qiro is locked (asked for just
         // before the lock) is refused: the helper window would show it,
         // usable, over the lock. TDLib closes the launch.
         if self.refused_while_locked() {
+            drop(warm);
             self.close_refused_launch(launch.launch_id);
             return;
         }
-        let Some(path) = helper_path() else {
-            self.set_status_note(
-                StatusNote::silent(tr(keys::Q_MEDIA_THE_MINI_APP_WINDOW_QIRO_2)),
-                cx,
-            );
-            self.close_refused_launch(launch.launch_id);
-            return;
+        let spawned = match warm {
+            Some(helper) => Ok(helper),
+            None => self.spawn_helper(launch.bot_user_id, &launch.bot_name),
         };
-        let account = self.web_app_account();
-        let mut command = Command::new(path);
-        command
-            .arg("--title")
-            .arg(&launch.bot_name)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            // The helper is quiet unless `QIRO_WEBVIEW_DEBUG` is set, in
-            // which case its trace goes to Qiro's stderr.
-            .stderr(if std::env::var_os("QIRO_WEBVIEW_DEBUG").is_some() {
-                Stdio::inherit()
-            } else {
-                Stdio::null()
-            });
-        if let Some(dir) = data_dir(&account, launch.bot_user_id) {
-            let _ = std::fs::create_dir_all(&dir);
-            command.arg("--data-dir").arg(dir);
-        }
-        // The header's userpic; the helper shows the initial without it.
-        if let Some(avatar) = self
-            .session()
-            .and_then(|session| session.user_photo_path(launch.bot_user_id))
-        {
-            command.arg("--avatar").arg(avatar);
-        }
-        command
-            .arg("--data-id")
-            .arg(data_store_id(&account, launch.bot_user_id));
-        // No console window flashes up next to the mini app on Windows.
-        qiro::media_tools::NoConsole::no_console(&mut command);
-        let mut child = match command.spawn() {
-            Ok(child) => child,
-            Err(_) => {
+        let parts = match spawned.map(warm_helper::SpawnedHelper::into_parts) {
+            Ok(Some(parts)) => parts,
+            Err(warm_helper::SpawnError::Missing) => {
+                self.set_status_note(
+                    StatusNote::silent(tr(keys::Q_MEDIA_THE_MINI_APP_WINDOW_QIRO_2)),
+                    cx,
+                );
+                self.close_refused_launch(launch.launch_id);
+                return;
+            }
+            Ok(None) | Err(warm_helper::SpawnError::Failed) => {
                 self.set_status_note(
                     StatusNote::error(tr(keys::Q_MEDIA_THE_MINI_APP_WINDOW_COULDNT)),
                     cx,
@@ -68,44 +45,6 @@ impl QiroApp {
                 return;
             }
         };
-        let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
-            let _ = child.kill();
-            self.close_refused_launch(launch.launch_id);
-            return;
-        };
-        let (sender, events) = mpsc::channel();
-        qiro::thread_guard::spawn_guarded("qiro-webview-reader", move || {
-            let mut reader = std::io::BufReader::new(stdout);
-            // A message at the IPC limit can grow when JSON-escaped.
-            let cap = qiro_webview_protocol::MAX_IPC_MESSAGE_BYTES * 4;
-            let mut logged_too_long = false;
-            loop {
-                let line = match read_bounded_line(&mut reader, cap) {
-                    Ok(Line::Text(line)) => line,
-                    Ok(Line::TooLong) => {
-                        if !std::mem::replace(&mut logged_too_long, true) {
-                            eprintln!(
-                                "mini app helper sent a line over {cap} bytes; dropping such lines"
-                            );
-                        }
-                        continue;
-                    }
-                    Ok(Line::End) | Err(_) => break,
-                };
-                let Ok(line) = String::from_utf8(line) else {
-                    continue;
-                };
-                if let Ok(event) = decode::<HelperEvent>(&line) {
-                    if sender.send(event).is_err() {
-                        break;
-                    }
-                    qiro::wake::MINI_APPS.poke();
-                }
-            }
-            let _ = sender.send(HelperEvent::Closed);
-            qiro::wake::MINI_APPS.poke();
-        })
-        .ok();
         let in_attachment_menu = self.session().is_some_and(|session| {
             session
                 .bots
@@ -125,10 +64,10 @@ impl QiroApp {
         // as the window's own close does.
         self.close_mini_app_window(cx);
         self.mini_apps.window = Some(MiniAppWindow {
-            child: Some(child),
-            writer: HelperWriter::spawn(stdin),
-            helper: launch_flow::HelperState::starting(std::time::Instant::now()),
-            events,
+            child: Some(parts.child),
+            writer: parts.writer,
+            helper: launch_flow::HelperState::starting(parts.started),
+            events: parts.events,
             launch,
             theme: theme_params(cx),
             closing_confirmation: false,
@@ -157,6 +96,8 @@ impl QiroApp {
 
     /// Close the window (and tell TDLib) without waiting for the helper.
     pub(in crate::ui) fn close_mini_app_window(&mut self, cx: &mut Context<Self>) {
+        // A helper still waiting for its address goes too.
+        self.mini_apps.warm = warm_helper::WarmHelper::Idle;
         let Some(window) = self.mini_apps.window.take() else {
             return;
         };
@@ -188,7 +129,15 @@ impl QiroApp {
         if self.current_account().as_ref() != Some(account) {
             return None;
         }
-        let window = self.mini_apps.window.take()?;
+        let warm = std::mem::take(&mut self.mini_apps.warm);
+        let Some(window) = self.mini_apps.window.take() else {
+            // Only a helper started at the tap: its data goes once it is.
+            return match warm {
+                warm_helper::WarmHelper::Warming { helper, .. } => helper.close_with_notice(),
+                warm_helper::WarmHelper::Idle => None,
+            };
+        };
+        drop(warm);
         let launch_id = window.launch.launch_id;
         let phone = window.phone.waiting_on();
         let gone = window.close_with_notice();
@@ -226,6 +175,7 @@ impl QiroApp {
         if let Some(result) = open_result {
             match result {
                 WebAppOpenResult::Opened {
+                    request,
                     bot_user_id,
                     chat_id,
                     source,
@@ -233,13 +183,10 @@ impl QiroApp {
                     launch_id,
                     url,
                 } => {
-                    let bot_name = self
-                        .session()
-                        .and_then(|session| session.users.get(&bot_user_id))
-                        .map(|user| user.display_name())
-                        .unwrap_or_else(|| tr(keys::Q_MEDIA_MINI_APP).into());
+                    let bot_name = self.mini_app_title(bot_user_id);
                     self.connection.clear_note();
                     self.spawn_mini_app_window(
+                        request,
                         WebAppLaunch {
                             bot_user_id,
                             bot_name,

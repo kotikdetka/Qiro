@@ -99,7 +99,7 @@ pub(super) fn sponsored_message_row(
                 .text_xs()
                 .px_2()
                 .py_1()
-                .rounded_md()
+                .rounded(px(16.))
                 .bg(accent_strong())
                 .text_color(text_on_fill())
                 .child(message.badge_label()),
@@ -378,10 +378,9 @@ impl QiroApp {
                     .justify_between()
                     .px_3()
                     .py_2()
-                    .rounded_md()
-                    .border_1()
-                    .border_color(cx.theme().border)
-                    .bg(cx.theme().sidebar)
+                    // DESIGN.md: a card in a box is 22, filled, no border.
+                    .rounded(px(22.))
+                    .bg(cx.theme().secondary)
                     .child(div().text_sm().child(message))
                     .child(
                         Button::new("sponsored-outcome-dismiss")
@@ -524,10 +523,9 @@ impl QiroApp {
             .gap_2()
             .px_3()
             .py_2()
-            .rounded_md()
-            .border_1()
-            .border_color(cx.theme().border)
-            .bg(cx.theme().sidebar)
+            // DESIGN.md: a card in a box is 22, filled, no border.
+            .rounded(px(22.))
+            .bg(cx.theme().secondary)
             .child(div().font_semibold().child(flight.title.clone()))
             .child(options)
             .child(

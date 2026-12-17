@@ -156,7 +156,7 @@ impl QiroApp {
                     .child(div().text_sm().child(tr(keys::Q_PREFS_APP_BADGE_COUNTER)))
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(px(13.))
                             .text_color(cx.theme().muted_foreground)
                             .child(tr(keys::Q_PREFS_TRAY_ICON_BADGE)),
                     ),
@@ -268,7 +268,7 @@ impl QiroApp {
                         .gap_2()
                         .child(
                             div()
-                                .text_xs()
+                                .text_size(px(13.))
                                 .text_color(cx.theme().muted_foreground)
                                 .child(tr(keys::SETTINGS_EVENTS_JOINED)),
                         )
@@ -284,7 +284,7 @@ impl QiroApp {
                 ),
             )
             .when_some(error, |this, line| {
-                this.child(div().text_xs().text_color(cx.theme().danger).child(line))
+                this.child(div().text_size(px(13.)).text_color(cx.theme().danger).child(line))
             })
             .into_any_element()
     }
@@ -375,7 +375,7 @@ impl QiroApp {
             )
             .child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(keys::Q_PREFS_PLAY_SOUNDS_WHILE_USING_THE)),
             )
@@ -434,7 +434,7 @@ impl QiroApp {
             .gap_2()
             .px_3()
             .py_2()
-            .rounded_md()
+            .rounded(px(16.))
             .border_1()
             .border_color(danger())
             .bg(danger_bg())

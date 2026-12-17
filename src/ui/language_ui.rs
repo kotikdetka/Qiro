@@ -552,7 +552,7 @@ impl QiroApp {
             .gap_3()
             .px_3()
             .py_1p5()
-            .rounded_md()
+            .rounded(px(16.))
             .cursor_pointer()
             .hover(move |style| style.bg(hover))
             .when(removed, |row| row.opacity(0.5))

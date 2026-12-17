@@ -343,7 +343,7 @@ impl QiroApp {
                 .flex_col()
                 .px_3()
                 .py_1p5()
-                .rounded_md()
+                .rounded(px(16.))
                 .cursor_pointer()
                 .hover(|style| style.bg(hover))
                 .child(

@@ -158,7 +158,7 @@ pub(super) fn static_chat_row(
         .w_full()
         .px_2()
         .py_2()
-        .rounded_md()
+        .rounded(px(16.))
         .role(Role::Button)
         .aria_label(title)
         .aria_selected(selected)

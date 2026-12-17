@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 /// Delay after `PageLoadEvent::Finished` before revealing a bot page that
 /// never calls `web_app_ready`.
-pub const BOT_REVEAL_DELAY: Duration = Duration::from_millis(1500);
+pub const BOT_REVEAL_DELAY: Duration = Duration::from_millis(400);
 /// Maximum wait before an unresponsive top-level navigation falls back to `#error`.
 pub const BOT_LOAD_TIMEOUT: Duration = Duration::from_secs(45);
 /// `--capture` wait after `web_app_ready` so host theme/button replies paint.
@@ -830,8 +830,9 @@ mod tests {
             )
             .unwrap();
         assert_eq!(flushed, vec!["emit2"]);
-        assert!(!stage.on_reveal_deadline(t0 + Duration::from_millis(3000)));
-        assert!(stage.on_reveal_deadline(t0 + Duration::from_millis(3500)));
+        let loaded = t0 + Duration::from_secs(2);
+        assert!(!stage.on_reveal_deadline(loaded + BOT_REVEAL_DELAY - Duration::from_millis(1)));
+        assert!(stage.on_reveal_deadline(loaded + BOT_REVEAL_DELAY));
         assert!(stage.is_visible());
         assert!(stage.on_renderer_terminated());
         assert!(!stage.is_visible());

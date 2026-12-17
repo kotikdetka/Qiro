@@ -43,7 +43,7 @@ impl AddSpecialDialog {
         role: SpecialRole,
     ) -> Self {
         let search =
-            cx.new(|cx| InputState::new(window, cx).placeholder(tr(keys::Q_REST_SEARCH_MEMBERS)));
+            cx.new(|cx| InputState::new(window, cx).placeholder(tr(keys::Q_REST_SEARCH_MEMBERS)).search_field());
         let search_changes = cx.subscribe(&search, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
                 this.search_add_special(cx);

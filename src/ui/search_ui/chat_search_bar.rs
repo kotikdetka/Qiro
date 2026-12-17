@@ -731,9 +731,9 @@ impl QiroApp {
             .flex_col()
             .gap_1()
             .p_2()
-            .rounded_md()
-            .border_1()
-            .border_color(cx.theme().border)
+            // DESIGN.md: a card in a box is 22, filled, no border.
+            .rounded(px(22.))
+            .bg(cx.theme().secondary)
             .child(div().text_sm().child(text))
             .child(
                 div()
@@ -816,7 +816,7 @@ impl QiroApp {
                     .gap_2()
                     .px_2()
                     .py_1()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .role(gpui_kit::Role::Button)
                     .aria_label(tr_with(
                         keys::Q_CHAT_SEARCH_MESSAGES_FROM,

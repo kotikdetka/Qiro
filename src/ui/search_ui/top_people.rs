@@ -149,7 +149,7 @@ impl QiroApp {
             .flex_col()
             .items_center()
             .gap_1()
-            .rounded_md()
+            .rounded(px(16.))
             .role(gpui_kit::Role::Button)
             .aria_label(person.name.clone())
             .tab_index(0)

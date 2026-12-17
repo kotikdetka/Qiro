@@ -297,7 +297,7 @@ impl QiroApp {
                 cx,
             ))
             .children(failure.map(|reason| {
-                div().px_2().text_xs().text_color(danger).child(tr_with(
+                div().px_2().text_size(px(13.)).text_color(danger).child(tr_with(
                     keys::Q_PEOPLE_COULDNT_SAVE_REASON,
                     &[("reason", &reason)],
                 ))
@@ -375,7 +375,7 @@ pub(super) fn divider_text(text: impl Into<SharedString>, cx: &App) -> AnyElemen
     div()
         .px_2()
         .pb_2()
-        .text_xs()
+        .text_size(px(13.))
         .text_color(cx.theme().muted_foreground)
         .child(text.into())
         .into_any_element()

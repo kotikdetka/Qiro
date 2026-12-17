@@ -288,7 +288,7 @@ impl QiroApp {
             div()
                 .id("add-story-search-drop")
                 .flex_none()
-                .rounded_md()
+                .rounded(px(16.))
                 .drag_over::<ExternalPaths>(move |style, _, _, _| style.bg(accent))
                 .on_drop(cx.listener(move |this, paths: &ExternalPaths, window, cx| {
                     let paths = paths.paths().to_vec();

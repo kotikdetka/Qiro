@@ -39,7 +39,7 @@ impl Render for ManagerDrag {
         div()
             .px_3()
             .py_2()
-            .rounded_md()
+            .rounded(px(16.))
             .bg(cx.theme().accent.opacity(0.15))
             .text_sm()
             .child(self.title.clone())

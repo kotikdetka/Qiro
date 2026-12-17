@@ -347,7 +347,7 @@ impl QiroApp {
             .gap_2()
             .px_2()
             .py_1()
-            .rounded_md()
+            .rounded(px(16.))
             .role(gpui_kit::Role::Button)
             .aria_label(format!(
                 "{title}{}",
@@ -376,7 +376,7 @@ impl QiroApp {
                             .child(div().text_sm().child(title.to_string()))
                             .child(
                                 div()
-                                    .text_xs()
+                                    .text_size(px(13.))
                                     .text_color(cx.theme().muted_foreground)
                                     .child(subtitle.to_string()),
                             ),

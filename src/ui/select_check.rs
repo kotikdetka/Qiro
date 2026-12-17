@@ -201,7 +201,7 @@ pub(crate) fn picked_file(mark: Mark, ground: Ground, cx: &App) -> Option<Div> {
         div()
             .absolute()
             .inset(px(-4.))
-            .rounded_md()
+            .rounded(px(16.))
             .bg(wash.opacity(wash.a * mark.picked))
     })
 }

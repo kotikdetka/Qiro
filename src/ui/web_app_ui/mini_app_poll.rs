@@ -75,6 +75,7 @@ impl QiroApp {
             self.handle_helper_event(event, cx);
         }
         self.poll_mini_app_session(cx);
+        self.end_orphan_warm_helper();
         self.end_lost_data_sends(cx);
         self.end_lost_write_access();
         let overdue = self.mini_apps.window.as_ref().is_some_and(|window| {

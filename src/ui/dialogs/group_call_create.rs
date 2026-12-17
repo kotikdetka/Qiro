@@ -827,7 +827,7 @@ fn schedule_body(step: &ScheduleStep, channel: bool, cx: &mut Context<QiroApp>) 
                 div()
                     .id("group-call-schedule-error")
                     .debug_selector(|| "group-call-schedule-error".into())
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().danger)
                     .child(error),
             )

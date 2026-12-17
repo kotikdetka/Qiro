@@ -34,7 +34,7 @@ fn heading(text: &str, cx: &App) -> Div {
 
 fn about(text: impl Into<SharedString>, cx: &App) -> Div {
     div()
-        .text_xs()
+        .text_size(px(13.))
         .text_color(cx.theme().muted_foreground)
         .child(text.into())
 }
@@ -145,7 +145,7 @@ impl QiroApp {
         let range = start..start.saturating_add(link.len()).min(text.len());
         block.child(
             div()
-                .text_xs()
+                .text_size(px(13.))
                 .text_color(cx.theme().muted_foreground)
                 .child(
                     InteractiveText::new(

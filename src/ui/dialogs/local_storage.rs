@@ -35,7 +35,7 @@ fn subheading(title: &'static str) -> impl IntoElement {
         .id(format!("local-storage-heading-{title}"))
         .role(Role::Heading)
         .aria_label(title)
-        .text_xs()
+        .text_size(px(13.))
         .font_semibold()
         .child(title)
 }
@@ -76,7 +76,7 @@ impl QiroApp {
             let row = div().flex().items_center().justify_between().gap_2();
             let label = category.label;
             let right = div()
-                .text_xs()
+                .text_size(px(13.))
                 .text_color(cx.theme().muted_foreground)
                 .child(size_text);
             section = section.child(match category.file_type {
@@ -123,7 +123,7 @@ impl QiroApp {
                 .child(div().text_sm().child(tr(keys::LOCAL_STORAGE_CLEARING)))
                 .child(
                     div()
-                        .text_xs()
+                        .text_size(px(13.))
                         .text_color(cx.theme().muted_foreground)
                         .child(tr(keys::LOCAL_STORAGE_CLEARING_ABOUT)),
                 );
@@ -145,7 +145,7 @@ impl QiroApp {
         }
         section = section.child(
             div()
-                .text_xs()
+                .text_size(px(13.))
                 .text_color(cx.theme().muted_foreground)
                 .child(tr(keys::LOCAL_STORAGE_ABOUT)),
         );
@@ -323,7 +323,7 @@ impl QiroApp {
                     .child(
                         div()
                             .flex_none()
-                            .text_xs()
+                            .text_size(px(13.))
                             .text_color(cx.theme().muted_foreground)
                             .child(trn_with(
                                 keys::Q_OPS_FILES_2,
@@ -411,7 +411,7 @@ impl QiroApp {
             )
             .child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(keys::LOCAL_STORAGE_MAX_SIZE_ABOUT)),
             )

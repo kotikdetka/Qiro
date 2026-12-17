@@ -89,13 +89,15 @@ fn limit_line(kind: PremiumLimitKind, view: &LimitView, cx: &App) -> impl IntoEl
         .flex()
         .w_full()
         .h(px(32.))
-        .rounded_md()
+        .rounded(px(16.))
         .overflow_hidden()
         .text_sm()
         .font_semibold()
         .child(
             cell()
                 .w(relative(view.ratio))
+                // GPUI does not clip a child's fill to the parent's radius.
+                .rounded_l(px(16.))
                 .bg(cx.theme().muted)
                 .child(tr(keys::PREMIUM_FREE))
                 .child(value_text(kind, view.pair.default_value)),
@@ -103,6 +105,7 @@ fn limit_line(kind: PremiumLimitKind, view: &LimitView, cx: &App) -> impl IntoEl
         .child(
             cell()
                 .flex_1()
+                .rounded_r(px(16.))
                 .text_color(rgb(0xffffff))
                 .bg(linear_gradient(
                     90.,

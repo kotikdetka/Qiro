@@ -357,7 +357,7 @@ impl QiroApp {
                             div()
                                 .id("invite-link-refused")
                                 .pt_2()
-                                .text_xs()
+                                .text_size(px(13.))
                                 .text_color(danger)
                                 .child(line)
                         }))

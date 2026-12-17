@@ -441,7 +441,7 @@ impl QiroApp {
                         )
                         .child(
                             div()
-                                .text_xs()
+                                .text_size(px(13.))
                                 .text_color(muted)
                                 .child(if suffix.is_empty() {
                                     tr(keys::Q_MEDIA_THE_USERNAME_ENDS_WITH_BOT).to_string()
@@ -452,17 +452,17 @@ impl QiroApp {
                                     )
                                 }),
                         )
-                        .child(div().text_xs().text_color(line_color).child(line)),
+                        .child(div().text_size(px(13.)).text_color(line_color).child(line)),
                 );
             if submitted {
                 body = body.child(
                     div()
-                        .text_xs()
+                        .text_size(px(13.))
                         .text_color(muted)
                         .child(tr(keys::Q_MEDIA_CREATING)),
                 );
             } else if let Some(error) = create.error().map(str::to_string) {
-                body = body.child(div().text_xs().text_color(danger).child(error));
+                body = body.child(div().text_size(px(13.)).text_color(danger).child(error));
             }
             let footer = div()
                 .flex()

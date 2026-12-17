@@ -349,7 +349,7 @@ impl QiroApp {
                 Step::Pick => {
                     let mut list = div().flex().flex_col().gap_0p5().child(
                         div()
-                            .text_xs()
+                            .text_size(px(13.))
                             .text_color(muted)
                             .pb_1()
                             .child(tr(keys::Q_MEDIA_CHOOSE_A_USER_CHANNEL_OR)),
@@ -471,7 +471,7 @@ impl QiroApp {
                             )
                             .child(
                                 div()
-                                    .text_xs()
+                                    .text_size(px(13.))
                                     .text_color(if too_long { cx.theme().danger } else { muted })
                                     .child(tr_with(
                                         keys::Q_MEDIA_DESCRIPTION_LIMIT_SHOWN_ON,
@@ -484,7 +484,7 @@ impl QiroApp {
                             );
                     }
                     if sending {
-                        body = body.child(div().text_xs().text_color(muted).child(if remove {
+                        body = body.child(div().text_size(px(13.)).text_color(muted).child(if remove {
                             tr_with(
                                 keys::Q_MEDIA_REMOVING_THE_VERIFICATION_FROM,
                                 &[("name", &name.to_string())],
@@ -498,7 +498,7 @@ impl QiroApp {
                     }
                     if let Some(reason) = refusal {
                         body =
-                            body.child(div().text_xs().text_color(cx.theme().danger).child(reason));
+                            body.child(div().text_size(px(13.)).text_color(cx.theme().danger).child(reason));
                     }
                     let footer = div()
                         .flex()

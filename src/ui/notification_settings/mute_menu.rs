@@ -227,7 +227,7 @@ impl QiroApp {
                     .gap_2()
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(px(13.))
                             .text_color(cx.theme().muted_foreground)
                             .child(tr(keys::MUTE_BOX_TITLE)),
                     )
@@ -273,18 +273,18 @@ impl QiroApp {
             .gap_2()
             .child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .child(status),
             )
             // Phase S1: TGX `NotificationChannelSecretChat` — secret chats
             // get their own custom-settings label with the peer's name.
             .when_some(Self::secret_notif_label(session), |this, label| {
-                this.child(div().text_xs().text_color(cx.theme().accent).child(label))
+                this.child(div().text_size(px(13.)).text_color(cx.theme().accent).child(label))
             })
             .child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .font_semibold()
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(keys::Q_PREFS_MUTE_FOR_2)),

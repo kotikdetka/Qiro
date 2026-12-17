@@ -342,7 +342,7 @@ impl QiroApp {
                 .child(
                     div()
                         .p_2()
-                        .rounded_md()
+                        .rounded(px(16.))
                         .bg(cx.theme().muted.opacity(0.5))
                         .text_sm()
                         .child(text),

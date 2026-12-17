@@ -47,7 +47,7 @@ impl QiroApp {
                                     .child(div().text_sm().child(name.clone()))
                                     .child(
                                         div()
-                                            .text_xs()
+                                            .text_size(px(13.))
                                             .text_color(cx.theme().muted_foreground)
                                             .child(tr(keys::Q_TONE_UPLOADING)),
                                     ),
@@ -65,7 +65,7 @@ impl QiroApp {
                 .child(
                     Button::new(format!("{list_id}-upload"))
                         .small()
-                        .outline()
+                        .ghost()
                         .icon(gpui_kit::assets::IconName::Plus)
                         .label(tr(keys::RINGTONES_BOX_UPLOAD_BUTTON))
                         .disabled(uploading.is_some())

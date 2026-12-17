@@ -85,11 +85,12 @@ impl QiroApp {
         selected: bool,
         on_pick: impl Fn(&mut QiroApp, &mut Context<QiroApp>) + 'static,
     ) -> AnyElement {
+        let radio_id = SharedString::from(format!("{id}-radio"));
         let mut text = div().flex().flex_col().child(div().text_sm().child(label));
         if let Some(about) = about {
             text = text.child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .child(about),
             );
@@ -103,15 +104,15 @@ impl QiroApp {
             .flex()
             .items_center()
             .gap_2()
-            .px_2()
-            .py_1()
-            .rounded_md()
-            .bg(if selected {
-                cx.theme().accent.opacity(0.15)
-            } else {
-                cx.theme().background
-            })
-            .child(div().text_xs().child(if selected { "●" } else { "○" }))
+            .px_3()
+            .py_2()
+            .rounded(px(16.))
+            .hover(|row| row.bg(cx.theme().secondary))
+            .child(
+                gpui_kit::component::radio::Radio::new(radio_id)
+                    .checked(selected)
+                    .tab_stop(false),
+            )
             .child(text)
             .on_click(cx.listener(move |this, _, _, cx| on_pick(this, cx)))
             .into_any_element()
@@ -129,7 +130,7 @@ impl QiroApp {
         let mut block = div().flex().flex_col().gap_1().mt_2();
         block = block.child(
             div()
-                .text_xs()
+                .text_size(px(13.))
                 .font_semibold()
                 .px_1()
                 .text_color(cx.theme().muted_foreground)
@@ -167,7 +168,7 @@ impl QiroApp {
         ));
         block = block.child(
             div()
-                .text_xs()
+                .text_size(px(13.))
                 .font_semibold()
                 .px_1()
                 .mt_1()
@@ -216,7 +217,7 @@ impl QiroApp {
         }
         block = block.child(
             div()
-                .text_xs()
+                .text_size(px(13.))
                 .px_2()
                 .text_color(cx.theme().muted_foreground)
                 .child(if premium {
@@ -226,7 +227,7 @@ impl QiroApp {
                 }),
         );
         if let Some(line) = error {
-            block = block.child(div().text_xs().px_2().text_color(danger()).child(line));
+            block = block.child(div().text_size(px(13.)).px_2().text_color(danger()).child(line));
         }
         block.into_any_element()
     }
@@ -244,7 +245,7 @@ impl QiroApp {
         if let Some(about) = about {
             text = text.child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .child(about),
             );
@@ -348,7 +349,7 @@ impl QiroApp {
                                 .child(div().text_sm().child(tr(keys::Q_PREFS_SHOW_18_CONTENT)))
                                 .child(
                                     div()
-                                        .text_xs()
+                                        .text_size(px(13.))
                                         .text_color(cx.theme().muted_foreground)
                                         .child(tr(keys::SETTINGS_SENSITIVE_ABOUT)),
                                 ),
@@ -385,7 +386,7 @@ impl QiroApp {
                     .justify_between()
                     .px_2()
                     .py_1()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .gap_3()
                     .child(
                         div()
@@ -397,7 +398,7 @@ impl QiroApp {
                     .child(
                         div()
                             .flex_none()
-                            .text_xs()
+                            .text_size(px(13.))
                             .text_color(cx.theme().muted_foreground)
                             .child(summary),
                     )
@@ -408,7 +409,7 @@ impl QiroApp {
             ),
         );
         if let Some(line) = error {
-            section = section.child(div().text_xs().px_2().text_color(danger()).child(line));
+            section = section.child(div().text_size(px(13.)).px_2().text_color(danger()).child(line));
         }
         section.into_any_element()
     }
@@ -454,7 +455,7 @@ impl QiroApp {
             .gap_2()
             .child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .font_semibold()
                     .px_1()
                     .text_color(cx.theme().muted_foreground)
@@ -467,7 +468,7 @@ impl QiroApp {
             )
             .child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .px_1()
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(keys::SETTINGS_EDIT_EXTENSIONS_ABOUT)),
@@ -488,7 +489,7 @@ impl QiroApp {
                             .child(div().text_sm().child(tr(keys::SETTINGS_EDIT_IP_CONFIRM)))
                             .child(
                                 div()
-                                    .text_xs()
+                                    .text_size(px(13.))
                                     .text_color(cx.theme().muted_foreground)
                                     .child(tr(keys::SETTINGS_EDIT_IP_CONFIRM_ABOUT)),
                             ),
@@ -683,7 +684,7 @@ impl QiroApp {
                         .when(remember, |this_| {
                             this_.child(
                                 div()
-                                    .text_xs()
+                                    .text_size(px(13.))
                                     .text_color(text_muted())
                                     .child(tr(keys::Q_PREFS_YOU_CAN_LATER_EDIT_TRUSTED)),
                             )
@@ -789,9 +790,9 @@ impl QiroApp {
             .gap_2()
             .px_3()
             .py_2()
-            .rounded_md()
-            .border_1()
-            .border_color(cx.theme().border);
+            // DESIGN.md: a card in a box is 22, filled, no border.
+            .rounded(px(22.))
+            .bg(cx.theme().secondary);
         if check == PasswordCheck::Remembered {
             return card
                 .child(
@@ -802,7 +803,7 @@ impl QiroApp {
                 )
                 .child(
                     div()
-                        .text_xs()
+                        .text_size(px(13.))
                         .child(tr(keys::SETTINGS_SUGGESTION_PASSWORD_STEP_FINISH_ABOUT)),
                 )
                 .child(
@@ -826,7 +827,7 @@ impl QiroApp {
             )
             .child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(keys::Q_PREFS_YOUR_ACCOUNT_IS_PROTECTED_BY)),
             )
@@ -840,7 +841,7 @@ impl QiroApp {
             PasswordCheck::Wrong => {
                 card = card.child(
                     div()
-                        .text_xs()
+                        .text_size(px(13.))
                         .text_color(danger())
                         .child(tr(keys::Q_PREFS_THAT_PASSWORD_IS_WRONG_TRY)),
                 );
@@ -848,7 +849,7 @@ impl QiroApp {
             PasswordCheck::Failed => {
                 card = card.child(
                     div()
-                        .text_xs()
+                        .text_size(px(13.))
                         .text_color(danger())
                         .child(tr(keys::Q_PREFS_COULDNT_CHECK_THE_PASSWORD_TRY)),
                 );

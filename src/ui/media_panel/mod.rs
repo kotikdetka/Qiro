@@ -894,7 +894,7 @@ impl QiroApp {
             .flex()
             .items_center()
             .justify_center()
-            .rounded_md()
+            .rounded(px(16.))
             .cursor_pointer()
             .text_size(px(26.))
             .hover(|style| style.bg(cx.theme().accent))
@@ -1042,7 +1042,7 @@ fn placeholder_cell(size: f32, cx: &App) -> AnyElement {
         .child(
             div()
                 .size_full()
-                .rounded_md()
+                .rounded(px(16.))
                 .bg(cx.theme().muted.opacity(0.4)),
         )
         .into_any_element()

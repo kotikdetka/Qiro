@@ -691,10 +691,9 @@ impl QiroApp {
                         .test_support()
                         .absolute()
                         .inset_0()
-                        .rounded_md()
-                        .border_2()
-                        .border_color(accent())
-                        .bg(cx.theme().accent.opacity(0.12)),
+                        // DESIGN.md: a row highlight is an 18 pill fill, never a ring.
+                        .rounded(px(18.))
+                        .bg(accent().opacity(0.18)),
                 )
             })
             .into_any_element()

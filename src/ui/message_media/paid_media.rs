@@ -153,7 +153,7 @@ pub(in crate::ui) fn paid_media_card(
         .w(width)
         .h(height)
         .overflow_hidden()
-        .rounded_md()
+        .rounded(px(16.))
         .bg(fill_muted())
         .role(gpui_kit::Role::Button)
         .aria_label(tr_with(

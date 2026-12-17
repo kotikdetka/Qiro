@@ -44,7 +44,7 @@ pub(in crate::ui) fn lock_call_card(
         .gap_2()
         .flex()
         .flex_col()
-        .rounded_md()
+        .rounded(px(16.))
         .border_1()
         .border_color(theme.border)
         .bg(theme.popover)

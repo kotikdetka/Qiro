@@ -206,7 +206,7 @@ impl QiroApp {
                 )
                 .child(div().text_sm().text_center().max_w(px(520.)).child(message))
                 .when_some(error, |this, error| {
-                    this.child(div().text_xs().text_color(danger()).child(error))
+                    this.child(div().text_size(px(13.)).text_color(danger()).child(error))
                 })
                 .child(
                     div()
@@ -400,14 +400,14 @@ impl QiroApp {
                     if age == AgeLine::Missing {
                         body = body.child(
                             div()
-                                .text_xs()
+                                .text_size(px(13.))
                                 .text_color(danger())
                                 .child(tr(keys::Q_OPS_CONFIRM_YOUR_AGE_TO_CONTINUE)),
                         );
                     }
                 }
                 if let Some(error) = error {
-                    body = body.child(div().text_xs().text_color(danger()).child(error));
+                    body = body.child(div().text_size(px(13.)).text_color(danger()).child(error));
                 }
                 let footer = div()
                     .flex()
@@ -505,7 +505,7 @@ impl QiroApp {
                     .gap_2()
                     .child(div().text_sm().child(terms_delete_warning()));
                 if let Some(error) = account_error {
-                    body = body.child(div().text_xs().text_color(danger()).child(error));
+                    body = body.child(div().text_size(px(13.)).text_color(danger()).child(error));
                 }
                 let footer = div()
                     .flex()

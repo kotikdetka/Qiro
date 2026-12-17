@@ -815,7 +815,7 @@ impl QiroApp {
                 .gap_2()
                 .px_3()
                 .py_2()
-                .rounded_md()
+                .rounded(px(16.))
                 .border_1()
                 .border_color(border)
                 .bg(fill)

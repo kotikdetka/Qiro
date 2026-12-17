@@ -341,9 +341,9 @@ impl QiroApp {
                     .flex_col()
                     .gap_2()
                     .p_2()
-                    .rounded_md()
-                    .border_1()
-                    .border_color(cx.theme().border)
+                    // DESIGN.md: a card in a box is 22, filled, no border.
+                    .rounded(px(22.))
+                    .bg(cx.theme().secondary)
                     .child(div().text_sm().child(tr(keys::CHAT_LINK_DELETE_SURE)))
                     .child(
                         div()

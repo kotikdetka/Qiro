@@ -151,7 +151,7 @@ impl QiroApp {
         {
             body = body.child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(danger())
                     .child(tr_with(keys::Q_OPS_ERROR, &[("err", &err.to_string())])),
             );
@@ -198,7 +198,7 @@ impl QiroApp {
             None if stats_error.is_some() => usage
                 .child(
                     div()
-                        .text_xs()
+                        .text_size(px(13.))
                         .text_color(cx.theme().danger)
                         .child(stats_error.unwrap_or_default()),
                 )
@@ -210,7 +210,7 @@ impl QiroApp {
                 ),
             None => usage.child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .child(if loading {
                         tr(keys::Q_OPS_LOADING)
@@ -228,7 +228,7 @@ impl QiroApp {
                 div()
                     .id("storage-database-size")
                     .debug_selector(|| "storage-database-size".into())
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .child(tr_with(keys::Q_DISK_DATABASE_SIZE, &[("size", &size)])),
             );

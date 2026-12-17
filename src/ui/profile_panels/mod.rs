@@ -145,7 +145,7 @@ impl QiroApp {
                 .gap_2()
                 .w_full()
                 .p_3()
-                .rounded_md()
+                .rounded(px(16.))
                 .bg(danger.opacity(0.1))
                 .child(
                     gpui_kit::component::Icon::new(IconName::TriangleAlert)
@@ -188,7 +188,7 @@ impl QiroApp {
                 .w_full()
                 .px_2()
                 .py_1p5()
-                .rounded_md()
+                .rounded(px(16.))
                 .cursor_pointer()
                 .role(gpui_kit::Role::Button)
                 .aria_label(title.clone())

@@ -7455,6 +7455,7 @@ name = "qiro-webview"
 version = "0.1.0"
 dependencies = [
  "block2 0.6.2",
+ "embed-resource",
  "getrandom 0.4.3",
  "gtk",
  "libc",

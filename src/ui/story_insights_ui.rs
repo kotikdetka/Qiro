@@ -560,7 +560,7 @@ impl QiroApp {
                     .gap_2()
                     .items_center()
                     .p_1()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .cursor_pointer()
                     .hover(|style| style.bg(accent().opacity(0.08)))
                     .on_click(cx.listener(move |this, _, _, cx| this.open_found_story(index, cx)))

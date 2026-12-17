@@ -247,7 +247,7 @@ impl QiroApp {
                         .left_1()
                         .bottom_1()
                         .px_1()
-                        .rounded_md()
+                        .rounded(px(16.))
                         .bg(gpui_kit::black().opacity(0.55))
                         .text_xs()
                         .text_color(gpui_kit::white())

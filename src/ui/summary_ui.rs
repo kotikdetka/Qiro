@@ -134,7 +134,7 @@ pub(in crate::ui) fn summary_header(
             .flex()
             .items_center()
             .overflow_hidden()
-            .rounded_md()
+            .rounded(px(16.))
             .border_l_2()
             .border_color(color)
             .bg(color.opacity(0.1))

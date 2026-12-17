@@ -27,7 +27,7 @@ use qiro::telegram::envelope::{ChannelMemberStatus, ChatKind, MessageSender};
 /// How close to the end of a member list the next page is asked for.
 /// A picker row's userpic (tdesktop `peerListItem.photoSize` is 42; the
 /// rows here are compact).
-const PICKER_AVATAR: f32 = 28.;
+const PICKER_AVATAR: f32 = 40.;
 
 impl QiroApp {
     /// Slice G1: open the member-management dialog and kick off the
@@ -290,7 +290,7 @@ impl QiroApp {
                         .justify_between()
                         .gap_2()
                         .p_2()
-                        .rounded_md()
+                        .rounded(px(16.))
                         .bg(danger_bg_deep())
                         .child(div().text_sm().text_color(danger_pale()).child(error))
                         .child(
@@ -558,33 +558,67 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let name = row.name.clone();
+        let status = row.status_text.clone();
+        let online = row.is_online;
         let photo = self
             .session()
             .and_then(|s| s.user_photo_path(user_id))
             .map(std::path::PathBuf::from);
+        let theme = cx.theme().clone();
+        // DESIGN.md: a person in a picker is a list row like the chat list:
+        // avatar 40, name 14 over a 13 status line, hover pill 16.
         div()
             .id(format!("{id_prefix}-contact-{user_id}"))
-            .flex()
-            .items_center()
-            .gap_2()
+            .w_full()
+            .px_2()
+            .py_1p5()
+            .rounded(px(16.))
+            .hover(|row| row.bg(theme.secondary))
             .child(
-                // Phase 6: kit Checkbox (was: ghost button with ☑/☐ label).
                 // The staged picks flip, so fire only when the requested
                 // value differs from the rendered one.
                 Checkbox::new(format!("{id_prefix}-toggle-{user_id}"))
                     .checked(selected)
+                    .w_full()
                     .items_center()
                     .accessibility_label(name.clone())
                     .child(
                         h_flex()
-                            .gap_2()
+                            .flex_1()
+                            .min_w_0()
+                            .gap_3()
                             .items_center()
                             .child(super::message_text::kit_avatar_element(
                                 &name,
                                 photo.as_deref(),
                                 px(PICKER_AVATAR),
                             ))
-                            .child(name),
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .min_w_0()
+                                    .child(
+                                        div()
+                                            .text_size(px(14.))
+                                            .font_medium()
+                                            .truncate()
+                                            .child(name),
+                                    )
+                                    .when(!status.is_empty(), |col| {
+                                        col.child(
+                                            div()
+                                                .text_size(px(13.))
+                                                .truncate()
+                                                .text_color(if online {
+                                                    theme.primary
+                                                } else {
+                                                    theme.muted_foreground
+                                                })
+                                                .child(status),
+                                        )
+                                    }),
+                            ),
                     )
                     .on_click(cx.listener(move |this, &on, _, cx| {
                         if on != selected {

@@ -358,7 +358,7 @@ fn rarity_cell(name: &str, rarity: Rarity, cx: &App) -> AnyElement {
                 .px_1p5()
                 .rounded_full()
                 .bg(cx.theme().accent)
-                .text_xs()
+                .text_size(px(13.))
                 .text_color(cx.theme().accent_foreground)
                 .child(rarity.label()),
         )

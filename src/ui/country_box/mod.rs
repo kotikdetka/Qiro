@@ -56,7 +56,7 @@ impl CountryBox {
         window: &mut Window,
         cx: &mut Context<QiroApp>,
     ) -> Self {
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder(tr(keys::Q_OPS_SEARCH)));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder(tr(keys::Q_OPS_SEARCH)).search_field());
         cx.subscribe(&search, |_this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
                 cx.notify();
@@ -470,7 +470,7 @@ impl QiroApp {
                         .flex()
                         .items_center()
                         .gap_3()
-                        .rounded_md()
+                        .rounded(px(16.))
                         .cursor_pointer()
                         .hover(move |style| style.bg(hover))
                         .on_click(cx.listener(move |this, _, window, cx| {

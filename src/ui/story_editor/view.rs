@@ -266,7 +266,7 @@ impl QiroApp {
                             div()
                                 .px_3()
                                 .py_1()
-                                .rounded_md()
+                                .rounded(px(16.))
                                 .bg(gpui_kit::black().opacity(0.7))
                                 .text_sm()
                                 .child(note),

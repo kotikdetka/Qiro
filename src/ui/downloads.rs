@@ -528,7 +528,7 @@ impl QiroApp {
             .mx_1()
             .px_2()
             .py_1p5()
-            .rounded_md()
+            .rounded(px(16.))
             .hover(|style| style.bg(cx.theme().accent.opacity(0.5)))
             .flex()
             .items_center()

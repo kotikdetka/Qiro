@@ -71,7 +71,7 @@ impl QiroApp {
             .gap_2()
             .px_2()
             .py_1()
-            .rounded_md()
+            .rounded(px(16.))
             .when(entry.is_enabled, |this| this.bg(cx.theme().accent))
             .child(
                 div()

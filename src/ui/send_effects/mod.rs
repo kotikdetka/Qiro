@@ -327,7 +327,7 @@ impl QiroApp {
     pub(super) fn expand_send_effects(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let search = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(tr(keys::Q_MISC_SEARCH))
+                .placeholder(tr(keys::Q_MISC_SEARCH)).search_field()
                 .submit_on_enter(false)
         });
         let changed = cx.subscribe_in(

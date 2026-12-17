@@ -88,7 +88,7 @@ impl QiroApp {
                         .gap_3()
                         .px_2()
                         .py_1p5()
-                        .rounded_md()
+                        .rounded(px(16.))
                         .cursor_pointer()
                         .hover(|style| style.bg(cx.theme().secondary))
                         .on_click(select)
@@ -109,7 +109,7 @@ impl QiroApp {
                                 .when_some(status, |this, status| {
                                     this.child(
                                         div()
-                                            .text_xs()
+                                            .text_size(px(13.))
                                             .text_color(cx.theme().muted_foreground)
                                             .child(status),
                                     )

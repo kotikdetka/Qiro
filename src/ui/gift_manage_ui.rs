@@ -30,7 +30,7 @@ pub(super) fn panel(cx: &App) -> Div {
         .flex_col()
         .gap_2()
         .p_2()
-        .rounded_md()
+        .rounded(px(16.))
         .bg(cx.theme().secondary)
 }
 

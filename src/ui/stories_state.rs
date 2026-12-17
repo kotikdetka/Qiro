@@ -505,7 +505,7 @@ impl StoryUi {
         });
         let story_composer_user_search = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_MEDIA_SEARCH_CONTACTS))
+                .placeholder(tr(keys::Q_MEDIA_SEARCH_CONTACTS)).search_field()
                 .auto_grow(1, 1)
                 .submit_on_enter(false)
         });
@@ -545,7 +545,7 @@ impl StoryUi {
         });
         let story_privacy_user_search = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_MEDIA_SEARCH_CONTACTS))
+                .placeholder(tr(keys::Q_MEDIA_SEARCH_CONTACTS)).search_field()
                 .auto_grow(1, 1)
                 .submit_on_enter(false)
         });

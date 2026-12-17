@@ -872,7 +872,7 @@ fn gift_details(
         col = col.child(
             div()
                 .p_2()
-                .rounded_md()
+                .rounded(px(16.))
                 .bg(cx.theme().secondary)
                 .text_sm()
                 .child(gift.text.clone()),
@@ -908,7 +908,7 @@ fn gift_details(
                         .flex_col()
                         .gap_2()
                         .p_2()
-                        .rounded_md()
+                        .rounded(px(16.))
                         .bg(cx.theme().secondary)
                         .child(div().text_sm().child(tr_with(
                             keys::Q_LEFTOVERS_CONVERT_GIFT_SURE,

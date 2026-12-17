@@ -412,7 +412,7 @@ impl QiroApp {
                     .id("chat-export-error")
                     .role(Role::Alert)
                     .aria_label(error.clone())
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().danger)
                     .child(error.clone()),
             );
@@ -512,7 +512,7 @@ impl QiroApp {
                     .w(px(CELL))
                     .flex()
                     .justify_center()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(theme.muted_foreground)
                     .child(qiro::local_time::short_weekday_name(weekday).to_string()),
             );

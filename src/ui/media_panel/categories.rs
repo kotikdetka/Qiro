@@ -136,7 +136,7 @@ impl QiroApp {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .cursor_pointer()
                     .when(chosen.as_ref() == Some(&category.source), |this| {
                         this.bg(cx.theme().accent)

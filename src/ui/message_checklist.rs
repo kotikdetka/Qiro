@@ -93,7 +93,7 @@ pub(super) fn checklist_body(
                 .flex()
                 .flex_row()
                 .h(px(4.))
-                .rounded_md()
+                .rounded(px(16.))
                 .overflow_hidden()
                 .bg(bg_deep())
                 .child(div().flex_grow(fill).bg(success()))
@@ -166,7 +166,7 @@ fn checklist_task_row(
         .gap_2()
         .px_2()
         .py_1()
-        .rounded_md()
+        .rounded(px(16.))
         .child(mark)
         .child(text)
         .on_mouse_down(

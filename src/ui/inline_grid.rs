@@ -151,9 +151,7 @@ impl QiroApp {
             .w(px(PANEL_WIDTH as f32))
             .max_w_full()
             .overflow_hidden()
-            .rounded_md()
-            .border_1()
-            .border_color(cx.theme().border)
+            .rounded(px(26.))
             .bg(cx.theme().sidebar)
             // Padding and gaps keep the composer focused.
             .on_mouse_down(
@@ -255,7 +253,7 @@ impl QiroApp {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .bg(cx.theme().primary)
                     .text_color(cx.theme().primary_foreground)
                     .text_sm()
@@ -401,7 +399,7 @@ impl QiroApp {
             .gap(px(10.))
             .px(px(6.))
             .overflow_hidden()
-            .rounded_md()
+            .rounded(px(16.))
             .border_b_1()
             .border_color(cx.theme().border)
             .role(Role::Button)

@@ -346,7 +346,7 @@ fn contact_preview(contacts: &[ImportedContact]) -> impl IntoElement {
         .flex_col()
         .gap_1()
         .p_2()
-        .rounded_md()
+        .rounded(px(16.))
         .border_1()
         .border_color(border());
     for contact in contacts.iter().take(PREVIEW_ROWS) {

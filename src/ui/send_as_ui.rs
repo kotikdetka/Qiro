@@ -211,7 +211,7 @@ impl QiroApp {
                     .gap_3()
                     .h(px(48.))
                     .px_2()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .role(gpui_kit::Role::MenuItemRadio)
                     .aria_label(tr_with(
                         keys::Q_OPS_SEND_AS_2,

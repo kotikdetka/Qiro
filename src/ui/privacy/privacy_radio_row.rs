@@ -5,6 +5,8 @@ use crate::ui::privacy_layer::ExceptionPicker;
 use crate::ui::status_note::StatusNote;
 use crate::ui::user_error::user_error_for;
 use gpui_kit::assets::IconName;
+use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::radio::Radio;
 use gpui_kit::prelude::FluentBuilder as _;
 use qiro::lang::{keys, tr, tr_with};
 
@@ -32,15 +34,16 @@ impl QiroApp {
             .flex()
             .items_center()
             .gap_2()
-            .px_2()
-            .py_1()
-            .rounded_md()
-            .bg(if selected {
-                cx.theme().accent.opacity(0.15)
-            } else {
-                cx.theme().background
-            })
-            .child(div().text_xs().child(if selected { "●" } else { "○" }))
+            .px_3()
+            .py_2()
+            // DESIGN.md: a list row in a box hovers as a pill; the radio shows the choice.
+            .rounded(px(16.))
+            .hover(|row| row.bg(cx.theme().secondary))
+            .child(
+                Radio::new(format!("privacy-radio-{}", who.label().replace(' ', "-")))
+                    .checked(selected)
+                    .tab_stop(false),
+            )
             .child(div().text_sm().child(who.label()))
             .when(locked, |row| {
                 row.child(
@@ -103,13 +106,14 @@ impl QiroApp {
             .flex()
             .items_center()
             .justify_between()
-            .px_2()
-            .py_1()
-            .rounded_md()
+            .px_3()
+            .py_2()
+            .rounded(px(16.))
+            .hover(|row| row.bg(cx.theme().secondary))
             .child(div().text_sm().child(kind.label()))
             .child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .child(if count == 0 {
                         tr(keys::SETTINGS_NO_BLOCKED_USERS).to_string()
@@ -145,10 +149,15 @@ impl QiroApp {
             .flex()
             .items_center()
             .gap_2()
-            .px_2()
-            .py_1()
-            .rounded_md()
-            .child(div().text_xs().child(if hidden { "☑" } else { "☐" }))
+            .px_3()
+            .py_2()
+            .rounded(px(16.))
+            .hover(|row| row.bg(cx.theme().secondary))
+            .child(
+                Checkbox::new("privacy-hide-read-time-box")
+                    .checked(hidden)
+                    .tab_stop(false),
+            )
             .child(
                 div()
                     .flex()
@@ -160,7 +169,7 @@ impl QiroApp {
                     )
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(px(13.))
                             .text_color(cx.theme().muted_foreground)
                             .child(if loading {
                                 tr(keys::Q_PREFS_UPDATING)
@@ -256,7 +265,7 @@ impl QiroApp {
         if ids.is_empty() && chat_ids.is_empty() {
             body = body.child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .px_2()
                     .child(tr(keys::Q_PREFS_NO_USERS_OR_GROUPS_ADDED)),
@@ -397,7 +406,7 @@ impl QiroApp {
                     .child(div().text_sm().child(label))
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(px(13.))
                             .text_color(cx.theme().muted_foreground)
                             .child(about),
                     ),
@@ -420,7 +429,7 @@ impl QiroApp {
         let failed = session.is_some_and(|s| s.users_state.contacts.error().is_some());
         let loading = session.is_some_and(|s| !s.contacts_settled());
         let muted = cx.theme().muted_foreground;
-        let line = |text: &'static str| div().text_xs().text_color(muted).px_2().child(text);
+        let line = |text: &'static str| div().text_size(px(13.)).text_color(muted).px_2().child(text);
         if failed {
             div()
                 .flex()
@@ -460,7 +469,7 @@ impl QiroApp {
         let mut body = div().flex().flex_col().gap_1().mt_1();
         body = body.child(
             div()
-                .text_xs()
+                .text_size(px(13.))
                 .text_color(cx.theme().muted_foreground)
                 .px_1()
                 .child(tr(keys::Q_PREFS_CHOOSE_A_CONTACT)),
@@ -485,7 +494,7 @@ impl QiroApp {
                     .gap_2()
                     .px_2()
                     .py_1()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .child(div().text_sm().child(row.name.clone()))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.edit_exception(target, kind, user_id, true, cx);
@@ -531,7 +540,7 @@ impl QiroApp {
         let mut body = div().flex().flex_col().gap_1().mt_1();
         body = body.child(
             div()
-                .text_xs()
+                .text_size(px(13.))
                 .text_color(cx.theme().muted_foreground)
                 .px_1()
                 .child(tr(keys::Q_PREFS_CHOOSE_A_GROUP)),
@@ -539,7 +548,7 @@ impl QiroApp {
         if groups.is_empty() {
             body = body.child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .px_2()
                     .child(tr(keys::Q_PREFS_NO_MORE_GROUPS)),
@@ -561,7 +570,7 @@ impl QiroApp {
                     .gap_2()
                     .px_2()
                     .py_1()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .child(div().text_sm().child(title))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.edit_exception_chat(target, kind, chat_id, true, cx);

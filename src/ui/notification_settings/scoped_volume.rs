@@ -245,14 +245,14 @@ fn volume_row(
                 .gap_2()
                 .child(
                     div()
-                        .text_xs()
+                        .text_size(px(13.))
                         .font_semibold()
                         .text_color(cx.theme().muted_foreground)
                         .child(title.to_string()),
                 )
                 .child(
                     div()
-                        .text_xs()
+                        .text_size(px(13.))
                         .text_color(cx.theme().muted_foreground)
                         .child(format!("{percent}%")),
                 ),

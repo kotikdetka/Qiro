@@ -68,7 +68,7 @@ impl QiroApp {
             .flex()
             .items_center()
             .justify_center()
-            .rounded_md()
+            .rounded(px(16.))
             .cursor_pointer()
             .hover(|style| style.bg(cx.theme().accent))
             .role(gpui_kit::Role::Button)
@@ -182,7 +182,7 @@ impl QiroApp {
             .flex()
             .items_center()
             .justify_center()
-            .rounded_md()
+            .rounded(px(16.))
             .cursor_pointer()
             .hover(|style| style.bg(cx.theme().accent))
             .role(gpui_kit::Role::Button)
@@ -564,7 +564,7 @@ impl QiroApp {
                             .unwrap_or_else(|| {
                                 div()
                                     .size(px(22.))
-                                    .rounded_md()
+                                    .rounded(px(16.))
                                     .bg(cx.theme().muted)
                                     .into_any_element()
                             }),
@@ -676,7 +676,7 @@ pub(in crate::ui) fn section_chip(
         .flex()
         .items_center()
         .justify_center()
-        .rounded_md()
+        .rounded(px(16.))
         .cursor_pointer()
         // Qiro: icons `emojiIconFg`, the shown one `emojiSubIconFgActive`.
         .text_color(cx.theme().muted_foreground)

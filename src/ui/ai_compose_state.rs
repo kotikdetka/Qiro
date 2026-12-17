@@ -275,7 +275,7 @@ impl AiComposeUi {
     pub(super) fn new(window: &mut Window, cx: &mut Context<QiroApp>) -> Self {
         let language_search = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_MISC_SEARCH_LANGUAGES))
+                .placeholder(tr(keys::Q_MISC_SEARCH_LANGUAGES)).search_field()
                 .auto_grow(1, 1)
         });
         let style_name = cx.new(|cx| {

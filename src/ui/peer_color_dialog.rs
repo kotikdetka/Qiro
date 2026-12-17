@@ -424,7 +424,7 @@ impl QiroApp {
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded_md();
+                .rounded(px(16.));
             if on {
                 base.bg(cx.theme().primary.opacity(0.25))
             } else {
@@ -594,7 +594,7 @@ impl QiroApp {
                     .items_center()
                     .justify_between()
                     .gap_2()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .overflow_hidden()
                     .bg(name_color.opacity(0.14))
                     .child(
@@ -761,7 +761,7 @@ impl QiroApp {
                 ),
             );
         }
-        panel = panel.child(div().text_xs().text_color(muted).child(about));
+        panel = panel.child(div().text_size(px(13.)).text_color(muted).child(about));
         if tab == PeerColorTab::Name {
             panel = panel.child(self.peer_color_gift_row(draft.gift_colors_id, cx));
         }
@@ -775,7 +775,7 @@ impl QiroApp {
             .when(icons_loading, |this| {
                 this.child(
                     div()
-                        .text_xs()
+                        .text_size(px(13.))
                         .text_color(muted)
                         .child(tr(keys::Q_MISC_LOADING_ICONS)),
                 )
@@ -783,12 +783,12 @@ impl QiroApp {
             .when(icons_failed, |this| {
                 this.child(
                     div()
-                        .text_xs()
+                        .text_size(px(13.))
                         .text_color(muted)
                         .child(tr(keys::Q_MISC_COULD_NOT_LOAD_ICONS_REOPEN)),
                 )
             })
-            .child(div().text_xs().text_color(muted).child(icon_about));
+            .child(div().text_size(px(13.)).text_color(muted).child(icon_about));
         Some(self.peer_color_finish(panel, premium, status, muted))
     }
 
@@ -903,7 +903,7 @@ impl QiroApp {
                     ))
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(px(13.))
                             .font_semibold()
                             .text_color(gpui_kit::white())
                             .child(gift.headline()),

@@ -180,7 +180,7 @@ impl QiroApp {
                             div()
                                 .flex()
                                 .flex_col()
-                                .rounded_md()
+                                .rounded(px(16.))
                                 .overflow_hidden()
                                 .child(table_row(
                                     tr(keys::Q_MONEY_COMMISSION),
@@ -331,7 +331,7 @@ impl QiroApp {
                         .gap_3()
                         .py_2()
                         .px_2()
-                        .rounded_md()
+                        .rounded(px(16.))
                         .cursor_pointer()
                         .role(gpui_kit::Role::Button)
                         .tab_index(0)

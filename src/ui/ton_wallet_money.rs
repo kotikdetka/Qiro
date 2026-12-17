@@ -543,7 +543,7 @@ fn tx_row(session: &Session, ix: usize, tx: &WalletTx, cx: &mut Context<QiroApp>
     sub.push(format_unix_date_time(i64::from(tx.date)));
     let selected = tx.clone();
     ListItem::new(SharedString::from(format!("money-tx-{}", tx.id)))
-        .rounded_md()
+        .rounded(px(16.))
         .px_1()
         .accessibility_label(format!("{title}, {amount}"))
         .debug_selector(move || format!("money-tx-{ix}"))
@@ -583,7 +583,7 @@ fn nft_row(
     let address = nft.address.clone();
     let title = nft.title().to_string();
     ListItem::new(SharedString::from(format!("money-nft-{}", nft.address)))
-        .rounded_md()
+        .rounded(px(16.))
         .px_1()
         .accessibility_label(title.clone())
         .debug_selector(move || format!("money-nft-{ix}"))

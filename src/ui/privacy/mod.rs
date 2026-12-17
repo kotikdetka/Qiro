@@ -146,22 +146,21 @@ impl QiroApp {
                 .flex()
                 .items_center()
                 .justify_center()
-                .bg(rgba(0x000000e6))
+                .bg(gpui_kit::black().opacity(0.45))
         })
         .content(
+            // DESIGN.md boxes: radius 28, no border, 448 wide, 36 round close.
             div()
                 .id(format!("privacy-dialog-{id}"))
                 .test_support()
                 .flex()
                 .flex_col()
-                .gap_2()
-                .px_4()
-                .py_3()
-                .rounded_lg()
-                .bg(cx.theme().sidebar)
-                .border_1()
-                .border_color(cx.theme().border)
-                .w(px(520.))
+                .gap_3()
+                .px_5()
+                .py_4()
+                .rounded(px(28.))
+                .bg(cx.theme().background)
+                .w(px(448.))
                 .max_w(relative(0.9))
                 .max_h(relative(0.85))
                 .overflow_y_scroll()
@@ -170,13 +169,16 @@ impl QiroApp {
                         .flex()
                         .items_center()
                         .justify_between()
-                        .child(div().font_semibold().child(title))
+                        .child(div().text_lg().font_semibold().child(title))
                         .child(
                             Button::new(format!("privacy-close-{id}"))
-                                .icon(gpui_kit::assets::IconName::X)
+                                .icon(gpui_kit::assets::IconName::Close)
                                 .tooltip(tr(keys::CLOSE))
                                 .accessibility_label(tr(keys::CLOSE))
                                 .ghost()
+                                .rounded_full()
+                                .size(px(36.))
+                                .bg(cx.theme().secondary)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.close_privacy_top(cx);
                                 })),
@@ -218,7 +220,7 @@ impl QiroApp {
             )
             .child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(keys::Q_PREFS_DELETES_THE_SHIPPING_INFO_AND)),
             )
@@ -270,7 +272,7 @@ impl QiroApp {
             )
             .child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .px_2()
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(keys::SETTINGS_TOP_PEERS_ABOUT)),
@@ -320,7 +322,7 @@ impl QiroApp {
                             )
                             .child(
                                 div()
-                                    .text_xs()
+                                    .text_size(px(13.))
                                     .text_color(cx.theme().muted_foreground)
                                     .child(format!("{total}")),
                             ),
@@ -348,7 +350,7 @@ impl QiroApp {
             section = section.child(
                 div()
                     .id("privacy-block-error")
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(super::danger())
                     .px_2()
                     .child(line.to_string()),
@@ -357,7 +359,7 @@ impl QiroApp {
         if error && list.is_empty() {
             section = section.child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .px_2()
                     .child(tr(keys::Q_PREFS_COULDNT_LOAD_BLOCKED_USERS)),
@@ -365,7 +367,7 @@ impl QiroApp {
         } else if loading && list.is_empty() {
             section = section.child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .px_2()
                     .child(tr(keys::Q_PREFS_LOADING)),
@@ -373,7 +375,7 @@ impl QiroApp {
         } else if list.is_empty() {
             section = section.child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .px_2()
                     .child(tr(keys::Q_PREFS_NO_BLOCKED_USERS)),
@@ -520,7 +522,7 @@ impl QiroApp {
         let mut body = div().flex().flex_col().gap_1().mt_1();
         body = body.child(
             div()
-                .text_xs()
+                .text_size(px(13.))
                 .text_color(cx.theme().muted_foreground)
                 .px_1()
                 .child(tr(keys::Q_PREFS_CHOOSE_A_CONTACT_TO_BLOCK)),
@@ -545,7 +547,7 @@ impl QiroApp {
                     .gap_2()
                     .px_2()
                     .py_1()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .child(div().text_sm().child(row.name.clone()))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.block_user(user_id, cx);
@@ -622,7 +624,7 @@ impl QiroApp {
         if let PrivacyEditorTarget::Rule(key) = target {
             body = body.child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .font_semibold()
                     .px_1()
                     .text_color(cx.theme().muted_foreground)
@@ -635,7 +637,7 @@ impl QiroApp {
                 body = body.child(
                     div()
                         .id("privacy-save-error")
-                        .text_xs()
+                        .text_size(px(13.))
                         .px_1()
                         .text_color(super::danger())
                         .child(error.to_string()),
@@ -683,7 +685,7 @@ impl QiroApp {
                 ));
                 body = body.child(
                     div()
-                        .text_xs()
+                        .text_size(px(13.))
                         .px_2()
                         .text_color(cx.theme().muted_foreground)
                         .child(key.exceptions_note()),

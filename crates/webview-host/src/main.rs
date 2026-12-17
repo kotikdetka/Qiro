@@ -541,6 +541,26 @@ fn build_runtime(
         .with_decorations(false)
         .with_inner_size(LogicalSize::new(WINDOW_WIDTH, WINDOW_HEIGHT))
         .with_min_inner_size(LogicalSize::new(MIN_WIDTH, MIN_HEIGHT));
+    // Opens in the middle of the screen, not where the OS cascades it.
+    let builder = match event_loop.primary_monitor() {
+        Some(monitor) => {
+            let scale = monitor.scale_factor();
+            let (area, origin) = (monitor.size(), monitor.position());
+            let w = (WINDOW_WIDTH * scale) as i32;
+            let h = (WINDOW_HEIGHT * scale) as i32;
+            builder.with_position(tao::dpi::PhysicalPosition::new(
+                origin.x + (area.width as i32 - w) / 2,
+                origin.y + ((area.height as i32 - h) / 2).max(0),
+            ))
+        }
+        None => builder,
+    };
+    // Qiro's icon in the title and the taskbar (resource 1, build.rs).
+    #[cfg(windows)]
+    let builder = {
+        use tao::platform::windows::IconExtWindows;
+        builder.with_window_icon(tao::window::Icon::from_resource(1, None).ok())
+    };
     #[cfg(target_os = "linux")]
     let builder = {
         use tao::platform::unix::WindowBuilderExtUnix;

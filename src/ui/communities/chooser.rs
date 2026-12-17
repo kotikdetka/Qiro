@@ -46,7 +46,7 @@ impl QiroApp {
     ) {
         self.ask_community_candidates();
         let search =
-            cx.new(|cx| InputState::new(window, cx).placeholder(tr(keys::Q_OPS_SEARCH_CHATS)));
+            cx.new(|cx| InputState::new(window, cx).placeholder(tr(keys::Q_OPS_SEARCH_CHATS)).search_field());
         let typed = cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
                 cx.notify();
@@ -230,7 +230,7 @@ impl QiroApp {
                         .gap_3()
                         .px_2()
                         .py_1p5()
-                        .rounded_md()
+                        .rounded(px(16.))
                         .cursor_pointer()
                         .role(Role::Button)
                         .aria_label(candidate.title.clone())

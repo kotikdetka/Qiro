@@ -120,7 +120,7 @@ impl QiroApp {
                 .text_color(gpui_kit::white())
                 .child(lines.badge.clone()),
             SharedMediaMeta::Link { .. } => tile
-                .rounded_md()
+                .rounded(px(16.))
                 .bg(theme.secondary)
                 .text_color(theme.secondary_foreground)
                 .text_base()

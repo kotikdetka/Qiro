@@ -275,7 +275,7 @@ impl QiroApp {
             .gap_3()
             .px_2()
             .py_1p5()
-            .rounded_md()
+            .rounded(px(16.))
             .when(waiting, |row| row.opacity(0.5))
             .when(!waiting, |row| {
                 row.cursor_pointer()
@@ -389,7 +389,7 @@ impl QiroApp {
             .gap_2()
             .px_3()
             .py_2()
-            .rounded_md()
+            .rounded(px(16.))
             .bg(cx.theme().secondary)
             .role(Role::Status)
             .child(div().flex_1().min_w_0().text_sm().child(text))

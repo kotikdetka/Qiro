@@ -60,7 +60,7 @@ impl QiroApp {
         let menu_ids = ids.clone();
         div()
             .relative()
-            .rounded_md()
+            .rounded(px(16.))
             .when_some(self.menu_target_tint(chat, first, cx), |this, tint| {
                 this.bg(tint)
             })

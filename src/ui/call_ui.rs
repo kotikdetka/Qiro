@@ -87,9 +87,7 @@ impl QiroApp {
             .gap_3()
             .p_6()
             .w(px(360.))
-            .rounded_lg()
-            .border_1()
-            .border_color(cx.theme().border)
+            .rounded(px(26.))
             .bg(cx.theme().sidebar);
 
         if let Some(call) = active {

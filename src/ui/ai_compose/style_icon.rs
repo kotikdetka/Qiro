@@ -155,7 +155,7 @@ impl QiroApp {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .rounded_md()
+                        .rounded(px(16.))
                         .pressable(cx.theme())
                         .role(Role::Button)
                         .aria_label(item.emoji.clone())

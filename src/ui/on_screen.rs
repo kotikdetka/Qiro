@@ -266,12 +266,12 @@ impl OnScreen {
         let composer = QiroApp::new_composer_field(chat_prefs.send_key_mode, window, cx);
         let emoji_search_input = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_MISC_SEARCH_EMOJI))
+                .placeholder(tr(keys::Q_MISC_SEARCH_EMOJI)).search_field()
                 .auto_grow(1, 1)
         });
         let reaction_search_input = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_MISC_SEARCH_EMOJI))
+                .placeholder(tr(keys::Q_MISC_SEARCH_EMOJI)).search_field()
                 .auto_grow(1, 1)
         });
         cx.subscribe(
@@ -292,7 +292,7 @@ impl OnScreen {
         .detach();
         let search_input = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_MISC_SEARCH))
+                .placeholder(tr(keys::Q_MISC_SEARCH)).search_field()
                 .auto_grow(1, 1)
                 .submit_on_enter(true)
         });

@@ -243,7 +243,7 @@ impl QiroApp {
                     .gap_2()
                     .px_2()
                     .py_1()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .cursor_pointer()
                     .hover(|style| style.bg(cx.theme().muted))
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -273,7 +273,7 @@ impl QiroApp {
             .child(
                 div()
                     .p_2()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .bg(cx.theme().muted.opacity(0.5))
                     .text_sm()
                     .truncate()

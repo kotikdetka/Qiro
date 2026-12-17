@@ -222,7 +222,7 @@ impl QiroApp {
             let mut group = div().flex().flex_col().gap_2().pl_6();
             group = group.child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .font_semibold()
                     .text_color(theme.muted_foreground)
                     .child(section_label(section, is_channel)),

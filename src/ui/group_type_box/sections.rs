@@ -30,7 +30,7 @@ pub(super) fn heading(text: &str, cx: &App) -> Div {
 
 pub(super) fn about(text: &str, cx: &App) -> Div {
     div()
-        .text_xs()
+        .text_size(px(13.))
         .text_color(cx.theme().muted_foreground)
         .child(text.to_string())
 }
@@ -158,7 +158,7 @@ impl QiroApp {
             LinkLine::Empty | LinkLine::Current => None,
             LinkLine::Pending => Some(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(muted)
                     .child(tr(keys::CREATE_CHANNEL_LINK_PENDING))
                     .into_any_element(),
@@ -166,7 +166,7 @@ impl QiroApp {
             LinkLine::Available => Some(
                 div()
                     .id("group-type-link-status")
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(good)
                     .child(tr(keys::CREATE_CHANNEL_LINK_AVAILABLE))
                     .into_any_element(),
@@ -174,7 +174,7 @@ impl QiroApp {
             LinkLine::Problem(problem) => Some(
                 div()
                     .id("group-type-link-status")
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(danger)
                     .child(tr(problem.text()))
                     .into_any_element(),
@@ -193,7 +193,7 @@ impl QiroApp {
         }
         .map(|reason| {
             div()
-                .text_xs()
+                .text_size(px(13.))
                 .text_color(danger)
                 .child(reason)
                 .into_any_element()
@@ -235,7 +235,7 @@ impl QiroApp {
         match url {
             Some(url) => div()
                 .id("group-type-link-status")
-                .text_xs()
+                .text_size(px(13.))
                 .text_color(danger)
                 .child(crate::ui::fragment_link::text_with_link(
                     "group-type-link-fragment",
@@ -249,7 +249,7 @@ impl QiroApp {
                 .into_any_element(),
             None => div()
                 .id("group-type-link-status")
-                .text_xs()
+                .text_size(px(13.))
                 .text_color(danger)
                 .child(tr(keys::CREATE_CHANNEL_LINK_OCCUPIED))
                 .into_any_element(),
@@ -349,7 +349,7 @@ impl QiroApp {
                     .gap_2()
                     .px_3()
                     .py_2()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .bg(cx.theme().secondary)
                     .child(div().flex_1().min_w_0().truncate().text_sm().child(shown))
                     .child(menu),
@@ -376,7 +376,7 @@ impl QiroApp {
                             })),
                     ),
             )
-            .child(div().text_xs().text_color(muted).child(joined))
+            .child(div().text_size(px(13.)).text_color(muted).child(joined))
             .child(about(
                 tr(if facts.group {
                     keys::GROUP_INVITE_ABOUT_PERMANENT_GROUP

@@ -124,7 +124,7 @@ impl QiroApp {
             .gap_1()
             .child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .font_semibold()
                     .child(tr(keys::PAYMENTS_PAYMENT_METHOD)),
             )

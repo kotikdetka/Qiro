@@ -309,7 +309,7 @@ impl QiroApp {
         self.release_dialog_job();
         let search = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_MISC_SEARCH))
+                .placeholder(tr(keys::Q_MISC_SEARCH)).search_field()
                 .auto_grow(1, 1)
                 .submit_on_enter(false)
         });
@@ -798,7 +798,7 @@ impl QiroApp {
                             } else {
                                 1.
                             }))
-                            .rounded_md()
+                            .rounded(px(16.))
                             .bg(border)
                     }))
                     .into_any_element()
@@ -846,7 +846,7 @@ impl QiroApp {
                     .gap_3()
                     .px_3()
                     .py_1p5()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .cursor_pointer()
                     .hover(move |style| style.bg(row_hover))
                     .role(gpui_kit::Role::Button)

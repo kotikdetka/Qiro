@@ -225,7 +225,7 @@ fn chat_search_hit_row(
         .gap_2()
         .px_2()
         .py_1p5()
-        .rounded_md()
+        .rounded(px(16.))
         .role(gpui_kit::Role::Button)
         .aria_label(preview.clone())
         .aria_selected(selected)

@@ -90,7 +90,7 @@ impl FolderEditorDialog {
         });
         let picker_search = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_OPS_SEARCH))
+                .placeholder(tr(keys::Q_OPS_SEARCH)).search_field()
                 .auto_grow(1, 1)
                 .submit_on_enter(false)
         });

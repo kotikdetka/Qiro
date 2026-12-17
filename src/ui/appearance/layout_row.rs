@@ -67,18 +67,19 @@ impl QiroApp {
         let radios = OPTIONS.map(|style| {
             let (name, about, metrics) = option_text(style);
             let selected = style == chosen;
-            let ring = if selected {
-                theme.primary
+            // DESIGN.md: a choice is a filled card, the chosen one tinted
+            // with the accent, never a ring.
+            let fill = if selected {
+                theme.primary.opacity(0.16)
             } else {
-                theme.border
+                theme.secondary
             };
             Radio::new(tile_selector(style))
                 .accessibility_label(name)
                 // The tile: the radio leads inside it, beside the preview.
                 .p(TILE_PAD)
-                .rounded(theme.radius_lg)
-                .border_2()
-                .border_color(ring)
+                .rounded(px(22.))
+                .bg(fill)
                 .child(
                     div()
                         .debug_selector(move || tile_selector(style).into())
@@ -88,10 +89,8 @@ impl QiroApp {
                         .w(preview.width)
                         .child(
                             div()
-                                .rounded(theme.radius)
+                                .rounded(px(14.))
                                 .overflow_hidden()
-                                .border_1()
-                                .border_color(theme.border)
                                 .child(miniature(metrics, preview, &theme)),
                         )
                         .child(div().pt_1().text_sm().font_medium().child(name))

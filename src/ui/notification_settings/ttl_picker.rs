@@ -87,7 +87,7 @@ impl QiroApp {
             .gap_3()
             .child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .child(tr_with(
                         keys::Q_PREFS_CURRENT,

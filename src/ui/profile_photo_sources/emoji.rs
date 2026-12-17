@@ -345,7 +345,7 @@ impl QiroApp {
                 .id(id)
                 .px_3()
                 .py_1()
-                .rounded_md()
+                .rounded(px(16.))
                 .text_sm()
                 .when(chosen, |d| d.bg(primary.opacity(0.25)))
                 .pressable(theme)
@@ -418,7 +418,7 @@ impl QiroApp {
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded_md()
+                .rounded(px(16.))
                 .when(builder.pick == Some(pick), |d| d.bg(primary.opacity(0.25)));
             grid = grid.child(
                 tile.pressable(theme)

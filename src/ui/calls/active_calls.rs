@@ -69,7 +69,7 @@ impl QiroApp {
             .id(("active-call-row", call.id as u64))
             .px_2()
             .py_2()
-            .rounded_md()
+            .rounded(px(16.))
             .flex()
             .items_center()
             .gap_3()

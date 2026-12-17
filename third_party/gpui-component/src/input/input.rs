@@ -822,6 +822,9 @@ impl RenderOnce for Input {
             _ => None,
         };
         let is_multi_line = presentation.is_multi_line();
+        // qiro (DESIGN.md "Поиск"): a search is a pill with no focus ring.
+        let search_field = presentation.is_search_field();
+        let ring = !search_field;
         // Without a content type, a masked input is a password field to screen
         // readers, so they announce it as one.
         let accessibility_role = accessibility_role(
@@ -928,7 +931,7 @@ impl RenderOnce for Input {
             .styles(|styles| {
                 styles.focused(|style| {
                     style.when(
-                        self.appearance && self.bordered && self.focus_bordered,
+                        ring && self.appearance && self.bordered && self.focus_bordered,
                         |style| style.border_color(cx.theme().ring),
                     )
                 })
@@ -954,7 +957,9 @@ impl RenderOnce for Input {
                 // Qiro (Qiro `defaultInputField`): radius 16, no resting
                 // border; the edge exists only to carry the focus ring.
                 this.bg(bg)
-                    .rounded(if cx.theme().radius > px(0.) {
+                    .rounded(if search_field && cx.theme().radius > px(0.) {
+                        cx.theme().radius_full()
+                    } else if cx.theme().radius > px(0.) {
                         FIELD_RADIUS
                     } else {
                         px(0.)
@@ -976,7 +981,7 @@ impl RenderOnce for Input {
             .text_color(cx.theme().foreground)
             .refine_style(&self.style)
             .when(
-                focused && self.appearance && self.bordered && self.focus_bordered,
+                ring && focused && self.appearance && self.bordered && self.focus_bordered,
                 |this| this.border_color(cx.theme().ring),
             )
             .children(prefix.map(|p| {

@@ -209,7 +209,7 @@ impl QiroApp {
             .relative()
             .w(px(MONITOR_WIDTH))
             .h(px(MONITOR_HEIGHT))
-            .rounded_md()
+            .rounded(px(16.))
             .border_2()
             .border_color(theme.border)
             .bg(theme.muted);
@@ -262,7 +262,7 @@ impl QiroApp {
 
 fn sub_heading(text: &'static str, cx: &App) -> Div {
     div()
-        .text_xs()
+        .text_size(px(13.))
         .text_color(cx.theme().muted_foreground)
         .child(text)
 }

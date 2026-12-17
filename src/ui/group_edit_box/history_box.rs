@@ -110,7 +110,7 @@ impl QiroApp {
                 .and_then(|edit| this.session()?.chats.get(&edit.chat_id.0))
                 .is_some_and(|chat| matches!(chat.kind, ChatKind::BasicGroup { .. }));
             let muted = cx.theme().muted_foreground;
-            let about = |text: &'static str| div().text_xs().text_color(muted).child(text);
+            let about = |text: &'static str| div().text_size(px(13.)).text_color(muted).child(text);
             let entity = cx.entity();
             let body = RadioGroup::vertical("group-history-visibility")
                 .selected_index(Some(if visible { 0 } else { 1 }))

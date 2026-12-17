@@ -238,7 +238,7 @@ fn pick_view(
         let name = person.name.clone();
         list = list.child(
             ListItem::new(("gift-transfer-contact", user_id.unsigned_abs()))
-                .rounded_md()
+                .rounded(px(16.))
                 .px_2()
                 .tab_index(0)
                 .accessibility_label(person.name.clone())
@@ -316,7 +316,7 @@ fn export_row(state: ExportState, to_wallet: bool, cx: &mut Context<QiroApp>) ->
         theme.muted_foreground,
     );
     ListItem::new("gift-transfer-export")
-        .rounded_md()
+        .rounded(px(16.))
         .px_2()
         .tab_index(0)
         .accessibility_label(a11y)

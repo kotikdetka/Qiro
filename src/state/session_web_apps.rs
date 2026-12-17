@@ -96,9 +96,9 @@ impl Session {
         url: String,
     ) {
         let pending = self.take_web_app_pending(request);
-        let Some((chat_id, source, window)) = pending
+        let Some((request, chat_id, source, window)) = pending
             .filter(|p| p.bot_user_id == bot_user_id)
-            .map(|p| (p.chat_id, p.source, p.window))
+            .map(|p| (p.request, p.chat_id, p.source, p.window))
         else {
             // The launch was dropped (an account switch): nothing opens,
             // and an app TDLib started is closed by the driver.
@@ -109,11 +109,13 @@ impl Session {
         };
         self.bots.web_apps.answer_launch(if url.is_empty() {
             WebAppOpenResult::Failed {
+                request,
                 bot_user_id,
                 message: crate::lang::tr(crate::lang::keys::Q_WEB_APP_NO_ADDRESS).to_string(),
             }
         } else {
             WebAppOpenResult::Opened {
+                request,
                 bot_user_id,
                 chat_id,
                 source,
@@ -215,6 +217,7 @@ impl Session {
                 // A dropped launch's failure is nobody's to report.
                 if self.take_web_app_pending(pending).is_some() {
                     self.bots.web_apps.answer_launch(WebAppOpenResult::Failed {
+                        request: p.id,
                         bot_user_id,
                         message: web_app_error_text(err),
                     });

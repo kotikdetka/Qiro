@@ -627,6 +627,8 @@ pub struct InputBaseState<M: InputModeKind> {
     /// its default mask when the user has not made an explicit choice.
     pub(super) mask_pattern_set: bool,
     pub(super) placeholder: SharedString,
+    /// qiro: a search field, drawn as a pill without a focus ring.
+    pub(super) search_field: bool,
 
     /// Diagnostic currently requested by pointer hover; applications render it.
     pub(super) diagnostic_popover: Option<Rc<crate::input::DiagnosticEntry>>,
@@ -757,9 +759,15 @@ pub struct InputPresentation {
     text_align: TextAlign,
     placeholder: SharedString,
     mask_placeholder: Option<String>,
+    search_field: bool,
 }
 
 impl InputPresentation {
+    /// qiro: the field is a search (a pill, no focus ring).
+    pub fn is_search_field(&self) -> bool {
+        self.search_field
+    }
+
     pub fn focus_handle(&self) -> &FocusHandle {
         &self.focus_handle
     }
@@ -914,6 +922,7 @@ impl<M: InputModeKind> InputBaseState<M> {
             text_align: self.text_align,
             placeholder: self.placeholder.clone(),
             mask_placeholder: self.mask_pattern.placeholder(),
+            search_field: self.search_field,
         }
     }
 
@@ -1141,6 +1150,7 @@ impl<M: InputModeKind> InputBaseState<M> {
             editor_paddings: Edges::default(),
             deferred_scroll_offset: None,
             placeholder: SharedString::default(),
+            search_field: false,
             mask_pattern: MaskPattern::default(),
             mask_pattern_set: false,
             editor_style: InputEditorStyle::default(),
@@ -1193,6 +1203,12 @@ impl<M: InputModeKind> InputBaseState<M> {
     /// Set placeholder
     pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
         self.placeholder = placeholder.into();
+        self
+    }
+
+    /// qiro: mark the field as a search: a pill without a focus ring.
+    pub fn search_field(mut self) -> Self {
+        self.search_field = true;
         self
     }
 

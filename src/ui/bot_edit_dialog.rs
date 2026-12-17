@@ -370,7 +370,7 @@ impl QiroApp {
                         .child(Input::new(&name).aria_label(tr(keys::DLG_NEW_BOT_NAME)))
                         .child(
                             div()
-                                .text_xs()
+                                .text_size(px(13.))
                                 .text_color(if name_len > NAME_MAX { danger } else { muted })
                                 .child(format!("{name_len}/{NAME_MAX}")),
                         ),
@@ -389,7 +389,7 @@ impl QiroApp {
                         .child(Textarea::new(&about).aria_label(tr(keys::Q_MEDIA_BOT_ABOUT_TEXT)))
                         .child(
                             div()
-                                .text_xs()
+                                .text_size(px(13.))
                                 .text_color(if about_len > ABOUT_MAX { danger } else { muted })
                                 .child(format!(
                                     "{about_len}/{ABOUT_MAX}. Shown on the bot's profile."
@@ -411,7 +411,7 @@ impl QiroApp {
             if let Some((line, is_error)) = status {
                 body = body.child(
                     div()
-                        .text_xs()
+                        .text_size(px(13.))
                         .text_color(if is_error { danger } else { muted })
                         .child(line),
                 );
@@ -442,7 +442,7 @@ impl QiroApp {
                 }
                 body = body.child(rows).child(
                     div()
-                        .text_xs()
+                        .text_size(px(13.))
                         .text_color(muted)
                         .child(tr(keys::Q_MEDIA_THESE_OPEN_BOTFATHER_WITH_THIS)),
                 );

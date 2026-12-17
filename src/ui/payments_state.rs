@@ -135,7 +135,7 @@ impl PaymentUi {
     pub(super) fn new(window: &mut Window, cx: &mut Context<QiroApp>) -> Self {
         let pick_search = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(tr(keys::Q_MONEY_SEARCH))
+                .placeholder(tr(keys::Q_MONEY_SEARCH)).search_field()
                 .submit_on_enter(false)
         });
         cx.subscribe_in(&pick_search, window, |_, _, event: &InputEvent, _, cx| {
@@ -147,7 +147,7 @@ impl PaymentUi {
         .detach();
         let gift_recipient_search = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(tr(keys::GIFT_RECIPIENT_SEARCH))
+                .placeholder(tr(keys::GIFT_RECIPIENT_SEARCH)).search_field()
                 .submit_on_enter(false)
         });
         cx.subscribe_in(

@@ -203,7 +203,7 @@ impl QiroApp {
                 .placeholder(tr(keys::THEME_EDITOR_NAME))
                 .default_value(initial_name)
         });
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder(tr(keys::Q_MISC_SEARCH)));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder(tr(keys::Q_MISC_SEARCH)).search_field());
         let selected = EditorRow::Key(PaletteKey::WindowBgActive);
         let picker = cx.new(|cx| {
             ColorPickerState::new(window, cx)
@@ -396,7 +396,7 @@ impl QiroApp {
             .gap_3()
             .px_2()
             .py_1()
-            .rounded_md()
+            .rounded(px(16.))
             .role(gpui_kit::Role::Button)
             .aria_label(format!("{label}, {}", hex_string(rgba)))
             .tab_index(0)

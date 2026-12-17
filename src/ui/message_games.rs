@@ -136,7 +136,7 @@ fn game_scores_panel(
         .gap_1()
         .mt_1()
         .p_2()
-        .rounded_md()
+        .rounded(px(16.))
         .bg(bg_subtle());
     if let Some(error) = scores.error() {
         panel = panel.child(

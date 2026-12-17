@@ -190,7 +190,7 @@ impl QiroApp {
             .flex()
             .items_center()
             .justify_center()
-            .rounded_md()
+            .rounded(px(16.))
             .cursor_pointer()
             .hover(|style| style.bg(cx.theme().accent))
             .role(gpui_kit::Role::Button)

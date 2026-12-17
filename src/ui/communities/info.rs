@@ -125,7 +125,7 @@ impl QiroApp {
             .w_full()
             .px_2()
             .py_1()
-            .rounded_md()
+            .rounded(px(16.))
             .cursor_pointer()
             .role(Role::Button)
             .aria_label(title.clone())

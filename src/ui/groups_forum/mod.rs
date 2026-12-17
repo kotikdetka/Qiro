@@ -510,7 +510,7 @@ impl QiroApp {
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded_md();
+                .rounded(px(16.));
             if selected {
                 base.bg(cx.theme().primary.opacity(0.25))
             } else {

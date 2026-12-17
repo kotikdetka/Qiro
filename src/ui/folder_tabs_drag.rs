@@ -23,7 +23,7 @@ impl Render for FolderTabDrag {
         div()
             .px_3()
             .py_1()
-            .rounded_md()
+            .rounded(px(16.))
             .bg(cx.theme().accent.opacity(0.15))
             .text_sm()
             .child(self.name.clone())

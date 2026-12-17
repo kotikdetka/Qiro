@@ -29,7 +29,7 @@ impl Render for UsernameDrag {
         div()
             .px_3()
             .py_2()
-            .rounded_md()
+            .rounded(px(16.))
             .bg(cx.theme().secondary)
             .text_sm()
             .child(format!("@{}", self.name))
@@ -64,7 +64,7 @@ impl QiroApp {
             list = list.child(self.username_row(chat_id, name, editable, is_active, cx));
         }
         if let Some(error) = self.username_toggle_error(chat_id) {
-            list = list.child(div().text_xs().text_color(cx.theme().danger).child(error));
+            list = list.child(div().text_size(px(13.)).text_color(cx.theme().danger).child(error));
         }
         Some(
             list.child(about(tr(keys::CHANNEL_USERNAMES_DESCRIPTION), cx))
@@ -92,7 +92,7 @@ impl QiroApp {
         action_row(id, None, format!("@{name}"), false, cx)
             .text_color(if is_active { fg } else { muted })
             .child(div().flex_1())
-            .child(div().text_xs().text_color(muted).child(status))
+            .child(div().text_size(px(13.)).text_color(muted).child(status))
             .when(is_active, |row| {
                 row.cursor_move()
                     .on_drag(drag, |drag: &UsernameDrag, _, _, cx| {

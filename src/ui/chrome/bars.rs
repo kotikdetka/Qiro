@@ -181,7 +181,7 @@ const PILL: f32 = 9999.;
 /// strip's inset.
 pub(in crate::ui) fn notice_corners<E: Styled>(this: E, metrics: &ChromeMetrics) -> E {
     match metrics.look {
-        Look::Lines => this.rounded_md(),
+        Look::Lines => this.rounded(px(16.)),
         Look::Cards => this.rounded(px(NOTICE_RADIUS)),
     }
 }

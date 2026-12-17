@@ -23,6 +23,8 @@ pub struct WebAppPending {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WebAppOpenResult {
     Opened {
+        /// The open call this answers.
+        request: crate::ids::RequestId,
         bot_user_id: i64,
         chat_id: Option<i64>,
         source: LaunchSource,
@@ -33,6 +35,7 @@ pub enum WebAppOpenResult {
         url: String,
     },
     Failed {
+        request: crate::ids::RequestId,
         bot_user_id: i64,
         message: String,
     },
@@ -364,6 +367,7 @@ mod forget_tests {
         assert!(apps.settle_launch(RequestId(1)).is_some());
         assert!(apps.opening().is_none());
         apps.answer_launch(WebAppOpenResult::Opened {
+            request: RequestId(1),
             bot_user_id: 5,
             chat_id: None,
             source: LaunchSource::MenuButton,

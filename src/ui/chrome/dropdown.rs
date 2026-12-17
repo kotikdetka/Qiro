@@ -32,7 +32,7 @@ pub(in crate::ui) fn shadow<E: Styled>(this: E, metrics: &ChromeMetrics, theme: 
 /// kit's corners, or Web K's `.super-sticker` (`$border-radius-medium`).
 pub(in crate::ui) fn sticker_tile<E: Styled>(this: E, metrics: &ChromeMetrics) -> E {
     match metrics.look {
-        Look::Lines => this.rounded_md(),
+        Look::Lines => this.rounded(px(16.)),
         Look::Cards => this.rounded(px(STICKER_TILE_RADIUS)),
     }
 }
@@ -41,7 +41,7 @@ pub(in crate::ui) fn sticker_tile<E: Styled>(this: E, metrics: &ChromeMetrics) -
 /// corners, or concentric with the panel's corner at the strip's inset.
 pub(in crate::ui) fn footer_chip<E: Styled>(this: E, metrics: &ChromeMetrics) -> E {
     match metrics.look {
-        Look::Lines => this.rounded_md(),
+        Look::Lines => this.rounded(px(16.)),
         Look::Cards => this.rounded(gpui_kit::component::popover_shape::concentric_radius(
             px(DROPDOWN_RADIUS),
             px(FOOTER_INSET),

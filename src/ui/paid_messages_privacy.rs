@@ -371,7 +371,7 @@ impl QiroApp {
                     .justify_between()
                     .px_2()
                     .py_1()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .child(
                         div()
                             .text_sm()

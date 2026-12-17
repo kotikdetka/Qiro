@@ -18,20 +18,24 @@ If you like Qiro, starring the repository helps more people find it. At 50 stars
 >
 > Qiro is early, experimental software. It is made and tested day to day on a Mac; the Windows and Linux builds pass automated tests but have had little use on real computers so far. Use it at your own risk. It comes with no warranty, as the [license](LICENSE) states, and the maintainers are not responsible for lost data, account restrictions or bans, missed messages, or any other damage. Keep an official Telegram app installed.
 
-<p align="center"><img src="docs/screenshots/demo.gif" width="880" alt="A short recording of Qiro opening chats and typing a reply in the dark theme"/></p>
+<p align="center"><img src="docs/screenshots/demo.gif" width="880" alt="A tour of Qiro's screens in the dark theme: chats, reactions, the music island, albums, profiles, pickers, privacy and appearance settings"/></p>
 
 <table>
   <tr>
-    <td><img src="site/img/shot-chat-dark.webp" alt="Qiro showing a group chat in the dark theme, with the chat list, a link preview and replies"/></td>
-    <td><img src="site/img/shot-channel-light.webp" alt="Qiro showing a photography channel in the light theme, with photo posts, reactions and view counts"/></td>
+    <td><img src="docs/screenshots/qiro-chat-wallpaper.webp" alt="Qiro showing a chat over a wallpaper in the floating layout"/></td>
+    <td><img src="docs/screenshots/qiro-reactions.webp" alt="Qiro's reaction strip above a message's context menu"/></td>
   </tr>
   <tr>
-    <td><img src="site/img/shot-reactions-light.webp" alt="Qiro's reaction picker above a message's context menu"/></td>
-    <td><img src="site/img/shot-viewer-dark.webp" alt="Qiro's fullscreen media viewer with zoom, forward and download actions"/></td>
+    <td><img src="docs/screenshots/qiro-profile.webp" alt="A group profile opened as a rounded card over the chat"/></td>
+    <td><img src="docs/screenshots/qiro-add-members.webp" alt="The Add Members picker with avatars, last-seen lines and a pill search field"/></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/qiro-privacy.webp" alt="Privacy and Security settings as filled cards"/></td>
+    <td><img src="docs/screenshots/qiro-appearance.webp" alt="Appearance settings: themes, auto-night mode, name colour and chat wallpapers"/></td>
   </tr>
 </table>
 
-Captured from a real Qiro window signed in to a demo account.
+Captured from Qiro's offline screenshot demos: the real app's screens with made-up chats, no Telegram account.
 
 ## Install
 

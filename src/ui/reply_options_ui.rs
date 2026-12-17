@@ -325,7 +325,7 @@ impl QiroApp {
                     .gap_2()
                     .px_2()
                     .py_1()
-                    .rounded_md()
+                    .rounded(px(16.))
                     // Selection is a filled row (plus the check), not a
                     // leading bar that squares the rounded corners.
                     .when(selected, |row| row.bg(cx.theme().primary.opacity(0.25)))

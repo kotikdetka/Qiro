@@ -526,7 +526,7 @@ impl QiroApp {
         let muted = theme.muted_foreground;
         let error_line = |text: String| {
             div()
-                .text_xs()
+                .text_size(px(13.))
                 .text_color(danger)
                 .child(text)
                 .into_any_element()
@@ -547,7 +547,7 @@ impl QiroApp {
             .id("group-edit-description-counter")
             .flex()
             .justify_end()
-            .text_xs()
+            .text_size(px(13.))
             .text_color(if left < 0 { danger } else { muted })
             .child(left.to_string());
         let name_label = if is_channel {

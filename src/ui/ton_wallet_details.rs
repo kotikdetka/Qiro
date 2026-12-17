@@ -233,7 +233,7 @@ pub(super) fn tx_details(
                 div()
                     .text_sm()
                     .p_2()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .bg(cx.theme().secondary)
                     .debug_selector(|| "money-tx-comment".to_string())
                     .child(comment.to_string()),

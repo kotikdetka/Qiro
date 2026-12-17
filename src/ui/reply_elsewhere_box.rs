@@ -23,7 +23,7 @@ fn section_label(text: &'static str, cx: &App) -> Div {
     div()
         .px_2()
         .pt_1()
-        .text_xs()
+        .text_size(px(13.))
         .font_semibold()
         .text_color(cx.theme().muted_foreground)
         .child(text)

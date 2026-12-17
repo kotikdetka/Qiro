@@ -381,7 +381,7 @@ impl QiroApp {
             .relative()
             .w(px(TILE_WIDTH))
             .h(px(TILE_HEIGHT))
-            .rounded_md()
+            .rounded(px(16.))
             .overflow_hidden()
             .bg(cx.theme().secondary)
             .cursor_pointer()

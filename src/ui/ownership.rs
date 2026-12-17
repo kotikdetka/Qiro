@@ -481,7 +481,7 @@ impl QiroApp {
                                 .gap_2()
                                 .px_2()
                                 .py_1()
-                                .rounded_md()
+                                .rounded(px(16.))
                                 .cursor_pointer()
                                 .hover(|style| style.bg(cx.theme().accent))
                                 .child(div().flex_1().text_sm().child(name))

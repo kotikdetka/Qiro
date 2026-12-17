@@ -97,7 +97,7 @@ impl QiroApp {
             .flex()
             .flex_col()
             .justify_center()
-            .rounded_md()
+            .rounded(px(16.))
             .role(gpui_kit::Role::Button)
             .aria_label(label)
             .aria_selected(selected)

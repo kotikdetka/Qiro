@@ -736,7 +736,7 @@ impl QiroApp {
                         .justify_between()
                         .px_3()
                         .py_1p5()
-                        .rounded_md()
+                        .rounded(px(16.))
                         .bg(if active {
                             cx.theme().accent.opacity(0.18)
                         } else {

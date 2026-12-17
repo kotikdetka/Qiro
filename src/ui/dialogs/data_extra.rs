@@ -53,7 +53,7 @@ impl QiroApp {
                     .when(stale, |this| {
                         this.child(
                             div()
-                                .text_xs()
+                                .text_size(px(13.))
                                 .text_color(cx.theme().muted_foreground)
                                 .child(tr(keys::Q_OPS_THE_CHOSEN_FOLDER_IS_MISSING)),
                         )
@@ -145,12 +145,12 @@ impl QiroApp {
         });
         let mut section = div().flex().flex_col().gap_2().px_3().py_2();
         if let Some(line) = error {
-            section = section.child(div().text_xs().text_color(cx.theme().danger).child(line));
+            section = section.child(div().text_size(px(13.)).text_color(cx.theme().danger).child(line));
         }
         let Some(usage) = usage else {
             return section.child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .child(if loading {
                         tr(keys::Q_OPS_LOADING)
@@ -181,7 +181,7 @@ impl QiroApp {
             )
             .child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .child(tr_with(
                         keys::Q_LEFTOVERS_SENT_RECEIVED,
@@ -198,7 +198,7 @@ impl QiroApp {
         if groups.is_empty() {
             section = section.child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(keys::Q_OPS_NOTHING_HAS_BEEN_SENT_OR)),
             );
@@ -210,7 +210,7 @@ impl QiroApp {
             section = section.child(
                 div()
                     .id("network-usage-since")
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .child(tr_with(
                         keys::Q_LEFTOVERS_NETWORK_USAGE_SINCE,
@@ -350,10 +350,10 @@ fn network_group_block(
                 .items_center()
                 .justify_between()
                 .pl_3()
-                .child(div().text_xs().child(kind.label()))
+                .child(div().text_size(px(13.)).child(kind.label()))
                 .child(
                     div()
-                        .text_xs()
+                        .text_size(px(13.))
                         .text_color(cx.theme().muted_foreground)
                         .child(right),
                 ),

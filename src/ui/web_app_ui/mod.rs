@@ -180,6 +180,8 @@ pub(super) struct MiniApps {
     /// outcome is still to be reported: an outcome of any other request is
     /// not reported here.
     data_sends: Vec<qiro::ids::RequestId>,
+    /// The helper started at the tap, before the address came back.
+    warm: warm_helper::WarmHelper,
     /// The poll task, alive while a window is.
     poll: Option<Task<()>>,
 }
@@ -619,7 +621,8 @@ impl QiroApp {
                 window,
             ),
         });
-        if let Some(Ok(_)) = sent {
+        if let Some(Ok(request)) = sent {
+            self.warm_mini_app_helper(request, open.bot_id());
             self.set_status_note(
                 StatusNote::silent(tr(keys::Q_MEDIA_OPENING_THE_MINI_APP)),
                 cx,
@@ -847,6 +850,7 @@ mod mini_app_poll;
 mod phone;
 mod popups;
 mod spawn_mini_app_window;
+mod warm_helper;
 mod window;
 
 crate::ui::shell::register_dialogs! {

@@ -198,7 +198,7 @@ impl QiroApp {
                                 .cursor_pointer()
                                 .px_2()
                                 .py_1()
-                                .rounded_md()
+                                .rounded(px(16.))
                                 .text_color(cx.theme().muted_foreground)
                                 .child("✕")
                                 .on_click(cx.listener(|this, _, _, cx| {

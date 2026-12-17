@@ -82,7 +82,7 @@ impl QiroApp {
             )
             .child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .px_2()
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(row.about)),

@@ -525,7 +525,7 @@ impl QiroApp {
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded_md();
+                .rounded(px(16.));
             if on {
                 base.bg(cx.theme().primary.opacity(0.25))
             } else {
@@ -584,7 +584,7 @@ impl QiroApp {
         muted: Hsla,
     ) -> Option<Div> {
         (required > 0 && level.is_none_or(|have| have < required)).then(|| {
-            div().text_xs().text_color(muted).child(tr_with(
+            div().text_size(px(13.)).text_color(muted).child(tr_with(
                 keys::Q_MISC_LEVEL_REQUIRED,
                 &[("required", &required.to_string())],
             ))
@@ -665,7 +665,7 @@ impl QiroApp {
                     .items_center()
                     .justify_between()
                     .gap_2()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .overflow_hidden()
                     .bg(name_color.opacity(0.14))
                     .child(
@@ -867,19 +867,19 @@ impl QiroApp {
             );
         }
         panel = panel
-            .child(div().text_xs().text_color(muted).child(about))
+            .child(div().text_size(px(13.)).text_color(muted).child(about))
             .child(div().font_semibold().child(icon_title))
             .children(Self::chat_appearance_lock_note(icon_required, level, muted))
             .child(icon_grid)
             .when(icons_empty, |this| {
                 this.child(
                     div()
-                        .text_xs()
+                        .text_size(px(13.))
                         .text_color(muted)
                         .child(tr(keys::Q_MISC_LOADING_ICONS)),
                 )
             })
-            .child(div().text_xs().text_color(muted).child(icon_about));
+            .child(div().text_size(px(13.)).text_color(muted).child(icon_about));
 
         // Emoji status of the chat (both tabs).
         let status_ids = session.stickers.emoji.chat_default_status_ids().to_vec();
@@ -905,12 +905,12 @@ impl QiroApp {
             .when(status_empty, |this| {
                 this.child(
                     div()
-                        .text_xs()
+                        .text_size(px(13.))
                         .text_color(muted)
                         .child(tr(keys::Q_MISC_LOADING_STATUSES)),
                 )
             })
-            .child(div().text_xs().text_color(muted).child(tr(kind.pick(
+            .child(div().text_size(px(13.)).text_color(muted).child(tr(kind.pick(
                 keys::Q_MISC_THE_EMOJI_STATUS_IS_SHOWN_CHANNEL,
                 keys::Q_MISC_THE_EMOJI_STATUS_IS_SHOWN_GROUP,
             ))));

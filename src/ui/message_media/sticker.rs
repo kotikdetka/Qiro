@@ -50,7 +50,7 @@ pub(in crate::ui) fn sticker_attachment(
             div()
                 .w(w)
                 .h(h)
-                .rounded_md()
+                .rounded(px(16.))
                 .bg(fill_muted())
                 .flex()
                 .items_center()

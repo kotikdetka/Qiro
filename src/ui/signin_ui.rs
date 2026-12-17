@@ -112,7 +112,7 @@ pub(super) static QR_FIRST: std::sync::atomic::AtomicBool =
 
 impl SignInUi {
     pub(super) fn new(window: &mut Window, cx: &mut Context<QiroApp>) -> Self {
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder(tr(keys::Q_OPS_SEARCH)));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder(tr(keys::Q_OPS_SEARCH)).search_field());
         cx.subscribe_in(
             &search,
             window,
@@ -756,7 +756,7 @@ impl QiroApp {
                     .flex()
                     .items_center()
                     .gap_3()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .cursor_pointer()
                     .hover(move |style| style.bg(hover))
                     .on_click(cx.listener(move |this, _, window, cx| {

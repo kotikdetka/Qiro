@@ -56,7 +56,7 @@ pub(super) fn star_packs_section(session: &Session, cx: &mut Context<QiroApp>) -
                 .gap_3()
                 .px_2()
                 .py_1()
-                .rounded_md()
+                .rounded(px(16.))
                 .bg(fill_muted())
                 .cursor_pointer()
                 .tab_index(0)

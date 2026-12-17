@@ -103,7 +103,7 @@ impl QiroApp {
         });
         let search = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(tr(keys::Q_MONEY_SEARCH))
+                .placeholder(tr(keys::Q_MONEY_SEARCH)).search_field()
                 .submit_on_enter(false)
         });
         cx.subscribe_in(&search, window, |this, _, event: &InputEvent, _, cx| {

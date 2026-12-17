@@ -168,7 +168,7 @@ impl QiroApp {
                 )
                 .child(
                     div()
-                        .text_xs()
+                        .text_size(px(13.))
                         .text_color(cx.theme().muted_foreground)
                         .child(format_unix_date_time(receipt.date as i64)),
                 )
@@ -258,7 +258,7 @@ impl QiroApp {
                 if subs.required_star_count > 0 {
                     body = body.child(
                         div()
-                            .text_xs()
+                            .text_size(px(13.))
                             .text_color(cx.theme().muted_foreground)
                             .child(crate::ui::earn::stars_label(
                                 12.,

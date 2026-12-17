@@ -269,7 +269,7 @@ impl QiroApp {
                         .gap_3()
                         .px_3()
                         .py_1p5()
-                        .rounded_md()
+                        .rounded(px(16.))
                         .cursor_pointer()
                         .text_sm()
                         .text_color(text_menu())

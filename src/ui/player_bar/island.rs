@@ -21,7 +21,11 @@ const PILL_MAX_W: f32 = 260.;
 const CARD_W: f32 = 372.;
 const CARD_H: f32 = 202.;
 const CARD_RADIUS: f32 = 46.;
-const OPEN_MS: u64 = 260;
+const OPEN_MS: u64 = 320;
+/// The pill settling in: on first show, and when the card folds back.
+const SETTLE_MS: u64 = 260;
+/// The pill's height at the start of the settle (from the card's side).
+const SETTLE_FROM_H: f32 = 56.;
 
 /// Which face the island shows: the pill, or the card while hovered.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -169,12 +173,44 @@ impl QiroApp {
                         .child(super::super::bidi_line::name_line(meta.title)),
                 )
                 .child(equalizer(playing))
+                .with_animation(
+                    "player-island-settle",
+                    Animation::new(Duration::from_millis(SETTLE_MS)),
+                    |pill, t| {
+                        let t = if crate::ui::motion::interface_animations_off() {
+                            1.
+                        } else {
+                            ease_open(t)
+                        };
+                        let h = SETTLE_FROM_H + (PILL_H - SETTLE_FROM_H) * t;
+                        pill.h(px(h)).rounded(px(h / 2.)).opacity(0.4 + 0.6 * t)
+                    },
+                )
                 .into_any_element(),
             IslandView::Card => {
                 let body = self.island_card(meta, cover, duration, position, playing, cx);
-                island
+                // The card grows out of the pill in width, height and
+                // radius together; its contents keep the card's width (no
+                // reflow while it grows) and fade in once there is room.
+                let body = div()
                     .w(px(CARD_W))
-                    .rounded(px(CARD_RADIUS))
+                    .flex_none()
+                    .child(body)
+                    .with_animation(
+                        "player-island-body",
+                        Animation::new(Duration::from_millis(OPEN_MS)),
+                        |body, t| {
+                            let t = if crate::ui::motion::interface_animations_off() {
+                                1.
+                            } else {
+                                ((t - 0.35) / 0.65).clamp(0., 1.)
+                            };
+                            body.opacity(t)
+                        },
+                    );
+                island
+                    .flex()
+                    .justify_center()
                     .child(body)
                     .with_animation(
                         "player-island-open",
@@ -185,8 +221,9 @@ impl QiroApp {
                             } else {
                                 ease_open(t)
                             };
-                            card.h(px(PILL_H + (CARD_H - PILL_H) * t))
-                                .opacity(0.6 + 0.4 * t)
+                            card.w(px(PILL_MAX_W + (CARD_W - PILL_MAX_W) * t))
+                                .h(px(PILL_H + (CARD_H - PILL_H) * t))
+                                .rounded(px(PILL_H / 2. + (CARD_RADIUS - PILL_H / 2.) * t))
                         },
                     )
                     .into_any_element()

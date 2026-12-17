@@ -178,7 +178,7 @@ impl QiroApp {
             .gap_0p5()
             .px_1p5()
             .py_1()
-            .rounded_md()
+            .rounded(px(16.))
             .bg(cx.theme().accent.opacity(0.12))
             .child(
                 div()

@@ -137,7 +137,7 @@ impl QiroApp {
                         .child(form.product_title.clone()),
                 )
                 .child(if invoice.is_test {
-                    div().text_xs().text_color(warning_text()).child("TEST")
+                    div().text_size(px(13.)).text_color(warning_text()).child("TEST")
                 } else {
                     div()
                 }),
@@ -145,7 +145,7 @@ impl QiroApp {
         if !form.product_description.is_empty() {
             header = header.child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .child(form.product_description.clone()),
             );
@@ -292,7 +292,7 @@ impl QiroApp {
                     .gap_1()
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(px(13.))
                             .font_semibold()
                             .child(tr(keys::Q_MONEY_SHIPPING)),
                     )
@@ -708,7 +708,7 @@ fn subscription_row(
                 .gap_2()
                 .child(
                     div()
-                        .text_xs()
+                        .text_size(px(13.))
                         .child(tr(keys::Q_MONEY_CANCEL_THIS_SUBSCRIPTION)),
                 )
                 .child(

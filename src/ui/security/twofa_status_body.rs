@@ -560,7 +560,7 @@ impl QiroApp {
             .gap_2()
             .px_3()
             .py_2()
-            .rounded_md()
+            .rounded(px(16.))
             .border_1()
             .border_color(danger())
             .bg(danger_bg())
@@ -655,9 +655,9 @@ impl QiroApp {
             .gap_2()
             .px_3()
             .py_2()
-            .rounded_md()
-            .border_1()
-            .border_color(cx.theme().border)
+            // DESIGN.md: a card in a box is 22, filled, no border.
+            .rounded(px(22.))
+            .bg(cx.theme().secondary)
             .child(
                 div()
                     .flex()

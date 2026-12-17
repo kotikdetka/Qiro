@@ -150,7 +150,7 @@ impl QiroApp {
                     .flex_col()
                     .gap_1()
                     .p_3()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .border_1()
                     .border_color(border)
                     .child(

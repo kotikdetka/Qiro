@@ -60,7 +60,7 @@ impl CreateCommunityDialog {
         });
         let search_input = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_OPS_SEARCH_CHATS))
+                .placeholder(tr(keys::Q_OPS_SEARCH_CHATS)).search_field()
                 .auto_grow(1, 1)
                 .submit_on_enter(false)
         });
@@ -182,7 +182,7 @@ pub fn build_create_community_dialog(
             body = body.child(
                 div()
                     .id("g10-create-refused")
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().danger)
                     .child(qiro::lang::tr_with(
                         keys::Q_PEOPLE_COULDNT_SAVE_REASON,
@@ -494,7 +494,7 @@ pub fn render_community_info_panel(
                         )
                         .child(
                             div()
-                                .text_xs()
+                                .text_size(px(13.))
                                 .text_color(cx.theme().muted_foreground)
                                 .child(tr(keys::Q_OPS_LET_MEMBERS_ADD_AND_REMOVE)),
                         ),

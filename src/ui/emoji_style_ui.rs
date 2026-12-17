@@ -571,7 +571,7 @@ impl QiroApp {
             .w_full()
             .px_2()
             .py_2()
-            .rounded_md()
+            .rounded(px(16.))
             .role(Role::RadioButton)
             .aria_label(label)
             .tab_index(0)

@@ -285,7 +285,7 @@ impl QiroApp {
                     .gap_3()
                     .px_2()
                     .py_1p5()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .child(feature_icon(index, feature_glyph(feature)))
                     .child(
                         div()
@@ -342,7 +342,7 @@ impl QiroApp {
                 .gap_3()
                 .px_3()
                 .py_1p5()
-                .rounded_md()
+                .rounded(px(16.))
                 .bg(cx.theme().muted)
                 .child(
                     div()
@@ -404,7 +404,7 @@ impl QiroApp {
                     .gap_3()
                     .px_3()
                     .py_2()
-                    .rounded_md()
+                    .rounded(px(16.))
                     .bg(cx.theme().muted)
                     .child(div().text_sm().font_semibold().child(line.label))
                     .child(

@@ -344,7 +344,9 @@ impl RenderOnce for Checkbox {
                     // Center on the first 1.25em line, including when the label wraps.
                     .when(has_content, |this| this.mt(indicator_size * 0.125))
                     .flex_shrink_0()
-                    .border_1()
+                    // qiro: Material 3 checkbox, a 2 px outline as the radio's.
+                    .when(cx.theme().filled_controls, |this| this.border_2())
+                    .when(!cx.theme().filled_controls, |this| this.border_1())
                     .rounded(radius)
                     .when(!filled, |this| {
                         this.bg(cx.theme().input_background())

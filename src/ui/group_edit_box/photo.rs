@@ -176,7 +176,7 @@ impl QiroApp {
                     |this, _, window, cx| this.open_photo_source(SourceMode::Emoji, window, cx),
                 ))
             });
-        let note = note.map(|text| div().text_xs().text_color(cx.theme().danger).child(text));
+        let note = note.map(|text| div().text_size(px(13.)).text_color(cx.theme().danger).child(text));
         div()
             .flex()
             .flex_col()

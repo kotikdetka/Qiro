@@ -221,7 +221,8 @@ impl Default for DialogProps {
     fn default() -> Self {
         Self {
             margin_top: None,
-            centered: false,
+            // DESIGN.md: a dialog sits in the middle of the window.
+            centered: true,
             width: px(448.),
             max_width: None,
             overlay: true,
@@ -552,7 +553,7 @@ impl Dialog {
         self
     }
 
-    /// Set the top offset of the dialog, defaults to None, will use the 1/10 of the viewport height.
+    /// Pins the dialog's top this far down instead of centering it.
     pub fn margin_top(mut self, margin_top: impl Into<Pixels>) -> Self {
         self.props.margin_top = Some(margin_top.into());
         // The last of margin_top / centered wins.
@@ -1446,7 +1447,8 @@ pub(crate) mod tests {
             );
             assert!(window.has_active_dialog(cx));
         });
-        assert_eq!(surface(cx, 0).top(), px(80.));
+        let s = surface(cx, 0);
+        assert_eq!(s.top() + s.size.height / 2., px(400.));
         assert!(cx.debug_bounds("dialog-1").is_none());
     }
 
@@ -1654,7 +1656,8 @@ pub(crate) mod tests {
             cx.run_until_parked();
             cx.update(|window, cx| window.draw(cx).clear(cx));
             cx.update(|window, cx| window.draw(cx).clear(cx));
-            assert_eq!(surface(cx, 0).top(), px(80.));
+            let s = surface(cx, 0);
+            assert_eq!(s.top() + s.size.height / 2., px(400.));
         }
     }
 

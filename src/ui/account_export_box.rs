@@ -217,7 +217,7 @@ impl QiroApp {
                 .font_semibold()
                 .child(text)
         };
-        let about = |text: &'static str| div().pl_6().text_xs().text_color(muted).child(text);
+        let about = |text: &'static str| div().pl_6().text_size(px(13.)).text_color(muted).child(text);
         let option = |section: Section| {
             Checkbox::new(SharedString::from(format!("account-export-{section:?}")))
                 .label(section.label())
@@ -338,7 +338,7 @@ impl QiroApp {
                     .id("account-export-error")
                     .role(Role::Alert)
                     .aria_label(error.clone())
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().danger)
                     .child(error.clone()),
             );

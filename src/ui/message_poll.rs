@@ -424,7 +424,7 @@ pub(super) fn poll_option_row(
         .mx(px(-6.))
         .px(px(6.))
         .py(px(5.))
-        .rounded_md()
+        .rounded(px(16.))
         .child(lead)
         .child(content);
     if correct {
