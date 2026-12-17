@@ -717,7 +717,7 @@ fn pre_block(run: &TextRun, id: &str, font: Pixels, cx: &mut Context<QiroApp>) -
         .clone()
         .filter(|language| !language.trim().is_empty());
     // Highlighted by language off the main thread; plain until ready.
-    let background = bg_code();
+    let background = super::chat_theme::code_bg();
     let body: AnyElement = match super::code_highlight::lookup(
         run.style.language.as_deref().unwrap_or_default(),
         &code,
@@ -732,44 +732,54 @@ fn pre_block(run: &TextRun, id: &str, font: Pixels, cx: &mut Context<QiroApp>) -
             code.clone().into_any_element()
         }
     };
+    let copy = Button::new(format!("{id}-copy"))
+        .icon(IconName::Copy)
+        .xsmall()
+        .ghost()
+        .rounded_full()
+        .tooltip(tr(keys::Q_MISC_COPY))
+        .accessibility_label(tr(keys::Q_MISC_COPY_CODE))
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.copy_entity_text(copy_text.clone(), cx);
+        }));
+    // DESIGN.md: a code block is an editor pane — its own surface, radius
+    // 14, the language and copy button in a header strip above the code.
     div()
         .id(id.to_string())
         .group(group.clone())
-        .relative()
         .w_full()
-        .bg(background)
-        .rounded_md()
-        .px_2()
-        .py_1()
         .my_1()
+        .rounded(px(14.))
+        .overflow_hidden()
+        .bg(background)
         .font_family(MONO_FONT)
-        .when_some(language, |this, language| {
-            this.child(
-                div()
-                    .text_size(font * 0.8)
-                    .text_color(text_muted())
-                    .child(language),
-            )
-        })
-        .child(div().pr_6().child(body))
+        .child(
+            h_flex()
+                .h(px(28.))
+                .pl_3()
+                .pr_1()
+                .justify_between()
+                .bg(super::chat_theme::code_text().opacity(0.06))
+                .child(
+                    div()
+                        .text_size(font * 0.78)
+                        .text_color(text_muted())
+                        .child(language.unwrap_or_default()),
+                )
+                .child(
+                    div()
+                        .invisible()
+                        .group_hover(group, |style| style.visible())
+                        .child(copy),
+                ),
+        )
         .child(
             div()
-                .absolute()
-                .top_1()
-                .right_1()
-                .invisible()
-                .group_hover(group, |style| style.visible())
-                .child(
-                    Button::new(format!("{id}-copy"))
-                        .icon(IconName::Copy)
-                        .xsmall()
-                        .ghost()
-                        .tooltip(tr(keys::Q_MISC_COPY))
-                        .accessibility_label(tr(keys::Q_MISC_COPY_CODE))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.copy_entity_text(copy_text.clone(), cx);
-                        })),
-                ),
+                .px_3()
+                .py_2()
+                .line_height(font * 1.45)
+                .text_color(super::chat_theme::code_text())
+                .child(body),
         )
         .into_any_element()
 }

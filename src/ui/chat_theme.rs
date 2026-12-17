@@ -400,6 +400,30 @@ pub fn bg_black() -> Rgba {
 pub fn bg_code() -> Rgba {
     pick_key(K::FilterInputInactiveBg, 0x2c2c2e, 0xeceef1, Some(0x0))
 }
+/// A code block's editor surface, as VS Code's Dark+ / Light+ draw it:
+/// one step off the bubble in either bubble color, so the block reads as an
+/// editor pane. The syntax palette (`code_highlight::palette`) sits on it.
+#[inline]
+pub fn code_bg() -> Rgba {
+    if high_contrast() {
+        hex(0x000000)
+    } else if dark() {
+        hex(0x1e1e1e)
+    } else {
+        hex(0xf6f8fa)
+    }
+}
+/// Plain code, punctuation and operators on [`code_bg`].
+#[inline]
+pub fn code_text() -> Rgba {
+    if high_contrast() {
+        hex(0xffffff)
+    } else if dark() {
+        hex(0xd4d4d4)
+    } else {
+        hex(0x1f2328)
+    }
+}
 #[inline]
 pub fn bg_bubble_incoming() -> Rgba {
     pick_key(K::MsgInBg, 0x2c2c2e, 0xeceef1, Some(0x1a1a1a))

@@ -26,21 +26,24 @@ const CACHE_LIMIT: usize = 256;
 /// tdesktop `kCodeLanguageLimit`: longer names never reach the highlighter.
 const LANGUAGE_LIMIT: usize = 32;
 
-/// The slots tdesktop colors, in its order (`colors` in
-/// `spellcheck_highlight_syntax.cpp`): comment, punctuation, property /
-/// number / constant, string, operator, keyword / function, class name,
-/// inserted. The kit names no "inserted" token, so only [`diff_spans`] sets
-/// it; tdesktop's "deleted" shares the red `Literal` slot.
+/// The slots a block colors, as VS Code's Dark+ / Light+ themes tell them
+/// apart: comment, punctuation, property / variable (`Literal`), number,
+/// string, operator, keyword / constant, function, type, and the diff's
+/// inserted and deleted lines. The kit names no diff tokens, so only
+/// [`diff_spans`] sets those two.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Token {
     Comment,
     Punctuation,
     Literal,
+    Number,
     String,
     Operator,
     Keyword,
+    Function,
     Type,
     Inserted,
+    Deleted,
 }
 
 /// A colored stretch of a block's text, in bytes.
@@ -58,21 +61,21 @@ pub(crate) fn token_for(name: &str) -> Option<Token> {
         Token::Comment
     } else if is("punctuation") {
         Token::Punctuation
-    } else if is("property")
-        || is("tag")
-        || is("boolean")
-        || is("number")
-        || is("constant")
-        || is("variable.special")
-    {
+    } else if is("number") {
+        Token::Number
+    } else if is("boolean") || is("constant") {
+        Token::Keyword
+    } else if is("property") || is("tag") || is("variable") {
         Token::Literal
     } else if is("string") || is("attribute") || is("label") {
         Token::String
     } else if is("operator") || is("link_uri") {
         Token::Operator
-    } else if is("keyword") || is("function") || is("preproc") || is("title") {
+    } else if is("function") {
+        Token::Function
+    } else if is("keyword") || is("preproc") || is("title") {
         Token::Keyword
-    } else if is("type") {
+    } else if is("type") || is("constructor") {
         Token::Type
     } else {
         return None;
@@ -139,7 +142,7 @@ fn is_diff(language: &str) -> bool {
 pub(crate) fn diff_line_token(line: &str) -> Option<Token> {
     match line.chars().next()? {
         '+' => Some(Token::Inserted),
-        '-' => Some(Token::Literal),
+        '-' => Some(Token::Deleted),
         '#' => Some(Token::Comment),
         _ => None,
     }
@@ -349,35 +352,52 @@ pub(crate) fn start(job: Job, cx: &mut Context<QiroApp>) {
 }
 
 impl Token {
-    const ALL: [Token; 8] = [
+    const ALL: [Token; SLOTS] = [
         Token::Comment,
         Token::Punctuation,
         Token::Literal,
+        Token::Number,
         Token::String,
         Token::Operator,
         Token::Keyword,
+        Token::Function,
         Token::Type,
         Token::Inserted,
+        Token::Deleted,
     ];
 }
 
+const SLOTS: usize = 11;
+
 /// The slot colors on the code block's background, each held to WCAG AA
-/// there, in [`Token::ALL`] order. Slots take tdesktop's chart palette
-/// (`qiro::stat_chart::ColorKey`: red punctuation, literals and operators,
-/// orange strings, blue keywords, purple class names). Comments are Qiro's
-/// muted text instead of tdesktop's light blue: held to AA, the two blues
-/// come out the same color on a light background.
-pub(crate) fn palette(background: Rgba) -> [Rgba; 8] {
-    use qiro::stat_chart::ColorKey;
+/// there, in [`Token::ALL`] order: VS Code's Dark+ palette on a dark
+/// palette, Light+ on a light one, so code reads as it does in the editor.
+/// Punctuation and operators keep the block's own text color.
+pub(crate) fn palette(background: Rgba) -> [Rgba; SLOTS] {
+    let plain = rgb_hex(chat_theme::code_text());
+    let dark = chat_theme::is_dark_palette();
     let background_hex = rgb_hex(background);
     Token::ALL.map(|token| {
-        let base = match token {
-            Token::Comment => rgb_hex(chat_theme::text_muted()),
-            Token::Punctuation | Token::Literal | Token::Operator => ColorKey::Red.rgb(),
-            Token::String => ColorKey::Orange.rgb(),
-            Token::Keyword => ColorKey::Blue.rgb(),
-            Token::Type => ColorKey::Purple.rgb(),
-            Token::Inserted => ColorKey::Green.rgb(),
+        let base = match (token, dark) {
+            (Token::Punctuation | Token::Operator, _) => plain,
+            (Token::Comment, true) => 0x6a9955,
+            (Token::Comment, false) => 0x008000,
+            (Token::Literal, true) => 0x9cdcfe,
+            (Token::Literal, false) => 0x001080,
+            (Token::Number, true) => 0xb5cea8,
+            (Token::Number, false) => 0x098658,
+            (Token::String, true) => 0xce9178,
+            (Token::String, false) => 0xa31515,
+            (Token::Keyword, true) => 0x569cd6,
+            (Token::Keyword, false) => 0x0000ff,
+            (Token::Function, true) => 0xdcdcaa,
+            (Token::Function, false) => 0x795e26,
+            (Token::Type, true) => 0x4ec9b0,
+            (Token::Type, false) => 0x267f99,
+            (Token::Inserted, true) => 0x81b88b,
+            (Token::Inserted, false) => 0x116329,
+            (Token::Deleted, true) => 0xf14c4c,
+            (Token::Deleted, false) => 0xcd3131,
         };
         gpui_kit::rgb(qiro::theme_colorize::readable(
             base,
@@ -424,7 +444,7 @@ fn usable(code: &str, spans: &[Span]) -> Vec<(Range<usize>, Token)> {
 fn highlights(
     code: &str,
     spans: &[Span],
-    colors: &[Rgba; 8],
+    colors: &[Rgba; SLOTS],
 ) -> Vec<(Range<usize>, HighlightStyle)> {
     usable(code, spans)
         .into_iter()
@@ -511,7 +531,7 @@ mod tests {
     fn names_fold_into_the_eight_slots() {
         assert_eq!(token_for("comment.doc"), Some(Token::Comment));
         assert_eq!(token_for("punctuation.bracket"), Some(Token::Punctuation));
-        assert_eq!(token_for("number"), Some(Token::Literal));
+        assert_eq!(token_for("number"), Some(Token::Number));
         assert_eq!(token_for("string.escape"), Some(Token::String));
         assert_eq!(token_for("operator"), Some(Token::Operator));
         assert_eq!(token_for("function"), Some(Token::Keyword));
@@ -526,7 +546,7 @@ mod tests {
         let spans = tokenize("rust", code);
         assert!(text_of(code, &spans, Token::Comment).contains(&"// add"));
         assert!(text_of(code, &spans, Token::Keyword).contains(&"fn"));
-        assert!(text_of(code, &spans, Token::Literal).contains(&"42"));
+        assert!(text_of(code, &spans, Token::Number).contains(&"42"));
         assert!(text_of(code, &spans, Token::String).contains(&"\"hi\""));
         let ordered = spans.windows(2).all(|pair| match pair {
             [(a, _), (b, _)] => a.end <= b.start,
@@ -570,7 +590,7 @@ mod tests {
     fn slot_colors_are_readable_on_the_code_background() {
         use super::{palette, rgb_hex};
         each_mode(|| {
-            let background = crate::ui::chat_theme::bg_code();
+            let background = crate::ui::chat_theme::code_bg();
             for (token, color) in Token::ALL.iter().zip(palette(background)) {
                 let ratio = qiro::theme_colorize::contrast(rgb_hex(color), rgb_hex(background));
                 assert!(ratio >= qiro::theme_colorize::WCAG_AA, "{token:?} {ratio}");
@@ -582,7 +602,7 @@ mod tests {
     fn comments_and_keywords_are_told_apart_in_every_mode() {
         use super::{color_of, rgb_hex};
         each_mode(|| {
-            let background = crate::ui::chat_theme::bg_code();
+            let background = crate::ui::chat_theme::code_bg();
             let comment = rgb_hex(color_of(Token::Comment, background));
             let keyword = rgb_hex(color_of(Token::Keyword, background));
             let distance: u32 = [16, 8, 0]
@@ -597,7 +617,7 @@ mod tests {
     fn diff_lines_are_classified_by_their_first_character() {
         use super::diff_line_token;
         assert_eq!(diff_line_token("+added"), Some(Token::Inserted));
-        assert_eq!(diff_line_token("-removed"), Some(Token::Literal));
+        assert_eq!(diff_line_token("-removed"), Some(Token::Deleted));
         assert_eq!(diff_line_token("\u{2013}dash"), None);
         assert_eq!(diff_line_token("# note"), Some(Token::Comment));
         assert_eq!(diff_line_token(" context"), None);
@@ -631,7 +651,7 @@ mod tests {
                 text_of(code, &spans, Token::Inserted),
                 vec!["+    new();", "+é"]
             );
-            assert_eq!(text_of(code, &spans, Token::Literal), vec!["-    old();"]);
+            assert_eq!(text_of(code, &spans, Token::Deleted), vec!["-    old();"]);
             for (range, _) in &spans {
                 assert!(code.is_char_boundary(range.start) && code.is_char_boundary(range.end));
             }
@@ -644,9 +664,9 @@ mod tests {
     fn inserted_green_is_told_apart_from_deleted_red_in_every_mode() {
         use super::{color_of, rgb_hex};
         each_mode(|| {
-            let background = crate::ui::chat_theme::bg_code();
+            let background = crate::ui::chat_theme::code_bg();
             let inserted = rgb_hex(color_of(Token::Inserted, background));
-            let deleted = rgb_hex(color_of(Token::Literal, background));
+            let deleted = rgb_hex(color_of(Token::Deleted, background));
             let (green, red) = (inserted >> 8 & 0xff, deleted >> 8 & 0xff);
             let (inserted_red, deleted_red) = (inserted >> 16 & 0xff, deleted >> 16 & 0xff);
             assert!(green > inserted_red, "{inserted:06x} is green");
@@ -658,7 +678,7 @@ mod tests {
     fn spans_that_do_not_fit_the_text_are_dropped() {
         use super::{highlights, palette};
         let code = "é = 1 // ünï";
-        let colors = palette(crate::ui::chat_theme::bg_code());
+        let colors = palette(crate::ui::chat_theme::code_bg());
         let spans = vec![
             (1..2, Token::Keyword),   // cuts the "é"
             (3..3, Token::Keyword),   // empty

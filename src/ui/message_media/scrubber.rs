@@ -28,7 +28,7 @@ use std::time::Duration;
 pub(in crate::ui) type HoverHandler = Rc<dyn Fn(Option<f32>, &mut Window, &mut App)>;
 
 /// Opacity of the unplayed waveform (the played part is the full color).
-const WAVEFORM_UNPLAYED: f32 = 0.35;
+const WAVEFORM_UNPLAYED: f32 = 0.45;
 /// Opacity of the line's unplayed track.
 const LINE_UNPLAYED: f32 = 0.25;
 /// How much of the full color the hovered stretch gains over the unplayed

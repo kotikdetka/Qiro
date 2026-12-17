@@ -52,11 +52,14 @@ pub const FILE_THUMB_LAYOUT: FileLayout = FileLayout {
 };
 /// `kWaveformSamplesCount`, `msgWaveformBar`, `msgWaveformSkip`: a voice
 /// waveform at full width.
-pub const WAVEFORM_SAMPLES: i32 = 100;
-pub const WAVEFORM_BAR: i32 = 2;
-pub const WAVEFORM_SKIP: i32 = 1;
-pub const WAVEFORM_MIN: i32 = 3;
-pub const WAVEFORM_MAX: i32 = 17;
+// 60 bars of 3 + 2 keep the row tdesktop's 300 px wide.
+pub const WAVEFORM_SAMPLES: i32 = 60;
+// Qiro draws fuller bars than tdesktop's 2 / 1 / 3 / 17: thick rounded
+// peaks read at a glance on both bubble colors.
+pub const WAVEFORM_BAR: i32 = 3;
+pub const WAVEFORM_SKIP: i32 = 2;
+pub const WAVEFORM_MIN: i32 = 4;
+pub const WAVEFORM_MAX: i32 = 22;
 /// `mediaUnreadSize` + `mediaUnreadSkip`: the unplayed dot after a voice note.
 pub const MEDIA_UNREAD_SIZE: i32 = 7;
 pub const MEDIA_UNREAD_SKIP: i32 = 5;

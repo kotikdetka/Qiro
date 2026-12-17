@@ -95,7 +95,7 @@ pub(in crate::ui) fn transcription_row(
 
 /// Telegram Desktop's transcribe button (`historyTranscribeSize`,
 /// `historyTranscribeRadius`), right of a voice note's waveform.
-const TRANSCRIBE_SIZE: (f32, f32) = (28., 22.);
+const TRANSCRIBE_SIZE: (f32, f32) = (32., 28.);
 /// `historyTranscribeSkip`: the gap between the waveform and the button.
 const TRANSCRIBE_SKIP: f32 = 10.;
 
@@ -124,7 +124,7 @@ fn transcribe_button(
         .ml(px(TRANSCRIBE_SKIP))
         .w(px(TRANSCRIBE_SIZE.0))
         .h(px(TRANSCRIBE_SIZE.1))
-        .rounded(px(4.))
+        .rounded_full()
         .bg(fill)
         .flex()
         .items_center()
@@ -332,11 +332,18 @@ pub(in crate::ui) fn voice_note_row(
                                 .flex()
                                 .items_center()
                                 .gap_1()
-                                .text_xs()
+                                .text_size(px(12.))
                                 .child(div().opacity(0.7).child(meta))
                                 // Unheard incoming note: a small accent dot.
                                 .when(unheard, |this| {
                                     this.child(div().size(px(6.)).rounded_full().bg(accent))
+                                })
+                                // MED1: speed + mute sit on the time line of
+                                // the playing note, not on a row of their own.
+                                .when(active, |this| {
+                                    this.child(div().flex_1()).child(row_playback_controls(
+                                        row_key, "voice", seek, accent, cx,
+                                    ))
                                 }),
                         ),
                 )
@@ -346,10 +353,6 @@ pub(in crate::ui) fn voice_note_row(
                     ))
                 }),
         )
-        // MED1: speed + mute on the active row.
-        .when(active, |this| {
-            this.child(row_playback_controls(row_key, "voice", seek, accent, cx))
-        })
         // MED2: transcription (schema 1.8.67 `speechRecognitionResult`
         // on `voiceNote`).
         .child(transcription_row(
@@ -436,9 +439,9 @@ pub(in crate::ui) fn audio_row(
         Some(path) => div()
             .id(("audio-play", row_key))
             .relative()
-            .size(px(44.))
+            .size(px(48.))
             .flex_none()
-            .rounded(px(16.))
+            .rounded(px(14.))
             .overflow_hidden()
             .role(gpui_kit::Role::Button)
             .aria_label(label)
@@ -447,18 +450,21 @@ pub(in crate::ui) fn audio_row(
             .child(
                 img(crate::ui::image_budget::sized_media(
                     &path,
-                    (px(44.), px(44.)),
+                    (px(48.), px(48.)),
                     None,
                     crate::ui::image_budget::Fit::Cover,
                 ))
                 .id(("audio-cover", row_key))
                 .size_full()
+                // GPUI does not clip an image to its parent's radius.
+                .rounded(px(14.))
                 .object_fit(ObjectFit::Cover),
             )
             .child(
                 div()
                     .absolute()
                     .inset_0()
+                    .rounded(px(14.))
                     .bg(gpui_kit::black().opacity(0.35))
                     .flex()
                     .items_center()
@@ -477,7 +483,7 @@ pub(in crate::ui) fn audio_row(
         .mt_1()
         .flex()
         .flex_col()
-        .gap_1()
+        .gap_1p5()
         .min_w(min_width)
         .max_w(max_width)
         .child(
@@ -488,25 +494,47 @@ pub(in crate::ui) fn audio_row(
                     .flex()
                     .flex_col()
                     .gap_0p5()
-                    .child(div().text_sm().font_medium().truncate().child(title))
-                    .child(div().text_xs().opacity(0.7).truncate().child(meta)),
+                    .child(
+                        div()
+                            .text_size(px(15.))
+                            .font_medium()
+                            .truncate()
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(13.))
+                            .opacity(0.7)
+                            .truncate()
+                            .child(meta),
+                    ),
             ),
         )
+        // The playing row: the scrubber and its speed / sound pills share
+        // one line under the title, as in the player island.
         .when_some(seek.slider.as_ref(), |this, slider| {
             this.child(
-                AudioScrubber::new(
-                    ("audio-scrubber", row_key),
-                    slider,
-                    ScrubberFace::Line,
-                    accent,
-                    QiroApp::seek_hover_handler(SeekSite::Row, cx),
-                )
-                .progress(seek.fraction() as f32)
-                .hover(seek.hover)
-                .dragging(seek.dragging),
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div().flex_1().min_w_0().child(
+                            AudioScrubber::new(
+                                ("audio-scrubber", row_key),
+                                slider,
+                                ScrubberFace::Line,
+                                accent,
+                                QiroApp::seek_hover_handler(SeekSite::Row, cx),
+                            )
+                            .progress(seek.fraction() as f32)
+                            .hover(seek.hover)
+                            .dragging(seek.dragging),
+                        ),
+                    )
+                    // MED1: speed + mute on the active row.
+                    .child(row_playback_controls(row_key, "audio", seek, accent, cx)),
             )
-            // MED1: speed + mute on the active row.
-            .child(row_playback_controls(row_key, "audio", seek, accent, cx))
         })
         .into_any_element()
 }
