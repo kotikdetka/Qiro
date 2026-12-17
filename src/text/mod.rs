@@ -467,7 +467,10 @@ pub fn styled_runs(text: &str, entities: &[TextEntity]) -> Vec<TextRun> {
             && last.style == style
             && last.href == href
             && last.link == link
-            && last.custom_emoji_id == custom_emoji_id
+            // Each custom emoji is its own run: one picture per emoji, even
+            // when the same one repeats.
+            && custom_emoji_id.is_none()
+            && last.custom_emoji_id.is_none()
         {
             last.text.push_str(&slice);
         } else {

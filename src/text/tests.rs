@@ -196,7 +196,7 @@ fn styled_runs_custom_emoji_carries_id_and_never_merges_across_ids() {
 }
 
 #[test]
-fn styled_runs_custom_emoji_same_id_merges() {
+fn styled_runs_custom_emoji_same_id_stays_apart() {
     let runs = styled_runs(
         "😀😀",
         &[
@@ -216,8 +216,8 @@ fn styled_runs_custom_emoji_same_id_merges() {
             ),
         ],
     );
-    assert_eq!(runs.len(), 1);
-    assert_eq!(runs[0].custom_emoji_id, Some(11));
+    assert_eq!(runs.len(), 2);
+    assert!(runs.iter().all(|r| r.custom_emoji_id == Some(11) && r.text == "😀"));
 }
 
 #[test]

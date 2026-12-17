@@ -407,3 +407,27 @@ fn quotes_on_adjacent_lines_are_one_quote_and_survive_the_markup() {
         separate
     );
 }
+
+#[test]
+fn repeated_custom_emoji_all_round_trip() {
+    let mut d = doc("✨✨✨", &[]);
+    for i in 0..3 {
+        d.emoji.push(DocEmoji {
+            range: i * 3..i * 3 + 3,
+            custom_emoji_id: 7,
+        });
+    }
+    round_trip(
+        &d,
+        "![✨](tg://emoji?id=7)![✨](tg://emoji?id=7)![✨](tg://emoji?id=7)",
+    );
+}
+
+#[test]
+fn repeated_custom_emoji_all_parse_to_entities() {
+    let one = "![✨](tg://emoji?id=7)";
+    let markup = one.repeat(40);
+    let (text, entities) = crate::composer::parse_format_markup(&markup);
+    assert_eq!(text, "✨".repeat(40));
+    assert_eq!(entities.len(), 40);
+}
