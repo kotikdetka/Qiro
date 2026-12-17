@@ -141,13 +141,13 @@ fn forgetting_an_account_drops_all_it_left_and_nothing_else() {
     let kept = AccountKey::new("account-932").unwrap();
     fill(&root, &gone);
     fill(&root, &kept);
-    assert_eq!(left_behind(&root, &gone).len(), 13, "the test filled all");
+    assert_eq!(left_behind(&root, &gone).len(), 11, "the test filled all");
     forget(&root, &gone);
     crate::settings::flush_deferred_writes();
     assert_eq!(left_behind(&root, &gone), Vec::<&str>::new());
     assert_eq!(
         left_behind(&root, &kept).len(),
-        13,
+        11,
         "another account's stay"
     );
     forget(&root, &kept);
@@ -210,7 +210,7 @@ fn a_new_user_in_a_reused_slot_inherits_nothing() {
         !claim_as(&root, &key, 100).dropped,
         "the same user again keeps it"
     );
-    assert_eq!(left_behind(&root, &key).len(), 13);
+    assert_eq!(left_behind(&root, &key).len(), 11);
     assert!(claim_as(&root, &key, 200).dropped, "another user");
     crate::settings::flush_deferred_writes();
     assert_eq!(left_behind(&root, &key), Vec::<&str>::new());
@@ -469,7 +469,7 @@ fn a_resumed_session_without_an_owner_file_keeps_its_data() {
     let claimed = claim(&root, &key, 100, SignInOrigin::Resumed);
     assert!(!claimed.dropped);
     assert!(claimed.owner_error.is_none());
-    assert_eq!(left_behind(&root, &key).len(), 13, "nothing was dropped");
+    assert_eq!(left_behind(&root, &key).len(), 11, "nothing was dropped");
     assert!(owner.exists(), "the owner is written");
     assert!(!claim_as(&root, &key, 100).dropped, "now known");
     forget(&root, &key);

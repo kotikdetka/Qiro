@@ -121,6 +121,7 @@ fn chat_prefs_roundtrip_and_missing_file() {
             ..Default::default()
         },
         private_mode: qiro::extras::PrivateModePrefs::default(),
+        chats: qiro::extras::ChatsPrefs::default(),
     };
     save_chat_prefs(&paths, &prefs);
     assert_eq!(load_chat_prefs(&paths), prefs);

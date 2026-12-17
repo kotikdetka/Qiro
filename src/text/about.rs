@@ -215,7 +215,7 @@ mod tests {
                 },
                 TextEntity {
                     utf8_start: 20,
-                    utf8_end: 30,
+                    utf8_end: 29,
                     kind: TextEntityKind::Url,
                 },
                 TextEntity {

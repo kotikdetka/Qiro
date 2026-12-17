@@ -913,11 +913,4 @@
 "qro_money_auction_top_bidders_lower#few" = "топ-{count} участника";
 "qro_money_auction_top_bidders_lower#many" = "топ-{count} участников";
 "qro_money_auction_top_bidders_lower#other" = "топ-{count} участников";
-"lng_gift_recipient_search" = "Кому отправить подарок…";
 
-"lng_boost_group_button" = "Бустить группу";
-"lng_boost_channel_button" = "Бустить канал";
-"lng_gift_unique_owner" = "Владелец";
-"lng_wallet_details_open_wallet" = "Открыть мой кошелёк";
-"lng_wallet_profile_balance_public" = "Ваш баланс виден всем: так устроен блокчейн.";
-"lng_wallet_profile_balance_owns" = "У {name} {amount} TON\nв блокчейне TON.";

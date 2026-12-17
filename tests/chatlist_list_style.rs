@@ -132,16 +132,16 @@ fn row_style_clamps_preview_lines() {
 
 #[test]
 fn chat_row_height_reflects_lines_and_tags() {
-    // 64px base (avatar 46 + padding), +24px with the folder-tag strip; the
-    // third line adds one text_xs line (16px).
+    // 62px base (tdesktop), +10px with the folder-tag strip; the third
+    // line adds 18px (`forumDialogRow`, `taggedDialogRow`).
     let m = &STANDARD;
-    assert_eq!(chat_row_height_px(false, 2, m), 64.0);
-    assert_eq!(chat_row_height_px(true, 2, m), 88.0);
+    assert_eq!(chat_row_height_px(false, 2, m), 62.0);
+    assert_eq!(chat_row_height_px(true, 2, m), 72.0);
     assert_eq!(chat_row_height_px(false, 3, m), 80.0);
-    assert_eq!(chat_row_height_px(true, 3, m), 104.0);
+    assert_eq!(chat_row_height_px(true, 3, m), 90.0);
     // Out-of-range line counts clamp instead of producing odd heights.
     assert_eq!(chat_row_height_px(false, 9, m), 80.0);
-    assert_eq!(chat_row_height_px(false, 0, m), 64.0);
+    assert_eq!(chat_row_height_px(false, 0, m), 62.0);
 }
 
 #[test]

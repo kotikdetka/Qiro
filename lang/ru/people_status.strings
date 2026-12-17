@@ -19,6 +19,4 @@
 "qro_people_opens_in_days#few" = "откроется через {count} дня";
 "qro_people_opens_in_days#many" = "откроется через {count} дней";
 "qro_people_opens_in_days#other" = "откроется через {count} дня";
-"lng_participant_filter" = "Поиск";
 "qro_people_status_seen_at" = "был(а) {when}";
-"lng_info_personal_channel_label" = "Канал";
