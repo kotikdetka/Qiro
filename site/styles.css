@@ -164,8 +164,9 @@ p { margin: 0; }
 .menu { margin: 10px 0 0 24px; width: 240px; background: var(--panel); border-radius: 26px; padding: 8px; box-shadow: 0 16px 40px rgba(0, 0, 0, .5); /* taste-skill-ignore: data-ui menu floats */
   transform-origin: top left; opacity: 0; transform: scale(.96); }
 .emoji-row { display: flex; justify-content: space-between; padding: 4px 8px 8px; }
-.rx { width: 26px; height: 26px; }
-.chip .rx { width: 16px; height: 16px; }
+.rx { width: 28px; height: 28px; display: block; transition: transform 120ms var(--ease); }
+.emoji-row .rx:hover { transform: scale(1.25); }
+.chip .rx { width: 18px; height: 18px; display: inline-block; }
 .menu-item { padding: 7px 14px; border-radius: 999px; font-size: 15px; }
 .menu-item.hot { background: var(--hover); }
 .t-react .chip { opacity: 0; }
