@@ -120,6 +120,11 @@ pub fn forget_after_helper(
         crate::web_app::trust::forget_account(account);
         crate::notify_volume::forget_account(account);
         crate::settings::forget_chat_windows_of(account);
+        // Kept copies of deleted and edited messages are not split by
+        // account: a log-out drops them all, never leaving someone's chats.
+        crate::kept_history::clear(
+            i32::try_from(crate::local_time::now_unix()).unwrap_or(i32::MAX),
+        );
     }
     let paths = AccountPaths::for_root(app_root, key);
     forget_folder_data(&paths);

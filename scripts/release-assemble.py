@@ -227,9 +227,18 @@ def build(args: argparse.Namespace) -> None:
     changes = changes_section(
         Path(args.changes).read_text(encoding="utf-8"), args.previous_tag
     )
-    whats_new = defuse_mentions(
-        "## What's new\n\n" + (curated + "\n\n" if curated else "") + changes
-    )
+    if curated:
+        # Curated notes read like mokaGram's: "Что нового", the points, then
+        # one link to every change since the previous tag.
+        compare = (
+            f"\n\n[Все изменения с {args.previous_tag}]"
+            f"(https://github.com/{repo}/compare/{args.previous_tag}...{tag})"
+            if args.previous_tag
+            else ""
+        )
+        whats_new = defuse_mentions("## Что нового\n\n" + curated + compare)
+    else:
+        whats_new = defuse_mentions("## What's new\n\n" + changes)
 
     embedded = args.credentials == "embedded"
     manifest = {

@@ -36,3 +36,4 @@ db.sqlite-shm
 
 __pycache__/
 /target-demo/
+/target-core/
