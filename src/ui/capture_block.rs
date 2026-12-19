@@ -113,6 +113,7 @@ impl QiroApp {
             .current()
             .is_some_and(|item| self.chat_is_secret(item.chat_id.0));
         should_block(self.open_chat_is_secret(), viewer_chat_secret)
+            || qiro::streamer::hides(qiro::streamer::Field::Capture)
     }
 
     /// Called every main-window render; touches AppKit only when the

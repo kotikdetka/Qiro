@@ -36,3 +36,8 @@
 "lng_size_megabytes" = "MB";
 "qro_auto_download_no_chats" = "No chats of this kind in your chat list yet.";
 "qro_auto_download_master" = "Download media automatically";
+
+// auto-delete picker about lines (auto_delete.rs)
+"qro_limits_ttl_about_user" = "Automatically delete new messages for you and this user after a certain period of time.";
+"qro_limits_ttl_about_group" = "Automatically delete new messages sent in this chat after a certain period of time.";
+"qro_limits_ttl_about_channel" = "Automatically delete new messages sent in this channel after a certain period of time.";

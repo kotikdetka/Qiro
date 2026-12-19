@@ -134,18 +134,37 @@ impl QiroApp {
             .user(user_id)
             .is_some_and(|user| user.has_main_web_app)
         {
-            column = column.child(
-                action_row(
-                    "info-panel-open-app",
-                    Some(IconName::PanelTop),
-                    tr(keys::Q_MEDIA_OPEN_APP),
-                    false,
-                    cx,
+            // mokaGram: a full-width accent button with the terms under it.
+            column = column
+                .child(
+                    Button::new("info-panel-open-app")
+                        .primary()
+                        .w_full()
+                        .label(tr(keys::Q_MEDIA_OPEN_APP))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.open_main_web_app(user_id, "", cx);
+                        })),
                 )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.open_main_web_app(user_id, "", cx);
-                })),
-            );
+                .child(
+                    div()
+                        .px_2()
+                        .pt_1()
+                        .pb_2()
+                        .text_xs()
+                        .text_color(muted)
+                        .child(tr(keys::Q_MEDIA_OPEN_APP_AGREE))
+                        .child(" ")
+                        .child(
+                            div()
+                                .id("info-panel-open-app-terms")
+                                .cursor_pointer()
+                                .text_color(crate::ui::chat_theme::accent())
+                                .child(tr(keys::PROFILE_OPEN_APP_TERMS))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.open_link(qiro::web_app::MINI_APP_TERMS_URL, cx);
+                                })),
+                        ),
+                );
         }
         if let Some(section) = self.bot_permissions_section(user_id, cx) {
             column = column.child(section);
@@ -158,7 +177,7 @@ impl QiroApp {
                 action_row(
                     "info-panel-add-bot",
                     Some(IconName::UserPlus),
-                    label,
+                    tr(label),
                     false,
                     cx,
                 )
@@ -167,7 +186,7 @@ impl QiroApp {
                 })),
             );
             if let Some(about) = invite_about(&facts) {
-                column = column.child(div().px_2().text_xs().text_color(muted).child(about));
+                column = column.child(div().px_2().text_xs().text_color(muted).child(tr(about)));
             }
         }
         // tdesktop `makeInviteToBot`: the owner invites people to the bot.

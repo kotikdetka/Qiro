@@ -112,6 +112,7 @@ impl QiroApp {
         cx.notify();
     }
 
+    #[cfg(test)]
     /// Roll a die from the attach menu's Dice list.
     pub(super) fn roll_dice(&mut self, emoji: &str, cx: &mut Context<Self>) {
         let Some(chat_id) = self.share_target() else {

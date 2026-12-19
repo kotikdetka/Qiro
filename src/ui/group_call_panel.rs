@@ -300,6 +300,7 @@ impl QiroApp {
                                     .cursor_pointer()
                                     .role(Role::Button)
                                     .tab_index(0)
+                                    .rounded(px(20.))
                                     .pressable(cx.theme())
                                     .text_color(rgb(ACTIVE_FG))
                                     .text_size(px(13.))
@@ -876,6 +877,7 @@ impl QiroApp {
                             .flex()
                             .items_center()
                             .justify_center()
+                            .rounded_full()
                             .hover(|style| style.bg(call_chrome::wash()))
                             .swallow_press()
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -922,6 +924,7 @@ impl QiroApp {
                         .flex()
                         .items_center()
                         .justify_center()
+                        .rounded_full()
                         .hover(|style| style.bg(call_chrome::wash()))
                         .swallow_press()
                         .on_click(cx.listener(|this, _, _, cx| {

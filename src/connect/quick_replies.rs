@@ -138,6 +138,42 @@ impl<S: JsonSender> ConnectDriver<S> {
         )
     }
 
+    /// Add a photo or video from a picked local file, with the field's
+    /// text as its caption; the shortcut `name` is created when new.
+    pub fn add_quick_reply_media(
+        &mut self,
+        name: &str,
+        path: &std::path::Path,
+        caption: &str,
+    ) -> Result<Option<RequestId>, ConnectSendError> {
+        use crate::composer::{AttachmentKind, direct_media_kind_for};
+        use crate::telegram::requests::{VideoSend, input_message_photo, input_message_video};
+        let name = qr::validate_name(name).map_err(|_| ConnectSendError::InvalidRequest)?;
+        let local = path.to_string_lossy();
+        let content = match direct_media_kind_for(path) {
+            Some(AttachmentKind::Photo) => input_message_photo(&local, caption, false, None, false),
+            Some(AttachmentKind::Video) => {
+                // TDLib reads the size and length from the file itself.
+                let video = VideoSend {
+                    duration: 0,
+                    width: 0,
+                    height: 0,
+                    supports_streaming: true,
+                    self_destruct: None,
+                };
+                input_message_video(&local, &video, caption, false, false)
+            }
+            _ => return Err(ConnectSendError::InvalidRequest),
+        };
+        self.session.settings.quick_replies.error = None;
+        self.send_quick_reply_request(
+            RequestPurpose::Settings(SettingsPurpose::MutateQuickReplies),
+            None,
+            None,
+            |extra| qr::add_content_request(extra, &name, content.clone()),
+        )
+    }
+
     pub fn edit_quick_reply_text(
         &mut self,
         shortcut_id: i32,

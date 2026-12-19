@@ -156,7 +156,11 @@ impl QiroApp {
         let muted = cx.theme().muted_foreground;
         let mut block = div().id("search-media").flex().flex_col();
         for (index, row) in rows.into_iter().enumerate() {
-            if let Some((_, month)) = starts.iter().find(|(start, _)| *start == index) {
+            if let Some((_, month)) = starts
+                .iter()
+                .find(|(start, _)| *start == index)
+                .filter(|_| tab != SharedMediaTab::Music)
+            {
                 block = block.child(
                     div()
                         .id(("search-media-month", index as u64))
@@ -194,6 +198,7 @@ impl QiroApp {
             cover,
             label,
             date,
+            track,
         } = row;
         let roots = self.media_display_roots();
         let cover = cover.and_then(|id| {
@@ -212,7 +217,26 @@ impl QiroApp {
             Some(stamp) => format!("{chat_title} · {stamp}"),
             None => chat_title.clone(),
         };
+        // A track reads like mokaGram's music list: title, then performer
+        // and chat, the length on the right.
+        let (label, subtitle) = match &track {
+            Some(track) if !track.title.trim().is_empty() => {
+                let by = [track.performer.trim(), chat_title.as_str()]
+                    .into_iter()
+                    .filter(|part| !part.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(" · ");
+                (track.title.clone(), by)
+            }
+            _ => (label, subtitle),
+        };
         let label = one_line_preview(&label);
+        let duration = track
+            .as_ref()
+            .filter(|track| track.duration > 0)
+            .map(|track| qiro::voice::format_voice_duration(track.duration));
+        let mini = track.and_then(|track| track.mini);
+        let edge = if duration.is_some() { 48. } else { 40. };
         div()
             .id(super::search_hit_id(
                 "search-media-item",
@@ -234,19 +258,32 @@ impl QiroApp {
                 this.select_search_message(chat_id, message_id, window, cx);
                 this.focus_clicked_chat(chat_id, window, cx);
             }))
-            .child(match cover {
-                Some(path) => img(crate::ui::image_budget::sized_media(
+            .child(match (cover, mini) {
+                (Some(path), _) => img(crate::ui::image_budget::sized_media(
                     &path,
-                    (px(40.), px(40.)),
+                    (px(edge), px(edge)),
                     None,
                     crate::ui::image_budget::Fit::Cover,
                 ))
-                .size(px(40.))
+                .size(px(edge))
                 .flex_none()
-                .rounded(px(8.))
+                .rounded(px(10.))
                 .object_fit(ObjectFit::Cover)
                 .into_any_element(),
-                None => div()
+                (None, Some(mini)) => img(crate::ui::mini_image::mini_image(&mini))
+                    .size(px(edge))
+                    .flex_none()
+                    .rounded(px(10.))
+                    .object_fit(ObjectFit::Cover)
+                    .into_any_element(),
+                // A track with no cover at all: mokaGram's plain square.
+                (None, None) if duration.is_some() => div()
+                    .size(px(edge))
+                    .flex_none()
+                    .rounded(px(10.))
+                    .bg(cx.theme().secondary)
+                    .into_any_element(),
+                (None, None) => div()
                     .w(px(40.))
                     .flex_none()
                     .flex()
@@ -271,6 +308,15 @@ impl QiroApp {
                             .child(crate::ui::bidi_line::one_line_plain(subtitle)),
                     ),
             )
+            .when_some(duration, |this, duration| {
+                this.child(
+                    div()
+                        .flex_none()
+                        .text_sm()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(duration),
+                )
+            })
     }
 
     /// The Posts tab's "N free searches left today".

@@ -495,6 +495,11 @@ impl QiroApp {
                         let field = self.composer_field(cx).into_any_element();
                         surface(field, true, cx)
                     })
+                    // Qiro's inline answer: «= 8» for a draft like 2+2*3.
+                    .when_some(
+                        (!boxed).then(|| self.inline_answer_chip(cx)).flatten(),
+                        |row, chip| row.child(slot(chip)),
+                    )
                     // Scheduled-messages button while the chat has
                     // any (`updateChatHasScheduledMessages`).
                     .when_some(self.scheduled_messages_button(cx), |row, button| {

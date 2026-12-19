@@ -88,15 +88,6 @@ impl QiroApp {
                 (TwofaView::Recover, _) => this.twofa_recover_body(cx, body),
                 (TwofaView::LoginEmail, _) => this.twofa_login_email_body(cx, body),
             };
-            let footer = div().flex().justify_end().child(
-                Button::new("close-twofa")
-                    .label(tr(keys::CLOSE))
-                    .ghost()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.close_twofa(window, cx);
-                        this.close_kit_dialog_if_done(DialogKind::TwoFa, window, cx);
-                    })),
-            );
             dialog
                 .overlay(true)
                 .title(crate::ui::shell::dialog_title(tr(
@@ -111,7 +102,6 @@ impl QiroApp {
                         content.child(body)
                     }
                 }))
-                .footer(footer)
                 .on_close(on_close)
         })
     }

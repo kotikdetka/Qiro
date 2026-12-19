@@ -276,8 +276,12 @@ impl QiroApp {
     ) {
         f(&mut self.chat_prefs);
         save_chat_prefs(&Self::appearance_paths(), &self.chat_prefs);
-        qiro::extras::apply_ghost(self.chat_prefs.ghost);
+        qiro::extras::apply_ghost(&self.chat_prefs.ghost);
         qiro::extras::apply_chats(self.chat_prefs.chats);
+        qiro::kept_history::apply_history(self.chat_prefs.history);
+        qiro::inline_calc::apply(self.chat_prefs.inline);
+        qiro::dot_commands::apply(self.chat_prefs.commands);
+        qiro::streamer::apply(self.chat_prefs.streamer);
         // Keep kit's newline-vs-submit behavior in sync with the mode on
         // the chat composers, every window's (other inputs always submit
         // on Enter). A chat window built its composer with the mode then

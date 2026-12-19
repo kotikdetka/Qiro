@@ -279,14 +279,10 @@ impl QiroApp {
                         .items_center()
                         .justify_between()
                         .gap_2()
-                        .child(
-                            div()
-                                .text_size(px(14.))
-                                .child(tr_with(
-                                    keys::Q_PREFS_SOUND,
-                                    &[("sound_label", &sound_label.to_string())],
-                                )),
-                        )
+                        .child(div().text_size(px(14.)).child(tr_with(
+                            keys::Q_PREFS_SOUND,
+                            &[("sound_label", &sound_label.to_string())],
+                        )))
                         .child(
                             Button::new("reaction-sound-toggle")
                                 .small()

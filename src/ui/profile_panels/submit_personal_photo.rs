@@ -169,10 +169,8 @@ impl QiroApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let dialog = BirthdayDialog::new(window, cx, current);
-        dialog
-            .day_input
-            .update(cx, |input, cx| input.focus(window, cx));
+        let _ = window;
+        let dialog = BirthdayDialog::new(current);
         self.open_profile_dialog(ProfileDialog::Birthday(dialog));
         cx.notify();
     }
@@ -200,12 +198,12 @@ impl QiroApp {
             let Some(ProfileDialog::Birthday(dialog)) = &self.dialogs.profile_dialog else {
                 return false;
             };
-            let field = |input: &Entity<TextareaState>| input.read(cx).value().to_string();
             let year_now = qiro::local_time::civil_local(qiro::local_time::now_unix()).year as i32;
+            let (day, month, year) = dialog.picked();
             parse_birthday(
-                &field(&dialog.day_input),
-                &field(&dialog.month_input),
-                &field(&dialog.year_input),
+                &day.to_string(),
+                &month.to_string(),
+                &year.map(|y| y.to_string()).unwrap_or_default(),
                 year_now,
             )
             .map(Some)
@@ -214,7 +212,7 @@ impl QiroApp {
             Ok(parts) => parts,
             Err(message) => {
                 if let Some(ProfileDialog::Birthday(dialog)) = &mut self.dialogs.profile_dialog {
-                    dialog.refuse(message, cx);
+                    dialog.refuse(message);
                 }
                 cx.notify();
                 return false;
@@ -487,26 +485,7 @@ impl QiroApp {
                     .flex()
                     .flex_col()
                     .gap_3()
-                    .child(
-                        div()
-                            .flex()
-                            .gap_2()
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .child(labeled(tr(keys::Q_PEOPLE_DAY), &dialog.day_input)),
-                            )
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .child(labeled(tr(keys::Q_PEOPLE_MONTH), &dialog.month_input)),
-                            )
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .child(labeled(tr(keys::Q_PEOPLE_YEAR), &dialog.year_input)),
-                            ),
-                    )
+                    .child(self.birthday_wheels(dialog, cx))
                     .child(
                         div()
                             .text_xs()
@@ -528,7 +507,7 @@ impl QiroApp {
                                 this.close_kit_dialog_if_done(DialogKind::ProfilePanel, window, cx);
                             })),
                     );
-                if let Some(error) = dialog.shown_error(cx) {
+                if let Some(error) = dialog.shown_error() {
                     body = body.child(
                         div()
                             .id("birthday-error")
@@ -537,9 +516,29 @@ impl QiroApp {
                             .child(error),
                     );
                 }
-                let mut footer = div()
+                let footer = div()
+                    .w_full()
                     .flex()
                     .gap_2()
+                    .when(has_birthday, |this| {
+                        this.child(
+                            Button::new("birthday-remove")
+                                .label(tr(keys::Q_PEOPLE_REMOVE_BIRTHDAY))
+                                .ghost()
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    if this.submit_birthday(true, cx) {
+                                        this.close_profile_dialog(cx);
+                                    }
+                                    this.close_kit_dialog_if_done(
+                                        DialogKind::ProfilePanel,
+                                        window,
+                                        cx,
+                                    );
+                                })),
+                        )
+                    })
+                    .child(div().flex_1())
+                    .child(cancel("birthday-cancel", tr(keys::CANCEL), cx))
                     .child(
                         Button::new("birthday-save")
                             .label(tr(keys::SETTINGS_SAVE))
@@ -549,21 +548,7 @@ impl QiroApp {
                                 }
                                 this.close_kit_dialog_if_done(DialogKind::ProfilePanel, window, cx);
                             })),
-                    )
-                    .child(cancel("birthday-cancel", tr(keys::CANCEL), cx));
-                if has_birthday {
-                    footer = footer.child(
-                        Button::new("birthday-remove")
-                            .label(tr(keys::Q_PEOPLE_REMOVE_BIRTHDAY))
-                            .ghost()
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                if this.submit_birthday(true, cx) {
-                                    this.close_profile_dialog(cx);
-                                }
-                                this.close_kit_dialog_if_done(DialogKind::ProfilePanel, window, cx);
-                            })),
                     );
-                }
                 Some((
                     tr(keys::Q_PEOPLE_YOUR_BIRTHDAY).into(),
                     body.into_any_element(),
@@ -689,11 +674,14 @@ impl QiroApp {
                         }
                     }
                 }
-                let mut footer = div().flex().gap_2();
+                // mokaGram: one wide pill, no "Close" (the ✕ and Esc close).
+                let mut footer = div().flex().w_full();
                 if current != 0 {
                     footer = footer.child(
                         Button::new("personal-channel-remove")
                             .label(tr(keys::Q_PEOPLE_REMOVE_PERSONAL_CHANNEL))
+                            .danger()
+                            .w_full()
                             .on_click(cx.listener(|this, _, window, cx| {
                                 if this.choose_personal_channel(0, cx) {
                                     this.close_profile_dialog(cx);
@@ -702,14 +690,12 @@ impl QiroApp {
                             })),
                     );
                 }
-                footer = footer.child(cancel("personal-channel-cancel", tr(keys::CLOSE), cx));
                 Some((
                     tr(keys::Q_PEOPLE_PERSONAL_CHANNEL).into(),
                     body.into_any_element(),
                     footer.into_any_element(),
                 ))
             }
-            ProfileDialog::MainTab => self.main_tab_dialog_parts(cx),
             ProfileDialog::ChangePhone => self.change_phone_dialog_parts(cx),
             ProfileDialog::ShareContact { user_id, step } => {
                 let (user_id, target) = (*user_id, step.target());

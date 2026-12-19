@@ -72,6 +72,7 @@ pub(crate) struct PasscodeUi {
     /// The task that locks by idle time and counts down a flood.
     autolock: AutoLock,
     pub(crate) autolock_secs: u32,
+    pub(crate) lock_inactive: lock_inactive::AwayLocks,
     pub(crate) system_unlock: SystemUnlock,
     shake: Shake,
     idle: IdleTracker,
@@ -150,6 +151,7 @@ impl PasscodeUi {
             autolock_secs: config
                 .as_ref()
                 .map_or(passcode::DEFAULT_AUTOLOCK_SECS, |c| c.autolock_secs),
+            lock_inactive: lock_inactive::AwayLocks::from_config(config.as_ref()),
             system_unlock: if config.as_ref().is_some_and(|c| c.system_unlock) {
                 SystemUnlock::On { held_key: None }
             } else {
@@ -374,6 +376,7 @@ impl QiroApp {
                 Ok(()) => {
                     this.account.passcode.enabled = true;
                     this.account.passcode.autolock_secs = passcode::DEFAULT_AUTOLOCK_SECS;
+                    this.account.passcode.lock_inactive = Default::default();
                     qiro::wake::PASSCODE.poke();
                     this.goto_passcode_view(PasscodeView::Status, window, cx);
                     this.set_note(StatusNote::silent(tr(
@@ -658,7 +661,7 @@ impl QiroApp {
                     .lock
                     .input
                     .update(cx, |input, cx| input.set_value("", window, cx));
-                self.lock_failed(PasscodeError::Wrong.to_string(), cx);
+                self.lock_failed(self.wrong_passcode_text(), cx);
             }
             Err(err @ PasscodeError::Flood { retry_in_ms }) => {
                 self.lock_failed(error_text(&err), cx);
@@ -667,7 +670,7 @@ impl QiroApp {
                     text: error_text(&err),
                 };
             }
-            Err(err) => self.lock_failed(err.to_string(), cx),
+            Err(err) => self.unlock_refused(err, window, cx),
         }
     }
 
@@ -704,8 +707,14 @@ impl QiroApp {
         if !ui.enabled || ui.demo {
             return None;
         }
+        let away = self.lock_inactive_step(cx);
+        if away == lock_inactive::InactiveStep::Lock {
+            self.lock_by_passcode(cx);
+            return None;
+        }
         // OS idle where available ("away"), else input to this window.
         let idle = passcode::os_idle_ms().unwrap_or_else(super::presence::idle_ms);
+        let ui = &mut self.account.passcode;
         let effective = ui.idle.effective_idle(passcode::unix_ms_now(), idle);
         if passcode::autolock_due(effective, ui.autolock_secs) {
             self.lock_by_passcode(cx);
@@ -716,7 +725,8 @@ impl QiroApp {
             false,
             self.account.passcode.autolock_secs,
             effective,
-        )?;
+        );
+        let wait = away.cap(wait)?;
         self.account.passcode.idle.plan_sleep(wait);
         Some(Duration::from_millis(wait))
     }
@@ -961,9 +971,11 @@ mod build_passcode_dialog;
 mod job;
 mod lock_field;
 mod lock_gate;
+mod lock_inactive;
 mod lock_logout;
 mod lock_notice;
 pub(crate) mod lock_screen;
+mod lock_wipe;
 mod unlock_intents;
 pub(in crate::ui) use unlock_intents::UnlockIntents;
 pub(crate) mod lock_layer;

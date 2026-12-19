@@ -15,9 +15,13 @@ impl FooterMeta {
             views,
             signature,
             edited: message.extras.edit_date > 0,
+            deleted: qiro::kept_history::is_ghost(message.chat_id.0, message.id.0),
             pinned: message.is_pinned,
             imported: message.extras.import_info.is_some(),
-            tooltip: qiro::state::footer_tooltip(message, format_unix_date_time),
+            tooltip: with_earlier_versions(
+                qiro::state::footer_tooltip(message, format_unix_date_time),
+                message,
+            ),
             effect: None,
             forward_drag: None,
         }
@@ -57,7 +61,10 @@ impl FooterMeta {
     /// extras that precede it.
     pub(in crate::ui) fn reserve(&self, base: Pixels) -> Pixels {
         let mut width = base;
-        if self.imported || (self.edited && !qiro::extras::short_edited()) {
+        // The footer shows one label: «удалено» wins over imported/edited.
+        if self.deleted {
+            width += px(56.);
+        } else if self.imported || (self.edited && !qiro::extras::short_edited()) {
             width += px(44.);
         } else if self.edited {
             width += px(28.);
@@ -80,11 +87,34 @@ impl FooterMeta {
         self.views.is_none()
             && self.signature.is_none()
             && !self.edited
+            && !self.deleted
             && !self.pinned
             && !self.imported
             && self.effect.is_none()
             && self.tooltip.is_none()
     }
+}
+
+/// Qiro's Deleted keeps the text before each edit: the time's hover
+/// lists those versions under the dates.
+fn with_earlier_versions(
+    tooltip: Option<String>,
+    message: &qiro::state::HistoryMessage,
+) -> Option<String> {
+    let versions = qiro::kept_history::edits_of(message.chat_id.0, message.id.0);
+    if versions.is_empty() {
+        return tooltip;
+    }
+    let mut text = tooltip.unwrap_or_default();
+    for version in versions {
+        if !text.is_empty() {
+            text.push('\n');
+        }
+        text.push_str(tr(keys::Q_EXTRAS_EARLIER_VERSION));
+        text.push_str(": ");
+        text.push_str(&version.text);
+    }
+    Some(text)
 }
 
 /// The footer's edited label: Qiro's short «изм.» while that switch
@@ -145,6 +175,7 @@ mod tests {
             views: None,
             signature: None,
             edited: true,
+            deleted: false,
             pinned: false,
             imported: false,
             tooltip: Some("Sent".to_string()),

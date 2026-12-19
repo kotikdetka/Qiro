@@ -9,7 +9,6 @@ use super::chat_list_state::MyChats;
 use super::folder_share::finish_dialog;
 use super::shell::{DialogKind, QiroShell};
 use crate::ui::status_note::StatusNote;
-use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::*;
 use gpui_kit::*;
@@ -233,15 +232,6 @@ impl QiroApp {
                         })),
                 );
             }
-            let footer = div().flex().justify_end().child(
-                Button::new("my-chats-close")
-                    .label(tr(keys::CLOSE))
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.close_my_chats();
-                        cx.notify();
-                        this.close_kit_dialog_if_done(DialogKind::MyChats, window, cx);
-                    })),
-            );
             finish_dialog(
                 dialog,
                 if channels {
@@ -251,7 +241,7 @@ impl QiroApp {
                 }
                 .to_string(),
                 body.into_any_element(),
-                Some(footer.into_any_element()),
+                None,
                 on_close,
             )
         })

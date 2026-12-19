@@ -79,4 +79,6 @@ pub(in crate::ui) struct ChatRowInput<'a> {
     pub(in crate::ui) glass: Option<LensStyle>,
     /// A bot with a main mini app: its id, for the row's "Open" pill.
     pub(in crate::ui) open_app: Option<i64>,
+    /// The list is dragged down to its photo column: only the photo shows.
+    pub(in crate::ui) narrow: bool,
 }

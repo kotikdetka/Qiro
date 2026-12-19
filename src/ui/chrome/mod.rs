@@ -430,7 +430,7 @@ pub(in crate::ui) fn top_block(
         .flex_none()
         .flex()
         .flex_col()
-        .bg(cx.theme().sidebar)
+        .bg(crate::ui::chat_theme::chat_header_bg().map_or(cx.theme().sidebar, Hsla::from))
         .rounded_b(px(EXTRAS_BAR_RADIUS))
         .overflow_hidden()
         .children(header)

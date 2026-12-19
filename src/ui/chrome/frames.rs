@@ -150,15 +150,6 @@ pub(in crate::ui) fn panel_header_rule<E: Styled + ParentElement>(
     }
 }
 
-/// A side panel's tab strip: as it is in Classic; over cards inset from
-/// the card's edge, so its first tab and its underline do not touch it.
-pub(in crate::ui) fn panel_strip(strip: AnyElement, chrome: &Chrome) -> AnyElement {
-    match chrome.metrics.look {
-        Look::Lines => strip,
-        Look::Cards => div().px(px(PANEL_INSET)).child(strip).into_any_element(),
-    }
-}
-
 /// The edge a card draws, as [`surface`] does: the hairline, the faint
 /// light edge of a dark card, or none.
 fn card_edge(chrome: &Chrome, theme: &Theme) -> Option<Hsla> {
@@ -182,20 +173,6 @@ pub(in crate::ui) fn resize_handle<E: InteractiveElement>(
             this.hover(move |style| style.bg(line))
         }
         Look::Cards => this,
-    }
-}
-
-/// A settings page: as it is in Classic; a card (fill, edge, shadow and
-/// clip) in Floating.
-pub(in crate::ui) fn page_card<E: Styled + FluentBuilder>(
-    this: E,
-    chrome: &Chrome,
-    theme: &Theme,
-    glass: Option<&LensStyle>,
-) -> E {
-    match chrome.metrics.look {
-        Look::Lines => this,
-        Look::Cards => card(surface(this, chrome, theme, glass), chrome, theme, glass),
     }
 }
 
@@ -234,15 +211,6 @@ pub(super) fn surface<E: Styled + FluentBuilder>(
             Edge::None if theme.is_dark() => this.border_1().border_color(DARK_CARD_EDGE),
             Edge::None => this,
         }),
-    }
-}
-
-/// How wide a card's edge is drawn (`surface`): a hairline, or none.
-pub(in crate::ui) fn edge_width(chrome: &Chrome, theme: &Theme) -> Pixels {
-    match chrome.edge {
-        Edge::Hairline => px(1.),
-        Edge::None if theme.is_dark() => px(1.),
-        Edge::None => px(0.),
     }
 }
 
@@ -361,16 +329,6 @@ pub(in crate::ui) fn drawer_scrim(chrome: &Chrome, shown: f32) -> Option<Hsla> {
 
 /// How dark the drawer's scrim gets once the drawer is in.
 const DRAWER_SCRIM: f32 = 0.32;
-
-/// The main window's "Qiro" caption: Classic's label; in Floating none,
-/// as Web K's window has no name over the wallpaper. An empty element
-/// keeps its place, so the strip's buttons stay at its far end.
-pub(in crate::ui) fn app_caption(label: AnyElement, strip: Look) -> AnyElement {
-    match strip {
-        Look::Lines => label,
-        Look::Cards => div().into_any_element(),
-    }
-}
 
 /// How the title strip's own buttons (Search, the update pill) sit over
 /// the window: bare on Classic's strip; in Floating, where the wallpaper

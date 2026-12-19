@@ -345,6 +345,7 @@ mod tests {
             dark_colors: vec![],
             min_supergroup_level: group,
             min_channel_level: channel,
+            ..Default::default()
         }
     }
 

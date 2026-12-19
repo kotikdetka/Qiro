@@ -442,6 +442,7 @@ pub struct PromoRequest {
     pub chat_id: crate::ids::ChatId,
 }
 pub mod purchase;
+pub mod spending;
 pub mod tx_type;
 pub use tx_type::describe_tx_type;
 pub mod ton;

@@ -376,6 +376,7 @@ mod tests {
             sender_actions: Vec::new(),
             draft: None,
             my_member: Default::default(),
+            my_joined_date: None,
             is_forum: None,
             photo_file_id: None,
             permissions: None,

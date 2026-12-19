@@ -288,3 +288,8 @@ squares corners), has a 1.5 px edge that is transparent at rest and the
 `ring` colour when focused (no outer focus ring), and insets Medium/Large
 single-line text by 16. `src/dialog/dialog.rs`: when the app installs a
 popover shape, the dialog surface draws no border. Re-apply when re-vendoring.
+
+- `description_list.rs`: `radius()` and `cell_padding()` options, so a receipt table can take mokaGram's 22 px corners and 13/10 cell margins (`giveawayGiftCodeTable`).
+- `dialog/dialog.rs`: `ANIMATION_DURATION` 200 ms, tdesktop `boxDuration`.
+- `switch.rs`: mokaGram's M3 switch (`mokagram_box_parts.cpp` `PaintSwitch`): track clear with a 1.6 px outline when off, filled when on; thumb 10 off, 18 on, its colour muted → white; colours follow the thumb's spring.
+- `button/button.rs`: Medium and Large radii are at least 16 (mokaGram `DefaultButtonRadius`, lib_ui `buttons.cpp`), so an icon button of 32 or less is a circle.

@@ -170,19 +170,16 @@ impl QiroApp {
             for draft in &drafts {
                 body = body.child(this.story_draft_row(draft, &now, cx));
             }
-            let footer = if choosing {
+            // Only the "choose" step has a footer; the drafts list closes by ✕.
+            let footer = choosing.then(|| {
                 Button::new("story-drafts-choose")
                     .label(tr(keys::STORY_CHOOSE_MEDIA))
                     .primary()
+                    .w_full()
                     .on_click(
                         cx.listener(|this, _, window, cx| this.choose_fresh_story(window, cx)),
                     )
-            } else {
-                Button::new("story-drafts-close")
-                    .label(tr(keys::CLOSE))
-                    .ghost()
-                    .on_click(cx.listener(|this, _, _, cx| this.close_posting_box(cx)))
-            };
+            });
             let title = if choosing {
                 tr(keys::STORY_POST_TITLE)
             } else {
@@ -199,7 +196,9 @@ impl QiroApp {
                         content.child(body)
                     },
                 ))
-                .footer(div().flex().justify_end().child(footer))
+                .when_some(footer, |dialog, footer| {
+                    dialog.footer(div().flex().w_full().child(footer))
+                })
                 .on_close(on_close)
         })
     }
@@ -247,24 +246,12 @@ impl QiroApp {
                 .opened_draft(this.stories.composer.id)
                 .is_some();
             let can_save = this.story_composer_can_save_draft();
-            let footer = div()
+            // mokaGram: Cancel and Discard on one row, Save Draft as a
+            // full-width button over them, so three labels never crowd.
+            let row = div()
                 .flex()
                 .justify_end()
                 .gap_2()
-                .when(can_save, |this_row| {
-                    this_row.child(
-                        Button::new("story-discard-save")
-                            .label(if from_draft {
-                                tr(keys::STORY_KEEP_DRAFT)
-                            } else {
-                                tr(keys::STORY_SAVE_DRAFT)
-                            })
-                            .primary()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.save_story_draft_and_close(cx);
-                            })),
-                    )
-                })
                 .child(
                     Button::new("story-discard-cancel")
                         .label(tr(keys::CANCEL))
@@ -281,8 +268,30 @@ impl QiroApp {
                         .danger()
                         .on_click(cx.listener(|this, _, _, cx| this.discard_story_composer(cx))),
                 );
+            let footer = div()
+                .flex()
+                .flex_col()
+                .w_full()
+                .gap_2()
+                .when(can_save, |col| {
+                    col.child(
+                        Button::new("story-discard-save")
+                            .label(if from_draft {
+                                tr(keys::STORY_KEEP_DRAFT)
+                            } else {
+                                tr(keys::STORY_SAVE_DRAFT)
+                            })
+                            .primary()
+                            .w_full()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.save_story_draft_and_close(cx);
+                            })),
+                    )
+                })
+                .child(row);
             dialog
                 .overlay(true)
+                .centered()
                 .w(px(WIDE_WIDTH))
                 .title(crate::ui::shell::dialog_title(tr(
                     keys::STORY_DISCARD_TITLE,

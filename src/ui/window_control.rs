@@ -71,13 +71,6 @@ pub(crate) fn set_visible(window: &Window, visible: bool) -> bool {
     platform::set_visible(window, visible)
 }
 
-/// Whether the window is minimised (iconified). Windows, macOS and X11
-/// read it from the window; Wayland has no such state for a client to read,
-/// so there it is always `false`.
-pub(crate) fn is_minimised(window: &Window) -> bool {
-    platform::is_minimised(window)
-}
-
 /// Whether AppKit has the window off screen because [`set_visible`] hid it,
 /// or because it never showed.
 #[cfg(target_os = "macos")]
@@ -200,11 +193,6 @@ mod platform {
         }
     }
 
-    pub(super) fn is_minimised(window: &Window) -> bool {
-        // SAFETY: as in `set_visible`; a read of the window's state.
-        hwnd(window).is_some_and(|hwnd| unsafe { IsIconic(hwnd) != 0 })
-    }
-
     pub(super) fn set_skip_taskbar(window: &Window, skip: bool) -> bool {
         use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
         use windows::Win32::UI::Shell::{ITaskbarList, TaskbarList};
@@ -255,12 +243,10 @@ mod platform {
 
     /// A connection of our own: GPUI's lives inside its client and the
     /// window manager answers requests from any client alike. Opened on the
-    /// first call for an X11 window and kept for the UI thread, so a
-    /// minimised check (each driver command makes one) is one round trip.
+    /// first call for an X11 window and kept for the UI thread.
     struct XConnection {
         conn: RustConnection,
         root: u32,
-        wm_state: std::cell::Cell<Option<u32>>,
     }
 
     thread_local! {
@@ -311,11 +297,7 @@ mod platform {
         }
         let (conn, screen) = x11rb::connect(None).ok()?;
         let root = conn.setup().roots.get(screen)?.root;
-        let shared = std::rc::Rc::new(XConnection {
-            conn,
-            root,
-            wm_state: std::cell::Cell::new(None),
-        });
+        let shared = std::rc::Rc::new(XConnection { conn, root });
         CONNECTION.with(|slot| {
             if let Ok(mut cached) = slot.try_borrow_mut() {
                 *cached = Some(shared.clone());
@@ -373,30 +355,6 @@ mod platform {
             *slot = i32::try_from(*value).ok()?;
         }
         Some((frame, work))
-    }
-
-    /// ICCCM `WM_STATE` is `IconicState` (3) once the window manager
-    /// iconified the window. Wayland has no window id here: `false`.
-    pub(super) fn is_minimised(window: &Window) -> bool {
-        const ICONIC_STATE: u32 = 3;
-        let Some((x_window, shared)) = x11(window) else {
-            return false;
-        };
-        let conn = &shared.conn;
-        let wm_state = match shared.wm_state.get() {
-            Some(atom) => atom,
-            None => {
-                let Some(found) = atom(conn, "WM_STATE") else {
-                    return false;
-                };
-                shared.wm_state.set(Some(found));
-                found
-            }
-        };
-        sent(conn.get_property(false, x_window, wm_state, wm_state, 0, 1))
-            .and_then(|cookie| answered(cookie.reply()))
-            .and_then(|reply| reply.value32().and_then(|mut values| values.next()))
-            == Some(ICONIC_STATE)
     }
 
     pub(super) fn set_visible(window: &Window, visible: bool) -> bool {
@@ -531,12 +489,6 @@ mod platform {
         })
     }
 
-    pub(super) fn is_minimised(window: &Window) -> bool {
-        let mut minimised = false;
-        with_window(window, |native| minimised = native.isMiniaturized());
-        minimised
-    }
-
     pub(crate) fn is_hidden_on_mac(window: &Window) -> bool {
         let mut hidden = false;
         with_window(window, |native| {
@@ -586,9 +538,6 @@ mod platform {
     use super::*;
 
     pub(super) fn set_visible(_window: &Window, _visible: bool) -> bool {
-        false
-    }
-    pub(super) fn is_minimised(_window: &Window) -> bool {
         false
     }
     pub(super) fn set_always_on_top(_window: &Window, _on: bool) -> bool {

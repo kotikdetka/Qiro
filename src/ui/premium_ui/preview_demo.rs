@@ -3,7 +3,7 @@
 //! picks the upsell: unset or `box` for the emoji status box (one Unlock
 //! button), `to-buy` for the Business links preview with the plans, `gifts`
 //! for the Gifts explainer, `business` for the Business hub of a free
-//! account. The GPUI tests in `preview_tests.rs` drive the same pages.
+//! account, `overview` for the Premium page, `stars` for the Stars box. The GPUI tests in `preview_tests.rs` drive the same pages.
 #![deny(clippy::indexing_slicing)]
 
 use crate::ui::app::QiroApp;
@@ -21,6 +21,43 @@ register_demos![
     )
     .setup(QiroApp::demo_premium_preview),
 ];
+
+/// A few spends over two months, for the Stars box and its spending page.
+fn demo_star_spends() -> Vec<qiro::premium_hub::StarTx> {
+    let now = i32::try_from(qiro::local_time::now_unix()).unwrap_or(0);
+    [
+        (-250, 2, "starTransactionTypeGiftPurchase", "Gift"),
+        (
+            -40,
+            5,
+            "starTransactionTypeChannelPaidReactionSend",
+            "Paid reaction",
+        ),
+        (
+            -120,
+            12,
+            "starTransactionTypeBotPaidMediaPurchase",
+            "Paid media",
+        ),
+        (-300, 45, "starTransactionTypeGiftPurchase", "Gift"),
+        (500, 50, "starTransactionTypeFragmentDeposit", "Top-up"),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(
+        |(i, (stars, days, kind, title))| qiro::premium_hub::StarTx {
+            id: i.to_string(),
+            amount: qiro::premium_hub::StarAmount { stars, nanos: 0 },
+            is_refund: false,
+            date: now - days * 86_400,
+            title: title.into(),
+            detail: String::new(),
+            peer: None,
+            kind: kind.into(),
+        },
+    )
+    .collect()
+}
 
 impl QiroApp {
     fn demo_premium_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -53,6 +90,16 @@ impl QiroApp {
             Ok("to-buy") => self.open_premium_to_buy(BusinessFeature::AccountLinks, cx),
             Ok("gifts") => self.open_premium_at(PromoFeature::Gifts, cx),
             Ok("business") => self.open_business(window, cx),
+            Ok("overview") => self.open_premium(cx),
+            Ok(mode @ ("stars" | "spending")) => {
+                self.open_stars(cx);
+                let spending = mode == "spending";
+                if let Some(hub) = self.hub_mut() {
+                    hub.stars.open();
+                    hub.stars.rows = demo_star_spends();
+                    hub.stars.show_spending(spending);
+                }
+            }
             _ => self.open_premium_at(PremiumFeature::EmojiStatus, cx),
         }
         cx.notify();

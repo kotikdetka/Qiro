@@ -16,7 +16,11 @@ pub enum HeaderEntry {
     NewTopic,
     /// `lng_context_view_profile` / `_group` / `_channel`.
     ViewProfile(&'static str),
+    /// mokaGram `addMokagramToStart`: jump to the chat's first message.
+    ToStart,
     ViewAsTopics,
+    /// tdesktop `addManageChat`: the group or channel's Edit box.
+    Manage,
     /// `lng_boost_group_button` / `lng_boost_channel_button`.
     Boost(&'static str),
     CreatePoll,
@@ -24,6 +28,9 @@ pub enum HeaderEntry {
     Wallpaper,
     ViewDiscussion,
     Export,
+    /// mokaGram `addMokagramGhost`: read this chat as usual while Ghost
+    /// hides reading, or hide it again.
+    GhostRead,
     /// `lng_context_translate`: brings back a hidden translate bar.
     Translate,
     Report,
@@ -74,6 +81,12 @@ pub struct HeaderFacts<'a> {
     /// (tdesktop `CanOfferSendMoney`; never for bots).
     pub can_send_money: bool,
     pub new_window: bool,
+    /// A forum topic is open: mokaGram skips "Go to start" there.
+    pub in_topic: bool,
+    /// tdesktop `EditPeerInfoBox::Available` for an admin or the owner.
+    pub can_manage: bool,
+    /// Ghost mode hides read receipts (`GhostPrefs::may_hide_read`).
+    pub ghost_hides_read: bool,
     /// A channel's direct messages: tdesktop's `isMonoforum` drops Boost,
     /// statistics and auto-delete.
     pub is_direct_messages: bool,
@@ -104,8 +117,14 @@ pub fn header_entries(facts: &HeaderFacts<'_>) -> Vec<HeaderEntry> {
     if let Some(label) = crate::chatlist_menu::profile_label(facts.kind, facts.is_self) {
         out.push(HeaderEntry::ViewProfile(label));
     }
+    if facts.live && !facts.in_topic {
+        out.push(HeaderEntry::ToStart);
+    }
     if facts.has_view_toggle {
         out.push(HeaderEntry::ViewAsTopics);
+    }
+    if facts.can_manage {
+        out.push(HeaderEntry::Manage);
     }
     if let ChatKind::Supergroup { is_channel, .. } = facts.kind
         && !facts.is_direct_messages
@@ -127,6 +146,9 @@ pub fn header_entries(facts: &HeaderFacts<'_>) -> Vec<HeaderEntry> {
     }
     if facts.exportable {
         out.push(HeaderEntry::Export);
+    }
+    if facts.ghost_hides_read && !facts.in_topic {
+        out.push(HeaderEntry::GhostRead);
     }
     if facts.can_translate {
         out.push(HeaderEntry::Translate);
@@ -194,6 +216,9 @@ mod tests {
             gifts_ok: false,
             can_send_money: false,
             new_window: false,
+            in_topic: false,
+            can_manage: false,
+            ghost_hides_read: false,
             is_direct_messages: false,
         }
     }
@@ -331,13 +356,16 @@ mod tests {
         f.can_get_statistics = true;
         f.auto_delete_ready = true;
         f.new_window = true;
+        f.can_manage = true;
         assert_eq!(
             header_entries(&f),
             vec![
                 E::Mute,
                 E::NewTopic,
                 E::ViewProfile("View group info"),
+                E::ToStart,
                 E::ViewAsTopics,
+                E::Manage,
                 E::Boost("Boost group"),
                 E::CreatePoll,
                 E::ViewDiscussion,
@@ -353,6 +381,28 @@ mod tests {
                 E::NewWindow,
             ]
         );
+    }
+
+    #[test]
+    fn ghost_entry_follows_export_while_reads_are_hidden() {
+        let kind = user();
+        let mut f = facts(&kind);
+        f.exportable = true;
+        assert!(!header_entries(&f).contains(&E::GhostRead));
+        f.ghost_hides_read = true;
+        let entries = header_entries(&f);
+        let export = entries.iter().position(|e| *e == E::Export);
+        let ghost = entries.iter().position(|e| *e == E::GhostRead);
+        assert_eq!(ghost, export.map(|at| at + 1));
+    }
+
+    #[test]
+    fn go_to_start_is_not_offered_in_a_topic() {
+        let kind = supergroup(false);
+        let mut f = facts(&kind);
+        assert!(header_entries(&f).contains(&E::ToStart));
+        f.in_topic = true;
+        assert!(!header_entries(&f).contains(&E::ToStart));
     }
 
     #[test]

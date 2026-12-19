@@ -534,9 +534,9 @@ mod tests {
         assert_eq!(token_for("number"), Some(Token::Number));
         assert_eq!(token_for("string.escape"), Some(Token::String));
         assert_eq!(token_for("operator"), Some(Token::Operator));
-        assert_eq!(token_for("function"), Some(Token::Keyword));
+        assert_eq!(token_for("function"), Some(Token::Function));
         assert_eq!(token_for("type"), Some(Token::Type));
-        assert_eq!(token_for("variable"), None);
+        assert_eq!(token_for("variable"), Some(Token::Literal));
         assert_eq!(token_for("commentary"), None);
     }
 

@@ -27,6 +27,59 @@ const ROW_TEXT_X: f32 = 22.;
 const ROW_ICON_X: f32 = 20.;
 const ROW_TITLE_X: f32 = 60.;
 
+thread_local! {
+    /// The lowered query of the section window's search while its page is
+    /// drawn (`RowFilter`); rows that do not match it draw nothing.
+    static ROW_FILTER: std::cell::Cell<Option<std::rc::Rc<str>>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Filters the rows drawn while it lives by `query` (mokaGram's search in
+/// a section window: a row stays when its title or note holds the query).
+/// shortcut: rows are dropped one by one and a card whose rows all go
+/// shows no frame, upgrade to a filtered model if sections get long.
+pub(in crate::ui) struct RowFilter(());
+
+impl RowFilter {
+    /// `None` when the query is blank: nothing is filtered.
+    pub(in crate::ui) fn new(query: &str) -> Option<Self> {
+        let query = query.trim().to_lowercase();
+        if query.is_empty() {
+            return None;
+        }
+        ROW_FILTER.with(|f| f.set(Some(query.into())));
+        Some(Self(()))
+    }
+}
+
+impl Drop for RowFilter {
+    fn drop(&mut self) {
+        ROW_FILTER.with(|f| f.set(None));
+    }
+}
+
+/// Whether a section search is filtering the rows being drawn.
+pub(in crate::ui) fn filtering() -> bool {
+    ROW_FILTER.with(|f| {
+        let query = f.take();
+        let on = query.is_some();
+        f.set(query);
+        on
+    })
+}
+
+/// Whether a row titled `title` (with `note`) is filtered out.
+fn filtered_out(title: &str, note: Option<&str>) -> bool {
+    ROW_FILTER.with(|f| {
+        let query = f.take();
+        let out = query.as_deref().is_some_and(|q| {
+            !title.to_lowercase().contains(q) && !note.is_some_and(|n| n.to_lowercase().contains(q))
+        });
+        f.set(query);
+        out
+    })
+}
+
 /// Qiro's chevron: a thin 10×14 stroke in the caption colour.
 pub(in crate::ui) fn chevron(cx: &App) -> AnyElement {
     let color = cx.theme().muted_foreground;
@@ -56,6 +109,9 @@ pub(in crate::ui) fn section_title_style() -> StyleRefinement {
 
 /// Qiro's heading over a card: small, bold, upper case, muted.
 pub(in crate::ui) fn section_heading(title: &str, cx: &App) -> Div {
+    if filtering() {
+        return div();
+    }
     div()
         .text_xs()
         .font_semibold()
@@ -75,6 +131,9 @@ pub(in crate::ui) fn card(cx: &App) -> Div {
 
 /// A muted note under a card, set in like its heading.
 pub(in crate::ui) fn card_note(note: &str, cx: &App) -> Div {
+    if filtering() {
+        return div();
+    }
     div()
         .text_xs()
         .px_4()
@@ -102,17 +161,51 @@ pub(in crate::ui) fn group(
     title: Option<&'static str>,
     rows: impl IntoIterator<Item = AnyElement>,
 ) -> GroupBox {
+    let searching = filtering();
+    let title = title.filter(|_| !searching);
     GroupBox::new()
         .fill()
         .content_style(
             StyleRefinement::default()
-                .p(px(CARD_PAD))
+                // Searching: a card whose rows all went leaves no frame.
+                .p(px(if searching { 0. } else { CARD_PAD }))
                 .gap_0()
                 .rounded(px(CARD_RADIUS)),
         )
         .title_style(section_title_style())
         .when_some(title, |this, title| this.title(title.to_uppercase()))
         .children(rows)
+}
+
+/// [`group`] whose heading carries mokaGram's «Сбросить» on the right
+/// while `reset` is given: something in the group is off its default.
+pub(in crate::ui) fn group_with_reset(
+    id: &'static str,
+    title: &'static str,
+    rows: impl IntoIterator<Item = AnyElement>,
+    reset: Option<impl Fn(&ClickEvent, &mut Window, &mut App) + 'static>,
+    cx: &App,
+) -> GroupBox {
+    let Some(reset) = reset.filter(|_| !filtering()) else {
+        return group(Some(title), rows);
+    };
+    let heading = div()
+        .flex()
+        .items_end()
+        .w_full()
+        .pr_4()
+        .child(div().flex_1().min_w_0().child(title.to_uppercase()))
+        .child(
+            div()
+                .id(id)
+                .cursor_pointer()
+                .text_sm()
+                .font_normal()
+                .text_color(cx.theme().primary)
+                .child(qiro::lang::tr(qiro::lang::keys::Q_EXTRAS_RESET_GROUP))
+                .on_click(reset),
+        );
+    group(None, rows).title(heading)
 }
 
 /// A row that opens a screen or a page: title, then its current value in
@@ -192,6 +285,9 @@ fn tinted_row(
     cx: &App,
 ) -> AnyElement {
     let title: SharedString = title.into();
+    if filtered_out(&title, None) {
+        return div().into_any_element();
+    }
     let accent = cx.theme().primary;
     // Qiro: a row that shows its value shows it in the accent, with no chevron.
     let info = info || value.is_some();
@@ -380,7 +476,40 @@ pub(in crate::ui) fn switch_row(
     on_change: impl Fn(&bool, &mut Window, &mut App) + 'static,
     cx: &App,
 ) -> AnyElement {
+    switch_row_with_default(id, title, caption, checked, None, on_change, cx)
+}
+
+/// [`switch_row`] that knows its default: while the value differs, a
+/// round ↺ before the switch puts it back (mokaGram's section windows,
+/// `menuIconRestore` in a 32 px button).
+pub(in crate::ui) fn switch_row_with_default(
+    id: impl Into<ElementId>,
+    title: impl Into<SharedString>,
+    caption: Option<&'static str>,
+    checked: bool,
+    default: Option<bool>,
+    on_change: impl Fn(&bool, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> AnyElement {
     let title: SharedString = title.into();
+    if filtered_out(&title, caption) {
+        return div().into_any_element();
+    }
+    let id: ElementId = id.into();
+    let on_change = std::rc::Rc::new(on_change);
+    let reset = default.filter(|&d| d != checked).map(|d| {
+        let on_change = on_change.clone();
+        Button::new(ElementId::NamedChild(
+            std::sync::Arc::new(id.clone()),
+            "reset".into(),
+        ))
+        .icon(IconName::RotateCcw)
+        .custom(crate::ui::composer_ui::still_icon_button(cx))
+        .rounded_full()
+        .size(px(32.))
+        .accessibility_label(qiro::lang::tr(qiro::lang::keys::Q_EXTRAS_RESET_DEFAULT))
+        .on_click(move |_, window, cx| on_change(&d, window, cx))
+    });
     div()
         .flex()
         .items_center()
@@ -406,11 +535,64 @@ pub(in crate::ui) fn switch_row(
                     )
                 }),
         )
+        .children(reset)
         .child(
             gpui_kit::component::switch::Switch::new(id)
                 .checked(checked)
                 .accessibility_label(title)
-                .on_click(on_change),
+                .on_click(move |on, window, cx| on_change(on, window, cx)),
+        )
+        .into_any_element()
+}
+
+/// A row with a value stepped by − and + (Ghost's schedule hours).
+/// `on_step` gets −1 or +1.
+pub(in crate::ui) fn stepper_row(
+    id: &'static str,
+    title: impl Into<SharedString>,
+    value: impl Into<SharedString>,
+    on_step: impl Fn(&i32, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> AnyElement {
+    let title: SharedString = title.into();
+    if filtered_out(&title, None) {
+        return div().into_any_element();
+    }
+    let on_step = std::rc::Rc::new(on_step);
+    let step = |delta: i32| {
+        let on_step = on_step.clone();
+        move |_: &ClickEvent, window: &mut Window, cx: &mut App| on_step(&delta, window, cx)
+    };
+    div()
+        .flex()
+        .items_center()
+        .gap_2()
+        .w_full()
+        .min_h(px(ROW_HEIGHT))
+        .pl(px(ROW_TEXT_X))
+        .pr(px(12.))
+        .child(div().flex_1().min_w_0().text_sm().child(title))
+        .child(
+            Button::new((id, 0usize))
+                .ghost()
+                .small()
+                .icon(IconName::Minus)
+                .on_click(step(-1)),
+        )
+        .child(
+            div()
+                .min_w(px(48.))
+                .text_center()
+                .text_sm()
+                .text_color(cx.theme().primary)
+                .child(value.into()),
+        )
+        .child(
+            Button::new((id, 1usize))
+                .ghost()
+                .small()
+                .icon(IconName::Plus)
+                .on_click(step(1)),
         )
         .into_any_element()
 }

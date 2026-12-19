@@ -2398,7 +2398,8 @@ impl Window {
             Box::new(move || {
                 handle
                     .update(&mut cx, |_, window, _cx| {
-                        for (area, hitbox) in &window.rendered_frame.window_control_hitboxes {
+                        // Qiro: innermost first, so a button inside a drag bar wins.
+                        for (area, hitbox) in window.rendered_frame.window_control_hitboxes.iter().rev() {
                             if window.mouse_hit_test.ids.contains(&hitbox.id) {
                                 return Some(*area);
                             }
@@ -5711,6 +5712,7 @@ impl Window {
         result
     }
 
+    /// Paints one glyph of `font_id` at `origin`, in `color`.
     pub fn paint_glyph(
         &mut self,
         origin: Point<Pixels>,

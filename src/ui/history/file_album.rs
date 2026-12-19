@@ -150,14 +150,7 @@ pub(in crate::ui) fn file_album_history_row(
     let footer_meta = row_footer_meta(first, receipt, session, files, media_roots);
     chrome.footer = message_footer_meta(&footer_meta);
     let chip_row = album_reactions_owner(messages).and_then(|owner| {
-        message_reactions_row(
-            owner,
-            ChipPlace::InBubble(&footer_meta),
-            session,
-            files,
-            media_roots,
-            cx,
-        )
+        message_reactions_row(owner, ChipPlace::InBubble, session, files, media_roots, cx)
     });
     let stack = stack.children(chip_row);
     chrome.bottom_bar = messages

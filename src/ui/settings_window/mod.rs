@@ -13,11 +13,13 @@ mod pages;
 mod privacy;
 pub(in crate::ui) mod rows;
 mod search;
+mod section_window;
 mod sidebar;
 
 pub(in crate::ui) use arrival::Arrival;
 pub(in crate::ui) use nav::SettingsNav;
 pub(in crate::ui) use search::SettingsSearch;
+pub(in crate::ui) use section_window::SectionSearch;
 
 use super::actions::{CancelSearch, OpenChatSearch, OpenSearch};
 use super::app::QiroApp;
@@ -51,15 +53,51 @@ pub(super) enum SubPage {
     /// "Qiro Settings" → Chats (seconds, «изм.», spoilers, ads). Back
     /// goes to "Qiro Settings".
     ExtrasChats,
+    /// "Qiro Settings" → Deleted (kept deleted messages and edits).
+    /// Back goes to "Qiro Settings".
+    ExtrasDeleted,
+    ExtrasCommands,
+    ExtrasTools,
+    ExtrasStreamer,
 }
 
 impl SubPage {
+    /// A section of Qiro Settings: it opens as a window over the hub
+    /// (mokaGram's section boxes), not as a page in place of it.
+    pub(in crate::ui) fn is_extras_section(self) -> bool {
+        matches!(
+            self,
+            SubPage::ExtrasPrivacy
+                | SubPage::ExtrasChats
+                | SubPage::ExtrasDeleted
+                | SubPage::ExtrasCommands
+                | SubPage::ExtrasTools
+                | SubPage::ExtrasStreamer
+        )
+    }
+
+    /// What the settings card draws for `self`: a section draws the hub,
+    /// its window goes over it.
+    fn in_card(self) -> Self {
+        if self.is_extras_section() {
+            SubPage::Qiro
+        } else {
+            self
+        }
+    }
+
     fn parent(self) -> Page {
         match self {
             SubPage::Experimental => Page::Advanced,
             SubPage::AskQuestion => Page::About,
             // Has no page of its own; Telegram asks for nothing on arrival.
-            SubPage::Qiro | SubPage::ExtrasPrivacy | SubPage::ExtrasChats => Page::Telegram,
+            SubPage::Qiro
+            | SubPage::ExtrasPrivacy
+            | SubPage::ExtrasChats
+            | SubPage::ExtrasDeleted
+            | SubPage::ExtrasCommands
+            | SubPage::ExtrasTools
+            | SubPage::ExtrasStreamer => Page::Telegram,
         }
     }
 }
@@ -127,6 +165,13 @@ impl QiroApp {
     pub(super) fn show_settings_page(&mut self, page: Page, cx: &mut Context<Self>) {
         self.settings.nav = self.settings.nav.without_sub();
         self.switch_settings_page(page, cx);
+        cx.notify();
+    }
+
+    /// A page opened from Qiro Settings: Back returns to Qiro Settings.
+    pub(super) fn show_settings_page_from_qiro(&mut self, page: Page, cx: &mut Context<Self>) {
+        self.show_settings_page(page, cx);
+        self.settings.nav = self.settings.nav.on_page_from_qiro(page);
         cx.notify();
     }
 
@@ -218,8 +263,18 @@ impl QiroApp {
 
     pub(super) fn show_settings_sub(&mut self, sub: SubPage, cx: &mut Context<Self>) {
         self.settings.nav = self.settings.nav.on_sub(sub);
+        if sub == SubPage::ExtrasTools {
+            self.ping_datacenters(cx);
+        }
         self.preferences.advanced.forget_import_offer();
-        self.settings.sub_scroll.set_offset(point(px(0.), px(0.)));
+        self.settings.section_search = SectionSearch::Closed;
+        if sub.is_extras_section() {
+            self.settings
+                .section_scroll
+                .set_offset(point(px(0.), px(0.)));
+        } else {
+            self.settings.sub_scroll.set_offset(point(px(0.), px(0.)));
+        }
         cx.notify();
     }
 
@@ -233,7 +288,11 @@ impl QiroApp {
     }
 
     fn settings_back(&mut self, narrow: bool, cx: &mut Context<Self>) {
-        if self.settings.sub().is_some() {
+        if let Some(SettingsNav::Sub(qiro)) = self.settings.nav.back_to_qiro() {
+            self.leave_settings_page(self.shown_settings_page());
+            self.show_settings_sub(qiro, cx);
+        } else if self.settings.sub().is_some() {
+            self.settings.section_search = SectionSearch::Closed;
             self.settings.nav = self.settings.nav.without_sub();
         } else if narrow && let Some(page) = self.settings.page() {
             self.leave_settings_page(page);
@@ -271,6 +330,8 @@ impl QiroApp {
             // Clicks inside the card stay in it.
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(self.settings_window(window, cx));
+        let section = self.extras_section_window(window, cx);
+        // click-through-ok: it occludes, and the card stops its own presses.
         div()
             .id("settings-modal")
             .absolute()
@@ -290,6 +351,7 @@ impl QiroApp {
                 }),
             )
             .child(card)
+            .children(section)
             .into_any_element()
     }
 
@@ -343,7 +405,12 @@ impl QiroApp {
                 .child(self.settings_sidebar(narrow, searching, cx))
                 .into_any_element()
         };
-        let shown = (!searching).then(|| (self.settings.page(), self.settings.sub()));
+        let shown = (!searching).then(|| {
+            (
+                self.settings.page(),
+                self.settings.sub().map(SubPage::in_card),
+            )
+        });
         let depth = |(page, sub): (Option<Page>, Option<SubPage>)| {
             page.is_some() as u8 + sub.is_some() as u8
         };
@@ -400,8 +467,8 @@ impl QiroApp {
 
     /// The right side: a page title and the page in a readable column.
     fn settings_page_view(&mut self, page: Page, narrow: bool, cx: &mut Context<Self>) -> Div {
-        let sub = self.settings.sub();
-        let back = narrow || sub.is_some();
+        let sub = self.settings.sub().map(SubPage::in_card);
+        let back = narrow || sub.is_some() || self.settings.nav.back_to_qiro().is_some();
         let title = match sub {
             Some(sub) => pages::sub_title(sub),
             None => qiro::lang::tr(page.title()),
@@ -474,7 +541,14 @@ impl QiroApp {
                 div()
                     .id(SharedString::from(format!("settings-page-{}", page.id())))
                     .debug_selector(move || format!("settings-page-{}", page.id()))
-                    .track_scroll(self.settings_scroll(page))
+                    // Under a section window the hub keeps its own scroll.
+                    .track_scroll(
+                        if self.settings.sub().is_some_and(SubPage::is_extras_section) {
+                            &self.settings.sub_scroll
+                        } else {
+                            self.settings_scroll(page)
+                        },
+                    )
                     .flex_1()
                     .min_h_0()
                     .w_full()

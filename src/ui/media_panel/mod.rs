@@ -287,7 +287,7 @@ impl QiroApp {
     pub(super) fn media_panel_over_composer(&self) -> bool {
         self.pickers.media_panel.panel_mode == PanelMode::Compose
             && !self.story_reply_panel_active()
-            && !(self.group_title_emoji_active() || self.send_box_shown())
+            && !(self.text_field_emoji_active() || self.send_box_shown())
     }
 
     fn notify_panel(&self, cx: &mut Context<Self>) {
@@ -489,7 +489,7 @@ impl QiroApp {
                 .map_or(0, |s| s.settings.media_prefs.recent_emoji.len()),
             premium: self.session().is_some_and(|s| s.my_is_premium()),
             category: self.pickers.media_panel.category.clone(),
-            unicode_only: self.group_title_emoji_active(),
+            unicode_only: self.text_field_emoji_active(),
         };
         self.sync_media_panel_search(&query);
         if self.pickers.media_panel.key.as_ref() == Some(&key) {
@@ -589,7 +589,7 @@ impl QiroApp {
             return (rows, sections);
         }
         // A chat title takes standard emoji only (tdesktop `PeerTitle`).
-        let unicode_only = self.group_title_emoji_active();
+        let unicode_only = self.text_field_emoji_active();
         let session = self.session();
         // Recent: plain emoji, then recently used custom emoji.
         let recent: Vec<PanelCell> = session

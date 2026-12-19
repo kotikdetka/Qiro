@@ -103,8 +103,20 @@ impl<S: JsonSender> ConnectDriver<S> {
         if !self.chats_path_active() {
             return Err(ConnectSendError::InvalidRequest);
         }
-        let (call_id, duration_secs, is_video) = match &self.session.calls.active_call {
-            Some(call) => (call.id, call.connected_secs() as i32, call.is_video),
+        let (call_id, duration_secs, is_video, unsent) = match &self.session.calls.active_call {
+            Some(call) => (
+                call.id,
+                call.connected_secs() as i32,
+                call.is_video,
+                call.is_outgoing
+                    && matches!(
+                        call.state(),
+                        CallState::Pending {
+                            is_created: false,
+                            ..
+                        }
+                    ),
+            ),
             None => return Err(ConnectSendError::InvalidRequest),
         };
         if let Some(hang_up) = self.session.calls.hang_up()
@@ -127,10 +139,39 @@ impl<S: JsonSender> ConnectDriver<S> {
         self.session
             .calls
             .hang_up_sent(crate::state::HangUp::new(extra, call_id));
+        if unsent {
+            // The server never took the call: TDLib holds the hang-up until
+            // it does, which can be never. End it here, as tdesktop's panel
+            // closes at once; TDLib's late terminal update finds no call.
+            self.end_unsent_call(call_id);
+        }
         // The engine hangs up once TDLib took the hang-up (its `ok` or
         // the terminal updateCall, through `pump_call_engine`): an error
         // puts the call back, and its sound with it.
         Ok(extra)
+    }
+
+    fn end_unsent_call(&mut self, call_id: i32) {
+        let Some(active) = self.session.calls.active_call.as_ref() else {
+            return;
+        };
+        let call = crate::telegram::envelope::ParsedCall {
+            id: call_id,
+            unique_id: 0,
+            user_id: active.user_id,
+            is_outgoing: true,
+            is_video: active.is_video,
+            state: CallState::Discarded {
+                reason: crate::telegram::envelope::CallDiscardReason::Missed,
+                need_rating: false,
+                need_debug_information: false,
+                need_log: false,
+            },
+        };
+        self.session.end_active_call(&call);
+        if let Some(engine) = self.call_engine.as_deref_mut() {
+            let _ = engine.hangup(call_id);
+        }
     }
 
     /// The account is closing (quit, account switch): end its calls, as

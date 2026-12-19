@@ -12,10 +12,10 @@
 use super::app::QiroApp;
 use super::motion::{Glide, ease_out_circ};
 use crate::ui::dismiss_layer::DismissLayer;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
-use qiro::lang::{keys, tr};
 use qiro::state::InfoPanelTarget;
 use qiro::telegram::envelope::MessageSender;
 use std::time::{Duration, Instant};
@@ -362,13 +362,24 @@ impl QiroApp {
             .flex()
             .flex_col()
             // Qiro: the box is radius 28 on the window colour, no title
-            // row and no close button: a click outside or Esc closes it.
+            // row; a click outside, Esc or the X closes it.
             .rounded(px(28.))
             .bg(cx.theme().background)
             .shadow_lg()
             // The rounded corners cut what scrolls under them.
             .clip_rounded()
-            .child(body);
+            .child(body)
+            // mokaGram's X in the top-right corner of the box.
+            .child(
+                div().absolute().top(px(12.)).right(px(12.)).child(
+                    Button::new("profile-modal-close")
+                        .icon(gpui_kit::assets::IconName::Close)
+                        .ghost()
+                        .rounded_full()
+                        .accessibility_label(qiro::lang::tr(qiro::lang::keys::CLOSE))
+                        .on_click(cx.listener(|this, _, _, cx| this.close_profile_modal(cx))),
+                ),
+            );
         Some(
             DismissLayer::new(
                 "profile-modal",

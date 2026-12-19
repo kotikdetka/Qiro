@@ -50,7 +50,8 @@ impl QiroApp {
             .unwrap_or_default();
         let input = cx.new(|cx| {
             let mut state = TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_PEOPLE_SEARCH_RECENT_ACTIONS)).search_field()
+                .placeholder(tr(keys::Q_PEOPLE_SEARCH_RECENT_ACTIONS))
+                .search_field()
                 .auto_grow(1, 1)
                 .submit_on_enter(false);
             state.set_value(&query, window, cx);

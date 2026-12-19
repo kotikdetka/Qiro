@@ -1,0 +1,309 @@
+//! Qiro's "Deleted" (mokaGram `history.save_deleted` / `save_edited`):
+//! messages other people delete stay in the chat, marked, and a copy is
+//! kept; edits keep the text each message had before. The copies live in
+//! `kept_history.json` under the app data root (isolated in demos), and
+//! are dropped after `keep_days`.
+#![deny(clippy::indexing_slicing)]
+
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
+use std::sync::RwLock;
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
+
+/// The Deleted switches, in `chat_prefs.json`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct HistoryPrefs {
+    /// Others' deleted messages stay in the chat and are copied.
+    pub save_deleted: bool,
+    /// The text before each edit is kept.
+    pub save_edited: bool,
+    /// Deleted messages show half transparent.
+    pub dim_deleted: bool,
+    /// Days a copy is kept; 0 keeps it for good.
+    pub keep_days: u32,
+}
+
+impl Default for HistoryPrefs {
+    fn default() -> Self {
+        Self {
+            save_deleted: false,
+            save_edited: false,
+            dim_deleted: true,
+            keep_days: 30,
+        }
+    }
+}
+
+/// One kept copy: a deleted message, or a message's text before an edit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeptCopy {
+    pub chat_id: i64,
+    pub message_id: i64,
+    /// Who wrote it, as named when it was kept.
+    #[serde(default)]
+    pub sender_name: String,
+    /// The chat's title when it was kept.
+    #[serde(default)]
+    pub chat_title: String,
+    /// When the message was sent.
+    pub date: i32,
+    pub text: String,
+    /// When it was deleted or edited away.
+    pub at: i32,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+struct Stored {
+    deleted: Vec<KeptCopy>,
+    /// `"chat:message"` → the earlier versions, oldest first.
+    edits: BTreeMap<String, Vec<KeptCopy>>,
+}
+
+static SAVE_DELETED: AtomicBool = AtomicBool::new(false);
+static SAVE_EDITED: AtomicBool = AtomicBool::new(false);
+static DIM_DELETED: AtomicBool = AtomicBool::new(true);
+static KEEP_DAYS: AtomicI32 = AtomicI32::new(30);
+static PERSIST: AtomicBool = AtomicBool::new(true);
+/// Bumped on every change, so a view can tell its copy went stale.
+static REVISION: AtomicU64 = AtomicU64::new(0);
+static STORE: RwLock<Option<Stored>> = RwLock::new(None);
+/// Deleted messages still shown in this run's chats.
+static GHOSTS: RwLock<BTreeSet<(i64, i64)>> = RwLock::new(BTreeSet::new());
+/// Messages Qiro itself was asked to delete: they go for real.
+static OWN: RwLock<BTreeSet<(i64, i64)>> = RwLock::new(BTreeSet::new());
+
+/// Make `prefs` the Deleted switches in force (on load and on every change).
+pub fn apply_history(prefs: HistoryPrefs) {
+    SAVE_DELETED.store(prefs.save_deleted, Ordering::Relaxed);
+    SAVE_EDITED.store(prefs.save_edited, Ordering::Relaxed);
+    DIM_DELETED.store(prefs.dim_deleted, Ordering::Relaxed);
+    KEEP_DAYS.store(
+        i32::try_from(prefs.keep_days).unwrap_or(i32::MAX),
+        Ordering::Relaxed,
+    );
+}
+
+pub fn saves_deleted() -> bool {
+    SAVE_DELETED.load(Ordering::Relaxed)
+}
+
+pub fn saves_edited() -> bool {
+    SAVE_EDITED.load(Ordering::Relaxed)
+}
+
+pub fn dims_deleted() -> bool {
+    DIM_DELETED.load(Ordering::Relaxed)
+}
+
+/// Turn disk writes off (tests keep the copies in memory only).
+pub fn set_persistence(enabled: bool) {
+    PERSIST.store(enabled, Ordering::SeqCst);
+}
+
+pub fn revision() -> u64 {
+    REVISION.load(Ordering::Relaxed)
+}
+
+fn path() -> Option<PathBuf> {
+    crate::settings::safe_app_root().map(|root| root.join("kept_history.json"))
+}
+
+fn edit_key(chat_id: i64, message_id: i64) -> String {
+    format!("{chat_id}:{message_id}")
+}
+
+fn load() -> Stored {
+    if !PERSIST.load(Ordering::SeqCst) {
+        return Stored::default();
+    }
+    path()
+        .and_then(|path| crate::settings::read_with_pending(&path).ok())
+        .and_then(|bytes| serde_json::from_slice::<Stored>(&bytes).ok())
+        .unwrap_or_default()
+}
+
+/// Run `f` on the store, then prune old copies and write it out.
+fn change(now: i32, f: impl FnOnce(&mut Stored)) {
+    let Ok(mut guard) = STORE.write() else {
+        return;
+    };
+    let stored = guard.get_or_insert_with(load);
+    f(stored);
+    let days = KEEP_DAYS.load(Ordering::Relaxed);
+    if days > 0 {
+        let floor = now.saturating_sub(days.saturating_mul(86_400));
+        stored.deleted.retain(|copy| copy.at >= floor);
+        for versions in stored.edits.values_mut() {
+            versions.retain(|copy| copy.at >= floor);
+        }
+        stored.edits.retain(|_, versions| !versions.is_empty());
+    }
+    REVISION.fetch_add(1, Ordering::Relaxed);
+    if PERSIST.load(Ordering::SeqCst)
+        && let Some(path) = path()
+    {
+        crate::settings::write_json_deferred(&path, &*stored);
+    }
+}
+
+fn read<T>(f: impl FnOnce(&Stored) -> T) -> Option<T> {
+    if let Ok(guard) = STORE.read()
+        && let Some(stored) = guard.as_ref()
+    {
+        return Some(f(stored));
+    }
+    let Ok(mut guard) = STORE.write() else {
+        return None;
+    };
+    Some(f(guard.get_or_insert_with(load)))
+}
+
+/// Qiro asked TDLib to delete these: they leave the chat for real.
+pub fn note_own_delete(chat_id: i64, message_ids: &[i64]) {
+    if let Ok(mut own) = OWN.write() {
+        own.extend(message_ids.iter().map(|&id| (chat_id, id)));
+    }
+}
+
+/// Whether a deleted message should stay in the chat as a kept copy:
+/// the switch is on, someone else wrote it and Qiro did not delete it.
+pub fn should_keep(chat_id: i64, message_id: i64, is_outgoing: bool) -> bool {
+    saves_deleted() && not_own(chat_id, message_id, is_outgoing)
+}
+
+/// Someone else wrote it and Qiro did not delete it (consumes the mark).
+fn not_own(chat_id: i64, message_id: i64, is_outgoing: bool) -> bool {
+    if is_outgoing {
+        return false;
+    }
+    let own = OWN
+        .write()
+        .map(|mut own| own.remove(&(chat_id, message_id)))
+        .unwrap_or(false);
+    !own
+}
+
+/// Keep `copy` as deleted and show its row as a ghost from now on.
+pub fn keep_deleted(copy: KeptCopy) {
+    if let Ok(mut ghosts) = GHOSTS.write() {
+        ghosts.insert((copy.chat_id, copy.message_id));
+    }
+    let now = copy.at;
+    change(now, |stored| {
+        stored
+            .deleted
+            .retain(|c| (c.chat_id, c.message_id) != (copy.chat_id, copy.message_id));
+        stored.deleted.push(copy);
+    });
+}
+
+/// Whether this row is a deleted message kept in the chat.
+pub fn is_ghost(chat_id: i64, message_id: i64) -> bool {
+    GHOSTS
+        .read()
+        .map(|ghosts| ghosts.contains(&(chat_id, message_id)))
+        .unwrap_or(false)
+}
+
+/// Keep `before`, the text a message had until it was edited (the
+/// caller checks [`saves_edited`]).
+pub fn keep_edit(before: KeptCopy) {
+    if before.text.trim().is_empty() {
+        return;
+    }
+    let now = before.at;
+    change(now, |stored| {
+        let versions = stored
+            .edits
+            .entry(edit_key(before.chat_id, before.message_id))
+            .or_default();
+        if versions.last().map(|v| &v.text) != Some(&before.text) {
+            versions.push(before);
+        }
+    });
+}
+
+/// The earlier versions of a message, oldest first.
+pub fn edits_of(chat_id: i64, message_id: i64) -> Vec<KeptCopy> {
+    read(|stored| {
+        stored
+            .edits
+            .get(&edit_key(chat_id, message_id))
+            .cloned()
+            .unwrap_or_default()
+    })
+    .unwrap_or_default()
+}
+
+/// Every kept deleted message, newest first.
+pub fn deleted_copies() -> Vec<KeptCopy> {
+    read(|stored| stored.deleted.iter().rev().cloned().collect()).unwrap_or_default()
+}
+
+/// How many copies are kept: deleted messages and earlier versions.
+pub fn counts() -> (usize, usize) {
+    read(|stored| {
+        (
+            stored.deleted.len(),
+            stored.edits.values().map(Vec::len).sum(),
+        )
+    })
+    .unwrap_or((0, 0))
+}
+
+/// Drop every kept copy.
+pub fn clear(now: i32) {
+    change(now, |stored| *stored = Stored::default());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn copy(chat_id: i64, message_id: i64, text: &str, at: i32) -> KeptCopy {
+        KeptCopy {
+            chat_id,
+            message_id,
+            sender_name: String::new(),
+            chat_title: String::new(),
+            date: at - 10,
+            text: text.into(),
+            at,
+        }
+    }
+
+    // One test: the store is process-wide. The save switches stay off,
+    // so other tests' deletes in this process are not kept.
+    #[test]
+    fn deleted_and_edits_are_kept_pruned_and_cleared() {
+        set_persistence(false);
+        KEEP_DAYS.store(1, Ordering::Relaxed);
+        assert!(!should_keep(1, 3, false), "off by default");
+        // Own outgoing and messages Qiro deleted go for real.
+        assert!(!not_own(1, 1, true));
+        note_own_delete(1, &[2]);
+        assert!(!not_own(1, 2, false));
+        assert!(not_own(1, 3, false));
+
+        let day = 86_400;
+        keep_deleted(copy(1, 3, "gone", 10 * day));
+        assert!(is_ghost(1, 3));
+        keep_edit(copy(1, 4, "first", 10 * day));
+        keep_edit(copy(1, 4, "first", 10 * day));
+        keep_edit(copy(1, 4, "second", 10 * day));
+        assert_eq!(edits_of(1, 4).len(), 2);
+        assert_eq!(counts(), (1, 2));
+
+        // Two days later the old copies are past `keep_days`.
+        keep_deleted(copy(2, 5, "new", 12 * day));
+        assert_eq!(counts(), (1, 0));
+        assert_eq!(deleted_copies().first().map(|c| c.message_id), Some(5));
+
+        clear(12 * day);
+        assert_eq!(counts(), (0, 0));
+        KEEP_DAYS.store(30, Ordering::Relaxed);
+    }
+}

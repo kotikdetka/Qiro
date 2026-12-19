@@ -53,6 +53,9 @@ impl QiroApp {
                 };
                 let open = self.session().and_then(|s| s.open_chat_id());
                 let selected = open == Some(chat.id);
+                // The pill sits 2 in from the sides and 1 from top and bottom
+                // (`drop_row_wrap` pads it): mokaGram dialogs_layout.cpp:511.
+                let pill = height - px(2.);
                 // Parity slice: folder names + tags flag for chat-row chips,
                 // built with the item list this row belongs to.
                 let folder_tags = Rc::clone(&self.chat_list.folder_tags);
@@ -170,6 +173,7 @@ impl QiroApp {
                     ChatRowInput {
                         corners: self.list_row_corners(cx),
                         glass: self.list_row_glass(cx),
+                        narrow: self.list_is_narrow(),
                         open_app: match chat.kind {
                             ChatKind::Private { user_id }
                                 if !selecting
@@ -206,7 +210,7 @@ impl QiroApp {
                             self.appearance.density,
                             self.chrome_metrics(),
                         ),
-                        height,
+                        height: pill,
                         saved,
                         preview_sender: self.session().and_then(|s| s.chat_preview_sender(chat)),
                         preview_emoji: self.preview_emoji_images(chat, cx),
@@ -243,7 +247,7 @@ impl QiroApp {
                 let row = self
                     .chat_list_nav_row(row, ListRow::Chat(id), selected, cx)
                     .into_any_element();
-                let row = self.chat_swipe_wrap(row, id, swipe_label, height, cx);
+                let row = self.chat_swipe_wrap(row, id, swipe_label, pill, cx);
                 let row = self.drop_row_wrap(row, id, cx);
                 match pin_drag {
                     Some((dy, lift)) => super::pin_lift::pin_drag_row(row, dy, lift, height, cx),

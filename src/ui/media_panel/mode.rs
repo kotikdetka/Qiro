@@ -22,6 +22,8 @@ pub(in crate::ui) enum PanelMode {
     /// field: the panel's owner is the open Edit box, so the box needs no
     /// flag of its own.
     GroupTitle,
+    /// Standard emoji only, rising from a quick reply's message field.
+    QuickReply,
     /// Picking a reaction for a message (tdesktop's expanded reaction
     /// selector), anchored where the message menu was.
     Reaction(ReactionTarget),
@@ -54,6 +56,11 @@ impl MediaPanel {
         self.panel_mode == PanelMode::GroupTitle
     }
 
+    /// The panel is open for a quick reply's message field.
+    pub(in crate::ui) fn for_quick_reply(&self) -> bool {
+        self.panel_mode == PanelMode::QuickReply
+    }
+
     /// Composing, on the emoji tab: all the send box shows of the panel.
     pub(in crate::ui) fn composing_emoji(&self) -> bool {
         self.panel_mode == PanelMode::Compose && self.tab == PanelTab::Emoji
@@ -80,7 +87,10 @@ impl MediaPanel {
         match self.panel_mode {
             PanelMode::Reaction(_) => PanelUse::Reaction,
             PanelMode::Status(_) => PanelUse::Status,
-            PanelMode::Closed | PanelMode::Compose | PanelMode::GroupTitle => PanelUse::Compose,
+            PanelMode::Closed
+            | PanelMode::Compose
+            | PanelMode::GroupTitle
+            | PanelMode::QuickReply => PanelUse::Compose,
         }
     }
 
@@ -89,7 +99,10 @@ impl MediaPanel {
         match self.panel_mode {
             PanelMode::Reaction(target) => Some(target.position),
             PanelMode::Status(target) => Some(target.position),
-            PanelMode::Closed | PanelMode::Compose | PanelMode::GroupTitle => None,
+            PanelMode::Closed
+            | PanelMode::Compose
+            | PanelMode::GroupTitle
+            | PanelMode::QuickReply => None,
         }
     }
 }

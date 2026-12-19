@@ -7,7 +7,6 @@
 use super::super::QiroApp;
 use super::super::settings_window::rows::{card, card_note};
 use crate::ui::shell::{DialogKind, QiroShell};
-use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
@@ -156,13 +155,13 @@ impl QiroApp {
                             chat_id.0, message_id.0
                         )))
                         .role(gpui_kit::Role::Link)
-                        .aria_label(tr(keys::Q_EXTRAS_FEED_SHOW))
+                        .aria_label(tr(keys::REPLY_SHOW_IN_CHAT))
                         .tab_index(0)
                         .cursor_pointer()
                         .text_sm()
                         .text_color(link)
                         .hover(|style| style.underline())
-                        .child(tr(keys::Q_EXTRAS_FEED_SHOW))
+                        .child(tr(keys::REPLY_SHOW_IN_CHAT))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.close_extras_page(cx);
                             this.close_kit_dialog_if_done(DialogKind::ExtrasPage, window, cx);
@@ -185,9 +184,10 @@ impl QiroApp {
         dialog: Dialog,
         cx: &mut App,
     ) -> Dialog {
-        let on_close = QiroShell::on_close_kind(app, shell, DialogKind::ExtrasPage, |this, _, cx| {
-            this.close_extras_page(cx);
-        });
+        let on_close =
+            QiroShell::on_close_kind(app, shell, DialogKind::ExtrasPage, |this, _, cx| {
+                this.close_extras_page(cx);
+            });
         app.update(cx, |this, cx| {
             let Some(page) = this.message_ui.extras_page else {
                 return dialog.on_close(on_close);

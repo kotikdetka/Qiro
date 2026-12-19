@@ -14,7 +14,6 @@ enum RowAction {
     /// Open the personal channel picker (your own profile).
     PickPersonalChannel,
     /// Open the main tab chooser (your own profile).
-    PickMainTab,
     /// Open the edit-contact box focused on the note.
     EditNote(i64),
     /// A collectible username or phone number: the box with where and for
@@ -51,6 +50,15 @@ fn name_pill(id: impl Into<gpui_kit::ElementId>, hover: Hsla) -> gpui_kit::State
 fn copyable_phone(raw: &str) -> String {
     let digits: String = raw.chars().filter(|c| c.is_ascii_digit()).collect();
     format!("+{digits}")
+}
+
+/// Your own value, as streamer mode shows it.
+fn own_masked(is_self: bool, field: qiro::streamer::Field, real: String) -> String {
+    if is_self {
+        qiro::streamer::shown(field, &real)
+    } else {
+        real
+    }
 }
 
 impl QiroApp {
@@ -96,7 +104,11 @@ impl QiroApp {
                 0,
                 DetailRow {
                     id: "info-phone",
-                    value: format_phone(&user.phone_number),
+                    value: own_masked(
+                        is_self,
+                        qiro::streamer::Field::Phone,
+                        format_phone(&user.phone_number),
+                    ),
                     label: tr(keys::INFO_MOBILE_LABEL).into(),
                     copy: Some(CopyAction {
                         text: copyable_phone(&user.phone_number),
@@ -125,7 +137,11 @@ impl QiroApp {
         if !user.username.is_empty() {
             rows.push(DetailRow {
                 id: "info-username",
-                value: format!("@{}", user.username),
+                value: own_masked(
+                    is_self,
+                    qiro::streamer::Field::Username,
+                    format!("@{}", user.username),
+                ),
                 // Every other active username as "also @b, @c" (tdesktop).
                 label: if other_usernames.is_empty() {
                     tr(keys::INFO_USERNAME_LABEL).into()
@@ -182,6 +198,37 @@ impl QiroApp {
             }),
             None => {}
         }
+        if qiro::extras::shows_reg_date()
+            && let Some((date, bound)) = u64::try_from(user_id)
+                .ok()
+                .and_then(qiro::reg_date::estimate)
+        {
+            let when = qiro::local_time::civil_local(date);
+            let year = when.year.to_string();
+            let (key, month) = match bound {
+                qiro::reg_date::Bound::About => (
+                    keys::Q_EXTRAS_REG_ABOUT,
+                    qiro::local_time::month_name_nominative(when.month),
+                ),
+                qiro::reg_date::Bound::NotBefore => (
+                    keys::Q_EXTRAS_REG_NOT_BEFORE,
+                    qiro::local_time::month_name(when.month),
+                ),
+                qiro::reg_date::Bound::NotAfter => (
+                    keys::Q_EXTRAS_REG_NOT_AFTER,
+                    qiro::local_time::month_name(when.month),
+                ),
+            };
+            rows.push(DetailRow {
+                id: "info-reg-date",
+                value: qiro::lang::tr_with(key, &[("month", month), ("year", &year)]),
+                label: tr(keys::Q_EXTRAS_REG_DATE).into(),
+                copy: None,
+                action: RowAction::None,
+                hint: false,
+                extra_copy: None,
+            });
+        }
         // A set channel is its own card (`profile_personal_channel_card`).
         let personal = info.map_or(0, |i| i.extras.personal_chat_id);
         if is_self && !session.chats.contains_key(&personal) {
@@ -192,20 +239,6 @@ impl QiroApp {
                 copy: None,
                 action: RowAction::PickPersonalChannel,
                 hint: true,
-                extra_copy: None,
-            });
-        }
-        if is_self {
-            let current = info.and_then(|i| i.extras.main_profile_tab);
-            rows.push(DetailRow {
-                id: "info-main-tab",
-                value: current
-                    .map_or(tr(keys::Q_PEOPLE_DEFAULT), |tab| tab.label())
-                    .into(),
-                label: tr(keys::Q_PEOPLE_MAIN_TAB).into(),
-                copy: None,
-                action: RowAction::PickMainTab,
-                hint: current.is_none(),
                 extra_copy: None,
             });
         }
@@ -368,7 +401,6 @@ impl QiroApp {
                 }
                 RowAction::EditBirthday => this.open_birthday_dialog(window, cx),
                 RowAction::PickPersonalChannel => this.open_personal_channel_dialog(cx),
-                RowAction::PickMainTab => this.open_main_tab_dialog(cx),
                 RowAction::EditNote(user_id) => this.open_edit_contact_dialog(*user_id, window, cx),
                 RowAction::Collectible { entity, copy_text } => this.open_collectible_info(
                     entity,

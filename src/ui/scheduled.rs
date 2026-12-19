@@ -892,11 +892,15 @@ impl QiroApp {
                                     .flex_col()
                                     .min_w_0()
                                     .w_full()
-                                    .child(div().text_sm().min_w_0().child(
-                                        // Emoji in the active set's art, like the chat list.
-                                        super::emoji_sprites::one_line(&preview, px(14.))
-                                            .unwrap_or_else(|| preview.clone().into_any_element()),
-                                    ))
+                                    .child(
+                                        div().text_sm().min_w_0().child(
+                                            // Emoji in the active set's art, like the chat list.
+                                            super::emoji_sprites::one_line(&preview, px(14.))
+                                                .unwrap_or_else(|| {
+                                                    preview.clone().into_any_element()
+                                                }),
+                                        ),
+                                    )
                                     .child(
                                         div()
                                             .text_size(px(13.))

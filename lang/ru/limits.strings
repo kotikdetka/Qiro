@@ -1,3 +1,8 @@
 // limits (sliders for mute, auto-delete, downloads and storage; clear history box).
 "qro_auto_download_no_chats" = "В вашем списке чатов пока нет таких чатов.";
 "qro_auto_download_master" = "Скачивать медиафайлы автоматически";
+
+// auto-delete picker about lines (auto_delete.rs)
+"qro_limits_ttl_about_user" = "Новые сообщения у вас и у собеседника будут автоматически удаляться через выбранное время.";
+"qro_limits_ttl_about_group" = "Новые сообщения в этом чате будут автоматически удаляться через выбранное время.";
+"qro_limits_ttl_about_channel" = "Новые сообщения в этом канале будут автоматически удаляться через выбранное время.";

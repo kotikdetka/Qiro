@@ -688,15 +688,17 @@ impl RenderOnce for Button {
 
         let rounding = match self.rounded {
             ButtonRounded::Small => cx.theme().radius * 0.5,
+            // qiro: mokaGram DefaultButtonRadius, max(buttonRadius, 16)
+            // (lib_ui buttons.cpp:51); an icon button of 32 or less is a circle.
             ButtonRounded::Medium if cx.theme().filled_controls => {
                 if matches!(self.variant, ButtonVariant::Ghost | ButtonVariant::Text) {
-                    cx.theme().radius * 2.0
+                    (cx.theme().radius * 2.0).max(gpui::px(16.))
                 } else {
                     cx.theme().radius_full()
                 }
             }
-            ButtonRounded::Medium => cx.theme().radius,
-            ButtonRounded::Large => cx.theme().radius * 2.0,
+            ButtonRounded::Medium => cx.theme().radius.max(gpui::px(16.)),
+            ButtonRounded::Large => (cx.theme().radius * 2.0).max(gpui::px(16.)),
             ButtonRounded::Size(px) => px,
             ButtonRounded::None => Pixels::ZERO,
         };
@@ -1072,6 +1074,9 @@ impl ButtonVariant {
 
     fn text_color(&self, outline: bool, cx: &mut App) -> Hsla {
         match self {
+            // qiro: Telegram's light button (`defaultLightButton`,
+            // `lightButtonFg`) writes in the accent.
+            Self::Default if outline => cx.theme().primary,
             Self::Default => cx.theme().button_foreground,
             Self::Primary => {
                 if outline {

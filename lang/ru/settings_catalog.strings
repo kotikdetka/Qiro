@@ -1,19 +1,19 @@
 // The settings window: page titles, sections and rows the catalogue names.
-"qro_settings_page_account" = "Аккаунт";
+"qro_settings_page_account" = "Мой аккаунт";
 "qro_settings_page_devices" = "Устройства";
-"qro_settings_page_chats" = "Чаты";
+"qro_settings_page_chats" = "Настройки чатов";
 "qro_settings_page_appearance" = "Оформление";
-"qro_settings_page_folders" = "Папки";
+"qro_settings_page_folders" = "Папки с чатами";
 "qro_settings_page_data" = "Данные и память";
 "qro_settings_page_connection" = "Соединение";
 "qro_settings_page_calls" = "Звук и камера";
-"qro_settings_page_power" = "Батарея и анимации";
+"qro_settings_page_power" = "Заряд батареи и анимация";
 "qro_settings_page_language" = "Язык";
 "qro_settings_page_shortcuts" = "Сочетания клавиш";
 "qro_settings_page_system" = "Система";
 "qro_settings_page_telegram" = "Telegram";
 "qro_settings_page_about" = "О Qiro";
-"qro_settings_page_advanced" = "Дополнительно";
+"qro_settings_page_advanced" = "Продвинутые настройки";
 "qro_settings_about_sec_help" = "Помощь";
 "qro_settings_about_version" = "Версия";
 "qro_settings_account_collectible_usernames" = "Коллекционные имена пользователей";

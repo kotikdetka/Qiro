@@ -82,7 +82,8 @@ fn menu_label(label: &'static str, theme: &Theme) -> Div {
         .min_w_0()
         .text_size(px(13.))
         .font_semibold()
-        .truncate()
+        // mokaGram wraps a long label («Приватный режим») to two lines.
+        .line_clamp(2)
         .text_color(theme.foreground)
         .child(label)
 }
@@ -125,13 +126,13 @@ impl super::on_screen::Farewell for MainMenuUi {}
 fn icon(entry: Entry) -> IconName {
     match entry {
         Entry::MyProfile => IconName::CircleUser,
-        Entry::MyStories => IconName::CircleDashed,
+        Entry::MyStories => IconName::CirclePlus,
         Entry::Contacts => IconName::User,
         Entry::Calls => IconName::Phone,
         Entry::EmojiStatus => IconName::Sparkles,
         Entry::Saved => IconName::Bookmark,
-        Entry::NewGroup => IconName::UserPlus,
-        Entry::NewChannel => IconName::RadioTower,
+        Entry::NewGroup => IconName::Users,
+        Entry::NewChannel => IconName::Megaphone,
         Entry::Communities => IconName::Network,
         Entry::MyGroups => IconName::Users,
         Entry::MyChannels => IconName::Megaphone,
@@ -192,7 +193,7 @@ impl QiroApp {
             Entry::MarkRead => tr(keys::CONTEXT_MARK_READ_ALL),
             Entry::Accounts => tr(keys::Q_NAVIGATION_ACCOUNTS),
             Entry::Plugins => tr(keys::Q_EXTRAS_PLUGINS),
-            Entry::Music => tr(keys::Q_EXTRAS_MUSIC),
+            Entry::Music => tr(keys::RIGHTS_CHAT_MUSIC),
             Entry::Feed => tr(keys::Q_EXTRAS_FEED),
             Entry::Settings => tr(keys::MENU_SETTINGS),
         }
@@ -365,8 +366,9 @@ impl QiroApp {
                                 list.child(self.private_mode_row(cx))
                                     .child(self.night_mode_row(cx)),
                             )
-                            // Qiro's footer: the client's name
-                            // semibold over its version, both grey.
+                            // mokaGram's footer (`mainMenuTelegramLabel` /
+                            // `mainMenuVersionLabel`): the client's name
+                            // semibold over «Version X – About», all grey.
                             .child(
                                 div()
                                     .flex()
@@ -377,8 +379,56 @@ impl QiroApp {
                                     .pb_4()
                                     .text_size(px(13.))
                                     .text_color(muted)
-                                    .child(div().font_semibold().child("Qiro Desktop"))
-                                    .child(env!("CARGO_PKG_VERSION")),
+                                    // mokaGram's «Канал – Форум» line; Qiro has a channel only.
+                                    .child(
+                                        div()
+                                            .id("main-menu-channel")
+                                            .mb_1()
+                                            .cursor_pointer()
+                                            .hover(|s| s.underline())
+                                            .child(tr(keys::Q_MISC_MENU_CHANNEL))
+                                            .on_click(cx.listener(|this, _, window, cx| {
+                                                this.set_main_menu_open(false, window, cx);
+                                                this.open_link(
+                                                    qiro::settings_account::QIRO_CHANNEL_URL,
+                                                    cx,
+                                                );
+                                            })),
+                                    )
+                                    .child(
+                                        div()
+                                            .font_semibold()
+                                            .child(qiro::lang::tr(keys::Q_MISC_MENU_APP_NAME)),
+                                    )
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .child(format!(
+                                                "{} \u{2013} ",
+                                                qiro::lang::tr_with(
+                                                    keys::Q_MISC_MENU_VERSION,
+                                                    &[("version", env!("CARGO_PKG_VERSION"))],
+                                                )
+                                            ))
+                                            .child(
+                                                div()
+                                                    .id("main-menu-about")
+                                                    .cursor_pointer()
+                                                    .hover(|s| s.underline())
+                                                    .child(tr(keys::Q_MISC_MENU_ABOUT))
+                                                    .on_click(cx.listener(
+                                                        |this, _, window, cx| {
+                                                            this.set_main_menu_open(
+                                                                false, window, cx,
+                                                            );
+                                                            this.open_settings_on(
+                                                                qiro::settings_catalog::Page::About,
+                                                                cx,
+                                                            );
+                                                        },
+                                                    )),
+                                            ),
+                                    ),
                             ),
                     ),
             )

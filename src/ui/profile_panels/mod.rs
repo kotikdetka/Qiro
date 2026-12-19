@@ -465,6 +465,8 @@ pub(in crate::ui) fn profile_top_card(_cx: &App) -> Div {
         .px(px(PROFILE_COVER_SIDE))
         .pt(px(24.))
         .pb(px(10.))
+        // mokaGram rounds the cover's bottom like its cards (card radius).
+        .rounded_b(px(22.))
 }
 
 /// The fill of the cover's buttons and pills (Qiro `TopBar`): on a
@@ -502,6 +504,7 @@ pub(in crate::ui) fn profile_stack(top: Div, sections: Div) -> AnyElement {
 
 mod about_text;
 pub(super) mod action_row;
+mod birthday_wheel;
 pub(super) mod bot_rows;
 #[cfg(test)]
 #[cfg(feature = "demo-capture")]
@@ -512,7 +515,6 @@ pub(in crate::ui) mod contact_photo_rows;
 mod details_card;
 mod disable_sharing;
 mod edit_contact_save;
-mod main_profile_tab_dialog;
 mod more_menu;
 mod photo_delete;
 mod photo_viewer;

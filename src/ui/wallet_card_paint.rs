@@ -507,6 +507,8 @@ pub(super) fn paint_card(face: &Face, pose: &Pose, window: &mut Window, cx: &mut
 #[cfg(test)]
 mod tests {
     use super::*;
+    // `gpui_kit::*` carries gpui's own `test` macro; keep Rust's.
+    use std::prelude::v1::test;
 
     #[test]
     fn the_light_stacks_to_its_curve() {

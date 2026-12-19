@@ -76,8 +76,11 @@ impl QiroApp {
         if let Some(input) = &self.settings.search.input {
             return input.clone();
         }
-        let input =
-            cx.new(|cx| InputState::new(window, cx).placeholder(tr(keys::Q_SETTINGS_SEARCH)).search_field());
+        let input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(tr(keys::Q_SETTINGS_SEARCH))
+                .search_field()
+        });
         cx.subscribe_in(
             &input,
             window,

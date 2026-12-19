@@ -236,7 +236,7 @@ fn the_banner_shows_over_the_conversation_beside_the_list(cx: &mut TestAppContex
 
 #[gpui_kit::test]
 fn the_banner_is_hidden_in_one_column(cx: &mut TestAppContext) {
-    let (_app, mut vcx) = open(cx, "ready-drop-forward", 600.);
+    let (_app, mut vcx) = open(cx, "ready-drop-forward", 420.);
     assert!(!banner(&mut vcx));
 }
 

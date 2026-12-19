@@ -52,6 +52,32 @@ pub(super) enum Leave {
 
 /// A text field whose edits re-render the dialog (search filters, the
 /// address counter).
+/// mokaGram's section top: a big picture over the centred about line.
+/// shortcut: a system emoji, not mokaGram's animated sticker; swap in
+/// the sticker once Qiro ships its own animations.
+pub(in crate::ui) fn section_header(
+    emoji: &'static str,
+    about: impl Into<gpui_kit::SharedString>,
+    muted: gpui_kit::Hsla,
+) -> gpui_kit::Div {
+    use gpui_kit::{ParentElement as _, Styled as _, div, px};
+    div()
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap_3()
+        .pt_2()
+        .pb_1()
+        .child(div().text_size(px(64.)).line_height(px(76.)).child(emoji))
+        .child(
+            div()
+                .text_size(px(13.))
+                .text_center()
+                .text_color(muted)
+                .child(about.into()),
+        )
+}
+
 pub(super) fn live_input(
     window: &mut Window,
     cx: &mut Context<QiroApp>,
@@ -362,6 +388,15 @@ impl QiroApp {
             View::Chatbots => self.save_business_chatbot(window, cx),
             _ => Leave::Go(None),
         }
+    }
+
+    /// A Business section (not the hub) is open: it shows as a compact
+    /// box over Settings, not in the settings card's place (mokaGram).
+    pub(in crate::ui) fn business_section_open(&self) -> bool {
+        self.dialogs
+            .business_dialog
+            .as_ref()
+            .is_some_and(|d| d.view() != View::Hub)
     }
 
     pub(super) fn business_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {

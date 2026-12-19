@@ -749,6 +749,9 @@ impl QiroApp {
         let Some(row) = self.history.rows.get(ix) else {
             return div().into_any_element();
         };
+        if self.sent_by_blocked_in_group(row) {
+            return div().into_any_element();
+        }
         self.note_stale_chrome(ix, row, cx);
         let first_id = row.first_id();
         let hover = &self.history.row_hover;
@@ -761,6 +764,15 @@ impl QiroApp {
         let element = match first_id {
             Some(id) => hover.area(id, element),
             None => element,
+        };
+        // Qiro's Deleted: a message deleted by someone else stays, faded.
+        let ghost = row
+            .first_message()
+            .is_some_and(|m| qiro::kept_history::is_ghost(m.chat_id.0, m.id.0));
+        let element = if ghost && qiro::kept_history::dims_deleted() {
+            div().opacity(0.55).child(element).into_any_element()
+        } else {
+            element
         };
         let has_day = row.day_label().is_some();
         let covered = self.history.scroll_date.covered_row() == Some(ix);

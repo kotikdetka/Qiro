@@ -411,7 +411,11 @@ pub(crate) fn media_footer_pill(
 /// `text_xs` plus breathing room). Outgoing rows carry delivery marks.
 pub(crate) fn footer_reserve(outgoing: bool) -> Pixels {
     // `:56` when message times carry seconds.
-    let seconds = if qiro::extras::shows_seconds() { 16. } else { 0. };
+    let seconds = if qiro::extras::shows_seconds() {
+        16.
+    } else {
+        0.
+    };
     if outgoing {
         px(62. + seconds)
     } else {

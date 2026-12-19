@@ -3,7 +3,7 @@ use crate::{
     ThemeStyled as _, text::Text, tooltip::ComponentTooltip,
 };
 use gpui::{
-    App, Background, ElementId, Hsla, InteractiveElement, IntoElement, ParentElement as _,
+    AbsoluteLength, App, Background, ElementId, Hsla, InteractiveElement, Rgba, IntoElement, ParentElement as _,
     RenderOnce, SharedString, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
     px,
 };
@@ -200,7 +200,6 @@ impl RenderOnce for Switch {
         // would let the track show through the thumb. Fading the track alone
         // lands on the pixels a grouped fade would: the thumb is `background`.
         let disabled_bg = if checked { checked_bg } else { unchecked_bg }.opacity(0.5);
-        let toggle_bg: Background = cx.theme().tokens.switch_thumb.into();
         let disabled_label_color = cx.theme().muted_foreground;
 
         let (bg_width, bg_height) = match self.size {
@@ -210,9 +209,10 @@ impl RenderOnce for Switch {
             _ => (px(40.), px(24.)),
         };
         // qiro: the M3 thumb grows when on (Small keeps one size).
+        // mokaGram PaintSwitch (mokagram_box_parts.cpp:41): thumb 10 off, 18 on.
         let bar_width = match (self.size, checked) {
             (Size::XSmall | Size::Small, _) => px(12.),
-            (_, false) => px(14.),
+            (_, false) => px(10.),
             (_, true) => px(18.),
         };
         let target_bar = bar_width;
@@ -223,6 +223,32 @@ impl RenderOnce for Switch {
             window,
             cx,
         );
+        // How far on the thumb is (0..1), so the colours follow its spring.
+        let on_t = match self.size {
+            Size::XSmall | Size::Small => {
+                if checked {
+                    1.
+                } else {
+                    0.
+                }
+            }
+            _ => ((bar_width - px(10.)) / px(8.)).clamp(0., 1.),
+        };
+        let off_fg = cx.theme().muted_foreground;
+        let on_fg = self.color.unwrap_or(cx.theme().primary);
+        let mix = |a: Hsla, b: Hsla, t: f32| {
+            let (a, b) = (Rgba::from(a), Rgba::from(b));
+            Hsla::from(Rgba {
+                r: a.r + (b.r - a.r) * t,
+                g: a.g + (b.g - a.g) * t,
+                b: a.b + (b.b - a.b) * t,
+                a: a.a + (b.a - a.a) * t,
+            })
+        };
+        // Track: clear with a 1.6 outline when off, filled when on.
+        let track_bg = Hsla { a: on_fg.a * on_t, ..on_fg };
+        let track_border = mix(off_fg, on_fg, on_t);
+        let thumb_bg = mix(off_fg, cx.theme().primary_foreground, on_t);
         let inset = px(2.);
         let radius = if cx.theme().radius >= px(4.) {
             bg_height
@@ -297,15 +323,19 @@ impl RenderOnce for Switch {
                         // visible on an unchecked track. Its 50% halo alone
                         // lands within a few values of `switch.background`
                         // in both default modes.
-                        .border_1()
-                        .border_color(cx.theme().transparent)
-                        .p(inset - px(1.))
-                        .when(!checked, |this| this.bg(unchecked_bg))
-                        .styles(|styles| {
-                            styles
-                                .checked(|style| style.bg(checked_bg))
-                                .disabled(|style| style.bg(disabled_bg))
+                        .map(|mut this| {
+                            let width = Some(AbsoluteLength::from(px(1.6)));
+                            let edges = &mut this.style().border_widths;
+                            edges.top = width;
+                            edges.right = width;
+                            edges.bottom = width;
+                            edges.left = width;
+                            this
                         })
+                        .border_color(track_border)
+                        .p(inset - px(1.6))
+                        .bg(track_bg)
+                        .styles(|styles| styles.disabled(|style| style.bg(disabled_bg)))
                         // The ring hugs the track, not the row, so the label
                         // stays outside it.
                         .when(is_focused && self.focus_ring_enabled, |this| {
@@ -318,7 +348,7 @@ impl RenderOnce for Switch {
                                 .rounded(radius)
                                 .size(bar_width)
                                 .inset_s(thumb_x, cx)
-                                .bg(toggle_bg),
+                                .bg(thumb_bg),
                         ),
                 )
                 .when_some(self.label, |this, label| {

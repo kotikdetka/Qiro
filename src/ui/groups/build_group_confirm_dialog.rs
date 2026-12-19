@@ -13,7 +13,7 @@ const CONFIRM_WIDTH: f32 = 320.;
 const CONFIRM_AVATAR: f32 = 48.;
 
 /// The checkbox a confirm box offers (tdesktop `DeleteMessagesBox`).
-pub(super) enum ConfirmExtra {
+pub(in crate::ui) enum ConfirmExtra {
     /// "Also delete for {user}": the private chat's history goes for both.
     AlsoFor(String),
     /// "Stop and block bot".
@@ -590,45 +590,25 @@ impl QiroApp {
                     }));
                 Some(bar(mute.into_any_element(), discuss).into_any_element())
             }
-            Some(ChannelMemberStatus::Administrator) => {
-                let can_post = chat.channel_admin_can_post();
-                let note = if can_post {
-                    tr_with(
-                        keys::Q_PEOPLE_POSTING_AS,
-                        &[("title", &chat.title.to_string())],
-                    )
-                } else {
-                    tr(keys::Q_PEOPLE_YOU_ARE_AN_ADMIN_BUT).to_string()
-                };
-                Some(
-                    footer
-                        .child(
-                            Button::new("channel-leave")
-                                .label(tr(keys::PROFILE_LEAVE_CHANNEL))
-                                .ghost()
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.leave_channel(open, cx);
-                                })),
-                        )
-                        .child(
-                            div()
-                                .text_sm()
-                                .text_color(cx.theme().muted_foreground)
-                                .child(note),
-                        )
-                        .into_any_element(),
-                )
-            }
-            Some(ChannelMemberStatus::Creator) => Some(
+            // An admin who can post and the owner get only the composer: no
+            // "Posting as" bar under it, as in Telegram.
+            Some(ChannelMemberStatus::Creator) => None,
+            Some(ChannelMemberStatus::Administrator) if chat.channel_admin_can_post() => None,
+            Some(ChannelMemberStatus::Administrator) => Some(
                 footer
+                    .child(
+                        Button::new("channel-leave")
+                            .label(tr(keys::PROFILE_LEAVE_CHANNEL))
+                            .ghost()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.leave_channel(open, cx);
+                            })),
+                    )
                     .child(
                         div()
                             .text_sm()
                             .text_color(cx.theme().muted_foreground)
-                            .child(tr_with(
-                                keys::Q_PEOPLE_POSTING_AS,
-                                &[("title", &chat.title.to_string())],
-                            )),
+                            .child(tr(keys::Q_PEOPLE_YOU_ARE_AN_ADMIN_BUT)),
                     )
                     .into_any_element(),
             ),

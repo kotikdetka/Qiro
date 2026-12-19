@@ -45,9 +45,7 @@ pub(super) fn hint_bubble(text: &'static str, cx: &App) -> Div {
 }
 
 impl QiroApp {
-    /// tdesktop `HasEnoughLinesForAi` while the recorder is hidden. The kit
-    /// field reports no wrapped line count, so lines are the draft's
-    /// newline-separated lines.
+    /// tdesktop `HasEnoughLinesForAi` while the recorder is hidden.
     fn ai_compose_button_wanted(&self, cx: &App) -> bool {
         let Some(session) = self.session() else {
             return false;
@@ -60,9 +58,15 @@ impl QiroApp {
         }
         let text = self.composer.read(cx).value();
         let max = usize::try_from(session.messages.message_text_length_max).unwrap_or(0);
+        // shortcut: the kit field reports no wrapped line count, so a line
+        // wraps every ~60 characters; read the field's layout if it grows one.
+        let lines = text
+            .lines()
+            .map(|line| line.chars().count().div_ceil(60).max(1))
+            .sum();
         ai_button_visible(
             &text,
-            text.lines().count(),
+            lines,
             !session.messages.ai_compose.styles.is_empty(),
             max,
         )

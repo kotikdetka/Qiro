@@ -28,7 +28,7 @@ impl QiroApp {
     /// (tree and screenshots) wherever it cuts that chat's row.
     pub(super) fn chat_menu_shell(
         &self,
-        chat_id: ChatId,
+        _chat_id: ChatId,
         position: Point<Pixels>,
         rows: Vec<AnyElement>,
         cx: &mut Context<Self>,

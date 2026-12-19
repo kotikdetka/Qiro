@@ -66,18 +66,18 @@ fn the_photo_is_applied_while_its_dialog_is_open(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_dialog_closed_before_the_render_ends_gets_no_photo(cx: &mut TestAppContext) {
+fn your_photo_outlives_the_edit_box(cx: &mut TestAppContext) {
+    // Your own photo is the app's pick (the profile's "Set photo" has no
+    // box), so closing the Edit box meanwhile does not drop it.
     let (app, mut vcx) = open_demo(cx);
     let (before, after) = set_photo(&app, &mut vcx, true);
-    assert_eq!(before, after, "nothing is applied or said");
+    assert_ne!(before, after, "the demo has no account: it is told so");
 }
 
-/// Sweep r4-10 (20-006): a render that ends after the Edit box was closed
-/// and opened again is not set on the new box. The new box is the same
-/// target, so only the render's owner (the old box's sources) tells them
-/// apart.
+/// A render that ends after the Edit box was closed and opened again is
+/// still your photo: the pick belongs to the app, not to either box.
 #[gpui_kit::test]
-fn a_dialog_reopened_before_the_render_ends_gets_no_photo(cx: &mut TestAppContext) {
+fn a_reopened_edit_box_still_gets_your_photo(cx: &mut TestAppContext) {
     let (app, mut vcx) = open_demo(cx);
     let before = app.read_with(&vcx, |app, _| app.connection.note().text().to_string());
     app.update_in(&mut vcx, |app, window, cx| {
@@ -94,5 +94,5 @@ fn a_dialog_reopened_before_the_render_ends_gets_no_photo(cx: &mut TestAppContex
     });
     vcx.run_until_parked();
     let after = app.read_with(&vcx, |app, _| app.connection.note().text().to_string());
-    assert_eq!(before, after, "nothing is applied to the reopened box");
+    assert_ne!(before, after, "the demo has no account: it is told so");
 }

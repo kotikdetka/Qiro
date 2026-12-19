@@ -91,7 +91,8 @@ pub(super) fn action_row(
         .w_full()
         .px_2()
         .py_2()
-        .rounded(px(12.))
+        // mokaGram menu item hover: radius min(h/2, 16).
+        .rounded(px(16.))
         .cursor_pointer()
         .text_sm()
         .text_color(color)

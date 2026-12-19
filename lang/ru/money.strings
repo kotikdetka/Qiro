@@ -55,7 +55,6 @@
 "qro_money_button" = "(кнопка)";
 "qro_money_buy_a_collectible_by_name" = "Купить коллекционный подарок по названию…";
 "qro_money_buy_for_myself" = "Купить себе: {stars}";
-"qro_money_buy_more_stars" = "Купить ещё звёзды";
 "qro_money_buy_stars_for" = "Купить звёзды: {star_count} за {amount}";
 "qro_money_buying" = "Покупка…";
 "qro_money_buying_gifts_needs_a_signed" = "Для покупки подарков нужно войти в аккаунт.";
@@ -203,7 +202,6 @@
 "qro_money_enter_current_password" = "Введите текущий пароль";
 "qro_money_exceptions_remove_fee" = "Исключения · без комиссии";
 "qro_money_exceptions_remove_fee_2" = "Исключения: без комиссии";
-"qro_money_existing_boosts" = "Существующие бусты";
 "qro_money_expired" = "Истекло {date}";
 "qro_money_expiring" = "Истекает {date}";
 "qro_money_export_to_file" = "Экспорт в файл…";
@@ -566,7 +564,6 @@
 "qro_money_you_will_be_able_to" = "Новую партнёрскую программу можно будет запустить только через 24 часа.";
 "qro_money_your_address" = "Ваш адрес";
 "qro_money_your_balance" = "Ваш баланс";
-"qro_money_your_balance_2" = "Ваш баланс: {stars}";
 "qro_money_your_balance_3" = "Ваш баланс: ⭐ {group_digits}";
 "qro_money_your_balance_is" = "Ваш баланс: {stars}.";
 "qro_money_your_balance_is_buy_more" = "Ваш баланс: {stars_text}. Сначала купите ещё звёзды.";
@@ -913,4 +910,19 @@
 "qro_money_auction_top_bidders_lower#few" = "топ-{count} участника";
 "qro_money_auction_top_bidders_lower#many" = "топ-{count} участников";
 "qro_money_auction_top_bidders_lower#other" = "топ-{count} участников";
-
+"qro_money_level_unlocks" = "Уровень {level} открывает";
+"qro_money_spending" = "Траты звёзд";
+"qro_money_spending_total" = "Итого потрачено";
+"qro_money_spending_all_time" = "За всё время";
+"qro_money_spending_30_days" = "За 30 дней";
+"qro_money_spending_loaded" = "Загружено операций";
+"qro_money_spending_by_month" = "По месяцам";
+"qro_money_spending_by_category" = "По категориям";
+"qro_money_spending_top" = "Кому больше всего";
+"qro_money_spending_none" = "Трат пока нет";
+"qro_money_spend_gifts" = "Подарки";
+"qro_money_spend_paid_media" = "Платные медиа";
+"qro_money_spend_paid_messages" = "Платные сообщения";
+"qro_money_spend_subscriptions" = "Подписки";
+"qro_money_spend_ads" = "Реклама";
+"qro_money_spend_other" = "Боты и прочее";

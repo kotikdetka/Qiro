@@ -22,7 +22,8 @@ use crate::{
     v_flex,
 };
 
-pub static ANIMATION_DURATION: LazyLock<Duration> = LazyLock::new(|| Duration::from_secs_f64(0.25));
+// Qiro: tdesktop boxDuration 200 ms (layers.style:37).
+pub static ANIMATION_DURATION: LazyLock<Duration> = LazyLock::new(|| Duration::from_millis(200));
 pub use gpui_base::actions::{Cancel, Confirm};
 
 type OkHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App) -> bool + 'static>;
@@ -209,6 +210,8 @@ pub(crate) struct DialogProps {
     centered: bool,
     close_button: bool,
     back_button: bool,
+    /// What the back arrow does instead of closing the dialog.
+    on_back: Option<CloseHandler>,
     title_size: Option<Pixels>,
 
     overlay: bool,
@@ -231,6 +234,7 @@ impl Default for DialogProps {
             overlay_visible: false,
             close_button: true,
             back_button: false,
+            on_back: None,
             title_size: None,
             overlay_closable: true,
             entrance: DialogEntrance::default(),
@@ -387,23 +391,16 @@ pub(crate) fn overlay_color(overlay: bool, cx: &App) -> Hsla {
     cx.theme().overlay
 }
 
+/// Telegram's box shadow (`roundShadowRadius8px`, lib_ui widgets.style):
+/// black, even on every side, reaching 10 px past the box.
 fn dialog_shadow(delta: f32) -> Vec<BoxShadow> {
-    vec![
-        BoxShadow {
-            color: hsla(0., 0., 0., 0.1 * delta),
-            offset: point(px(0.), px(20.)),
-            blur_radius: px(25.),
-            spread_radius: px(-5.),
-            inset: false,
-        },
-        BoxShadow {
-            color: hsla(0., 0., 0., 0.1 * delta),
-            offset: point(px(0.), px(8.)),
-            blur_radius: px(10.),
-            spread_radius: px(-6.),
-            inset: false,
-        },
-    ]
+    vec![BoxShadow {
+        color: hsla(0., 0., 0., 0.35 * delta),
+        offset: point(px(0.), px(1.)),
+        blur_radius: px(20.),
+        spread_radius: px(0.),
+        inset: false,
+    }]
 }
 
 impl Dialog {
@@ -554,6 +551,16 @@ impl Dialog {
     /// dialog, for a box that stands on a page it returns to (Settings).
     pub fn back_button(mut self, back_button: bool) -> Self {
         self.props.back_button = back_button;
+        self
+    }
+
+    /// The back arrow runs `handler` and leaves the dialog open (a box
+    /// with its own sub-pages goes up one page).
+    pub fn on_back(
+        mut self,
+        handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.props.on_back = Some(Rc::new(handler));
         self
     }
 
@@ -760,7 +767,9 @@ impl RenderOnce for Dialog {
         // Only a titled box with its ✕ gets the arrow: a bare confirmation
         // has neither, and the arrow would sit on its text.
         let back_space =
-            self.props.back_button && self.props.close_button && self.title.is_some();
+            (self.props.back_button || self.props.on_back.is_some())
+                && self.props.close_button
+                && self.title.is_some();
         let title_size = self.props.title_size;
         let visibility = self
             .motion
@@ -917,16 +926,18 @@ impl RenderOnce for Dialog {
                                                 })
                                                 .when_some(self.title, |this, title| {
                                                     this.child(
+                                                        // qiro: mokaGram's box header (design.md
+                                                        // "Шапка"): the title centred, clear of
+                                                        // the 36 round buttons on both sides.
                                                         DialogTitle::new()
-                                                            // Clear of the 36 back button.
-                                                            .pl(if back_space {
+                                                            .text_center()
+                                                            .pl(if back_space || close_space {
                                                                 paddings.left + px(44.)
                                                             } else {
                                                                 paddings.left
                                                             })
-                                                            // Clear of the 36 close button.
-                                                            .pr(if close_space {
-                                                                paddings.right + px(36.)
+                                                            .pr(if back_space || close_space {
+                                                                paddings.right + px(44.)
                                                             } else {
                                                                 paddings.right
                                                             })
@@ -977,6 +988,25 @@ impl RenderOnce for Dialog {
                                             let top = (paddings.top - px(8.)).max(px(8.));
                                             let left = (paddings.left - px(8.)).max(px(8.));
                                             let back_bg = cx.theme().secondary;
+                                            if let Some(on_back) = self.props.on_back.clone() {
+                                                return div()
+                                                    .absolute()
+                                                    .top(top)
+                                                    .left(left)
+                                                    .child(
+                                                        Button::new("back")
+                                                            .ghost()
+                                                            .rounded_full()
+                                                            .size(px(36.))
+                                                            .bg(back_bg)
+                                                            .icon(IconName::ArrowLeft)
+                                                            .accessibility_label("Back")
+                                                            .on_click(move |event, window, cx| {
+                                                                on_back(event, window, cx)
+                                                            }),
+                                                    )
+                                                    .into_any_element();
+                                            }
                                             gpui_base::DialogClose::new()
                                                 .absolute()
                                                 .top(top)
@@ -991,18 +1021,29 @@ impl RenderOnce for Dialog {
                                                         .icon(IconName::ArrowLeft)
                                                         .accessibility_label("Back")
                                                 })
+                                                .into_any_element()
                                         }))
                                         .children(self.props.close_button.then(|| {
                                             // A 36 round button, as the settings header's
                                             // close (Qiro `kRoundSize`), centred on the title.
+                                            // qiro: mokaGram puts it on the left
+                                            // (`MakeHeaderButton`); a back arrow keeps
+                                            // the left, so then it stays on the right.
                                             let top = (paddings.top - px(8.)).max(px(8.));
                                             let right = (paddings.right - px(8.)).max(px(8.));
+                                            let left = (paddings.left - px(8.)).max(px(8.));
                                             let close_bg = cx.theme().secondary;
 
                                             gpui_base::DialogClose::new()
                                                 .absolute()
                                                 .top(top)
-                                                .inset_e(right, cx)
+                                                .map(|close| {
+                                                    if back_space {
+                                                        close.inset_e(right, cx)
+                                                    } else {
+                                                        close.inset_s(left, cx)
+                                                    }
+                                                })
                                                 .trigger(|button| {
                                                     Button::new("close")
                                                         .with_base(button)

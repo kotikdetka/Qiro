@@ -15,7 +15,6 @@
 "lng_menu_my_channels" = "My Channels";
 "lng_menu_my_groups" = "My Groups";
 "lng_menu_my_profile" = "My Profile";
-"lng_menu_my_stories" = "My Stories";
 "lng_menu_night_mode" = "Night Mode";
 "lng_menu_set_status" = "Set Emoji Status";
 "lng_menu_settings" = "Settings";
@@ -36,7 +35,7 @@
 "qro_navigation_communities" = "Communities";
 "qro_navigation_open_a_private_chat_or" = "Open a private chat or channel to choose the gift recipient.";
 "qro_navigation_star_subscriptions" = "Star subscriptions";
-"qro_navigation_stars" = "Stars";
+"qro_navigation_stars" = "My Stars";
 "qro_settings_about_share_qiro" = "Share Qiro";
 "qro_settings_about_link_copied" = "Qiro link copied";
 "qro_settings_about_source_code" = "Source code on GitHub";

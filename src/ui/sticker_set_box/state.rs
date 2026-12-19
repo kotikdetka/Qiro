@@ -516,8 +516,11 @@ impl StickerSetBoxUi {
             confirm: SetConfirm::None,
             rename_input: cx
                 .new(|cx| InputState::new(window, cx).placeholder(tr(keys::Q_MEDIA_SET_NAME))),
-            emoji_search: cx
-                .new(|cx| InputState::new(window, cx).placeholder(tr(keys::Q_MEDIA_SEARCH_EMOJI)).search_field()),
+            emoji_search: cx.new(|cx| {
+                InputState::new(window, cx)
+                    .placeholder(tr(keys::Q_MEDIA_SEARCH_EMOJI))
+                    .search_field()
+            }),
         }
     }
 

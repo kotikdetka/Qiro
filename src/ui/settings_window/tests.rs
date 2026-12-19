@@ -47,6 +47,9 @@ fn new_app_sized(
 
 fn frames(vcx: &mut VisualTestContext) {
     vcx.run_until_parked();
+    // Past the page slide.
+    vcx.executor()
+        .advance_clock(std::time::Duration::from_millis(400));
     for _ in 0..2 {
         vcx.update(|window, cx| window.render_frame(cx));
     }
@@ -54,6 +57,12 @@ fn frames(vcx: &mut VisualTestContext) {
 
 fn shown(vcx: &mut VisualTestContext, selector: &'static str) -> bool {
     vcx.debug_bounds(selector).is_some()
+}
+
+/// Scrolls the page to its end: the card is at most 900 tall.
+pub(super) fn to_page_end(app: &Entity<QiroApp>, vcx: &mut VisualTestContext) {
+    app.read_with(vcx, |app, _| app.settings.page_scroll.scroll_to_bottom());
+    frames(vcx);
 }
 
 fn open_dialog(shell: &Entity<QiroShell>, vcx: &mut VisualTestContext) -> Option<DialogKind> {
@@ -76,8 +85,8 @@ fn settings_cover_the_chats_and_esc_brings_them_back(cx: &mut TestAppContext) {
     });
     frames(vcx);
     assert!(shown(vcx, "settings-window"));
-    // A wide window shows Account until a page is chosen.
-    assert!(shown(vcx, "settings-page-account"));
+    // The modal is one column: the list until a page is chosen.
+    assert!(shown(vcx, "settings-sidebar"));
     vcx.simulate_keystrokes("escape");
     frames(vcx);
     app.read_with(vcx, |app, _| assert!(!app.settings.open()));
@@ -119,7 +128,8 @@ fn a_box_opens_over_settings_and_closing_it_comes_back(cx: &mut TestAppContext) 
         cx.notify();
     });
     frames(vcx);
-    vcx.update(|window, cx| window.click("settings-row-Accounts", cx));
+    // Accounts open from the menu now; the box still opens over Settings.
+    app.update(vcx, |app, cx| app.open_accounts(cx));
     assert_eq!(open_dialog(&shell, vcx), Some(DialogKind::Accounts));
     app.update(vcx, |app, cx| {
         app.account.accounts.dialog = crate::ui::accounts::AccountsDialog::Closed;
@@ -139,6 +149,7 @@ fn log_out_asks_before_signing_out(cx: &mut TestAppContext) {
         cx.notify();
     });
     frames(vcx);
+    to_page_end(&app, vcx);
     vcx.update(|window, cx| window.click("settings-row-log-out", cx));
     assert_eq!(open_dialog(&shell, vcx), Some(DialogKind::LogOut));
     vcx.update(|window, cx| window.click("log-out-cancel", cx));
@@ -261,6 +272,9 @@ fn esc_clears_the_search_before_leaving_settings(cx: &mut TestAppContext) {
     assert_eq!(query(&app, vcx), "");
     assert!(shown(vcx, "settings-page-calls"));
     app.read_with(vcx, |app, _| assert!(app.settings.open()));
+    // The page steps back to the list first, then Settings close.
+    vcx.simulate_keystrokes("escape");
+    frames(vcx);
     vcx.simulate_keystrokes("escape");
     frames(vcx);
     app.read_with(vcx, |app, _| assert!(!app.settings.open()));
@@ -354,6 +368,7 @@ fn notifications_live_on_their_page_and_reset_asks_first(cx: &mut TestAppContext
     assert!(shown(vcx, "settings-page-notifications"));
     assert_eq!(open_dialog(&shell, vcx), None, "no box opens over the page");
 
+    to_page_end(&app, vcx);
     vcx.update(|window, cx| window.click("settings-row-reset-notifications", cx));
     frames(vcx);
     assert!(app.read_with(vcx, |app, _| app.notify.notifications_confirm.is_some()));

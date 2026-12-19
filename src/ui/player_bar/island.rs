@@ -192,22 +192,18 @@ impl QiroApp {
                 // The card grows out of the pill in width, height and
                 // radius together; its contents keep the card's width (no
                 // reflow while it grows) and fade in once there is room.
-                let body = div()
-                    .w(px(CARD_W))
-                    .flex_none()
-                    .child(body)
-                    .with_animation(
-                        "player-island-body",
-                        Animation::new(Duration::from_millis(OPEN_MS)),
-                        |body, t| {
-                            let t = if crate::ui::motion::interface_animations_off() {
-                                1.
-                            } else {
-                                ((t - 0.35) / 0.65).clamp(0., 1.)
-                            };
-                            body.opacity(t)
-                        },
-                    );
+                let body = div().w(px(CARD_W)).flex_none().child(body).with_animation(
+                    "player-island-body",
+                    Animation::new(Duration::from_millis(OPEN_MS)),
+                    |body, t| {
+                        let t = if crate::ui::motion::interface_animations_off() {
+                            1.
+                        } else {
+                            ((t - 0.35) / 0.65).clamp(0., 1.)
+                        };
+                        body.opacity(t)
+                    },
+                );
                 island
                     .flex()
                     .justify_center()

@@ -11,3 +11,6 @@
 "qro_first_run_telegram_title" = "Чаты, звонки и истории";
 "qro_first_run_telegram_body" = "Группы, каналы, голосовые и видеозвонки, истории и несколько аккаунтов одновременно.";
 "qro_first_run_replay" = "Показать приветствие";
+"qro_first_run_style_title" = "Выберите вид";
+"qro_first_run_style_later" = "Это можно изменить в Настройки › Оформление.";
+"qro_first_run_style_wallpaper_later" = "Появится после входа в аккаунт.";

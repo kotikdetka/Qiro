@@ -56,18 +56,21 @@ impl QiroApp {
             .flex()
             .flex_col()
             .gap_3()
-            .child(div().text_sm().text_color(muted).child(about()))
+            .child(super::section_header("🗺️", about(), muted))
             .child(Input::new(&address).aria_label(tr(keys::Q_OPS_ADDRESS)))
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(if len > ADDRESS_MAX {
-                        cx.theme().danger
-                    } else {
-                        muted
-                    })
-                    .child(format!("{len}/{ADDRESS_MAX}")),
-            );
+            // mokaGram shows no counter; Qiro shows it only near the limit.
+            .when(len * 4 > ADDRESS_MAX * 3, |this| {
+                this.child(
+                    div()
+                        .text_xs()
+                        .text_color(if len > ADDRESS_MAX {
+                            cx.theme().danger
+                        } else {
+                            muted
+                        })
+                        .child(format!("{len}/{ADDRESS_MAX}")),
+                )
+            });
         if let Some(map_url) = point.and_then(|p| {
             BusinessLocation {
                 address: String::new(),

@@ -102,6 +102,13 @@ impl QiroApp {
     /// What scrolls `page`, or the screen open over it. Two pages keep their
     /// own handle for the scrolls and paging they do themselves.
     pub(super) fn settings_scroll(&self, page: Page) -> &ScrollHandle {
+        if self
+            .settings
+            .sub()
+            .is_some_and(super::SubPage::is_extras_section)
+        {
+            return &self.settings.section_scroll;
+        }
         if self.settings.sub().is_some() {
             return &self.settings.sub_scroll;
         }

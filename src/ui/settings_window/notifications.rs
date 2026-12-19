@@ -7,7 +7,6 @@ use super::QiroApp;
 use super::rows::{card_note, danger_row, group, titled_card};
 use crate::ui::dialogs::NotificationsConfirm;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::lang::{keys, tr};
 use qiro::telegram::envelope::{NotificationSettingsScope, NotificationSound};

@@ -1,9 +1,9 @@
 // The settings window: page titles, sections and rows the catalogue names.
-"qro_settings_page_account" = "Account";
+"qro_settings_page_account" = "My Account";
 "qro_settings_page_devices" = "Devices";
-"qro_settings_page_chats" = "Chats";
+"qro_settings_page_chats" = "Chat Settings";
 "qro_settings_page_appearance" = "Appearance";
-"qro_settings_page_folders" = "Folders";
+"qro_settings_page_folders" = "Chat Folders";
 "qro_settings_page_data" = "Data and Storage";
 "qro_settings_page_connection" = "Connection";
 "qro_settings_page_calls" = "Call Settings";

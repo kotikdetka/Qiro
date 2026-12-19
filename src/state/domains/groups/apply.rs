@@ -586,6 +586,19 @@ impl Session {
                             bot_commands,
                         );
                     }
+                    // "You joined": your own entry in the member list.
+                    let me = self.my_user_id;
+                    let joined = members
+                        .iter()
+                        .find(|m| {
+                            me.is_some_and(|me| m.member_id == MessageSender::User { user_id: me })
+                        })
+                        .map(|m| m.joined_chat_date);
+                    if let Some(chat) = self.chats.get_mut(&chat_id.0)
+                        && joined.is_some()
+                    {
+                        chat.my_joined_date = joined;
+                    }
                     let total_count = members.len() as i32;
                     if let Some(pending) = pending
                         && self.groups.basic_members_wait_for(chat_id.0, pending.id)

@@ -31,6 +31,10 @@ pub(crate) struct SettingsUi {
     pub(super) page_scroll: ScrollHandle,
     /// Scrolls the screen in `sub`.
     pub(super) sub_scroll: ScrollHandle,
+    /// Scrolls the section window open over Qiro Settings.
+    pub(super) section_scroll: ScrollHandle,
+    /// The section window's search field, while it is open.
+    pub(super) section_search: super::settings_window::SectionSearch,
     /// Holds focus inside the settings window, so Esc steps back.
     pub(super) focus: FocusHandle,
     /// The stickers and masks manager boxes: removals, dragged order and
@@ -52,6 +56,8 @@ pub(crate) struct SettingsUi {
     /// screen's: it is seeded from, and saves into, the call prefs of the
     /// account it was made for, which are per account.
     pub(super) ptt_delay_slider: Option<Entity<gpui_kit::component::slider::SliderState>>,
+    /// Qiro Settings → Tools: the DC ping rows (`ui/extras/tools_page.rs`).
+    pub(super) dc_ping: [super::extras::DcPing; 5],
 }
 
 /// What the operating system's accent color is known to be.
@@ -144,6 +150,8 @@ impl SettingsUi {
             list_scroll: ScrollHandle::new(),
             page_scroll: ScrollHandle::new(),
             sub_scroll: ScrollHandle::new(),
+            section_scroll: ScrollHandle::new(),
+            section_search: Default::default(),
             focus: cx.focus_handle(),
             sticker_manager: Default::default(),
             storage_scroll: super::dialogs::data_storage::StorageScroll::new(),
@@ -152,6 +160,7 @@ impl SettingsUi {
             storage_selected: Default::default(),
             proxy: Default::default(),
             ptt_delay_slider: None,
+            dc_ping: Default::default(),
         }
     }
 }

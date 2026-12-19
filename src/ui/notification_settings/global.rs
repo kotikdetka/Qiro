@@ -284,7 +284,12 @@ impl QiroApp {
                 ),
             )
             .when_some(error, |this, line| {
-                this.child(div().text_size(px(13.)).text_color(cx.theme().danger).child(line))
+                this.child(
+                    div()
+                        .text_size(px(13.))
+                        .text_color(cx.theme().danger)
+                        .child(line),
+                )
             })
             .into_any_element()
     }

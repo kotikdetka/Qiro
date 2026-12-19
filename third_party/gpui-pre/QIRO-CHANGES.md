@@ -879,3 +879,16 @@ read as a jump.
 
 The crate's own tests do not build in Qiro's tree; `src/ui/wheel_glide_tests.rs`
 holds them.
+
+## Hover fill fade
+
+`elements/div.rs`: `set_hover_fade(true)` makes a hover style's solid
+background fade in and out over `HOVER_FADE` (120 ms, tdesktop
+`universalDuration`) instead of switching at once. Progress lives in
+`ElementHoverState` (`fade`, `fade_at`, on the background executor's clock);
+other hover fields still apply at once. Off by default, so tests see hover
+styles immediately; Qiro's `main.rs` turns it on.
+The blend between the base and hover fills is a premultiplied lerp
+(`blend_hover_fill`): a transparent base (often transparent white) would
+otherwise tint the fade and flash lighter than the end colour. Test:
+`hover_fade_tests` (the crate's own test target does not build here; the math was checked separately).

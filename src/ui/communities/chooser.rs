@@ -45,8 +45,11 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) {
         self.ask_community_candidates();
-        let search =
-            cx.new(|cx| InputState::new(window, cx).placeholder(tr(keys::Q_OPS_SEARCH_CHATS)).search_field());
+        let search = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(tr(keys::Q_OPS_SEARCH_CHATS))
+                .search_field()
+        });
         let typed = cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
                 cx.notify();

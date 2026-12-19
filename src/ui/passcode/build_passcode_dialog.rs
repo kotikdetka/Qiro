@@ -22,15 +22,6 @@ impl QiroApp {
                 PasscodeView::Change => tr(keys::PASSCODE_CHANGE),
                 PasscodeView::Remove => tr(keys::Q_PREFS_TURN_OFF_PASSCODE),
             };
-            let footer = div().flex().justify_end().child(
-                Button::new("close-passcode")
-                    .label(tr(keys::CLOSE))
-                    .ghost()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.close_passcode(window, cx);
-                        this.close_kit_dialog_if_done(DialogKind::Passcode, window, cx);
-                    })),
-            );
             dialog
                 .overlay(true)
                 .title(crate::ui::shell::dialog_title(title))
@@ -41,7 +32,6 @@ impl QiroApp {
                         content.child(body)
                     }
                 }))
-                .footer(footer)
                 .on_close(on_close)
         })
     }
@@ -275,6 +265,8 @@ impl QiroApp {
                         .child(tr(keys::Q_PREFS_CUSTOM_TIME_IS_HOURS_MINUTES)),
                 ),
         );
+        section = section.child(self.lock_inactive_section(busy, cx));
+        section = section.child(self.wipe_section(busy, cx));
         if self.system_unlock_offered() {
             section = section.child(
                 div()

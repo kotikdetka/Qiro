@@ -68,7 +68,8 @@ impl StartFilesUi {
     pub(super) fn new(window: &mut Window, cx: &mut Context<QiroApp>) -> Self {
         let search = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_MISC_SEARCH_CHATS)).search_field()
+                .placeholder(tr(keys::Q_MISC_SEARCH_CHATS))
+                .search_field()
                 .auto_grow(1, 1)
                 .submit_on_enter(true)
         });

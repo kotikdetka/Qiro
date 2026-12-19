@@ -373,19 +373,9 @@ impl QiroApp {
                 .gap_2()
                 .child(box_title(tr(keys::Q_MONEY_AFFILIATE_PROGRAMS)))
                 .child(rows);
-            let footer = div().flex().justify_end().w_full().child(
-                Button::new("earn-programs-close")
-                    .label(tr(keys::CLOSE))
-                    .ghost()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.close_programs_box(cx);
-                        this.close_kit_dialog_if_done(DialogKind::EarnPrograms, window, cx);
-                    })),
-            );
             dialog
                 .overlay(true)
                 .content(one_shot(body.into_any_element()))
-                .footer(footer)
                 .on_close(on_close)
         })
     }

@@ -298,6 +298,7 @@ impl QiroApp {
         }
         if self.route_poll_option_emoji(emoji.as_ref(), window, cx)
             || self.route_group_title_emoji(emoji.as_ref(), window, cx)
+            || self.route_quick_reply_emoji(emoji.as_ref(), window, cx)
         {
             return;
         }
@@ -340,7 +341,7 @@ impl QiroApp {
             return;
         }
         // A chat title takes standard emoji only (tdesktop `PeerTitle`).
-        if self.group_title_emoji_active() {
+        if self.text_field_emoji_active() {
             return;
         }
         if !self.session().is_some_and(|s| s.my_is_premium()) {
@@ -401,7 +402,7 @@ impl QiroApp {
         // field has no sticker or GIF tabs).
         // The send box's caption too (tdesktop `SendFilesBox`).
         let emoji_only = (self.live_story_shown().is_some() && self.story_reply_panel_active())
-            || self.group_title_emoji_active()
+            || self.text_field_emoji_active()
             || self.send_box_shown();
         // One rounded track across the panel, three equal segments; the
         // shown tab filled with the accent.
@@ -543,8 +544,11 @@ impl QiroApp {
                 .flex_none()
                 .gap(px(3.))
                 .px_2()
-                .border_t_1()
-                .border_color(cx.theme().border)
+                // mokaGram draws the line over the footer only in the status picker
+                // (tabbed_selector.cpp `_bottomShadow`, Mode::EmojiStatus).
+                .when(self.pickers.media_panel.status().is_some(), |this| {
+                    this.border_t_1().border_color(cx.theme().border)
+                })
                 .overflow_x_scroll()
                 .children(sections.into_iter().enumerate().map(|(index, section)| {
                     let icon: AnyElement = match section.icon {
@@ -621,10 +625,10 @@ impl QiroApp {
             .flex()
             .flex_col()
             .map(|this| crate::ui::chrome::dropdown::corners(this, metrics))
-            .border_1()
+            // mokaGram's panel has no outline, only its shadow.
             .glass_or(GlassRole::Panel, cx, |this| {
                 crate::ui::chrome::dropdown::shadow(
-                    this.border_color(cx.theme().border).bg(cx.theme().popover),
+                    this.bg(cx.theme().popover),
                     metrics,
                     cx.theme(),
                 )

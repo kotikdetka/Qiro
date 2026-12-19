@@ -120,7 +120,7 @@ impl QiroApp {
             can_view_revenue: full_info.is_some_and(|info| {
                 info.admin.can_get_revenue_statistics || info.admin.can_get_star_revenue_statistics
             }),
-            can_edit_stories: is_owner,
+            can_edit_stories: is_owner || is_self,
             can_manage: self.profile_can_manage(target),
             can_set_personal_channel: is_owner && is_public && !has_personal_channel,
             has_discussion: target
@@ -224,6 +224,11 @@ impl QiroApp {
                     self.open_group_settings_view(id, GroupSettingsView::Boosts, cx);
                 }
             }
+            E::BoostChat { .. } => {
+                if let Some(id) = chat {
+                    self.open_boost_box_for(id, cx);
+                }
+            }
             E::Monetization => {
                 if let Some(id) = chat {
                     self.open_earn(
@@ -237,7 +242,8 @@ impl QiroApp {
                 }
             }
             E::StoryArchive => {
-                if let Some(id) = chat {
+                // Your own stories live in the chat with yourself (its id is yours).
+                if let Some(id) = chat.or(user.map(ChatId)) {
                     self.open_story_page(id, window, cx);
                 }
             }
@@ -394,6 +400,8 @@ fn entry_label(entry: ProfileMenuEntry) -> (&'static str, IconName) {
         E::SendGift => (tr(keys::PROFILE_GIFT_PREMIUM), IconName::Gift),
         E::Statistics => (tr(keys::STATS_TITLE), IconName::ChartBar),
         E::Boosts => (tr(keys::BOOSTS_TITLE), IconName::Zap),
+        E::BoostChat { group: false } => (tr(keys::BOOST_CHANNEL_BUTTON), IconName::Zap),
+        E::BoostChat { group: true } => (tr(keys::BOOST_GROUP_BUTTON), IconName::Zap),
         E::Monetization => (tr(keys::CHANNEL_EARN_TITLE), IconName::CircleDollarSign),
         E::StoryArchive => (tr(keys::STORIES_ARCHIVE_BUTTON), IconName::Archive),
         E::Manage(ManageLabel::Bot) => (tr(keys::MANAGE_BOT_TITLE), IconName::Settings),

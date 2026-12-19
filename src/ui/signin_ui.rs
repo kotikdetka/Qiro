@@ -112,7 +112,11 @@ pub(super) static QR_FIRST: std::sync::atomic::AtomicBool =
 
 impl SignInUi {
     pub(super) fn new(window: &mut Window, cx: &mut Context<QiroApp>) -> Self {
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder(tr(keys::Q_OPS_SEARCH)).search_field());
+        let search = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(tr(keys::Q_OPS_SEARCH))
+                .search_field()
+        });
         cx.subscribe_in(
             &search,
             window,

@@ -387,6 +387,20 @@ pub fn bg_deep() -> Rgba {
 pub fn bg_canvas() -> Rgba {
     pick_key(K::FilterInputInactiveBg, 0x1c1c1d, 0xffffff, Some(0x0))
 }
+/// The open chat's header in Qiro Dark: mokaGram night's top bar, #212121
+/// (measured on mokaGram). `None` elsewhere: the header keeps the sidebar
+/// fill.
+#[inline]
+pub fn chat_header_bg() -> Option<Rgba> {
+    (dark() && !high_contrast() && super::app_theme::installed(K::WindowBg).is_none())
+        .then(|| super::chat_palette::recolor(hex(0x212121)))
+}
+/// The pinned bar under it: a step darker, #181818 (measured on
+/// mokaGram); else the panel fill.
+#[inline]
+pub fn pinned_bar_bg() -> Rgba {
+    pick_key(K::FilterInputInactiveBg, 0x181818, 0xffffff, Some(0x0))
+}
 #[inline]
 pub fn bg_subtle() -> Rgba {
     pick_key(K::WindowBgOver, 0x303030, 0xe4e6ea, Some(0x0))
@@ -395,10 +409,6 @@ pub fn bg_subtle() -> Rgba {
 pub fn bg_black() -> Rgba {
     // Deliberate black chips stay black in both modes.
     hex(0x000000)
-}
-#[inline]
-pub fn bg_code() -> Rgba {
-    pick_key(K::FilterInputInactiveBg, 0x2c2c2e, 0xeceef1, Some(0x0))
 }
 /// A code block's editor surface, as VS Code's Dark+ / Light+ draw it:
 /// one step off the bubble in either bubble color, so the block reads as an
@@ -501,7 +511,7 @@ mod tests {
         assert_eq!(danger(), hex(0xff5f57));
         assert_eq!(success(), hex(0x34c27a));
         set_high_contrast(false);
-        assert_eq!(bg_canvas(), hex(0x282828));
+        assert_eq!(bg_canvas(), hex(0x1c1c1d));
         assert_eq!(text_primary(), hex(0xffffff));
         assert_eq!(accent(), hex(0x0a84ff));
     }

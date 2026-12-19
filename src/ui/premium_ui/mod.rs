@@ -9,7 +9,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::chat_theme::{fill_muted, success};
+use super::chat_theme::fill_muted;
 use super::message_text::format_unix_date_time;
 use super::scroll_load::{loading_row, watch};
 use super::shell::{DialogKind, QiroShell};
@@ -202,6 +202,7 @@ impl QiroApp {
     }
 
     fn select_tx(&mut self, id: Option<String>, cx: &mut Context<Self>) {
+        // The receipt is a small box the Stars page draws over itself.
         if let Some(hub) = self.hub_mut() {
             hub.stars.select(id);
         }
@@ -225,8 +226,8 @@ impl QiroApp {
             let hub = &session.payments.hub;
             let muted = cx.theme().muted_foreground;
             let mut body = div().flex().flex_col().gap_3();
-            if let Some(tx) = hub.selected_tx() {
-                body = body.child(tx_details(session, tx, cx));
+            if hub.stars.spending_shown() {
+                body = body.child(stars_spending::spending_body(session, cx));
             } else {
                 body = body.child(stars_header(
                     hub.balance.map_or("\u{2013}".to_string(), |b| b.label()),
@@ -238,6 +239,7 @@ impl QiroApp {
                 links.extend(this.stars_stats_button(cx));
                 links.push(super::stars_gift_ui::gift_stars_button(cx));
                 links.extend(this.stars_earn_button(cx));
+                links.push(stars_spending::spending_button(cx));
                 body = body.child(crate::ui::settings_window::rows::group(None, links));
                 // The history: pill tabs over the rows, in one card.
                 let mut tabs = div().flex().gap_1().p(px(6.));
@@ -304,14 +306,19 @@ impl QiroApp {
             }
             let scroll = this.payments.stars_scroll.clone();
             let body = watch(body, cx, Self::stars_more);
+            let receipt = Rc::new(Cell::new(this.star_tx_card(cx)));
+            let app = cx.entity();
             dialog
                 .content(crate::ui::shell::scrollable_dialog_content_tracked(
                     Some(scroll),
                     {
                         let body = Rc::new(Cell::new(Some(body.into_any_element())));
-                        move |content, _, _| {
+                        move |content, window, cx| {
                             let body = body.take().unwrap_or_else(|| div().into_any_element());
-                            content.child(body)
+                            let layer = receipt.take().map(|card| {
+                                star_receipt::star_tx_layer(card, app.clone(), window, cx)
+                            });
+                            content.child(body).children(layer)
                         }
                     },
                 ))
@@ -550,7 +557,7 @@ pub(in crate::ui) fn star_tx_row(
             };
             crate::ui::message_text::kit_avatar_element(
                 name.as_deref().unwrap_or_default(),
-                photo.as_deref().map(std::path::Path::new),
+                photo.map(std::path::Path::new),
                 px(40.),
             )
             .into_any_element()
@@ -625,92 +632,6 @@ pub(in crate::ui) fn star_tx_row(
                 .text_color(amount_color)
                 .child(tx.amount.signed_label())
                 .child(crate::ui::earn::star_icon(14.)),
-        )
-        .into_any_element()
-}
-
-fn tx_details(session: &Session, tx: &StarTx, cx: &mut Context<QiroApp>) -> AnyElement {
-    div()
-        .flex()
-        .flex_col()
-        .gap_2()
-        .child(
-            Button::new("stars-back")
-                .label(tr(keys::Q_MONEY_BACK_2))
-                .ghost()
-                .small()
-                .on_click(cx.listener(|this, _, _, cx| this.select_tx(None, cx))),
-        )
-        .child(star_tx_facts(session, tx, cx))
-        .into_any_element()
-}
-
-/// A Stars transaction's receipt: the amount, what it was and its facts.
-pub(in crate::ui) fn star_tx_facts(
-    session: &Session,
-    tx: &StarTx,
-    cx: &mut Context<QiroApp>,
-) -> AnyElement {
-    let id = tx.id.clone();
-    let mut col = div().flex().flex_col().gap_2();
-    col = col.child(
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap_1()
-            .py_2()
-            .child(
-                div()
-                    .text_size(px(28.))
-                    .font_semibold()
-                    .text_color(if tx.is_incoming() {
-                        success().into()
-                    } else {
-                        cx.theme().foreground
-                    })
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_1()
-                            .child(tx.amount.signed_label())
-                            .child(crate::ui::earn::star_icon(13.)),
-                    ),
-            )
-            .child(div().font_semibold().child(tx.title.clone())),
-    );
-    if !tx.detail.is_empty() {
-        col = col.child(fact_row(tr(keys::Q_MONEY_DETAILS), tx.detail.clone(), cx));
-    }
-    if let Some(peer) = tx.peer {
-        col = col.child(fact_row(
-            tr(keys::Q_MONEY_WITH),
-            session.sender_label(peer),
-            cx,
-        ));
-    }
-    col = col.child(fact_row(
-        tr(keys::GIFT_RESALE_DATE),
-        format_unix_date_time(tx.date as i64),
-        cx,
-    ));
-    if tx.is_refund {
-        col = col.child(fact_row(
-            tr(keys::Q_MONEY_STATUS),
-            tr(keys::Q_MONEY_REFUNDED).to_string(),
-            cx,
-        ));
-    }
-    col.child(fact_row(tr(keys::Q_MONEY_TRANSACTION_ID), id.clone(), cx))
-        .child(
-            Button::new("stars-copy-id")
-                .label(tr(keys::Q_MONEY_COPY_TRANSACTION_ID))
-                .ghost()
-                .small()
-                .on_click(cx.listener(move |_, _, _, cx| {
-                    cx.write_to_clipboard(ClipboardItem::new_string(id.clone()));
-                })),
         )
         .into_any_element()
 }
@@ -983,4 +904,9 @@ mod promo;
 mod public_links;
 mod purchase;
 mod star_packs;
+mod star_receipt;
+pub(in crate::ui) use star_receipt::star_tx_facts;
+mod star_model;
+mod star_motion;
 mod stars_cover;
+mod stars_spending;

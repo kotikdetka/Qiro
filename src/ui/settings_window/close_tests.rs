@@ -92,6 +92,8 @@ fn closing_settings_drops_log_out(cx: &mut TestAppContext) {
         cx.notify();
     });
     frames(vcx);
+    app.read_with(vcx, |app, _| app.settings.page_scroll.scroll_to_bottom());
+    frames(vcx);
     vcx.update(|window, cx| window.click("settings-row-log-out", cx));
     frames(vcx);
     assert!(app.read_with(vcx, |app, _| {

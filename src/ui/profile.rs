@@ -81,6 +81,7 @@ impl QiroApp {
                     Some(ProfileField::Name) => keys::Q_PEOPLE_EDIT_NAME_TITLE,
                     Some(ProfileField::Bio) => keys::INFO_BIO_LABEL,
                     Some(ProfileField::Username) => keys::INFO_USERNAME_LABEL,
+                    Some(ProfileField::Photo) => keys::PROFILE_SET_PHOTO_BUTTON,
                 })));
             let dialog = if focus.is_some() {
                 dialog.w(px(400.))
@@ -109,6 +110,8 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                // The photo box has only its panel's own buttons.
+                .when(focus == Some(ProfileField::Photo), |footer| footer.hidden())
                 .child(
                     Button::new("edit-profile-cancel")
                         .label(tr(keys::CANCEL))
@@ -146,6 +149,13 @@ impl QiroApp {
                 .footer(footer)
                 .on_close(on_close)
         })
+    }
+
+    /// Edit profile: the Settings "Account" page, in place of the old
+    /// whole-profile box.
+    pub(super) fn open_account_page(&mut self, cx: &mut Context<Self>) {
+        self.dismiss_profile_modal();
+        self.open_settings(Some(qiro::settings_catalog::Page::Account), cx);
     }
 
     /// A5: open the edit-profile dialog prefilled from the current user
@@ -207,6 +217,7 @@ impl QiroApp {
             ProfileField::Name => dialog.first_name_input.clone(),
             ProfileField::Bio => dialog.bio_input.clone(),
             ProfileField::Username => dialog.username_input.clone(),
+            ProfileField::Photo => return,
         };
         input.update(cx, |input, cx| input.focus(window, cx));
         cx.notify();
@@ -243,7 +254,24 @@ impl QiroApp {
         }
     }
 
+    /// The photo box closes once its camera or emoji panel has: a shot
+    /// or an emoji went on to the crop, or Back was pressed.
+    pub(super) fn close_finished_photo_box(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let done = self
+            .dialogs
+            .edit_profile_dialog
+            .as_ref()
+            .is_some_and(|d| d.focus == Some(ProfileField::Photo))
+            && !self.dialogs.profile_photo_sources.is_open();
+        if done {
+            self.close_edit_profile_dialog(cx);
+            self.close_kit_dialog_if_done(DialogKind::EditProfile, window, cx);
+        }
+    }
+
     pub(super) fn close_edit_profile_dialog(&mut self, cx: &mut Context<Self>) {
+        // A camera goes with the box; a file or clipboard pick stays.
+        self.dialogs.profile_photo_sources.close_panel();
         let waiting = self
             .dialogs
             .edit_profile_dialog
@@ -724,6 +752,8 @@ impl QiroApp {
                     .child(verdict_line)
                     .child(usernames_body)
                     .into_any_element(),
+                // The panel is gone: the box closes on the next frame.
+                ProfileField::Photo => div().into_any_element(),
             };
             return Some(
                 div()

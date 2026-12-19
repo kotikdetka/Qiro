@@ -176,7 +176,7 @@ impl QiroApp {
                 .map(|live| &live.driver.session),
         };
         self.account.passcode.is_locked()
-            || session.is_some_and(|s| !s.settings.notify_view.shows_name())
+            || session.is_some_and(|s| !s.notify_view_now().shows_name())
     }
 
     /// Linux: `CloseNotification` for the chat's toast on a worker thread,
@@ -235,7 +235,7 @@ impl QiroApp {
         let locked = self.account.passcode.is_locked()
             || self
                 .session()
-                .is_some_and(|s| !s.settings.notify_view.shows_name());
+                .is_some_and(|s| !s.notify_view_now().shows_name());
         let notification = if locked {
             queued.for_locked_display()
         } else {

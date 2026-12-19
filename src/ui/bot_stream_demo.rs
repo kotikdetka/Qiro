@@ -66,7 +66,9 @@ fn drafts() -> Vec<(u64, usize)> {
 /// How long after the last draft the final message arrives.
 const FINAL_AFTER_MS: u64 = 120;
 /// Frames recorded after the final message.
+#[cfg(feature = "demo-capture")]
 const TAIL_MS: u64 = 1200;
+#[cfg(feature = "demo-capture")]
 const FRAME_MS: u64 = 1000 / 60;
 
 fn escape(text: &str) -> String {

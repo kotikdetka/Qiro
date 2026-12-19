@@ -32,9 +32,9 @@ pub(in crate::ui) fn under_media(chips: Stateful<Div>) -> Stateful<Div> {
 
 /// Where a reaction row stands.
 #[derive(Clone, Copy)]
-pub(in crate::ui) enum ChipPlace<'a> {
+pub(in crate::ui) enum ChipPlace {
     /// Inside the bubble, closing it: the time rides on the row's line.
-    InBubble(&'a super::super::message_text::FooterMeta),
+    InBubble,
     /// On the chat background, under bubble-less media or a service
     /// message: the chips take the service pill colors and the time stays
     /// elsewhere (tdesktop reactions without `Flag::InBubble`).

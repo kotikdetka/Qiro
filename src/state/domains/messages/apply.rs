@@ -497,6 +497,9 @@ impl Session {
                 } else {
                     message_ids
                 };
+                // Qiro's Deleted: others' messages stay in the chat as copies.
+                let message_ids =
+                    self.keep_deleted_rows(chat_id, message_ids, is_permanent && !from_cache);
                 if let Some(list) = self
                     .messages
                     .pinned_messages

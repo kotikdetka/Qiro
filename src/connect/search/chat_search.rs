@@ -509,15 +509,38 @@ impl<S: JsonSender> ConnectDriver<S> {
         if let Some(day) = calendar.day(day_number) {
             return self.jump_to_message_with(day.message_id, DateJumpMode::Exact);
         }
-        let chat_id = calendar.chat_id;
+        self.ask_message_by_date(
+            calendar.chat_id,
+            crate::search_filters::before_day_date(day_number),
+        )
+    }
+
+    /// "Go to start" (mokaGram `addMokagramToStart`): a date before the
+    /// whole chat finds nothing, and that 404 lands on the oldest message.
+    pub fn jump_to_chat_start(&mut self) -> Result<Option<RequestId>, ConnectSendError> {
+        if !self.chats_path_active() {
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        let Some(chat_id) = self.session.open_chat_id() else {
+            return Ok(None);
+        };
+        let window = self.session.view_in_place();
+        self.session.search.clear_date_jump_note_for(window);
+        self.ask_message_by_date(chat_id, 1)
+    }
+
+    fn ask_message_by_date(
+        &mut self,
+        chat_id: ChatId,
+        date: i32,
+    ) -> Result<Option<RequestId>, ConnectSendError> {
         let extra = self
             .session
             .request(RequestPurpose::GetChatMessageByDate, Some(chat_id));
-        match self.sender.send_json(&get_chat_message_by_date(
-            extra,
-            chat_id,
-            crate::search_filters::before_day_date(day_number),
-        )) {
+        match self
+            .sender
+            .send_json(&get_chat_message_by_date(extra, chat_id, date))
+        {
             Ok(()) => {
                 self.session.begin_jump_ask(extra);
                 Ok(Some(extra))

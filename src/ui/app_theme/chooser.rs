@@ -9,8 +9,7 @@ use super::editor::EditorSource;
 use super::{CustomTheme, QiroApp};
 use crate::ui::appearance::AccentSelect;
 use crate::ui::status_note::StatusNote;
-use gpui_kit::component::StyledExt;
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::assets::IconName;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::theme::ActiveTheme;
 use gpui_kit::prelude::FluentBuilder;
@@ -35,8 +34,11 @@ fn builtin_preview(theme: BuiltinTheme, accent: Option<u32>) -> [u32; 3] {
     }
 }
 
-/// A theme tile: the chat background with an incoming and an outgoing
-/// bubble (tdesktop `CloudListCheck`), and the name under it.
+/// A theme tile as tdesktop's `CloudListCheck` draws it (settings.style
+/// `settingsTheme*`): an 80 × 92 card of the chat background, radius 6,
+/// a 40 × 14 incoming bubble at (6, 8) and the outgoing one 6 under it on
+/// the right, a 22 radio 12 from the bottom, a 2 px accent outline when
+/// chosen, and the name under the card.
 fn theme_tile(
     id: impl Into<ElementId>,
     name: SharedString,
@@ -45,13 +47,29 @@ fn theme_tile(
     cx: &App,
 ) -> Stateful<Div> {
     let theme = cx.theme();
-    let bubble = |color: u32, width: f32| div().h(px(10.)).w(px(width)).rounded(px(16.)).bg(rgb(color));
+    let bubble = |color: u32| div().h(px(14.)).w(px(40.)).rounded(px(2.)).bg(rgb(color));
+    let radio = div()
+        .size(px(22.))
+        .rounded_full()
+        .border_2()
+        .border_color(if selected {
+            theme.primary
+        } else {
+            theme.muted_foreground
+        })
+        .flex()
+        .items_center()
+        .justify_center()
+        .when(selected, |this| {
+            this.child(div().size(px(10.)).rounded_full().bg(theme.primary))
+        });
     div()
         .id(id.into())
         .flex()
         .flex_col()
         .items_center()
-        .gap_1()
+        .gap(px(7.))
+        .w(px(80.))
         .role(gpui_kit::Role::Button)
         .aria_label(format!(
             "{name}{}",
@@ -65,29 +83,49 @@ fn theme_tile(
         .cursor_pointer()
         .child(
             div()
-                .w(px(88.))
-                .h(px(60.))
-                .p_2()
-                .flex()
-                .flex_col()
-                .justify_end()
-                .gap_1p5()
-                .rounded_lg()
+                .relative()
+                .w(px(80.))
+                .h(px(92.))
+                .rounded(px(6.))
                 .overflow_hidden()
                 .bg(rgb(background))
-                .border_2()
-                .border_color(if selected {
-                    theme.primary
-                } else {
-                    theme.border
-                })
-                .child(bubble(incoming, 52.))
-                .child(div().flex().justify_end().child(bubble(outgoing, 44.))),
+                .when(selected, |this| this.border_2().border_color(theme.primary))
+                .child(
+                    div()
+                        .absolute()
+                        .left(px(6.))
+                        .top(px(8.))
+                        .child(bubble(incoming)),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .right(px(6.))
+                        .top(px(28.))
+                        .child(bubble(outgoing)),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .bottom(px(12.))
+                        .flex()
+                        .justify_center()
+                        .child(radio),
+                ),
         )
         .child(
             div()
-                .text_xs()
-                .when(selected, |this| this.font_semibold())
+                .w_full()
+                .text_center()
+                .truncate()
+                .text_size(px(13.))
+                .text_color(if selected {
+                    theme.primary
+                } else {
+                    theme.muted_foreground
+                })
                 .child(name),
         )
 }
@@ -323,60 +361,67 @@ impl QiroApp {
                 ),
             );
         }
+        // mokaGram draws these as settings rows (icon, title, chevron),
+        // not outlined buttons; the card's 4 px inset is kept by -12.
+        use crate::ui::settings_window::rows::{danger_row, icon_row};
         let mut actions = div()
             .flex()
-            .flex_wrap()
-            .gap_2()
-            .child(
-                Button::new("app-theme-import")
-                    .label(tr(keys::Q_MISC_IMPORT_THEME_FILE))
-                    .outline()
-                    .on_click(cx.listener(|this, _, _, cx| this.import_theme_file(cx))),
-            )
-            .child(
-                Button::new("app-theme-create")
-                    .label(tr(keys::SETTINGS_BG_THEME_CREATE))
-                    .outline()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_theme_editor(EditorSource::Current, window, cx)
-                    })),
-            );
+            .flex_col()
+            .mx(px(-12.))
+            .child(icon_row(
+                "app-theme-import",
+                IconName::FolderOpen,
+                tr(keys::Q_MISC_IMPORT_THEME_FILE),
+                IconName::ChevronRight,
+                cx.listener(|this, _, _, cx| this.import_theme_file(cx)),
+                cx,
+            ))
+            .child(icon_row(
+                "app-theme-create",
+                IconName::Brush,
+                tr(keys::SETTINGS_BG_THEME_CREATE),
+                IconName::ChevronRight,
+                cx.listener(|this, _, window, cx| {
+                    this.open_theme_editor(EditorSource::Current, window, cx)
+                }),
+                cx,
+            ));
         if let Some(name) = selected_name {
             let (edit, export, delete) = (name.clone(), name.clone(), name);
             actions = actions
-                .child(
-                    Button::new("app-theme-edit")
-                        .label(tr(keys::THEME_EDIT))
-                        .ghost()
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.open_theme_editor(EditorSource::Custom(edit.clone()), window, cx)
-                        })),
-                )
-                .child(
-                    Button::new("app-theme-export")
-                        .label(tr(keys::Q_MISC_EXPORT))
-                        .ghost()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            match store::load(&Self::themes_dir(), &export) {
-                                Ok(file) => this.export_theme_file(file, &export, cx),
-                                Err(err) => {
-                                    this.set_note(StatusNote::error(err.note()));
-                                    cx.notify();
-                                }
+                .child(icon_row(
+                    "app-theme-edit",
+                    IconName::Pencil,
+                    tr(keys::THEME_EDIT),
+                    IconName::ChevronRight,
+                    cx.listener(move |this, _, window, cx| {
+                        this.open_theme_editor(EditorSource::Custom(edit.clone()), window, cx)
+                    }),
+                    cx,
+                ))
+                .child(icon_row(
+                    "app-theme-export",
+                    IconName::Download,
+                    tr(keys::Q_MISC_EXPORT),
+                    IconName::ChevronRight,
+                    cx.listener(move |this, _, _, cx| {
+                        match store::load(&Self::themes_dir(), &export) {
+                            Ok(file) => this.export_theme_file(file, &export, cx),
+                            Err(err) => {
+                                this.set_note(StatusNote::error(err.note()));
+                                cx.notify();
                             }
-                        })),
-                )
-                .child(
-                    Button::new("app-theme-delete")
-                        .label(tr(keys::THEME_DELETE))
-                        .ghost()
-                        .danger()
-                        .on_click(
-                            cx.listener(move |this, _, _, cx| {
-                                this.delete_custom_theme(&delete, cx)
-                            }),
-                        ),
-                );
+                        }
+                    }),
+                    cx,
+                ))
+                .child(danger_row(
+                    "app-theme-delete",
+                    IconName::Trash,
+                    tr(keys::THEME_DELETE),
+                    cx.listener(move |this, _, _, cx| this.delete_custom_theme(&delete, cx)),
+                    cx,
+                ));
         }
         let control = div()
             .flex()

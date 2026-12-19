@@ -48,23 +48,24 @@
 "qro_people_birthday_saved" = "День рождения сохранён";
 "qro_people_block_this_user_they_wont" = "Заблокировать этого пользователя? Он не сможет отправлять вам сообщения.";
 "qro_people_blocking_user" = "Блокировка пользователя…";
-"qro_people_boost_channel" = "Забустить канал";
 "qro_people_boost_link_copied" = "Ссылка для буста скопирована";
-"qro_people_boost_status_unavailable" = "Статус буста недоступен.";
 "qro_people_boosts" = "Бусты";
+"qro_people_bot_add_to_channel" = "Добавить в канал";
+"qro_people_bot_add_to_group_or_channel" = "Добавить в группу или канал";
+"qro_people_bot_manages_channel" = "Этот бот может управлять каналом.";
+"qro_people_bot_manages_group" = "Этот бот может управлять группой.";
+"qro_people_bot_manages_group_or_channel" = "Этот бот может управлять группой или каналом.";
 "qro_people_broadcast_groups" = "Группы-трансляции";
 "qro_people_broadcast_one_channel_post_from" = "Трансляция 1 — публикация канала от имени самого канала.";
 "qro_people_broadcast_two_a_second_post" = "Трансляция 2 — вторая публикация с меньшим числом просмотров.";
 "qro_people_business_hours" = "Рабочие часы: {unwrap_or}, {timing}";
 "qro_people_camera" = "Камера…";
-"qro_people_change_colors_and_wallpaper" = "Изменить цвета и обои";
 "qro_people_change_icon_color" = "Изменить цвет значка";
 "qro_people_change_info" = "Изменить информацию";
 "qro_people_change_number" = "Изменить номер…";
 "qro_people_change_phone_number" = "Изменить номер телефона";
 "qro_people_change_who_can_see_your" = "Изменить, кто видит ваш день рождения";
 "qro_people_channel_2" = "Канал {chat_id}";
-"qro_people_channel_boosts" = "Бусты канала";
 "qro_people_channel_membership_is_unknown" = "Участие в канале неизвестно.";
 "qro_people_chat_actions_need_a_live" = "Для действий в чате нужно подключение (демо)";
 "qro_people_chat_still_being_created" = "Чат ещё создаётся.";
@@ -74,7 +75,6 @@
 "qro_people_checking_channel_membership" = "Проверка участия в канале…";
 "qro_people_choose_a_jpeg_png_or" = "Выберите изображение JPEG, PNG или WebP.";
 "qro_people_choose_where_to_send_s" = "Выберите, куда отправить контакт {name}.";
-"qro_people_choose_which_tab_your_profile" = "Выберите, на какой вкладке открывается ваш профиль.";
 "qro_people_choose_who_can_see_your" = "Выберите, кто видит ваш день рождения";
 "qro_people_clear" = "Очистить";
 "qro_people_clear_saved_payment_info" = "Очистить сохранённые платёжные данные";
@@ -172,7 +172,6 @@
 "qro_people_day" = "День";
 "qro_people_deactivate" = "Деактивировать";
 "qro_people_decline" = "Отклонить";
-"qro_people_default" = "По умолчанию";
 "qro_people_default_icon" = "Значок по умолчанию";
 "qro_people_delete_and_all_its_messages" = "Удалить {name} вместе со всеми сообщениями? Это нельзя отменить.";
 "qro_people_delete_chat" = "Удалить чат";
@@ -263,10 +262,6 @@
 "qro_people_leaving_group" = "Выход из группы…";
 "qro_people_could_not_change_photo" = "Не удалось изменить фото: {reason}";
 "qro_people_left_channel_demo" = "Вы вышли из канала (демо)";
-"qro_people_level_boosts#one" = "Уровень {level} · {count} буст";
-"qro_people_level_boosts#few" = "Уровень {level} · {count} буста";
-"qro_people_level_boosts#many" = "Уровень {level} · {count} бустов";
-"qro_people_level_boosts#other" = "Уровень {level} · {count} буста";
 "qro_people_levi" = "Леви";
 "qro_people_lightness" = "Светлота";
 "qro_people_linked_channel" = "Связанный канал";
@@ -274,7 +269,6 @@
 "qro_people_load_refresh_group_packs" = "Загрузить / обновить наборы стикеров группы";
 "qro_people_loading" = "Загрузка…";
 "qro_people_loading_administrators" = "Загрузка администраторов…";
-"qro_people_loading_boost_status" = "Загрузка статуса буста…";
 "qro_people_loading_contacts" = "Загрузка контактов…";
 "qro_people_loading_emoji" = "Загрузка эмодзи…";
 "qro_people_loading_icons" = "Загрузка значков";
@@ -287,8 +281,6 @@
 "qro_people_loading_welcome_messages" = "Загрузка приветственных сообщений…";
 "qro_people_location" = "Местоположение: {value}";
 "qro_people_main_profile_photo_updated" = "Основное фото профиля обновлено";
-"qro_people_main_tab" = "Главная вкладка";
-"qro_people_main_tab_2" = "Главная вкладка: {label}";
 "qro_people_manage_channel" = "Управление каналом";
 "qro_people_manage_chat" = "Управление чатом";
 "qro_people_manage_members" = "Управление участниками";
@@ -366,7 +358,6 @@
 "qro_people_pick_at_least_one_contact" = "Выберите хотя бы один контакт для добавления";
 "qro_people_pinned_2" = " · закреплено";
 "qro_people_pinning_needs_a_live_connection" = "Для закрепления нужно подключение (демо)";
-"qro_people_posting_as" = "Публикация от имени {title}.";
 "qro_people_press_check_to_validate_the" = "Нажмите «Проверить», чтобы проверить имя пользователя.";
 "qro_people_primary_link" = "Основная ссылка";
 "qro_people_profile_edits_need_a_signed" = "Для изменения профиля нужен выполненный вход в аккаунт.";
@@ -576,3 +567,6 @@
 "qro_people_profile_gifts_count#few" = "{count} подарка";
 "qro_people_profile_gifts_count#many" = "{count} подарков";
 "qro_people_profile_gifts_count#other" = "{count} подарка";
+"qro_people_you_joined_group" = "Вы вступили в группу: {date}";
+"qro_people_you_joined_channel" = "Вы подписались на канал: {date}";
+"qro_people_edit_short" = "Изменить";

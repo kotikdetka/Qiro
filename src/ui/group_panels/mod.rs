@@ -33,12 +33,6 @@ pub(super) struct SupergroupHeaderExtras {
 }
 
 impl QiroApp {
-    /// Slice G2: the info panel's Boost button opens the boost box, where
-    /// the boost itself needs one more click.
-    pub(super) fn boost_channel(&mut self, chat_id: ChatId, cx: &mut Context<Self>) {
-        self.open_boost_box_for(chat_id, cx);
-    }
-
     /// Slice G10: community info panel body (delegates to
     /// dialogs/community.rs so this file only holds the thin method).
     pub(super) fn community_info_panel(

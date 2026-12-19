@@ -283,54 +283,33 @@ impl QiroApp {
     }
 
     fn business_footer(&mut self, view: View, cx: &mut Context<Self>) -> Div {
-        let back = |label: &'static str| {
-            Button::new("business-back")
-                .label(label)
-                .ghost()
-                .on_click(cx.listener(|this, _, window, cx| this.business_back(window, cx)))
-        };
+        // mokaGram: one wide accent pill; the back arrow cancels.
         let primary =
-            |id: &'static str, label: &'static str| Button::new(id).label(label).primary();
-        let footer = div().flex().justify_end().gap_2();
+            |id: &'static str, label: &'static str| Button::new(id).label(label).primary().w_full();
+        let footer = div().flex().w_full();
         match view {
-            View::Hub => footer.child(
-                Button::new("business-close")
-                    .label(tr(keys::CLOSE))
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        if this.close_business_saving(true, window, cx) {
-                            this.close_kit_dialog_if_done(DialogKind::Business, window, cx);
-                        }
-                    })),
-            ),
-            View::Picker => footer.child(back(tr(keys::CANCEL))).child(
+            // mokaGram: the hub and the screens have no buttons below; the
+            // back arrow and ✕ leave (and save) them.
+            View::Hub => footer,
+            View::Picker => footer.child(
                 primary("business-picker-done", tr(keys::BOX_DONE)).on_click(
                     cx.listener(|this, _, window, cx| this.finish_business_picker(window, cx)),
                 ),
             ),
-            View::Day(day) => footer.child(back(tr(keys::CANCEL))).child(
+            View::Day(day) => footer.child(
                 primary("business-day-save", tr(keys::SETTINGS_SAVE)).on_click(
                     cx.listener(move |this, _, window, cx| this.save_business_day(day, window, cx)),
                 ),
             ),
             View::LinkEdit => {
                 let saving = self.business_link_saving();
-                footer.child(back(tr(keys::CANCEL))).child(
+                footer.child(
                     primary("business-link-save", tr(keys::SETTINGS_SAVE))
                         .loading(saving)
                         .on_click(cx.listener(|this, _, _, cx| this.save_business_link(cx))),
                 )
             }
-            // The screens save when they are left, so their one button is
-            // a full-width "Done" (Qiro's box button), not a lone
-            // "Back"; the time zone list, sticker panel, links and QR code
-            // have nothing to save and leave the same way.
-            _ => footer.child(
-                primary("business-back", tr(keys::BOX_DONE))
-                    .w_full()
-                    .h(px(42.))
-                    .rounded_full()
-                    .on_click(cx.listener(|this, _, window, cx| this.business_back(window, cx))),
-            ),
+            _ => footer,
         }
     }
 
@@ -447,9 +426,15 @@ impl QiroApp {
                 .into_any_element();
             dialog
                 .overlay(true)
-                .title(crate::ui::shell::dialog_title(title_of(
+                .title(crate::ui::shell::dialog_heading(title_of(
                     view, include, new_link,
                 )))
+                // mokaGram: in a section the back arrow goes up to the
+                // Business hub; only on the hub does it close the box.
+                .when(view != View::Hub, |dialog| {
+                    dialog
+                        .on_back(cx.listener(|this, _, window, cx| this.business_back(window, cx)))
+                })
                 .content(crate::ui::shell::one_shot_dialog_content(content))
                 .on_close(on_close)
         })

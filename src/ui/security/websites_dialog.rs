@@ -117,28 +117,15 @@ impl QiroApp {
                         .child(tr(keys::Q_PREFS_TAP_TO_DISCONNECT_FROM_YOUR)),
                 );
             }
-            let footer = div()
-                .flex()
-                .justify_end()
-                .gap_2()
-                .child(
-                    Button::new("websites-refresh")
-                        .label(tr(keys::Q_PREFS_REFRESH))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.refresh_websites(cx);
-                            this.close_kit_dialog_if_done(DialogKind::Websites, window, cx);
-                        })),
-                )
-                .child(
-                    Button::new("close-websites")
-                        .label(tr(keys::CLOSE))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.close_websites(cx);
-                            this.close_kit_dialog_if_done(DialogKind::Websites, window, cx);
-                        })),
-                );
+            let footer = div().flex().justify_end().gap_2().child(
+                Button::new("websites-refresh")
+                    .label(tr(keys::Q_PREFS_REFRESH))
+                    .ghost()
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.refresh_websites(cx);
+                        this.close_kit_dialog_if_done(DialogKind::Websites, window, cx);
+                    })),
+            );
             dialog
                 .overlay(true)
                 // TGX `WebSessionsTitle`, verbatim.

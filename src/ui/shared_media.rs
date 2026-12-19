@@ -45,10 +45,12 @@ impl QiroApp {
         let user_id = self.session()?.media.shared_media.playlist_user()?;
         let theme = cx.theme();
         Some(
+            // click-through-ok: it occludes, and the card stops its own presses.
             div()
                 .id("playlist-overlay")
                 .absolute()
                 .inset_0()
+                .occlude()
                 .flex()
                 .justify_center()
                 .items_start()

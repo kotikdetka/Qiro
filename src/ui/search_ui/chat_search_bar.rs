@@ -527,24 +527,18 @@ impl QiroApp {
                             this.open_search_ui(window, cx);
                         }
                     }))
-                    // Qiro's filled pill, a step lighter than the list:
-                    // magnifier, then the field, both centred on the pill.
+                    // Filled pill with no magnifier, text 17 in: mokaGram
+                    // dialogsFilter textMargins 12 + placeholderMargins 5
+                    // (dialogs.style:315).
                     .child(crate::ui::chrome::list_parts::search_field(
                         div()
                             .h(px(self.row_density().search_field))
                             .flex()
                             .items_center()
-                            .pl(px(12.))
+                            .pl(px(17.))
                             .bg(cx.theme().secondary)
                             .child(
-                                Icon::new(gpui_kit::assets::IconName::Search)
-                                    .size(px(16.))
-                                    .text_color(cx.theme().muted_foreground),
-                            )
-                            .child(
-                                // The field keeps its own inset; pull it 8px
-                                // in so the text sits ~10px after the glass.
-                                div().flex_1().min_w_0().ml(px(-8.)).child(
+                                div().flex_1().min_w_0().child(
                                     Textarea::new(&self.search_ui.input)
                                         .aria_label(tr(keys::Q_CHAT_SEARCH))
                                         .focus_bordered(false)

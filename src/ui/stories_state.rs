@@ -480,6 +480,28 @@ impl StoryUi {
         self.manage_calls.retain(|call| call.request != request);
     }
 
+    /// The fields' hints again, in the current language: `new` runs before
+    /// the language pack loads.
+    pub(super) fn relabel(&self, window: &mut Window, cx: &mut Context<QiroApp>) {
+        let hints = [
+            (
+                &self.report_text_input,
+                keys::Q_MEDIA_REPORT_DETAILS_OPTIONAL,
+            ),
+            (&self.composer_caption, keys::Q_MEDIA_STORY_CAPTION_HINT),
+            (&self.composer_user_search, keys::Q_MEDIA_SEARCH_CONTACTS),
+            (&self.composer_link, keys::Q_STORIES_LINK_URL_PLACEHOLDER),
+            (
+                &self.composer_reaction,
+                keys::Q_MEDIA_OPTIONAL_SPACE_SEPARATED,
+            ),
+            (&self.privacy_user_search, keys::Q_MEDIA_SEARCH_CONTACTS),
+        ];
+        for (input, key) in hints {
+            input.update(cx, |input, cx| input.set_placeholder(tr(key), window, cx));
+        }
+    }
+
     pub(super) fn new(window: &mut Window, cx: &mut Context<QiroApp>) -> Self {
         let story_reply_input = cx.new(|cx| {
             TextareaState::new(window, cx)
@@ -505,7 +527,8 @@ impl StoryUi {
         });
         let story_composer_user_search = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_MEDIA_SEARCH_CONTACTS)).search_field()
+                .placeholder(tr(keys::Q_MEDIA_SEARCH_CONTACTS))
+                .search_field()
                 .auto_grow(1, 1)
                 .submit_on_enter(false)
         });
@@ -545,7 +568,8 @@ impl StoryUi {
         });
         let story_privacy_user_search = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_MEDIA_SEARCH_CONTACTS)).search_field()
+                .placeholder(tr(keys::Q_MEDIA_SEARCH_CONTACTS))
+                .search_field()
                 .auto_grow(1, 1)
                 .submit_on_enter(false)
         });

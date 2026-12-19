@@ -1,5 +1,6 @@
 //! Connect driver: deleting and forwarding messages.
 use super::*;
+use crate::selection_pin::{BATCH, MAX_SELECTED_MORE};
 
 impl<S: JsonSender> ConnectDriver<S> {
     /// After UI confirm (tdesktop `DeleteMessagesBox`), send `deleteMessages`.
@@ -67,7 +68,14 @@ impl<S: JsonSender> ConnectDriver<S> {
         message_ids: &[MessageId],
         revoke: bool,
     ) -> Result<RequestId, ConnectSendError> {
-        if !self.chats_path_active() || message_ids.is_empty() || message_ids.len() > 100 {
+        if message_ids.len() > BATCH && message_ids.len() <= MAX_SELECTED_MORE {
+            let mut last = Err(ConnectSendError::InvalidRequest);
+            for batch in message_ids.chunks(BATCH) {
+                last = Ok(self.delete_selected(chat_id, batch, revoke)?);
+            }
+            return last;
+        }
+        if !self.chats_path_active() || message_ids.is_empty() || message_ids.len() > BATCH {
             return Err(ConnectSendError::InvalidRequest);
         }
         let supported = self
@@ -136,7 +144,18 @@ impl<S: JsonSender> ConnectDriver<S> {
         if !self.chats_path_active() {
             return Err(ConnectSendError::InvalidRequest);
         }
-        if draft.is_empty() || draft.message_ids.len() > 100 {
+        if draft.message_ids.len() > BATCH && draft.message_ids.len() <= MAX_SELECTED_MORE {
+            let mut last = Err(ConnectSendError::InvalidRequest);
+            for batch in draft.message_ids.chunks(BATCH) {
+                let part = ForwardDraft {
+                    message_ids: batch.to_vec(),
+                    ..draft.clone()
+                };
+                last = Ok(self.forward_messages_with_options(dest, &part, options)?);
+            }
+            return last;
+        }
+        if draft.is_empty() || draft.message_ids.len() > BATCH {
             return Err(ConnectSendError::InvalidRequest);
         }
         let dest_ok = self

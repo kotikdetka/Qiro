@@ -259,15 +259,6 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
-                .child(
-                    Button::new("giveaway-info-close")
-                        .label(tr(keys::CLOSE))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.close_giveaway_info(cx);
-                            this.close_kit_dialog_if_done(DialogKind::GiveawayInfo, window, cx);
-                        })),
-                )
                 .when_some(prize_code, |footer, code| {
                     footer.child(
                         Button::new("giveaway-view-prize")

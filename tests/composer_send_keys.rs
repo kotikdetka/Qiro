@@ -122,6 +122,14 @@ fn chat_prefs_roundtrip_and_missing_file() {
         },
         private_mode: qiro::extras::PrivateModePrefs::default(),
         chats: qiro::extras::ChatsPrefs::default(),
+        history: qiro::kept_history::HistoryPrefs {
+            save_deleted: true,
+            keep_days: 7,
+            ..Default::default()
+        },
+        inline: qiro::inline_calc::InlinePrefs::default(),
+        commands: qiro::dot_commands::CommandPrefs { enabled: false },
+        streamer: qiro::streamer::StreamerPrefs::default(),
     };
     save_chat_prefs(&paths, &prefs);
     assert_eq!(load_chat_prefs(&paths), prefs);

@@ -198,7 +198,7 @@ impl QiroApp {
             .flex()
             .flex_col()
             .gap_3()
-            .child(div().text_sm().text_color(muted).child(about()))
+            .child(super::section_header("⏳", about(), muted))
             .child(
                 div()
                     .flex()

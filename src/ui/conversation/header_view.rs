@@ -96,6 +96,9 @@ impl QiroApp {
             }));
         div()
             .id("conversation-identity")
+            // mokaGram: the empty header beside the name opens the profile too.
+            .flex_1()
+            .self_stretch()
             .flex()
             .items_center()
             // Qiro: the 42 photo sits 2 into a 52 wide button, the

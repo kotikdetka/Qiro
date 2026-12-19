@@ -20,6 +20,7 @@ register_demos![
     DemoSpec::chat_list("ready-gifts-empty").setup(QiroApp::demo_gifts_empty),
     DemoSpec::chat_list("ready-subscriptions-empty").setup(QiroApp::demo_subscriptions_empty),
     DemoSpec::chat_list("ready-playlist-card").setup(QiroApp::demo_playlist_card),
+    DemoSpec::chat_list("ready-boost-box").setup(QiroApp::demo_boost_box),
 ];
 
 /// Which chat of the demo list a box is about.
@@ -79,6 +80,28 @@ impl QiroApp {
         if let Some(chat_id) = self.demo_pick(Pick::Bot) {
             self.open_group_confirm(GroupConfirmAction::RemoveFromList { chat_id }, cx);
         }
+    }
+
+    /// The boost box on the demo channel, level 1 with 3 of 5 boosts.
+    fn demo_boost_box(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
+        let Some(chat_id) = self.demo_pick(Pick::Channel) else {
+            return;
+        };
+        let Some(session) = self.demo_session.as_mut() else {
+            return;
+        };
+        session.groups.set_boost_status(
+            chat_id.0,
+            qiro::telegram::envelope::ParsedBoostStatus {
+                level: 1,
+                boost_count: 3,
+                current_level_boost_count: 2,
+                next_level_boost_count: 5,
+                ..Default::default()
+            },
+        );
+        session.groups.boost_box = Some(qiro::boost_box::BoostBoxState::new(chat_id.0, false));
+        cx.notify();
     }
 
     fn demo_leave_channel_box(&mut self, _window: &mut Window, cx: &mut Context<Self>) {

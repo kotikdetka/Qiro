@@ -223,23 +223,24 @@
 "qro_people_birthday_saved" = "Birthday saved";
 "qro_people_block_this_user_they_wont" = "Block this user? They won't be able to send you messages.";
 "qro_people_blocking_user" = "blocking user…";
-"qro_people_boost_channel" = "Boost channel";
 "qro_people_boost_link_copied" = "Boost link copied";
-"qro_people_boost_status_unavailable" = "Boost status unavailable.";
 "qro_people_boosts" = "Boosts";
+"qro_people_bot_add_to_channel" = "Add to channel";
+"qro_people_bot_add_to_group_or_channel" = "Add to group or channel";
+"qro_people_bot_manages_channel" = "This bot can manage a channel.";
+"qro_people_bot_manages_group" = "This bot can manage a group.";
+"qro_people_bot_manages_group_or_channel" = "This bot can manage a group or channel.";
 "qro_people_broadcast_groups" = "Broadcast Groups";
 "qro_people_broadcast_one_channel_post_from" = "Broadcast one — channel post from the channel itself.";
 "qro_people_broadcast_two_a_second_post" = "Broadcast two — a second post with fewer views.";
 "qro_people_business_hours" = "Business hours: {unwrap_or}, {timing}";
 "qro_people_camera" = "Camera…";
-"qro_people_change_colors_and_wallpaper" = "Change colors and wallpaper";
 "qro_people_change_icon_color" = "Change icon color";
 "qro_people_change_info" = "Change info";
 "qro_people_change_number" = "Change number…";
 "qro_people_change_phone_number" = "Change phone number";
 "qro_people_change_who_can_see_your" = "Change who can see your birthday";
 "qro_people_channel_2" = "Channel {chat_id}";
-"qro_people_channel_boosts" = "Channel boosts";
 "qro_people_channel_membership_is_unknown" = "Channel membership is unknown.";
 "qro_people_chat_actions_need_a_live" = "chat actions need a live connection (demo)";
 "qro_people_chat_still_being_created" = "The chat is still being created.";
@@ -249,7 +250,6 @@
 "qro_people_checking_channel_membership" = "Checking channel membership…";
 "qro_people_choose_a_jpeg_png_or" = "Choose a JPEG, PNG or WebP image.";
 "qro_people_choose_where_to_send_s" = "Choose where to send {name}'s contact.";
-"qro_people_choose_which_tab_your_profile" = "Choose which tab your profile opens on.";
 "qro_people_choose_who_can_see_your" = "Choose who can see your birthday";
 "qro_people_clear" = "Clear";
 "qro_people_clear_saved_payment_info" = "Clear saved payment info";
@@ -347,7 +347,6 @@
 "qro_people_day" = "Day";
 "qro_people_deactivate" = "Deactivate";
 "qro_people_decline" = "Decline";
-"qro_people_default" = "Default";
 "qro_people_default_icon" = "Default icon";
 "qro_people_delete_and_all_its_messages" = "Delete {name} and all its messages? This cannot be undone.";
 "qro_people_delete_chat" = "Delete chat";
@@ -436,8 +435,6 @@
 "qro_people_leaving_group" = "Leaving group…";
 "qro_people_could_not_change_photo" = "Couldn't change the photo: {reason}";
 "qro_people_left_channel_demo" = "Left channel (demo)";
-"qro_people_level_boosts#one" = "Level {level} · {count} boost";
-"qro_people_level_boosts#other" = "Level {level} · {count} boosts";
 "qro_people_levi" = "Levi";
 "qro_people_lightness" = "Lightness";
 "qro_people_linked_channel" = "Linked channel";
@@ -445,7 +442,6 @@
 "qro_people_load_refresh_group_packs" = "Load / refresh group packs";
 "qro_people_loading" = "Loading…";
 "qro_people_loading_administrators" = "Loading administrators…";
-"qro_people_loading_boost_status" = "Loading boost status…";
 "qro_people_loading_contacts" = "Loading contacts…";
 "qro_people_loading_emoji" = "Loading emoji…";
 "qro_people_loading_icons" = "Loading icons";
@@ -458,8 +454,6 @@
 "qro_people_loading_welcome_messages" = "Loading welcome messages…";
 "qro_people_location" = "Location: {value}";
 "qro_people_main_profile_photo_updated" = "Main profile photo updated";
-"qro_people_main_tab" = "Main tab";
-"qro_people_main_tab_2" = "Main tab: {label}";
 "qro_people_manage_channel" = "Manage channel";
 "qro_people_manage_chat" = "Manage chat";
 "qro_people_manage_members" = "Manage members";
@@ -535,7 +529,6 @@
 "qro_people_pick_at_least_one_contact" = "Pick at least one contact to add";
 "qro_people_pinned_2" = " · pinned";
 "qro_people_pinning_needs_a_live_connection" = "Pinning needs a live connection (demo)";
-"qro_people_posting_as" = "Posting as {title}.";
 "qro_people_press_check_to_validate_the" = "Press Check to validate the username.";
 "qro_people_primary_link" = "Primary link";
 "qro_people_profile_edits_need_a_signed" = "Profile edits need a signed-in account.";
@@ -766,3 +759,6 @@
 "qro_people_profile_gifts_count#other" = "{count} gifts";
 "lng_sure_leave_channel" = "Are you sure you want to leave\nthis channel?";
 "lng_sure_leave_group" = "Are you sure you want to leave this group?";
+"qro_people_you_joined_group" = "You joined this group: {date}";
+"qro_people_you_joined_channel" = "You joined this channel: {date}";
+"qro_people_edit_short" = "Edit Info";

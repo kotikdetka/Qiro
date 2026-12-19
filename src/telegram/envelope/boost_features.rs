@@ -2,6 +2,7 @@
 //! tdesktop's boost box, `ui/boxes/boost_box.cpp` `AddFeaturesList`, and
 //! the overview of `info/channel_statistics/boosts/`).
 use super::*;
+use crate::lang::{keys, tr, trn};
 use serde_json::Value;
 
 /// `chatBoostStatus` (schema/td_api.tl:7278) without the slot ids.
@@ -111,75 +112,62 @@ impl ParsedBoostLevelFeatures {
         let added = |now: i32, then: i32| (now > then).then_some(now - then);
         let mut lines = Vec::new();
         if self.story_per_day_count > before.story_per_day_count {
-            lines.push(plural(
-                self.story_per_day_count,
-                "story per day",
-                "stories per day",
-            ));
+            lines.push(trn(keys::Q_MISC_BOOST_STORIES, self.story_per_day_count));
         }
         if self.custom_emoji_reaction_count > before.custom_emoji_reaction_count {
-            lines.push(plural(
+            lines.push(trn(
+                keys::Q_MISC_BOOST_REACTIONS,
                 self.custom_emoji_reaction_count,
-                "custom emoji reaction",
-                "custom emoji reactions",
             ));
         }
         if let Some(n) = added(self.title_color_count, before.title_color_count) {
-            lines.push(plural(n, "name color", "name colors"));
+            lines.push(trn(keys::Q_MISC_BOOST_NAME_COLORS, n));
         }
         if !group && let Some(n) = added(self.accent_color_count, before.accent_color_count) {
-            lines.push(plural(n, "link style", "link styles"));
+            lines.push(trn(keys::Q_MISC_BOOST_LINK_STYLES, n));
         }
         if let Some(n) = added(
             self.profile_accent_color_count,
             before.profile_accent_color_count,
         ) {
-            lines.push(plural(n, "profile color", "profile colors"));
+            lines.push(trn(keys::Q_MISC_BOOST_PROFILE_COLORS, n));
         }
         if self.can_set_profile_background_custom_emoji
             && !before.can_set_profile_background_custom_emoji
         {
-            lines.push("Profile logo".into());
+            lines.push(tr(keys::Q_MISC_BOOST_PROFILE_LOGO).into());
         }
         if self.can_set_background_custom_emoji && !before.can_set_background_custom_emoji {
-            lines.push("Link logo".into());
+            lines.push(tr(keys::Q_MISC_BOOST_LINK_LOGO).into());
         }
         if self.can_set_emoji_status && !before.can_set_emoji_status {
-            lines.push("Emoji status".into());
+            lines.push(tr(keys::Q_MISC_BOOST_EMOJI_STATUS).into());
         }
         if let Some(n) = added(
             self.chat_theme_background_count,
             before.chat_theme_background_count,
         ) {
-            lines.push(plural(n, "wallpaper", "wallpapers"));
+            lines.push(trn(keys::Q_MISC_BOOST_WALLPAPERS, n));
         }
         if self.can_set_custom_background && !before.can_set_custom_background {
-            lines.push("Custom wallpaper".into());
+            lines.push(tr(keys::Q_MISC_BOOST_CUSTOM_WALLPAPER).into());
         }
         if group
             && self.can_set_custom_emoji_sticker_set
             && !before.can_set_custom_emoji_sticker_set
         {
-            lines.push("Custom emoji pack".into());
+            lines.push(tr(keys::Q_MISC_BOOST_EMOJI_PACK).into());
         }
         if self.can_enable_automatic_translation && !before.can_enable_automatic_translation {
-            lines.push("Autotranslation of messages".into());
+            lines.push(tr(keys::BOOST_CHANNEL_TITLE_AUTOTRANSLATE).into());
         }
         if self.can_recognize_speech && !before.can_recognize_speech {
-            lines.push("Voice-to-text conversion".into());
+            lines.push(tr(keys::Q_MISC_BOOST_TRANSCRIBE).into());
         }
         if !group && self.can_disable_sponsored_messages && !before.can_disable_sponsored_messages {
-            lines.push("Switch off ads".into());
+            lines.push(tr(keys::Q_MISC_BOOST_NO_ADS).into());
         }
         lines
-    }
-}
-
-fn plural(count: i32, one: &str, many: &str) -> String {
-    if count == 1 {
-        format!("1 {one}")
-    } else {
-        format!("{count} {many}")
     }
 }
 
@@ -243,6 +231,7 @@ mod tests {
     use super::{
         ParsedBoostFeatures, ParsedBoostStatus, Value, parse_boost_features, parse_boost_status,
     };
+    use crate::lang::{keys, tr};
 
     fn status(boosts: i32, current: i32, next: i32) -> ParsedBoostStatus {
         ParsedBoostStatus {
@@ -336,7 +325,10 @@ mod tests {
             table[1],
             (
                 2,
-                vec!["2 stories per day".to_string(), "Emoji status".into()]
+                vec![
+                    "2 stories per day".to_string(),
+                    tr(keys::Q_MISC_BOOST_EMOJI_STATUS).into()
+                ]
             )
         );
         assert_eq!(table[2], (3, vec!["3 stories per day".to_string()]));
@@ -344,7 +336,10 @@ mod tests {
             table[3],
             (
                 4,
-                vec!["2 name colors".to_string(), "Switch off ads".into()]
+                vec![
+                    "2 name colors".to_string(),
+                    tr(keys::Q_MISC_BOOST_NO_ADS).into()
+                ]
             )
         );
     }

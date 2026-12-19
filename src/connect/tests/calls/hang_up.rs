@@ -105,3 +105,21 @@ fn a_hang_up_tdlib_refuses_drops_the_link_waiting_for_it() {
     assert_eq!(driver.session.calls.call_link_stage, CallLinkStage::Idle);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A call the server never took ("requesting…") ends on the hang-up click:
+/// TDLib holds that hang-up until the server answers, which may be never.
+#[test]
+fn hanging_up_a_call_still_requesting_ends_it_at_once() {
+    let (dir, mut driver, handle, sink, seq) = ready_call_driver();
+    ingest_call_json(
+        &mut driver,
+        &seq,
+        &sink,
+        r#"{"@type":"updateCall","call":{"@type":"call","id":77,"unique_id":"0","user_id":41,"is_outgoing":true,"is_video":false,"state":{"@type":"callStatePending","is_created":false,"is_received":false}}}"#,
+    );
+    assert!(driver.session.calls.active_call.is_some());
+    driver.discard_call().expect("hang up");
+    assert!(driver.session.calls.active_call.is_none());
+    assert_eq!(handle.hung_up_calls(), vec![77]);
+    let _ = std::fs::remove_dir_all(&dir);
+}

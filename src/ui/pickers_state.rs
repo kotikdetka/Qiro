@@ -75,7 +75,8 @@ impl PickerUi {
     ) -> Self {
         let status_search_input = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_EMOJI_STATUS_SEARCH)).search_field()
+                .placeholder(tr(keys::Q_EMOJI_STATUS_SEARCH))
+                .search_field()
                 .auto_grow(1, 1)
         });
         cx.subscribe(&status_search_input, |_, _, event: &InputEvent, cx| {
@@ -84,8 +85,11 @@ impl PickerUi {
             }
         })
         .detach();
-        let emoji_set_search_input = cx
-            .new(|cx| InputState::new(window, cx).placeholder(tr(keys::Q_MISC_SEARCH_EMOJI_PACKS)).search_field());
+        let emoji_set_search_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(tr(keys::Q_MISC_SEARCH_EMOJI_PACKS))
+                .search_field()
+        });
         // window-scope: the packs box lives in the main window only, and
         // `emoji_sets_search_typed` runs its search through `spawn_scoped`.
         cx.subscribe(
@@ -97,8 +101,11 @@ impl PickerUi {
             },
         )
         .detach();
-        let gif_search_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder(tr(keys::GIFS_SEARCH)).search_field());
+        let gif_search_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(tr(keys::GIFS_SEARCH))
+                .search_field()
+        });
         cx.subscribe_in(
             &gif_search_input,
             window,
@@ -112,7 +119,8 @@ impl PickerUi {
         .detach();
         let sticker_search_input = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_MISC_SEARCH_STICKERS_AND_SETS)).search_field()
+                .placeholder(tr(keys::Q_MISC_SEARCH_STICKERS_AND_SETS))
+                .search_field()
                 .auto_grow(1, 1)
         });
         Self {

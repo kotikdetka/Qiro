@@ -9,6 +9,9 @@ pub const FAQ_URL: &str = "https://telegram.org/faq#general-questions";
 /// tdesktop `lng_telegram_features_url`.
 pub const FEATURES_URL: &str = "https://t.me/TelegramTips";
 
+/// Qiro's own channel, linked from the main menu footer.
+pub const QIRO_CHANNEL_URL: &str = "https://t.me/qirogram";
+
 /// Telegram's privacy policy.
 pub const PRIVACY_POLICY_URL: &str = "https://telegram.org/privacy";
 
@@ -39,7 +42,13 @@ mod tests {
 
     #[test]
     fn help_links_are_https() {
-        for url in [FAQ_URL, FEATURES_URL, PRIVACY_POLICY_URL, CHANGELOG_URL] {
+        for url in [
+            FAQ_URL,
+            FEATURES_URL,
+            QIRO_CHANNEL_URL,
+            PRIVACY_POLICY_URL,
+            CHANGELOG_URL,
+        ] {
             assert!(url.starts_with("https://"), "{url}");
         }
     }

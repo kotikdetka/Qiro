@@ -600,7 +600,7 @@ fn os_open(target: &std::ffi::OsStr, what: &str) -> OsOpen {
 
 /// The answer for a hand-off to the OS that must not go ahead: refused
 /// while the agent injects input, or scripted by a test.
-fn os_gate(what: &str) -> Option<OsOpen> {
+fn os_gate(_what: &str) -> Option<OsOpen> {
     #[cfg(any(test, feature = "test-support"))]
     if let Some(answer) = test_launches::scripted_answer() {
         return Some(answer);

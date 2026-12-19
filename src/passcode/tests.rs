@@ -693,3 +693,58 @@ fn enable_with_a_partly_restored_put_back_leaves_no_key_in_the_store_it_can_clea
     assert!(store.get(&a).unwrap().is_none());
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn the_wipe_limit_answers_with_its_action_and_starts_the_count_over() {
+    let root = temp_root("wipe-limit");
+    let inner = MemorySecretStore::new();
+    let a = acct("primary");
+    inner.put(&a, &DatabaseKey::generate()).unwrap();
+    let state = UnlockState::new();
+    enable(
+        &root,
+        &inner,
+        std::slice::from_ref(&a),
+        "right",
+        FAST,
+        &state,
+    )
+    .unwrap();
+    state.clear();
+    assert_eq!(tries_before_wipe(&root, &state), None);
+    set_wipe(&root, 3, WipeAction::Everything).unwrap();
+    assert_eq!(tries_before_wipe(&root, &state), Some(3));
+    // Tries an hour apart: the flood wait never applies.
+    let hour = 3_600_000;
+    for (i, left) in [(1, 2), (2, 1)] {
+        assert_eq!(
+            unlock(&root, &state, "no", i * hour).unwrap_err(),
+            PasscodeError::Wrong
+        );
+        assert_eq!(tries_before_wipe(&root, &state), Some(left));
+    }
+    assert_eq!(
+        unlock(&root, &state, "no", 3 * hour).unwrap_err(),
+        PasscodeError::WipeLimit {
+            action: WipeAction::Everything
+        }
+    );
+    assert_eq!(tries_before_wipe(&root, &state), Some(3));
+    assert!(!state.is_unlocked());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn erasing_everything_keeps_only_the_account_list_and_folders() {
+    let root = temp_root("erase-all");
+    std::fs::create_dir_all(root.join("accounts/a")).unwrap();
+    std::fs::create_dir_all(root.join("emoji-sets")).unwrap();
+    std::fs::write(root.join("accounts.json"), b"{}").unwrap();
+    std::fs::write(root.join("language.json"), b"{}").unwrap();
+    erase_app_files(&root);
+    assert!(root.join("accounts/a").exists());
+    assert!(root.join("accounts.json").exists());
+    assert!(!root.join("emoji-sets").exists());
+    assert!(!root.join("language.json").exists());
+    let _ = std::fs::remove_dir_all(root);
+}

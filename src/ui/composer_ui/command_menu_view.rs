@@ -86,6 +86,8 @@ impl QiroApp {
                         .role(gpui_kit::Role::Button)
                         .aria_label(item.description.clone())
                         .cursor_pointer()
+                        // mokaGram menu item hover: radius min(h/2, 16) (menu_item_base.h).
+                        .rounded(px(16.))
                         .pressable(cx.theme())
                         .when(index == selected, |this| {
                             this.lit(cx.theme().foreground.opacity(0.08), cx)
@@ -169,6 +171,8 @@ impl QiroApp {
                 .aria_label(label)
                 .tab_index(0)
                 .cursor_pointer()
+                // mokaGram menu item hover: radius min(h/2, 16) (menu_item_base.h).
+                .rounded(px(16.))
                 .pressable(cx.theme())
                 .when(highlighted, |this| {
                     this.lit(cx.theme().foreground.opacity(0.08), cx)

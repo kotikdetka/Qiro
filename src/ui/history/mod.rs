@@ -255,7 +255,7 @@ pub(super) fn album_history_row(
             if bubbleless {
                 ChipPlace::Outside
             } else {
-                ChipPlace::InBubble(&footer_meta)
+                ChipPlace::InBubble
             },
             session,
             files,

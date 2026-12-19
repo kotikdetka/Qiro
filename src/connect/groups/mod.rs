@@ -4,7 +4,7 @@ use crate::ids::{ChatId, MessageId, RequestId, TopicId};
 use crate::lang::{Key, keys, tr};
 use crate::state::{ChatStatisticsFetch, RequestPurpose, RequestRollback};
 use crate::state::{GroupsPurpose, ThreadsPurpose, WindowEnd};
-use crate::telegram::envelope::{ChatKind, ParsedCommunity};
+use crate::telegram::envelope::{ChannelMemberStatus, ChatKind, ParsedCommunity};
 use crate::telegram::requests::{
     add_chat_welcome_message, boost_chat, create_community, create_forum_topic,
     delete_chat_welcome_message, delete_community, delete_forum_topic, edit_chat_welcome_message,
@@ -179,7 +179,18 @@ impl<S: JsonSender> ConnectDriver<S> {
         if self.session.chats.get(&chat_id.0).is_some_and(|chat| {
             // A refused probe also settles it (`note_no_member_record`), so
             // the poll does not send it again after a failure.
-            chat.rights_fetched() || (chat.is_channel() && chat.member_status().is_some())
+            // A member's join date ("You joined") comes only from the record.
+            let joined_unknown = chat.my_joined_date.is_none()
+                && matches!(
+                    chat.member_status(),
+                    Some(
+                        ChannelMemberStatus::Member
+                            | ChannelMemberStatus::Administrator
+                            | ChannelMemberStatus::Creator
+                    )
+                );
+            (chat.rights_fetched() || (chat.is_channel() && chat.member_status().is_some()))
+                && !joined_unknown
         }) {
             return Ok(());
         }

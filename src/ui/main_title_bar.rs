@@ -8,7 +8,7 @@ use super::window_frame::FrameTitleBar;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::AppMenuBar;
-use gpui_kit::component::{ActiveTheme, Sizable, Size, StyledExt};
+use gpui_kit::component::{ActiveTheme, Sizable, Size};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::lang::{keys, tr};

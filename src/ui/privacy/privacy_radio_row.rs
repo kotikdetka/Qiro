@@ -429,7 +429,13 @@ impl QiroApp {
         let failed = session.is_some_and(|s| s.users_state.contacts.error().is_some());
         let loading = session.is_some_and(|s| !s.contacts_settled());
         let muted = cx.theme().muted_foreground;
-        let line = |text: &'static str| div().text_size(px(13.)).text_color(muted).px_2().child(text);
+        let line = |text: &'static str| {
+            div()
+                .text_size(px(13.))
+                .text_color(muted)
+                .px_2()
+                .child(text)
+        };
         if failed {
             div()
                 .flex()

@@ -448,26 +448,14 @@ impl QiroApp {
                 );
             }
             body = body.children(this.community_manage_section(bot_id, cx));
-            let footer = div()
-                .flex()
-                .justify_end()
-                .gap_2()
-                .child(
-                    Button::new("bot-edit-close")
-                        .label(tr(keys::CLOSE))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.close_bot_edit(cx);
-                            this.close_kit_dialog_if_done(DialogKind::BotEdit, window, cx);
-                        })),
-                )
-                .child(
-                    Button::new("bot-edit-save")
-                        .label(tr(keys::SETTINGS_SAVE))
-                        .primary()
-                        .disabled(!loaded || saving || name_len > NAME_MAX || about_len > ABOUT_MAX)
-                        .on_click(cx.listener(|this, _, _, cx| this.save_bot_edit(cx))),
-                );
+            let footer = div().flex().w_full().child(
+                Button::new("bot-edit-save")
+                    .label(tr(keys::SETTINGS_SAVE))
+                    .primary()
+                    .w_full()
+                    .disabled(!loaded || saving || name_len > NAME_MAX || about_len > ABOUT_MAX)
+                    .on_click(cx.listener(|this, _, _, cx| this.save_bot_edit(cx))),
+            );
             let content = div()
                 .flex()
                 .flex_col()

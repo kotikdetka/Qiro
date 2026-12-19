@@ -36,8 +36,12 @@ impl QiroApp {
         // Enter submits only in Enter mode; in CtrlEnter mode it inserts
         // a newline and Ctrl/Cmd+Enter sends.
         let chat_prefs = Self::load_chat_prefs();
-        qiro::extras::apply_ghost(chat_prefs.ghost);
+        qiro::extras::apply_ghost(&chat_prefs.ghost);
         qiro::extras::apply_chats(chat_prefs.chats);
+        qiro::kept_history::apply_history(chat_prefs.history);
+        qiro::inline_calc::apply(chat_prefs.inline);
+        qiro::dot_commands::apply(chat_prefs.commands);
+        qiro::streamer::apply(chat_prefs.streamer);
         let demo_sink = Arc::new(MemorySink::new());
         let mut demo_session = None;
         let (live, status_note, auth_demo) = match demo {

@@ -12,6 +12,8 @@ mod ui;
 use ui::link_inbox::{install_link_inbox, raise_main_window};
 
 #[cfg(feature = "ui")]
+mod moka_icons;
+#[cfg(feature = "ui")]
 mod qiro_assets;
 #[cfg(feature = "ui")]
 use qiro_assets::QiroAssets;
@@ -105,6 +107,11 @@ fn main() {
     }
     if args.get(1).is_some_and(|a| a == "--build-info") {
         println!("{}", if cfg!(feature = "ui") { "ui" } else { "core" });
+        return;
+    }
+    if args.get(1).is_some_and(|a| a == "--embedded-credentials") {
+        let embedded = qiro::credentials::has_embedded();
+        println!("{}", if embedded { "embedded" } else { "none" });
         return;
     }
     // A binary built with the test feature keeps its data in a temp folder, so
@@ -265,6 +272,8 @@ fn ui_main(args: &[String]) {
         // take its own direction (docs/decisions/rtl-sweep.md).
         gpui_kit::base::LayoutDirection::Ltr.set_global(cx);
         gpui_kit::init(cx);
+        // Hover fills fade over 120 ms like tdesktop (universalDuration).
+        gpui_kit::gpui::set_hover_fade(true);
         apply_snapshot_switch(cx);
         // kit Phase 8: the kit defaults to its light theme on init;
         // Qiro boots dark (kit dialogs match the app from here on).
@@ -670,6 +679,7 @@ fn run_screenshot_demo(demo: (ui::ScreenshotDemo, std::path::PathBuf)) {
             // One left-to-right layout whatever the system language, as above.
             gpui_kit::base::LayoutDirection::Ltr.set_global(cx);
             gpui_kit::init(cx);
+            gpui_kit::gpui::set_hover_fade(true);
             apply_snapshot_switch(cx);
             // kit Phase 8: the kit defaults to its light theme on init;
             // Qiro boots dark (kit dialogs match the app from here on).

@@ -434,6 +434,7 @@ impl Session {
             self.forget_message_translations(chat_id, message_id);
             self.forget_message_summary(chat_id, message_id);
         }
+        self.keep_edited_text(chat_id, message_id, &content);
         let loaded = self.edit_loaded_message(chat_id, message_id, |message| {
             message.content = content.clone();
         });

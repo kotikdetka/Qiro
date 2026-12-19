@@ -83,6 +83,14 @@ impl QiroApp {
             _ => false,
         });
         let private_user = chat_id.and_then(|id| session?.private_chat_user_id(id));
+        // Manage is for groups and channels here; a bot's edit screen stays
+        // in its profile.
+        let manage_target = chat_id
+            .filter(|_| private_user.is_none())
+            .and_then(|id| {
+                self.profile_target(crate::ui::profile_panels::action_row::ProfilePeer::Chat(id))
+            })
+            .filter(|target| self.profile_can_manage(*target));
         let entries = chat
             .map(|c| {
                 header_entries(&HeaderFacts {
@@ -117,12 +125,17 @@ impl QiroApp {
                         session.is_some_and(|s| s.ton_wallet.profile_address(user).is_some())
                     }),
                     new_window: self.can_open_chat_window(c),
+                    in_topic: session.is_some_and(|s| s.open_forum_topic().is_some()),
+                    can_manage: live && manage_target.is_some(),
+                    ghost_hides_read: self.chat_prefs.ghost.may_hide_read(),
                     is_direct_messages: session
                         .is_some_and(|s| s.direct_messages_role(c.id).is_some()),
                 })
             })
             .unwrap_or_default();
         let entries = qiro_order(entries);
+        let ghost_excepted =
+            chat_id.is_some_and(|id| self.chat_prefs.ghost.read_chats.contains(&id.0));
         let anchor = self.header_menu_anchor();
         let icons = entries
             .iter()
@@ -143,7 +156,7 @@ impl QiroApp {
             .dropdown_menu_with_anchor(anchor, move |mut menu, _, _| {
                 for (entry, icon) in entries.iter().zip(icons.iter().copied()) {
                     let (label, action) =
-                        entry_label(*entry, muted, archived, view_toggle, is_secret);
+                        entry_label(*entry, muted, archived, view_toggle, ghost_excepted);
                     let owner = owner.clone();
                     let entry = *entry;
                     let item = PopupMenuItem::new(label);
@@ -193,6 +206,25 @@ impl QiroApp {
                     self.open_info_panel_target(target, window, cx);
                 }
             }
+            HeaderEntry::ToStart => {
+                if let Some(live) = self.live.as_mut()
+                    && live.driver.jump_to_chat_start().is_err()
+                {
+                    self.screen.connection.set_note_for(
+                        &self.screen.windows,
+                        crate::ui::status_note::StatusNote::error(tr(
+                            keys::Q_MISC_COULD_NOT_JUMP_TO_THAT,
+                        )),
+                    );
+                }
+            }
+            HeaderEntry::Manage => {
+                if let Some(target) = self.profile_target(
+                    crate::ui::profile_panels::action_row::ProfilePeer::Chat(chat_id),
+                ) {
+                    self.open_profile_manage(target, window, cx);
+                }
+            }
             HeaderEntry::Boost(_) => self.open_boost_box_for(chat_id, cx),
             HeaderEntry::Statistics => {
                 self.open_info_panel_target(InfoPanelTarget::Statistics(chat_id.0), window, cx);
@@ -219,6 +251,9 @@ impl QiroApp {
                 self.forget_hide();
                 self.set_translate_bar_hidden(chat_id, false, cx);
             }
+            HeaderEntry::GhostRead => {
+                self.set_chat_prefs(cx, |c| c.ghost.toggle_read_chat(chat_id.0));
+            }
             HeaderEntry::SendMoney => self.show_wallet_notice(WalletSurface::SendMoney, cx),
             HeaderEntry::CloseSecretChat => self.open_close_secret_chat_confirm(chat_id, cx),
             _ => {}
@@ -229,17 +264,21 @@ impl QiroApp {
 
 /// Qiro's ⋮ order leads (Notifications, Info, Boost, Poll, Theme,
 /// Export); Qiro's other entries follow in `header_entries`' order.
-/// shortcut: "Go to start", "Manage", "Post Story" and Qiro's deleted
-/// history / Ghost rows have no entry yet; rank them here once they do.
+/// mokaGram puts "Go to start" after Info and "Manage" after it.
+/// shortcut: "Post Story" and the deleted history / Ghost rows have no
+/// entry yet; rank them here once they do.
 fn qiro_order(mut entries: Vec<HeaderEntry>) -> Vec<HeaderEntry> {
     entries.sort_by_key(|entry| match entry {
         HeaderEntry::Mute => 0,
         HeaderEntry::ViewProfile(_) => 1,
-        HeaderEntry::Boost(_) => 2,
-        HeaderEntry::CreatePoll => 3,
-        HeaderEntry::Wallpaper => 4,
-        HeaderEntry::Export => 5,
-        _ => 6,
+        HeaderEntry::ToStart => 2,
+        HeaderEntry::Manage => 3,
+        HeaderEntry::Boost(_) => 4,
+        HeaderEntry::CreatePoll => 5,
+        HeaderEntry::Wallpaper => 6,
+        // Stable sort: Ghost stays right after Export, as in mokaGram.
+        HeaderEntry::Export | HeaderEntry::GhostRead => 7,
+        _ => 8,
     });
     entries
 }
@@ -254,12 +293,15 @@ fn entry_icon(entry: HeaderEntry, muted: bool, archived: bool) -> IconName {
         HeaderEntry::Mute => IconName::BellOff,
         HeaderEntry::NewTopic => IconName::MessageCirclePlus,
         HeaderEntry::ViewProfile(_) => IconName::CircleUser,
+        HeaderEntry::ToStart => IconName::ArrowUp,
+        HeaderEntry::Manage => IconName::Settings,
         HeaderEntry::ViewAsTopics => IconName::List,
         HeaderEntry::Boost(_) => IconName::Gem,
         HeaderEntry::CreatePoll => IconName::ChartBar,
         HeaderEntry::Wallpaper => IconName::Image,
         HeaderEntry::ViewDiscussion => IconName::MessagesSquare,
         HeaderEntry::Export => IconName::Download,
+        HeaderEntry::GhostRead => IconName::EyeOff,
         HeaderEntry::Translate => IconName::Languages,
         HeaderEntry::Report => IconName::Flag,
         HeaderEntry::Archive if archived => IconName::ArchiveRestore,
@@ -281,7 +323,7 @@ fn entry_label(
     muted: bool,
     archived: bool,
     view_toggle: Option<&'static str>,
-    _is_secret: bool,
+    ghost_excepted: bool,
 ) -> (&'static str, Option<NavigationAction>) {
     use NavigationAction as N;
     match entry {
@@ -299,11 +341,21 @@ fn entry_label(
             view_toggle.unwrap_or(tr(keys::Q_CHAT_VIEW_AS_TOPICS)),
             Some(N::ViewAsTopics),
         ),
+        HeaderEntry::ToStart => (tr(keys::Q_CHAT_GO_TO_START), None),
+        HeaderEntry::Manage => (tr(keys::PROFILE_ACTION_SHORT_MANAGE), None),
         HeaderEntry::Boost(label) => (label, None),
         HeaderEntry::CreatePoll => (tr(keys::Q_CHAT_CREATE_POLL), None),
         HeaderEntry::Wallpaper => (tr(keys::CHAT_THEME_WALLPAPER), None),
         HeaderEntry::ViewDiscussion => (tr(keys::Q_CHAT_VIEW_DISCUSSION), None),
         HeaderEntry::Export => (tr(keys::PROFILE_EXPORT_CHAT), Some(N::ExportChat)),
+        HeaderEntry::GhostRead => (
+            if ghost_excepted {
+                tr(keys::Q_EXTRAS_GHOST_HIDE_READ_HERE)
+            } else {
+                tr(keys::Q_EXTRAS_GHOST_READ_HERE)
+            },
+            None,
+        ),
         HeaderEntry::Translate => (tr(keys::CONTEXT_TRANSLATE), None),
         HeaderEntry::Report => (tr(keys::Q_CHAT_REPORT), None),
         HeaderEntry::Archive => (

@@ -1,7 +1,6 @@
 // Modified by the Qiro project (2026) from gpui-pre-windows 0.3.9 (Apache-2.0):
 // device creation and device-loss retries no longer panic. See third_party/gpui-pre-windows/QIRO-CHANGES.md.
 use anyhow::{Context, Result};
-use gpui_util::ResultExt;
 use windows::Win32::{
     Foundation::HMODULE,
     Graphics::{
@@ -77,6 +76,7 @@ impl DirectXDevices {
 fn check_debug_layer_available() -> bool {
     #[cfg(debug_assertions)]
     {
+        use gpui_util::ResultExt;
         use windows::Win32::Graphics::Dxgi::{DXGIGetDebugInterface1, IDXGIInfoQueue};
 
         unsafe { DXGIGetDebugInterface1::<IDXGIInfoQueue>(0) }

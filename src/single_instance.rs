@@ -498,7 +498,7 @@ impl Drop for Unserved {
 
 fn serve(
     stream: Unserved,
-    slot: ClientSlot,
+    _slot: ClientSlot,
     on_launch: &(dyn Fn(Vec<String>) + Send + Sync),
     owner: Owner,
 ) {

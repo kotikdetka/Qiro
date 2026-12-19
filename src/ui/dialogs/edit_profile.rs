@@ -24,8 +24,6 @@ pub struct EditProfileDialog {
     /// The name and bio the form opened with; Save sends only the fields
     /// that differ from these.
     pub(crate) initial: super::super::profile_edit_save::ProfileFields,
-    /// The camera, emoji and video avatar panels.
-    pub(crate) sources: crate::ui::profile_photo_sources::PhotoSources,
     /// The last Save: the box closes when TDLib has answered the name and
     /// bio requests, and stays with the reason when one is refused.
     pub(crate) save: qiro::state::Submit,
@@ -44,6 +42,8 @@ pub(crate) enum ProfileField {
     Name,
     Bio,
     Username,
+    /// Only the camera or emoji panel; the box closes with it.
+    Photo,
 }
 
 /// Where the username and photo sections' last operation stands: one
@@ -141,7 +141,6 @@ impl EditProfileDialog {
             initial: super::super::profile_edit_save::ProfileFields::new(
                 first_name, last_name, bio,
             ),
-            sources: Default::default(),
             save: Default::default(),
             op: SectionOp::Idle,
             focus: None,

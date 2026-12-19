@@ -75,7 +75,8 @@ impl QiroApp {
     ) {
         let search = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_CHAT_SEARCH)).search_field()
+                .placeholder(tr(keys::Q_CHAT_SEARCH))
+                .search_field()
                 .auto_grow(1, 1)
                 .submit_on_enter(false)
         });

@@ -141,6 +141,7 @@ pub(super) fn search_hit_row(
         .aria_label(format!("{title} · {preview}"))
         .tab_index(0)
         .cursor_pointer()
+        .rounded(px(18.))
         .pressable(cx.theme())
         .on_click(cx.listener(move |this, _, window, cx| on_pick(this, window, cx)))
         .child(super::chat_row::chat_avatar(

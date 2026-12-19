@@ -5,7 +5,6 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::link_info_boxes::finish;
 use super::shell::{DialogKind, QiroShell};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
@@ -286,22 +285,17 @@ impl QiroApp {
                     );
                 }
             }
-            let footer = div().flex().justify_end().child(
-                Button::new("stars-gift-close")
-                    .label(tr(keys::CLOSE))
-                    .ghost()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.close_stars_gift_dialog(cx);
-                        this.close_kit_dialog_if_done(DialogKind::StarsGift, window, cx);
-                    })),
-            );
-            finish(
-                dialog,
-                title(),
-                body.into_any_element(),
-                footer.into_any_element(),
-                on_close,
-            )
+            // No footer Close: the header ✕ closes (mokaGram MakeHeaderButton).
+            let body = std::rc::Rc::new(std::cell::Cell::new(Some(body.into_any_element())));
+            dialog
+                .overlay(true)
+                .title(crate::ui::shell::dialog_title(title()))
+                .content(crate::ui::shell::scrollable_dialog_content(
+                    move |content, _, _| {
+                        content.child(body.take().unwrap_or_else(|| div().into_any_element()))
+                    },
+                ))
+                .on_close(on_close)
         })
     }
 }

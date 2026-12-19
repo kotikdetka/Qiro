@@ -51,22 +51,22 @@ pub(super) fn input_probe() -> impl IntoElement {
     canvas(
         |_, _, _| (),
         |_, _, window, _| {
-            window.on_mouse_event(|event: &MouseMoveEvent, phase, window, _| {
+            window.on_mouse_event(|_event: &MouseMoveEvent, phase, _window, _| {
                 if phase == DispatchPhase::Capture {
                     note_real_input();
                 }
             });
-            window.on_mouse_event(|_: &MouseDownEvent, phase, window, _| {
+            window.on_mouse_event(|_: &MouseDownEvent, phase, _window, _| {
                 if phase == DispatchPhase::Capture {
                     note_real_input();
                 }
             });
-            window.on_mouse_event(|_: &ScrollEvent, phase, window, _| {
+            window.on_mouse_event(|_: &ScrollEvent, phase, _window, _| {
                 if phase == DispatchPhase::Capture {
                     note_real_input();
                 }
             });
-            window.on_key_event(|_: &KeyDownEvent, phase, window, _| {
+            window.on_key_event(|_: &KeyDownEvent, phase, _window, _| {
                 if phase == DispatchPhase::Capture {
                     note_real_input();
                 }

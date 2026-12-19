@@ -162,10 +162,15 @@ impl Session {
                 shortcut_id,
                 messages,
             } => {
+                let files: Vec<_> = messages
+                    .iter()
+                    .flat_map(|m| m.files.iter().cloned())
+                    .collect();
                 if let Some(shortcut) = state.shortcuts.get_mut(&shortcut_id) {
                     shortcut.message_count = messages.len() as i32;
                 }
                 state.messages.insert(shortcut_id, Fetch::Ready(messages));
+                self.remember_files(&files);
             }
         }
     }

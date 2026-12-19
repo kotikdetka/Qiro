@@ -266,7 +266,7 @@ impl QiroApp {
             }
             NavigationAction::Settings => self.open_settings(None, cx),
             NavigationAction::Notifications => self.open_notification_settings(cx),
-            NavigationAction::Profile => self.open_edit_profile_dialog(window, cx),
+            NavigationAction::Profile => self.open_account_page(cx),
             NavigationAction::ContactsSettings => self.open_settings(Some(Page::Account), cx),
             NavigationAction::CallSettings => self.open_settings(Some(Page::Calls), cx),
             NavigationAction::Language => self.open_language_box(window, cx),
@@ -344,7 +344,14 @@ impl QiroApp {
         let max = self
             .max_list_width()
             .min(px(qiro::settings::MAX_SIDEBAR_WIDTH));
-        let width = width.min(max).max(px(qiro::settings::MIN_SIDEBAR_WIDTH));
+        let min = qiro::settings::MIN_SIDEBAR_WIDTH;
+        let narrow = qiro::settings::NARROW_SIDEBAR_WIDTH;
+        // Dragged well past the minimum, the list snaps to its photo column.
+        let width = if width < px((min + narrow) / 2.) {
+            px(narrow)
+        } else {
+            width.min(max).max(px(min))
+        };
         if width != self.frame.sidebar_width {
             self.frame.sidebar_width = width;
             self.schedule_window_state_save(window, cx);

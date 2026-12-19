@@ -219,16 +219,6 @@ impl QiroApp {
                     );
                 }
             }
-            let footer = div().flex().justify_end().child(
-                Button::new("close-archive-settings")
-                    .label(tr(keys::CLOSE))
-                    .ghost()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.set_archive_settings_open(false);
-                        cx.notify();
-                        this.close_kit_dialog_if_done(DialogKind::ArchiveSettings, window, cx);
-                    })),
-            );
             dialog
                 .overlay(true)
                 .title(crate::ui::shell::dialog_title(tr(
@@ -243,7 +233,6 @@ impl QiroApp {
                         content.child(body)
                     }
                 }))
-                .footer(footer)
                 .on_close(on_close)
         })
     }
@@ -593,7 +582,7 @@ impl QiroApp {
         let iv_selected = iv_modes.iter().position(|(_, mode)| *mode == iv_mode);
         // A block that draws its own muted title and 8 inset: in a card of
         // its own, its text lands on the rows' 22.
-        let block = |el: AnyElement| {
+        let _block = |el: AnyElement| {
             group(
                 None,
                 [div().px(px(14.)).py(px(6.)).child(el).into_any_element()],

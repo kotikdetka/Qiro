@@ -229,7 +229,7 @@ impl QiroApp {
             .flex()
             .flex_col()
             .gap_3()
-            .child(div().text_sm().text_color(muted).child(greeting_about()))
+            .child(super::section_header("👋", greeting_about(), muted))
             .child(self.business_switch_row(
                 "business-greeting-enable",
                 tr(keys::Q_OPS_SEND_GREETING_MESSAGE),
@@ -304,7 +304,7 @@ impl QiroApp {
             .flex()
             .flex_col()
             .gap_3()
-            .child(div().text_sm().text_color(muted).child(away_about()))
+            .child(super::section_header("💤", away_about(), muted))
             .child(self.business_switch_row(
                 "business-away-enable",
                 tr(keys::Q_OPS_SEND_AWAY_MESSAGE),

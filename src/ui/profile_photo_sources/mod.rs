@@ -97,7 +97,7 @@ pub(crate) enum SourceStage {
     },
 }
 
-/// State of the source panels. Lives in the edit-profile dialog.
+/// State of the source panels: a box's, or the app's for your own photo.
 #[derive(Default)]
 pub(crate) struct PhotoSources {
     stage: SourceStage,
@@ -122,6 +122,13 @@ impl PhotoSources {
         self.stage = SourceStage::Closed;
         self.emoji.close_editor();
         self.note = None;
+    }
+
+    /// Close a camera or emoji panel; a pick still out stays.
+    pub(crate) fn close_panel(&mut self) {
+        if self.is_open() {
+            self.close();
+        }
     }
 
     /// A pick is out as `task`; it replaces whatever the sources held.
@@ -217,7 +224,7 @@ fn replace_image(slot: &mut Option<Arc<RenderImage>>, new: Option<Arc<RenderImag
 
 impl QiroApp {
     /// Where the sources' result goes: the open group Edit box, the New
-    /// Group / New Channel box, else the edit-profile dialog.
+    /// Group / New Channel box, else your own photo.
     pub(super) fn photo_target(&self) -> Option<PhotoTarget> {
         if let Some(edit) = self.group_edit_box() {
             return Some(PhotoTarget::Chat(edit.chat_id));
@@ -225,21 +232,14 @@ impl QiroApp {
         if self.new_chat_photo_open() {
             return Some(PhotoTarget::NewChat);
         }
-        self.dialogs
-            .edit_profile_dialog
-            .as_ref()
-            .map(|_| PhotoTarget::Profile)
+        Some(PhotoTarget::Profile)
     }
 
     fn sources_mut(&mut self) -> Option<&mut PhotoSources> {
         match self.photo_target()? {
             PhotoTarget::Chat(_) => self.group_edit_box_mut().map(|edit| &mut edit.sources),
             PhotoTarget::NewChat => self.new_chat_dialog_mut().map(|dialog| &mut dialog.sources),
-            PhotoTarget::Profile => self
-                .dialogs
-                .edit_profile_dialog
-                .as_mut()
-                .map(|dialog| &mut dialog.sources),
+            PhotoTarget::Profile => Some(&mut self.dialogs.profile_photo_sources),
         }
     }
 
@@ -262,11 +262,7 @@ impl QiroApp {
         match self.photo_target()? {
             PhotoTarget::Chat(_) => self.group_edit_box().map(|edit| &edit.sources),
             PhotoTarget::NewChat => self.new_chat_dialog().map(|dialog| &dialog.sources),
-            PhotoTarget::Profile => self
-                .dialogs
-                .edit_profile_dialog
-                .as_ref()
-                .map(|dialog| &dialog.sources),
+            PhotoTarget::Profile => Some(&self.dialogs.profile_photo_sources),
         }
     }
 
@@ -348,9 +344,7 @@ impl QiroApp {
         if let Some(dialog) = self.new_chat_dialog_mut() {
             close(&mut dialog.sources);
         }
-        if let Some(dialog) = self.dialogs.edit_profile_dialog.as_mut() {
-            close(&mut dialog.sources);
-        }
+        close(&mut self.dialogs.profile_photo_sources);
         cx.notify();
     }
 

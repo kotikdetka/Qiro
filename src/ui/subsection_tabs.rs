@@ -293,6 +293,8 @@ impl QiroApp {
             .h_full()
             .px(px(10.))
             .cursor_pointer()
+            // mokaGram tabs hover as a pill (side_bar_button.cpp: radius 16).
+            .rounded(px(16.))
             .pressable(cx.theme())
             .role(Role::Tab)
             .aria_selected(active)
@@ -379,6 +381,8 @@ impl QiroApp {
             .pb(px(6.))
             .gap(px(4.))
             .cursor_pointer()
+            // mokaGram tabs hover as a pill (side_bar_button.cpp: radius 16).
+            .rounded(px(16.))
             .pressable(cx.theme())
             .role(Role::Tab)
             .aria_selected(active)

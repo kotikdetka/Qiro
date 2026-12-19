@@ -8,7 +8,9 @@ use super::userpic_videos::UserpicFrame;
 use super::*;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::badge::Badge;
-use gpui_kit::component::button::{Button, ButtonRounded, ButtonVariants as _};
+use gpui_kit::component::button::{
+    Button, ButtonCustomVariant, ButtonRounded, ButtonVariants as _,
+};
 use gpui_kit::component::skeleton::Skeleton;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
@@ -25,6 +27,7 @@ use qiro::telegram::envelope::{
 };
 use qiro::text::TextEntity;
 mod forum_titles_demo;
+mod narrow_badge;
 pub(in crate::ui) mod row_badges;
 mod topic_fit;
 mod topic_titles;
@@ -350,6 +353,7 @@ pub(super) fn session_chat_row(
         corners,
         glass,
         open_app,
+        narrow,
     } = input;
     let id = chat.id;
     // The open row's colours: Classic's tint, the solid accent row, or on
@@ -467,6 +471,16 @@ pub(super) fn session_chat_row(
     // stands there instead.
     let open_app =
         open_app.filter(|_| unread_indicator.is_none() && !has_mentions && !has_reactions);
+    // On the open row (accent fill) the pill turns over: white with
+    // accent text, like the unread counter there, so it does not melt in.
+    let on_open_row = selected.then(|| {
+        let (paper, accent) = (gpui_kit::white(), cx.theme().primary);
+        ButtonCustomVariant::new(cx)
+            .color(paper)
+            .foreground(accent)
+            .hover(paper.opacity(0.9))
+            .active(paper.opacity(0.8))
+    });
     let badges = match open_app {
         Some(bot_id) => div()
             .flex()
@@ -477,7 +491,10 @@ pub(super) fn session_chat_row(
             .child(
                 Button::new(("chat-row-open-app", id.0 as u64))
                     .label(tr(keys::Q_MISC_OPEN))
-                    .primary()
+                    .map(|button| match on_open_row {
+                        Some(ink) => button.custom(ink),
+                        None => button.primary(),
+                    })
                     .small()
                     // Qiro's pill: 26 high, fully round, 12 a side.
                     .h(px(26.))
@@ -650,7 +667,13 @@ pub(super) fn session_chat_row(
                     ink.ring,
                     cx,
                 ))
-                .child(
+                // mokaGram's narrow list: only the photo, its unread count on
+                // the photo's corner.
+                .when_some(unread_indicator.filter(|_| narrow), |this, (count, dot)| {
+                    let bg = if badge_muted { muted_fg } else { cx.theme().primary };
+                    this.relative().child(narrow_badge::narrow_unread_badge(count, dot, bg))
+                })
+                .when(!narrow, |this| this.child(
                     row_text_lines(m)
                         .child(
                             div()
@@ -872,7 +895,7 @@ pub(super) fn session_chat_row(
                                 })
                                 .children(plain_badges),
                         ),
-                ),
+                )),
         )
         .when(!tags.is_empty(), |this| {
             // kit Phase 3: the tag strip has a fixed height so tagged rows
@@ -931,68 +954,8 @@ impl Render for PinnedChatDrag {
     }
 }
 
-/// An avatar with a green "online" dot at its bottom-right, ringed in the
-/// sidebar color (chat list and contacts).
-pub(super) fn with_presence_dot(
-    avatar: impl IntoElement,
-    online: bool,
-    dot: f32,
-    cx: &App,
-) -> impl IntoElement {
-    with_presence_dot_scaled(
-        avatar,
-        if online { 1. } else { 0. },
-        dot,
-        cx.theme().sidebar,
-        cx,
-    )
-}
-
-/// [`with_presence_dot`] with the dot at `scale` (0 hidden, 1 full): the
-/// 150 ms grow / shrink Telegram Desktop plays when a user goes online or
-/// offline. The dot scales about its centre inside a fixed box, so the
-/// avatar's layout never moves.
-pub(super) fn with_presence_dot_scaled(
-    avatar: impl IntoElement,
-    scale: f32,
-    dot: f32,
-    // The ring between dot and photo: the row's fill.
-    ring: Hsla,
-    cx: &App,
-) -> impl IntoElement {
-    const RING: f32 = 2.;
-    div()
-        .relative()
-        .flex_none()
-        .child(avatar)
-        .when(scale > 0., |this| {
-            this.child(
-                div()
-                    .absolute()
-                    .right(px(0.))
-                    .bottom(px(1.))
-                    .size(px(dot))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(
-                        div()
-                            .size(px(dot * scale))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded_full()
-                            .bg(ring)
-                            .child(
-                                div()
-                                    .size(px((dot - 2. * RING) * scale))
-                                    .rounded_full()
-                                    .bg(cx.theme().success),
-                            ),
-                    ),
-            )
-        })
-}
+mod presence_dot;
+pub(in crate::ui) use presence_dot::{with_presence_dot, with_presence_dot_scaled};
 
 /// Chat-row avatar edge (px). Row heights in `chatlist_style` leave room
 /// for it plus vertical padding.

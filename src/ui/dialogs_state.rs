@@ -28,6 +28,9 @@ pub(crate) struct DialogUi {
     /// A5: edit-profile dialog (name / bio / username / photo) opened
     /// from the user's own info panel.
     pub(super) edit_profile_dialog: Option<EditProfileDialog>,
+    /// Your own photo's sources (a pick, the camera and emoji panels):
+    /// the Account page picks with no box open.
+    pub(super) profile_photo_sources: super::profile_photo_sources::PhotoSources,
     /// "Your color": name color, reply icon, profile color and icon.
     pub(super) peer_color_dialog: Option<super::peer_color_dialog::PeerColorDialog>,
     /// "Appearance" of a channel or group: colors and emoji status.
@@ -141,6 +144,7 @@ impl DialogUi {
             quick_replies_dialog: None,
             business_dialog: None,
             edit_profile_dialog: None,
+            profile_photo_sources: Default::default(),
             peer_color_dialog: None,
             chat_appearance_dialog: None,
             pending_profile_gallery: None,

@@ -9,6 +9,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::{Input, Textarea};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -36,16 +37,15 @@ impl QiroApp {
             s.settings.quick_replies.shortcut_limit()
         });
         let full = rows.len() >= limit;
-        let mut body =
-            div()
-                .flex()
-                .flex_col()
-                .gap_2()
-                .child(div().text_sm().text_color(muted).child(format!(
-                    "{} {}",
-                    tr(keys::BUSINESS_ABOUT_QUICK_REPLIES),
-                    tr(keys::Q_OPS_QUICK_REPLIES_TYPING_HINT)
-                )));
+        let mut body = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(crate::ui::business::section_header(
+                "📝",
+                tr(keys::BUSINESS_ABOUT_QUICK_REPLIES),
+                muted,
+            ));
         if !premium {
             body = body.child(
                 div()
@@ -201,6 +201,9 @@ impl QiroApp {
         }
     }
 
+    /// One shortcut as mokaGram draws it: a small chat. Its messages are
+    /// outgoing bubbles on the chat background (an empty card when there
+    /// are none), and a round composer sits below.
     fn quick_replies_shortcut_body(
         &mut self,
         name: String,
@@ -209,6 +212,7 @@ impl QiroApp {
         state: &QuickRepliesDialog,
         cx: &mut Context<Self>,
     ) -> Div {
+        use crate::ui::chat_theme;
         let muted = cx.theme().muted_foreground;
         let messages = id
             .and_then(|id| {
@@ -221,37 +225,64 @@ impl QiroApp {
             s.settings.quick_replies.message_limit()
         });
         let full = messages.len() >= message_limit && editing.is_none();
-        let mut body = div().flex().flex_col().gap_2();
+        let chat_bg: Hsla = match self.theme_wallpaper() {
+            Some(crate::ui::wallpaper::Wallpaper::Solid(color)) => rgb(color).into(),
+            _ => chat_theme::bg_deep().into(),
+        };
+        let mut area = div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .min_h(px(300.))
+            .p_3()
+            .rounded(px(16.))
+            .bg(chat_bg);
         if messages.is_empty() {
-            body = body.child(div().text_sm().text_color(muted).child(tr_with(
-                keys::Q_OPS_ENTER_A_MESSAGE_BELOW_THAT,
-                &[("name", &name.to_string())],
-            )));
+            area = area.justify_center().items_center().child(
+                div()
+                    .w(px(264.))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap_2()
+                    .p_4()
+                    .rounded(px(16.))
+                    .bg(chat_theme::bg_bubble_incoming())
+                    .text_center()
+                    .child(div().text_size(px(44.)).line_height(px(52.)).child("💬"))
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_semibold()
+                            .child(tr(keys::REPLIES_ADD_TITLE)),
+                    )
+                    .child(div().text_size(px(13.)).child(tr_with(
+                        keys::Q_OPS_QUICK_REPLY_EMPTY_ABOUT,
+                        &[("name", &name)],
+                    ))),
+            );
+        } else {
+            area = area.justify_end();
         }
+        let (bubble, on_bubble) = (
+            crate::ui::bubble_theme::outgoing_bubble_color(None),
+            chat_theme::text_on_fill(),
+        );
         for (index, message) in messages.iter().enumerate() {
             let message_id = message.id;
             let text = message.text.clone();
             let can_edit = premium && message.is_editable_text();
-            let mut row = div()
-                .id(("quick-reply-message", index as u64))
+            let mut tools = div()
                 .flex()
-                .items_center()
-                .gap_2()
-                .px_2()
-                .py_1p5()
-                .rounded(px(16.))
-                .bg(if editing == Some(message_id) {
-                    cx.theme().selection
-                } else {
-                    cx.theme().secondary
-                })
-                .child(div().flex_1().min_w_0().text_sm().child(message.summary()));
+                .gap_1()
+                .opacity(0.)
+                .group_hover("quick-reply-row", |s| s.opacity(1.));
             if can_edit {
-                row = row.child(
+                tools = tools.child(
                     Button::new(("quick-reply-edit", index as u64))
                         .icon(IconName::Pencil)
                         .ghost()
-                        .small()
+                        .xsmall()
                         .tooltip(tr(keys::Q_OPS_EDIT_MESSAGE))
                         .accessibility_label(tr(keys::Q_OPS_EDIT_MESSAGE))
                         .on_click(cx.listener(move |this, _, window, cx| {
@@ -260,11 +291,11 @@ impl QiroApp {
                 );
             }
             if let (true, Some(shortcut_id)) = (premium, id) {
-                row = row.child(
+                tools = tools.child(
                     Button::new(("quick-reply-delete", index as u64))
                         .icon(IconName::Trash)
                         .ghost()
-                        .small()
+                        .xsmall()
                         .tooltip(tr(keys::Q_OPS_DELETE_MESSAGE))
                         .accessibility_label(tr(keys::Q_OPS_DELETE_MESSAGE))
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -272,94 +303,222 @@ impl QiroApp {
                         })),
                 );
             }
-            body = body.child(row);
-        }
-        let field_note = if full {
-            tr_with(
-                keys::Q_OPS_A_SHORTCUT_CAN_HAVE_MESSAGES,
-                &[("message_limit", &message_limit.to_string())],
-            )
-        } else if editing.is_some() {
-            tr(keys::Q_OPS_EDITING_A_MESSAGE).to_string()
-        } else {
-            String::new()
-        };
-        body = body
-            .child(Textarea::new(&state.text_input).aria_label(tr(keys::Q_OPS_QUICK_REPLY_MESSAGE)))
-            .when(!field_note.is_empty(), |this| {
-                this.child(div().text_xs().text_color(muted).child(field_note))
-            })
-            .child(
+            area = area.child(
                 div()
+                    .id(("quick-reply-message", index as u64))
+                    .group("quick-reply-row")
                     .flex()
                     .justify_end()
-                    .gap_2()
-                    .when(editing.is_some(), |this| {
-                        this.child(
-                            Button::new("quick-replies-edit-cancel")
-                                .label(tr(keys::Q_OPS_CANCEL_EDIT))
-                                .ghost()
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.cancel_quick_reply_edit(window, cx);
-                                })),
-                        )
-                    })
-                    .child(
-                        Button::new("quick-replies-message-save")
-                            .label(if editing.is_some() {
-                                tr(keys::SETTINGS_SAVE)
-                            } else {
-                                tr(keys::Q_OPS_ADD)
+                    .items_center()
+                    .gap_1()
+                    .child(tools)
+                    .child({
+                        let picture = self.quick_reply_picture(message, cx);
+                        let line = match (&picture, message.text.is_empty()) {
+                            (Some(_), true) => None,
+                            (Some(_), false) => Some(message.text.clone()),
+                            (None, _) => Some(message.summary()),
+                        };
+                        let picture_free = picture.is_none();
+                        div()
+                            .max_w(px(280.))
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .when(!picture_free, |b| b.p_1())
+                            .rounded(px(16.))
+                            .bg(bubble)
+                            .text_color(on_bubble)
+                            .text_sm()
+                            .when(editing == Some(message_id), |b| {
+                                b.border_2().border_color(cx.theme().ring)
                             })
-                            .primary()
-                            .disabled(!premium || full)
+                            .children(picture)
+                            .children(line.map(|line| {
+                                div()
+                                    .when(picture_free, |d| d.px_3().py_1p5())
+                                    .when(!picture_free, |d| d.px_2().py_1())
+                                    .child(line)
+                            }))
+                    }),
+            );
+        }
+        let confirm = matches!(state.pane.stage, super::PaneStage::ConfirmDelete { .. });
+        let mut body = div().flex().flex_col().gap_2().child(area);
+        if confirm {
+            body = body.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_sm()
+                            .child(tr(keys::Q_OPS_DELETE_WITH_ALL_MESSAGES)),
+                    )
+                    .child(
+                        Button::new("quick-replies-delete-cancel")
+                            .label(tr(keys::CANCEL))
+                            .ghost()
+                            .small()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if let Some(d) = this.quick_replies_mut() {
+                                    d.pane.stage = super::PaneStage::Editing {
+                                        editing: d.pane.stage.editing(),
+                                    };
+                                }
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Button::new("quick-replies-delete-shortcut")
+                            .label(tr(keys::Q_OPS_DELETE_SHORTCUT))
+                            .danger()
+                            .small()
                             .on_click(cx.listener(|this, _, window, cx| {
-                                this.submit_quick_reply_text(window, cx);
+                                this.delete_quick_reply_shortcut(window, cx);
                             })),
                     ),
             );
-        let confirm = matches!(state.pane.stage, super::PaneStage::ConfirmDelete { .. });
-        let deleting = matches!(state.pane.stage, super::PaneStage::Deleting { .. });
-        body.child(
+        }
+        if editing.is_some() {
+            body = body.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .px_2()
+                    .text_size(px(13.))
+                    .text_color(cx.theme().primary)
+                    .child(Icon::new(IconName::Pencil).size_4())
+                    .child(div().flex_1().child(tr(keys::Q_OPS_EDITING_A_MESSAGE)))
+                    .child(
+                        Button::new("quick-replies-edit-cancel")
+                            .icon(IconName::X)
+                            .ghost()
+                            .xsmall()
+                            .tooltip(tr(keys::Q_OPS_CANCEL_EDIT))
+                            .accessibility_label(tr(keys::Q_OPS_CANCEL_EDIT))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.cancel_quick_reply_edit(window, cx);
+                            })),
+                    ),
+            );
+        }
+        body = body.child(
             div()
                 .flex()
-                .items_center()
+                .items_end()
                 .gap_2()
                 .child(
-                    Button::new("quick-replies-rename")
-                        .icon(IconName::Pencil)
-                        .label(tr(keys::REPLIES_EDIT_TITLE))
-                        .ghost()
-                        .small()
-                        .disabled(!premium || id.is_none())
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            if let Some(id) = id {
-                                this.quick_replies_go(
-                                    View::Name {
-                                        rename_of: Some(id),
-                                    },
-                                    window,
-                                    cx,
-                                );
-                            }
-                        })),
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .px_3()
+                        .py_1()
+                        .rounded(px(22.))
+                        .bg(cx.theme().secondary)
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .child(
+                            Button::new("quick-replies-attach")
+                                .icon(IconName::Paperclip)
+                                .ghost()
+                                .small()
+                                .tooltip(tr(keys::ATTACH_PHOTO_OR_VIDEO))
+                                .accessibility_label(tr(keys::ATTACH_PHOTO_OR_VIDEO))
+                                .disabled(!premium || full || editing.is_some())
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.pick_quick_reply_media(window, cx);
+                                })),
+                        )
+                        .child(
+                            div().flex_1().min_w_0().child(
+                                Textarea::new(&state.text_input)
+                                    .appearance(false)
+                                    .aria_label(tr(keys::Q_OPS_QUICK_REPLY_MESSAGE)),
+                            ),
+                        )
+                        .child(self.quick_reply_emoji_toggle(!premium || full, cx)),
                 )
                 .child(
-                    Button::new("quick-replies-delete-shortcut")
-                        .icon(IconName::Trash)
-                        .label(if confirm {
-                            tr(keys::Q_OPS_DELETE_WITH_ALL_MESSAGES)
+                    Button::new("quick-replies-message-save")
+                        .icon(IconName::Send)
+                        .primary()
+                        .rounded(ButtonRounded::Size(px(22.)))
+                        .w(px(44.))
+                        .h(px(44.))
+                        .tooltip(if editing.is_some() {
+                            tr(keys::SETTINGS_SAVE)
                         } else {
-                            tr(keys::Q_OPS_DELETE_SHORTCUT)
+                            tr(keys::Q_OPS_ADD)
                         })
-                        .ghost()
-                        .small()
-                        .disabled(deleting)
+                        .accessibility_label(if editing.is_some() {
+                            tr(keys::SETTINGS_SAVE)
+                        } else {
+                            tr(keys::Q_OPS_ADD)
+                        })
+                        .disabled(!premium || full)
                         .on_click(cx.listener(|this, _, window, cx| {
-                            this.delete_quick_reply_shortcut(window, cx);
+                            this.submit_quick_reply_text(window, cx);
                         })),
                 ),
-        )
+        );
+        if full {
+            body = body.child(div().text_xs().text_color(muted).child(tr_with(
+                keys::Q_OPS_A_SHORTCUT_CAN_HAVE_MESSAGES,
+                &[("message_limit", &message_limit.to_string())],
+            )));
+        }
+        body
+    }
+
+    /// The ⋮ beside a shortcut's title: rename it, or delete it.
+    fn quick_replies_menu(
+        &self,
+        id: Option<i32>,
+        premium: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let owner = cx.entity();
+        Button::new("quick-replies-menu")
+            .icon(IconName::EllipsisVertical)
+            .ghost()
+            .rounded(ButtonRounded::Size(px(18.)))
+            .accessibility_label(tr(keys::Q_CHAT_MORE))
+            .dropdown_menu(move |menu, _, _| {
+                let rename = owner.clone();
+                let delete = owner.clone();
+                menu.when(premium && id.is_some(), |menu| {
+                    menu.item(PopupMenuItem::new(tr(keys::REPLIES_EDIT_TITLE)).on_click(
+                        move |_, window, cx| {
+                            rename.update(cx, |this, cx| {
+                                if let Some(id) = id {
+                                    this.quick_replies_go(
+                                        View::Name {
+                                            rename_of: Some(id),
+                                        },
+                                        window,
+                                        cx,
+                                    );
+                                }
+                            });
+                        },
+                    ))
+                })
+                .item(
+                    PopupMenuItem::new(tr(keys::Q_OPS_DELETE_SHORTCUT)).on_click(
+                        move |_, window, cx| {
+                            delete.update(cx, |this, cx| {
+                                this.delete_quick_reply_shortcut(window, cx)
+                            });
+                        },
+                    ),
+                )
+            })
+            .into_any_element()
     }
 
     pub(in crate::ui) fn build_quick_replies_dialog(
@@ -373,10 +532,12 @@ impl QiroApp {
                 this.close_quick_replies(cx);
             });
         app.update(cx, |this, cx| {
+            this.ask_quick_reply_pictures();
             let Some(state) = this.dialogs.quick_replies_dialog.clone() else {
                 return dialog.on_close(on_close);
             };
             let premium = this.session().is_some_and(|s| s.my_is_premium());
+            let mut menu = None;
             let (title, mut body) = match state.view.clone() {
                 View::List => (
                     tr(keys::BUSINESS_SUBTITLE_QUICK_REPLIES).to_string(),
@@ -399,6 +560,7 @@ impl QiroApp {
                                 .map(|s| s.name.clone())
                         })
                         .unwrap_or_else(|| name.clone());
+                    menu = Some(this.quick_replies_menu(id, premium, cx));
                     (
                         format!("/{shown}"),
                         this.quick_replies_shortcut_body(shown, id, premium, &state, cx),
@@ -415,50 +577,42 @@ impl QiroApp {
             }
             let in_list = state.view == View::List;
             let back_to_business = in_list && state.back_to_business;
-            let footer = div()
-                .flex()
-                .justify_end()
-                .gap_2()
-                .when(!in_list || back_to_business, |this| {
-                    this.child(
-                        Button::new("quick-replies-back")
-                            .label(tr(keys::Q_OPS_BACK))
-                            .ghost()
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                if back_to_business {
-                                    this.close_quick_replies(cx);
-                                    this.open_business(window, cx);
-                                } else {
-                                    this.quick_replies_go(View::List, window, cx);
-                                }
-                            })),
-                    )
-                })
-                .child(
-                    Button::new("quick-replies-close")
-                        .label(tr(keys::CLOSE))
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.close_quick_replies(cx);
-                            this.close_kit_dialog_if_done(DialogKind::QuickReplies, window, cx);
-                        })),
-                );
             let content = div()
                 .flex()
                 .flex_col()
                 .gap_3()
                 .child(body)
-                .child(footer)
                 .into_any_element();
             let content = Rc::new(Cell::new(Some(content)));
             dialog
                 .overlay(true)
-                .title(crate::ui::shell::dialog_title(title))
+                .title(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .w_full()
+                        .child(crate::ui::shell::dialog_heading(title).flex_1().min_w_0())
+                        .children(menu),
+                )
                 .content(crate::ui::shell::scrollable_dialog_content(
                     move |slot, _, _| {
                         let body = content.take().unwrap_or_else(|| div().into_any_element());
                         slot.child(body)
                     },
                 ))
+                // mokaGram: no Back/Close buttons below; the arrow goes up
+                // (to the list, or to Business it was opened from).
+                .when(!in_list || back_to_business, |dialog| {
+                    dialog.on_back(cx.listener(move |this, _, window, cx| {
+                        if back_to_business {
+                            this.close_quick_replies(cx);
+                            this.open_business(window, cx);
+                        } else {
+                            this.quick_replies_go(View::List, window, cx);
+                        }
+                    }))
+                })
                 .on_close(on_close)
         })
     }

@@ -141,7 +141,9 @@ impl QiroApp {
     pub(in crate::ui) fn pinned_bar_frame<E: Styled>(&self, this: E) -> E {
         let m = self.density();
         match self.look() {
-            Look::Lines => this,
+            // mokaGram (`pinned_bar.cpp:74`): a strip with round lower
+            // corners, radius 22, and no hairline under it.
+            Look::Lines => this.rounded_b(px(22.)).border_b_0(),
             Look::Cards => this
                 .pl(px(m.header_inset_x))
                 .pb(px(m.pinned_inset_y + PINNED_CARD_FOOT)),

@@ -172,6 +172,8 @@ impl QiroApp {
             .items_center()
             .gap(px(10.))
             .cursor_pointer()
+            // mokaGram list rows hover as a pill (dialogs_layout.cpp:512).
+            .rounded(px(18.))
             .pressable(cx.theme())
             .on_click(cx.listener(|this, _, _, cx| this.send_picked_location(cx)))
             .child(
@@ -228,6 +230,8 @@ impl QiroApp {
             .items_center()
             .gap(px(10.))
             .cursor_pointer()
+            // mokaGram list rows hover as a pill (dialogs_layout.cpp:512).
+            .rounded(px(18.))
             .pressable(cx.theme())
             .on_click(cx.listener(move |this, _, _, cx| this.send_picked_venue(picked.clone(), cx)))
             .child(self.location_row_icon(venue_color(&venue.venue_type), icon))

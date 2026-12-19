@@ -228,25 +228,9 @@ impl QiroApp {
                 .flex_col()
                 .items_center()
                 .gap_1()
-                .py_2()
-                .child(
-                    div()
-                        .size(px(64.))
-                        .rounded_full()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .bg(linear_gradient(
-                            135.,
-                            linear_color_stop(rgb(0x6b93ff), 0.),
-                            linear_color_stop(rgb(0xe46ace), 1.),
-                        ))
-                        .child(
-                            Icon::new(IconName::StarFill)
-                                .with_size(px(32.))
-                                .text_color(on_brand()),
-                        ),
-                )
+                .pb_2()
+                // The turning Premium star with its sparks (`settings_premium.cpp` top bar).
+                .child(super::stars_cover::premium_cover_art())
                 .when(subscribed, |this| {
                     this.child(
                         div()

@@ -5,6 +5,8 @@
 
 use crate::ui::status_note::StatusNote;
 mod build;
+mod emoji;
+mod media;
 #[cfg(test)]
 #[cfg(feature = "demo-capture")]
 mod tests;
@@ -118,6 +120,8 @@ pub(super) struct QuickRepliesDialog {
     pub(super) pane: ShortcutPane,
     /// Opened from the Business hub, which closed: the list's Back opens it.
     pub(super) back_to_business: bool,
+    /// Pictures already asked for, so each is downloaded once.
+    pub(super) files_asked: std::collections::HashSet<qiro::ids::FileId>,
 }
 
 impl QiroApp {
@@ -129,16 +133,32 @@ impl QiroApp {
         });
         let text_input = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(tr(keys::REPLIES_MESSAGE_PLACEHOLDER))
-                .auto_grow(2, 6)
-                .submit_on_enter(false)
+                .placeholder(tr(keys::Q_OPS_QUICK_REPLY_PLACEHOLDER))
+                .auto_grow(1, 6)
+                // Enter sends, Shift+Enter breaks the line (mokaGram's field).
+                .submit_on_enter(true)
         });
+        cx.subscribe_in(
+            &text_input,
+            window,
+            |this, input, event: &gpui_kit::component::input::InputEvent, window, cx| {
+                // An empty field stays quiet on Enter, as in a chat.
+                if let gpui_kit::component::input::InputEvent::PressEnter { shift: false, .. } =
+                    event
+                    && !input.read(cx).value().trim().is_empty()
+                {
+                    this.submit_quick_reply_text(window, cx);
+                }
+            },
+        )
+        .detach();
         self.dialogs.quick_replies_dialog = Some(QuickRepliesDialog {
             view: View::List,
             name_input,
             text_input,
             pane: ShortcutPane::default(),
             back_to_business: false,
+            files_asked: Default::default(),
         });
         self.open_box(crate::ui::shell::DialogKind::QuickReplies);
         // A new look: the last refusal's line goes, and a shortcut whose
@@ -153,6 +173,7 @@ impl QiroApp {
     }
 
     pub(super) fn close_quick_replies(&mut self, cx: &mut Context<Self>) {
+        self.close_quick_reply_emoji(cx);
         if let Some(dialog) = self.dialogs.quick_replies_dialog.take() {
             self.forget_quick_reply_stage(dialog.pane.stage);
             cx.notify();
@@ -463,6 +484,69 @@ impl QiroApp {
                 .map(|live| live.driver.add_quick_reply_text(&name, &text)),
             _ => None,
         };
+        self.quick_replies_wait(sent, text, editing, window, cx);
+    }
+
+    /// Pick a photo or video and add it to the open shortcut, with the
+    /// field's text as its caption (mokaGram's 📎 in the shortcut chat).
+    pub(super) fn pick_quick_reply_media(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let picker = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some(tr(keys::ATTACH_PHOTO_OR_VIDEO).into()),
+        });
+        self.spawn_screen_in(window, cx, async move |this, cx| {
+            if let Ok(Ok(Some(paths))) = picker.await
+                && let Some(path) = paths.into_iter().next()
+            {
+                let _ = this.update_in(cx, |this, window, cx| {
+                    this.submit_quick_reply_media(&path, window, cx)
+                });
+            }
+        })
+        .detach();
+    }
+
+    fn submit_quick_reply_media(
+        &mut self,
+        path: &std::path::Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(dialog) = self.dialogs.quick_replies_dialog.as_ref() else {
+            return;
+        };
+        let View::Shortcut { name, .. } = dialog.view.clone() else {
+            return;
+        };
+        if dialog.pane.stage.sending() || dialog.pane.stage.editing().is_some() {
+            return;
+        }
+        let caption = dialog.text_input.read(cx).value().trim().to_string();
+        if qiro::composer::direct_media_kind_for(path).is_none() {
+            self.quick_replies_error(tr(keys::ATTACH_PHOTO_OR_VIDEO), cx);
+            return;
+        }
+        if !self.quick_replies_live(cx) {
+            return;
+        }
+        let sent = self
+            .live
+            .as_mut()
+            .map(|live| live.driver.add_quick_reply_media(&name, path, &caption));
+        self.quick_replies_wait(sent, caption, None, window, cx);
+    }
+
+    /// Wait for the answer to a change just sent, clearing the field.
+    fn quick_replies_wait(
+        &mut self,
+        sent: Option<Result<Option<qiro::ids::RequestId>, qiro::connect::ConnectSendError>>,
+        text: String,
+        editing: Option<i64>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(Ok(request)) = sent else {
             self.quick_replies_error(tr(keys::Q_OPS_COULD_NOT_SEND_THE_MESSAGE_2), cx);
             return;

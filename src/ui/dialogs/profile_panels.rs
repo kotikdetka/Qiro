@@ -54,42 +54,42 @@ pub(crate) enum ContactNote {
     Seeded,
 }
 
-/// B10: birthday form for the current user (tdesktop's birthday box).
-/// Day and month are required, the year is optional.
+/// B10: birthday form for the current user (tdesktop's birthday box),
+/// picked on three wheels. Day and month are required, the year is
+/// optional (`None`).
 pub struct BirthdayDialog {
-    pub(crate) day_input: Entity<TextareaState>,
-    pub(crate) month_input: Entity<TextareaState>,
-    pub(crate) year_input: Entity<TextareaState>,
-    /// Why Save refused the fields as they were typed: drawn only while
-    /// the fields still read that way, so correcting one takes it away.
+    pub(crate) day: u8,
+    pub(crate) month: u8,
+    pub(crate) year: Option<i32>,
+    /// Why Save refused the date as it was picked: drawn only while the
+    /// wheels still read that way, so moving one takes it away.
     pub(crate) refusal: Option<BirthdayRefusal>,
 }
 
-/// A refused birthday: the day, month and year as typed, and why.
+/// A refused birthday: the day, month and year as picked, and why.
 #[derive(Clone, Debug)]
 pub(crate) struct BirthdayRefusal {
-    typed: [String; 3],
+    picked: (u8, u8, Option<i32>),
     reason: &'static str,
 }
 
 impl BirthdayDialog {
-    fn typed(&self, cx: &App) -> [String; 3] {
-        [&self.day_input, &self.month_input, &self.year_input]
-            .map(|input| input.read(cx).value().to_string())
+    pub(crate) fn picked(&self) -> (u8, u8, Option<i32>) {
+        (self.day, self.month, self.year)
     }
 
-    pub(crate) fn refuse(&mut self, reason: &'static str, cx: &App) {
+    pub(crate) fn refuse(&mut self, reason: &'static str) {
         self.refusal = Some(BirthdayRefusal {
-            typed: self.typed(cx),
+            picked: self.picked(),
             reason,
         });
     }
 
-    /// The refusal to draw now (none once the fields changed).
-    pub(crate) fn shown_error(&self, cx: &App) -> Option<&'static str> {
+    /// The refusal to draw now (none once a wheel moved).
+    pub(crate) fn shown_error(&self) -> Option<&'static str> {
         self.refusal
             .as_ref()
-            .filter(|refusal| refusal.typed == self.typed(cx))
+            .filter(|refusal| refusal.picked == self.picked())
             .map(|refusal| refusal.reason)
     }
 }
@@ -111,8 +111,6 @@ pub enum ProfileDialog {
     Birthday(BirthdayDialog),
     /// Pick (or remove) the personal channel.
     PersonalChannel,
-    /// Pick the tab your profile opens on.
-    MainTab,
     /// The note that the number is changed in the phone apps.
     ChangePhone,
     /// Share `user_id`'s contact into a chat: the picker, then the confirm
@@ -233,22 +231,12 @@ impl EditContactDialog {
 }
 
 impl BirthdayDialog {
-    pub(crate) fn new(
-        window: &mut Window,
-        cx: &mut Context<QiroApp>,
-        current: Option<(u8, u8, Option<i32>)>,
-    ) -> Self {
-        let (day, month, year) = current.map_or_else(Default::default, |(day, month, year)| {
-            (
-                day.to_string(),
-                month.to_string(),
-                year.map(|y| y.to_string()).unwrap_or_default(),
-            )
-        });
+    pub(crate) fn new(current: Option<(u8, u8, Option<i32>)>) -> Self {
+        let (day, month, year) = current.unwrap_or((1, 1, None));
         Self {
-            day_input: field(window, cx, tr(keys::Q_OPS_DAY), &day),
-            month_input: field(window, cx, tr(keys::Q_OPS_MONTH_1_12), &month),
-            year_input: field(window, cx, tr(keys::Q_OPS_YEAR_OPTIONAL), &year),
+            day,
+            month,
+            year,
             refusal: None,
         }
     }

@@ -30,17 +30,19 @@ pub(in crate::ui) fn unread_mark<E: ParentElement + Styled + FluentBuilder>(
     match metrics.look {
         // Qiro `historyUnreadBarHeight` 32, margin 8 above, semibold,
         // a hairline under it.
-        Look::Lines => row
-            .mt_2()
-            .h(px(32.))
-            .flex()
-            .items_center()
-            .font_semibold()
-            .text_size(px(13.))
-            .bg(ink.bar)
-            .border_b_1()
-            .border_color(ink.text.opacity(0.12))
-            .child(wide(div().w_full().flex().justify_center().child(label))),
+        // Qiro: a rounded strip 12 in from the sides (owner, 18.12.2026),
+        // no hairline, in place of Qiro's square full-width one.
+        Look::Lines => row.mt_2().px(px(12.)).child(
+            div()
+                .h(px(32.))
+                .flex()
+                .items_center()
+                .rounded(px(16.))
+                .font_semibold()
+                .text_size(px(13.))
+                .bg(ink.bar)
+                .child(wide(div().w_full().flex().justify_center().child(label))),
+        ),
         Look::Cards => row.my_2().flex().justify_center().child(
             div()
                 .px_3()

@@ -4,120 +4,15 @@
 use super::app::QiroApp;
 use super::pressable::action_row;
 use super::*;
-use crate::ui::lean_buttons::ghost_text_button;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use qiro::ids::ChatId;
-use qiro::lang::{keys, tr, tr_with, trn_with};
+use qiro::lang::{keys, tr, tr_with};
 use qiro::state::{AdminListFetch, InviteLinkFetch, JoinRequestFetch};
-use qiro::telegram::envelope::{ChannelMemberStatus, ChatAdministratorEntry, ChatKind};
+use qiro::telegram::envelope::{ChannelMemberStatus, ChatAdministratorEntry};
 impl QiroApp {
-    /// Slice G2: channel boost status (`getChatBoostStatus`, schema
-    /// 1.8.67, line 13917) with the one-tap `boostChat` action. Shown
-    /// for channels only; honest states: loading (request in flight),
-    /// failed-with-retry, loaded "Level N · M boosts". `getChatBoostStatus`
-    /// errors when boosts are unavailable for the chat — the failure
-    /// renders instead of a fake number.
-    pub(super) fn boost_section(
-        &self,
-        chat_id: ChatId,
-        cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        let is_channel = self.session().is_some_and(|session| {
-            session.chats.get(&chat_id.0).is_some_and(|chat| {
-                matches!(
-                    chat.kind,
-                    ChatKind::Supergroup {
-                        is_channel: true,
-                        ..
-                    }
-                )
-            })
-        });
-        if !is_channel {
-            return None;
-        }
-        let status = self
-            .session()
-            .and_then(|session| session.groups.boost_level_and_count(chat_id.0));
-        let loading = self.session().is_some_and(|session| {
-            session
-                .groups
-                .boost_status_fetch(chat_id.0)
-                .is_some_and(|fetch| fetch.shows_loading())
-        });
-        let mut section = div().flex().flex_col().w_full().gap_1().child(
-            div()
-                .text_xs()
-                .font_semibold()
-                .text_color(cx.theme().muted_foreground)
-                .child(tr(keys::Q_PEOPLE_CHANNEL_BOOSTS)),
-        );
-        match status {
-            Some((level, boost_count)) => {
-                section = section.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .w_full()
-                        .gap_2()
-                        .child(
-                            div()
-                                .flex_1()
-                                .text_sm()
-                                .text_color(cx.theme().muted_foreground)
-                                .child(trn_with(
-                                    keys::Q_PEOPLE_LEVEL_BOOSTS,
-                                    boost_count,
-                                    &[("level", &level.to_string())],
-                                )),
-                        )
-                        .child(ghost_text_button(
-                            "g2-boost-channel",
-                            tr(keys::Q_PEOPLE_BOOST_CHANNEL),
-                            cx.listener(move |this, _, _, cx| {
-                                this.boost_channel(chat_id, cx);
-                            }),
-                        )),
-                );
-            }
-            None if loading => {
-                section = section.child(
-                    div()
-                        .text_sm()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(tr(keys::Q_PEOPLE_LOADING_BOOST_STATUS)),
-                );
-            }
-            None => {
-                section = section.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .w_full()
-                        .gap_1()
-                        .child(
-                            div()
-                                .flex_1()
-                                .text_sm()
-                                .text_color(cx.theme().muted_foreground)
-                                .child(tr(keys::Q_PEOPLE_BOOST_STATUS_UNAVAILABLE)),
-                        )
-                        .child(ghost_text_button(
-                            "g2-boost-retry",
-                            tr(keys::Q_PEOPLE_RETRY),
-                            cx.listener(move |this, _, _, cx| {
-                                this.refresh_boost_status(chat_id, cx);
-                            }),
-                        )),
-                );
-            }
-        }
-        Some(section.into_any_element())
-    }
-
     /// Slice G2: re-request the boost status (bypasses the cache; what is
     /// held stays on screen until the answer replaces it).
     pub(super) fn refresh_boost_status(&mut self, chat_id: ChatId, cx: &mut Context<Self>) {

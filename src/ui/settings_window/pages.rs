@@ -59,6 +59,10 @@ pub(super) fn sub_title(sub: SubPage) -> &'static str {
         SubPage::Qiro => keys::Q_SETTINGS_QIRO,
         SubPage::ExtrasPrivacy => keys::Q_EXTRAS_PRIVACY,
         SubPage::ExtrasChats => keys::Q_EXTRAS_CHATS,
+        SubPage::ExtrasDeleted => keys::Q_EXTRAS_DELETED,
+        SubPage::ExtrasCommands => keys::Q_EXTRAS_COMMANDS,
+        SubPage::ExtrasStreamer => keys::Q_EXTRAS_STREAMER,
+        SubPage::ExtrasTools => keys::Q_EXTRAS_TOOLS,
     })
 }
 
@@ -283,6 +287,10 @@ impl QiroApp {
             SubPage::Qiro => self.extras_settings_page(cx),
             SubPage::ExtrasPrivacy => self.extras_privacy_page(cx),
             SubPage::ExtrasChats => self.extras_chats_page(cx),
+            SubPage::ExtrasDeleted => self.extras_deleted_page(cx),
+            SubPage::ExtrasCommands => self.extras_commands_page(cx),
+            SubPage::ExtrasStreamer => self.extras_streamer_page(cx),
+            SubPage::ExtrasTools => self.extras_tools_page(cx),
         }
     }
 

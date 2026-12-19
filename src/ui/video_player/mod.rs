@@ -101,7 +101,11 @@ pub(crate) struct PlayerError {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ErrorKind {
-    /// The file could not be opened.
+    /// The file could not be opened (made by the macOS and demo backends).
+    #[cfg_attr(
+        not(any(target_os = "macos", feature = "demo-capture")),
+        allow(dead_code)
+    )]
     Open,
     /// Decoding failed mid-stream.
     Decode,

@@ -119,9 +119,8 @@ impl Render for Tooltip {
                 .m_3()
                 .bg(cx.theme().tokens.popover)
                 .text_color(cx.theme().popover_foreground)
-                .bg(cx.theme().tokens.popover)
-                .border_1()
-                .border_color(cx.theme().border)
+                // qiro: Telegram's tooltip border is its background
+                // (`tooltipBorderFg` = `tooltipBg`): no visible outline.
                 .shadow_md()
                 .rounded(cx.theme().radius)
                 .justify_between()

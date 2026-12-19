@@ -22,7 +22,7 @@ mod view;
 #[cfg(test)]
 mod tests;
 
-use qiro::settings::MIN_SIDEBAR_WIDTH;
+use qiro::settings::{MIN_SIDEBAR_WIDTH, NARROW_SIDEBAR_WIDTH};
 use qiro::state::{FORUM_COLUMN_WIDTH, ForumColumn};
 
 /// Narrowest the conversation gets beside other columns (tdesktop
@@ -247,9 +247,15 @@ impl ShellLayout {
     }
 }
 
-/// Below this content width the window shows one column.
+/// Below this content width the window shows one column. Above it and
+/// under the full list's minimum the list is its photo column.
 pub(crate) fn one_column_below(rail: f32) -> f32 {
-    rail + MIN_SIDEBAR_WIDTH + CHAT_MIN_WIDTH
+    rail + NARROW_SIDEBAR_WIDTH + CHAT_MIN_WIDTH
+}
+
+/// Whether a list this wide shows only the chat photos.
+pub(crate) fn is_narrow_list(width: f32) -> bool {
+    width < MIN_SIDEBAR_WIDTH
 }
 
 /// The widest the chat list may be dragged in a window this wide: the
@@ -398,13 +404,24 @@ pub(crate) fn chat_pane_width(input: ShellInput, layout: &ShellLayout) -> f32 {
 }
 
 fn list_width(input: ShellInput, forum_beside: bool) -> f32 {
+    let gutter = input.columns.gutter();
+    let forum = if forum_beside {
+        gutter + FORUM_COLUMN_WIDTH
+    } else {
+        0.
+    };
+    let room = input.width - gutter - input.rail - forum - CHAT_MIN_WIDTH;
+    // Dragged to the photo column, or no room for the full list's minimum.
+    if is_narrow_list(input.list_width) || room < MIN_SIDEBAR_WIDTH {
+        return NARROW_SIDEBAR_WIDTH;
+    }
     input
         .list_width
         .min(max_list_width(
             input.width,
             input.rail,
             forum_beside,
-            input.columns.gutter(),
+            gutter,
         ))
         .max(MIN_SIDEBAR_WIDTH)
 }

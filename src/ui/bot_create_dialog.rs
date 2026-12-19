@@ -439,19 +439,13 @@ impl QiroApp {
                             Input::new(&username)
                                 .aria_label(tr(keys::CREATE_BOT_USERNAME_PLACEHOLDER)),
                         )
-                        .child(
-                            div()
-                                .text_size(px(13.))
-                                .text_color(muted)
-                                .child(if suffix.is_empty() {
-                                    tr(keys::Q_MEDIA_THE_USERNAME_ENDS_WITH_BOT).to_string()
-                                } else {
-                                    tr_with(
-                                        keys::Q_MEDIA_IS_ADDED_AT_THE_END,
-                                        &[("suffix", suffix)],
-                                    )
-                                }),
-                        )
+                        .child(div().text_size(px(13.)).text_color(muted).child(
+                            if suffix.is_empty() {
+                                tr(keys::Q_MEDIA_THE_USERNAME_ENDS_WITH_BOT).to_string()
+                            } else {
+                                tr_with(keys::Q_MEDIA_IS_ADDED_AT_THE_END, &[("suffix", suffix)])
+                            },
+                        ))
                         .child(div().text_size(px(13.)).text_color(line_color).child(line)),
                 );
             if submitted {

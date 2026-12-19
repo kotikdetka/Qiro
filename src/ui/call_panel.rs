@@ -280,6 +280,8 @@ impl QiroApp {
                 .cursor_pointer()
                 .role(Role::Button)
                 .aria_label(label)
+                // mokaGram: IconButton ripple and hover are round, never a box.
+                .rounded_full()
                 .hover(|style| style.bg(call_chrome::wash()))
                 .child(
                     Icon::new(icon)

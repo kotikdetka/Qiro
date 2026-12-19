@@ -50,11 +50,15 @@ impl QiroApp {
                 user.is_premium && session.premium_badges_shown(),
                 user.emoji_status_id,
             ),
-            name: user.display_name(),
+            name: qiro::streamer::shown(qiro::streamer::Field::Name, &user.display_name()),
             phone: if user.phone_number.is_empty() {
                 String::new()
             } else {
-                crate::ui::group_panels::format_phone(&user.phone_number)
+                // Streamer mode masks it wherever this card shows it.
+                qiro::streamer::shown(
+                    qiro::streamer::Field::Phone,
+                    &crate::ui::group_panels::format_phone(&user.phone_number),
+                )
             },
             username: user.editable_username.clone(),
             bio: info.map(|i| i.bio.clone()).unwrap_or_default(),
@@ -137,7 +141,11 @@ impl QiroApp {
                     Some(if profile.username.is_empty() {
                         tr(keys::SETTINGS_USERNAME_ADD).into()
                     } else {
-                        format!("@{}", profile.username).into()
+                        qiro::streamer::shown(
+                            qiro::streamer::Field::Username,
+                            &format!("@{}", profile.username),
+                        )
+                        .into()
                     }),
                     Self::edit_field_listener(ProfileField::Username, cx),
                     cx,
@@ -442,8 +450,10 @@ impl QiroApp {
             if !detail.is_empty() {
                 detail.push_str(" · ");
             }
-            detail.push('@');
-            detail.push_str(&profile.username);
+            detail.push_str(&qiro::streamer::shown(
+                qiro::streamer::Field::Username,
+                &format!("@{}", profile.username),
+            ));
         }
         div()
             .id("settings-account-header")
@@ -519,7 +529,7 @@ impl QiroApp {
                         if has_photo {
                             this.open_peer_photos(qiro::state::PhotoOwner::User(me), cx)
                         } else {
-                            this.open_edit_profile_dialog(window, cx)
+                            this.choose_photo_or_video(PhotoTarget::Profile, window, cx)
                         }
                     }))
                     .child(crate::ui::chat_row::chat_avatar(
@@ -562,8 +572,7 @@ pub(super) fn photo_sources_menu(
             tr(keys::Q_PEOPLE_CAMERA),
             IconName::Camera,
             |this, window, cx| {
-                // The camera and emoji panels live in the edit box.
-                this.open_edit_profile_dialog(window, cx);
+                this.open_profile_field(ProfileField::Photo, window, cx);
                 this.open_photo_source(SourceMode::Camera, window, cx)
             },
         ));
@@ -580,7 +589,7 @@ pub(super) fn photo_sources_menu(
         tr(keys::Q_PEOPLE_USE_AN_EMOJI),
         IconName::FaceSlightlySmiling,
         |this, window, cx| {
-            this.open_edit_profile_dialog(window, cx);
+            this.open_profile_field(ProfileField::Photo, window, cx);
             this.open_photo_source(SourceMode::Emoji, window, cx)
         },
     ))

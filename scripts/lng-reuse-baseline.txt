@@ -43,7 +43,6 @@ qro_chat_delete_for_everyone
 qro_chat_discussion
 qro_chat_dismiss
 qro_chat_download
-qro_chat_file
 qro_chat_forward
 qro_chat_frequent_contacts
 qro_chat_hide
@@ -74,7 +73,6 @@ qro_chat_search
 qro_chat_select
 qro_chat_self_destruct_timer
 qro_chat_send_a_gift
-qro_chat_shared_media
 qro_chat_show_more
 qro_chat_similar_channels
 qro_chat_skip
@@ -87,7 +85,6 @@ qro_chat_unblock_user
 qro_chat_unpin
 qro_chat_video
 qro_chat_view_discussion
-qro_chatlist_archive_chat
 qro_chatlist_community
 qro_chatlist_connecting
 qro_chatlist_edit_link
@@ -197,7 +194,6 @@ qro_misc_profile
 qro_misc_reactions
 qro_misc_remove_from_recent
 qro_misc_resend_code
-qro_misc_reset_profile_color
 qro_misc_resume
 qro_misc_search
 qro_misc_send
@@ -230,7 +226,6 @@ qro_money_boost_groups
 qro_money_boost_plain
 qro_money_confirm
 qro_money_decline
-qro_money_existing_boosts
 qro_money_failed
 qro_money_free
 qro_money_frequent_contacts
@@ -308,7 +303,6 @@ qro_ops_export_photos
 qro_ops_export_stickers
 qro_ops_export_videos
 qro_ops_failed
-qro_ops_forward
 qro_ops_forward_to
 qro_ops_from
 qro_ops_group_call
@@ -345,7 +339,6 @@ qro_ops_send_message_as
 qro_ops_send_now
 qro_ops_send_when_online
 qro_ops_send_without_sound
-qro_ops_shared_media
 qro_ops_show
 qro_ops_skip
 qro_ops_sticker
@@ -362,7 +355,6 @@ qro_people_admin
 qro_people_administrators
 qro_people_all
 qro_people_ban
-qro_people_boost_channel
 qro_people_boosts
 qro_people_checking
 qro_people_clear
@@ -371,7 +363,6 @@ qro_people_closed
 qro_people_colors
 qro_people_community_created
 qro_people_decline
-qro_people_default
 qro_people_delete_chat
 qro_people_delete_community
 qro_people_discuss
@@ -412,7 +403,6 @@ qro_people_this_chat
 qro_people_unpin
 qro_people_upgrade
 qro_people_username_copied_to_clipboard
-qro_prefs_archive_chat
 qro_prefs_auto_delete_messages
 qro_prefs_back
 qro_prefs_block_2
@@ -456,8 +446,6 @@ qro_prefs_zoom_out
 qro_rest_got_it
 qro_settings_about_sec_help
 qro_settings_page_calls
-qro_settings_page_chats
-qro_settings_page_folders
 qro_settings_page_language
 qro_settings_page_telegram
 qro_settings_search_forget

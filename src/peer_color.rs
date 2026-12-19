@@ -225,6 +225,7 @@ mod tests {
                 dark_colors: vec![],
                 min_supergroup_level: 0,
                 min_channel_level: 0,
+                ..Default::default()
             },
             ProfileAccentColor {
                 id: 4,
@@ -232,6 +233,7 @@ mod tests {
                 dark_colors: vec![],
                 min_supergroup_level: 0,
                 min_channel_level: 0,
+                ..Default::default()
             },
         ];
         let swatches = profile_swatches(&[4, 9, 0], &palette);

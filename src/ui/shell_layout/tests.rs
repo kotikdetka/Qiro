@@ -54,17 +54,23 @@ fn list_never_squeezes_the_chat_below_its_minimum() {
         ..input(800.)
     });
     assert_eq!(layout.list, Some(800. - CHAT_MIN_WIDTH));
-    // Never below the list's own minimum either.
+    // Never below the list's own minimum either...
+    let layout = shell_layout(ShellInput {
+        list_width: 560.,
+        ..input(MIN_SIDEBAR_WIDTH + CHAT_MIN_WIDTH)
+    });
+    assert_eq!(layout.list, Some(MIN_SIDEBAR_WIDTH));
+    // ...and under it the list folds to its photo column.
     let layout = shell_layout(ShellInput {
         list_width: 560.,
         ..input(one_column_below(0.))
     });
-    assert_eq!(layout.list, Some(MIN_SIDEBAR_WIDTH));
+    assert_eq!(layout.list, Some(NARROW_SIDEBAR_WIDTH));
 }
 
 #[test]
 fn narrow_window_shows_the_chat_alone_with_a_way_back() {
-    let layout = shell_layout(input(500.));
+    let layout = shell_layout(input(400.));
     assert!(layout.one_column);
     assert_eq!(layout.list, None);
     assert!(layout.chat);
@@ -87,7 +93,7 @@ fn narrow_window_without_a_chat_shows_the_list_filling_it() {
 fn narrow_window_gives_an_open_panel_the_whole_window() {
     let layout = shell_layout(ShellInput {
         panels: Some(DOWNLOADS_PANEL_WIDTH),
-        ..input(500.)
+        ..input(400.)
     });
     assert_eq!(layout.panels, PanelPane::Fill);
     assert_eq!(layout.list, None);
@@ -179,7 +185,7 @@ fn one_column_boundary_is_exact() {
             ..input(below)
         });
         assert!(!at.one_column, "rail {rail}");
-        assert_eq!(at.list, Some(MIN_SIDEBAR_WIDTH));
+        assert_eq!(at.list, Some(NARROW_SIDEBAR_WIDTH));
         let under = shell_layout(ShellInput {
             rail,
             ..input(below - 0.5)
@@ -274,12 +280,12 @@ fn a_toast_centres_over_the_conversation_pane() {
         ..input(1400.)
     });
     assert_eq!(wide.chat_insets(60.), (360., INFO_PANEL_WIDTH));
-    let narrow = shell_layout(input(500.));
+    let narrow = shell_layout(input(400.));
     assert!(narrow.one_column);
     assert_eq!(narrow.chat_insets(0.), (0., 0.));
     let list_only = shell_layout(ShellInput {
         chat_open: false,
-        ..input(500.)
+        ..input(400.)
     });
     assert_eq!(list_only.chat_insets(0.), (0., 0.));
 }
@@ -497,9 +503,10 @@ fn forum_columns_take_their_gutter() {
 #[test]
 fn webk_bands_at_600_601_925_926() {
     // 600: the window resolved to Classic's metrics, so the shell sees no
-    // drawer band and lays out Classic's one column.
+    // drawer band; Classic folds its list to the photo column.
     let at_600 = shell_layout(input(600.));
-    assert!(at_600.one_column);
+    assert!(!at_600.one_column);
+    assert_eq!(at_600.list, Some(NARROW_SIDEBAR_WIDTH));
     assert_eq!(at_600.list_dock, ListDock::Beside);
     for width in [601., 925.] {
         let layout = shell_layout(floating(width));

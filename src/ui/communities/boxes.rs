@@ -217,18 +217,11 @@ impl QiroApp {
                         ),
                 );
             }
-            let footer = div().flex().justify_end().child(
-                Button::new("community-pick-close")
-                    .label(tr(keys::CLOSE))
-                    .ghost()
-                    .on_click(cx.listener(|this, _, _, cx| this.flush_and_close_community_box(cx))),
-            );
             dialog
                 .title(crate::ui::shell::dialog_title(tr(keys::COMMUNITY_TITLE)))
                 .content(crate::ui::shell::scrollable_dialog_content(once(
                     body.into_any_element(),
                 )))
-                .footer(footer)
                 .on_close(on_close)
         })
     }

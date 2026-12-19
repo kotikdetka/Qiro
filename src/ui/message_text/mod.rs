@@ -318,6 +318,8 @@ pub(super) struct FooterMeta {
     pub(super) signature: Option<String>,
     /// "edited" before the time (`lng_edited`).
     pub(super) edited: bool,
+    /// Qiro's Deleted: someone deleted it and its copy stays («удалено»).
+    pub(super) deleted: bool,
     /// The pin glyph of a pinned message.
     pub(super) pinned: bool,
     /// "imported" before the time (`lng_imported`).
@@ -339,7 +341,9 @@ pub(super) fn message_footer_meta(meta: &FooterMeta) -> Option<AnyElement> {
     }
     let tooltip = meta.tooltip.clone();
     let alpha = footer_alpha(meta.delivery.is_outgoing());
-    let label = if meta.imported {
+    let label = if meta.deleted {
+        Some(tr(keys::Q_EXTRAS_DELETED_MARK))
+    } else if meta.imported {
         Some(tr(keys::IMPORTED))
     } else if meta.edited {
         Some(of::edited_label())
@@ -897,15 +901,20 @@ pub(super) const QUOTE_SKIP: f32 = 4.;
 pub(super) fn block_runs(text: &str, entities: &[TextEntity]) -> Vec<TextRun> {
     let mut runs = styled_runs(text, entities);
     for at in 1..runs.len() {
-        let (a, b) = (&runs[at - 1].style, &runs[at].style);
-        if a.quote == b.quote && !a.pre && !b.pre {
+        let Some((left, right)) = runs.split_at_mut_checked(at) else {
+            continue;
+        };
+        let (Some(prev), Some(next)) = (left.last_mut(), right.first_mut()) else {
+            continue;
+        };
+        if prev.style.quote == next.style.quote && !prev.style.pre && !next.style.pre {
             continue;
         }
-        if runs[at - 1].text.ends_with('\n') {
-            runs[at - 1].text.pop();
+        if prev.text.ends_with('\n') {
+            prev.text.pop();
         }
-        if runs[at].text.starts_with('\n') {
-            runs[at].text.remove(0);
+        if next.text.starts_with('\n') {
+            next.text.remove(0);
         }
     }
     if let Some(last) = runs.last_mut().filter(|run| run.style.quote) {

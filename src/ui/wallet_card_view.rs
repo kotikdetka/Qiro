@@ -433,6 +433,8 @@ impl QiroApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    // `gpui_kit::*` carries gpui's own `test` macro; keep Rust's.
+    use std::prelude::v1::test;
 
     fn pill() -> Bounds<Pixels> {
         Bounds::new(point(px(400.), px(100.)), size(px(120.), px(28.)))

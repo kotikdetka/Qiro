@@ -10,11 +10,14 @@ use serde_json::Value;
 /// `profileAccentColor` (schema 1.8.67, `schema/td_api.tl:2260`): one
 /// settable accent color. Colors are `0xRRGGBB` RGB ints; the first
 /// `palette_colors` entry is the primary swatch color.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ProfileAccentColor {
     pub id: i32,
     pub light_colors: Vec<u32>,
     pub dark_colors: Vec<u32>,
+    /// `background_colors`: the cover's 1 or 2 colors, top to bottom.
+    pub light_background: Vec<u32>,
+    pub dark_background: Vec<u32>,
     /// `min_supergroup_chat_boost_level` (0 = none).
     pub min_supergroup_level: i32,
     /// `min_channel_chat_boost_level` (0 = none).
@@ -26,6 +29,23 @@ impl ProfileAccentColor {
     /// color; Telegram blue as the never-panic fallback).
     pub fn swatch_rgb(&self) -> u32 {
         self.light_colors.first().copied().unwrap_or(0x229ED9)
+    }
+
+    /// The cover's top and bottom colors for the theme: the background
+    /// colors, else the palette's, else `None`.
+    pub fn cover_rgb(&self, dark: bool) -> Option<(u32, u32)> {
+        let (background, palette) = if dark {
+            (&self.dark_background, &self.dark_colors)
+        } else {
+            (&self.light_background, &self.light_colors)
+        };
+        let list = if background.is_empty() {
+            palette
+        } else {
+            background
+        };
+        let top = *list.first()?;
+        Some((top, list.get(1).copied().unwrap_or(top)))
     }
 }
 
@@ -51,6 +71,8 @@ pub fn parse_profile_accent_color(value: &Value) -> Option<ProfileAccentColor> {
         id,
         light_colors: rgb_list(light.and_then(|c| c.get("palette_colors"))),
         dark_colors: rgb_list(dark.and_then(|c| c.get("palette_colors"))),
+        light_background: rgb_list(light.and_then(|c| c.get("background_colors"))),
+        dark_background: rgb_list(dark.and_then(|c| c.get("background_colors"))),
         min_supergroup_level: super::name_accent::min_level(
             value.get("min_supergroup_chat_boost_level"),
         ),

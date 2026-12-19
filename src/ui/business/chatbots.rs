@@ -402,11 +402,12 @@ impl QiroApp {
         else {
             return div();
         };
-        let mut body = div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(card_note(about(), cx).px_1());
+        let mut body =
+            div()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .child(super::section_header("🤖", about(), muted));
         if !loaded {
             return match self.business_bot_error() {
                 // The request failed: say so, with a Retry, instead of

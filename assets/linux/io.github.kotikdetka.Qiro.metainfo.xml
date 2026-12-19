@@ -2,7 +2,7 @@
 <component type="desktop-application">
   <id>io.github.kotikdetka.Qiro</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>LicenseRef-proprietary=https://github.com/kotikdetka/Qiro/blob/main/LICENSE</project_license>
+  <project_license>GPL-3.0-or-later</project_license>
   <name>Qiro</name>
   <summary>Unofficial Telegram client</summary>
   <developer id="io.github.kotikdetka">

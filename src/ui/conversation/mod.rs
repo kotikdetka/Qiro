@@ -308,6 +308,7 @@ impl QiroApp {
                 div()
                     .flex()
                     .flex_1()
+                    .h_full()
                     .items_center()
                     .gap_1()
                     .min_w_0()
@@ -582,6 +583,7 @@ mod history_scroll_memory;
 mod history_viewport;
 pub(super) use history_viewport::HistoryViewport;
 mod album_row_frame;
+mod blocked_filter;
 pub(super) mod landing;
 mod older_retry;
 mod render_history_row_body;

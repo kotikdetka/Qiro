@@ -107,7 +107,8 @@ impl ChatlistGlobal {
     pub(super) fn new(window: &mut Window, cx: &mut Context<QiroApp>) -> Self {
         let contacts_search = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_CHATLIST_SEARCH_CONTACTS)).search_field()
+                .placeholder(tr(keys::Q_CHATLIST_SEARCH_CONTACTS))
+                .search_field()
                 .auto_grow(1, 1)
                 .submit_on_enter(false)
         });

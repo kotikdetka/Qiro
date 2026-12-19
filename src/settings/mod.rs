@@ -261,6 +261,9 @@ pub const DEFAULT_SIDEBAR_WIDTH: f32 = 300.;
 /// Resizable chat list column bounds.
 pub const MIN_SIDEBAR_WIDTH: f32 = 240.;
 pub const MAX_SIDEBAR_WIDTH: f32 = 560.;
+/// The chat list dragged past its minimum: a column of chat photos only
+/// (mokaGram/tdesktop's narrow list).
+pub const NARROW_SIDEBAR_WIDTH: f32 = 72.;
 
 impl WindowState {
     /// Sizes that can't be a real window (corrupt file, 0×0 from a
@@ -272,9 +275,12 @@ impl WindowState {
         if !finite || self.width < 480. || self.height < 360. {
             return None;
         }
-        self.sidebar_width = self
-            .sidebar_width
-            .clamp(MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH);
+        self.sidebar_width = if self.sidebar_width <= NARROW_SIDEBAR_WIDTH {
+            NARROW_SIDEBAR_WIDTH
+        } else {
+            self.sidebar_width
+                .clamp(MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH)
+        };
         Some(self)
     }
 }

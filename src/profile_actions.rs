@@ -159,6 +159,11 @@ pub enum ProfileMenuEntry {
     SendGift,
     Statistics,
     Boosts,
+    /// mokaGram: "Boost channel" / "Boost group" for a member who cannot
+    /// see the boost list (it replaces the profile's boost card).
+    BoostChat {
+        group: bool,
+    },
     Monetization,
     StoryArchive,
     Manage(ManageLabel),
@@ -244,8 +249,16 @@ pub fn profile_menu_entries(facts: &MenuFacts) -> Vec<ProfileMenuEntry> {
         channel_like && (facts.can_get_statistics || facts.is_owner),
         Boosts,
     );
+    push(
+        channel_like && !(facts.can_get_statistics || facts.is_owner),
+        BoostChat { group: !channel },
+    );
     push(channel_like && facts.can_view_revenue, Monetization);
-    push(channel_like && facts.can_edit_stories, StoryArchive);
+    // mokaGram: your own profile's More opens your story archive too.
+    push(
+        (channel_like || (kind.is_user() && facts.is_self)) && facts.can_edit_stories,
+        StoryArchive,
+    );
     push(
         facts.can_manage,
         Manage(match kind {

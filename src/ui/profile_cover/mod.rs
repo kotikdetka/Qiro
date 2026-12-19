@@ -4,6 +4,7 @@
 //! cover of the Saved Messages chat. What shows is `qiro::profile_cover`.
 #![deny(clippy::indexing_slicing)]
 
+mod look;
 mod rating_box;
 mod show_or_premium_box;
 #[cfg(test)]
@@ -13,16 +14,15 @@ mod tests;
 use super::app::QiroApp;
 use super::chat_row::saved_messages_avatar;
 use super::video_avatar::COVER_SIZE;
-use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+pub(in crate::ui) use look::paint_cover;
 use qiro::ids::ChatId;
-use qiro::lang::{keys, tr, trn};
+use qiro::lang::{keys, tr};
 use qiro::profile_cover::{Viewer, saved_chats_status, shows_last_seen_button};
-use qiro::stars_rating::StarsRating;
 use qiro::state::PhotoOwner;
 use qiro::story_ring::UNREAD_WIDTH;
 use qiro::story_viewer::StoryOpenScope;
@@ -149,7 +149,7 @@ impl QiroApp {
                         .text_size(px(13.))
                         // Qiro: white on a gift's backdrop, the accent while
                         // online, grey otherwise.
-                        .text_color(if user.gift_backdrop.is_some() {
+                        .text_color(if self.user_cover_tinted(user.id) {
                             gpui_kit::white().opacity(0.75)
                         } else if user.status.is_online() {
                             cx.theme().primary
@@ -220,63 +220,6 @@ impl QiroApp {
                     ),
             )
     }
-}
-
-/// tdesktop `Ui::StarsRating`: the level in a shield outline before the
-/// status (a warning for a negative rating); a click explains it.
-fn rating_pill(user_id: i64, rating: StarsRating, cx: &mut Context<QiroApp>) -> AnyElement {
-    let label = trn(keys::BOOST_LEVEL, rating.level);
-    let theme = cx.theme();
-    let color = if rating.is_negative() {
-        theme.danger
-    } else {
-        theme.foreground
-    };
-    let level = (!rating.is_negative()).then(|| rating.level.to_string());
-    div()
-        .flex_none()
-        .debug_selector(|| "profile-rating".to_string())
-        .child(
-            div()
-                .id(("profile-rating", user_id as u64))
-                .relative()
-                .w(px(16.))
-                .h(px(18.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .cursor_pointer()
-                .role(gpui_kit::Role::Button)
-                .aria_label(label)
-                .tab_index(0)
-                .text_color(color)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.profile_cover.rating_box = Some(RatingBox {
-                        user_id,
-                        mode: RatingMode::Current,
-                    });
-                    this.open_box(crate::ui::shell::DialogKind::StarsRating);
-                    cx.notify();
-                }))
-                .child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .child(Icon::new(IconName::Shield).size(px(18.)).text_color(color)),
-                )
-                .child(match level {
-                    Some(level) => div()
-                        .text_size(px(10.))
-                        .line_height(px(12.))
-                        .font_semibold()
-                        .child(level)
-                        .into_any_element(),
-                    None => Icon::new(IconName::TriangleAlert)
-                        .size(px(9.))
-                        .into_any_element(),
-                }),
-        )
-        .into_any_element()
 }
 
 /// `text` with its `**bold**` runs in semibold (tdesktop marked text).

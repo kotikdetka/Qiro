@@ -227,7 +227,13 @@ impl QiroApp {
                 }),
         );
         if let Some(line) = error {
-            block = block.child(div().text_size(px(13.)).px_2().text_color(danger()).child(line));
+            block = block.child(
+                div()
+                    .text_size(px(13.))
+                    .px_2()
+                    .text_color(danger())
+                    .child(line),
+            );
         }
         block.into_any_element()
     }
@@ -409,7 +415,13 @@ impl QiroApp {
             ),
         );
         if let Some(line) = error {
-            section = section.child(div().text_size(px(13.)).px_2().text_color(danger()).child(line));
+            section = section.child(
+                div()
+                    .text_size(px(13.))
+                    .px_2()
+                    .text_color(danger())
+                    .child(line),
+            );
         }
         section.into_any_element()
     }

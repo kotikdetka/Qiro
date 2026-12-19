@@ -190,9 +190,9 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let session = self.session()?;
-        // A worn gift colours the cover; the tiles darken it.
-        let tinted = matches!(peer, ProfilePeer::User(id)
-            if session.user(id).is_some_and(|u| u.gift_backdrop.is_some()));
+        // A worn gift or a profile color colours the cover; the tiles
+        // darken it.
+        let tinted = matches!(peer, ProfilePeer::User(id) if self.user_cover_tinted(id));
         let fill = super::profile_tile_fill(tinted, cx);
         if let ProfilePeer::User(user_id) = peer
             && session.my_user_id == Some(user_id)
@@ -200,12 +200,13 @@ impl QiroApp {
             let edit = click_tile(
                 "info-panel-edit-profile",
                 IconName::Pencil,
-                tr(keys::Q_PEOPLE_EDIT_PROFILE),
+                // mokaGram's short tile label (`lng_profile_action_short_edit_info`).
+                tr(keys::Q_PEOPLE_EDIT_SHORT),
                 fill,
                 cx,
-                |this, window, cx| this.open_edit_profile_dialog(window, cx),
+                |this, _, cx| this.open_account_page(cx),
             );
-            // Qiro: New story beside Edit on your own profile.
+            // mokaGram: New story beside Edit on your own profile.
             let story = click_tile(
                 "info-panel-add-story",
                 IconName::CirclePlus,
@@ -223,9 +224,26 @@ impl QiroApp {
                 .map(|target| self.profile_menu_model(target))
                 .filter(|menu| !menu.entries.is_empty())
                 .map(|menu| self.profile_more_tile(&menu, fill, cx));
-            let count = 2 + usize::from(more.is_some());
+            // mokaGram: Set Photo first on your own profile.
+            let photo = click_tile(
+                "info-panel-set-photo",
+                IconName::Camera,
+                tr(keys::PROFILE_SET_PHOTO_BUTTON),
+                fill,
+                cx,
+                |this, window, cx| {
+                    this.dismiss_profile_modal();
+                    this.choose_photo_or_video(
+                        crate::ui::profile_photo_sources::PhotoTarget::Profile,
+                        window,
+                        cx,
+                    );
+                },
+            );
+            let count = 3 + usize::from(more.is_some());
             return Some(
                 tile_row(count)
+                    .child(photo)
                     .child(story)
                     .child(edit)
                     .children(more)
@@ -583,11 +601,23 @@ fn tile(id: &'static str, icon: IconName, label: &'static str, fill: Hsla, cx: &
                         .min_w_0()
                         .text_center()
                         .truncate()
-                        .text_size(px(11.))
+                        .text_size(px(tile_font(label)))
                         .line_height(px(14.))
                         .child(label),
                 ),
         )
+}
+
+/// mokaGram shrinks a long tile label from 11 down to 9px
+/// (`infoProfileTopBarActionButtonFont` / `MinFontSize`) before it cuts it.
+/// shortcut: guessed from the character count, not measured; measure the
+/// text if a label still cuts at 9px.
+fn tile_font(label: &str) -> f32 {
+    match label.chars().count() {
+        0..=11 => 11.,
+        12..=13 => 10.,
+        _ => 9.,
+    }
 }
 
 /// tdesktop `MuteMenu::FillMuteMenu`: Select tone, sound on or off, the

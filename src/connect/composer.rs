@@ -413,7 +413,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         // Ghost: no read receipts; the chat stays unread here too.
         if !self.chats_path_active()
             || !self.session.chat_is_shown(chat_id)
-            || crate::extras::hides_read()
+            || !crate::extras::read_allowed_in(chat_id.0)
         {
             return Ok(None);
         }

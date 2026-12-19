@@ -172,16 +172,16 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// Phase 9.3: Post pressed вЂ” validate the path, then run the
+    /// Phase 9.3: Post pressed — validate the path, then run the
     /// `canPostStory` eligibility check. The render tick converts the
     /// answer into a `postStory` or an ineligible reason
     /// (`story_composer_after_check`). Phase 9.5: in edit mode the
     /// media path is optional (empty = keep content) and the save goes
-    /// straight to `editStory` вЂ” no eligibility check.
+    /// straight to `editStory` — no eligibility check.
     pub(super) fn story_composer_post(&mut self, cx: &mut Context<Self>) {
         // A press is already being answered (or the story is posted): the
         // button is disabled meanwhile; this guards a stale-snapshot race
-        // from re-running canPostStoryв†’postStory, or posting the media twice.
+        // from re-running canPostStory→postStory, or posting the media twice.
         if self.stories.composer.stage.busy() {
             return;
         }
@@ -211,7 +211,7 @@ impl QiroApp {
             self.story_composer_save_edit(cx, media.as_ref());
             return;
         }
-        // Phase 9.5: the check runs on the "post as" chat вЂ” own stories
+        // Phase 9.5: the check runs on the "post as" chat — own stories
         // when `as_chat_id` is `None`. Computed before the mutable
         // `live` borrow below.
         let target = self.story_composer_target_chat();
@@ -257,7 +257,7 @@ impl QiroApp {
         )
     }
 
-    /// Phase 9.5: the chat the current composer post targets вЂ” the
+    /// Phase 9.5: the chat the current composer post targets — the
     /// "post as" channel/supergroup, or the user's own story chat.
     pub(super) fn story_composer_target_chat(&self) -> ChatId {
         let me = self.session().and_then(|s| s.my_user_id).unwrap_or(0);
@@ -268,7 +268,7 @@ impl QiroApp {
             .unwrap_or(ChatId(me))
     }
 
-    /// Phase 9.5: Save pressed in edit mode вЂ” send `editStory` with
+    /// Phase 9.5: Save pressed in edit mode — send `editStory` with
     /// `null` for every unchanged field (no new media = keep; areas
     /// only change together with new media, per `td_api.tl:13732`).
     pub(super) fn story_composer_save_edit(
@@ -281,7 +281,7 @@ impl QiroApp {
         };
         let caption = self.stories.composer_caption.read(cx).value().to_string();
         let content = media.map(|media| input_story_content(media.kind, &media.path));
-        // Areas can't be edited unless the content changes вЂ” keep them
+        // Areas can't be edited unless the content changes — keep them
         // untouched when the media is kept.
         let (link_url, reactions) = self.story_area_text(cx);
         let areas = content
@@ -312,7 +312,7 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// Phase 9.3: the `canPostStory` answer landed (render tick) вЂ” post
+    /// Phase 9.3: the `canPostStory` answer landed (render tick) — post
     /// when eligible, otherwise surface the reason in the composer.
     /// Phase 9.5: posts to the "post as" target chat and carries the
     /// repost source (`from_story_full_id`).
@@ -427,15 +427,15 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// Phase 9.3: one status line for the composer вЂ” local validation
+    /// Phase 9.3: one status line for the composer — local validation
     /// errors first, then the server-side pending / succeeded / failed
     /// outcome, then the eligibility check state.
     pub(super) fn story_composer_status(&self) -> Option<String> {
         let composer = &self.stories.composer;
         if let Some(error) = composer.error() {
-            return Some(format!("вњ— {error}"));
+            return Some(format!("✗ {error}"));
         }
-        // Phase 9.5: edit-mode save state вЂ” the tick closes the
+        // Phase 9.5: edit-mode save state — the tick closes the
         // composer on success or moves the failure into the composer's error line.
         match &composer.stage {
             ComposerStage::Saving { .. } => Some(tr(keys::Q_MEDIA_SAVING).into()),
@@ -469,7 +469,7 @@ impl QiroApp {
         } else if is_repost {
             tr(keys::Q_MEDIA_REPOST_STORY)
         } else {
-            tr(keys::Q_MEDIA_STORY_NEW_TITLE)
+            tr(keys::STORY_POST_TITLE)
         };
         let theme = cx.theme().clone();
         let card_fill = theme.tokens.group_box;
@@ -758,6 +758,7 @@ impl QiroApp {
                                 .gap_3()
                                 .child(div().flex().justify_center().child(preview))
                                 .child(caption)
+                                .children(self.story_music_row(cx))
                                 .children(options_card)
                                 .when_some(status, |this, status| {
                                     this.child(div().px_4().text_sm().child(status))

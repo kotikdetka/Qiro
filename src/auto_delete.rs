@@ -31,11 +31,6 @@ pub const TTL_CHOICES: [i32; 16] = [
     DAY * 365,
 ];
 
-/// The quick items of tdesktop's (older) auto-delete popup menu:
-/// `lng_manage_messages_ttl_after1..4` (1 day, 1 week, 1 month).
-pub const TTL_QUICK: [(&str, i32); 3] =
-    [("1 day", DAY), ("1 week", DAY * 7), ("1 month", DAY * 31)];
-
 /// Whether `secs` is a value TDLib accepts for a non-secret chat.
 pub fn is_valid_regular_ttl(secs: i32) -> bool {
     secs == 0 || (secs > 0 && secs % DAY == 0 && secs <= 365 * DAY)
@@ -43,27 +38,22 @@ pub fn is_valid_regular_ttl(secs: i32) -> bool {
 
 /// `Ui::FormatTTL`: "1 day", "5 days", "2 weeks", "3 months", "1 year".
 pub fn format_ttl(secs: i32) -> String {
+    use crate::lang::{keys, tr, trn};
     if secs <= 0 {
-        return "Off".to_string();
+        return tr(keys::SETTINGS_TTL_AFTER_OFF).to_string();
     }
-    let days = secs / DAY;
-    let (n, unit) = if secs % (DAY * 365) == 0 {
-        (secs / (DAY * 365), "year")
+    if secs % (DAY * 365) == 0 {
+        trn(keys::YEARS, secs / (DAY * 365))
     } else if secs % (DAY * 31) == 0 {
-        (secs / (DAY * 31), "month")
+        trn(keys::MONTHS, secs / (DAY * 31))
     } else if secs % (DAY * 7) == 0 {
-        (secs / (DAY * 7), "week")
+        trn(keys::WEEKS, secs / (DAY * 7))
     } else if secs % DAY == 0 {
-        (days, "day")
+        trn(keys::DAYS, secs / DAY)
     } else if secs % 3600 == 0 {
-        (secs / 3600, "hour")
+        trn(keys::HOURS, secs / 3600)
     } else {
-        (secs / 60, "minute")
-    };
-    if n == 1 {
-        format!("1 {unit}")
-    } else {
-        format!("{n} {unit}s")
+        trn(keys::MINUTES, secs / 60)
     }
 }
 
@@ -105,16 +95,13 @@ pub fn can_edit_regular_ttl(facts: TtlFacts<'_>) -> bool {
 
 /// tdesktop's about line under the picker (`lng_ttl_edit_about*`).
 pub fn about_line(kind: &ChatKind) -> &'static str {
+    use crate::lang::{keys, tr};
     match kind {
-        ChatKind::Private { .. } => {
-            "Automatically delete new messages for you and this user after a certain period of time."
-        }
+        ChatKind::Private { .. } => tr(keys::Q_LIMITS_TTL_ABOUT_USER),
         ChatKind::Supergroup {
             is_channel: true, ..
-        } => {
-            "Automatically delete new messages sent in this channel after a certain period of time."
-        }
-        _ => "Automatically delete new messages sent in this chat after a certain period of time.",
+        } => tr(keys::Q_LIMITS_TTL_ABOUT_CHANNEL),
+        _ => tr(keys::Q_LIMITS_TTL_ABOUT_GROUP),
     }
 }
 

@@ -91,7 +91,11 @@ impl QiroApp {
             item.format,
             head,
             PlayMode::Loops(PLAY_LOOPS),
-            STATUS_SIZE,
+            if surface == StatusSurface::Profile {
+                PROFILE_STATUS_SIZE
+            } else {
+                STATUS_SIZE
+            },
         );
         if may_animate && let Some(view) = self.sticker_view(ask, cx) {
             return Some(StatusGlyph::Layered(view));
@@ -187,6 +191,9 @@ impl QiroApp {
 
 /// Side of the status after a sender's name.
 const STATUS_SIZE: f32 = 14.;
+/// Side of the status after the name on a profile cover (user's call:
+/// bigger than the list's 14).
+pub(super) const PROFILE_STATUS_SIZE: f32 = 22.;
 /// tdesktop paints the name's star with alpha 115 of 255.
 const STAR_ALPHA: f32 = 115. / 255.;
 

@@ -57,7 +57,25 @@ pub(crate) enum ForwardStage {
     /// One destination chosen: the forward bar waits above `dest`'s
     /// composer, and Send forwards (the typed comment first). No selection
     /// mode anywhere: the bar is the forward now.
-    Bar { draft: ForwardDraft, dest: ChatId },
+    ///
+    /// `options` is the "Forward Message" box opened from the bar.
+    Bar {
+        draft: ForwardDraft,
+        dest: ChatId,
+        options: BarOptions,
+    },
+}
+
+/// The "Forward Message" options box over the forward bar. `Open` keeps
+/// the options the box was opened with, which Cancel puts back.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum BarOptions {
+    #[default]
+    Shut,
+    Open {
+        send_copy: bool,
+        remove_caption: bool,
+    },
 }
 
 impl ForwardStage {
@@ -200,7 +218,7 @@ impl ForwardStage {
                 share_at: None,
                 ticks: ShareSelection::default(),
             },
-            Self::Bar { draft, dest } => Self::Picking {
+            Self::Bar { draft, dest, .. } => Self::Picking {
                 draft,
                 bar: Some(dest),
                 mount: Mount::Mounting,
@@ -229,7 +247,11 @@ impl ForwardStage {
                 draft,
                 bar: Some(dest),
                 ..
-            } => Self::Bar { draft, dest },
+            } => Self::Bar {
+                draft,
+                dest,
+                options: BarOptions::Shut,
+            },
             other => other,
         };
     }
@@ -286,6 +308,7 @@ mod tests {
         let mut stage = ForwardStage::Bar {
             draft: draft(),
             dest: ChatId(2),
+            options: BarOptions::Shut,
         };
         assert!(stage.open_picker());
         assert_eq!(stage.bar_dest(), Some(ChatId(2)));
@@ -333,6 +356,7 @@ mod tests {
         let mut stage = ForwardStage::Bar {
             draft: draft(),
             dest: ChatId(1),
+            options: BarOptions::Shut,
         };
         assert!(stage.selection().is_none());
         if let Some(draft) = stage.selection_mut() {

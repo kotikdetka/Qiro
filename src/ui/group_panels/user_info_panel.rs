@@ -61,7 +61,27 @@ impl QiroApp {
                     ),
                     _ => None,
                 };
-                crate::ui::chat_row::title_badge_element(badge, glyph, cx)
+                // Qiro: the cover's status and star are bigger than a row's.
+                match (badge, glyph) {
+                    (qiro::peer_badge::TitleBadge::EmojiStatus(_), Some(glyph)) => {
+                        crate::ui::status_emoji::status_element(
+                            glyph,
+                            crate::ui::status_emoji::PROFILE_STATUS_SIZE,
+                        )
+                    }
+                    (
+                        qiro::peer_badge::TitleBadge::EmojiStatus(_)
+                        | qiro::peer_badge::TitleBadge::PremiumStar,
+                        _,
+                    ) => div()
+                        .flex_none()
+                        .text_size(px(18.))
+                        .line_height(px(crate::ui::status_emoji::PROFILE_STATUS_SIZE))
+                        .text_color(cx.theme().primary)
+                        .child("\u{2605}")
+                        .into_any_element(),
+                    (badge, glyph) => crate::ui::chat_row::title_badge_element(badge, glyph, cx),
+                }
             })
             .collect()
     }
@@ -182,7 +202,13 @@ impl QiroApp {
             );
         // Qiro: the cover, the buttons and the pills sit straight on
         // the box; a worn gift's backdrop fills all of it, edge to edge.
+        // Qiro: else the person's profile color and emoji (mokaGram).
+        let look = self.user_cover_look(user_id);
+        let pattern = look.and_then(|look| self.cover_pattern(look.emoji_id));
         let mut top = crate::ui::profile_panels::profile_top_card(cx)
+            .when_some(look, |this, look| {
+                crate::ui::profile_cover::paint_cover(this, look, pattern)
+            })
             .when_some(backdrop, |this, (center, edge)| {
                 this.text_color(gpui_kit::white()).bg(linear_gradient(
                     180.,
@@ -191,7 +217,8 @@ impl QiroApp {
                 ))
             })
             .child(header);
-        let pill_fill = crate::ui::profile_panels::profile_tile_fill(backdrop.is_some(), cx);
+        let pill_fill =
+            crate::ui::profile_panels::profile_tile_fill(backdrop.is_some() || look.is_some(), cx);
         // Primary actions as a row of labeled icon tiles
         // (`profile_panels::action_row`).
         if let Some(tiles) = self.profile_action_row(ProfilePeer::User(user_id), cx) {
@@ -473,6 +500,7 @@ impl QiroApp {
         });
         // Qiro `makeInfo`: description, link and location share one card.
         body = body.children(self.group_link_card(supergroup_id, chat_id, &title, about, cx));
+        body = body.children(self.joined_date_card(chat_id, is_channel, cx));
         if let Some(verification) =
             session.and_then(|s| s.supergroup_bot_verification(supergroup_id))
             && let Some(text) =
@@ -536,11 +564,6 @@ impl QiroApp {
                     .children(report_row),
             );
         }
-        // Slice G2: channel boost status + boost action.
-        body = body.children(
-            self.boost_section(chat_id, cx)
-                .map(|section| crate::ui::pressable::panel_card(cx).p_3().child(section)),
-        );
         body = body.children(
             self.inline_members_block(InfoPanelTarget::Supergroup(supergroup_id), cx)
                 .map(|block| crate::ui::pressable::panel_card(cx).p_2().child(block)),
@@ -722,6 +745,7 @@ impl QiroApp {
                 )),
             );
         }
+        body = body.children(self.joined_date_card(chat_id, false, cx));
         if let Some(section) = self.media_counts_section(0, 0, cx) {
             body = body.child(section);
         }
@@ -731,5 +755,41 @@ impl QiroApp {
                 .map(|block| crate::ui::pressable::panel_card(cx).p_2().child(block)),
         );
         crate::ui::profile_panels::profile_stack(top, body)
+    }
+}
+
+impl QiroApp {
+    /// mokaGram: "You joined this group: October 10 at 3:22".
+    fn joined_date_card(
+        &self,
+        chat_id: ChatId,
+        is_channel: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let joined = self
+            .session()
+            .and_then(|s| s.chats.get(&chat_id.0))
+            .and_then(|chat| chat.my_joined_date)
+            .filter(|date| *date > 0)?;
+        let now = qiro::local_time::civil_local(qiro::local_time::now_unix());
+        let date =
+            qiro::local_time::viewer_stamp(&qiro::local_time::civil_local(i64::from(joined)), &now);
+        let key = if is_channel {
+            keys::Q_PEOPLE_YOU_JOINED_CHANNEL
+        } else {
+            keys::Q_PEOPLE_YOU_JOINED_GROUP
+        };
+        Some(
+            crate::ui::pressable::panel_card(cx)
+                .child(
+                    div()
+                        .px_2()
+                        .py_1()
+                        .text_sm()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(tr_with(key, &[("date", &date)])),
+                )
+                .into_any_element(),
+        )
     }
 }

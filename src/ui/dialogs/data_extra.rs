@@ -145,7 +145,12 @@ impl QiroApp {
         });
         let mut section = div().flex().flex_col().gap_2().px_3().py_2();
         if let Some(line) = error {
-            section = section.child(div().text_size(px(13.)).text_color(cx.theme().danger).child(line));
+            section = section.child(
+                div()
+                    .text_size(px(13.))
+                    .text_color(cx.theme().danger)
+                    .child(line),
+            );
         }
         let Some(usage) = usage else {
             return section.child(

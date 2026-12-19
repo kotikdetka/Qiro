@@ -237,7 +237,6 @@
 "lng_profile_action_short_call" = "Call";
 "lng_profile_export_chat" = "Export chat history";
 "lng_profile_loading" = "Loading…";
-"lng_profile_shared_media" = "Shared media";
 "lng_recent_chats" = "Chats";
 "lng_replies_add" = "Add Quick Reply";
 "lng_replies_add_placeholder" = "Shortcut";
@@ -245,7 +244,6 @@
 "lng_replies_add_title" = "New Quick Reply";
 "lng_replies_edit_about" = "Change the name of your shortcut.";
 "lng_replies_edit_title" = "Edit Shortcut";
-"lng_replies_message_placeholder" = "Add a Quick Reply";
 "lng_reply_about_quote" = "You can select a specific part to quote.";
 "lng_reply_in_another_title" = "Reply in…";
 "lng_reply_in_author" = "Message author";
@@ -517,7 +515,6 @@
 "qro_ops_creating_secret_chat" = "Creating secret chat…";
 "qro_ops_custom_notification_settings_for_the" = "Custom notification settings for the Secret Chat with {name}.";
 "qro_ops_custom_schedule" = "Custom Schedule";
-"qro_ops_day" = "Day";
 "qro_ops_debug_logs" = "Debug logs";
 "qro_ops_debug_logs_started" = "Debug logs started.";
 "qro_ops_debug_logs_stopped" = "Debug logs stopped.";
@@ -587,7 +584,6 @@
 "qro_ops_end_to_end_verification" = "End-to-end verification:";
 "qro_ops_ending" = "Ending…";
 "qro_ops_ending_current_call_answering" = "Ending current call, answering…";
-"qro_ops_enter_a_message_below_that" = "Enter a message below that will be sent in chat when you type /{name}. You can access Quick Replies in any chat with a person by typing /.";
 "qro_ops_enter_message" = "Enter Message";
 "qro_ops_enter_title" = "Enter Title";
 "qro_ops_enter_unlock_cost" = "Enter Unlock Cost";
@@ -613,7 +609,6 @@
 "qro_ops_folder_name_1_12_characters" = "Folder name (1–12 characters)";
 "qro_ops_for" = "{noun} for {when}, {repeat_period_text}";
 "qro_ops_format" = "Format";
-"qro_ops_forward" = "Forward";
 "qro_ops_forward_bar_ready_press_send" = "Forward bar ready — press Send";
 "qro_ops_forward_to" = "Forward to…";
 "qro_ops_forwarding" = "Forwarding…";
@@ -720,7 +715,6 @@
 "qro_ops_microphone_unmuted" = "Microphone unmuted";
 "qro_ops_min_s" = "{seconds_60} min {seconds_60_2} s";
 "qro_ops_missed" = "Missed";
-"qro_ops_month_1_12" = "Month (1-12)";
 "qro_ops_muted_microphone_off" = "Muted - microphone off";
 "qro_ops_name_for_the_new_account" = "Name for the new account";
 "qro_ops_netherlands" = "Netherlands";
@@ -1008,7 +1002,6 @@
 "qro_ops_video_connecting_tiles_fill_in" = "Video connecting — tiles fill in as cameras stream.";
 "qro_ops_video_unavailable_no_camera_found" = "Video unavailable — no camera found.";
 "qro_ops_view" = "View";
-"qro_ops_view_chats" = "💬 View chats";
 "qro_ops_view_release_on_github" = "View release on GitHub";
 "qro_ops_viewed" = " · Viewed";
 "qro_ops_voice_call" = "Voice call";
@@ -1027,7 +1020,6 @@
 "qro_ops_wrong_number" = "Wrong number?";
 "qro_ops_y_m_d" = "%Y-%m-%d";
 "qro_ops_y_m_d_h_m" = "%Y-%m-%d %H:%M";
-"qro_ops_year_optional" = "Year (optional)";
 "qro_ops_you_asked_to_confirm_before" = "You asked to confirm before calling.";
 "qro_ops_you_can_also_use_a" = "You can also use a simple link for a chat with you –";
 "qro_ops_you_can_close_this_window" = "You can close this window. Keep Qiro open until the export is done.";
@@ -1250,17 +1242,24 @@
 "qro_ops_clear_calls_about" = "Are you sure you want to completely clear your calls log?";
 "qro_ops_could_not_clear_the_call_history" = "could not clear the call history (error {code})";
 "lng_greeting_period_about" = "Choose how many days should pass after your last interaction with a recipient to send them a greeting in response to their message.";
-"qro_ops_quick_replies_typing_hint" = "You can access Quick Replies in any chat with a person by typing /.";
-"qro_ops_storage_type_photo" = "Photos";
-"qro_ops_storage_type_video" = "Videos";
-"qro_ops_storage_type_voice" = "Voice messages";
-"qro_ops_storage_type_round" = "Video messages";
-"qro_ops_storage_type_files" = "Files";
-"qro_ops_storage_type_music" = "Music";
-"qro_ops_storage_type_gifs" = "GIFs";
 "qro_ops_storage_type_secret" = "Secret media and files";
 "qro_ops_storage_type_thumbs" = "Thumbnails";
 "qro_ops_storage_type_stickers" = "Stickers";
 "qro_ops_storage_type_avatars" = "Profile photos";
 "qro_ops_storage_type_wallpapers" = "Wallpapers";
 "qro_ops_storage_type_other" = "Other";
+"qro_ops_forward_message_title" = "Forward Message";
+"qro_ops_show_sender_name" = "Show sender name";
+"qro_ops_show_sender_names" = "Show sender names";
+"qro_ops_show_caption" = "Show caption";
+"qro_ops_show_captions" = "Show captions";
+"qro_ops_do_not_forward" = "Do Not Forward";
+"qro_ops_forward_about" = "You can remove the sender's name so that this message will look like it was sent by you.";
+"qro_ops_quick_reply_empty_about" = "Add a message that will be sent in chat when you type /{name}.\n\nYou can see Quick Replies in any chat: type «/».";
+"qro_ops_quick_reply_placeholder" = "Quick reply…";
+"qro_ops_qr_gif" = "GIF";
+"qro_ops_qr_audio" = "Audio";
+"qro_ops_qr_contact" = "Contact";
+"qro_ops_qr_location" = "Location";
+"qro_ops_qr_checklist" = "Checklist";
+"qro_ops_qr_message" = "Message";

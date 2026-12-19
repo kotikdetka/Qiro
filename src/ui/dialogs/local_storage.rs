@@ -11,7 +11,6 @@ use super::data_storage::format_storage_bytes;
 use gpui_kit::component::button::*;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::*;
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use qiro::data_settings::top_chats_by_size;
 use qiro::lang::{keys, tr, tr_with, trn, trn_with};
@@ -550,13 +549,13 @@ fn categories_selected(app: &QiroApp) -> Vec<&'static str> {
 /// The category's name in the interface language.
 fn storage_type_label(file_type: Option<&str>) -> &'static str {
     tr(match file_type {
-        Some("fileTypePhoto") => keys::Q_OPS_STORAGE_TYPE_PHOTO,
-        Some("fileTypeVideo") => keys::Q_OPS_STORAGE_TYPE_VIDEO,
-        Some("fileTypeVoiceNote") => keys::Q_OPS_STORAGE_TYPE_VOICE,
-        Some("fileTypeVideoNote") => keys::Q_OPS_STORAGE_TYPE_ROUND,
-        Some("fileTypeDocument") => keys::Q_OPS_STORAGE_TYPE_FILES,
-        Some("fileTypeAudio") => keys::Q_OPS_STORAGE_TYPE_MUSIC,
-        Some("fileTypeAnimation") => keys::Q_OPS_STORAGE_TYPE_GIFS,
+        Some("fileTypePhoto") => keys::MEDIA_TYPE_PHOTOS,
+        Some("fileTypeVideo") => keys::MEDIA_TYPE_VIDEOS,
+        Some("fileTypeVoiceNote") => keys::RIGHTS_CHAT_VOICE_MESSAGES,
+        Some("fileTypeVideoNote") => keys::RIGHTS_CHAT_VIDEO_MESSAGES,
+        Some("fileTypeDocument") => keys::MEDIA_TYPE_FILES,
+        Some("fileTypeAudio") => keys::RIGHTS_CHAT_MUSIC,
+        Some("fileTypeAnimation") => keys::MEDIA_ANIMATION_TITLE,
         Some("fileTypeSecret") => keys::Q_OPS_STORAGE_TYPE_SECRET,
         Some("fileTypeThumbnail") => keys::Q_OPS_STORAGE_TYPE_THUMBS,
         Some("fileTypeSticker") => keys::Q_OPS_STORAGE_TYPE_STICKERS,

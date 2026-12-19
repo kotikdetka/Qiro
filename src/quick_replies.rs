@@ -117,6 +117,10 @@ pub struct QuickReplyMessage {
     /// What a media message is ("Photo"); empty for text.
     pub media: String,
     pub can_be_edited: bool,
+    /// The parsed content, for the picture of a photo or video bubble.
+    pub content: crate::telegram::envelope::MessageContent,
+    /// The content's files, remembered so their downloads are tracked.
+    pub files: Vec<crate::telegram::envelope::ParsedFile>,
 }
 
 impl QuickReplyMessage {
@@ -136,21 +140,22 @@ impl QuickReplyMessage {
 }
 
 fn media_label(kind: &str) -> &'static str {
-    match kind {
-        "messagePhoto" => "Photo",
-        "messageVideo" => "Video",
-        "messageAnimation" => "GIF",
-        "messageAudio" => "Audio",
-        "messageDocument" => "File",
-        "messageVoiceNote" => "Voice message",
-        "messageVideoNote" => "Video message",
-        "messageSticker" => "Sticker",
-        "messageContact" => "Contact",
-        "messageLocation" | "messageVenue" => "Location",
-        "messagePoll" => "Poll",
-        "messageChecklist" => "Checklist",
-        _ => "Message",
-    }
+    use crate::lang::{keys, tr};
+    tr(match kind {
+        "messagePhoto" => keys::IN_DLG_PHOTO,
+        "messageVideo" => keys::IN_DLG_VIDEO,
+        "messageAnimation" => keys::Q_OPS_QR_GIF,
+        "messageAudio" => keys::Q_OPS_QR_AUDIO,
+        "messageDocument" => keys::IN_DLG_FILE,
+        "messageVoiceNote" => keys::IN_DLG_AUDIO,
+        "messageVideoNote" => keys::IN_DLG_VIDEO_MESSAGE,
+        "messageSticker" => keys::IN_DLG_STICKER,
+        "messageContact" => keys::Q_OPS_QR_CONTACT,
+        "messageLocation" | "messageVenue" => keys::Q_OPS_QR_LOCATION,
+        "messagePoll" => keys::IN_DLG_POLL,
+        "messageChecklist" => keys::Q_OPS_QR_CHECKLIST,
+        _ => keys::Q_OPS_QR_MESSAGE,
+    })
 }
 
 /// `quickReplyMessage` -> row. `None` for a malformed object.
@@ -166,10 +171,13 @@ pub fn parse_message(value: &Value) -> Option<QuickReplyMessage> {
             media_label(kind).to_string(),
         )
     };
+    let (parsed, files) = crate::telegram::envelope::parse_content(Some(content));
     Some(QuickReplyMessage {
         id,
         text,
         media,
+        content: parsed,
+        files,
         can_be_edited: value
             .get("can_be_edited")
             .and_then(Value::as_bool)
@@ -255,13 +263,9 @@ pub fn parse_update(type_name: &str, value: &Value) -> Option<QuickRepliesUpdate
     }
 }
 
-/// "1 message" / "3 messages" (tdesktop `lng_forum_messages`).
+/// "1 message" / "3 messages" in the app language.
 pub fn count_label(count: i32) -> String {
-    if count == 1 {
-        "1 message".to_string()
-    } else {
-        format!("{count} messages")
-    }
+    crate::lang::trn(crate::lang::keys::FORUM_MESSAGES, count)
 }
 
 fn text_content(text: &str) -> Value {
@@ -282,12 +286,17 @@ pub fn load_messages_request(extra: &str, shortcut_id: i32) -> String {
 
 /// Adds a text message; TDLib creates the shortcut when `name` is new.
 pub fn add_message_request(extra: &str, name: &str, text: &str) -> String {
+    add_content_request(extra, name, text_content(text))
+}
+
+/// Adds any `InputMessageContent` (a photo or a video with its caption).
+pub fn add_content_request(extra: &str, name: &str, content: Value) -> String {
     json!({
         "@type": "addQuickReplyShortcutMessage",
         "@extra": extra,
         "shortcut_name": name,
         "reply_to_message_id": 0,
-        "input_message_content": text_content(text),
+        "input_message_content": content,
     })
     .to_string()
 }
@@ -428,6 +437,9 @@ mod tests {
         assert_eq!(add["reply_to_message_id"], 0);
         assert_eq!(add["input_message_content"]["@type"], "inputMessageText");
         assert_eq!(add["input_message_content"]["text"]["text"], "Hello");
+        let photo = json!({"@type": "inputMessagePhoto"});
+        let media: Value = serde_json::from_str(&add_content_request("4", "hi", photo)).unwrap();
+        assert_eq!(media["input_message_content"]["@type"], "inputMessagePhoto");
         let edit: Value = serde_json::from_str(&edit_message_request("2", 3, 9, "New")).unwrap();
         assert_eq!(edit["@type"], "editQuickReplyMessage");
         assert_eq!(

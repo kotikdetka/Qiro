@@ -131,10 +131,23 @@ pub fn delete_question(count: usize) -> String {
 
 /// Most messages a selection holds (`Data::MaxSelectedItems`).
 pub const MAX_SELECTED: usize = 100;
+/// With Qiro's «select up to 3000» on (mokaGram `chats.select_3000`).
+pub const MAX_SELECTED_MORE: usize = 3000;
+/// One TDLib delete or forward call takes this many; more go in batches.
+pub const BATCH: usize = 100;
+
+/// The selection cap in force.
+pub fn max_selected() -> usize {
+    if crate::extras::selects_more() {
+        MAX_SELECTED_MORE
+    } else {
+        MAX_SELECTED
+    }
+}
 
 /// Ids that can still be added to a selection of `count` messages.
 pub fn room_for(count: usize) -> usize {
-    MAX_SELECTED.saturating_sub(count)
+    max_selected().saturating_sub(count)
 }
 
 /// "Select up to this message" (`selectItemsUpTo`): the unselected ids

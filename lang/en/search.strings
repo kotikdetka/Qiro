@@ -32,7 +32,6 @@
 "lng_search_filter_group" = "Group chats";
 "lng_search_filter_channel" = "Channels";
 "qro_search_scope" = "Search scope";
-"qro_search_this_chat" = "This chat";
 "qro_search_my_chats" = "My chats";
 "qro_search_all_types" = "All types";
 "qro_search_messages_hint" = "Search messages";

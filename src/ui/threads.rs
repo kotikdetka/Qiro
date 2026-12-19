@@ -21,7 +21,6 @@ use qiro::lang::{keys, tr};
 use qiro::local_path::sandboxed_display_path;
 use qiro::state::{
     OlderEnd, Session, ThreadAsker, ThreadStatus, comments_bar_label, effective_preview,
-    replies_link_label,
 };
 use qiro::telegram::envelope::{MessageReplyInfo, MessageSender};
 use std::path::PathBuf;
@@ -31,8 +30,6 @@ use std::path::PathBuf;
 pub(super) enum ReplyBarKind {
     /// A channel post with a discussion group ("N comments").
     Comments,
-    /// A group message with replies ("N replies").
-    Replies,
 }
 
 /// Size of the commenter avatars in the bar.
@@ -54,7 +51,6 @@ pub(super) fn reply_bar(
 ) -> AnyElement {
     let label = match kind {
         ReplyBarKind::Comments => comments_bar_label(info.reply_count),
-        ReplyBarKind::Replies => replies_link_label(info.reply_count),
     };
     // Incoming bubbles take the link color; outgoing ones sit on the
     // accent fill.
@@ -87,7 +83,6 @@ pub(super) fn reply_bar(
         .child(if avatars.is_empty() {
             Icon::new(match kind {
                 ReplyBarKind::Comments => gpui_kit::assets::IconName::MessageSquare,
-                ReplyBarKind::Replies => gpui_kit::assets::IconName::Reply,
             })
             .size(px(16.))
             .into_any_element()

@@ -297,10 +297,14 @@ impl QiroApp {
                 cx,
             ))
             .children(failure.map(|reason| {
-                div().px_2().text_size(px(13.)).text_color(danger).child(tr_with(
-                    keys::Q_PEOPLE_COULDNT_SAVE_REASON,
-                    &[("reason", &reason)],
-                ))
+                div()
+                    .px_2()
+                    .text_size(px(13.))
+                    .text_color(danger)
+                    .child(tr_with(
+                        keys::Q_PEOPLE_COULDNT_SAVE_REASON,
+                        &[("reason", &reason)],
+                    ))
             }))
             .into_any_element()
     }

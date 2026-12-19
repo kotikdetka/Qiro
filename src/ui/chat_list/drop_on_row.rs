@@ -639,6 +639,8 @@ impl QiroApp {
             .test_support()
             .relative()
             .w_full()
+            .px(px(2.))
+            .py(px(1.))
             .on_drag_move(cx.listener(
                 move |this, event: &DragMoveEvent<ExternalPaths>, window, cx| {
                     let position = event.event.position;
@@ -690,7 +692,10 @@ impl QiroApp {
                         .id(("drop-row-hot", chat_id.0 as u64))
                         .test_support()
                         .absolute()
-                        .inset_0()
+                        .top(px(1.))
+                        .bottom(px(1.))
+                        .left(px(2.))
+                        .right(px(2.))
                         // DESIGN.md: a row highlight is an 18 pill fill, never a ring.
                         .rounded(px(18.))
                         .bg(accent().opacity(0.18)),

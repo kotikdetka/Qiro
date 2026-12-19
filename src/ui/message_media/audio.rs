@@ -501,13 +501,7 @@ pub(in crate::ui) fn audio_row(
                             .truncate()
                             .child(title),
                     )
-                    .child(
-                        div()
-                            .text_size(px(13.))
-                            .opacity(0.7)
-                            .truncate()
-                            .child(meta),
-                    ),
+                    .child(div().text_size(px(13.)).opacity(0.7).truncate().child(meta)),
             ),
         )
         // The playing row: the scrubber and its speed / sound pills share

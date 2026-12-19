@@ -64,7 +64,12 @@ impl QiroApp {
             list = list.child(self.username_row(chat_id, name, editable, is_active, cx));
         }
         if let Some(error) = self.username_toggle_error(chat_id) {
-            list = list.child(div().text_size(px(13.)).text_color(cx.theme().danger).child(error));
+            list = list.child(
+                div()
+                    .text_size(px(13.))
+                    .text_color(cx.theme().danger)
+                    .child(error),
+            );
         }
         Some(
             list.child(about(tr(keys::CHANNEL_USERNAMES_DESCRIPTION), cx))

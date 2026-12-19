@@ -2,6 +2,16 @@
 use super::*;
 
 impl Session {
+    /// The notification view in force: streamer mode's «notification text»
+    /// shows nothing whatever the setting says.
+    pub fn notify_view_now(&self) -> crate::notify::NotifyView {
+        if crate::streamer::hides(crate::streamer::Field::Notify) {
+            crate::notify::NotifyView::ShowNothing
+        } else {
+            self.settings.notify_view
+        }
+    }
+
     /// Parity slice: scope-defaulted settings for a chat's scope — the fetched
     /// `ScopeNotificationSettings`, or the schema defaults while the
     /// `getScopeNotificationSettings` fetch is still in flight. Chats keep
@@ -125,7 +135,7 @@ impl Session {
             open_chat: self.open_chat_id(),
             app_active: self.app_active,
             shown_in_active_window: self.active_window_chats.contains(&message.chat_id),
-            view: self.settings.notify_view,
+            view: self.notify_view_now(),
             sender_name: sender_name.as_deref(),
             pinned_allowed: self.effective_pinned_allowed(chat),
             contact_joined_allowed: !self.settings.disable_contact_registered_notifications,
@@ -180,7 +190,7 @@ impl Session {
             .is_some_and(|chat| matches!(chat.kind, ChatKind::Secret { .. }));
         notify::preview_photo(
             message,
-            self.settings.notify_view,
+            self.notify_view_now(),
             self.settings.notify_photo_previews,
             secret_chat,
         )
@@ -223,7 +233,7 @@ impl Session {
         reaction: &crate::telegram::envelope::UnreadReaction,
     ) {
         // tdesktop drops reaction toasts that may not name anyone.
-        if !self.settings.desktop_notifications || !self.settings.notify_view.shows_name() {
+        if !self.settings.desktop_notifications || !self.notify_view_now().shows_name() {
             return;
         }
         let (Some(settings), Some(chat)) = (
@@ -246,7 +256,7 @@ impl Session {
             sender_name: sender_name.as_deref(),
             sender_is_contact,
             emoji: reaction.reaction_type.emoji_text(),
-            show_preview: settings.show_preview && self.settings.notify_view.shows_text(),
+            show_preview: settings.show_preview && self.notify_view_now().shows_text(),
             chat_muted: self.effective_muted(chat),
             app_active: self.app_active,
             // view-in-place: as for messages above.

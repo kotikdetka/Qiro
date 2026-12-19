@@ -39,14 +39,6 @@ impl Quality {
             &[Quality::Compressed, Quality::File]
         }
     }
-
-    fn label(self) -> &'static str {
-        match self {
-            Quality::Compressed => tr(keys::Q_CHAT_QUALITY_COMPRESSED),
-            Quality::Hd => tr(keys::Q_CHAT_QUALITY_HD),
-            Quality::File => tr(keys::Q_CHAT_FILE),
-        }
-    }
 }
 
 /// The send choices for the open tray, read once per render. A choice the
@@ -59,7 +51,6 @@ struct Choices {
     album: bool,
     remember: bool,
     quality: Option<(Quality, &'static [Quality])>,
-    caption_above: Option<bool>,
     timer: Option<Option<SelfDestructSend>>,
     paid: Option<i64>,
 }
@@ -77,14 +68,6 @@ impl QiroApp {
                 .session()
                 .is_some_and(|s| s.settings.media_prefs.media_grouping.is_remembered()),
             quality: self.send_card_quality(),
-            caption_above: (!self.open_chat_is_secret()
-                && tray.iter().any(|attachment| {
-                    matches!(
-                        attachment.kind,
-                        AttachmentKind::Photo | AttachmentKind::Video
-                    )
-                }))
-            .then(|| self.pending_send().caption_above),
             timer: self
                 .self_destruct_picker_visible()
                 .then(|| self.pending_send().self_destruct),

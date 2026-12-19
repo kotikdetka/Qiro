@@ -217,7 +217,10 @@ fn styled_runs_custom_emoji_same_id_stays_apart() {
         ],
     );
     assert_eq!(runs.len(), 2);
-    assert!(runs.iter().all(|r| r.custom_emoji_id == Some(11) && r.text == "😀"));
+    assert!(
+        runs.iter()
+            .all(|r| r.custom_emoji_id == Some(11) && r.text == "😀")
+    );
 }
 
 #[test]

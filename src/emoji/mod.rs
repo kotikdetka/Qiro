@@ -770,11 +770,22 @@ impl Session {
         {
             ids.push(user.emoji_status_id);
         }
-        // Your own status after your name in the main menu header.
-        if let Some(me) = self.my_user_id.and_then(|id| self.user(id))
-            && me.is_premium
+        // The emoji repeated over the open profile's cover.
+        if let Some(crate::state::InfoPanelTarget::User(user_id)) = self.users_state.open_info_panel
+            && let Some(user) = self.user(user_id)
+            && user.profile_background_custom_emoji_id > 0
         {
-            ids.push(me.emoji_status_id);
+            ids.push(user.profile_background_custom_emoji_id);
+        }
+        // Your own status after your name in the main menu header, and
+        // your cover's emoji (the color box previews it).
+        if let Some(me) = self.my_user_id.and_then(|id| self.user(id)) {
+            if me.is_premium {
+                ids.push(me.emoji_status_id);
+            }
+            if me.profile_background_custom_emoji_id > 0 {
+                ids.push(me.profile_background_custom_emoji_id);
+            }
         }
         // The emoji repeated behind reply strips.
         ids.extend(self.reply_background_emoji_ids());

@@ -27,7 +27,6 @@
 "qro_notes_server_error" = "В Telegram произошла ошибка. Попробуйте через минуту.";
 "qro_notes_something_went_wrong" = "Что-то пошло не так. Повторите попытку.";
 "qro_notes_text_too_long" = "Слишком длинное сообщение (не более {limit} символов).";
-"qro_notes_agent_driving" = "Qiro управлял агент, поэтому сообщение не отправлено. Агенты пишут через свои инструменты.";
 "qro_notes_voice_note_not_sent_window_closed" = "Голосовое сообщение не отправлено: окно чата закрылось.";
 "qro_notes_no_story_can_be_added" = "Ни одну из этих историй нельзя добавить в альбом.";
 "qro_notes_stories_skipped#one" = "Пропущена {count} история, которую нельзя добавить в альбом.";

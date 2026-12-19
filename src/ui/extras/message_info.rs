@@ -10,9 +10,9 @@ use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::*;
 use gpui_kit::*;
+use qiro::extras::{MessageInfo, info_text};
 use qiro::ids::{ChatId, MessageId};
 use qiro::lang::{Key, keys, tr};
-use qiro::extras::{MessageInfo, info_text};
 use qiro::telegram::envelope::MessageOrigin;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -125,7 +125,7 @@ impl QiroApp {
                         .label(tr(if info.copied {
                             keys::Q_EXTRAS_INFO_COPIED
                         } else {
-                            keys::Q_EXTRAS_INFO_COPY
+                            keys::MAC_MENU_COPY
                         }))
                         .on_click(cx.listener(|this, _, _, cx| this.copy_message_info(cx))),
                 )

@@ -44,6 +44,7 @@ impl QiroApp {
             .flex()
             .flex_col()
             .gap_4()
+            .child(self.settings_page_links(cx))
             .child(self.performance_section(cx))
             .child(group(None, more))
             .into_any_element()

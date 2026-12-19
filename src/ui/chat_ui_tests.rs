@@ -513,6 +513,7 @@ fn a_forward_bar_into_the_selections_forum_is_no_selection_mode(cx: &mut TestApp
         app.share.forward = ForwardStage::Bar {
             draft,
             dest: FORUM_CHAT,
+            options: crate::ui::forward_stage::BarOptions::Shut,
         };
         cx.notify();
     });

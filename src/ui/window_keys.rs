@@ -127,6 +127,7 @@ pub(in crate::ui) fn intercept_window_keys(cx: &mut Context<QiroApp>) {
                     this.pick_mention_selection(window, cx)
                         || this.pick_suggest_selection(true, window, cx)
                         || this.insert_command_menu_selection(window, cx)
+                        || this.accept_inline_answer(window, cx)
                 })
                 .unwrap_or(false),
             // The emoji strip is horizontal (tdesktop steps with

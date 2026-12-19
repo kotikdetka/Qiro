@@ -7,8 +7,8 @@
 
 use super::app::QiroApp;
 use crate::ui::status_note::StatusNote;
+use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme, Sizable};
 use gpui_kit::*;
 use qiro::calls::audio_level::{
     LevelAnimation, METER_HEIGHT, METER_LINE_COUNT, METER_LINE_SPACING, METER_LINE_WIDTH,

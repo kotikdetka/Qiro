@@ -33,7 +33,9 @@ const FILE_THUMB: f32 = 40.;
 /// The room one control takes on a tile's pill, and the room the pill
 /// keeps around them: its own padding, its inset from the tile's edge and
 /// some of the picture left in view beside it.
+#[cfg(test)]
 const CONTROL_WIDTH: i32 = 22;
+#[cfg(test)]
 const PILL_CHROME: i32 = 32;
 
 /// One thing a tile's controls do.
@@ -57,6 +59,7 @@ pub(super) enum EditKind {
     Video,
 }
 
+#[cfg(test)]
 /// How a tile `width` wide shows `actions`: each on its own button, or all
 /// in one menu when they don't fit (a menu of one is that one button).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,6 +68,7 @@ pub(super) enum TileControls {
     Menu,
 }
 
+#[cfg(test)]
 impl TileControls {
     pub(super) fn for_tile(width: i32, actions: usize) -> Self {
         let needed = PILL_CHROME + CONTROL_WIDTH * i32::try_from(actions).unwrap_or(i32::MAX / 64);

@@ -169,6 +169,7 @@ impl QiroApp {
                     self.share.forward = crate::ui::forward_stage::ForwardStage::Bar {
                         draft,
                         dest: ChatId(11),
+                        options: crate::ui::forward_stage::BarOptions::Shut,
                     };
                 }
             }

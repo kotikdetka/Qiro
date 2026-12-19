@@ -11,7 +11,7 @@ use super::app::QiroApp;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme, Sizable};
 use gpui_kit::prelude::FluentBuilder;
@@ -346,14 +346,6 @@ impl QiroApp {
             session.set_group_call_join_as(Some(sender));
         }
         cx.notify();
-    }
-
-    /// Display name of the identity the join will use.
-    pub(super) fn join_as_label(&self, sender: Option<MessageSender>) -> String {
-        match sender {
-            Some(sender) => self.group_call_participant_name(&sender),
-            None => tr(keys::Q_AV_YOURSELF).into(),
-        }
     }
 
     /// Settings rows for push-to-talk: switch, shortcut, release delay.

@@ -650,6 +650,9 @@ pub fn delete_messages(
     message_ids: &[MessageId],
     revoke: bool,
 ) -> String {
+    // Every Qiro delete builds here: Deleted must let these go for real.
+    let ids: Vec<i64> = message_ids.iter().map(|id| id.0).collect();
+    crate::kept_history::note_own_delete(chat_id.0, &ids);
     json!({
         "@type": "deleteMessages",
         "@extra": extra.as_extra(),

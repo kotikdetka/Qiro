@@ -252,9 +252,14 @@ fn group_member_can_report_and_leave_but_basic_groups_leave_elsewhere() {
         can_report: true,
         ..menu(K::Megagroup)
     };
+    // A member boosts the group from the menu, as in mokaGram.
     assert_eq!(
         profile_menu_entries(&f),
-        [M::Report, M::Leave { channel: false }]
+        [
+            M::BoostChat { group: true },
+            M::Report,
+            M::Leave { channel: false }
+        ]
     );
     let f = MenuFacts {
         can_report: true,

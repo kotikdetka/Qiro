@@ -60,6 +60,10 @@ pub enum PasscodeError {
     /// tdesktop `lng_flood_error`; `retry_in_ms` says how long to wait.
     #[error("Too many tries. Please try again later.")]
     Flood { retry_in_ms: u64 },
+    /// The wrong tries reached the wipe limit: the caller wipes as `action`
+    /// says (mokaGram `passguard.wipe`).
+    #[error("Too many wrong passcodes")]
+    WipeLimit { action: WipeAction },
     #[error("A local passcode is already set")]
     AlreadyEnabled,
     #[error("No local passcode is set")]
@@ -175,6 +179,20 @@ pub struct PasscodeConfig {
     /// "Unlock with Touch ID / system authentication" (macOS).
     #[serde(default)]
     pub system_unlock: bool,
+    /// "Lock when the window is not in focus" delay in seconds, `None` off
+    /// (mokaGram `passguard.lock_inactive`).
+    #[serde(default)]
+    pub lock_inactive_secs: Option<u32>,
+    /// "Lock with the computer" (mokaGram `passguard.lock_screen`).
+    #[serde(default)]
+    pub lock_with_screen: bool,
+    /// Wrong tries in a row before the wipe, 0 off (mokaGram
+    /// `passguard.wipe`).
+    #[serde(default)]
+    pub wipe_after: u32,
+    /// What that wipe does (mokaGram `passguard.wipe_action`).
+    #[serde(default)]
+    pub wipe_action: WipeAction,
     #[serde(default)]
     pub bad_tries: u32,
     #[serde(default)]
@@ -333,6 +351,10 @@ fn build_config(
         wrapped_master: b64().encode(wrapped),
         autolock_secs: previous.map_or(DEFAULT_AUTOLOCK_SECS, |p| p.autolock_secs),
         system_unlock: previous.is_some_and(|p| p.system_unlock),
+        lock_inactive_secs: previous.and_then(|p| p.lock_inactive_secs),
+        lock_with_screen: previous.is_some_and(|p| p.lock_with_screen),
+        wipe_after: previous.map_or(0, |p| p.wipe_after),
+        wipe_action: previous.map(|p| p.wipe_action).unwrap_or_default(),
         bad_tries: 0,
         last_try_unix_ms: 0,
     })
@@ -423,6 +445,17 @@ pub fn unlock(
         }
         Err(PasscodeError::Wrong) => {
             config.bad_tries = tries.count.saturating_add(1);
+            if config.wipe_after > 0 && config.bad_tries >= config.wipe_after {
+                // The count starts over: the wipe forgets the passcode, and
+                // one that fails must not wipe again on the next try.
+                state.set_bad_tries(BadTries::default());
+                config.bad_tries = 0;
+                config.last_try_unix_ms = 0;
+                let _ = save_config(root, &config);
+                return Err(PasscodeError::WipeLimit {
+                    action: config.wipe_action,
+                });
+            }
             config.last_try_unix_ms = now_unix_ms;
             state.set_bad_tries(BadTries {
                 count: config.bad_tries,
@@ -613,6 +646,75 @@ pub fn disable(
 pub fn set_autolock(root: &Path, secs: u32) -> Result<(), PasscodeError> {
     let mut config = load_config(root).ok_or(PasscodeError::NotEnabled)?;
     config.autolock_secs = secs.max(1);
+    save_config(root, &config)
+}
+
+/// mokaGram's choices for "Lock when the window is not in focus": off,
+/// at once, 1, 5 and 15 minutes (`mokagram_passcode_guard.cpp`).
+pub const LOCK_INACTIVE_CHOICES: [Option<u32>; 5] = [None, Some(0), Some(60), Some(300), Some(900)];
+
+pub fn set_lock_inactive(root: &Path, secs: Option<u32>) -> Result<(), PasscodeError> {
+    let mut config = load_config(root).ok_or(PasscodeError::NotEnabled)?;
+    config.lock_inactive_secs = secs;
+    save_config(root, &config)
+}
+
+/// What the wipe after wrong tries does.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WipeAction {
+    /// Every account's local data goes; each signs in again.
+    #[default]
+    LogOut,
+    /// The accounts go and so do Qiro's own settings.
+    Everything,
+}
+
+/// mokaGram's wipe limits: off, 3, 5, 10, 20 (`kWipeAttempts`).
+pub const WIPE_AFTER_CHOICES: [u32; 5] = [0, 3, 5, 10, 20];
+
+/// "Wipe everything": Qiro's own files under `root` go, except the account
+/// list (it records the account folders the wipe deletes once their
+/// clients close) and those folders themselves.
+/// shortcut: a file still open (the language cache) or written again
+/// before quit stays; a wipe at the next start would catch those.
+pub fn erase_app_files(root: &Path) {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if name == "accounts" || name == "accounts.json" {
+            continue;
+        }
+        let path = entry.path();
+        let _ = if path.is_dir() {
+            std::fs::remove_dir_all(&path)
+        } else {
+            std::fs::remove_file(&path)
+        };
+    }
+}
+
+pub fn set_wipe(root: &Path, after: u32, action: WipeAction) -> Result<(), PasscodeError> {
+    let mut config = load_config(root).ok_or(PasscodeError::NotEnabled)?;
+    config.wipe_after = after;
+    config.wipe_action = action;
+    save_config(root, &config)
+}
+
+/// Wrong tries left before the wipe, `None` when it is off
+/// (mokaGram `AttemptsBeforeWipe`).
+pub fn tries_before_wipe(root: &Path, state: &UnlockState) -> Option<u32> {
+    let config = load_config(root)?;
+    (config.wipe_after > 0).then(|| {
+        let made = config.bad_tries.max(state.bad_tries().count);
+        config.wipe_after.saturating_sub(made)
+    })
+}
+
+pub fn set_lock_with_screen(root: &Path, on: bool) -> Result<(), PasscodeError> {
+    let mut config = load_config(root).ok_or(PasscodeError::NotEnabled)?;
+    config.lock_with_screen = on;
     save_config(root, &config)
 }
 
@@ -852,6 +954,8 @@ pub fn os_idle_ms() -> Option<u64> {
     }
 }
 
+mod screen_lock;
+pub use screen_lock::{screen_lock_known, screen_locked};
 #[cfg(any(target_os = "linux", test))]
 mod idle;
 #[cfg(test)]

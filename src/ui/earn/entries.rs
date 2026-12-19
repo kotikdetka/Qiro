@@ -6,7 +6,6 @@
 use super::*;
 use crate::ui::pressable::action_row;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::*;
 use qiro::earn::*;
 use qiro::ids::ChatId;
 use qiro::lang::{keys, tr, tr_with};

@@ -42,6 +42,7 @@ impl QiroApp {
         // A paid menu command whose Pay went through clears its reply and token.
         self.settle_menu_send(window, cx);
         self.settle_checklist_dialog(cx);
+        self.close_finished_photo_box(window, cx);
         self.settle_poll_add_option(cx);
         // The poll the voters box shows changed: its list is asked again.
         self.poll_voters_upkeep();
@@ -78,6 +79,7 @@ impl QiroApp {
             self.search_ui
                 .input
                 .update(cx, |input, cx| input.set_placeholder(search_ph, window, cx));
+            self.stories.relabel(window, cx);
         }
         // MED4b: debounced `getLinkPreview` prefetch for this window's
         // detected-URL chip (at most one timer per new URL; the session

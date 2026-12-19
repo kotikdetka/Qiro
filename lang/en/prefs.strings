@@ -903,3 +903,16 @@
 "qro_prefs_messages_left" = "All messages on the left";
 "qro_prefs_ask_question_volunteers" = "Telegram Support is run by volunteers. They answer as fast as they can, but it may take a while.";
 "qro_prefs_ask_question_faq_first" = "The Telegram FAQ has troubleshooting tips and answers to most questions, so it is worth a look first.";
+"qro_prefs_lock_inactive" = "Lock when the window is not in focus";
+"qro_prefs_lock_inactive_note" = "Qiro locks with the passcode when you switch to another window or minimize it.";
+"qro_prefs_lock_inactive_off" = "Off";
+"qro_prefs_lock_inactive_at_once" = "At once";
+"qro_prefs_lock_with_screen" = "Lock with the computer";
+"qro_prefs_lock_with_screen_note" = "When the computer's screen locks, Qiro locks with the passcode too.";
+"qro_prefs_wipe_after" = "Wipe after wrong tries";
+"qro_prefs_wipe_after_note" = "If the passcode is entered wrong this many times in a row, Qiro logs out of the accounts or wipes everything.";
+"qro_prefs_wipe_action" = "What to do";
+"qro_prefs_wipe_action_note" = "Log out of every account, or wipe all of Qiro's data.";
+"qro_prefs_wipe_action_log_out" = "Log out of accounts";
+"qro_prefs_wipe_action_everything" = "Wipe everything";
+"qro_prefs_wipe_tries_left" = "Wrong passcode. Tries left before the wipe: {n}";

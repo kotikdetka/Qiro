@@ -20,7 +20,7 @@ use qiro::composer::{
 };
 use qiro::diagnostics::{DiagnosticSink, MemorySink};
 use qiro::ids::{ChatId, FileId, MessageId};
-use qiro::lang::{keys, tr, tr_with};
+use qiro::lang::{keys, tr};
 use qiro::state::{RequestPurpose, Session};
 use qiro::telegram::client::copy_and_parse;
 use std::sync::Arc;
@@ -410,7 +410,7 @@ impl QiroApp {
                         std::rc::Rc::new(|this, _, cx| this.pick_attachments(false, cx)),
                     ),
                     (
-                        tr(keys::Q_CHAT_ATTACH_DOCUMENT),
+                        tr(keys::ATTACH_DOCUMENT),
                         IconName::File,
                         std::rc::Rc::new(|this, _, cx| this.pick_attachments(true, cx)),
                     ),
@@ -443,7 +443,7 @@ impl QiroApp {
                 ));
                 // shortcut: picks any file (audio goes as music), no saved-music box like Qiro's `MusicAttachBox`; upgrade when Qiro grows one.
                 rows.push((
-                    tr(keys::Q_EXTRAS_MUSIC),
+                    tr(keys::RIGHTS_CHAT_MUSIC),
                     IconName::Volume2,
                     std::rc::Rc::new(|this, _, cx| this.pick_attachments(true, cx)),
                 ));
@@ -451,13 +451,11 @@ impl QiroApp {
                 for (label, icon, act) in rows {
                     let owner = owner.clone();
                     menu = menu.item(
-                        PopupMenuItem::element(move |_, _| {
-                            attach_menu_row(label, Icon::new(icon.clone()))
-                        })
-                        .accessibility_label(label)
-                        .on_click(move |_, window, cx| {
-                            let _ = owner.update(cx, |this, cx| act(this, window, cx));
-                        }),
+                        PopupMenuItem::element(move |_, _| attach_menu_row(label, Icon::new(icon)))
+                            .accessibility_label(label)
+                            .on_click(move |_, window, cx| {
+                                let _ = owner.update(cx, |this, cx| act(this, window, cx));
+                            }),
                     );
                 }
                 for entry in attach_bots.iter().cloned() {

@@ -278,6 +278,10 @@ impl<S: JsonSender> ConnectDriver<S> {
         if !self.chats_path_active() {
             return Err(ConnectSendError::InvalidRequest);
         }
+        // Ghost: TDLib counts the view on `openStory`.
+        if crate::extras::hides_stories() {
+            return Ok(None);
+        }
         let extra = self
             .session
             .request(RequestPurpose::OpenStory, Some(chat_id));
@@ -298,6 +302,9 @@ impl<S: JsonSender> ConnectDriver<S> {
     ) -> Result<Option<RequestId>, ConnectSendError> {
         if !self.chats_path_active() {
             return Err(ConnectSendError::InvalidRequest);
+        }
+        if crate::extras::hides_stories() {
+            return Ok(None);
         }
         let extra = self
             .session

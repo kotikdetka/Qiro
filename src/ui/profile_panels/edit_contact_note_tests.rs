@@ -155,27 +155,21 @@ fn a_birthday_refusal_goes_when_a_field_is_corrected(cx: &mut TestAppContext) {
     let vcx = &mut vcx;
     app.update_in(vcx, |app, window, cx| {
         app.show_birthday_dialog(None, window, cx);
-        let Some(ProfileDialog::Birthday(dialog)) = &app.dialogs.profile_dialog else {
+        let Some(ProfileDialog::Birthday(dialog)) = &mut app.dialogs.profile_dialog else {
             panic!("the birthday form is open");
         };
-        dialog
-            .day_input
-            .update(cx, |input, cx| input.set_value("99", window, cx));
-        dialog
-            .month_input
-            .update(cx, |input, cx| input.set_value("1", window, cx));
+        dialog.day = 31;
+        dialog.month = 4;
         assert!(
             !app.submit_birthday(false, cx),
             "an impossible day is refused"
         );
-        let Some(ProfileDialog::Birthday(dialog)) = &app.dialogs.profile_dialog else {
+        let Some(ProfileDialog::Birthday(dialog)) = &mut app.dialogs.profile_dialog else {
             panic!("still open");
         };
-        assert!(dialog.shown_error(cx).is_some(), "the reason shows");
-        dialog
-            .day_input
-            .update(cx, |input, cx| input.set_value("9", window, cx));
-        assert!(dialog.shown_error(cx).is_none(), "corrected: it goes");
+        assert!(dialog.shown_error().is_some(), "the reason shows");
+        dialog.day = 30;
+        assert!(dialog.shown_error().is_none(), "corrected: it goes");
     });
 }
 

@@ -160,7 +160,7 @@ pub(crate) fn gradient_layer(
     Some(
         canvas(
             |_, _, _| {},
-            move |bounds, _, window, cx| {
+            move |bounds, _, window, _cx| {
                 let area = history_area_of(window).unwrap_or(bounds);
                 let (top, bottom) = slice_of(area, bounds.top(), bounds.bottom());
                 let big = px(BUBBLE_RADIUS);

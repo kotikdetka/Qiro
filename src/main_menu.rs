@@ -183,11 +183,7 @@ mod tests {
     fn archive_tiles_follow_the_setting() {
         assert!(!entries(false).contains(&Entry::Archive));
         let with = entries(true);
-        assert_eq!(
-            with.first(),
-            Some(&Entry::Archive),
-            "Qiro: archive first"
-        );
+        assert_eq!(with.first(), Some(&Entry::Archive), "Qiro: archive first");
         assert_eq!(with.len(), entries(false).len() + 1);
     }
 

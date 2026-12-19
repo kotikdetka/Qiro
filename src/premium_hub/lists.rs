@@ -36,6 +36,10 @@ pub enum StarsView {
         id: String,
         packs: PacksView,
     },
+    /// Where the Stars went (mokaGram "Траты звёзд"), over the list.
+    Spending {
+        packs: PacksView,
+    },
 }
 
 /// The Stars history of one filter. A filter change replaces it whole
@@ -76,7 +80,7 @@ impl StarsHistory {
     pub fn selected(&self) -> Option<&str> {
         match &self.view {
             StarsView::Detail { id, .. } => Some(id),
-            StarsView::Closed | StarsView::List { .. } => None,
+            StarsView::Closed | StarsView::List { .. } | StarsView::Spending { .. } => None,
         }
     }
 
@@ -92,11 +96,30 @@ impl StarsHistory {
         };
     }
 
+    /// Show or leave the spending summary of the open box.
+    pub fn show_spending(&mut self, on: bool) {
+        let Some(packs) = self.packs() else {
+            return;
+        };
+        self.view = if on {
+            StarsView::Spending { packs }
+        } else {
+            StarsView::List { packs }
+        };
+    }
+
+    /// The spending summary is showing.
+    pub fn spending_shown(&self) -> bool {
+        matches!(self.view, StarsView::Spending { .. })
+    }
+
     /// The packs section of the open box.
     fn packs(&self) -> Option<PacksView> {
         match &self.view {
             StarsView::Closed => None,
-            StarsView::List { packs } | StarsView::Detail { packs, .. } => Some(*packs),
+            StarsView::List { packs }
+            | StarsView::Detail { packs, .. }
+            | StarsView::Spending { packs } => Some(*packs),
         }
     }
 
@@ -125,7 +148,9 @@ impl StarsHistory {
     fn set_packs(&mut self, to: PacksView) {
         match &mut self.view {
             StarsView::Closed => {}
-            StarsView::List { packs } | StarsView::Detail { packs, .. } => *packs = to,
+            StarsView::List { packs }
+            | StarsView::Detail { packs, .. }
+            | StarsView::Spending { packs } => *packs = to,
         }
     }
 

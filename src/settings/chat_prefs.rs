@@ -109,6 +109,18 @@ pub struct ChatPrefs {
     /// Qiro's Chats switches (`crate::extras::ChatsPrefs`).
     #[serde(default)]
     pub chats: crate::extras::ChatsPrefs,
+    /// Qiro's Deleted switches (`crate::kept_history`).
+    #[serde(default)]
+    pub history: crate::kept_history::HistoryPrefs,
+    /// The composer's inline answers (`crate::inline_calc`).
+    #[serde(default)]
+    pub inline: crate::inline_calc::InlinePrefs,
+    /// Dot commands (`crate::dot_commands`).
+    #[serde(default)]
+    pub commands: crate::dot_commands::CommandPrefs,
+    /// Streamer mode (`crate::streamer`).
+    #[serde(default)]
+    pub streamer: crate::streamer::StreamerPrefs,
 }
 
 impl Default for ChatPrefs {
@@ -130,6 +142,10 @@ impl Default for ChatPrefs {
             ghost: crate::extras::GhostPrefs::default(),
             private_mode: crate::extras::PrivateModePrefs::default(),
             chats: crate::extras::ChatsPrefs::default(),
+            history: crate::kept_history::HistoryPrefs::default(),
+            inline: crate::inline_calc::InlinePrefs::default(),
+            commands: crate::dot_commands::CommandPrefs::default(),
+            streamer: crate::streamer::StreamerPrefs::default(),
         }
     }
 }

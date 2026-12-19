@@ -84,6 +84,7 @@ mod history_retention;
 mod history_trim;
 mod history_types;
 mod info_types;
+mod kept_copies;
 mod login_url;
 mod logout_notes;
 mod map_thumbs;

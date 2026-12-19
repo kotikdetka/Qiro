@@ -8,6 +8,7 @@
 //! can join groups, the groups where members may be added.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{Key, keys};
 use crate::telegram::envelope::ChatAdminRights;
 
 /// What a bot accepts, from `userTypeBot.can_join_groups` and
@@ -21,25 +22,25 @@ pub struct BotFacts {
 
 /// The profile action's label (`lng_profile_*`), or `None` when the bot
 /// cannot be added anywhere.
-pub fn invite_label(bot: &BotFacts) -> Option<&'static str> {
+pub fn invite_label(bot: &BotFacts) -> Option<Key> {
     match (bot.can_join_groups, bot.channel_rights.is_some()) {
-        (false, true) => Some("Add to channel"),
+        (false, true) => Some(keys::Q_PEOPLE_BOT_ADD_TO_CHANNEL),
         (false, false) => None,
-        (true, true) => Some("Add to group or channel"),
-        (true, false) => Some("Add to group"),
+        (true, true) => Some(keys::Q_PEOPLE_BOT_ADD_TO_GROUP_OR_CHANNEL),
+        (true, false) => Some(keys::CONTEXT_ADD_TO_GROUP),
     }
 }
 
 /// The line under the action (`lng_profile_*_about`).
-pub fn invite_about(bot: &BotFacts) -> Option<&'static str> {
+pub fn invite_about(bot: &BotFacts) -> Option<Key> {
     let channel = bot.channel_rights.is_some();
     if !bot.can_join_groups || bot.group_rights.is_none() {
-        return channel.then_some("This bot can manage a channel.");
+        return channel.then_some(keys::Q_PEOPLE_BOT_MANAGES_CHANNEL);
     }
     Some(if channel {
-        "This bot can manage a group or channel."
+        keys::Q_PEOPLE_BOT_MANAGES_GROUP_OR_CHANNEL
     } else {
-        "This bot can manage a group."
+        keys::Q_PEOPLE_BOT_MANAGES_GROUP
     })
 }
 
@@ -234,14 +235,17 @@ mod tests {
 
     #[test]
     fn labels_follow_what_the_bot_accepts() {
-        assert_eq!(invite_label(&bot(true, false, false)), Some("Add to group"));
+        assert_eq!(
+            invite_label(&bot(true, false, false)),
+            Some(keys::CONTEXT_ADD_TO_GROUP)
+        );
         assert_eq!(
             invite_label(&bot(true, true, true)),
-            Some("Add to group or channel")
+            Some(keys::Q_PEOPLE_BOT_ADD_TO_GROUP_OR_CHANNEL)
         );
         assert_eq!(
             invite_label(&bot(false, false, true)),
-            Some("Add to channel")
+            Some(keys::Q_PEOPLE_BOT_ADD_TO_CHANNEL)
         );
         assert_eq!(invite_label(&bot(false, true, false)), None);
     }
@@ -251,15 +255,15 @@ mod tests {
         assert_eq!(invite_about(&bot(true, false, false)), None);
         assert_eq!(
             invite_about(&bot(true, true, false)),
-            Some("This bot can manage a group.")
+            Some(keys::Q_PEOPLE_BOT_MANAGES_GROUP)
         );
         assert_eq!(
             invite_about(&bot(true, true, true)),
-            Some("This bot can manage a group or channel.")
+            Some(keys::Q_PEOPLE_BOT_MANAGES_GROUP_OR_CHANNEL)
         );
         assert_eq!(
             invite_about(&bot(false, true, true)),
-            Some("This bot can manage a channel.")
+            Some(keys::Q_PEOPLE_BOT_MANAGES_CHANNEL)
         );
     }
 

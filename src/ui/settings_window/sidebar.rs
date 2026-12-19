@@ -6,7 +6,7 @@ use super::QiroApp;
 use crate::ui::pressable::PressableDiv as _;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
-use gpui_kit::component::menu::DropdownMenu;
+use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::lang::{keys, tr};
@@ -60,29 +60,33 @@ pub(super) fn page_tint(page: Page) -> Hsla {
     .into()
 }
 
-/// The list's cards, top to bottom: what you set up for yourself (account
-/// to language, Qiro `settings_main.cpp`), then this device and app
-/// (storage, connection, sessions, calls, power, system), then the rest
-/// (communities, Telegram's paid pages, advanced, about).
-const PAGE_GROUPS: [&[Page]; 3] = [
+/// The list's cards, top to bottom, as mokaGram's main settings: one card
+/// from account to language (Advanced, sound and camera, battery among
+/// them), then the rest (communities, about). Storage, connection,
+/// sessions and system open from the Advanced page; Telegram's paid pages
+/// are the Premium card.
+const PAGE_GROUPS: [&[Page]; 2] = [
     &[
         Page::Account,
         Page::Notifications,
         Page::Privacy,
         Page::Chats,
         Page::Folders,
-        Page::Appearance,
-        Page::Language,
-    ],
-    &[
-        Page::DataStorage,
-        Page::Connection,
-        Page::Devices,
+        // Appearance opens from Qiro Settings → Customization, as mokaGram.
+        Page::Advanced,
         Page::Calls,
         Page::Power,
-        Page::System,
+        Page::Language,
     ],
-    &[Page::Telegram, Page::Advanced, Page::About],
+    &[Page::About],
+];
+
+/// The pages the Advanced page links to (mokaGram keeps them there).
+pub(in crate::ui) const ADVANCED_LINKS: [Page; 4] = [
+    Page::DataStorage,
+    Page::Connection,
+    Page::Devices,
+    Page::System,
 ];
 
 impl QiroApp {
@@ -149,7 +153,7 @@ impl QiroApp {
             .and_then(|s| s.payments.hub.balance)
             .filter(|b| b.stars > 0)
             .map(|b| SharedString::from(b.stars.to_string()));
-        let [first, device, extra] = PAGE_GROUPS;
+        let [first, extra] = PAGE_GROUPS;
         // Qiro's own row opens its settings; a card of its own on top.
         let qiro = group(
             None,
@@ -262,7 +266,6 @@ impl QiroApp {
                             .child(card(first, cx))
                             .child(self.settings_scale_card(cx))
                             .child(premium)
-                            .child(card(device, cx))
                             .child(extra_card)
                             // Help sits last, as in Qiro.
                             .child(self.settings_help_card(cx))
@@ -455,6 +458,49 @@ impl QiroApp {
                     this.focus_settings_search(None, window, cx);
                 })),
             )
+            // mokaGram's ⋮: add account, edit profile, log out (red).
+            .child({
+                let owner = cx.entity().downgrade();
+                round(
+                    "settings-more",
+                    IconName::EllipsisVertical,
+                    tr(keys::PROFILE_ACTION_SHORT_MORE),
+                )
+                .dropdown_menu(move |menu, _, _| {
+                    let (add, edit, out) = (owner.clone(), owner.clone(), owner.clone());
+                    menu.item(
+                        PopupMenuItem::new(tr(keys::Q_OPS_ADD_ACCOUNT))
+                            .icon(IconName::UserPlus)
+                            .on_click(move |_, window, cx| {
+                                let _ = add.update(cx, |this, cx| this.add_account_now(window, cx));
+                            }),
+                    )
+                    .item(
+                        PopupMenuItem::new(tr(keys::Q_PEOPLE_EDIT_PROFILE))
+                            .icon(IconName::Pencil)
+                            .on_click(move |_, _, cx| {
+                                let _ = edit.update(cx, |this, cx| {
+                                    this.show_settings_page(Page::Account, cx)
+                                });
+                            }),
+                    )
+                    .item(
+                        PopupMenuItem::new(tr(keys::Q_PREFS_LOG_OUT))
+                            .icon(IconName::LogOut)
+                            .danger()
+                            .on_click(move |_, _, cx| {
+                                let _ = out.update(cx, |this, cx| {
+                                    this.settings.set_box(
+                                        crate::ui::settings_state::SettingsBox::LogOut,
+                                        true,
+                                    );
+                                    this.open_box(crate::ui::shell::DialogKind::LogOut);
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                })
+            })
             .child(
                 round(
                     "settings-close",
@@ -472,13 +518,18 @@ impl QiroApp {
     fn settings_profile_card(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let session = self.session()?;
         let me = session.user(session.my_user_id?)?;
-        let name = me.display_name();
+        use qiro::streamer::{Field, shown};
+        let name = shown(Field::Name, &me.display_name());
         let phone = if me.phone_number.is_empty() {
             String::new()
         } else {
-            crate::ui::group_panels::format_phone(&me.phone_number)
+            shown(
+                Field::Phone,
+                &crate::ui::group_panels::format_phone(&me.phone_number),
+            )
         };
-        let username = (!me.username.is_empty()).then(|| format!("@{}", me.username));
+        let username =
+            (!me.username.is_empty()).then(|| shown(Field::Username, &format!("@{}", me.username)));
         let photo = session.user_photo_path(me.id).and_then(|path| {
             qiro::local_path::sandboxed_display_path(path, &self.media_display_roots())
         });
@@ -629,5 +680,25 @@ impl QiroApp {
                         .on_click(cx.listener(|this, _, _, cx| this.open_whats_new(cx))),
                 ),
         )
+    }
+
+    /// The Advanced page's links to the device pages, rows like the list's.
+    pub(in crate::ui) fn settings_page_links(&self, cx: &mut Context<Self>) -> AnyElement {
+        let rows: Vec<AnyElement> = ADVANCED_LINKS
+            .iter()
+            .copied()
+            .map(|page| {
+                super::rows::link_row_tinted(
+                    SharedString::from(format!("settings-nav-{}", page.id())),
+                    Some(page_icon(page)),
+                    Some(page_tint(page)),
+                    tr(page.title()),
+                    None,
+                    cx.listener(move |this, _, _, cx| this.show_settings_page(page, cx)),
+                    cx,
+                )
+            })
+            .collect();
+        super::rows::group(None, rows).into_any_element()
     }
 }

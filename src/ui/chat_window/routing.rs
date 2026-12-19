@@ -277,6 +277,7 @@ impl QiroApp {
         self.share.forward = crate::ui::forward_stage::ForwardStage::Bar {
             draft,
             dest: chat_id,
+            options: crate::ui::forward_stage::BarOptions::Shut,
         };
         self.set_note(StatusNote::silent(tr(
             keys::Q_OPS_FORWARD_BAR_READY_PRESS_SEND,

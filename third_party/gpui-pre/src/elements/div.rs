@@ -24,12 +24,13 @@ use crate::{
     MouseButton, MouseClickEvent, MouseDownEvent, MouseExitEvent, MouseMoveEvent,
     MousePressureEvent, MouseUpEvent, OngoingScroll, Overflow, ParentElement, PinchEvent, Pixels,
     Point, Render, ScrollEvent, SharedString, Size, Style, StyleRefinement, Styled, Task,
-    TooltipId, TouchPhase, Visibility, WheelGlider, Window, WindowControlArea, point, px, size,
+    TooltipId, TouchPhase, Visibility, Fill, Hsla, Rgba, WheelGlider, Window, WindowControlArea, point, px, size,
     wheel_notch_glides,
 };
 use collections::HashMap;
 use gpui_util::ResultExt;
 use refineable::Refineable;
+use scheduler::Instant;
 use smallvec::SmallVec;
 use std::{
     any::{Any, TypeId},
@@ -40,6 +41,7 @@ use std::{
     mem,
     rc::Rc,
     sync::Arc,
+    sync::atomic::{AtomicBool, Ordering as AtomicOrdering},
     time::Duration,
 };
 
@@ -3696,8 +3698,39 @@ impl Interactivity {
                     false
                 };
 
-                if is_hovered {
-                    style.refine(hover_style);
+                let fade = element_state
+                    .as_ref()
+                    .and_then(|state| state.hover_state.as_ref())
+                    .filter(|_| hover_fade_enabled())
+                    .map(|state| step_hover_fade(state, is_hovered, window, cx));
+                match fade {
+                    None if is_hovered => style.refine(hover_style),
+                    None => {}
+                    Some(t) if t >= 1.0 => style.refine(hover_style),
+                    Some(t) if t <= 0.0 => {}
+                    Some(t) => {
+                        let target = hover_style
+                            .background
+                            .as_ref()
+                            .and_then(|fill| fill.color())
+                            .and_then(|bg| bg.as_solid());
+                        match target {
+                            // Only the fill fades; other hover fields apply at once.
+                            Some(to) => {
+                                let from = style
+                                    .background
+                                    .as_ref()
+                                    .and_then(|fill| fill.color())
+                                    .and_then(|bg| bg.as_solid());
+                                let mut faded = hover_style.clone();
+                                faded.background =
+                                    Some(Fill::from(blend_hover_fill(from, to, t)));
+                                style.refine(&faded);
+                            }
+                            None if is_hovered => style.refine(hover_style),
+                            None => {}
+                        }
+                    }
                 }
             }
         }
@@ -3871,13 +3904,107 @@ impl ElementClickedState {
 }
 
 /// Whether or not the element or a group that contains it is hovered.
-#[derive(Copy, Clone, Default, Eq, PartialEq)]
+#[derive(Copy, Clone, Default, PartialEq)]
 pub struct ElementHoverState {
     /// True if this element's group is hovered, false otherwise
     pub group: bool,
 
     /// True if this element is hovered, false otherwise
     pub element: bool,
+
+    /// How far the hover fill has faded in, 0 to 1 (Qiro).
+    pub fade: f32,
+
+    /// When `fade` last moved; None while it rests at its target (Qiro).
+    pub fade_at: Option<Instant>,
+}
+
+/// How long the hover fill takes to fade in or out: tdesktop `universalDuration`.
+pub const HOVER_FADE: Duration = Duration::from_millis(120);
+
+static HOVER_FADE_ON: AtomicBool = AtomicBool::new(false);
+
+/// Turns the hover fill fade on for the whole app. Off by default, so tests
+/// that look at a hovered element see its hover style at once.
+pub fn set_hover_fade(enabled: bool) {
+    HOVER_FADE_ON.store(enabled, AtomicOrdering::Relaxed);
+}
+
+fn hover_fade_enabled() -> bool {
+    HOVER_FADE_ON.load(AtomicOrdering::Relaxed)
+}
+
+/// Moves the element's hover fade toward its target and returns where it is.
+fn step_hover_fade(
+    state: &Rc<RefCell<ElementHoverState>>,
+    hovered: bool,
+    window: &mut Window,
+    cx: &App,
+) -> f32 {
+    let target = if hovered { 1.0 } else { 0.0 };
+    let now = cx.background_executor().now();
+    let Ok(mut state) = state.try_borrow_mut() else {
+        return target;
+    };
+    if state.fade == target {
+        state.fade_at = None;
+        return target;
+    }
+    let elapsed = state
+        .fade_at
+        .map(|at| now.saturating_duration_since(at))
+        .unwrap_or_default();
+    let step = elapsed.as_secs_f32() / HOVER_FADE.as_secs_f32();
+    state.fade = if target > state.fade {
+        (state.fade + step).min(target)
+    } else {
+        (state.fade - step).max(target)
+    };
+    if state.fade == target {
+        state.fade_at = None;
+    } else {
+        state.fade_at = Some(now);
+        window.request_animation_frame();
+    }
+    state.fade
+}
+
+/// The fill `t` of the way from `from` (none = clear) to `to`.
+fn blend_hover_fill(from: Option<Hsla>, to: Hsla, t: f32) -> Hsla {
+    let Some(from) = from else {
+        return Hsla { a: to.a * t, ..to };
+    };
+    // Premultiplied lerp: a transparent base (often transparent white) must
+    // not tint the fade, or the fill flashes lighter than its end colour.
+    let a = Rgba::from(from);
+    let b = Rgba::from(to);
+    let lerp = |x: f32, y: f32| x + (y - x) * t;
+    let alpha = lerp(a.a, b.a);
+    if alpha <= 0. {
+        return Hsla { a: 0., ..to };
+    }
+    let channel = |x: f32, y: f32| lerp(x * a.a, y * b.a) / alpha;
+    Hsla::from(Rgba {
+        r: channel(a.r, b.r),
+        g: channel(a.g, b.g),
+        b: channel(a.b, b.b),
+        a: alpha,
+    })
+}
+
+#[cfg(test)]
+mod hover_fade_tests {
+    use super::*;
+
+    #[test]
+    fn fade_from_transparent_white_never_overshoots() {
+        let to = Hsla::from(Rgba { r: 0.16, g: 0.16, b: 0.16, a: 1. });
+        let from = Hsla::from(Rgba { r: 1., g: 1., b: 1., a: 0. });
+        for step in 1..10 {
+            let c = Rgba::from(blend_hover_fill(Some(from), to, step as f32 / 10.));
+            assert!((c.r - 0.16).abs() < 0.01, "step {step}: {c:?}");
+        }
+    }
 }
 
 pub(crate) enum ActiveTooltip {

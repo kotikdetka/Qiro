@@ -19,7 +19,7 @@ impl QiroApp {
                 .background
                 .client(account)
                 .and_then(|client| client.live())
-                .is_some_and(|live| !live.driver.session.settings.notify_view.shows_name());
+                .is_some_and(|live| !live.driver.session.notify_view_now().shows_name());
         let notification = if locked {
             queued.for_locked_display()
         } else {

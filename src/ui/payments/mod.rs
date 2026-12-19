@@ -137,7 +137,10 @@ impl QiroApp {
                         .child(form.product_title.clone()),
                 )
                 .child(if invoice.is_test {
-                    div().text_size(px(13.)).text_color(warning_text()).child("TEST")
+                    div()
+                        .text_size(px(13.))
+                        .text_color(warning_text())
+                        .child("TEST")
                 } else {
                     div()
                 }),
@@ -569,7 +572,7 @@ impl QiroApp {
         request: Option<LoginUrlRequest>,
         cx: &mut Context<Self>,
     ) {
-        let from_agent = request.as_ref().is_some_and(|request| request.from_agent);
+        let _from_agent = request.as_ref().is_some_and(|request| request.from_agent);
 
         match info {
             LoginUrlInfo::Open { url } => self.open_link(&url, cx),

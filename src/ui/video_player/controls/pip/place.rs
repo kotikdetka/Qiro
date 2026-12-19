@@ -133,8 +133,10 @@ pub(super) fn configure(window: &Window) {
 #[cfg(target_os = "macos")]
 mod platform {
     use super::*;
+    // `gpui_kit::*` carries gpui's own `test` macro; keep Rust's.
     use objc2_app_kit::{NSView, NSWindowButton, NSWindowCollectionBehavior};
     use objc2_foundation::{NSPoint, NSRect, NSSize};
+    use std::prelude::v1::test;
 
     #[derive(Clone, Copy)]
     pub(super) struct Target(RawWindowHandle);
@@ -364,6 +366,8 @@ mod platform {
 #[cfg(target_os = "linux")]
 mod platform {
     use super::*;
+    // `gpui_kit::*` carries gpui's own `test` macro; keep Rust's.
+    use std::prelude::v1::test;
     use std::sync::{Mutex, OnceLock};
     use x11rb::connection::Connection;
     use x11rb::protocol::xproto::{ConfigureWindowAux, ConnectionExt as _};
@@ -465,6 +469,8 @@ mod platform {
 #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
 mod platform {
     use super::*;
+    // `gpui_kit::*` carries gpui's own `test` macro; keep Rust's.
+    use std::prelude::v1::test;
 
     #[derive(Clone, Copy)]
     pub(super) struct Target;

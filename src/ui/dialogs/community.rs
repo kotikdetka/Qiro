@@ -60,7 +60,8 @@ impl CreateCommunityDialog {
         });
         let search_input = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_OPS_SEARCH_CHATS)).search_field()
+                .placeholder(tr(keys::Q_OPS_SEARCH_CHATS))
+                .search_field()
                 .auto_grow(1, 1)
                 .submit_on_enter(false)
         });
@@ -298,8 +299,7 @@ pub fn build_community_hub_dialog(
             // DESIGN.md: a community row is a chat-list row: its picture,
             // the name at 15, the whole row opens its chats; Info is a
             // round icon button on the right.
-            let userpic =
-                this.community_userpic_on(community_id, 40., cx.theme().popover, cx);
+            let userpic = this.community_userpic_on(community_id, 40., cx.theme().popover, cx);
             body = body.child(
                 div()
                     .id(format!("g10-hub-row-{community_id}"))

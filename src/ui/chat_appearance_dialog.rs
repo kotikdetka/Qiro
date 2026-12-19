@@ -446,28 +446,16 @@ impl QiroApp {
             let Some(body) = this.chat_appearance_body(cx) else {
                 return dialog.on_close(on_close);
             };
-            let footer = div()
-                .flex()
-                .justify_end()
-                .gap_2()
-                .child(
-                    Button::new("chat-appearance-close")
-                        .label(tr(keys::CLOSE))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.close_chat_appearance_dialog(cx);
-                            this.close_kit_dialog_if_done(DialogKind::ChatAppearance, window, cx);
-                        })),
-                )
-                .child(
-                    Button::new("chat-appearance-apply")
-                        .label(tr(keys::Q_MISC_APPLY))
-                        .primary()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.apply_chat_appearance(cx);
-                            this.close_kit_dialog_if_done(DialogKind::ChatAppearance, window, cx);
-                        })),
-                );
+            let footer = div().flex().w_full().child(
+                Button::new("chat-appearance-apply")
+                    .label(tr(keys::Q_MISC_APPLY))
+                    .primary()
+                    .w_full()
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.apply_chat_appearance(cx);
+                        this.close_kit_dialog_if_done(DialogKind::ChatAppearance, window, cx);
+                    })),
+            );
             dialog
                 .content(crate::ui::shell::one_shot_dialog_content(body))
                 .footer(footer)
@@ -910,10 +898,15 @@ impl QiroApp {
                         .child(tr(keys::Q_MISC_LOADING_STATUSES)),
                 )
             })
-            .child(div().text_size(px(13.)).text_color(muted).child(tr(kind.pick(
-                keys::Q_MISC_THE_EMOJI_STATUS_IS_SHOWN_CHANNEL,
-                keys::Q_MISC_THE_EMOJI_STATUS_IS_SHOWN_GROUP,
-            ))));
+            .child(
+                div()
+                    .text_size(px(13.))
+                    .text_color(muted)
+                    .child(tr(kind.pick(
+                        keys::Q_MISC_THE_EMOJI_STATUS_IS_SHOWN_CHANNEL,
+                        keys::Q_MISC_THE_EMOJI_STATUS_IS_SHOWN_GROUP,
+                    ))),
+            );
 
         if kind == ChatAppearanceKind::Supergroup {
             panel = panel.child(self.chat_appearance_pack_section(

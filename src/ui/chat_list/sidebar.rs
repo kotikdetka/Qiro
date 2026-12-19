@@ -156,6 +156,16 @@ impl QiroApp {
             self.story_compact_stack(cx)
                 .or_else(|| self.add_story_search_button(cx))
         };
+        // The photo column keeps only the main menu above the rows.
+        if self.list_is_narrow() {
+            list = list.child(
+                div()
+                    .flex()
+                    .justify_center()
+                    .child(self.main_navigation_menu(cx)),
+            );
+            return self.sidebar_chats(list, window, cx);
+        }
         // The top row: main menu, search and stories (Qiro); Contacts
         // and Calls live in the main menu.
         list = list.child(self.sidebar_search_row(story_stack, cx));

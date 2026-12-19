@@ -350,7 +350,7 @@ impl QiroApp {
                     .filter(|draft| draft.from_chat_id == drag.chat)
                     .map(|draft| draft.message_ids)
                     .unwrap_or_default();
-                let next = apply_drag(&ids, &selected, &range, LIMIT);
+                let next = apply_drag(&ids, &selected, &range, qiro::selection_pin::max_selected());
                 self.set_selection(drag.chat, next, cx);
                 // The release ends the drag, not a swipe to reply.
                 self.chat_ui.swipe_reply.clear();

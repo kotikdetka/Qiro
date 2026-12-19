@@ -639,14 +639,7 @@ impl QiroApp {
                 .label(tr(keys::Q_MEDIA_INSTALL_FROM_FILE))
                 .ghost()
                 .on_click(cx.listener(|this, _, _, cx| this.install_emoji_set_file(cx)));
-            let footer = div().flex().justify_between().gap_2().child(install).child(
-                Button::new("emoji-sets-close")
-                    .label(tr(keys::CLOSE))
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.close_emoji_set_style(cx);
-                        this.close_kit_dialog_if_done(DialogKind::EmojiSetStyle, window, cx);
-                    })),
-            );
+            let footer = div().flex().justify_center().child(install);
             finish_dialog(
                 dialog,
                 tr(keys::EMOJI_MANAGE_SETS).to_string(),

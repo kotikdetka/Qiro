@@ -4,7 +4,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::{ChatListFilter, QiroApp};
-use super::chat_theme::{accent, accent_strong, text_on_fill};
+use super::chat_theme::{accent, accent_strong, bg_subtle, text_on_fill};
 use super::folder_glyphs::folder_glyph;
 use super::folder_tabs_drag::folder_tab_drag;
 use super::folder_tabs_fit::{FADE_WIDTH, FadeEdges, RevealKey, fade_edges, needs_reveal};
@@ -19,9 +19,8 @@ use qiro::folder_icons::{FolderTabsMode, FolderTabsView};
 use qiro::lang::{keys, tr, tr_with};
 use qiro::state::FolderBadge;
 
-/// Column width (tdesktop `windowFiltersWidth` is 72px; the topic column
-/// uses 68px with the same name width).
-pub(super) const RAIL_WIDTH: f32 = 68.;
+/// Column width: mokaGram `windowFiltersWidth` (window.style:229).
+pub(super) const RAIL_WIDTH: f32 = 72.;
 /// Narrower column when only icons show.
 pub(super) const RAIL_WIDTH_ICONS: f32 = 52.;
 const RAIL_NAME_WIDTH: f32 = 54.;
@@ -504,10 +503,17 @@ impl QiroApp {
                 .items_center()
                 .justify_center()
                 .w_full()
+                // mokaGram `windowFiltersButton*` minHeight: 62 / 44 text only / 54 icons only.
+                .min_h(px(match (show_icon, show_text) {
+                    (true, true) => 62.,
+                    (false, true) => 44.,
+                    _ => 54.,
+                }))
                 .py(px(8.))
                 .gap(px(4.))
                 .cursor_pointer()
-                .pressable(cx.theme())
+                // mokaGram SideBarButton paints no hover fill, only the active pill.
+                .focus_ring_visible(cx.theme())
                 .role(Role::Tab)
                 .aria_selected(active)
                 .aria_label(name.clone())
@@ -521,6 +527,20 @@ impl QiroApp {
                         }),
                     )
                 })
+                // mokaGram's side bar tab: the active one is a pill (lib_ui.patch
+                // side_bar_button.cpp: inset 4/2, radius 16, sideBarBgActive).
+                .when(active, |this| {
+                    this.child(
+                        div()
+                            .absolute()
+                            .left(px(4.))
+                            .right(px(4.))
+                            .top(px(2.))
+                            .bottom(px(2.))
+                            .rounded(px(16.))
+                            .bg(bg_subtle()),
+                    )
+                })
                 .when(show_icon, |this| {
                     this.child(Icon::new(slot.glyph).size(px(22.)).text_color(color))
                 })
@@ -528,8 +548,9 @@ impl QiroApp {
                     this.child(
                         div()
                             .w(px(RAIL_NAME_WIDTH.min(width - 6.)))
-                            .text_size(px(10.))
-                            .line_height(px(12.))
+                            .text_size(px(11.))
+                            .line_height(px(13.))
+                            .font_semibold()
                             .text_center()
                             .line_clamp(2)
                             .text_ellipsis()
@@ -544,18 +565,6 @@ impl QiroApp {
                             .top(px(2.))
                             .right(px(6.))
                             .child(folder_badge_pill(badge, false, cx)),
-                    )
-                })
-                .when(active, |this| {
-                    this.child(
-                        div()
-                            .absolute()
-                            .left_0()
-                            .top(px(8.))
-                            .bottom(px(8.))
-                            .w(px(4.))
-                            .rounded_r(px(2.))
-                            .bg(accent()),
                     )
                 });
             list = list.child(
@@ -606,8 +615,13 @@ impl QiroApp {
             (FolderTabsView::Left, tr(keys::FILTERS_VERTICAL)),
             (FolderTabsView::Top, tr(keys::FILTERS_HORIZONTAL)),
         ];
-        let view_group =
-            div().flex().flex_col().px_3().py_2().child(
+        let view_group = div()
+            .flex()
+            .flex_col()
+            .pl(px(22.))
+            .pr(px(18.))
+            .py(px(8.))
+            .child(
                 RadioGroup::vertical("folder-tabs-view")
                     .selected_index(views.iter().position(|(v, _)| *v == view))
                     .children(views.iter().map(|(v, label)| {
@@ -620,20 +634,25 @@ impl QiroApp {
                         }
                     })),
             );
-        let mode_group = div().flex().flex_col().px_3().py_2().child(
-            RadioGroup::vertical("folder-tabs-mode")
-                .selected_index(FolderTabsMode::ALL.iter().position(|m| *m == mode))
-                .children(
-                    FolderTabsMode::ALL
-                        .iter()
-                        .map(|m| Radio::new(("folder-tabs-mode", *m as usize)).label(m.label())),
-                )
-                .on_click(cx.listener(|this, &ix: &usize, _, cx| {
-                    if let Some(m) = FolderTabsMode::ALL.get(ix).copied() {
-                        this.set_appearance(cx, |a| a.folder_tabs_mode = m);
-                    }
-                })),
-        );
+        let mode_group =
+            div()
+                .flex()
+                .flex_col()
+                .pl(px(22.))
+                .pr(px(18.))
+                .py(px(8.))
+                .child(
+                    RadioGroup::vertical("folder-tabs-mode")
+                        .selected_index(FolderTabsMode::ALL.iter().position(|m| *m == mode))
+                        .children(FolderTabsMode::ALL.iter().map(|m| {
+                            Radio::new(("folder-tabs-mode", *m as usize)).label(m.label())
+                        }))
+                        .on_click(cx.listener(|this, &ix: &usize, _, cx| {
+                            if let Some(m) = FolderTabsMode::ALL.get(ix).copied() {
+                                this.set_appearance(cx, |a| a.folder_tabs_mode = m);
+                            }
+                        })),
+                );
         let view_group = group(
             Some(tr(keys::FILTERS_VIEW_SUBTITLE)),
             [view_group.into_any_element()],

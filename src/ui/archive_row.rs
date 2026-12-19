@@ -209,6 +209,8 @@ impl QiroApp {
             .items_center()
             .justify_between()
             .cursor_pointer()
+            // mokaGram dialogs row: the hover is a pill, radius 18 (dialogs_layout.cpp:512).
+            .rounded(px(18.))
             .pressable(cx.theme())
             .role(Role::Button)
             .aria_label(title())

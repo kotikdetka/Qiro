@@ -60,6 +60,8 @@ impl QiroApp {
             &[
                 "privacy.passcode",
                 "privacy.auto_lock",
+                "privacy.lock_inactive",
+                "privacy.lock_with_screen",
                 "privacy.system_unlock",
             ],
             passcode,

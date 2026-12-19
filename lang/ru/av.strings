@@ -280,7 +280,6 @@
 "qro_av_you" = "{name} (вы)";
 "qro_av_you_cant_pin_messages_in" = "В этом чате нельзя закреплять сообщения";
 "qro_av_you_cant_send_messages_in" = "В этом голосовом чате нельзя отправлять сообщения.";
-"qro_av_yourself" = "Вы";
 "qro_av_message_the_voice_chat" = "Сообщение в голосовой чат — Enter отправляет";
 "qro_av_the_voice_encoder_stopped" = "Кодировщик голоса остановлен.";
 "qro_av_screen_short" = "Экран";

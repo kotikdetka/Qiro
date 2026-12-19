@@ -5,12 +5,12 @@
 
 use super::app::QiroApp;
 use gpui_base::Disableable;
+use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{ActiveTheme, Sizable};
 use gpui_kit::*;
 use qiro::call_device_prefs::{
-    ACCEPT_CALLS_TITLE, SYSTEM_PREFS_TITLE, current_session_accepts_calls, system_sound_target,
+    ACCEPT_CALLS_TITLE, current_session_accepts_calls, system_sound_target,
 };
 use qiro::lang::{keys, tr};
 

@@ -3,10 +3,9 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::chat_theme::{bg_subtle, text_primary, warning};
+use super::chat_theme::warning;
 use super::pressable::PressableDiv;
 use gpui_kit::component::*;
-use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::premium_hub::group_digits;
@@ -61,14 +60,10 @@ pub(super) fn paid_reaction_chip(
         .tab_index(0)
         .cursor_pointer()
         .pressable(cx.theme())
-        .border_1()
-        .when(mine, |this| {
-            this.bg(warning().opacity(0.25)).border_color(warning())
-        })
-        .when(!mine, |this| {
-            this.bg(bg_subtle()).border_color(warning().opacity(0.5))
-        })
-        .text_color(text_primary())
+        // mokaGram: a gold-tinted pill with a gold count, no outline;
+        // your own stars fill it a little more.
+        .bg(warning().opacity(if mine { 0.35 } else { 0.2 }))
+        .text_color(warning())
         .tooltip(|window, cx| {
             gpui_kit::component::tooltip::Tooltip::new(tr(keys::Q_MONEY_SEND_A_STAR_RIGHT_CLICK))
                 .build(window, cx)

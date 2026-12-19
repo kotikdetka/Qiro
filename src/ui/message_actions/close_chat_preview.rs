@@ -420,6 +420,27 @@ impl QiroApp {
                 cx.notify();
             }
         );
+        // Ghost: this chat read as usual, or hidden again.
+        if self.chat_prefs.ghost.may_hide_read() {
+            let excepted = self.chat_prefs.ghost.read_chats.contains(&chat_id.0);
+            item!(
+                44,
+                Lucide::EyeOff,
+                "chat-menu-ghost-read",
+                if excepted {
+                    tr(keys::Q_EXTRAS_GHOST_HIDE_READ_HERE)
+                } else {
+                    tr(keys::Q_EXTRAS_GHOST_READ_HERE)
+                },
+                this,
+                cx,
+                {
+                    this.set_chat_prefs(cx, |c| c.ghost.toggle_read_chat(chat_id.0));
+                    this.message_ui.menu.close_menu();
+                    cx.notify();
+                }
+            );
+        }
         // tdesktop's `Filler`: View profile, and the "mark as read" entries
         // for unread mentions, reactions and poll votes.
         let extras = qiro::chatlist_menu::row_menu_extras(qiro::chatlist_menu::RowMenuFacts {

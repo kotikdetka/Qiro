@@ -174,6 +174,19 @@ pub struct SearchMediaRow {
     pub label: String,
     /// Unix seconds; 0 when unknown.
     pub date: i32,
+    /// A music hit's track, drawn as title, performer and length.
+    pub track: Option<SearchTrack>,
+}
+
+/// The parts of a found track a music row shows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SearchTrack {
+    pub title: String,
+    pub performer: String,
+    pub duration: i32,
+    /// The blurred cover that comes with the message, shown until the
+    /// real cover is downloaded.
+    pub mini: Option<crate::telegram::envelope::MiniThumbnail>,
 }
 
 /// Where a new month starts in newest-first rows (rows without a date join
@@ -211,6 +224,15 @@ impl SearchState {
                 },
                 label: SharedMediaItem::label_for(tab, &hit.content),
                 date: hit.date,
+                track: match &hit.content {
+                    crate::telegram::envelope::MessageContent::Audio(audio) => Some(SearchTrack {
+                        title: audio.title.clone(),
+                        performer: audio.performer.clone(),
+                        duration: audio.duration,
+                        mini: audio.album_cover_minithumbnail.clone(),
+                    }),
+                    _ => None,
+                },
             })
             .collect()
     }

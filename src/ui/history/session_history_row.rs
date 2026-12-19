@@ -195,7 +195,7 @@ pub(in crate::ui) fn session_history_row(
         if bubbleless {
             ChipPlace::Outside
         } else {
-            ChipPlace::InBubble(&footer_meta)
+            ChipPlace::InBubble
         },
         session,
         files,
@@ -746,6 +746,24 @@ pub(in crate::ui) fn session_history_row(
             .children(pill)
             .into_any_element()
     });
+    // mokaGram: the time rides on the reactions' line, not under it.
+    let chips_carry_time = has_chips && !bubbleless && !media_tail && reply_bar_el.is_none();
+    let chip_row = chip_row.map(|chips| {
+        let chips = chips.when(
+            media_led && !bubbleless,
+            super::reaction_chip_row::under_media,
+        );
+        match message_footer_meta(&footer_meta).filter(|_| chips_carry_time) {
+            Some(footer) => div()
+                .flex()
+                .items_end()
+                .gap_2()
+                .child(chips.flex_1().min_w_0())
+                .child(div().flex_none().pb_1().pr_2().child(footer))
+                .into_any_element(),
+            None => chips.into_any_element(),
+        }
+    });
     let extra_media_present = extra_media.is_some();
     let extra_is_empty = extra_media.is_none() && caption_below_el.is_none() && tail_empty;
     #[allow(clippy::some_filter)]
@@ -764,12 +782,7 @@ pub(in crate::ui) fn session_history_row(
             .when_some(auto_delete_chip, |this, chip| {
                 this.child(chip.when(media_led, |chip| chip.px_2()))
             })
-            .when_some(chip_row, |this, chips| {
-                this.child(chips.when(
-                    media_led && !bubbleless,
-                    super::reaction_chip_row::under_media,
-                ))
-            })
+            .when_some(chip_row, |this, chips| this.child(chips))
             .into_any_element(),
     )
     .filter(|_| !extra_is_empty);
@@ -824,8 +837,8 @@ pub(in crate::ui) fn session_history_row(
         chrome.sender_status = sender_status.take();
         chrome.sender_click = sender_click.take();
         chrome.footer = message_footer_meta(&footer_meta);
-        if bubbleless || media_tail {
-            // The media carries the time.
+        if bubbleless || media_tail || chips_carry_time {
+            // The media (or the reactions' line) carries the time.
             chrome.footer = None;
         }
         chrome.footer_inline = footer_inline;

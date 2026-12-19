@@ -79,7 +79,6 @@
 "qro_misc_click_to_record_audio_right" = "Нажмите, чтобы записать аудио · правый клик — видео";
 "qro_misc_click_to_record_video_right" = "Нажмите, чтобы записать видео · правый клик — аудио";
 "qro_misc_close_player" = "Закрыть плеер";
-"qro_misc_close_search" = "Закрыть поиск";
 "qro_misc_close_topic" = "Закрыть тему";
 "qro_misc_closing" = "Закрытие…";
 "qro_misc_collectible_gifts" = "Коллекционные подарки";
@@ -277,6 +276,7 @@
 "qro_misc_locked_esc_wont_cancel_click" = "Заблокировано — Esc не отменит. Нажмите, чтобы разблокировать";
 "qro_misc_looking_up" = "Поиск «{name}»…";
 "qro_misc_looks_good" = "Выглядит хорошо.";
+"qro_misc_no_cover_gifts" = "У Вас нет подарков, которые подходят для оформления обложки профиля.";
 "qro_misc_make_replies_to_this_stand_channel" = "Выделите узором ответы на публикации этого канала.";
 "qro_misc_make_replies_to_this_stand_group" = "Выделите узором ответы на сообщения этой группы.";
 "qro_misc_manage_masks" = "Управление масками";
@@ -596,7 +596,6 @@
 "qro_misc_you_have_not_created_any" = "Вы не создали ни одного канала.";
 "qro_misc_you_have_not_created_any_2" = "Вы не создали ни одной группы.";
 "qro_misc_your_color" = "Ваш цвет";
-"qro_misc_your_color_2" = "Ваш цвет…";
 "qro_misc_zoom_out" = "Уменьшить масштаб";
 "qro_forward_failed" = "Не удалось переслать в {chat}.";
 "qro_misc_not_sent_the_chat_closed_before_the_photo" = "Не отправлено: чат закрылся до того, как фото было готово.";
@@ -622,3 +621,40 @@
 "qro_misc_qr_step_open" = "Откройте Telegram на телефоне";
 "qro_misc_qr_step_scan" = "Наведите телефон на этот экран, чтобы войти";
 "qro_misc_qr_by_phone" = "Вход по номеру телефона";
+
+// boost level unlocks (boost_features.rs)
+"qro_misc_boost_stories#one" = "{count} история в день";
+"qro_misc_boost_stories#few" = "{count} истории в день";
+"qro_misc_boost_stories#many" = "{count} историй в день";
+"qro_misc_boost_stories#other" = "{count} истории в день";
+"qro_misc_boost_reactions#one" = "{count} реакция из эмодзи";
+"qro_misc_boost_reactions#few" = "{count} реакции из эмодзи";
+"qro_misc_boost_reactions#many" = "{count} реакций из эмодзи";
+"qro_misc_boost_reactions#other" = "{count} реакции из эмодзи";
+"qro_misc_boost_name_colors#one" = "{count} цвет имени";
+"qro_misc_boost_name_colors#few" = "{count} цвета имени";
+"qro_misc_boost_name_colors#many" = "{count} цветов имени";
+"qro_misc_boost_name_colors#other" = "{count} цвета имени";
+"qro_misc_boost_link_styles#one" = "{count} стиль ссылок";
+"qro_misc_boost_link_styles#few" = "{count} стиля ссылок";
+"qro_misc_boost_link_styles#many" = "{count} стилей ссылок";
+"qro_misc_boost_link_styles#other" = "{count} стиля ссылок";
+"qro_misc_boost_profile_colors#one" = "{count} цвет профиля";
+"qro_misc_boost_profile_colors#few" = "{count} цвета профиля";
+"qro_misc_boost_profile_colors#many" = "{count} цветов профиля";
+"qro_misc_boost_profile_colors#other" = "{count} цвета профиля";
+"qro_misc_boost_wallpapers#one" = "{count} фон";
+"qro_misc_boost_wallpapers#few" = "{count} фона";
+"qro_misc_boost_wallpapers#many" = "{count} фонов";
+"qro_misc_boost_wallpapers#other" = "{count} фона";
+"qro_misc_boost_profile_logo" = "Логотип профиля";
+"qro_misc_boost_link_logo" = "Логотип для ссылок";
+"qro_misc_boost_emoji_status" = "Эмодзи-статус";
+"qro_misc_boost_custom_wallpaper" = "Свой фон";
+"qro_misc_boost_emoji_pack" = "Свой набор эмодзи";
+"qro_misc_boost_transcribe" = "Расшифровка голосовых";
+"qro_misc_boost_no_ads" = "Отключение рекламы";
+"qro_misc_menu_version" = "Версия {version}";
+"qro_misc_menu_about" = "О программе";
+"qro_misc_menu_channel" = "Канал";
+"qro_misc_menu_app_name" = "Qiro Desktop";

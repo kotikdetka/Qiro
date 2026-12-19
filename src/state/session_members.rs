@@ -217,6 +217,7 @@ impl Session {
                 pin_messages: member.admin_rights().map(|r| r.can_pin_messages),
             };
             chat.record_own_member(member.status(), rights, member.restriction());
+            chat.my_joined_date = Some(member.joined_chat_date);
         }
         self.drop_similar_strip_if_not_member(chat_id);
     }

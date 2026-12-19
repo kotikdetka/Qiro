@@ -381,7 +381,6 @@
 "qro_av_you" = "{name} (you)";
 "qro_av_you_cant_pin_messages_in" = "You can't pin messages in this chat";
 "qro_av_you_cant_send_messages_in" = "You can't send messages in this voice chat.";
-"qro_av_yourself" = "Yourself";
 "qro_av_message_the_voice_chat" = "Message the voice chat — Enter sends";
 "qro_av_the_voice_encoder_stopped" = "The voice encoder stopped.";
 "qro_av_screen_short" = "Screen";

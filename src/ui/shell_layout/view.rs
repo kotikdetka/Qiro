@@ -69,6 +69,11 @@ impl QiroApp {
         }
     }
 
+    /// The list shows only the chat photos (dragged narrow, or no room).
+    pub(in crate::ui) fn list_is_narrow(&self) -> bool {
+        super::is_narrow_list(f32::from(self.list_width()))
+    }
+
     /// The chat list's width as laid out (the dragged width, narrowed so
     /// the chat keeps its minimum, or the whole window in one column).
     pub(in crate::ui) fn list_width(&self) -> Pixels {

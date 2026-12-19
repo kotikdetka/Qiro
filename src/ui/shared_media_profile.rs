@@ -614,6 +614,9 @@ impl QiroApp {
             return;
         };
         session.media.shared_media.open_playlist(user_id);
+        // Inside the profile box the page takes the profile's place; its
+        // back arrow brings the profile back (`profile_modal_media_back`).
+        self.profile_modal_show_media();
         // A page for a playlist that is not held asks for it as it opens
         // (deduped while one is loading or loaded); a failure shows with
         // a Retry.
@@ -933,6 +936,8 @@ pub(super) fn gift_sender_avatar_sized(
 #[cfg(test)]
 mod ring_tests {
     use super::*;
+    // `gpui_kit::*` carries gpui's own `test` macro; keep Rust's.
+    use std::prelude::v1::test;
 
     #[test]
     fn every_person_gets_all_six_places_once() {

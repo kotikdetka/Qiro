@@ -1,6 +1,6 @@
 # Third-party notices
 
-Qiro's license is in `LICENSE`. This file lists the earlier code Qiro is built
+Qiro is licensed under the GNU GPL, version 3 or later (`LICENSE`). This file lists the earlier code Qiro is built
 on and the third-party components
 that Qiro compiles in or ships next to its executable, with their licenses.
 The license texts are in `licenses/` and, for Rust crates, in
@@ -34,6 +34,21 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
 ```
 
 The full text is in `licenses/qiro-earlier-code-MIT.txt`.
+
+## Telegram Desktop
+
+Parts of Qiro are carried over from Telegram Desktop
+(https://github.com/telegramdesktop/tdesktop), Copyright (c) The Telegram
+Desktop Authors, licensed under the GNU GPL, version 3 or later
+(`licenses/GPL-3.0.txt`), as found in mokaGram, a Telegram Desktop fork. Ported so far:
+
+| Part in Qiro | From Telegram Desktop | What changed |
+|---|---|---|
+| `assets/premium/star.obj`, `star_texture.svg`, `flecks.png` | `Telegram/Resources/art/premium/` | Unchanged. |
+| `src/ui/premium_ui/star_model.rs` | `ui/effects/premium_3d_mesh.cpp`, `premium_star_renderer.cpp`, `shaders/premium_star.{vert,frag}` | Rewritten in Rust; the shaders run in software instead of on the GPU. |
+| `src/ui/premium_ui/star_motion.rs` | `ui/effects/premium_star.cpp`, `premium_star_particles.cpp` | Rewritten in Rust. |
+| `src/ui/premium_ui/stars_cover.rs` | `ui/effects/premium_top_bar.cpp` (3D star colours and sizes) | Rewritten in Rust for GPUI. |
+| `assets/icons/moka/*.svg`, `src/moka_icons.rs` | `Telegram/Resources/icons/**` and `Telegram/lib_ui/icons/**` (the stock masks mokaGram's default icon theme uses), chosen by mokaGram's `icon-themes/map.tsv` | Each @3x mask turned into a white PNG with the mask as its alpha, inside an SVG; canvases bigger than 24 px cut to 24 around the glyph. Served in place of the Lucide icon of the same name, only where the mask means the same thing (56 icons; the rest stay Lucide). |
 
 ## Rust crates (compiled into the `qiro` binary)
 

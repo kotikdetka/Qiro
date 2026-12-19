@@ -5,7 +5,6 @@
 
 use super::super::app::QiroApp;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Sizable;
 use gpui_kit::component::button::*;
 use gpui_kit::*;
 use qiro::lang::{Key, keys, tr};

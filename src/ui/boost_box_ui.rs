@@ -10,12 +10,15 @@ use super::app::QiroApp;
 use super::link_info_boxes::finish;
 use super::shell::{DialogKind, QiroShell};
 use super::*;
+use crate::ui::premium_mark::premium_gradient;
 use crate::ui::status_note::StatusNote;
 use gpui_base::{Disableable, StyledExt};
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::theme::ActiveTheme;
+use gpui_kit::component::{Icon, Sizable};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::boost_box::{
@@ -143,8 +146,12 @@ impl QiroApp {
         self.open_premium_from(&start_ref, cx);
     }
 
+    /// mokaGram (tdesktop `FillBoostLimit`): a gradient bubble with the
+    /// boost count over the level line, the filled part in the Premium
+    /// gradient from the left.
     pub(super) fn boost_progress(counters: &BoostCounters, cx: &App) -> AnyElement {
         let theme = cx.theme();
+        let ratio = counters.fraction();
         let next = if counters.next_level_boosts > 0 {
             tr_with(
                 keys::Q_MONEY_LEVEL_4,
@@ -153,47 +160,81 @@ impl QiroApp {
         } else {
             tr(keys::Q_MONEY_MAXIMUM_LEVEL).to_string()
         };
+        // The bubble sits over the fill's end, kept inside the line.
+        let spacer = |grow: f32| {
+            let mut spacer = div().flex_basis(px(0.));
+            spacer.style().flex_grow = Some(grow);
+            spacer
+        };
+        let bubble = div().flex().flex_col().items_center().child(
+            div()
+                .h(px(32.))
+                .pl(px(7.))
+                .pr(px(11.))
+                .flex()
+                .items_center()
+                .gap(px(5.))
+                .rounded_full()
+                .bg(premium_gradient())
+                .text_color(gpui::white())
+                .text_size(px(16.))
+                .font_semibold()
+                .child(Icon::new(IconName::Zap).with_size(px(16.)))
+                .child(counters.boosts.to_string()),
+        );
+        // shortcut: no bubble tail (GPUI has no rotated div), add an SVG tail if it is missed.
+        let label = || {
+            div()
+                .absolute()
+                .top_0()
+                .h_full()
+                .flex()
+                .items_center()
+                .px(px(11.))
+        };
         div()
+            .id("boost-progress")
             .flex()
             .flex_col()
-            .gap_1()
+            .gap(px(6.))
+            .pt_2()
             .child(
                 div()
                     .flex()
-                    .justify_between()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(tr_with(
+                    .w_full()
+                    .child(spacer(ratio))
+                    .child(bubble)
+                    .child(spacer(1.0 - ratio)),
+            )
+            .child(
+                div()
+                    .relative()
+                    .w_full()
+                    .h(px(30.))
+                    .rounded(px(5.))
+                    .overflow_hidden()
+                    .bg(theme.muted)
+                    .text_sm()
+                    .font_semibold()
+                    .child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .left_0()
+                            .h_full()
+                            .w(relative(ratio))
+                            .rounded(px(5.))
+                            .bg(linear_gradient(
+                                90.,
+                                linear_color_stop(rgb(0x6b93ff), 0.),
+                                linear_color_stop(rgb(0xe46ace), 1.),
+                            )),
+                    )
+                    .child(label().left_0().text_color(gpui::white()).child(tr_with(
                         keys::Q_MONEY_LEVEL_2,
                         &[("level", &counters.level.to_string())],
-                    ))
-                    .child(next),
-            )
-            .child(
-                div()
-                    .h(px(8.))
-                    .w_full()
-                    .rounded_full()
-                    .bg(theme.muted)
-                    .child(
-                        div()
-                            .h_full()
-                            .w(relative(counters.fraction()))
-                            .rounded_full()
-                            .bg(theme.primary),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .text_sm()
-                    .child(
-                        div()
-                            .text_color(text_muted())
-                            .child(tr(keys::Q_MONEY_EXISTING_BOOSTS)),
-                    )
-                    .child(counters.boosts.to_string()),
+                    )))
+                    .child(label().right_0().child(next)),
             )
             .into_any_element()
     }
@@ -219,33 +260,62 @@ impl QiroApp {
         if rows.is_empty() {
             return None;
         }
-        let mut list = div().flex().flex_col().gap_1().child(
-            div()
-                .pt_2()
-                .text_xs()
-                .font_semibold()
-                .text_color(text_muted())
-                .child(tr(keys::Q_MONEY_WHAT_EACH_LEVEL_UNLOCKS)),
-        );
-        for (level, lines) in rows {
+        // mokaGram (tdesktop `AddFeaturesList`): a gradient level badge
+        // between two lines, then one row per feature with an accent icon.
+        let mut list = div().flex().flex_col();
+        for (index, (level, lines)) in rows.into_iter().enumerate() {
+            let badge = if index == 0 {
+                tr_with(
+                    keys::Q_MONEY_LEVEL_UNLOCKS,
+                    &[("level", &level.to_string())],
+                )
+            } else {
+                tr_with(keys::Q_MONEY_LEVEL_2, &[("level", &level.to_string())])
+            };
+            let rule = || {
+                div()
+                    .flex_1()
+                    .h(px(1.))
+                    .bg(Hsla::from(text_muted()).opacity(0.4))
+            };
             list = list.child(
                 div()
                     .flex()
-                    .gap_2()
-                    .text_sm()
+                    .items_center()
+                    .gap(px(10.))
+                    .py(px(12.))
+                    .child(rule())
                     .child(
                         div()
-                            .flex_none()
-                            .min_w(px(72.))
-                            .whitespace_nowrap()
-                            .text_color(text_muted())
-                            .child(tr_with(
-                                keys::Q_MONEY_LEVEL_2,
-                                &[("level", &level.to_string())],
-                            )),
+                            .px(px(12.))
+                            .pt(px(4.))
+                            .pb(px(5.))
+                            .rounded_full()
+                            .bg(premium_gradient())
+                            .text_color(gpui::white())
+                            .text_sm()
+                            .font_semibold()
+                            .child(badge),
                     )
-                    .child(div().flex_1().min_w_0().child(lines.join(", "))),
+                    .child(rule()),
             );
+            for line in lines {
+                list = list.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_3()
+                        .py(px(6.))
+                        .pl_3()
+                        .text_sm()
+                        .child(
+                            Icon::new(IconName::Zap)
+                                .with_size(px(18.))
+                                .text_color(crate::ui::chat_theme::accent()),
+                        )
+                        .child(div().flex_1().min_w_0().child(line)),
+                );
+            }
         }
         Some(list.into_any_element())
     }
@@ -262,6 +332,7 @@ impl QiroApp {
         match session.groups.boost_status(state.chat_id) {
             Some(status) => {
                 let counters = BoostCounters::from(status);
+                body = body.child(Self::boost_progress(&counters, cx));
                 let mut title = counters.title(&name, state.group);
                 if let Some(times) = counters.repeated() {
                     title = format!("{title} {times}");
@@ -270,7 +341,9 @@ impl QiroApp {
                     .child(
                         div()
                             .id("boost-box-title")
-                            .text_lg()
+                            .pt_4()
+                            .text_center()
+                            .text_size(px(17.))
                             .font_semibold()
                             .child(title),
                     )
@@ -278,10 +351,9 @@ impl QiroApp {
                         div()
                             .id("boost-box-text")
                             .text_sm()
-                            .text_color(text_muted())
+                            .text_center()
                             .child(counters.text(&name, state.group)),
-                    )
-                    .child(Self::boost_progress(&counters, cx));
+                    );
                 if let Some(features) =
                     Self::boost_features(session, state, counters.target_level())
                 {
@@ -428,14 +500,19 @@ impl QiroApp {
                         .boost_status(state.chat_id)
                         .map(BoostCounters::from);
                     let working = matches!(state.phase, BoostPhase::Working(_));
-                    footer = footer.child(close_button(tr(keys::CLOSE)));
+                    if counters.is_none() {
+                        footer = footer.child(close_button(tr(keys::CLOSE)));
+                    }
                     if let Some(counters) = counters {
                         let allow_multi = session.groups.boosts_per_gift.data().copied().unwrap_or(0) > 0;
                         let button = counters.button(state.group, allow_multi);
                         footer = footer.child(
+                            // mokaGram `boostBox`: one wide 42px button.
                             Button::new("boost-box-boost")
                                 .label(button.label)
                                 .primary()
+                                .w_full()
+                                .h(px(42.))
                                 .loading(working)
                                 .disabled(working)
                                 .on_click(cx.listener(move |this, _, window, cx| {

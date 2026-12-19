@@ -484,21 +484,27 @@ impl QiroApp {
                             );
                     }
                     if sending {
-                        body = body.child(div().text_size(px(13.)).text_color(muted).child(if remove {
-                            tr_with(
-                                keys::Q_MEDIA_REMOVING_THE_VERIFICATION_FROM,
-                                &[("name", &name.to_string())],
-                            )
-                        } else {
-                            tr_with(
-                                keys::Q_MEDIA_VERIFYING_AS_A,
-                                &[("name", &name.to_string()), ("noun", target.noun())],
-                            )
-                        }));
+                        body = body.child(div().text_size(px(13.)).text_color(muted).child(
+                            if remove {
+                                tr_with(
+                                    keys::Q_MEDIA_REMOVING_THE_VERIFICATION_FROM,
+                                    &[("name", &name.to_string())],
+                                )
+                            } else {
+                                tr_with(
+                                    keys::Q_MEDIA_VERIFYING_AS_A,
+                                    &[("name", &name.to_string()), ("noun", target.noun())],
+                                )
+                            },
+                        ));
                     }
                     if let Some(reason) = refusal {
-                        body =
-                            body.child(div().text_size(px(13.)).text_color(cx.theme().danger).child(reason));
+                        body = body.child(
+                            div()
+                                .text_size(px(13.))
+                                .text_color(cx.theme().danger)
+                                .child(reason),
+                        );
                     }
                     let footer = div()
                         .flex()

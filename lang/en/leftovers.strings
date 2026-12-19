@@ -115,7 +115,6 @@
 "qro_leftovers_muted" = "Muted";
 "qro_leftovers_network_usage_since" = "Network usage since {date}";
 "qro_leftovers_no_older_messages_to_load" = "No older messages to load";
-"qro_leftovers_only_my_messages_in" = "Only my messages in {section}";
 "qro_leftovers_price_up_to_stars" = "The price can be up to {count} Stars.";
 "qro_leftovers_push_to_talk_release_delay" = "Push-to-talk release delay";
 "qro_leftovers_quick_action_react" = "React with the quick reaction";

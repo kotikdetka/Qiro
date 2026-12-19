@@ -215,6 +215,10 @@ pub(crate) struct QiroAssets;
 
 impl gpui_kit::gpui::AssetSource for QiroAssets {
     fn load(&self, path: &str) -> gpui_kit::gpui::Result<Option<std::borrow::Cow<'static, [u8]>>> {
+        // mokaGram's default icons win over the Lucide icon of the same name.
+        if let Some(bytes) = crate::moka_icons::get(path) {
+            return Ok(Some(std::borrow::Cow::Borrowed(bytes)));
+        }
         // The default bundle errors on unknown paths; fall through to the
         // scoped icons instead of propagating.
         match gpui_kit::assets::Assets.load(path) {

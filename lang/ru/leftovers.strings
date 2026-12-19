@@ -46,7 +46,6 @@
 "qro_leftovers_muted" = "Без звука";
 "qro_leftovers_network_usage_since" = "Использование сети с {date}";
 "qro_leftovers_no_older_messages_to_load" = "Старых сообщений больше нет";
-"qro_leftovers_only_my_messages_in" = "Только мои сообщения в {section}";
 "qro_leftovers_price_up_to_stars" = "Цена может составлять до {count} ⭐.";
 "qro_leftovers_push_to_talk_release_delay" = "Задержка отпускания кнопки разговора";
 "qro_leftovers_quick_action_react" = "Реагировать быстрой реакцией";

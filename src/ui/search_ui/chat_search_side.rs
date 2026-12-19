@@ -224,7 +224,7 @@ impl QiroApp {
                 .child(div().truncate().child(text))
                 .child(Icon::new(IconName::ChevronDown).size(px(14.)))
         };
-        let this_chat = tr(keys::Q_SEARCH_THIS_CHAT);
+        let this_chat = tr(keys::SEARCH_TAB_THIS_CHAT);
         let chat_row = scope_row(
             crate::ui::chat_row::chat_avatar(&chat_title, chat_photo.as_deref(), SCOPE_ICON)
                 .into_any_element(),
@@ -236,7 +236,7 @@ impl QiroApp {
                     .child(menu_label(this_chat.to_string()))
                     .dropdown_menu(move |menu: PopupMenu, _, _| {
                         let owner = owner.clone();
-                        menu.item(PopupMenuItem::new(tr(keys::Q_SEARCH_THIS_CHAT)).checked(true))
+                        menu.item(PopupMenuItem::new(tr(keys::SEARCH_TAB_THIS_CHAT)).checked(true))
                             .item(
                                 PopupMenuItem::new(tr(keys::Q_SEARCH_MY_CHATS))
                                     .icon(IconName::MessageSquare)

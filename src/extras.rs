@@ -2,9 +2,7 @@
 //! Private mode (`qiro/misc`, "privacy.lock_all"). Both are app-wide
 //! and live in `chat_prefs.json` (`settings::ChatPrefs::extras`).
 //!
-//! Ghost: TDLib only reports what the client asks it to, so hiding means
-//! not asking: no `viewMessages` (no read receipts), no `sendChatAction`
-//! (no "typing"), `online` kept false. Story views are not covered.
+//! Ghost: see `ghost`.
 //!
 //! Private mode: a set of privacy rules closed in one step. The old base
 //! choice of each rule is remembered per account and given back when the
@@ -18,64 +16,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Ghost's switches; each part acts only while `enabled`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct GhostPrefs {
-    pub enabled: bool,
-    /// Don't send read receipts.
-    pub read: bool,
-    /// Don't show "online".
-    pub online: bool,
-    /// Don't send "typing" / "recording".
-    pub typing: bool,
-}
-
-impl Default for GhostPrefs {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            read: true,
-            online: true,
-            typing: true,
-        }
-    }
-}
-
-impl GhostPrefs {
-    /// `(read, online, typing)` hidden now.
-    pub fn hidden(self) -> (bool, bool, bool) {
-        (
-            self.enabled && self.read,
-            self.enabled && self.online,
-            self.enabled && self.typing,
-        )
-    }
-}
-
-static HIDE_READ: AtomicBool = AtomicBool::new(false);
-static HIDE_ONLINE: AtomicBool = AtomicBool::new(false);
-static HIDE_TYPING: AtomicBool = AtomicBool::new(false);
-
-/// Make `prefs` the Ghost in force (on load and on every change).
-pub fn apply_ghost(prefs: GhostPrefs) {
-    let (read, online, typing) = prefs.hidden();
-    HIDE_READ.store(read, Ordering::Relaxed);
-    HIDE_ONLINE.store(online, Ordering::Relaxed);
-    HIDE_TYPING.store(typing, Ordering::Relaxed);
-}
-
-pub fn hides_read() -> bool {
-    HIDE_READ.load(Ordering::Relaxed)
-}
-
-pub fn hides_online() -> bool {
-    HIDE_ONLINE.load(Ordering::Relaxed)
-}
-
-pub fn hides_typing() -> bool {
-    HIDE_TYPING.load(Ordering::Relaxed)
-}
+mod ghost;
+pub use ghost::*;
 
 /// Qiro's Chats switches that change how messages show
 /// (`time.showSeconds`, `chats.edited_pencil`, `chats.reveal_spoilers`,
@@ -91,6 +33,15 @@ pub struct ChatsPrefs {
     pub reveal_spoilers: bool,
     /// No sponsored messages in channels.
     pub hide_sponsored: bool,
+    /// A rough sign-up date on user profiles (`qiro::reg_date`).
+    pub show_reg_date: bool,
+    /// No stories strip above the chat list (mokaGram `tweaks.hide_stories`).
+    pub hide_stories: bool,
+    /// Select up to 3000 messages; deletes and forwards go 100 at a time.
+    pub select_more: bool,
+    /// Group messages from people you blocked are not shown
+    /// (mokaGram `filters.hide_blocked`).
+    pub hide_blocked: bool,
 }
 
 impl Default for ChatsPrefs {
@@ -100,6 +51,10 @@ impl Default for ChatsPrefs {
             short_edited: true,
             reveal_spoilers: false,
             hide_sponsored: false,
+            show_reg_date: true,
+            hide_stories: false,
+            select_more: false,
+            hide_blocked: false,
         }
     }
 }
@@ -108,6 +63,10 @@ static SHOW_SECONDS: AtomicBool = AtomicBool::new(false);
 static SHORT_EDITED: AtomicBool = AtomicBool::new(true);
 static REVEAL_SPOILERS: AtomicBool = AtomicBool::new(false);
 static HIDE_SPONSORED: AtomicBool = AtomicBool::new(false);
+static SHOW_REG_DATE: AtomicBool = AtomicBool::new(true);
+static HIDE_STORIES: AtomicBool = AtomicBool::new(false);
+static SELECT_MORE: AtomicBool = AtomicBool::new(false);
+static HIDE_BLOCKED: AtomicBool = AtomicBool::new(false);
 
 /// Make `prefs` the Chats switches in force (on load and on every change).
 pub fn apply_chats(prefs: ChatsPrefs) {
@@ -115,6 +74,26 @@ pub fn apply_chats(prefs: ChatsPrefs) {
     SHORT_EDITED.store(prefs.short_edited, Ordering::Relaxed);
     REVEAL_SPOILERS.store(prefs.reveal_spoilers, Ordering::Relaxed);
     HIDE_SPONSORED.store(prefs.hide_sponsored, Ordering::Relaxed);
+    SHOW_REG_DATE.store(prefs.show_reg_date, Ordering::Relaxed);
+    HIDE_STORIES.store(prefs.hide_stories, Ordering::Relaxed);
+    SELECT_MORE.store(prefs.select_more, Ordering::Relaxed);
+    HIDE_BLOCKED.store(prefs.hide_blocked, Ordering::Relaxed);
+}
+
+pub fn hides_blocked() -> bool {
+    HIDE_BLOCKED.load(Ordering::Relaxed)
+}
+
+pub fn selects_more() -> bool {
+    SELECT_MORE.load(Ordering::Relaxed)
+}
+
+pub fn hides_story_strip() -> bool {
+    HIDE_STORIES.load(Ordering::Relaxed)
+}
+
+pub fn shows_reg_date() -> bool {
+    SHOW_REG_DATE.load(Ordering::Relaxed)
 }
 
 pub fn shows_seconds() -> bool {
@@ -155,14 +134,24 @@ pub const LOCK_ROWS: [LockRow; 11] = {
         }
     }
     [
-        row(K::ShowPhoneNumber, W::Nobody, keys::Q_EXTRAS_LOCK_PHONE, true),
+        row(
+            K::ShowPhoneNumber,
+            W::Nobody,
+            keys::Q_EXTRAS_LOCK_PHONE,
+            true,
+        ),
         row(
             K::AllowFindingByPhoneNumber,
             W::Contacts,
             keys::Q_EXTRAS_LOCK_FIND_BY_PHONE,
             true,
         ),
-        row(K::ShowStatus, W::Nobody, keys::Q_EXTRAS_LOCK_LAST_SEEN, true),
+        row(
+            K::ShowStatus,
+            W::Nobody,
+            keys::Q_EXTRAS_LOCK_LAST_SEEN,
+            true,
+        ),
         row(
             K::AllowChatInvites,
             W::Nobody,
@@ -399,7 +388,7 @@ impl MessageInfo {
             }
         }
         if self.views > 0 {
-            rows.push((keys::Q_EXTRAS_INFO_VIEWS, self.views.to_string()));
+            rows.push((keys::STATS_OVERVIEW_MESSAGE_VIEWS, self.views.to_string()));
         }
         rows
     }
@@ -423,18 +412,11 @@ mod tests {
     use PrivacyWho as W;
 
     #[test]
-    fn ghost_parts_act_only_when_enabled() {
-        let mut g = GhostPrefs::default();
-        assert_eq!(g.hidden(), (false, false, false));
-        g.enabled = true;
-        g.typing = false;
-        assert_eq!(g.hidden(), (true, true, false));
-    }
-
-    #[test]
     fn lock_fetches_then_closes_and_unlock_gives_back() {
-        let mut p = PrivateModePrefs::default();
-        p.selection = Some(["userPrivacySettingShowStatus".to_string()].into());
+        let mut p = PrivateModePrefs {
+            selection: Some(["userPrivacySettingShowStatus".to_string()].into()),
+            ..PrivateModePrefs::default()
+        };
         p.set_locked("1", true);
         // Not loaded yet: fetch and keep waiting.
         assert_eq!(
@@ -460,8 +442,10 @@ mod tests {
 
     #[test]
     fn already_closed_rule_is_remembered_and_not_resent() {
-        let mut p = PrivateModePrefs::default();
-        p.selection = Some(["userPrivacySettingShowStatus".to_string()].into());
+        let mut p = PrivateModePrefs {
+            selection: Some(["userPrivacySettingShowStatus".to_string()].into()),
+            ..PrivateModePrefs::default()
+        };
         p.set_locked("1", true);
         assert_eq!(p.step("1", |_| RuleState::Ready(W::Nobody)), Some(vec![]));
         p.set_locked("1", false);
@@ -485,7 +469,7 @@ mod tests {
             vec![
                 keys::Q_EXTRAS_INFO_ID,
                 keys::Q_EXTRAS_INFO_CHAT,
-                keys::Q_EXTRAS_INFO_VIEWS
+                keys::STATS_OVERVIEW_MESSAGE_VIEWS
             ]
         );
         assert_eq!(rows.get(1).map(|(_, v)| v.as_str()), Some("Ann (7)"));

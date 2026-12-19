@@ -93,6 +93,16 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry::new("privacy.auto_lock", P, keys::Q_PREFS_AUTO_LOCK_IF_AWAY_FOR)
         .section(keys::Q_PREFS_SECURITY_AND_CONTENT)
         .keywords(&["timeout", "inactivity"]),
+    Entry::new("privacy.lock_inactive", P, keys::Q_PREFS_LOCK_INACTIVE)
+        .section(keys::Q_PREFS_SECURITY_AND_CONTENT)
+        .keywords(&["focus", "minimize", "away"]),
+    Entry::new(
+        "privacy.lock_with_screen",
+        P,
+        keys::Q_PREFS_LOCK_WITH_SCREEN,
+    )
+    .section(keys::Q_PREFS_SECURITY_AND_CONTENT)
+    .keywords(&["screen lock", "computer"]),
     Entry::new(
         "privacy.system_unlock",
         P,

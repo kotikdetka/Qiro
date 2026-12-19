@@ -1,0 +1,8 @@
+"qro_story_editor_pen" = "Ручка";
+"qro_story_editor_marker" = "Маркер";
+"qro_story_editor_blur" = "Размытие";
+"qro_story_editor_eraser" = "Ластик";
+"qro_story_editor_brush_size" = "Размер кисти";
+"qro_story_editor_color" = "Цвет {number}";
+"qro_story_editor_story_period" = "Срок истории";
+"qro_story_editor_photo_failed" = "Не удалось открыть это фото.";

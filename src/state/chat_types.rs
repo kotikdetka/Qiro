@@ -199,6 +199,9 @@ pub struct ChatSummary {
     /// [`Self::member_status`]; unknown until the first fetch completes,
     /// it drives the composer gate and the join/leave affordance.
     pub my_member: OwnMember,
+    /// Own `chatMember.joined_chat_date` (Unix seconds): `None` until a
+    /// member record arrives; shown as "You joined" in the info panel.
+    pub my_joined_date: Option<i32>,
     /// Phase 5.1: `supergroup.is_forum` (TDLib 1.8.67). `None` until
     /// `updateSupergroup` / the `getSupergroup` response resolves it; only
     /// meaningful for non-channel supergroups.

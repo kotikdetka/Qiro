@@ -20,9 +20,7 @@ use gpui_kit::*;
 use qiro::ids::RequestId;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::local_path::sandboxed_display_path;
-use qiro::peer_color::{
-    ApplyOutcome, PeerColorDraft, PeerColorTab, name_swatches, profile_swatches,
-};
+use qiro::peer_color::{ApplyOutcome, PeerColorDraft, PeerColorTab, name_swatches};
 use qiro::state::{Answer, RequestAcks};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -91,6 +89,8 @@ pub(crate) struct PeerColorDialog {
     pub(super) tab: PeerColorTab,
     pub(super) draft: PeerColorDraft,
     pub(super) stage: ApplyStage,
+    /// The Profile tab shows its background icons (the emoji row toggles).
+    pub(super) emoji_grid: bool,
     /// The picture files already asked for. A list that was replaced, or a
     /// request that failed, asks for the files not in it
     /// (`drain_peer_color`), whatever the list's length.
@@ -114,6 +114,7 @@ impl PeerColorDialog {
                 waiting,
                 refused: None,
             },
+            emoji_grid: false,
             asked: Default::default(),
         }
     }
@@ -131,25 +132,6 @@ impl QiroApp {
             profile_color_id: user.profile_accent_color_id,
             profile_emoji_id: user.profile_background_custom_emoji_id,
         })
-    }
-
-    /// Appearance settings entry (tdesktop `settings_chat.cpp` "Your color").
-    pub(in crate::ui) fn appearance_peer_color_section(
-        &self,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        self.appearance_section(
-            cx,
-            tr(keys::Q_MISC_YOUR_COLOR),
-            tr(keys::Q_MISC_NAME_COLOR_PROFILE_COLOR_AND),
-            Button::new("appearance-your-color")
-                .label(tr(keys::Q_MISC_YOUR_COLOR_2))
-                .ghost()
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.open_peer_color_dialog(PeerColorTab::Name, cx);
-                }))
-                .into_any_element(),
-        )
     }
 
     pub(super) fn open_peer_color_dialog(&mut self, tab: PeerColorTab, cx: &mut Context<Self>) {
@@ -186,6 +168,7 @@ impl QiroApp {
             tab,
             draft,
             stage: ApplyStage::Editing,
+            emoji_grid: false,
             asked: Default::default(),
         });
         self.open_box(DialogKind::PeerColor);
@@ -236,7 +219,7 @@ impl QiroApp {
         cx.notify();
     }
 
-    fn edit_peer_color(
+    pub(super) fn edit_peer_color(
         &mut self,
         cx: &mut Context<Self>,
         edit: impl FnOnce(&mut PeerColorDraft, PeerColorTab),
@@ -344,32 +327,21 @@ impl QiroApp {
                 return dialog.on_close(on_close);
             };
             let premium = this.session().is_some_and(|s| s.my_is_premium());
-            let footer = div()
-                .flex()
-                .justify_end()
-                .gap_2()
-                .child(
-                    Button::new("peer-color-close")
-                        .label(tr(keys::CLOSE))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.close_peer_color_dialog(cx);
-                            this.close_kit_dialog_if_done(DialogKind::PeerColor, window, cx);
-                        })),
-                )
-                .child(
-                    Button::new("peer-color-apply")
-                        .label(if premium {
-                            tr(keys::SETTINGS_COLOR_APPLY)
-                        } else {
-                            tr(keys::Q_MISC_APPLY_STYLE_PREMIUM)
-                        })
-                        .primary()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.apply_peer_color(cx);
-                            this.close_kit_dialog_if_done(DialogKind::PeerColor, window, cx);
-                        })),
-                );
+            // mokaGram: one wide "Apply Style"; ✕ and Esc close the box.
+            let footer = div().flex().w_full().child(
+                Button::new("peer-color-apply")
+                    .label(if premium {
+                        tr(keys::SETTINGS_COLOR_APPLY)
+                    } else {
+                        tr(keys::Q_MISC_APPLY_STYLE_PREMIUM)
+                    })
+                    .primary()
+                    .w_full()
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.apply_peer_color(cx);
+                        this.close_kit_dialog_if_done(DialogKind::PeerColor, window, cx);
+                    })),
+            );
             dialog
                 .content(crate::ui::shell::scrollable_dialog_content({
                     let body = Rc::new(Cell::new(Some(body.into_any_element())));
@@ -384,7 +356,7 @@ impl QiroApp {
     }
 
     /// One reply-icon tile: the custom emoji's thumbnail, or its emoji.
-    fn peer_color_icon_visual(&self, custom_emoji_id: i64, size: f32) -> AnyElement {
+    pub(super) fn peer_color_icon_visual(&self, custom_emoji_id: i64, size: f32) -> AnyElement {
         let session = self.session();
         let roots = self.media_display_roots();
         let sticker = session.and_then(|s| {
@@ -416,7 +388,7 @@ impl QiroApp {
     }
 
     /// The icon chooser shared by both tabs: Off plus the default icons.
-    fn peer_color_icon_grid(&self, selected: i64, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn peer_color_icon_grid(&self, selected: i64, cx: &mut Context<Self>) -> AnyElement {
         let tile = |on: bool| {
             let base = div()
                 .size(px(40.))
@@ -520,16 +492,6 @@ impl QiroApp {
                 .unwrap_or_default(),
             dark,
         );
-        let (profile_ids, profile_palette) = session
-            .map(|s| {
-                (
-                    s.chats_state.available_accent_color_ids.clone(),
-                    s.chats_state.profile_accent_colors.clone(),
-                )
-            })
-            .unwrap_or_default();
-        let profile_swatch_rows = profile_swatches(&profile_ids, &profile_palette);
-
         let worn_gift = (draft.gift_colors_id != 0)
             .then(|| {
                 session.and_then(|s| {
@@ -546,48 +508,9 @@ impl QiroApp {
             Some(colors) => rgb_to_hsla(colors.accent(dark)),
             None => super::chat_theme::peer_name_color(draft.name_color_id),
         };
-        let profile_rgb = profile_swatch_rows
-            .iter()
-            .find(|s| s.id == draft.profile_color_id)
-            .map(|s| s.rgb);
-
-        // Preview: a profile header on the Profile tab, a reply on Name.
+        // Preview: a reply on the Name tab (the Profile tab returns early).
         let preview = match tab {
-            PeerColorTab::Profile => {
-                let band: Hsla = profile_rgb.map(rgb_to_hsla).unwrap_or(theme.muted);
-                let on_band = if profile_rgb.is_some() {
-                    gpui_kit::white()
-                } else {
-                    theme.foreground
-                };
-                let mut pattern = div().flex().gap_2().opacity(0.45);
-                if draft.profile_emoji_id != 0 {
-                    for _ in 0..5 {
-                        pattern =
-                            pattern.child(self.peer_color_icon_visual(draft.profile_emoji_id, 22.));
-                    }
-                }
-                div()
-                    .id("peer-color-preview-profile")
-                    .role(Role::Group)
-                    .aria_label(tr(keys::Q_MISC_PROFILE_PREVIEW))
-                    .w_full()
-                    .h(px(112.))
-                    .rounded_lg()
-                    .bg(band)
-                    .p_3()
-                    .flex()
-                    .flex_col()
-                    .justify_between()
-                    .child(pattern)
-                    .child(
-                        div()
-                            .text_color(on_band)
-                            .font_semibold()
-                            .child(my_name.clone()),
-                    )
-                    .into_any_element()
-            }
+            PeerColorTab::Profile => div().into_any_element(),
             PeerColorTab::Name => {
                 let mut quote = div()
                     .flex()
@@ -653,31 +576,34 @@ impl QiroApp {
             }
         };
 
-        let tab_button = |id: &'static str, label: &'static str, which: PeerColorTab| {
-            Button::new(id)
-                .label(label)
-                .ghost()
-                .selected(tab == which)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if let Some(dialog) = this.dialogs.peer_color_dialog.as_mut() {
-                        dialog.tab = which;
-                    }
-                    cx.notify();
-                }))
-        };
-        let tabs = div()
-            .flex()
-            .gap_2()
-            .child(tab_button(
+        // mokaGram: a centred segment track, the shown tab an accent pill.
+        let theme = cx.theme().clone();
+        let mut track = crate::ui::media_panel::segment_track(&theme).h(px(36.));
+        for (id, label, which) in [
+            (
                 "peer-color-tab-profile",
                 tr(keys::SETTINGS_COLOR_TAB_PROFILE),
                 PeerColorTab::Profile,
-            ))
-            .child(tab_button(
+            ),
+            (
                 "peer-color-tab-name",
                 tr(keys::SETTINGS_COLOR_TAB_NAME),
                 PeerColorTab::Name,
-            ));
+            ),
+        ] {
+            track = track.child(
+                crate::ui::media_panel::segment_pill(id, label.into(), tab == which, &theme)
+                    .min_w(px(92.))
+                    .px(px(16.))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if let Some(dialog) = this.dialogs.peer_color_dialog.as_mut() {
+                            dialog.tab = which;
+                        }
+                        cx.notify();
+                    })),
+            );
+        }
+        let tabs = div().flex().justify_center().child(track);
 
         let mut swatches = div().flex().flex_wrap().gap_2();
         match tab {
@@ -699,19 +625,7 @@ impl QiroApp {
                     ));
                 }
             }
-            PeerColorTab::Profile => {
-                for swatch in &profile_swatch_rows {
-                    let id = swatch.id;
-                    swatches = swatches.child(self.appearance_swatch(
-                        format!("peer-color-profile-{id}"),
-                        swatch.rgb,
-                        "",
-                        draft.profile_color_id == id,
-                        cx,
-                        move |this, cx| this.edit_peer_color(cx, |d, _| d.profile_color_id = id),
-                    ));
-                }
-            }
+            PeerColorTab::Profile => {}
         }
 
         let (about, icon_title, icon_about, selected_icon) = match tab {
@@ -738,6 +652,16 @@ impl QiroApp {
             ApplyStage::Editing => None,
         };
 
+        if tab == PeerColorTab::Profile {
+            let panel = self.peer_color_profile_panel(
+                draft,
+                dialog.emoji_grid,
+                tabs,
+                (icons_loading, icons_failed),
+                cx,
+            );
+            return Some(self.peer_color_finish(panel, premium, status, muted));
+        }
         let mut panel = div()
             .id("peer-color-panel")
             .flex()
@@ -746,21 +670,6 @@ impl QiroApp {
             .child(tabs)
             .child(preview)
             .child(swatches);
-        if tab == PeerColorTab::Profile && draft.profile_color_id != -1 {
-            panel = panel.child(
-                div().flex().child(
-                    Button::new("peer-color-profile-reset")
-                        .label(tr(keys::SETTINGS_COLOR_RESET))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.edit_peer_color(cx, |d, _| {
-                                d.profile_color_id = -1;
-                                d.profile_emoji_id = 0;
-                            });
-                        })),
-                ),
-            );
-        }
         panel = panel.child(div().text_size(px(13.)).text_color(muted).child(about));
         if tab == PeerColorTab::Name {
             panel = panel.child(self.peer_color_gift_row(draft.gift_colors_id, cx));
@@ -820,7 +729,7 @@ impl QiroApp {
     }
 
     /// Collectible gifts whose colors can be worn: one tile each.
-    fn peer_color_gift_row(&self, worn: i64, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn peer_color_gift_row(&self, worn: i64, cx: &mut Context<Self>) -> AnyElement {
         let Some(session) = self.session() else {
             return div().into_any_element();
         };

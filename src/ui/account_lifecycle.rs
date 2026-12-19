@@ -396,22 +396,12 @@ impl QiroApp {
             body = this.account_logout_body(cx, body);
             body = this.account_delete_body(cx, body, has_password, pw_loading, mutating);
 
-            let footer = div().flex().justify_end().child(
-                Button::new("close-account-lifecycle")
-                    .label(tr(keys::CLOSE))
-                    .ghost()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.close_account_lifecycle(window, cx);
-                        this.close_kit_dialog_if_done(DialogKind::AccountLifecycle, window, cx);
-                    })),
-            );
             dialog
                 .overlay(true)
                 .title(crate::ui::shell::dialog_title(tr(keys::Q_PREFS_ACCOUNT)))
                 .content(crate::ui::shell::one_shot_dialog_content(
                     body.into_any_element(),
                 ))
-                .footer(footer)
                 .on_close(on_close)
         })
     }

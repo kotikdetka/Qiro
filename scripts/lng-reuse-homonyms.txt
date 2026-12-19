@@ -12,3 +12,28 @@ qro_service_web_app a mini app with no title in a service message; lng_status_bo
 qro_whats_new_retry reloads the What's New page; lng_story_upload_retry is the failed story's menu item and some languages word it as uploading again.
 qro_ops_err_try_again lowercase tail of a password error sentence; lng_story_upload_retry is a menu item for a failed story upload.
 qro_location_request_retry asks for the location again; lng_story_upload_retry is a menu item for a failed story upload.
+qro_chat_attach_location attach menu item; the lng_* texts label a stored place or map point
+qro_ops_qr_location quick-reply content type; the lng_* texts label a stored place or map point
+qro_extras_chats Extras section title; lng_recent_chats means recent chats
+qro_extras_chats_messages Extras section heading; lng_* name privacy and log filters
+qro_extras_chats_profile Extras section heading; lng_settings_color_tab_profile is a colour tab
+qro_extras_edited_short abbreviated "edited" marker; lng_* are the verb "edit"
+qro_extras_ghost_schedule noun (a schedule); lng_schedule_button is the verb
+qro_extras_ghost_schedule_from start of a time range; lng_* are gift and payment senders
+qro_extras_info_sent message info field (time sent); lng_sr_chat_sent is a screen-reader column
+qro_extras_reset_group resets a group of extras; lng_* reset a password or a photo
+qro_extras_section_search section title; lng_* are filter placeholders
+qro_extras_streamer_hide streamer mode toggle (hide a field); lng_* hide a translation or deactivate
+qro_media_count_polls lower-case count in a list; lng_media_selected_poll is a capitalised selection count
+qro_media_noun_channel lower-case noun inside a sentence; lng_* is a profile field label
+qro_misc_boost_emoji_status boost perk name; lng_* is a bot permission
+qro_misc_boost_no_ads boost perk name; lng_channel_earn_off is a revenue switch
+qro_misc_channel Qiro's own channel link; lng_* is a personal channel field label
+qro_misc_menu_about main menu About Qiro; lng_auction_menu_about is about an auction
+qro_misc_menu_channel main menu link to Qiro's channel; lng_* is a personal channel field label
+qro_money_spend_gifts spending category; lng_qr_box_gifts is a QR box option
+qro_ops_qr_message quick-reply content type; lng_* are a profile button and a screen-reader column
+qro_ops_storage_type_other storage category; lng_* are an export header and a report reason
+qro_ops_storage_type_stickers storage category; lng_stickers_installed_tab is the installed tab
+qro_people_status_online user presence; lng_proxy_online is a proxy state
+qro_prefs_lock_inactive_off auto-lock choice; lng_* are other settings' off states

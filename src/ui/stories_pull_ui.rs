@@ -97,6 +97,7 @@ impl QiroApp {
     pub(super) fn story_strip_available(&self) -> bool {
         !self.stories.strip.tiles.is_empty()
             && self.chat_list.view.filter() != ChatListFilter::Archived
+            && !qiro::extras::hides_story_strip()
     }
 
     /// The compact stack's opacity: full while the strip is collapsed (fading

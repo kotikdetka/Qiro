@@ -231,6 +231,7 @@ impl QiroShell {
             .collect()
     }
 
+    #[cfg(test)]
     /// The names of every dialog whose open flag is set, shown or not.
     pub(super) fn open_dialog_names(app: &QiroApp) -> Vec<&'static str> {
         registry()
@@ -439,14 +440,16 @@ impl QiroShell {
                     // Premium, Stars, gifts and Business opened from Settings
                     // take the settings card's place, like its other pages.
                     let settings_open = app_c.read(cx).settings.nav.is_open();
+                    let section =
+                        spec.kind.0 == "Business" && app_c.read(cx).business_section_open();
                     let in_settings = settings_open
+                        && !section
                         && matches!(
                             spec.kind.0,
                             "Stars"
                                 | "ReceivedGifts"
                                 | "PremiumFeatures"
                                 | "Business"
-                                | "QuickReplies"
                                 | "Subscriptions"
                                 | "ExtrasPage"
                         );
@@ -455,10 +458,13 @@ impl QiroShell {
                     let dialog = if in_settings {
                         super::settings_window::as_settings_sheet(dialog, window).back_button(true)
                     } else if settings_open {
-                        // Any other box over Settings is as wide as its card
-                        // and centred on it, never wider or stuck to the top.
+                        // Any other box over Settings is centred on its card,
+                        // 10 px in from each side so the card shows around it.
+                        // Its ✕ on the left is the way back (mokaGram
+                        // `MakeHeaderButton`); a box with steps sets `on_back`.
                         let (w, _) = super::settings_window::settings_card_size(window);
-                        dialog.w(w).max_w(w).centered().back_button(true)
+                        let w = (w - px(20.)).max(px(300.));
+                        dialog.w(w).max_w(w).centered()
                     } else if app_c.read(cx).profile_modal_active() {
                         // A box over the profile card is never wider than it.
                         let w = px(super::profile_modal::MODAL_WIDTH);

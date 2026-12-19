@@ -153,7 +153,7 @@ fn the_left_edge_peeks_the_column_over_the_chat(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn one_column_has_no_column_to_hide(cx: &mut TestAppContext) {
-    let (app, mut vcx) = open(cx, 520.);
+    let (app, mut vcx) = open(cx, 420.);
     let vcx = &mut vcx;
     toggle(&app, vcx);
     assert!(!hidden_saved(&app, vcx));

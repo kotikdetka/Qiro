@@ -313,12 +313,11 @@ impl QiroApp {
         let full = links
             .as_ref()
             .is_some_and(|l| l.len() >= self.business_links_max());
-        let mut body = div().flex().flex_col().gap_2().child(
-            div()
-                .text_sm()
-                .text_color(muted)
-                .child(tr(keys::CHAT_LINKS_ABOUT)),
-        );
+        let mut body = div().flex().flex_col().gap_2().child(super::section_header(
+            "🔗",
+            tr(keys::CHAT_LINKS_ABOUT),
+            muted,
+        ));
         if !full {
             body = body.child(
                 crate::ui::pressable::action_row(

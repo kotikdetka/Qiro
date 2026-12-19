@@ -94,6 +94,8 @@ impl QiroApp {
                 })
                 .tab_index(0)
                 .cursor_pointer()
+                // mokaGram list rows hover as a pill (dialogs_layout.cpp:512).
+                .rounded(px(18.))
                 .pressable(cx.theme())
                 .child(match self.shared_media_row_lines(item) {
                     Some(lines) => self.shared_media_row_body(item, lines, cx),

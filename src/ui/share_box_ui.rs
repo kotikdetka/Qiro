@@ -8,12 +8,8 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::*;
 use crate::ui::composer_sends::SendOnce;
 use crate::ui::status_note::StatusNote;
-use gpui_kit::component::button::*;
-use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::composer::ComposerSnapshot;
 use qiro::ids::ChatId;
@@ -279,7 +275,11 @@ impl QiroApp {
             self.share.forward.drop_bar();
             self.submit_composer(text, once, window, cx);
             self.share.forward = match self.share.forward.take_draft() {
-                Some(draft) => ForwardStage::Bar { draft, dest },
+                Some(draft) => ForwardStage::Bar {
+                    draft,
+                    dest,
+                    options: crate::ui::forward_stage::BarOptions::Shut,
+                },
                 None => ForwardStage::None,
             };
             // The comment did not go out (the composer keeps it): stop.
@@ -331,13 +331,6 @@ impl QiroApp {
         cx.notify();
     }
 
-    fn forward_remove_caption(&self) -> bool {
-        self.share
-            .forward
-            .draft()
-            .is_some_and(|draft| draft.remove_caption)
-    }
-
     /// "Hide captions" (`remove_caption`), which only copies can drop.
     pub(super) fn toggle_forward_remove_caption(&mut self, cx: &mut Context<Self>) {
         if let Some(draft) = self.share.forward.draft_mut()
@@ -346,139 +339,6 @@ impl QiroApp {
             draft.remove_caption.toggle();
         }
         cx.notify();
-    }
-
-    /// "Hide sender name" / "Hide captions" (`forwardMessages.send_copy` /
-    /// `remove_caption`; captions only drop on copies).
-    fn forward_option_checkboxes(&self, prefix: &'static str, cx: &mut Context<Self>) -> Div {
-        let send_copy = self
-            .share
-            .forward
-            .draft()
-            .is_some_and(|draft| draft.send_copy);
-        let remove_caption = self
-            .share
-            .forward
-            .draft()
-            .is_some_and(|draft| draft.remove_caption);
-        let multiple = self.forward_draft().is_some_and(|draft| draft.count() > 1);
-        div()
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .gap_3()
-            .child(
-                Checkbox::new((prefix, 0usize))
-                    .label(if multiple {
-                        tr(keys::Q_OPS_HIDE_SENDER_NAMES)
-                    } else {
-                        tr(keys::Q_OPS_HIDE_SENDER_NAME)
-                    })
-                    .checked(send_copy)
-                    .on_click(cx.listener(|this, &on, _, cx| {
-                        this.set_forward_send_copy(on, cx);
-                    })),
-            )
-            .child(
-                Checkbox::new((prefix, 1usize))
-                    .label(if multiple {
-                        tr(keys::Q_OPS_HIDE_CAPTIONS)
-                    } else {
-                        tr(keys::Q_OPS_HIDE_CAPTION)
-                    })
-                    .checked(remove_caption)
-                    .disabled(!send_copy)
-                    .on_click(cx.listener(|this, &on, _, cx| {
-                        if this.forward_remove_caption() != on {
-                            this.toggle_forward_remove_caption(cx);
-                        }
-                    })),
-            )
-    }
-
-    /// The bar above the composer after one destination was chosen:
-    /// who the messages are from, a preview, and the forward options.
-    pub(super) fn forward_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let (from, text) = self.forward_lines();
-        let thumbs = self.forward_bar_thumbs(cx);
-        div()
-            .id("forward-bar")
-            .flex()
-            .flex_col()
-            .gap_1()
-            .px_3()
-            .py_2()
-            .rounded_md()
-            .border_l_2()
-            .border_color(accent())
-            .bg(bg_subtle())
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap_2()
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_2()
-                            .min_w_0()
-                            .children(thumbs)
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .min_w_0()
-                                    .child(
-                                        div()
-                                            .text_xs()
-                                            .font_semibold()
-                                            .text_color(accent())
-                                            .child(tr(keys::Q_OPS_FORWARD)),
-                                    )
-                                    .child(
-                                        div()
-                                            .truncate()
-                                            .text_sm()
-                                            .font_medium()
-                                            .text_color(text_primary())
-                                            .child(super::bidi_line::name_line(from)),
-                                    )
-                                    .child(
-                                        div()
-                                            .truncate()
-                                            .text_sm()
-                                            .text_color(cx.theme().muted_foreground)
-                                            .child(super::bidi_line::one_line_plain(text)),
-                                    ),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .gap_1()
-                            .child(
-                                Button::new("forward-bar-change")
-                                    .label(tr(keys::Q_OPS_CHANGE_RECIPIENT))
-                                    .ghost()
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.change_forward_recipient(window, cx);
-                                    })),
-                            )
-                            .child(
-                                Button::new("forward-bar-cancel")
-                                    .icon(gpui_kit::assets::IconName::X)
-                                    .xsmall()
-                                    .ghost()
-                                    .accessibility_label(tr(keys::Q_OPS_CANCEL_FORWARD))
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.clear_forward(window, cx);
-                                    })),
-                            ),
-                    ),
-            )
-            .child(self.forward_option_checkboxes("forward-bar-option", cx))
     }
 
     /// "Change recipient": reopen the share box with the current chat

@@ -50,13 +50,9 @@
 "qro_media_bot_menu" = "Меню бота";
 "qro_media_bot_started_demo" = "Бот запущен (демо)";
 "qro_media_bot_username" = "Имя пользователя бота";
-"qro_media_by_launching_this_mini_app" = "Запуская это мини-приложение, вы принимаете условия использования мини-приложений.";
-"qro_media_caption" = "Подпись";
-"qro_media_caption_bold_markup_supported" = "Подпись… (поддерживается разметка **жирным**)";
 "qro_media_change_profile_photo" = "Изменить фото профиля";
 "qro_media_changes_you_made_may_not" = "Внесённые изменения могут не сохраниться.";
 "qro_media_channel" = "Канал {chat_id}";
-"qro_media_chat" = "Чат {id}";
 "qro_media_chat_2" = "Чат {chat_id}";
 "qro_media_chat_3" = "Чат {0}";
 "qro_media_chat_page_stories" = "Истории на странице чата";
@@ -249,7 +245,6 @@
 "qro_media_enter_2_step_password" = "Введите пароль двухэтапной проверки";
 "qro_media_enter_the_links_address" = "Введите адрес ссылки";
 "qro_media_expand_fact_check" = "Развернуть проверку фактов";
-"qro_media_expires_after" = "Истекает через";
 "qro_media_fact_check" = "Проверка фактов";
 "qro_media_failed" = "{label} — ошибка: {reason}";
 "qro_media_fast_buttons_mode" = "Режим быстрых кнопок";
@@ -274,18 +269,15 @@
 "qro_media_interactions" = "Взаимодействия";
 "qro_media_is_added_at_the_end" = "«{suffix}» добавляется в конце.";
 "qro_media_is_no_longer_available" = ", больше недоступна.";
-"qro_media_it_will_connect_to_the" = "Оно подключится к сайту бота, который увидит ваш IP-адрес и основные сведения об устройстве.";
 "qro_media_join_live" = "Присоединиться к трансляции";
 "qro_media_join_request_sent" = "Запрос на вступление отправлен";
 "qro_media_joining_group" = "Вступление в группу…";
 "qro_media_joining_live_story" = "Подключение к трансляции…";
-"qro_media_keep_current_media" = "Оставить текущее";
 "qro_media_keep_editing" = "Продолжить редактирование";
 "qro_media_keys_1_to_9_press" = "Клавиши от 1 до 9 нажимают кнопки под последним сообщением.";
 "qro_media_let_this_bot_set_your" = "Разрешить этому боту устанавливать ваш эмодзи-статус";
 "qro_media_link" = "Ссылка {url}";
 "qro_media_link_for_this_option" = "Ссылка для этого варианта";
-"qro_media_link_sticker_url" = "URL стикера-ссылки";
 "qro_media_link_t_me" = "Ссылка: t.me/{full}";
 "qro_media_live_story" = "🔴 Трансляция";
 "qro_media_load_archived_stories" = "загрузить архивные истории";
@@ -318,7 +310,6 @@
 "qro_media_more" = "Ещё";
 "qro_media_more_stickers" = "Ещё стикеры";
 "qro_media_more_trending_sets" = "Ещё популярные наборы";
-"qro_media_myself" = "Я";
 "qro_media_name" = "Название";
 "qro_media_new_album" = "Новый альбом";
 "qro_media_new_checklist" = "Новый чек-лист";
@@ -363,7 +354,6 @@
 "qro_media_open_login_url" = "Открыть ссылку для входа?";
 "qro_media_open_now" = "Открыть сейчас";
 "qro_media_open_photo" = "Открыть фото";
-"qro_media_open_s_mini_app" = "Открыть мини-приложение {name}?";
 "qro_media_open_stories_for" = "Открыть истории {title}";
 "qro_media_open_story" = "Открыть историю";
 "qro_media_open_the_bots_chat_to" = "Откройте чат с ботом, чтобы воспользоваться его меню.";
@@ -396,8 +386,6 @@
 "qro_media_poll_voters" = "Проголосовавшие";
 "qro_media_polls_are_restricted_in_this" = "Опросы ограничены в этом чате";
 "qro_media_polls_need_a_live_connection" = "Для опросов нужно активное подключение (демо)";
-"qro_media_post_as" = "Опубликовать от имени";
-"qro_media_post_to_chat_page_keep" = "Публиковать на странице чата (останется доступной после истечения)";
 "qro_media_still_posting_story" = "История ещё публикуется. Окно останется открытым до завершения.";
 "qro_media_posting_to_profile" = "Публикация в профиль…";
 "qro_media_premium" = "Premium";
@@ -408,7 +396,6 @@
 "qro_media_privacy_privacy" = "Конфиденциальность (/privacy)";
 "qro_media_privacy_telegram_org_privacy_tpa" = "Конфиденциальность: telegram.org/privacy-tpa";
 "qro_media_private_shares" = "Личные репосты";
-"qro_media_protect_content_no_forwarding" = "Защита содержимого (без пересылки)";
 "qro_media_public_shares" = "Публичные репосты";
 "qro_media_public_shares_2" = "Публичные репосты ({forwards_total})";
 "qro_media_public_stories" = "Публичные истории";
@@ -423,7 +410,6 @@
 "qro_media_reacted_2" = "Реакция {emoji}";
 "qro_media_reacted_3" = "Реакция ✨";
 "qro_media_reaction_removed" = "Реакция удалена";
-"qro_media_reaction_stickers_emoji_space_separated" = "Стикеры-реакции (эмодзи, через пробел)";
 "qro_media_reactions" = "Реакции";
 "qro_media_recent" = "Недавние";
 "qro_media_record_a_video_message" = "Записать видеосообщение";
@@ -479,7 +465,6 @@
 "qro_media_search_public_stories_for" = "Искать публичные истории по {tag}";
 "qro_media_search_stickers" = "Поиск стикеров";
 "qro_media_search_story_privacy_exceptions" = "Поиск исключений в настройках истории";
-"qro_media_search_story_recipients" = "Поиск получателей истории";
 "qro_media_searching" = "Поиск…";
 "qro_media_searching_stickers" = "Поиск стикеров…";
 "qro_media_searching_stories" = "Поиск историй…";
@@ -534,10 +519,8 @@
 "qro_media_story_area_isnt_supported" = "Область истории {type_name} не поддерживается";
 "qro_media_story_caption" = "Подпись истории";
 "qro_media_story_keeps_current_media" = "История сохранит текущее фото или видео, если вы их не замените";
-"qro_media_story_link" = "Ссылка на историю";
 "qro_media_story_link_copied" = "Ссылка на историю скопирована";
 "qro_media_story_load_failed" = "Не удалось загрузить историю.";
-"qro_media_story_reaction_emoji" = "Эмодзи реакции на историю";
 "qro_media_story_reply_sent" = "Ответ на историю отправлен";
 "qro_media_story_reply_sent_2" = "Ответ на историю отправлен ({what})";
 "qro_media_story_report_explanation" = "Пояснение к жалобе на историю";
@@ -545,7 +528,6 @@
 "qro_media_story_repost" = "Репост истории";
 "qro_media_story_sent" = "История отправлена";
 "qro_media_story_statistics" = "Статистика истории";
-"qro_media_story_stickers" = "Стикеры истории";
 "qro_media_subscribers_only_2" = " · только для подписчиков";
 "qro_media_suggest_stickers_by_emoji" = "Подсказывать стикеры по эмодзи";
 "qro_media_tasks" = "Задачи";
@@ -606,7 +588,6 @@
 "qro_media_voting" = "Голосование…";
 "qro_media_wait_for_the_video_to" = "Дождитесь готовности видео";
 "qro_media_whats_this" = "что это?";
-"qro_media_who_can_see_it" = "Кто может это видеть";
 "qro_media_who_can_see_this_story" = "Кто может видеть эту историю";
 "qro_media_working" = "Выполняется…";
 "qro_media_you_are_about_to_use" = "Вы собираетесь воспользоваться мини-приложением независимой организации, не связанной с Telegram. Добавляя его, вы принимаете условия использования мини-приложений.";
@@ -673,10 +654,10 @@
 "qro_media_count_voice#few" = "{count} голосовых сообщения";
 "qro_media_count_voice#many" = "{count} голосовых сообщений";
 "qro_media_count_voice#other" = "{count} голосового сообщения";
-"qro_media_count_stories#one" = "{count} история";
-"qro_media_count_stories#few" = "{count} истории";
-"qro_media_count_stories#many" = "{count} историй";
-"qro_media_count_stories#other" = "{count} истории";
+"qro_media_count_stories#one" = "{count} публикация";
+"qro_media_count_stories#few" = "{count} публикации";
+"qro_media_count_stories#many" = "{count} публикаций";
+"qro_media_count_stories#other" = "{count} публикации";
 "qro_media_count_polls#one" = "{count} опрос";
 "qro_media_count_polls#few" = "{count} опроса";
 "qro_media_count_polls#many" = "{count} опросов";
@@ -722,7 +703,6 @@
 "qro_media_empty_gifs_chat" = "Делитесь GIF в этом чате —\nони будут доступны на любом вашем устройстве.";
 "qro_media_empty_stories_chat" = "Истории, опубликованные в профиле,\nпоявятся здесь.";
 "qro_media_empty_gifts_chat" = "Подарки, показанные в профиле,\nпоявятся здесь.";
-"qro_media_story_new_title" = "Новая история";
 "qro_media_story_caption_hint" = "Подпись к истории";
 "qro_media_story_who_sees" = "Кто увидит";
 "qro_media_story_privacy_close_short" = "Близкие";
@@ -731,3 +711,4 @@
 "qro_media_story_keep_in_profile" = "Оставить в профиле";
 "qro_media_story_protect" = "Запретить пересылку и скриншоты";
 "qro_media_story_publish" = "Опубликовать";
+"qro_media_open_app_agree" = "Открывая это мини-приложение, Вы принимаете";

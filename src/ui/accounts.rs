@@ -735,15 +735,6 @@ impl QiroApp {
                             this.add_account_named(window, cx);
                         })),
                 );
-            let footer = div().flex().justify_end().child(
-                Button::new("close-accounts")
-                    .label(tr(keys::CLOSE))
-                    .ghost()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.close_accounts(window, cx);
-                        this.close_kit_dialog_if_done(DialogKind::Accounts, window, cx);
-                    })),
-            );
             dialog
                 .overlay(true)
                 .title(crate::ui::shell::dialog_title(tr(keys::Q_OPS_ACCOUNTS)))
@@ -756,7 +747,6 @@ impl QiroApp {
                         content.child(body)
                     }
                 }))
-                .footer(footer)
                 .on_close(on_close)
         })
     }

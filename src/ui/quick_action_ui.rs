@@ -4,10 +4,9 @@
 
 use super::app::QiroApp;
 use gpui_kit::component::radio::{Radio, RadioGroup};
-use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::ids::{ChatId, MessageId};
-use qiro::lang::{keys, tr};
+use qiro::lang::tr;
 use qiro::quick_action::{QuickAction, QuickEffect};
 
 impl QiroApp {

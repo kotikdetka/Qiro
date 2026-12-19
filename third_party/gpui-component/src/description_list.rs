@@ -1,5 +1,6 @@
 use gpui::{
-    AnyElement, App, Axis, DefiniteLength, IntoElement, ParentElement, RenderOnce, SharedString,
+    AnyElement, App, Axis, DefiniteLength, IntoElement, ParentElement, Pixels, RenderOnce,
+    SharedString,
     Styled, Window, div, prelude::FluentBuilder as _, px, relative,
 };
 use gpui_base::LogicalStyledExt as _;
@@ -15,6 +16,9 @@ pub struct DescriptionList {
     label_width: DefiniteLength,
     bordered: bool,
     columns: usize,
+    /// QIRO: corner radius and cell padding over the size's defaults.
+    radius: Option<Pixels>,
+    cell_padding: Option<(Pixels, Pixels)>,
 }
 
 /// Item for the [`DescriptionList`].
@@ -132,6 +136,8 @@ impl DescriptionList {
             size: Size::default(),
             bordered: true,
             columns: 3,
+            radius: None,
+            cell_padding: None,
         }
     }
 
@@ -164,6 +170,18 @@ impl DescriptionList {
     /// `Horizontal` layout only.
     pub fn bordered(mut self, bordered: bool) -> Self {
         self.bordered = bordered;
+        self
+    }
+
+    /// QIRO: the corner radius of a bordered list (default: the theme radius).
+    pub fn radius(mut self, radius: Pixels) -> Self {
+        self.radius = Some(radius);
+        self
+    }
+
+    /// QIRO: the horizontal and vertical padding of each cell.
+    pub fn cell_padding(mut self, x: Pixels, y: Pixels) -> Self {
+        self.cell_padding = Some((x, y));
         self
     }
 
@@ -270,6 +288,9 @@ impl RenderOnce for DescriptionList {
         } else {
             None
         };
+        if let Some((x, y)) = self.cell_padding {
+            (padding_x, padding_y) = (x, y);
+        }
         if !self.bordered {
             padding_x = px(0.);
             padding_y = px(0.);
@@ -284,7 +305,7 @@ impl RenderOnce for DescriptionList {
             .gap(gap)
             .overflow_hidden()
             .when(self.bordered, |this| {
-                this.rounded(cx.theme().radius)
+                this.rounded(self.radius.unwrap_or(cx.theme().radius))
                     .border_1()
                     .border_color(cx.theme().border)
             })
