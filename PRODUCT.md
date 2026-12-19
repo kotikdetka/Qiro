@@ -42,12 +42,13 @@ Visitors compare Qiro to the official Telegram Desktop app and to other unoffici
 - The page lists what Qiro does; it does not catalogue what is missing or why.
 - Public showcase material uses no right-to-left demo text.
 - No wallet or TON features are offered or promised.
-- Existing icon: `site/img/icon-256.webp` (qiro feather mark).
+- The page uses no logo image: the name "Qiro" is set as a text wordmark. The feather mark is not the brand on the web.
+- No screenshots or photos: the interface is rebuilt in HTML and CSS from the app's Qiro Dark tokens (`src/ui/chat_theme.rs`), animated like the app.
 
 ## Evidence on Hand
 
-- Real screenshots captured from the app with demo data (`site/img/*.webp`, `docs/screenshots/`), and a hero video (`site/media/hero-*.mp4`). New captures in any theme can be produced from the app's screenshot demos.
-- The open-source repository, MIT license, third-party license list.
+- Real screenshots captured from the app with demo data (`docs/screenshots/`); new captures can be produced from the app's screenshot demos. The page itself does not use them.
+- The open-source repository, GPL-3.0-or-later license, third-party license list.
 - Memory and launch benchmarks against Telegram Desktop on an Apple M1 Pro (qiro-tools/bench/RESULTS.md, 8 October 2026; launch comparison 18 October 2026).
 - HDR photo support for pictures sent as files (docs/decisions/hdr-viewer-macos.md, hdr-viewer-windows.md).
 - No testimonials, user counts, press, stars-as-proof or download numbers. Do not invent any.

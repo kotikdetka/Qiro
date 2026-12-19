@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qiro — клиент Telegram на Rust для Windows, macOS и Linux</title>
+<meta name="description" content="Qiro — бесплатный клиент Telegram с открытым кодом. Написан на Rust, интерфейс рисуется на видеокарте, без браузера внутри. Windows, macOS, Linux.">
+<link rel="canonical" href="https://kotikdetka.github.io/Qiro/">
+<meta property="og:title" content="Qiro — клиент Telegram на Rust">
+<meta property="og:description" content="Бесплатный клиент Telegram с открытым кодом для Windows, macOS и Linux.">
+<meta name="theme-color" content="#1c1c1d">
+<link rel="stylesheet" href="styles.css">
+<script>try{var a=localStorage.getItem("qiro-accent");if(a)document.documentElement.style.setProperty("--accent",a)}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">К содержимому</a>
+
+<header class="bar">
+  <a class="mark" href="#top" aria-label="Qiro, в начало">Qiro</a>
+  <nav aria-label="Разделы">
+    <a href="#features">Возможности</a>
+    <a href="#install">Установка</a>
+    <a href="#faq">Вопросы</a>
+    <a href="https://github.com/kotikdetka/Qiro">GitHub</a>
+  </nav>
+  <a class="btn btn-small" href="#install">Скачать</a>
+</header>
+
+<main id="main">
+
+<section class="hero" id="top">
+  <div class="blob" aria-hidden="true"></div>
+  <div class="hero-copy">
+    <h1>Клиент Telegram на&nbsp;Rust</h1>
+    <p class="lead">Qiro: бесплатное приложение с открытым кодом для Windows, macOS и Linux. Без браузера внутри: весь интерфейс рисуется на видеокарте.</p>
+    <div class="hero-actions">
+      <a class="btn" id="heroDownload" href="https://github.com/kotikdetka/Qiro/releases/latest">Скачать Qiro</a>
+      <span class="hero-version" id="heroVersion">Последний выпуск на GitHub</span>
+    </div>
+    <fieldset class="accents">
+      <legend>Цвет акцента, как в настройках Qiro</legend>
+      <div class="accent-row" id="accentRow"></div>
+    </fieldset>
+  </div>
+
+  <div class="win" data-ui aria-label="Окно Qiro: список чатов и переписка" role="img">
+    <div class="win-title"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+    <div class="win-body">
+      <aside class="side">
+        <div class="side-top"><span class="burger"><i></i><i></i><i></i></span><span class="search">Поиск</span></div>
+        <div class="row active"><span class="ava a1">А</span><span class="row-main"><b>Аня</b><small id="rowPreview">Скинь ссылку</small></span><span class="row-meta"><small>12:41</small></span></div>
+        <div class="row"><span class="ava a2">Р</span><span class="row-main"><b>Работа</b><small>Миша: созвон в три</small></span><span class="row-meta"><small>12:30</small><em class="badge">3</em></span></div>
+        <div class="row"><span class="ava a3">С</span><span class="row-main"><b>Семья</b><small>Мама: фото</small></span><span class="row-meta"><small>11:02</small></span></div>
+        <div class="row"><span class="ava a4">R</span><span class="row-main"><b>Rust-чат</b><small>Вышел новый выпуск</small></span><span class="row-meta"><small>вчера</small></span></div>
+        <div class="row"><span class="ava a5">И</span><span class="row-main"><b>Избранное</b><small>Голосовое, 0:12</small></span><span class="row-meta"><small>пн</small></span></div>
+      </aside>
+      <div class="chat">
+        <div class="chat-head"><span class="ava a1">А</span><span class="chat-title"><b>Аня</b><small id="chatStatus">в сети</small></span><span class="head-icons"><i class="ic-search"></i><i class="ic-more"></i></span></div>
+        <div class="msgs" id="heroMsgs"></div>
+        <div class="composer"><span class="round">+</span><span class="input">Сообщение</span><span class="round mic"></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="features" id="features" aria-labelledby="features-h">
+  <div class="tiles">
+    <div class="tile t-head">
+      <h2 id="features-h">Что умеет Qiro</h2>
+      <p>Всё, чем вы пользуетесь в Telegram каждый день: чаты, каналы, медиа, звонки. Ниже живые кусочки интерфейса: они работают так же, как в приложении.</p>
+    </div>
+
+    <figure class="tile t-voice">
+      <div class="scene" data-ui>
+        <div class="voice">
+          <span class="play"></span>
+          <span class="wave" id="wave"></span>
+          <span class="vtime">0:12</span>
+        </div>
+        <p class="transcript"><span>«Купи молока и захвати зарядку, я свою забыла»</span></p>
+      </div>
+      <figcaption><b>Голосовые с расшифровкой</b> Прослушайте или прочитайте: текст появляется прямо в пузыре.</figcaption>
+    </figure>
+
+    <figure class="tile t-react">
+      <div class="scene" data-ui>
+        <div class="bubble in r-target">Завтра в кино?<span class="chip"><svg viewBox="0 0 24 24" class="rx" aria-hidden="true"><path fill="#ff4d6d" d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.1 5.3 3 1.7-1.9 3.2-3 5.3-3 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg>2</span><time>18:20</time></div>
+        <div class="menu">
+          <div class="emoji-row"><svg viewBox="0 0 24 24" class="rx" aria-hidden="true"><path fill="#ff4d6d" d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.1 5.3 3 1.7-1.9 3.2-3 5.3-3 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg><svg viewBox="0 0 24 24" class="rx" aria-hidden="true"><path fill="#ffc83d" d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg><svg viewBox="0 0 24 24" class="rx" aria-hidden="true"><path fill="#ff8a3d" d="M12 22c-4.4 0-7.5-3-7.5-7.1 0-3.2 2-5.4 3.6-7.3.5 1.7 1.5 2.9 2.7 3.4C10.6 7.2 12 4.4 14.6 2c.3 3.4 4.9 6.4 4.9 12.4C19.5 18.9 16.4 22 12 22z"/></svg><svg viewBox="0 0 24 24" class="rx" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffc83d"/><circle cx="8.6" cy="10" r="1.4" fill="#5b3a00"/><circle cx="15.4" cy="10" r="1.4" fill="#5b3a00"/><path d="M7.5 14c1 2 2.6 3 4.5 3s3.5-1 4.5-3" stroke="#5b3a00" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg><svg viewBox="0 0 24 24" class="rx" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#34c27a"/><path d="M7 12.5l3.2 3.2L17 9" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="menu-item">Ответить</div>
+          <div class="menu-item hot">Переслать</div>
+          <div class="menu-item">Закрепить</div>
+        </div>
+      </div>
+      <figcaption><b>Реакции и меню</b> Правый щелчок по сообщению: реакции сверху, действия ниже.</figcaption>
+    </figure>
+
+    <figure class="tile t-code">
+      <div class="scene" data-ui>
+        <div class="bubble in codebubble">
+          <span class="lang">rust</span>
+<pre><code><span class="k">fn</span> <span class="f">main</span>() {
+    <span class="k">let</span> name = <span class="s">"Qiro"</span>;
+    <span class="f">println!</span>(<span class="s">"Привет, {name}!"</span>);
+}</code></pre>
+        </div>
+      </div>
+      <figcaption><b>Код с подсветкой</b> Блоки кода раскрашиваются по языку.</figcaption>
+    </figure>
+
+    <figure class="tile t-folders">
+      <div class="scene" data-ui>
+        <div class="tabs"><span>Все</span><span>Работа</span><span>Семья</span><span>Каналы</span><i class="tab-ind"></i></div>
+        <div class="mini-rows"><i></i><i></i><i></i></div>
+      </div>
+      <figcaption><b>Папки</b> Чаты по папкам, переключение одним щелчком.</figcaption>
+    </figure>
+
+    <figure class="tile t-call">
+      <div class="scene" data-ui>
+        <div class="call">
+          <span class="ava big a2">М</span>
+          <b>Миша</b>
+          <small id="callTimer">0:00</small>
+          <div class="call-btns"><span class="cb">Звук</span><span class="cb">Экран</span><span class="cb end">Завершить</span></div>
+        </div>
+      </div>
+      <figcaption><b>Звонки и показ экрана</b> Голос, видео, демонстрация экрана и групповые звонки.</figcaption>
+    </figure>
+
+    <figure class="tile t-lock">
+      <div class="scene" data-ui>
+        <div class="lock">
+          <b>Введите код-пароль</b>
+          <div class="pins"><i></i><i></i><i></i><i></i></div>
+        </div>
+      </div>
+      <figcaption><b>Код-пароль</b> Приложение закрывается на замок, пока вы отошли.</figcaption>
+    </figure>
+
+    <figure class="tile t-accounts">
+      <div class="scene" data-ui>
+        <div class="stack"><span class="ava a1">А</span><span class="ava a3">Л</span><span class="ava a4">Р</span><span class="plus">+</span></div>
+      </div>
+      <figcaption><b>Несколько аккаунтов</b> Личный и рабочий в одном окне.</figcaption>
+    </figure>
+
+    <figure class="tile t-keys">
+      <div class="scene" data-ui>
+        <div class="keys"><kbd>Alt</kbd><kbd>↓</kbd></div>
+      </div>
+      <figcaption><b>С клавиатуры</b> Следующий чат: Alt и стрелка вниз. Сочетания можно переназначить.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="install" id="install" aria-labelledby="install-h">
+  <div class="install-copy">
+    <h2 id="install-h">Установка за минуту</h2>
+    <p>Выберите систему, и Qiro сам расскажет, что делать. Файлы скачиваются прямо из выпусков на GitHub.</p>
+    <div class="seg" role="tablist" aria-label="Система">
+      <button role="tab" data-os="win" aria-selected="true">Windows</button>
+      <button role="tab" data-os="mac" aria-selected="false">macOS</button>
+      <button role="tab" data-os="linux" aria-selected="false">Linux</button>
+    </div>
+    <a class="btn btn-big" id="installBtn" href="https://github.com/kotikdetka/Qiro/releases/latest">Скачать</a>
+    <p class="file" id="installFile">Все файлы есть на странице выпуска.</p>
+  </div>
+  <div class="win small" data-ui>
+    <div class="chat">
+      <div class="chat-head"><span class="ava a5">Q</span><span class="chat-title"><b>Qiro</b><small>помощник установки</small></span></div>
+      <div class="msgs" id="installMsgs" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<section class="faq" id="faq" aria-labelledby="faq-h">
+  <h2 id="faq-h">Частые вопросы</h2>
+  <div class="qa">
+    <details open>
+      <summary>Это официальное приложение Telegram?</summary>
+      <p>Нет. Qiro независимый клиент, он не связан с Telegram. Вход и переписка идут через TDLib, официальную библиотеку Telegram, той же дорогой, что у других сторонних клиентов.</p>
+    </details>
+    <details>
+      <summary>Не заблокируют ли мой аккаунт?</summary>
+      <p>Qiro работает через официальный API и не делает ничего, чего не делают обычные клиенты. Но приложение молодое: держите под рукой официальное приложение Telegram на телефоне.</p>
+    </details>
+    <details>
+      <summary>Читает ли Qiro мои сообщения?</summary>
+      <p>У Qiro нет своих серверов. Приложение общается только с Telegram и с GitHub, чтобы проверить обновления, и проверку можно выключить. Аналитики внутри нет.</p>
+    </details>
+    <details>
+      <summary>Почему Windows или macOS предупреждает при запуске?</summary>
+      <p>Сборки не подписаны платными сертификатами Microsoft и Apple. В Windows нажмите «Подробнее», затем «Выполнить в любом случае». На Mac откройте приложение через правый щелчок и «Открыть». Обновления подписаны собственным ключом проекта, и Qiro проверяет подпись перед установкой.</p>
+    </details>
+    <details>
+      <summary>Сколько это стоит?</summary>
+      <p>Нисколько. Qiro распространяется под лицензией GPL-3.0: код открыт, его можно читать, собирать самому и менять.</p>
+    </details>
+    <details>
+      <summary>Какие системы поддерживаются?</summary>
+      <p>Windows 10 и 11 (x86_64), macOS на Apple Silicon, Linux на x86_64 и aarch64.</p>
+    </details>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <p class="word" aria-hidden="true">Qiro</p>
+  <div class="foot-cols">
+    <ul>
+      <li><a href="https://github.com/kotikdetka/Qiro/releases/latest">Скачать</a></li>
+      <li><a href="https://github.com/kotikdetka/Qiro/releases">Все выпуски</a></li>
+    </ul>
+    <ul>
+      <li><a href="https://github.com/kotikdetka/Qiro">Исходный код</a></li>
+      <li><a href="https://github.com/kotikdetka/Qiro/issues">Сообщить об ошибке</a></li>
+    </ul>
+    <ul>
+      <li><a href="https://github.com/kotikdetka/Qiro/blob/main/LICENSE">Лицензия GPL-3.0</a></li>
+      <li><a href="https://github.com/kotikdetka/Qiro/blob/main/THIRD_PARTY.md">Сторонний код</a></li>
+    </ul>
+  </div>
+  <div class="foot-last">
+    <p>Qiro: неофициальный клиент и не связан с Telegram. Telegram — товарный знак его владельцев.</p>
+    <a class="btn btn-small" href="#top">Наверх</a>
+  </div>
+</footer>
+
+<script src="app.js" defer></script>
+</body>
+</html>
