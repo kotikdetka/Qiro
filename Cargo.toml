@@ -192,6 +192,11 @@ zeroize = { version = "1", features = ["zeroize_derive"] }
 ciborium = "0.2"
 p256 = { version = "0.14", default-features = false, features = ["arithmetic", "ecdh"] }
 aes = "0.9"
+# The local bridge to Telegram's web servers (src/ws_bridge/): the MTProto
+# obfuscation's AES-CTR, and waiting on two sockets at once. Both were
+# already in the tree.
+ctr = "0.10"
+polling = "3"
 cbc = "0.2"
 hmac = "0.13"
 hkdf = "0.13"

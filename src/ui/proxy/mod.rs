@@ -20,8 +20,8 @@ use gpui_kit::*;
 use qiro::calls::proxy::ProxyKind;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::proxy::{
-    AUTO_SWITCH_TIMEOUTS, PingStatus, ProxyDraft, ProxyEntry, ProxyIssue, ProxyMode, kind_label,
-    parse_proxy_link, proxy_link_from_text,
+    AUTO_SWITCH_TIMEOUTS, ManagedProxy, PingStatus, ProxyDraft, ProxyEntry, ProxyIssue, ProxyMode,
+    kind_label, parse_proxy_link, proxy_link_from_text,
 };
 use qiro::telegram::envelope::ConnectionState;
 use std::rc::Rc;
@@ -388,10 +388,9 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// Radios "Disable proxy" (`use_system` false) and "Use system proxy
-    /// settings" (true).
-    fn set_proxy_mode(&mut self, use_system: bool, cx: &mut Context<Self>) {
-        let _ = self.proxy_driver(|driver| driver.set_proxy_mode(use_system));
+    /// Every mode radio but "Use custom proxy".
+    fn set_proxy_mode(&mut self, managed: ManagedProxy, cx: &mut Context<Self>) {
+        let _ = self.proxy_driver(|driver| driver.set_proxy_mode(managed));
         cx.notify();
     }
 
@@ -405,7 +404,7 @@ impl QiroApp {
             let was_enabled = driver.session.settings.proxy.enabled().map(|p| p.id) == Some(id);
             let sent = driver.remove_proxy(id);
             if sent.is_ok() && was_enabled {
-                driver.session.settings.proxy.prefs.use_system = true;
+                driver.session.settings.proxy.prefs.managed = ManagedProxy::System;
                 let _ = driver.save_proxy_prefs();
             }
             sent

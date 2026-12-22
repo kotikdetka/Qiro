@@ -1,0 +1,34 @@
+# ws-bridge: "Bypass blocking" (`parity:data-proxy-ws-bridge`)
+
+Some networks slow down or cut plain MTProto connections while Telegram's web version still works.
+[tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy) (MIT, Flowseal) gets around that with a
+second program the user runs and adds as a proxy. Qiro has the same thing built in, as a fourth
+mode in the proxy settings.
+
+## How it works
+- `src/ws_bridge` listens on 127.0.0.1, on a random port and with a random secret, both new on each
+  start. TDLib gets it as an MTProto proxy.
+- It is the hidden managed entry that "Use system proxy settings" already had
+  (`src/system_proxy`): one step a tick, not listed, not shared, not rotated, every account
+  follows. `ProxyPrefs::managed` says which of the two feeds it; an old file's
+  `use_system: bool` is still read.
+- Each TDLib connection becomes one WebSocket to `kws<dc>.web.telegram.org/apiws`, one MTProto
+  packet to a message. Only the outer obfuscation is redone; the MTProto encryption inside is
+  TDLib's and the bridge cannot read it.
+- Ways to a data centre, best first: the web server 149.154.167.220 (data centres 2 and 4), the
+  one in DNS, then both without a host name in the TLS opening (data centres 1 and 3 answer that
+  with another name's certificate, so it is refused there). The way that worked is remembered.
+  When none does, plain TCP to the data centre is used for a minute.
+
+## Left out on purpose
+- tg-ws-proxy's Cloudflare relays: they are third parties' domains, and Qiro sends traffic to
+  Telegram only.
+- Its fake host name without a certificate check: Qiro always checks the certificate.
+- Test data centres, and connections opened ahead of time.
+
+## Limits
+- Calls do not go through it.
+- tg-ws-proxy's author reports that photos and videos may not load through data centre 2's web
+  server on accounts without Premium.
+- `cargo test --lib ws_bridge -- --ignored` asks every data centre for `resPQ` through the web
+  servers.

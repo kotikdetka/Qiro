@@ -217,7 +217,7 @@ fn tcp(host: &str, port: u16, stop: &Stop<'_>) -> Result<TcpStream, TunnelError>
 }
 
 /// The rustls client setup, made once.
-fn tls_config() -> Option<Arc<rustls::ClientConfig>> {
+pub(crate) fn tls_config() -> Option<Arc<rustls::ClientConfig>> {
     static CONFIG: std::sync::OnceLock<Option<Arc<rustls::ClientConfig>>> =
         std::sync::OnceLock::new();
     CONFIG

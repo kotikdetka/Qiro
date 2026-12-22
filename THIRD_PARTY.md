@@ -108,6 +108,7 @@ that offer a GPL license only as one option (for example `self_cell`,
 | Microsoft Visual C++ runtime (static) | Microsoft Visual Studio license terms (`licenses/msvc-runtime.txt`) | Windows | Linked statically (`/MT`, Rust `+crt-static`) into `qiro.exe` (ThorVG included) and `tdjson.dll`; no `vcruntime140*.dll` / `msvcp140*.dll` ship. Not covered by Qiro's license. |
 | qiro-qr-scanner (macOS helper) | MIT | macOS | Qiro's own code, `native/qr-scanner.m`. |
 | qirovideo shim | MIT | Linux, Windows | Qiro's own code, `native/qirovideo`. |
+| tg-ws-proxy (Flowseal), ported parts | MIT (`licenses/tg-ws-proxy-MIT.txt`) | all | The "Bypass blocking" proxy mode, `src/ws_bridge`: rewritten in Rust after its Python code. Source: https://github.com/Flowseal/tg-ws-proxy |
 
 Not shipped: on Linux (and on macOS when ImageIO can't read a file), Qiro
 opens HEIC and AVIF pictures with the system's libheif (LGPL-3.0) if it is

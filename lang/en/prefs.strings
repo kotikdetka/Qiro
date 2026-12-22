@@ -923,3 +923,5 @@
 "qro_prefs_previews_on" = "on";
 "qro_prefs_previews_off" = "off";
 "qro_prefs_allow_sound" = "Allow sound";
+"qro_prefs_bypass_blocking" = "Bypass blocking";
+"qro_prefs_bypass_blocking_about" = "Bypass blocking connects through Telegram's web servers, as its web version does. No other program is needed. Calls still connect directly.";

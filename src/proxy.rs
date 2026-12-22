@@ -20,6 +20,7 @@ use crate::calls::proxy::{EnabledProxy, ProxyKind};
 use crate::ids::RequestId;
 use crate::lang::{keys, tr, tr_with};
 pub use crate::proxy_ops::{FAILED_RETRY_AFTER, FAILED_RETRY_MAX, ProxyFetch, ProxyListOps};
+pub use crate::system_proxy::ManagedProxy;
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -550,10 +551,12 @@ impl PingStatus {
 pub struct ProxyPrefs {
     pub auto_switch: bool,
     pub auto_switch_secs: u32,
-    /// "Use system proxy settings" while no custom proxy is enabled
-    /// (`crate::system_proxy`). tdesktop's default mode, so on unless
-    /// "Disable proxy" was picked.
-    pub use_system: bool,
+    /// What is used while no custom proxy is enabled.
+    #[serde(
+        alias = "use_system",
+        deserialize_with = "crate::system_proxy::managed_or_old_flag"
+    )]
+    pub managed: ManagedProxy,
 }
 
 /// tdesktop `kProxyRotationTimeouts`.
@@ -565,7 +568,7 @@ impl Default for ProxyPrefs {
         Self {
             auto_switch: false,
             auto_switch_secs: DEFAULT_AUTO_SWITCH_SECS,
-            use_system: true,
+            managed: ManagedProxy::System,
         }
     }
 }
@@ -580,11 +583,13 @@ impl ProxyPrefs {
     }
 }
 
-/// tdesktop's `ProxyData::Settings`, in the order of the box's radios.
+/// tdesktop's `ProxyData::Settings` and Qiro's own bridge, in the order of
+/// the box's radios.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProxyMode {
     Disabled,
     System,
+    WebBridge,
     Custom,
 }
 
@@ -872,11 +877,12 @@ impl ProxyState {
     /// The radio choice of the proxy box (tdesktop `ProxyData::Settings`).
     pub fn mode(&self) -> ProxyMode {
         if self.enabled().is_some() {
-            ProxyMode::Custom
-        } else if self.prefs.use_system {
-            ProxyMode::System
-        } else {
-            ProxyMode::Disabled
+            return ProxyMode::Custom;
+        }
+        match self.prefs.managed {
+            ManagedProxy::Off => ProxyMode::Disabled,
+            ManagedProxy::System => ProxyMode::System,
+            ManagedProxy::WebBridge => ProxyMode::WebBridge,
         }
     }
 

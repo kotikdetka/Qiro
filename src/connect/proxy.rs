@@ -3,7 +3,9 @@
 //! the gate is "not shutting down", not "auth Ready".
 use super::*;
 use crate::ids::RequestId;
-use crate::proxy::{PingStatus, ProxyDraft, ProxyEntry, RotationAction, SystemStepState};
+use crate::proxy::{
+    ManagedProxy, PingStatus, ProxyDraft, ProxyEntry, RotationAction, SystemStepState,
+};
 use crate::proxy_sync::{ProxySyncStep, plan_proxy_sync};
 use crate::settings::save_proxy_prefs;
 use crate::state::RequestPurpose;
@@ -373,9 +375,9 @@ impl<S: JsonSender> ConnectDriver<S> {
         sent
     }
 
-    /// "Use system proxy settings" (`crate::system_proxy`): one step that
-    /// brings TDLib's list in line with the mode and what the OS reports
-    /// (`detected`, read off the UI thread). For the account on screen;
+    /// The managed proxy (`crate::system_proxy`, `crate::ws_bridge`): one
+    /// step that brings TDLib's list in line with the mode and the proxy it
+    /// gives (`detected`: the OS's, read off the UI thread, or the bridge). For the account on screen;
     /// background accounts mirror its list. Returns whether a request
     /// went out.
     pub fn system_proxy_tick(&mut self, detected: &Detected) -> bool {
@@ -387,7 +389,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             return false;
         }
         let step = plan_system_proxy(
-            proxy.prefs.use_system,
+            proxy.prefs.managed != ManagedProxy::Off,
             proxy.enabled().is_some(),
             detected,
             &proxy.system,
@@ -424,16 +426,16 @@ impl<S: JsonSender> ConnectDriver<S> {
         sent.is_ok()
     }
 
-    /// Pick a proxy mode in the proxy box. "Disable proxy" and "Use system
-    /// proxy settings" turn a custom proxy off (TDLib then connects
-    /// directly until [`Self::system_proxy_tick`] enables the system
-    /// one); "Use custom proxy" is the caller's (it enables a list entry).
-    pub fn set_proxy_mode(&mut self, use_system: bool) -> Result<(), ConnectSendError> {
-        self.session.settings.proxy.prefs.use_system = use_system;
+    /// Pick a proxy mode in the proxy box. Every `managed` mode turns a
+    /// custom proxy off (TDLib then connects directly until
+    /// [`Self::system_proxy_tick`] enables the managed one); "Use custom
+    /// proxy" is the caller's (it enables a list entry).
+    pub fn set_proxy_mode(&mut self, managed: ManagedProxy) -> Result<(), ConnectSendError> {
+        self.session.settings.proxy.prefs.managed = managed;
         let _ = self.save_proxy_prefs();
         let proxy = &self.session.settings.proxy;
-        let anything_on =
-            proxy.enabled().is_some() || (!use_system && proxy.system.iter().any(|p| p.is_enabled));
+        let anything_on = proxy.enabled().is_some()
+            || (managed == ManagedProxy::Off && proxy.system.iter().any(|p| p.is_enabled));
         if anything_on {
             self.disable_proxy()?;
         }

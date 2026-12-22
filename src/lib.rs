@@ -339,6 +339,7 @@ pub mod webauthn;
 pub mod window_title;
 #[cfg(windows)]
 pub mod winreg;
+pub mod ws_bridge;
 
 use sha2::{Digest, Sha256};
 use std::fs;

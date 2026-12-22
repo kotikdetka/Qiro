@@ -4,6 +4,7 @@
 //! loop already ticks.
 use super::*;
 use crate::net_watch::NetworkState;
+use crate::proxy::ManagedProxy;
 use crate::state::RequestPurpose;
 use crate::telegram::requests::{NetworkType, set_network_type};
 use std::time::Instant;
@@ -80,9 +81,10 @@ impl<S: JsonSender> ConnectDriver<S> {
         // `parity:data-proxy-extras`: "Use system proxy settings", for
         // every account: a background one follows the OS too.
         self.reread_system_proxy(now);
-        outcome.progress(
-            self.system_proxy_tick(&crate::system_proxy::latest(self.wants_system_proxy())),
-        );
+        outcome.progress(self.system_proxy_tick(&match self.managed_proxy() {
+            ManagedProxy::WebBridge => crate::ws_bridge::latest(),
+            managed => crate::system_proxy::latest(managed == ManagedProxy::System),
+        }));
         let TickScope::OnScreen { settings_open } = scope else {
             outcome.progress(committed);
             return outcome;
@@ -137,7 +139,7 @@ impl<S: JsonSender> ConnectDriver<S> {
     /// TDLib is opening one, and while it waits for a network that a proxy
     /// set just now could give it.
     fn reread_system_proxy(&mut self, now: Instant) {
-        let wanted = self.wants_system_proxy();
+        let wanted = self.managed_proxy() == ManagedProxy::System;
         let changes = crate::system_proxy::changes();
         if self
             .system_proxy
@@ -147,10 +149,13 @@ impl<S: JsonSender> ConnectDriver<S> {
         }
     }
 
-    /// Whether the OS proxy settings are followed right now: the user
-    /// asked for it and no proxy of their own is on.
-    fn wants_system_proxy(&self) -> bool {
+    /// The managed proxy in use right now: none while a proxy of the user's
+    /// own is on.
+    fn managed_proxy(&self) -> ManagedProxy {
         let proxy = &self.session.settings.proxy;
-        proxy.prefs.use_system && proxy.enabled().is_none()
+        match proxy.enabled() {
+            Some(_) => ManagedProxy::Off,
+            None => proxy.prefs.managed,
+        }
     }
 }

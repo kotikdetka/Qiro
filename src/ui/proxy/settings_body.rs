@@ -53,6 +53,7 @@ impl QiroApp {
                 ))
             }))
             .child(rows::group(None, [self.proxy_mode_block(&state, cx)]))
+            .child(rows::card_note(tr(keys::Q_PREFS_BYPASS_BLOCKING_ABOUT), cx))
             .child(rows::group(
                 None,
                 self.proxy_switches(&state, auto_switch_shown, cx),
@@ -80,18 +81,21 @@ impl QiroApp {
         let mode = match state.mode() {
             ProxyMode::Disabled => 0,
             ProxyMode::System => 1,
-            ProxyMode::Custom => 2,
+            ProxyMode::WebBridge => 2,
+            ProxyMode::Custom => 3,
         };
         let radios = RadioGroup::vertical("proxy-mode")
             .selected_index(Some(mode))
             .children([
                 Radio::new("proxy-mode-off").label(tr(keys::PROXY_DISABLE)),
                 Radio::new("proxy-mode-system").label(tr(keys::PROXY_USE_SYSTEM_SETTINGS)),
+                Radio::new("proxy-mode-bridge").label(tr(keys::Q_PREFS_BYPASS_BLOCKING)),
                 Radio::new("proxy-mode-custom").label(tr(keys::PROXY_USE_CUSTOM)),
             ])
             .on_click(cx.listener(|this, &ix, window, cx| match ix {
-                0 => this.set_proxy_mode(false, cx),
-                1 => this.set_proxy_mode(true, cx),
+                0 => this.set_proxy_mode(ManagedProxy::Off, cx),
+                1 => this.set_proxy_mode(ManagedProxy::System, cx),
+                2 => this.set_proxy_mode(ManagedProxy::WebBridge, cx),
                 _ => this.use_custom_proxy(window, cx),
             }));
         self.setting_spot(
@@ -99,6 +103,7 @@ impl QiroApp {
                 "connection.mode",
                 "connection.proxy_disable",
                 "connection.proxy_system",
+                "connection.proxy_bridge",
                 "connection.proxy_custom",
             ],
             radio_block(radios),

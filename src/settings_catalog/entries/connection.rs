@@ -15,6 +15,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         keys::PROXY_USE_SYSTEM_SETTINGS,
     )
     .section(keys::PROXY_SETTINGS),
+    Entry::new("connection.proxy_bridge", P, keys::Q_PREFS_BYPASS_BLOCKING)
+        .section(keys::PROXY_SETTINGS)
+        .keywords(&["censorship", "unblock", "slow", "websocket", "mtproto"]),
     Entry::new("connection.proxy_custom", P, keys::PROXY_USE_CUSTOM)
         .section(keys::PROXY_SETTINGS)
         .keywords(&["socks5", "mtproto", "http"]),

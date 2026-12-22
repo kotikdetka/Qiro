@@ -38,7 +38,7 @@ pub fn qr_share_link(entry: &ProxyEntry) -> Option<String> {
 mod tests {
     use super::{connection_type_label, qr_share_link};
     use crate::calls::proxy::ProxyKind;
-    use crate::proxy::{ProxyDraft, ProxyEntry, ProxyPrefs, ProxyState};
+    use crate::proxy::{ManagedProxy, ProxyDraft, ProxyEntry, ProxyPrefs, ProxyState};
 
     fn entry(id: i32, kind: ProxyKind, enabled: bool) -> ProxyEntry {
         let mut proxy = ProxyDraft::empty(kind);
@@ -95,6 +95,18 @@ mod tests {
         };
         let json = serde_json::to_string(&prefs).unwrap();
         assert_eq!(serde_json::from_str::<ProxyPrefs>(&json).unwrap(), prefs);
+    }
+
+    #[test]
+    fn the_mode_of_an_older_file_is_kept() {
+        let managed = |json| serde_json::from_str::<ProxyPrefs>(json).unwrap().managed;
+        assert_eq!(managed(r#"{"use_system":true}"#), ManagedProxy::System);
+        assert_eq!(managed(r#"{"use_system":false}"#), ManagedProxy::Off);
+        assert_eq!(
+            managed(r#"{"managed":"web_bridge"}"#),
+            ManagedProxy::WebBridge
+        );
+        assert_eq!(managed("{}"), ManagedProxy::System);
         // A file from before the timeout existed still loads.
         let old: ProxyPrefs = serde_json::from_str(r#"{"auto_switch":true}"#).unwrap();
         assert!(old.auto_switch);

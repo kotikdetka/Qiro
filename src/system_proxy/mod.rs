@@ -35,6 +35,7 @@ use crate::calls::proxy::ProxyKind;
 use crate::locks::lock_or_recover;
 use crate::proxy::{ProxyDraft, ProxyEntry};
 use crate::telegram::envelope::ConnectionState;
+use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -230,14 +231,46 @@ pub enum SystemProxyStep {
     Remove { id: i32 },
 }
 
-/// The next step toward the wanted state, `None` once there. `use_system`
-/// is the saved mode ("Use system proxy settings" picked, or no choice
-/// made yet); a custom proxy that is enabled overrides it, as tdesktop's
+/// The proxy Qiro keeps itself, as TDLib's hidden entry, while no custom
+/// proxy is enabled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ManagedProxy {
+    /// "Disable proxy": none.
+    Off,
+    /// "Use system proxy settings": tdesktop's default mode.
+    #[default]
+    System,
+    /// "Bypass blocking": the local bridge (`crate::ws_bridge`).
+    WebBridge,
+}
+
+/// Files from before the bridge hold `use_system: bool`.
+pub(crate) fn managed_or_old_flag<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<ManagedProxy, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Stored {
+        UseSystem(bool),
+        Managed(ManagedProxy),
+    }
+    Ok(match Stored::deserialize(deserializer)? {
+        Stored::UseSystem(true) => ManagedProxy::System,
+        Stored::UseSystem(false) => ManagedProxy::Off,
+        Stored::Managed(managed) => managed,
+    })
+}
+
+/// The next step toward the wanted state, `None` once there. `managed_on`
+/// says whether the saved mode keeps a proxy of Qiro's own (the system one,
+/// or the bridge of `crate::ws_bridge`, either given as `detected`); a
+/// custom proxy that is enabled overrides it, as tdesktop's
 /// `Settings::Enabled` does. `system` holds the tagged entries, oldest
 /// first. One step at a time: TDLib takes one proxy change at a time in
 /// Qiro and every change refetches the list.
 pub fn plan_system_proxy(
-    use_system: bool,
+    managed_on: bool,
     custom_enabled: bool,
     detected: &Detected,
     system: &[ProxyEntry],
@@ -249,7 +282,7 @@ pub fn plan_system_proxy(
     }
     let wanted = match detected {
         Detected::Unknown => return None,
-        Detected::Proxy(proxy) if use_system && !custom_enabled => Some(proxy),
+        Detected::Proxy(proxy) if managed_on && !custom_enabled => Some(proxy),
         _ => None,
     };
     match (wanted, first) {

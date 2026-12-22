@@ -4,7 +4,7 @@ use super::super::*;
 use super::*;
 use crate::diagnostics::{DiagnosticSink, MemorySink};
 use crate::platform::MemorySecretStore;
-use crate::proxy::{PingStatus, ProxyFetch, ProxyPrefs};
+use crate::proxy::{ManagedProxy, PingStatus, ProxyFetch, ProxyPrefs};
 use crate::telegram::client::copy_and_parse;
 use crate::telegram::envelope::ConnectionState;
 use serde_json::{Value, json};
@@ -383,6 +383,30 @@ fn the_system_proxy_is_added_hidden_and_followed() {
 }
 
 #[test]
+fn the_bridge_mode_hands_tdlib_the_local_bridge() {
+    let mut rig = Rig::new();
+    rig.load_list(&[(1, false)]);
+    rig.driver.set_proxy_mode(ManagedProxy::WebBridge).unwrap();
+    let network = crate::net_watch::NetworkState {
+        epoch: 0,
+        available: true,
+    };
+    rig.driver.poll_ticks(
+        crate::connect::TickScope::Background,
+        std::time::Instant::now(),
+        network,
+    );
+    let add = sent_request(&rig.recorder, "addProxy");
+    assert_eq!(add["comment"], crate::system_proxy::SYSTEM_PROXY_COMMENT);
+    assert_eq!(add["proxy"]["server"], "127.0.0.1");
+    assert_eq!(add["proxy"]["type"]["@type"], "proxyTypeMtproto");
+    assert_eq!(
+        rig.driver.session.settings.proxy.mode(),
+        crate::proxy::ProxyMode::WebBridge
+    );
+}
+
+#[test]
 fn disabling_drops_the_system_proxy() {
     let mut rig = Rig::new();
     let mut list = proxies_json(&[]);
@@ -392,9 +416,12 @@ fn disabling_drops_the_system_proxy() {
         .push(system_entry(5, "sys.lan", true));
     rig.driver.fetch_proxies().unwrap();
     rig.answer("getProxies", list);
-    rig.driver.set_proxy_mode(false).unwrap();
+    rig.driver.set_proxy_mode(ManagedProxy::Off).unwrap();
     assert_eq!(rig.count("disableProxy"), 1);
-    assert!(!rig.driver.session.settings.proxy.prefs.use_system);
+    assert_eq!(
+        rig.driver.session.settings.proxy.prefs.managed,
+        ManagedProxy::Off
+    );
     assert_eq!(
         rig.driver.session.settings.proxy.mode(),
         crate::proxy::ProxyMode::Disabled

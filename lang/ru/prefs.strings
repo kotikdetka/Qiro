@@ -685,3 +685,5 @@
 "qro_prefs_previews_on" = "вкл.";
 "qro_prefs_previews_off" = "выкл.";
 "qro_prefs_allow_sound" = "Разрешить звук";
+"qro_prefs_bypass_blocking" = "Обход замедления";
+"qro_prefs_bypass_blocking_about" = "Обход замедления подключает Qiro через веб-серверы Telegram, как веб-версию. Другая программа не нужна. Звонки идут напрямую.";
