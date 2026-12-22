@@ -5,8 +5,8 @@ Qiro: it unpacks the Linux release tarball for each CPU
 (`qiro-linux-<arch>-bundle.tar.gz`, made by `scripts/linux-package.sh`) into
 `/app/lib/qiro`, links `/app/bin/qiro` to it, and renames the desktop file and
 icons to the app id. The AppStream file lives in
-`assets/linux/io.github.kotikdetka.Qiro.metainfo.xml`; the copy here is a
-symlink to it.
+`assets/linux/io.github.kotikdetka.Qiro.metainfo.xml`; the manifest reads it
+from there.
 
 Why a repackaged tarball and the reasons for each permission:
 [docs/decisions/flatpak.md](../../docs/decisions/flatpak.md).

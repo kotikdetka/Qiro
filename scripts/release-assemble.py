@@ -82,60 +82,25 @@ INSTALL = """\
 ## Installing
 
 **macOS (Apple Silicon, macOS 14+).** Download `qiro-macos-aarch64.dmg`, open
-it and drag Qiro to Applications. Qiro is signed with a Developer ID and
-notarized by Apple, so it opens without a warning. With Homebrew:
-
-```sh
-brew install --cask kotikdetka/tap/qiro-app
-```
-
-Or paste this into Terminal to install or update Qiro in Applications:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/kotikdetka/Qiro/main/scripts/macos-install.sh | bash
-```
+it and drag Qiro to Applications. Qiro is not signed with an Apple Developer ID
+or notarized yet, so macOS blocks the first launch: open **System Settings >
+Privacy & Security** and choose **Open Anyway**.
 
 **Windows (x86_64, Windows 10+).** Download and run
 `qiro-windows-x86_64-setup.exe`. It installs Qiro for your user, with no
 administrator rights, adds a Start menu shortcut and lists Qiro in
 Settings > Apps. The installer is not code-signed yet, so SmartScreen may warn
-the first time: choose **More info > Run anyway**. With Chocolatey:
-
-```powershell
-choco install qiro
-```
-
-Or paste this into PowerShell, which installs the same way without the
-SmartScreen prompt:
-
-```powershell
-irm https://raw.githubusercontent.com/kotikdetka/Qiro/main/scripts/windows-install.ps1 | iex
-```
+the first time: choose **More info > Run anyway**.
 
 `qiro-windows-x86_64.zip` is the same app unpacked: unzip it anywhere and run
 `qiro.exe`. No Visual C++ Redistributable is needed.
 
-**Linux (x86_64 or arm64, glibc).** Paste this into a terminal to install or
-update Qiro for your user, with no root needed:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/kotikdetka/Qiro/main/scripts/linux-web-install.sh | bash
-```
-
-Or install it from Qiro's own Flatpak repository, which updates with your
-other Flatpak apps:
-
-```sh
-flatpak install --user https://kotikdetka.github.io/Qiro/flatpak/qiro.flatpakref
-```
-
-It picks the package for your CPU (`qiro-linux-x86_64-bundle.tar.gz` or
-`qiro-linux-aarch64-bundle.tar.gz`), checks its SHA-256, installs it under
-`~/.local` with a desktop entry, and names any system library that is missing.
-To do it by hand, unpack the tarball with `tar -xzf`, then run
-`qiro-linux-<arch>/qiro` in place or `qiro-linux-<arch>/install.sh` (pass a
-prefix to install elsewhere). Qiro can update this package in place from
-Settings.
+**Linux (x86_64 or arm64, glibc).** Download the tarball for your CPU
+(`qiro-linux-x86_64-bundle.tar.gz` or `qiro-linux-aarch64-bundle.tar.gz`),
+unpack it with `tar -xzf`, then run `qiro-linux-<arch>/qiro` in place or
+`qiro-linux-<arch>/install.sh`, which installs it under `~/.local` with a
+desktop entry (pass a prefix to install elsewhere). Qiro can update this
+package in place from Settings.
 """
 
 
