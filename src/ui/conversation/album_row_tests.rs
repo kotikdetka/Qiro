@@ -286,6 +286,15 @@ fn an_album_with_replies_shows_its_replies_bar_under_it(cx: &mut TestAppContext)
     let (app, mut vcx) = new_app(cx, "ready-chats");
     let vcx = &mut vcx;
     album(&app, vcx, &[photo(204, false, ""), photo(205, false, "")]);
+    // Only a channel post has the bar.
+    apply(
+        &app,
+        vcx,
+        &[
+            r#"{"@type":"updateNewChat","chat":{"id":31,"title":"Team","type":{"@type":"chatTypeSupergroup","supergroup_id":31,"is_channel":true},"unread_count":0,"last_read_inbox_message_id":205,"last_read_outbox_message_id":0}}"#,
+        ],
+    );
+    frames(vcx);
     assert!(vcx.debug_bounds("reply-bar-204").is_none());
     let replies = r#"{"@type":"updateMessageInteractionInfo","chat_id":31,"message_id":204,"interaction_info":{"@type":"messageInteractionInfo","view_count":0,"forward_count":0,"reply_info":{"@type":"messageReplyInfo","reply_count":2,"recent_replier_ids":[],"last_read_inbox_message_id":0,"last_read_outbox_message_id":0,"last_message_id":300}}}"#;
     apply(&app, vcx, &[replies]);

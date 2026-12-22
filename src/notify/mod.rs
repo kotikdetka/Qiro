@@ -640,16 +640,14 @@ pub fn decide_reaction_notify(input: &ReactionNotifyInput) -> Option<OsNotificat
     let body = match (input.show_preview, input.sender_name, input.emoji) {
         (true, Some(name), Some(emoji)) => tr_with(
             keys::Q_CORE_REACTED_TO_YOUR_MESSAGE,
-            &[("name", &name.to_string()), ("emoji", &emoji.to_string())],
+            &[("name", name), ("emoji", emoji)],
         ),
-        (true, Some(name), None) => tr_with(
-            keys::Q_CORE_REACTED_TO_YOUR_MESSAGE_2,
-            &[("name", &name.to_string())],
-        ),
-        (true, None, Some(emoji)) => tr_with(
-            keys::Q_CORE_REACTED_TO_YOUR_MESSAGE_3,
-            &[("emoji", &emoji.to_string())],
-        ),
+        (true, Some(name), None) => {
+            tr_with(keys::Q_CORE_REACTED_TO_YOUR_MESSAGE_2, &[("name", name)])
+        }
+        (true, None, Some(emoji)) => {
+            tr_with(keys::Q_CORE_REACTED_TO_YOUR_MESSAGE_3, &[("emoji", emoji)])
+        }
         _ => tr(keys::Q_CORE_NEW_REACTION_TO_YOUR_MESSAGE).to_string(),
     };
     Some(OsNotification {

@@ -628,12 +628,12 @@ pub fn chat_ttl_service_label(secs: i32, secret: bool) -> String {
         tr_with(
             keys::Q_CORE_SET_TO,
             &[
-                ("noun", &noun.to_string()),
+                ("noun", noun),
                 ("secs", &format_ttl_setting(secs).to_string()),
             ],
         )
     } else {
-        tr_with(keys::Q_CORE_TURNED_OFF, &[("noun", &noun.to_string())])
+        tr_with(keys::Q_CORE_TURNED_OFF, &[("noun", noun)])
     }
 }
 

@@ -60,11 +60,11 @@ fn assert_row_layout(vcx: &mut VisualTestContext, metrics: &qiro::density::Densi
     let preview = shown(vcx, ("forum-topic-preview", 3));
     let badge = shown(vcx, ("forum-topic-unread", 3));
 
-    // One chat row tall, stacked down the topic column.
-    assert_eq!(row.size.height, px(metrics.row_base));
+    // The topic row's own height, stacked down the topic column.
+    assert_eq!(row.size.height, px(54.));
     assert!(next.origin.y >= row.bottom());
-    // The icon is the chat photo's size, and the name starts after it.
-    assert!(name.origin.x >= row.origin.x + px(metrics.row_inset + metrics.avatar));
+    // The name starts after the 20 px topic icon.
+    assert!(name.origin.x >= row.origin.x + px(39.));
     // The name truncates before the timestamp, which holds the right edge.
     assert!(name.right() <= stamp.origin.x + px(1.));
     assert!(stamp.right() > row.right() - px(metrics.row_inset + 12.));

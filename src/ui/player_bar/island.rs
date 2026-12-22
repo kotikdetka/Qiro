@@ -9,6 +9,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::*;
+use gpui_base::A11yDisabledExt as _;
 use std::time::Duration;
 
 /// Secondary text on the island (Qiro's artist line, `#8e8e93`).
@@ -353,7 +354,12 @@ impl QiroApp {
                     false,
                     can_previous,
                 )
-                .on_click(cx.listener(|this, _, _, cx| this.player_step(Step::Previous, cx))),
+                .when(can_previous, |this| {
+                    this.on_click(
+                        cx.listener(|this, _, _, cx| this.player_step(Step::Previous, cx)),
+                    )
+                })
+                .a11y_disabled(!can_previous),
             )
             .child(
                 island_button(
@@ -383,7 +389,10 @@ impl QiroApp {
                     false,
                     can_next,
                 )
-                .on_click(cx.listener(|this, _, _, cx| this.player_step(Step::Next, cx))),
+                .when(can_next, |this| {
+                    this.on_click(cx.listener(|this, _, _, cx| this.player_step(Step::Next, cx)))
+                })
+                .a11y_disabled(!can_next),
             )
             .child(
                 island_button(

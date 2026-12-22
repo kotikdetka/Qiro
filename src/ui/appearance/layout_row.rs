@@ -132,7 +132,12 @@ impl QiroApp {
     ) -> Option<AnyElement> {
         let wanted = self.layout_choice() == LayoutStyle::Floating
             && self.appearance.wallpaper == WallpaperSource::Theme
-            && self.theme_wallpaper().is_none();
+            // A plain colour gives the glass nothing to show, as no
+            // wallpaper does.
+            && matches!(
+                self.theme_wallpaper(),
+                None | Some(super::super::wallpaper::Wallpaper::Solid(_))
+            );
         if !wanted {
             return None;
         }

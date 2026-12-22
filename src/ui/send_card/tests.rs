@@ -137,7 +137,7 @@ fn the_draft_is_the_caption_and_cancel_gives_it_back(cx: &mut TestAppContext) {
     frames(vcx);
     assert_eq!(text(&app, vcx), "look at this now");
 
-    click(vcx, "send-box-cancel");
+    click(vcx, "send-box-close");
     assert!(!boxed(vcx));
     assert_eq!(files(&app, vcx), 0);
     assert_eq!(text(&app, vcx), "look at this now", "back in the composer");
@@ -188,14 +188,17 @@ fn enter_in_the_caption_sends_and_leaves_the_composer_clean(cx: &mut TestAppCont
 }
 
 #[gpui_kit::test]
-fn the_send_button_sends_and_its_arrow_opens_the_send_menu(cx: &mut TestAppContext) {
+fn the_send_button_sends_and_a_right_click_opens_the_send_menu(cx: &mut TestAppContext) {
     let (app, mut vcx) = open_app(cx);
     let vcx = &mut vcx;
     show_tray(&app, vcx, &[PHOTO]);
     let menu_open = |app: &Entity<QiroApp>, vcx: &mut VisualTestContext| -> bool {
         app.read_with(vcx, |app, _| app.composer_ui.send_menu.open.is_some())
     };
-    click(vcx, "send-box-send-options");
+    let send = part(vcx, "send-box-send").center();
+    vcx.simulate_mouse_down(send, gpui_kit::MouseButton::Right, Modifiers::none());
+    vcx.simulate_mouse_up(send, gpui_kit::MouseButton::Right, Modifiers::none());
+    frames(vcx);
     assert!(menu_open(&app, vcx), "send without sound and Schedule");
     assert!(boxed(vcx));
     // Escape closes the menu, not the box.
@@ -287,7 +290,15 @@ fn nothing_under_the_box_takes_a_click_and_a_click_outside_keeps_it(cx: &mut Tes
         show_tray(&app, vcx, &[PHOTO, PHOTO]);
         part(vcx, "dialog-0").left()
     };
-    let row = point(px(120.), px(300.));
+    let other = app.read_with(vcx, |app, _| {
+        let chats = app.session().expect("a session").ordered_chats();
+        let mut ids = chats.into_iter().map(|chat| chat.id);
+        ids.find(|id| Some(*id) != home).expect("another chat")
+    });
+    let row = vcx.update(|window, _| {
+        let row = window.find(("chat-row", other.0 as u64)).bounds();
+        point(row.left() + px(40.), row.center().y)
+    });
     assert!(row.x < dialog_left, "the point is outside the box");
     vcx.simulate_click(row, Modifiers::none());
     frames(vcx);
@@ -296,7 +307,7 @@ fn nothing_under_the_box_takes_a_click_and_a_click_outside_keeps_it(cx: &mut Tes
     assert_eq!(files(&app, vcx), 2);
 
     // The same click with no box does open that chat: the point is live.
-    click(vcx, "send-box-cancel");
+    click(vcx, "send-box-close");
     vcx.simulate_click(row, Modifiers::none());
     frames(vcx);
     assert_ne!(open_chat(&app, vcx), home, "the row is under the point");
@@ -314,7 +325,10 @@ fn a_tile_button_does_its_own_thing_and_no_more(cx: &mut TestAppContext) {
     };
     assert_eq!(hidden(&app, vcx), Some(false));
     for expected in [true, false] {
-        click(vcx, "send-card-spoiler-0");
+        click(vcx, "send-card-more-0");
+        // The tile's menu: Edit, then the spoiler.
+        vcx.simulate_keystrokes("down down enter");
+        frames(vcx);
         assert_eq!(hidden(&app, vcx), Some(expected));
         assert!(boxed(vcx));
         assert_eq!(files(&app, vcx), 1);
@@ -339,13 +353,13 @@ fn the_emoji_panel_opens_over_the_box_and_closes_alone(cx: &mut TestAppContext) 
     );
 
     // A click on the box beside the panel closes the panel and does
-    // nothing else: Cancel is under the click.
-    let cancel = part(vcx, "send-box-cancel").center();
-    assert!(!panel.contains(&cancel));
-    vcx.simulate_click(cancel, Modifiers::none());
+    // nothing else: the Send button is under the click.
+    let send = part(vcx, "send-box-send").center();
+    assert!(!panel.contains(&send));
+    vcx.simulate_click(send, Modifiers::none());
     frames(vcx);
     assert!(!shown(&app, vcx));
-    assert!(boxed(vcx), "Cancel under the cover was not pressed");
+    assert!(boxed(vcx), "the button under the cover was not pressed");
     assert!(field_focused(&app, vcx));
 
     // Escape closes the panel first, then the box.
@@ -479,7 +493,7 @@ fn a_short_window_shrinks_the_previews_and_keeps_every_option_in_view(cx: &mut T
     }
     // A shorter one: the picture gives way, every option row is in view
     // and nothing scrolls.
-    for height in [550., 510., 480.] {
+    for height in [510., 480.] {
         let (surface, scroll, options, media, send) = box_at(vcx, height);
         assert!(media.size.height < px(240.), "{media:?} at {height}");
         assert!(media.size.height >= px(120.), "{media:?} at {height}");

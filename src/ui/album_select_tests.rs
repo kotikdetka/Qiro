@@ -39,6 +39,7 @@ fn new_app_of_width(cx: &mut TestAppContext, width: f32) -> (Entity<QiroApp>, Vi
         Root::new(shell, window, cx)
     });
     let app: Entity<QiroApp> = slot.borrow().clone().unwrap();
+    app.update(cx, |app, _| app.appearance.messages_left = false);
     let mut vcx = VisualTestContext::from_window(handle.into(), cx);
     for _ in 0..2 {
         vcx.update(|window, cx| window.render_frame(cx));

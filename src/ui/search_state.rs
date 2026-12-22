@@ -10,6 +10,9 @@ pub(crate) struct SearchUi {
     /// The "From:" picker's filter field, shown in place of `chat_input`
     /// while a sender is chosen.
     pub(super) member_input: Entity<TextareaState>,
+    /// The language the placeholder shows, as the address of its string (0:
+    /// none yet).
+    pub(super) placeholder_lang: usize,
     /// The Channels tab lists all joined channels, not the first five.
     pub(super) channels_expanded: bool,
     /// Sideways scroll of the tab strip.
@@ -56,6 +59,7 @@ impl SearchUi {
             input: search_input,
             chat_input: chat_search_input,
             member_input: member_search_input,
+            placeholder_lang: 0,
             channels_expanded: false,
             tabs_scroll: ScrollHandle::new(),
             results_scroll: ScrollHandle::new(),

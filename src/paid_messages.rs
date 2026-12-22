@@ -254,11 +254,11 @@ impl SendGate {
             Self::Free => None,
             Self::PremiumRequired => Some(tr_with(
                 keys::Q_CORE_ONLY_ACCEPTS_MESSAGES_FROM_CONTACTS_AND_PREMIUM,
-                &[("name", &name.to_string())],
+                &[("name", name)],
             )),
             Self::Charges { stars } => Some(tr_with(
                 keys::Q_CORE_CHARGES_FOR_EACH_MESSAGE,
-                &[("name", &name.to_string()), ("stars", &stars_text(stars))],
+                &[("name", name), ("stars", &stars_text(stars))],
             )),
         }
     }
@@ -368,7 +368,7 @@ pub fn needs_confirmation(trust: &PaidTrust, chat_id: i64, per_message: i64) -> 
 pub fn remove_fee_text(name: &str) -> String {
     tr_with(
         keys::Q_CORE_ARE_YOU_SURE_YOU_WANT_TO_ALLOW,
-        &[("name", &name.to_string())],
+        &[("name", name)],
     )
 }
 
@@ -387,7 +387,7 @@ pub fn refund_label(paid: i64) -> Option<String> {
 pub fn pays_bar_text(name: &str, stars: i64) -> String {
     tr_with(
         keys::Q_CORE_MUST_PAY_FOR_EACH_MESSAGE_TO_YOU,
-        &[("name", &name.to_string()), ("stars", &stars_text(stars))],
+        &[("name", name), ("stars", &stars_text(stars))],
     )
 }
 

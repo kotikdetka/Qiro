@@ -1,5 +1,5 @@
-//! The cover's story ring opens the stories, the rating pill and the
-//! "when?" button open their boxes, and only the Saved Messages chat's
+//! The cover's story ring opens the stories, the "when?" button and the
+//! rating open their boxes, and only the Saved Messages chat's
 //! info is the Saved Messages cover.
 
 use crate::ui::app::QiroApp;
@@ -55,6 +55,18 @@ fn click(vcx: &mut VisualTestContext, selector: &'static str) {
     frames(vcx);
 }
 
+/// The rating box of `user_id`, which the cover has no button for.
+fn open_rating(app: &Entity<QiroApp>, vcx: &mut VisualTestContext, user_id: i64) {
+    app.update(vcx, |app, cx| {
+        app.profile_cover.rating_box = Some(super::RatingBox {
+            user_id,
+            mode: super::RatingMode::Current,
+        });
+        cx.notify();
+    });
+    frames(vcx);
+}
+
 fn dialog(shell: &Entity<QiroShell>, vcx: &mut VisualTestContext) -> Option<DialogKind> {
     shell.read_with(vcx, |shell, _| shell.open_dialog.kind())
 }
@@ -62,7 +74,6 @@ fn dialog(shell: &Entity<QiroShell>, vcx: &mut VisualTestContext) -> Option<Dial
 #[gpui_kit::test]
 fn the_ringed_avatar_opens_the_first_unread_story(cx: &mut TestAppContext) {
     let (app, _shell, mut vcx) = new_app(cx, "ready-info-cover-stories");
-    assert!(find(&mut vcx, "profile-rating"));
     click(&mut vcx, "profile-cover-avatar");
     let opened = app.read_with(&vcx, |app, _| {
         app.stories
@@ -78,9 +89,9 @@ fn the_ringed_avatar_opens_the_first_unread_story(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_rating_pill_opens_the_rating_box(cx: &mut TestAppContext) {
+fn the_rating_box_closes_on_understood(cx: &mut TestAppContext) {
     let (app, shell, mut vcx) = new_app(cx, "ready-info-cover-stories");
-    click(&mut vcx, "profile-rating");
+    open_rating(&app, &mut vcx, COVER_STORIES);
     assert_eq!(dialog(&shell, &mut vcx), Some(DialogKind::StarsRating));
     click(&mut vcx, "rating-box-understood");
     assert!(app.read_with(&vcx, |app, _| app.profile_cover.rating_box.is_none()));
@@ -90,7 +101,6 @@ fn the_rating_pill_opens_the_rating_box(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn hidden_last_seen_offers_to_show_yours(cx: &mut TestAppContext) {
     let (app, shell, mut vcx) = new_app(cx, "ready-info-cover-last-seen");
-    assert!(!find(&mut vcx, "profile-rating"));
     click(&mut vcx, "profile-cover-when");
     assert_eq!(
         app.read_with(&vcx, |app, _| app.profile_cover.show_or_premium),
@@ -129,7 +139,6 @@ fn the_saved_messages_chat_info_is_the_saved_cover(cx: &mut TestAppContext) {
     let (_app, _shell, mut vcx) = new_app(cx, "ready-info-cover-saved");
     assert!(find(&mut vcx, "saved-messages-cover"));
     assert!(!find(&mut vcx, "profile-cover-avatar"));
-    assert!(!find(&mut vcx, "profile-rating"));
     assert!(!find(&mut vcx, "profile-cover-when"));
 }
 
@@ -143,7 +152,6 @@ fn only_the_saved_chat_turns_your_profile_into_saved_messages(cx: &mut TestAppCo
     };
     assert_eq!(open(&app, &mut vcx), Some(InfoPanelTarget::User(COVER_ME)));
     assert!(!find(&mut vcx, "saved-messages-cover"));
-    assert!(find(&mut vcx, "profile-rating"));
 
     vcx.update(|window, cx| {
         app.update(cx, |app, cx| {
@@ -153,7 +161,6 @@ fn only_the_saved_chat_turns_your_profile_into_saved_messages(cx: &mut TestAppCo
     frames(&mut vcx);
     assert_eq!(open(&app, &mut vcx), Some(InfoPanelTarget::SavedMessages));
     assert!(find(&mut vcx, "saved-messages-cover"));
-    assert!(!find(&mut vcx, "profile-rating"));
 
     vcx.update(|window, cx| {
         app.update(cx, |app, cx| {
@@ -163,13 +170,12 @@ fn only_the_saved_chat_turns_your_profile_into_saved_messages(cx: &mut TestAppCo
     frames(&mut vcx);
     assert_eq!(open(&app, &mut vcx), Some(InfoPanelTarget::User(COVER_ME)));
     assert!(!find(&mut vcx, "saved-messages-cover"));
-    assert!(find(&mut vcx, "profile-rating"));
 }
 
 #[gpui_kit::test]
 fn your_rating_box_previews_the_pending_rating(cx: &mut TestAppContext) {
     let (app, shell, mut vcx) = new_app(cx, "ready-info-cover-self");
-    click(&mut vcx, "profile-rating");
+    open_rating(&app, &mut vcx, COVER_ME);
     assert_eq!(dialog(&shell, &mut vcx), Some(DialogKind::StarsRating));
     click(&mut vcx, "rating-box-preview");
     let mode = |vcx: &VisualTestContext| {
@@ -182,8 +188,8 @@ fn your_rating_box_previews_the_pending_rating(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn others_have_no_pending_rating(cx: &mut TestAppContext) {
-    let (_app, _shell, mut vcx) = new_app(cx, "ready-info-cover-stories");
-    click(&mut vcx, "profile-rating");
+    let (app, _shell, mut vcx) = new_app(cx, "ready-info-cover-stories");
+    open_rating(&app, &mut vcx, COVER_STORIES);
     assert!(!find(&mut vcx, "rating-box-preview"));
 }
 

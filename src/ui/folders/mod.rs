@@ -692,10 +692,7 @@ impl QiroApp {
                         .ghost()
                         .selected(selected)
                         .tooltip(name)
-                        .accessibility_label(tr_with(
-                            keys::Q_CORE_ICON,
-                            &[("name", &name.to_string())],
-                        ))
+                        .accessibility_label(tr_with(keys::Q_CORE_ICON, &[("name", name)]))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(dialog) = this.folders.editor.as_mut() {
                                 // A second click returns to the default icon.

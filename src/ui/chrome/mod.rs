@@ -139,6 +139,57 @@ impl QiroApp {
         }
     }
 
+    /// The composer in the conversation's column: floating over the
+    /// history's foot in Classic (`history_insets` keeps the rows clear).
+    pub(in crate::ui) fn composer_place<E: Styled>(&self, this: E) -> E {
+        match self.look() {
+            Look::Lines => this.absolute().left_0().right_0().bottom_0(),
+            Look::Cards => this,
+        }
+    }
+
+    /// Whether the bare input row splits into circles and a field pill
+    /// (`composer_surface`).
+    pub(in crate::ui) fn composer_splits(&self) -> bool {
+        match self.look() {
+            Look::Lines => true,
+            Look::Cards => false,
+        }
+    }
+
+    /// Whether Send is an accent glyph on the composer's grey circle, not
+    /// a filled accent button.
+    pub(in crate::ui) fn bare_send_button(&self) -> bool {
+        match self.look() {
+            Look::Lines => true,
+            Look::Cards => false,
+        }
+    }
+
+    /// The header and the bars under it (pinned, translate, ...) at the
+    /// history's head: one block with round lower corners in Classic.
+    pub(in crate::ui) fn history_head<E: ParentElement>(
+        &self,
+        this: E,
+        header: Option<AnyElement>,
+        bars: Vec<AnyElement>,
+        cx: &App,
+    ) -> E {
+        match self.look() {
+            Look::Lines if header.is_some() => this.child(top_block(header, bars, cx)),
+            Look::Lines | Look::Cards => this.children(header).children(bars),
+        }
+    }
+
+    /// The info column's body: Classic's section cards sit on the window
+    /// colour under the top card.
+    pub(in crate::ui) fn info_body_frame<E: Styled>(&self, this: E, cx: &App) -> E {
+        match self.look() {
+            Look::Lines => this.bg(cx.theme().background),
+            Look::Cards => this,
+        }
+    }
+
     /// The chat header's frame: Classic's line under it, or nothing of its
     /// own: it is the first row of the bars' card (`stack_card`).
     /// Classic: no line and no fill; `top_block` paints both, round.
@@ -192,14 +243,14 @@ impl QiroApp {
 
     /// How far the history's rows keep clear of the pills over them.
     pub(in crate::ui) fn history_insets(&self) -> frame::HistoryInsets {
-        if self.look() == Look::Lines {
+        match self.look() {
             // The composer floats over the history's foot (`conversation_column`).
-            return frame::HistoryInsets {
+            Look::Lines => frame::HistoryInsets {
                 bottom: self.slices.composer_height(),
                 ..frame::HistoryInsets::ZERO
-            };
+            },
+            Look::Cards => self.conversation_frame().insets(),
         }
-        self.conversation_frame().insets()
     }
 
     /// A chat's left tab column: Classic's plain column, or a card.
@@ -445,11 +496,7 @@ pub(in crate::ui) fn composer_pill(
 
 /// Classic's header with the bars under it, as Qiro draws them: one
 /// block on the card fill whose lower corners round off (22).
-pub(in crate::ui) fn top_block(
-    header: Option<AnyElement>,
-    bars: Vec<AnyElement>,
-    cx: &App,
-) -> AnyElement {
+fn top_block(header: Option<AnyElement>, bars: Vec<AnyElement>, cx: &App) -> AnyElement {
     div()
         .flex_none()
         .flex()

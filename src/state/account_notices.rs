@@ -633,10 +633,7 @@ pub fn unconfirmed_login_message(entries: &[UnconfirmedEntry]) -> String {
             match common {
                 Some(country) => tr_with(
                     keys::Q_CORE_WE_DETECTED_NEW_LOGINS_TO_YOUR_ACCOUNT,
-                    &[
-                        ("count", &count.to_string()),
-                        ("country", &country.to_string()),
-                    ],
+                    &[("count", &count.to_string()), ("country", country)],
                 ),
                 None => tr_with(
                     keys::Q_CORE_WE_DETECTED_NEW_LOGINS_TO_YOUR_ACCOUNT_2,

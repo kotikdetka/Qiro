@@ -89,3 +89,6 @@ src/ui/notifications/linux_dbus.rs PROBE | the process's one notification-daemon
 src/ui/vanish/painted.rs PAINTED | keyed by chat and message; a chat shows in one window
 src/ui/story_editor/flow.rs NEXT | a process-wide counter that only makes rendered story file names unique; no window state
 src/ui/story_editor/paint.rs NEXT | a process-wide counter that only makes editor file names unique; no window state
+src/ui/premium_ui/stars_cover.rs COVERS | keyed by the cover's own id; it holds only the animation clock
+src/ui/settings_window/rows.rs ROW_FILTER | set and cleared around the drawing of one page
+src/ui/signin_ui.rs QR_FIRST | set by Add account and taken by the first phone screen; sign-in shows only in the main window

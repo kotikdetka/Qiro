@@ -72,10 +72,8 @@ impl QiroApp {
         let search_ph = tr(keys::Q_MISC_SEARCH);
         // The string's address changes with the language (as in
         // `sync_composer_placeholder`).
-        static SEARCH_PH_SHOWN: std::sync::atomic::AtomicUsize =
-            std::sync::atomic::AtomicUsize::new(0);
         let lang = search_ph.as_ptr() as usize;
-        if SEARCH_PH_SHOWN.swap(lang, std::sync::atomic::Ordering::Relaxed) != lang {
+        if std::mem::replace(&mut self.search_ui.placeholder_lang, lang) != lang {
             self.search_ui
                 .input
                 .update(cx, |input, cx| input.set_placeholder(search_ph, window, cx));

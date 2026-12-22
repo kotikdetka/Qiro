@@ -291,7 +291,7 @@ fn the_strip_fits_a_narrowed_list(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn the_strip_fits_the_one_column_layout(cx: &mut TestAppContext) {
-    let (app, mut vcx) = open_sized(cx, 520., 800.);
+    let (app, mut vcx) = open_sized(cx, 440., 800.);
     let vcx = &mut vcx;
     // One column shows the list only while no chat is open.
     app.update(vcx, |app, cx| {

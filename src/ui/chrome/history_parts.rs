@@ -6,12 +6,12 @@ use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::layout_style::{ChromeMetrics, Look};
 
-/// The ink of a mark: Classic's bar fill, or the service pill's fill, and
-/// the text colour both draw with.
+/// The ink of a mark: Classic's bar, or the service pill, fill and text.
 pub(in crate::ui) struct MarkInk {
     pub bar: Hsla,
     pub pill: Hsla,
-    pub text: Hsla,
+    pub bar_text: Hsla,
+    pub pill_text: Hsla,
 }
 
 /// The "Unread messages" mark around its label: Classic's full-width bar
@@ -26,7 +26,7 @@ pub(in crate::ui) fn unread_mark<E: ParentElement + Styled + FluentBuilder>(
     ink: MarkInk,
     metrics: &ChromeMetrics,
 ) -> E {
-    let row = row.w_full().text_xs().font_medium().text_color(ink.text);
+    let row = row.w_full().text_xs().font_medium();
     match metrics.look {
         // Qiro `historyUnreadBarHeight` 32, margin 8 above, semibold,
         // a hairline under it.
@@ -41,6 +41,7 @@ pub(in crate::ui) fn unread_mark<E: ParentElement + Styled + FluentBuilder>(
                 .font_semibold()
                 .text_size(px(13.))
                 .bg(ink.bar)
+                .text_color(ink.bar_text)
                 .child(wide(div().w_full().flex().justify_center().child(label))),
         ),
         Look::Cards => row.my_2().flex().justify_center().child(
@@ -49,6 +50,7 @@ pub(in crate::ui) fn unread_mark<E: ParentElement + Styled + FluentBuilder>(
                 .py_0p5()
                 .rounded_full()
                 .bg(ink.pill)
+                .text_color(ink.pill_text)
                 .child(label),
         ),
     }

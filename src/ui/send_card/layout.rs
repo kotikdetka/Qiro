@@ -21,17 +21,18 @@ pub(super) const MESSAGE_GAP: i32 = 8;
 pub(super) const PREVIEW_FLOOR: i32 = 120;
 /// What the box keeps of its height outside the part that scrolls: the
 /// title, a caption of one line, the buttons and the box's own insets.
-const BOX_OUTER: i32 = 164;
+const BOX_OUTER: i32 = 184;
 /// One more line of caption.
 const CAPTION_LINE: i32 = 20;
 /// The most lines the caption grows to (the composer's `auto_grow`).
 const CAPTION_LINES: usize = 8;
 /// Inside the part that scrolls, around the media: the inset and border of
-/// the previews, and the space and line under the options.
-const PREVIEWS_INSET: i32 = 27;
-/// An option row with the gap over it, and the gap over the first.
-const OPTION_ROW: i32 = 32;
-const OPTIONS_GAP: i32 = 4;
+/// the previews, and the space under the options.
+const PREVIEWS_INSET: i32 = 10;
+/// An option row with the line under it, and the gap over the card less
+/// the last row's line.
+const OPTION_ROW: i32 = 46;
+const OPTIONS_GAP: i32 = 11;
 /// A file row with the gap over it, and the most the list of files takes
 /// before it scrolls by itself (`send_card_files`).
 const FILE_ROW: i32 = 54;

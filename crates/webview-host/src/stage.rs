@@ -831,7 +831,9 @@ mod tests {
             .unwrap();
         assert_eq!(flushed, vec!["emit2"]);
         let loaded = t0 + Duration::from_secs(2);
-        assert!(!stage.on_reveal_deadline(loaded + BOT_REVEAL_DELAY - Duration::from_millis(1)));
+        assert!(!stage.on_reveal_deadline(
+            loaded + BOT_REVEAL_DELAY.saturating_sub(Duration::from_millis(1))
+        ));
         assert!(stage.on_reveal_deadline(loaded + BOT_REVEAL_DELAY));
         assert!(stage.is_visible());
         assert!(stage.on_renderer_terminated());

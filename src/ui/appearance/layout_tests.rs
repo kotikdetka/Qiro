@@ -14,8 +14,18 @@ use gpui_kit::{AppContext, Entity, TestAppContext, VisualTestContext, px, size};
 use qiro::layout_style::{CLASSIC, Chrome, FLOATING, LayoutStyle};
 use qiro::settings_catalog::Page;
 
-/// A tile is a radio's content, found by its debug selector.
-fn click_tile(vcx: &mut VisualTestContext, style: LayoutStyle) {
+/// A tile is a radio's content, found by its debug selector. The page
+/// scrolls under it first.
+fn click_tile(app: &Entity<QiroApp>, vcx: &mut VisualTestContext, style: LayoutStyle) {
+    let bounds = vcx.debug_bounds(tile_selector(style)).expect("tile");
+    app.read_with(vcx, |app, _| {
+        let scroll = &app.settings.page_scroll;
+        let mut offset = scroll.offset();
+        offset.y -= bounds.center().y - scroll.bounds().center().y;
+        scroll.set_offset(offset);
+    });
+    app.update(vcx, |_, cx| cx.notify());
+    frames(vcx);
     let bounds = vcx.debug_bounds(tile_selector(style)).expect("tile");
     vcx.simulate_click(bounds.center(), gpui_kit::Modifiers::default());
 }
@@ -61,12 +71,12 @@ fn the_picker_saves_the_layout_and_the_window_follows_it(cx: &mut TestAppContext
 
     app.update(vcx, |app, cx| app.open_settings(Some(Page::Appearance), cx));
     frames(vcx);
-    click_tile(vcx, LayoutStyle::Floating);
+    click_tile(&app, vcx, LayoutStyle::Floating);
     frames(vcx);
     assert_eq!(QiroApp::load_appearance().layout, LayoutStyle::Floating);
     assert_eq!(chrome(&app, vcx).metrics, &FLOATING);
 
-    click_tile(vcx, LayoutStyle::Classic);
+    click_tile(&app, vcx, LayoutStyle::Classic);
     frames(vcx);
     assert_eq!(QiroApp::load_appearance().layout, LayoutStyle::Classic);
     assert_eq!(chrome(&app, vcx), Chrome::CLASSIC);
@@ -130,7 +140,7 @@ fn floating_without_a_wallpaper_offers_one(cx: &mut TestAppContext) {
         "Classic"
     );
 
-    click_tile(vcx, LayoutStyle::Floating);
+    click_tile(&app, vcx, LayoutStyle::Floating);
     frames(vcx);
     let offer = vcx.debug_bounds("layout-wallpaper-offer").expect("offered");
     let picker = vcx
@@ -156,7 +166,7 @@ fn floating_without_a_wallpaper_offers_one(cx: &mut TestAppContext) {
     });
     frames(vcx);
     assert!(vcx.debug_bounds("layout-wallpaper-offer").is_some());
-    click_tile(vcx, LayoutStyle::Classic);
+    click_tile(&app, vcx, LayoutStyle::Classic);
     frames(vcx);
     assert!(vcx.debug_bounds("layout-wallpaper-offer").is_none());
 }

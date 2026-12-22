@@ -441,20 +441,17 @@ impl QiroApp {
                                     cx.notify();
                                 })),
                         )
-                        .child(
-                            div().text_sm().text_color(muted).child(tr_with(
-                                keys::Q_CORE_WILL_BE_ABLE_TO_SEE_YOUR_PHONE,
-                                &[(
-                                    "name",
-                                    &(if name.is_empty() {
-                                        tr(keys::Q_PEOPLE_THE_CONTACT)
-                                    } else {
-                                        &name
-                                    })
-                                    .to_string(),
-                                )],
-                            )),
-                        );
+                        .child(div().text_sm().text_color(muted).child(tr_with(
+                            keys::Q_CORE_WILL_BE_ABLE_TO_SEE_YOUR_PHONE,
+                            &[(
+                                "name",
+                                (if name.is_empty() {
+                                    tr(keys::Q_PEOPLE_THE_CONTACT)
+                                } else {
+                                    &name
+                                }),
+                            )],
+                        )));
                 }
                 let footer = div()
                     .flex()

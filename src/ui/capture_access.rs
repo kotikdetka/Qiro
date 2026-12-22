@@ -117,11 +117,7 @@ fn denied_note(camera: bool) -> String {
     };
     tr_with(
         keys::Q_MISC_QIRO_NEEDS_ACCESS_TO_YOUR,
-        &[
-            ("device", &device.to_string()),
-            ("device_2", &device.to_string()),
-            ("pane", &pane.to_string()),
-        ],
+        &[("device", device), ("device_2", device), ("pane", pane)],
     )
 }
 

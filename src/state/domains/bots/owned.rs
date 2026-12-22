@@ -391,7 +391,7 @@ impl Session {
                 {
                     *save = BotSave::Failed(tr_with(
                         keys::Q_CORE_COULD_NOT_SAVE_ERROR,
-                        &[("what", &what.to_string()), ("code", &err.code.to_string())],
+                        &[("what", what), ("code", &err.code.to_string())],
                     ));
                 }
             }
@@ -426,7 +426,7 @@ impl Session {
                             keys::Q_CORE_COULD_NOT_CREATE_THE_BOT_ERROR,
                             &[
                                 ("code", &err.code.to_string()),
-                                ("", &(crate::owned_bots::CREATE_FAILED_HINT).to_string()),
+                                ("", (crate::owned_bots::CREATE_FAILED_HINT)),
                             ],
                         )
                     }));

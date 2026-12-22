@@ -39,6 +39,7 @@ fn open(cx: &mut TestAppContext, demo: &str) -> (Entity<QiroApp>, VisualTestCont
         Root::new(shell, window, cx)
     });
     let app: Entity<QiroApp> = slot.borrow().clone().expect("app");
+    app.update(cx, |app, _| app.appearance.messages_left = false);
     let mut vcx = VisualTestContext::from_window(handle.into(), cx);
     frames(&mut vcx);
     (app, vcx)

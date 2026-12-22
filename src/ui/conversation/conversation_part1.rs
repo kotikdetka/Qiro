@@ -278,7 +278,7 @@ impl QiroApp {
         // Qiro splits the bare composer into circles and a field pill;
         // any bar over the row (reply, edit, forward, link preview, ...)
         // or a bot's Menu button keeps one bubble.
-        let split = self.look() == qiro::layout_style::Look::Lines
+        let split = self.composer_splits()
             && show_attach
             && bot_menu.is_none()
             && rich_preview.is_none()
@@ -560,15 +560,7 @@ impl QiroApp {
             .flex_1()
             .min_h_0()
             .min_w_0()
-            .map(|this| {
-                if self.look() == qiro::layout_style::Look::Lines && header.is_some() {
-                    // Qiro: the header and the bars under it (pinned,
-                    // translate, ...) are one block whose lower corners round off.
-                    this.child(crate::ui::chrome::top_block(header, bars, cx))
-                } else {
-                    this.children(header).children(bars)
-                }
-            })
+            .map(|this| self.history_head(this, header, bars, cx))
             .child(body)
     }
 

@@ -399,23 +399,23 @@ pub fn block_title(from_self: bool, from: &str, changes: Option<Changes>) -> Str
         None if from_self => tr(keys::Q_CORE_YOU_SUGGEST_TO_POST_THIS_MESSAGE).into(),
         None => tr_with(
             keys::Q_CORE_SUGGESTS_TO_POST_THIS_MESSAGE,
-            &[("from", &from.to_string())],
+            &[("from", from)],
         ),
         Some(c) if c.message => tr_with(
             keys::Q_CORE_SUGGESTS_CHANGES_FOR_THE_MESSAGE,
-            &[("from", &from.to_string())],
+            &[("from", from)],
         ),
         Some(c) if c.price && c.date => tr_with(
             keys::Q_CORE_SUGGESTS_A_NEW_PRICE_AND_TIME_FOR,
-            &[("from", &from.to_string())],
+            &[("from", from)],
         ),
         Some(c) if c.price => tr_with(
             keys::Q_CORE_SUGGESTS_A_NEW_PRICE_FOR_THE_MESSAGE,
-            &[("from", &from.to_string())],
+            &[("from", from)],
         ),
         Some(_) => tr_with(
             keys::Q_CORE_SUGGESTS_A_NEW_TIME_FOR_THE_MESSAGE,
-            &[("from", &from.to_string())],
+            &[("from", from)],
         ),
     }
 }

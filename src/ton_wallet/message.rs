@@ -126,10 +126,7 @@ impl TonConnectRequest {
         let base = if name.is_empty() {
             tr(keys::Q_CORE_WALLET_REQUEST).to_string()
         } else {
-            tr_with(
-                keys::Q_CORE_WALLET_REQUEST_FROM,
-                &[("name", &name.to_string())],
-            )
+            tr_with(keys::Q_CORE_WALLET_REQUEST_FROM, &[("name", name)])
         };
         match self.state {
             TonConnectRequestState::Unanswered { .. } => base,

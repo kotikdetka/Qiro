@@ -243,12 +243,15 @@ impl QiroApp {
             multiple: false,
             prompt: Some(tr(keys::ATTACH_PHOTO_OR_VIDEO).into()),
         });
-        cx.spawn_in(window, async move |this, cx| {
+        self.spawn_screen_in(window, cx, async move |this, cx| {
             if let Ok(Ok(Some(paths))) = picker.await
                 && !paths.is_empty()
             {
                 let _ = this.update_in(cx, |this, window, cx| {
-                    this.start_new_story(ChatId(me), Some(paths), window, cx);
+                    // The main menu shows only in the main window.
+                    this.as_asked_by(None, |this| {
+                        this.start_new_story(ChatId(me), Some(paths), window, cx);
+                    });
                 });
             }
         })

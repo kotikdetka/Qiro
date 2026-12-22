@@ -27,7 +27,13 @@ fn new_app(cx: &mut TestAppContext) -> (Entity<QiroApp>, VisualTestContext) {
         Root::new(shell, window, cx)
     });
     let app = slot.borrow().clone().unwrap();
-    let vcx = VisualTestContext::from_window(handle.into(), cx);
+    let mut vcx = VisualTestContext::from_window(handle.into(), cx);
+    vcx.run_until_parked();
+    // A fresh profile draws the bundled set; these start from the system's.
+    app.update(&mut vcx, |app, cx| {
+        app.choose_emoji_set(EmojiSetId::System, cx)
+    });
+    vcx.run_until_parked();
     (app, vcx)
 }
 

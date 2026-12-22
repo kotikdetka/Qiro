@@ -180,6 +180,20 @@ fn classic_folder_switch_springs_underline_on_animation_layer(cx: &mut TestAppCo
     let app: Entity<QiroApp> = slot.borrow().clone().expect("app");
     let mut vcx = VisualTestContext::from_window(handle.into(), cx);
     app.update(&mut vcx, |app, cx| {
+        // The strip shows once the user has a folder.
+        app.demo_session
+            .as_mut()
+            .expect("demo session")
+            .chat_list
+            .chat_folders
+            .push(qiro::telegram::envelope::ChatFolderInfo {
+                id: 2,
+                name: "Work".into(),
+                icon_name: "Work".into(),
+                color_id: -1,
+                is_shareable: false,
+                has_my_invite_links: false,
+            });
         app.set_appearance(cx, |appearance| appearance.layout = LayoutStyle::Classic);
     });
     vcx.run_until_parked();

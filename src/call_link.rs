@@ -95,7 +95,7 @@ pub fn step_note(step: CallLinkStep, live_stream: bool) -> Option<String> {
         CallLinkStep::NoCall => Some(bad_link_note().into()),
         CallLinkStep::AlreadyJoined => Some(tr_with(
             keys::Q_CORE_YOU_ARE_ALREADY_IN_THIS,
-            &[("what", &what.to_string())],
+            &[("what", what)],
         )),
         // Busy: no note; the leave confirmation box answers it
         // (`CallLinkConfirm`).

@@ -131,10 +131,7 @@ pub fn error_note(purpose: GiftMarketPurpose, reason: &str) -> String {
         GiftMarketPurpose::GiftsForCrafting { .. } => tr(keys::Q_CORE_LOAD_THE_GIFTS_FOR_CRAFTING),
         GiftMarketPurpose::Craft => tr(keys::Q_CORE_CRAFT_THE_GIFT),
     };
-    tr_with(
-        keys::Q_CORE_COULDNT,
-        &[("what", &what.to_string()), ("reason", &reason.to_string())],
-    )
+    tr_with(keys::Q_CORE_COULDNT, &[("what", what), ("reason", reason)])
 }
 
 fn int(value: Option<&Value>) -> i64 {

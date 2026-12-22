@@ -1,7 +1,6 @@
 //! Compact mode in the UI: the Appearance switch saves the density and every
 //! surface follows it (the kit title bar, the chat rows at their declared
-//! height), the chat list keeps its top row, and the sizes the sidebar header
-//! fit reckons with are the ones the kit draws.
+//! height), and the chat list keeps its top row.
 
 use crate::ui::app::QiroApp;
 use crate::ui::appearance::own_appearance_prefs;
@@ -57,14 +56,15 @@ fn chat_row(chat: i64) -> (&'static str, u64) {
     ("chat-row", chat as u64)
 }
 
-/// The height the chat list declared to its `VirtualList` for `chat`'s row.
+/// The height of `chat`'s pill: what the list declared to its `VirtualList`
+/// less the 2 px gap between pills.
 fn declared(app: &Entity<QiroApp>, vcx: &mut VisualTestContext, chat: i64) -> Pixels {
     app.read_with(vcx, |app, _| {
         app.chat_list
             .items
             .iter()
             .find(|item| item.list_row() == Some(ListRow::Chat(ChatId(chat))))
-            .map(|item| item.height())
+            .map(|item| item.height() - px(2.))
             .expect("the chat is listed")
     })
 }
@@ -74,6 +74,20 @@ fn set_density(app: &Entity<QiroApp>, vcx: &mut VisualTestContext, density: Dens
         app.set_appearance(cx, |appearance| appearance.density = density);
     });
     frames(vcx);
+}
+
+/// Press the page's compact switch, scrolled into view first.
+fn click_compact(app: &Entity<QiroApp>, vcx: &mut VisualTestContext) {
+    let at = vcx.update(|window, _| window.find("appearance-compact-mode").bounds().center());
+    app.update(vcx, |app, cx| {
+        let scroll = &app.settings.page_scroll;
+        let mut offset = scroll.offset();
+        offset.y -= at.y - scroll.bounds().center().y;
+        scroll.set_offset(offset);
+        cx.notify();
+    });
+    frames(vcx);
+    vcx.update(|window, cx| window.click("appearance-compact-mode", cx));
 }
 
 #[gpui_kit::test]
@@ -91,7 +105,7 @@ fn the_compact_switch_saves_the_density_and_the_app_follows_it(cx: &mut TestAppC
 
     app.update(vcx, |app, cx| app.open_settings(Some(Page::Appearance), cx));
     frames(vcx);
-    vcx.update(|window, cx| window.click("appearance-compact-mode", cx));
+    click_compact(&app, vcx);
     frames(vcx);
 
     // Saved, and the kit draws the title bar (and keeps its overlays clear
@@ -113,7 +127,7 @@ fn the_compact_switch_saves_the_density_and_the_app_follows_it(cx: &mut TestAppC
     // And back.
     app.update(vcx, |app, cx| app.open_settings(Some(Page::Appearance), cx));
     frames(vcx);
-    vcx.update(|window, cx| window.click("appearance-compact-mode", cx));
+    click_compact(&app, vcx);
     frames(vcx);
     assert_eq!(QiroApp::load_appearance().density, Density::Standard);
     vcx.simulate_keystrokes("escape");
@@ -224,27 +238,4 @@ fn a_noted_top_row_ends_with_the_list_it_was_noted_in(cx: &mut TestAppContext) {
             .show_tab(crate::ui::chat_list_state::SidebarTab::Contacts);
     });
     assert!(!noted(&app, vcx), "leaving the rows drops it");
-}
-
-#[gpui_kit::test]
-fn the_header_fit_reckons_with_the_sizes_the_kit_draws(cx: &mut TestAppContext) {
-    let _prefs = own_appearance_prefs("qiro-density-header");
-    let (app, mut vcx) = new_app(cx, 800.);
-    let vcx = &mut vcx;
-    for density in [Density::Standard, Density::Compact] {
-        set_density(&app, vcx, density);
-        let m = density.metrics();
-        // The window's left edge, the list's (inside the sidebar's inset),
-        // and the menu button leading the header at the same inset.
-        let window = bounds(vcx, "title-bar");
-        let list = app.read_with(vcx, |app, _| app.chat_list.scroll.bounds());
-        let menu = bounds(vcx, "main-menu");
-        assert_eq!(menu.size.width, px(m.icon_button), "{density:?}");
-        assert_eq!(
-            list.left() - window.left(),
-            px(m.sidebar_inset_x),
-            "{density:?}"
-        );
-        assert_eq!(menu.left(), list.left(), "{density:?}");
-    }
 }

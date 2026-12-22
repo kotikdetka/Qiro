@@ -64,7 +64,7 @@ pub(super) fn scheduled_message_label(message: &ParsedMessage, kind: ScheduleKin
             } else {
                 tr_with(
                     keys::Q_CORE_FOR,
-                    &[("noun", &noun.to_string()), ("when", &when.to_string())],
+                    &[("noun", noun), ("when", &when.to_string())],
                 )
             }
         }

@@ -44,6 +44,11 @@ fn whats_new_opens_once_from_settings_and_esc_closes_it(cx: &mut TestAppContext)
         cx.notify();
     });
     frames(vcx);
+    app.update(vcx, |app, cx| {
+        app.settings.list_scroll.scroll_to_bottom();
+        cx.notify();
+    });
+    frames(vcx);
     vcx.update(|window, cx| window.click("settings-whats-new", cx));
     frames(vcx);
     let handle = app

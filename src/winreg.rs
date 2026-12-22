@@ -191,7 +191,7 @@ mod tests {
         assert_eq!(get_string(&key, "Value").unwrap(), None);
         // Deleting again is a no-op.
         delete_value(&key, "Value").unwrap();
-        delete_tree(&key);
+        delete_tree(&key).unwrap();
     }
 
     #[test]
@@ -203,6 +203,6 @@ mod tests {
             get_string(&key, "Long").unwrap().as_deref(),
             Some(long.as_str())
         );
-        delete_tree(&key);
+        delete_tree(&key).unwrap();
     }
 }

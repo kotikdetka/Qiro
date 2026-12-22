@@ -205,7 +205,7 @@ impl QiroApp {
             }
             return;
         }
-        let timer = self.spawn_screen(cx, async move |this, cx| {
+        let timer = self.spawn_scoped(cx, async move |this, cx| {
             cx.background_executor().timer(CLOSE_FADE).await;
             this.update(cx, |this, cx| {
                 if let Some(modal) = this

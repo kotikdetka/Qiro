@@ -64,7 +64,7 @@ pub fn delivery_description(delivery: &CodeDelivery, phone: &str) -> String {
             "" => tr(keys::Q_CORE_TELEGRAM_WILL_CALL_YOU_AND_HANG_UP).into(),
             pattern => tr_with(
                 keys::Q_CORE_TELEGRAM_WILL_CALL_YOU_FROM_A_NUMBER,
-                &[("pattern", &pattern.to_string())],
+                &[("pattern", pattern)],
             ),
         },
         CodeKind::MissedCall => {
@@ -79,10 +79,7 @@ pub fn delivery_description(delivery: &CodeDelivery, phone: &str) -> String {
                 ),
                 prefix => tr_with(
                     keys::Q_CORE_TELEGRAM_WILL_CALL_YOU_FROM_A_NUMBER_2,
-                    &[
-                        ("prefix", &prefix.to_string()),
-                        ("digits", &digits.to_string()),
-                    ],
+                    &[("prefix", prefix), ("digits", &digits.to_string())],
                 ),
             }
         }
@@ -93,7 +90,7 @@ pub fn delivery_description(delivery: &CodeDelivery, phone: &str) -> String {
             } else {
                 tr_with(
                     keys::Q_CORE_GET_THE_CODE_FOR_IN_THE_ANONYMOUS,
-                    &[("phone", &phone.to_string())],
+                    &[("phone", phone)],
                 )
             }
         }
@@ -106,10 +103,7 @@ pub fn code_step_body(delivery: &CodeDelivery, code_length: Option<i32>, phone: 
     let mut body = String::new();
     // Fragment names the number itself.
     if !phone.is_empty() && delivery.kind != CodeKind::Fragment {
-        body.push_str(&tr_with(
-            keys::Q_CORE_CODE_FOR,
-            &[("phone", &phone.to_string())],
-        ));
+        body.push_str(&tr_with(keys::Q_CORE_CODE_FOR, &[("phone", phone)]));
     }
     body.push_str(&delivery_description(delivery, phone));
     // A missed call already says how many digits to type.

@@ -262,7 +262,7 @@ pub fn joined_emojis(chosen: &[String]) -> String {
 pub fn custom_emoji_preview_label(title: &str) -> String {
     tr_with(
         keys::Q_CORE_THIS_EMOJI_IS_FROM_THE_PACK,
-        &[("title", &title.to_string())],
+        &[("title", title)],
     )
 }
 

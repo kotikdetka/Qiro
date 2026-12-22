@@ -543,7 +543,6 @@
 "qro_media_quiz_explanation" = "Quiz explanation";
 "qro_media_quiz_explanation_optional_200_max" = "Quiz explanation (optional, 200 max)";
 "qro_media_react" = "React…";
-"qro_media_react_2" = "React";
 "qro_media_react_with" = "React with {emoji}";
 "qro_media_react_with_custom_emoji" = "React with custom emoji {id}";
 "qro_media_reacted" = "Reacted ❤";

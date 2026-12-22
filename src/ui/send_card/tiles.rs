@@ -279,7 +279,7 @@ impl QiroApp {
                         .child(badge),
                 )
             })
-            .child(self.send_card_tile_controls(index, attachment, tile.width, cx))
+            .child(self.send_card_tile_controls(index, attachment, cx))
             .into_any_element()
     }
 
@@ -289,7 +289,6 @@ impl QiroApp {
         &self,
         index: usize,
         attachment: &ComposerAttachment,
-        width: i32,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let actions = self.send_card_tile_actions(attachment);
@@ -311,7 +310,6 @@ impl QiroApp {
             .rounded_full()
             .bg(black().opacity(0.55));
         // Qiro: everything a tile does sits behind ⋮, Remove beside it.
-        let _ = width;
         let menu_actions: Vec<TileAction> = actions
             .iter()
             .copied()
@@ -322,12 +320,25 @@ impl QiroApp {
         let remove = actions
             .iter()
             .any(|action| matches!(action, TileAction::Remove))
-            .then(|| self.send_card_tile_button(&item, index, attachment, TileAction::Remove, cx));
+            .then(|| self.send_card_remove_button(&item, index, attachment, cx));
+        // The edit is still being saved.
+        let rendering = attachment.extras.photo_render().is_some();
         pill.when(!menu_actions.is_empty(), |pill| {
             pill.child(
                 on_media(Button::new(("send-card-more", index as u64)), cx)
-                    .icon(IconName::EllipsisVertical)
-                    .debug_selector(move || format!("send-card-more-{index}"))
+                    .map(|button| {
+                        if rendering {
+                            button
+                                .icon(Spinner::new().color(white()))
+                                .debug_selector(move || {
+                                    format!("composer-attach-rendering-{index}")
+                                })
+                        } else {
+                            button
+                                .icon(IconName::EllipsisVertical)
+                                .debug_selector(move || format!("send-card-more-{index}"))
+                        }
+                    })
                     .tooltip(tr(keys::Q_CHAT_MORE))
                     .dropdown_menu(move |popup, _, _| {
                         tile_menu(popup, menu_item.clone(), &menu_actions, owner.clone())
@@ -383,97 +394,24 @@ impl QiroApp {
         actions
     }
 
-    fn send_card_tile_button(
+    fn send_card_remove_button(
         &self,
         item: &TrayItem,
         index: usize,
         attachment: &ComposerAttachment,
-        action: TileAction,
         cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let id = index as u64;
-        match action {
-            TileAction::Edit(kind) => {
-                // Its edit is still being saved.
-                let rendering = attachment.extras.photo_render().is_some();
-                on_media(Button::new(("send-card-edit", id)), cx)
-                    .map(|button| {
-                        if rendering {
-                            button
-                                .icon(Spinner::new().color(white()))
-                                .debug_selector(move || {
-                                    format!("composer-attach-rendering-{index}")
-                                })
-                        } else {
-                            button.icon(IconName::Pencil)
-                        }
-                    })
-                    .tooltip(kind.label())
-                    .on_click({
-                        let item = item.clone();
-                        cx.listener(move |this, _, window, cx| {
-                            this.edit_send_card_item(&item, kind, window, cx)
-                        })
-                    })
-                    .into_any_element()
-            }
-            TileAction::Spoiler { hidden } => chosen_mark(
-                hidden,
-                on_media_state(Button::new(("send-card-spoiler", id)), hidden, cx)
-                    .icon(IconName::EyeOff)
-                    .debug_selector(move || format!("send-card-spoiler-{index}"))
-                    .tooltip(spoiler_label(hidden))
-                    .on_click({
-                        let item = item.clone();
-                        cx.listener(move |this, _, _, cx| {
-                            this.act_on_tile(&item, |this, index| {
-                                this.toggle_attachment_spoiler(index, cx)
-                            })
-                        })
-                    }),
-            ),
-            TileAction::Cover { chosen: false } => {
-                on_media(Button::new(("send-card-cover", id)), cx)
-                    .icon(IconName::Image)
-                    .tooltip(tr(keys::Q_OPS_EDIT_COVER))
-                    .on_click({
-                        let item = item.clone();
-                        cx.listener(move |this, _, _, cx| {
-                            this.act_on_tile(&item, |this, index| {
-                                this.pick_attachment_cover(index, cx)
-                            })
-                        })
-                    })
-                    .into_any_element()
-            }
-            TileAction::Cover { chosen: true } => {
-                let owner = cx.entity().downgrade();
-                chosen_mark(
-                    true,
-                    on_media_state(Button::new(("send-card-cover", id)), true, cx)
-                        .icon(IconName::Image)
-                        .tooltip(tr(keys::Q_OPS_COVER))
-                        .dropdown_menu({
-                            let item = item.clone();
-                            move |popup, _, _| cover_items(popup, item.clone(), true, owner.clone())
-                        }),
-                )
-            }
-            TileAction::Remove => on_media(Button::new(("send-card-remove", id)), cx)
-                .icon(IconName::X)
-                .tooltip(tr(keys::BOX_REMOVE))
-                .accessibility_label(tr_with(
-                    keys::Q_CHAT_REMOVE_ATTACHMENT,
-                    &[("name", &attachment.file_name)],
-                ))
-                .on_click({
-                    let item = item.clone();
-                    cx.listener(move |this, _, _, cx| {
-                        this.act_on_tile(&item, |this, index| this.remove_attachment(index, cx))
-                    })
-                })
-                .into_any_element(),
-        }
+    ) -> Button {
+        let item = item.clone();
+        on_media(Button::new(("send-card-remove", index as u64)), cx)
+            .icon(IconName::X)
+            .tooltip(tr(keys::BOX_REMOVE))
+            .accessibility_label(tr_with(
+                keys::Q_CHAT_REMOVE_ATTACHMENT,
+                &[("name", &attachment.file_name)],
+            ))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.act_on_tile(&item, |this, index| this.remove_attachment(index, cx))
+            }))
     }
 
     /// Where the entry `item` was drawn for is in the open tray now, if it
@@ -700,30 +638,6 @@ fn on_media(button: Button, cx: &App) -> Button {
         .hover(white().opacity(0.2))
         .active(white().opacity(0.3));
     button.custom(style).small().rounded_full()
-}
-
-/// A control that shows a choice: [`on_media`] while it is off, dark on
-/// the white of [`chosen_mark`] while it is on (a hidden spoiler, a chosen
-/// cover).
-fn on_media_state(button: Button, chosen: bool, cx: &App) -> Button {
-    if !chosen {
-        return on_media(button, cx);
-    }
-    let style = ButtonCustomVariant::new(cx)
-        .color(transparent_black())
-        .foreground(black())
-        .hover(black().opacity(0.15))
-        .active(black().opacity(0.25));
-    button.custom(style).small().rounded_full()
-}
-
-/// The white disc under a control whose choice is on.
-fn chosen_mark(chosen: bool, control: impl IntoElement) -> AnyElement {
-    div()
-        .rounded_full()
-        .when(chosen, |mark| mark.bg(white()))
-        .child(control)
-        .into_any_element()
 }
 
 /// A hidden spoiler: darkened under tdesktop's drifting specks, the way

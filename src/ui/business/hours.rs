@@ -271,10 +271,7 @@ impl QiroApp {
                     .child(
                         Switch::new(("business-day-open", index as u64))
                             .checked(open)
-                            .accessibility_label(tr_with(
-                                keys::Q_CORE_OPEN,
-                                &[("name", &name.to_string())],
-                            ))
+                            .accessibility_label(tr_with(keys::Q_CORE_OPEN, &[("name", name)]))
                             .on_click(cx.listener(move |this, &on: &bool, _, cx| {
                                 let all_day: &[Interval] = if on { &[(0, DAY)] } else { &[] };
                                 this.set_business_day(index, all_day, cx);

@@ -699,10 +699,7 @@ impl QiroApp {
                 S::Failed { reason, .. } => {
                     column = column.child(div().text_xs().text_color(danger()).child(tr_with(
                         keys::Q_CORE_FAILED_2,
-                        &[
-                            ("kind", &op.kind.label().to_string()),
-                            ("reason", &reason.to_string()),
-                        ],
+                        &[("kind", op.kind.label()), ("reason", &reason.to_string())],
                     )));
                 }
                 S::Succeeded { .. } => {}

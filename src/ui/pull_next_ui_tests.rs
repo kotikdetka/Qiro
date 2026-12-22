@@ -33,6 +33,8 @@ fn new_app(cx: &mut TestAppContext, width: f32) -> (Entity<QiroApp>, VisualTestC
         Root::new(shell, window, cx)
     });
     let app: Entity<QiroApp> = slot.borrow().clone().unwrap();
+    // Own messages on the right: the wide layout is what moves them.
+    app.update(cx, |app, _| app.appearance.messages_left = false);
     let vcx = VisualTestContext::from_window(handle.into(), cx);
     (app, vcx)
 }
@@ -111,16 +113,16 @@ fn own_the_channel(app: &Entity<QiroApp>, cx: &mut VisualTestContext) {
 }
 
 fn open_emoji_panel(app: &Entity<QiroApp>, cx: &mut VisualTestContext) -> Point<Pixels> {
+    // The panel opens on the wall clock: at its full size at once here.
+    cx.update(|_, cx| cx.set_reduce_motion(true));
     app.update(cx, |app, cx| app.open_media_panel(PanelTab::Emoji, cx));
     frames(cx);
     app.read_with(cx, |app, _| {
-        let history = app
-            .history
-            .viewport
-            .get()
-            .map(|view| view.full)
-            .expect("history painted");
-        point(history.left() + px(100.), history.bottom() - px(100.))
+        let view = app.history.viewport.get().expect("history painted");
+        point(
+            view.full.right() - px(150.),
+            view.readable.bottom() - px(200.),
+        )
     })
 }
 
@@ -135,6 +137,10 @@ fn a_wheel_over_the_media_panel_is_the_panels_alone(cx: &mut TestAppContext) {
     let panel_top = |app: &QiroApp| app.pickers.media_panel.list.logical_scroll_top();
     let before = app.read_with(vcx, |app, _| panel_top(app));
 
+    // The first rows scrolled in load their emoji sheet, which redraws
+    // every window once.
+    pull(vcx, at, 1);
+    vcx.run_until_parked();
     let _ = take_slice_renders();
     pull(vcx, at, 4);
     vcx.run_until_parked();

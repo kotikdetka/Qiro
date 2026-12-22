@@ -230,6 +230,17 @@ pub(crate) fn apply(colors: &mut ThemeColor, palette: &Palette) {
     ensure_danger_aa(colors, dark);
 }
 
+/// Qiro's own themes (DESIGN.md "Форма"): fields and setting groups are
+/// filled with surface step 3 (`msgInBg`) instead of outlined on the window
+/// colour; buttons take a tonal fill over whatever they sit on.
+pub(crate) fn apply_qiro_controls(colors: &mut ThemeColor, palette: &Palette) {
+    use PaletteKey as K;
+    let c = |key: K| hsla(palette.rgba(key));
+    let step3 = c(K::MsgInBg);
+    colors.input = step3;
+    colors.group_box = step3;
+}
+
 #[cfg(test)]
 mod tests {
     use super::{apply, hsla};
@@ -326,15 +337,4 @@ mod tests {
             );
         }
     }
-}
-
-/// Qiro's own themes (DESIGN.md "Форма"): fields and setting groups are
-/// filled with surface step 3 (`msgInBg`) instead of outlined on the window
-/// colour; buttons take a tonal fill over whatever they sit on.
-pub(crate) fn apply_qiro_controls(colors: &mut ThemeColor, palette: &Palette) {
-    use PaletteKey as K;
-    let c = |key: K| hsla(palette.rgba(key));
-    let step3 = c(K::MsgInBg);
-    colors.input = step3;
-    colors.group_box = step3;
 }

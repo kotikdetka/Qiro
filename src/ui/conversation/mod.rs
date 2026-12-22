@@ -411,15 +411,11 @@ fn unread_divider(
     // Qiro `historyUnreadBarBg` is the panel fill and its text the
     // accent (`historyUnreadBarFg`); the pill over cards keeps the service
     // ink.
-    let classic = metrics.look == qiro::layout_style::Look::Lines;
     let ink = super::chrome::history_parts::MarkInk {
         bar: theme.sidebar,
         pill: super::chat_palette::service_bg(theme.secondary),
-        text: if classic {
-            theme.primary
-        } else {
-            theme.secondary_foreground
-        },
+        bar_text: theme.primary,
+        pill_text: theme.secondary_foreground,
     };
     let row = div()
         .relative()

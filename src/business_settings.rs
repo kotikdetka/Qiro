@@ -482,10 +482,7 @@ impl BusinessSettingKind {
 pub fn save_error_line(kind: BusinessSettingKind, reason: &str) -> String {
     tr_with(
         keys::Q_CORE_COULDNT_SAVE_THE,
-        &[
-            ("kind", &kind.label().to_string()),
-            ("reason", &reason.to_string()),
-        ],
+        &[("kind", kind.label()), ("reason", reason)],
     )
 }
 

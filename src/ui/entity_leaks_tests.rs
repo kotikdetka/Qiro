@@ -594,6 +594,8 @@ fn a_surface_that_keeps_what_it_made_is_named(cx: &mut TestAppContext) {
     let [leaky, never_opens, stays_open] = failures.as_slice() else {
         panic!("three failing rows: {failures:?}");
     };
+    // Windows spells the caller's path with backslashes.
+    let leaky = leaky.replace('\\', "/");
     for kept in [
         "entity_leaks_tests::KeptView +3",
         "subscriptions: app global_observers +3",

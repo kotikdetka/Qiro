@@ -435,7 +435,13 @@ fn a_jump_target_is_centred(cx: &mut TestAppContext) {
         let _ = s.begin_chat_search_jump(MessageId(1_070));
     });
     sim.frames();
-    let viewport = sim.viewport();
+    // Centred in what a reader sees: the composer floats over the rows.
+    let viewport = sim
+        .app
+        .update(&mut sim.vcx, |app, _| {
+            app.history.viewport.get().map(|view| view.readable)
+        })
+        .expect("history painted");
     let row = sim.row(1_070).expect("target painted");
     let off = f32::from(row.center().y - viewport.center().y);
     assert!(

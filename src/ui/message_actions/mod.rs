@@ -138,6 +138,7 @@ mod close_chat_preview;
 #[cfg(test)]
 #[cfg(feature = "demo-capture")]
 mod go_to_tests;
+mod menu_emoji_packs;
 mod menu_targets;
 #[cfg(test)]
 #[cfg(feature = "demo-capture")]

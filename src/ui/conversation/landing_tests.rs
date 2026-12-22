@@ -94,6 +94,10 @@ fn open_in(
         });
         frames(&mut vcx);
     }
+    // The rows glide after the composer's height: past the glide they rest.
+    vcx.executor()
+        .advance_clock(std::time::Duration::from_secs(1));
+    frames(&mut vcx);
     (app, vcx)
 }
 

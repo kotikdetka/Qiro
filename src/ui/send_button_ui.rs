@@ -118,9 +118,7 @@ impl QiroApp {
             self.request_animation_tick(60, cx);
         }
 
-        // Qiro (Classic): the accent glyph on the composer's grey
-        // circle, never a filled accent button.
-        let bare = self.look() == qiro::layout_style::Look::Lines;
+        let bare = self.bare_send_button();
         let theme = cx.theme();
         let primary = theme.primary;
         let fill = |k: SendButtonKind| if k.filled() { 1.0_f32 } else { 0.0 };

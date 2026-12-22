@@ -229,13 +229,16 @@ impl QiroApp {
             }
         });
         // A picture smaller than the area opens at its own size, never
-        // stretched past 100% (tdesktop/Qiro `_zoomToDefault`).
+        // stretched past 100% (tdesktop/Qiro `_zoomToDefault`); full screen
+        // fills the screen.
         let media = natural
             .map(|natural| {
-                qiro::media_viewer::fit_within(
-                    natural,
-                    (fit.0.min(natural.0), fit.1.min(natural.1)),
-                )
+                let limit = if fullscreen {
+                    fit
+                } else {
+                    (fit.0.min(natural.0), fit.1.min(natural.1))
+                };
+                qiro::media_viewer::fit_within(natural, limit)
             })
             .unwrap_or(fit);
         let levels = natural.and_then(|natural| ZoomLevels::new(natural, media));

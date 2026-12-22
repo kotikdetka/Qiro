@@ -20,7 +20,6 @@ use qiro::lang::{keys, tr, tr_with, trn_with};
 use std::time::{Duration, Instant};
 
 use crate::ui::shell::one_shot_dialog_content as one_shot;
-/// A centered box title (tdesktop `st::boxTitle` with `al_top`).
 
 /// A centered paragraph (tdesktop `st::starrefCenteredText`).
 fn centered(text: impl Into<SharedString>) -> Div {

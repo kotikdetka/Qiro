@@ -28,10 +28,9 @@ impl Play {
         let [b, g, r] = [tint.b, tint.g, tint.r].map(|part| (part * 255.).round() as u8);
         let side = u32::try_from(edge).ok()?;
         let frames = clip.frames.into_iter().filter_map(|mut pixels| {
-            for pixel in pixels.chunks_exact_mut(4) {
-                if let [pb, pg, pr, _] = pixel {
-                    (*pb, *pg, *pr) = (b, g, r);
-                }
+            for pixel in pixels.as_chunks_mut::<4>().0 {
+                let [pb, pg, pr, _] = pixel;
+                (*pb, *pg, *pr) = (b, g, r);
             }
             image::RgbaImage::from_raw(side, side, pixels).map(image::Frame::new)
         });

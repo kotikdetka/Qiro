@@ -133,7 +133,7 @@ impl QiroApp {
                 .primary()
                 .w_full()
                 .on_click(move |_, window, cx| {
-                    let _ = ok_app.update(cx, |this, cx| {
+                    ok_app.update(cx, |this, cx| {
                         this.close_profile_gift(cx);
                         this.close_kit_dialog_if_done(DialogKind::ProfileGift, window, cx);
                     });
@@ -214,7 +214,7 @@ impl QiroApp {
             .aria_label(tr(keys::CLOSE))
             .child(Icon::new(IconName::Close).size(px(16.)).text_color(fg))
             .on_click(move |_, window, cx| {
-                let _ = close_app.update(cx, |this, cx| {
+                close_app.update(cx, |this, cx| {
                     this.close_profile_gift(cx);
                     this.close_kit_dialog_if_done(DialogKind::ProfileGift, window, cx);
                 });

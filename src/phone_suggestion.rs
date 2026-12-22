@@ -25,7 +25,7 @@ pub fn title(formatted_phone: &str) -> String {
         keys::Q_CORE_IS_STILL_YOUR_NUMBER,
         &[(
             "trim_start_matches",
-            &formatted_phone.trim_start_matches('+').to_string(),
+            formatted_phone.trim_start_matches('+'),
         )],
     )
 }

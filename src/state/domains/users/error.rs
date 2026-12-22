@@ -161,7 +161,7 @@ impl Session {
                 };
                 self.users_state.contacts_notice = Some(tr_with(
                     keys::Q_CORE_COULD_NOT_DELETE_ERROR,
-                    &[("what", &what.to_string()), ("code", &err.code.to_string())],
+                    &[("what", what), ("code", &err.code.to_string())],
                 ));
             }
             Some(RequestPurpose::ImportContacts) => {

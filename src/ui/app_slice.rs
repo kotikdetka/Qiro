@@ -726,11 +726,7 @@ impl QiroApp {
         });
         // Qiro: the history runs on under the floating composer
         // (`extrasBottomSkip`); its rows keep clear by `history_insets`.
-        let composer = if self.look() == qiro::layout_style::Look::Lines {
-            composer.absolute().left_0().right_0().bottom_0()
-        } else {
-            composer
-        };
+        let composer = self.composer_place(composer);
         column
             .relative()
             .flex_col()

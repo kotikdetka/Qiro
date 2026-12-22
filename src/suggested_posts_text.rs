@@ -69,12 +69,12 @@ pub fn accept_text(
     let mut text = if admin {
         tr_with(
             keys::Q_CORE_DO_YOU_WANT_TO_PUBLISH_THIS_POST,
-            &[("from", &from.to_string())],
+            &[("from", from)],
         )
     } else {
         tr_with(
             keys::Q_CORE_DO_YOU_WANT_TO_PUBLISH_THIS_POST_2,
-            &[("channel", &channel.to_string())],
+            &[("channel", channel)],
         )
     };
     let Some(price) = price else {
@@ -110,12 +110,12 @@ pub fn decline_text(admin: bool, from: &str, channel: &str) -> String {
     if admin {
         tr_with(
             keys::Q_CORE_DO_YOU_WANT_TO_DECLINE_PUBLISHING_THIS,
-            &[("from", &from.to_string())],
+            &[("from", from)],
         )
     } else {
         tr_with(
             keys::Q_CORE_DO_YOU_WANT_TO_DECLINE_PUBLISHING_THIS_2,
-            &[("channel", &channel.to_string())],
+            &[("channel", channel)],
         )
     }
 }
@@ -210,10 +210,7 @@ pub fn error_note(purpose: SuggestedPostPurpose, reason: &str) -> String {
             tr(keys::Q_CORE_SEND_THE_OFFER)
         }
     };
-    tr_with(
-        keys::Q_CORE_COULDNT,
-        &[("what", &what.to_string()), ("reason", &reason.to_string())],
-    )
+    tr_with(keys::Q_CORE_COULDNT, &[("what", what), ("reason", reason)])
 }
 
 /// What "Edit Message" puts in the composer, and whether the suggestion

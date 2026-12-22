@@ -433,10 +433,9 @@ fn corner_button(
         .into_any_element()
 }
 
-/// The hover buttons beside a bubble: reply and react (Settings, "Reply
-/// button on messages" and "Reaction button on messages"; tdesktop
-/// `cornerReply` and `cornerReaction`), then the "…" button. Returns them
-/// with the room they take.
+/// The hover buttons beside a bubble: the summary and the channel share,
+/// then the undrawn "…" ([`message_actions_button`]). Reply, react and the
+/// rest are on right-click. Returns them with the room they take.
 fn message_corner_actions(
     chat_id: ChatId,
     message_id: MessageId,
@@ -446,23 +445,8 @@ fn message_corner_actions(
 ) -> (AnyElement, Pixels) {
     let more = message_actions_button(chat_id, message_id, cx);
     let fast_share = fast_share::facts(message, session).and_then(qiro::corner_buttons::fast_share);
-    let (reply, react) = qiro::corner_buttons::visible(
-        session.map(|s| {
-            (
-                s.settings.media_prefs.corner_reply,
-                s.settings.media_prefs.corner_reaction,
-            )
-        }),
-        !message.pending() && message.id.0 > 0,
-        session.map_or(message.can_react(), |s| s.can_react_to(message)),
-    );
-    // Qiro: no reply/react/… beside a hovered bubble — the menu is on
-    // right-click. Only the channel share and summary buttons stay.
-    let (_, _, _) = (reply, react, more);
-    let (reply, react) = (false, false);
-    let more = div().into_any_element();
     let summary = crate::ui::summary_ui::offers_summary(message, session);
-    if !reply && !react && fast_share.is_none() && !summary {
+    if fast_share.is_none() && !summary {
         return (
             more,
             px(qiro::corner_buttons::span(false, false, false, false)),
@@ -483,48 +467,19 @@ fn message_corner_actions(
             cx,
         ));
     }
-    if reply {
-        row = row.child(corner_button(
-            format!("message-reply-{}", message_id.0),
-            gpui_kit::assets::IconName::Reply,
-            tr(keys::Q_MEDIA_REPLY),
-            cx.listener(move |this, _: &ClickEvent, window, cx| {
-                this.begin_reply_from_message(chat_id, message_id, window, cx);
-            }),
-            cx,
-        ));
-    }
-    if react {
-        row = row.child(corner_button(
-            format!("message-react-{}", message_id.0),
-            gpui_kit::assets::IconName::FaceSlightlySmilingPlus,
-            tr(keys::Q_MEDIA_REACT_2),
-            cx.listener(move |this, event: &ClickEvent, window, cx| {
-                // The menu leads with the reaction strip.
-                this.open_message_menu(
-                    MessageMenuState {
-                        chat_id,
-                        message_id,
-                        position: event.position(),
-                    },
-                    window,
-                    cx,
-                );
-            }),
-            cx,
-        ));
-    }
-    let span = qiro::corner_buttons::span(summary, fast_share.is_some(), reply, react);
+    let span = qiro::corner_buttons::span(summary, fast_share.is_some(), false, false);
     (row.child(more).into_any_element(), px(span))
 }
 
-/// Round "…" button shown beside a bubble on hover; opens the message menu.
+/// The "…" button beside a bubble, which opens the message menu. It is laid
+/// out for a reader of the accessibility tree and never drawn: with a pointer
+/// the menu is on right-click.
 fn message_actions_button(
     chat_id: ChatId,
     message_id: MessageId,
     cx: &mut Context<QiroApp>,
 ) -> AnyElement {
-    corner_button(
+    let button = corner_button(
         format!("message-actions-{}", message_id.0),
         gpui_kit::assets::IconName::Ellipsis,
         tr(keys::Q_MEDIA_MESSAGE_ACTIONS),
@@ -540,7 +495,8 @@ fn message_actions_button(
             );
         }),
         cx,
-    )
+    );
+    div().invisible().child(button).into_any_element()
 }
 
 /// A service message ("X joined", "pinned a message", timers, screenshots)

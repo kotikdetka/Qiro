@@ -214,7 +214,7 @@ impl AuthRequestError {
                 let base = base.trim_suffix(tr(keys::Q_CORE_WAIT_AND_TRY_AGAIN_SUFFIX));
                 tr_with(
                     keys::Q_CORE_TRY_AGAIN_IN_SECONDS,
-                    &[("base", &base.to_string()), ("secs", &secs.to_string())],
+                    &[("base", base), ("secs", &secs.to_string())],
                 )
             }
             _ => base.to_string(),

@@ -18,7 +18,7 @@ pub fn connection_type_label(state: &ProxyState, connected: bool) -> String {
         Some(entry) if connected => tr_with(
             keys::Q_CORE_PROXY,
             &[
-                ("kind_label", &entry.proxy.kind_label().to_string()),
+                ("kind_label", entry.proxy.kind_label()),
                 ("server", &entry.proxy.server.to_string()),
                 ("port", &entry.proxy.port.to_string()),
             ],

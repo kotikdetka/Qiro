@@ -368,15 +368,6 @@ impl QiroApp {
             .on_click(cx.listener(|this, _, window, cx| this.send_from_box(window, cx)));
         // Qiro: no arrow; silent and later are in the ⋮ menu, the rest
         // on a right-click.
-        let _options = Button::new("send-box-send-options")
-            .debug_selector(|| "send-box-send-options".to_string())
-            .icon(IconName::ChevronDown)
-            .primary()
-            .tooltip(tr(keys::Q_CHAT_SEND_OPTIONS))
-            .accessibility_label(tr(keys::Q_CHAT_SEND_OPTIONS))
-            .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
-                this.open_send_menu(event.position(), true, window, cx);
-            }));
         div()
             .id("send-box-buttons")
             .flex()

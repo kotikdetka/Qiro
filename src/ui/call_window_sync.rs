@@ -196,6 +196,8 @@ impl QiroApp {
             .filter(|call| call.is_joined && !call.loaded_all_participants)
             .map(|call| call.id)
         else {
+            // Ids are per account: another account's call may have this one's.
+            self.group_call.first_page_asked = None;
             return;
         };
         if self.group_call.first_page_asked == Some(id) {

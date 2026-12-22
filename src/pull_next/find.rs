@@ -99,9 +99,6 @@ pub fn hint_text(mode: Mode, release: bool) -> &'static str {
 pub fn nothing_left_text(mode: Mode, group: &str) -> String {
     match mode {
         Mode::History => tr(keys::Q_CORE_YOU_HAVE_NO_UNREAD_CHANNELS).into(),
-        Mode::Topic => tr_with(
-            keys::Q_CORE_NO_MORE_UNREAD_TOPICS_IN,
-            &[("group", &group.to_string())],
-        ),
+        Mode::Topic => tr_with(keys::Q_CORE_NO_MORE_UNREAD_TOPICS_IN, &[("group", group)]),
     }
 }

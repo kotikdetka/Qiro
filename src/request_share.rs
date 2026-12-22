@@ -50,10 +50,7 @@ pub fn chat_candidate(spec: &RequestChatSpec, peer: PeerFacts) -> bool {
 pub fn confirm_text(names: &[String], bot: &str) -> String {
     tr_with(
         keys::Q_CORE_ARE_YOU_SURE_YOU_WANT_TO_SEND,
-        &[
-            ("join", &names.join(", ").to_string()),
-            ("bot", &bot.to_string()),
-        ],
+        &[("join", &names.join(", ").to_string()), ("bot", bot)],
     )
 }
 

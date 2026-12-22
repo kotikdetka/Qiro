@@ -7,7 +7,6 @@ use crate::ids::AccountKey;
 use crate::platform::MemorySecretStore;
 use crate::state::Session;
 use crate::telegram::client::copy_and_parse;
-use crate::telegram::envelope::AuthorizationState;
 use crate::webauthn::Assertion;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -115,6 +114,7 @@ fn a_switched_off_config_keeps_the_link_hidden() {
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod with_webauthn {
     use super::*;
+    use crate::telegram::envelope::AuthorizationState;
 
     fn link_on() -> Parts {
         let mut p = on_qr_screen();

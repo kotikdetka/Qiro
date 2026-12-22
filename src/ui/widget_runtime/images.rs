@@ -160,7 +160,7 @@ mod tests {
     #[test]
     fn data_urls_decode_base64_and_percent_forms() {
         assert_eq!(
-            data_url("data:text/plain;base64,UXVpbGw="),
+            data_url("data:text/plain;base64,UWlybw=="),
             Some(("text/plain".into(), b"Qiro".to_vec()))
         );
         assert_eq!(

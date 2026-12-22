@@ -402,7 +402,6 @@
 "qro_chat_self_destruct_timer" = "Таймер самоуничтожения";
 "qro_chat_self_destruct_view_once" = "Самоуничтожение: однократный просмотр";
 "qro_chat_send_a_gift" = "Отправить подарок";
-"qro_chat_send_options" = "Параметры отправки";
 "qro_chat_send_separately" = "Отдельно";
 "qro_chat_send_together" = "Вместе";
 "qro_chat_send_as" = "Отправить как";

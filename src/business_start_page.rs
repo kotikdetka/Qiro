@@ -112,7 +112,7 @@ pub fn set_start_page_request(
 pub fn added_line(name: &str) -> String {
     tr_with(
         keys::Q_CORE_ADDED_THE_MESSAGE_BELOW_FOR_ALL_EMPTY,
-        &[("name", &name.to_string())],
+        &[("name", name)],
     )
 }
 

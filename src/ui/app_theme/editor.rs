@@ -382,10 +382,7 @@ impl QiroApp {
         };
         let swatch = if selected {
             ColorPicker::new(&editor.picker)
-                .accessibility_label(tr_with(
-                    keys::Q_CORE_COLOR,
-                    &[("label", &label.to_string())],
-                ))
+                .accessibility_label(tr_with(keys::Q_CORE_COLOR, &[("label", label)]))
                 .into_any_element()
         } else {
             div()

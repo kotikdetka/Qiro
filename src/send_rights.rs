@@ -303,47 +303,47 @@ fn until_sentence(kind: SendKind, when: &str) -> String {
     match kind {
         SendKind::Message => tr_with(
             keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_HAVE_RESTRICTED_6,
-            &[("when", &when.to_string())],
+            &[("when", when)],
         ),
         SendKind::Photos => tr_with(
             keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_RESTRICTED_YOU_7,
-            &[("when", &when.to_string())],
+            &[("when", when)],
         ),
         SendKind::Videos => tr_with(
             keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_RESTRICTED_YOU_8,
-            &[("when", &when.to_string())],
+            &[("when", when)],
         ),
         SendKind::Music => tr_with(
             keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_RESTRICTED_YOU_9,
-            &[("when", &when.to_string())],
+            &[("when", when)],
         ),
         SendKind::Files => tr_with(
             keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_RESTRICTED_YOU_10,
-            &[("when", &when.to_string())],
+            &[("when", when)],
         ),
         SendKind::VoiceMessages => tr_with(
             keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_RESTRICTED_YOU_11,
-            &[("when", &when.to_string())],
+            &[("when", when)],
         ),
         SendKind::VideoMessages => tr_with(
             keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_RESTRICTED_YOU_12,
-            &[("when", &when.to_string())],
+            &[("when", when)],
         ),
         SendKind::Stickers => tr_with(
             keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_HAVE_RESTRICTED_7,
-            &[("when", &when.to_string())],
+            &[("when", when)],
         ),
         SendKind::Gifs => tr_with(
             keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_HAVE_RESTRICTED_8,
-            &[("when", &when.to_string())],
+            &[("when", when)],
         ),
         SendKind::Inline => tr_with(
             keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_HAVE_RESTRICTED_9,
-            &[("when", &when.to_string())],
+            &[("when", when)],
         ),
         SendKind::Polls => tr_with(
             keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_HAVE_RESTRICTED_10,
-            &[("when", &when.to_string())],
+            &[("when", when)],
         ),
     }
 }

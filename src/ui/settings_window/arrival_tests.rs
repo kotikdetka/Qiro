@@ -6,8 +6,7 @@ use crate::ui::shell::QiroShell;
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext, Entity, TestAppContext, VisualTestContext, px, size};
-use qiro::ids::AccountKey;
-use qiro::settings_catalog::{self, Page, Platforms, Target};
+use qiro::settings_catalog::{self, Platforms};
 
 fn new_app(cx: &mut TestAppContext) -> (Entity<QiroApp>, VisualTestContext) {
     let root = qiro::scratch::process_dir("qiro-settings-arrival");

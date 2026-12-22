@@ -131,16 +131,6 @@ impl QiroApp {
         Listing::Results(settings_catalog::search(&query, &ctx))
     }
 
-    /// The ids the results or recent picks list now.
-    #[cfg(test)]
-    #[cfg(feature = "demo-capture")]
-    pub(super) fn settings_search_ids(&mut self, cx: &App) -> Vec<&'static str> {
-        match self.search_listing(cx) {
-            Listing::Results(hits) => hits.iter().map(|hit| hit.target.id()).collect(),
-            Listing::Recent(targets) => targets.iter().map(|target| target.id()).collect(),
-        }
-    }
-
     fn listing_len(&mut self, cx: &App) -> usize {
         match self.search_listing(cx) {
             Listing::Results(hits) => hits.len(),

@@ -49,7 +49,7 @@ fn settled_tree(vcx: &mut VisualTestContext) -> A11yTreeSnapshot {
 }
 
 /// AccessKit's `node_at_point` over the snapshot.
-fn node_at<'a>(tree: &'a A11yTreeSnapshot, at: Point<Pixels>) -> Option<&'a A11yNodeSnapshot> {
+fn node_at(tree: &A11yTreeSnapshot, at: Point<Pixels>) -> Option<&A11yNodeSnapshot> {
     let by_id: HashMap<_, _> = tree.nodes.iter().map(|node| (node.id, node)).collect();
     fn visit<'a>(
         id: gpui_kit::accesskit::NodeId,

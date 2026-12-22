@@ -382,7 +382,6 @@
 "qro_media_quiz_explanation" = "Пояснение к викторине";
 "qro_media_quiz_explanation_optional_200_max" = "Пояснение к викторине (необязательно, до 200 символов)";
 "qro_media_react" = "Реакция…";
-"qro_media_react_2" = "Реакция";
 "qro_media_react_with" = "Реакция {emoji}";
 "qro_media_react_with_custom_emoji" = "Реакция премиум-эмодзи {id}";
 "qro_media_reacted" = "Реакция ❤";

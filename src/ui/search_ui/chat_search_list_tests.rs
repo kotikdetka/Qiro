@@ -111,7 +111,8 @@ fn picking_a_hit_folds_the_list_and_keeps_the_bar(cx: &mut TestAppContext) {
 fn the_arrows_fold_the_list(cx: &mut TestAppContext) {
     let (app, mut cx) = new_app(cx);
     search(&app, &mut cx);
-    click(&mut cx, "chat-search-older");
+    // The search sits in the chat list column.
+    click(&mut cx, "chat-search-side-older");
     assert!(!list_shown(&app, &mut cx));
     assert!(search_open(&app, &mut cx));
 }
@@ -119,6 +120,14 @@ fn the_arrows_fold_the_list(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_counter_brings_the_list_back(cx: &mut TestAppContext) {
     let (app, mut cx) = new_app(cx);
+    // With the chat list hidden the search is a bar over the chat.
+    cx.simulate_keystrokes(crate::ui::keybindings::SIDEBAR_CHORD);
+    app.update(&mut cx, |app, _| {
+        app.frame
+            .sidebar
+            .advance(crate::ui::sidebar_reveal::SLIDE_DURATION * 2);
+    });
+    frames(&mut cx);
     search(&app, &mut cx);
     click(&mut cx, "chat-search-older");
     click(&mut cx, "chat-search-position");

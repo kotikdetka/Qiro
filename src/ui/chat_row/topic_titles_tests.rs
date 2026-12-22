@@ -70,10 +70,11 @@ fn a_forum_row_is_three_lines_and_a_plain_row_keeps_its_height(cx: &mut TestAppC
     let forum = shown(vcx, ("chat-row", 71));
     let plain = shown(vcx, ("chat-row", 11));
     let line = qiro::chatlist_style::chat_row_height_px(false, 3, &qiro::density::STANDARD);
-    assert_eq!(f32::from(forum.size.height), line);
+    // Less the 2 px gap between pills.
+    assert_eq!(f32::from(forum.size.height), line - 2.);
     assert_eq!(
         f32::from(plain.size.height),
-        qiro::chatlist_style::chat_row_height_px(false, 2, &qiro::density::STANDARD)
+        qiro::chatlist_style::chat_row_height_px(false, 2, &qiro::density::STANDARD) - 2.
     );
     // The topics line sits between the name and the message line.
     let titles = shown(vcx, ("forum-titles", 71));
@@ -83,7 +84,8 @@ fn a_forum_row_is_three_lines_and_a_plain_row_keeps_its_height(cx: &mut TestAppC
     assert!(titles.right() <= forum.right());
 }
 
-/// The height the chat list declared to its `VirtualList` for `chat`'s row.
+/// The height of `chat`'s pill: what the list declared to its `VirtualList`
+/// less the 2 px gap between pills.
 fn declared(app: &Entity<QiroApp>, vcx: &mut VisualTestContext, chat: i64) -> Pixels {
     app.read_with(vcx, |app, _| {
         app.chat_list
@@ -92,7 +94,7 @@ fn declared(app: &Entity<QiroApp>, vcx: &mut VisualTestContext, chat: i64) -> Pi
             .find(|item| {
                 item.list_row() == Some(crate::ui::chat_list_keys::ListRow::Chat(ChatId(chat)))
             })
-            .map(|item| item.height())
+            .map(|item| item.height() - px(2.))
             .expect("the chat is listed")
     })
 }

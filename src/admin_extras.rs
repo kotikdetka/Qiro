@@ -43,7 +43,7 @@ pub fn custom_title_placeholder(is_owner: bool) -> &'static str {
 pub fn custom_title_about(is_owner: bool) -> String {
     tr_with(
         keys::Q_CORE_A_TITLE_THAT_MEMBERS_WILL_SEE_INSTEAD,
-        &[("is_owner", &custom_title_placeholder(is_owner).to_string())],
+        &[("is_owner", custom_title_placeholder(is_owner))],
     )
 }
 

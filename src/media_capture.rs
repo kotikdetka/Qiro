@@ -115,7 +115,7 @@ fn dshow_input(camera: &str, mic: Option<&str>) -> Result<CaptureInput, String> 
     {
         return Err(tr_with(
             keys::Q_CORE_WINDOWS_NAMES_A_DEVICE_AND_FFMPEG_CANT,
-            &[("name", &name.to_string())],
+            &[("name", name)],
         ));
     }
     let mut args: Vec<String> = ["-f", "dshow", "-i"].map(String::from).to_vec();

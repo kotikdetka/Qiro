@@ -26,6 +26,8 @@ const SETTINGS_CHORD: &str = if cfg!(target_os = "macos") {
 };
 
 fn frames(vcx: &mut VisualTestContext) {
+    // Settings fades out on the wall clock: gone at once here.
+    vcx.update(|_, cx| cx.set_reduce_motion(true));
     vcx.run_until_parked();
     for _ in 0..3 {
         vcx.update(|window, cx| window.render_frame(cx));
@@ -117,11 +119,17 @@ fn settings_closed_after_a_click(
     assert!(settings_open(&app, vcx));
     let page = vcx.debug_bounds("settings-window").expect("settings drawn");
     vcx.simulate_click(
-        point(page.right() - px(40.), page.bottom() - px(20.)),
+        // The title bar: the rows below open pages and dialogs.
+        point(page.center().x, page.top() + px(6.)),
         Modifiers::default(),
     );
     frames(vcx);
-    app.update(vcx, |app, _| app.close_settings());
+    let focus = app.read_with(vcx, |app, _| app.settings.focus.clone());
+    assert!(vcx.update(|window, _| focus.is_focused(window)));
+    app.update(vcx, |app, cx| {
+        app.close_settings();
+        cx.notify();
+    });
     frames(vcx);
 
     assert_eq!(reachable(vcx, &actions), before);

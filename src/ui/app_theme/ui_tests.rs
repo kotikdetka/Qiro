@@ -114,7 +114,8 @@ fn qiro_themes_are_the_defaults_and_look_as_before(cx: &mut TestAppContext) {
             assert_eq!(cx.theme().is_dark(), theme.is_dark());
             assert_eq!(installed(PaletteKey::WindowBg), None);
             assert!(app.default_chat_theme().is_none(), "accent bubbles stay");
-            assert!(app.theme_wallpaper().is_none());
+            // Dark keeps its solid black; Light has no wallpaper of its own.
+            assert_eq!(app.theme_wallpaper().is_some(), theme.is_dark());
             let strong = crate::ui::chat_theme::accent_strong();
             assert_eq!(Hsla::from(strong), Hsla::from(rgb(accent_strong)));
             assert_eq!(cx.theme().primary, Hsla::from(strong));

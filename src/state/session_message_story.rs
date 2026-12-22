@@ -203,6 +203,6 @@ pub fn media_unlocked_note(stars: i64, chat: &str) -> String {
     };
     tr_with(
         keys::Q_CORE_MEDIA_UNLOCKED_TRANSFERRED_TO,
-        &[("count", &count.to_string()), ("chat", &chat.to_string())],
+        &[("count", &count.to_string()), ("chat", chat)],
     )
 }

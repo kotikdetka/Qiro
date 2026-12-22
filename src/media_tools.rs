@@ -211,7 +211,7 @@ fn missing_message(what: &str, os: &str) -> String {
     };
     tr_with(
         crate::lang::keys::Q_CORE_NEED_FFMPEG_WHICH_ISNT_INSTALLED,
-        &[("what", &what.to_string()), ("how", &how.to_string())],
+        &[("what", what), ("how", how)],
     )
 }
 
@@ -327,17 +327,17 @@ pub fn no_audio_message(camera: bool) -> String {
     if cfg!(windows) {
         tr_with(
             crate::lang::keys::Q_CORE_NOTHING_WAS_RECORDED_CHECK_THAT_THE_IS,
-            &[("device", &device.to_string())],
+            &[("device", device)],
         )
     } else if cfg!(target_os = "macos") {
         tr_with(
             crate::lang::keys::Q_CORE_NOTHING_WAS_RECORDED_CHECK_THAT_THE_WORKS,
-            &[("device", &device.to_string())],
+            &[("device", device)],
         )
     } else {
         tr_with(
             crate::lang::keys::Q_CORE_NOTHING_WAS_RECORDED_CHECK_THAT_THE_IS_2,
-            &[("device", &device.to_string())],
+            &[("device", device)],
         )
     }
 }
@@ -379,10 +379,7 @@ fn failure_from_log(text: &str, camera: bool) -> String {
             tr_with(
                 crate::lang::keys::Q_CORE_QIRO_CANT_OPEN_THE,
                 &[
-                    (
-                        "else",
-                        &(if camera { "camera" } else { "microphone" }).to_string(),
-                    ),
+                    ("else", (if camera { "camera" } else { "microphone" })),
                     ("detail", &detail.to_string()),
                 ],
             )

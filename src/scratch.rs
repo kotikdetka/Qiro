@@ -288,7 +288,9 @@ fn newest_change(path: &Path, depth: u32) -> Option<SystemTime> {
 
 #[cfg(test)]
 mod tests {
-    use super::{create_private_root, process_dir, run_once, sweep_stale, unique_dir};
+    #[cfg(unix)]
+    use super::create_private_root;
+    use super::{process_dir, run_once, sweep_stale, unique_dir};
     use std::time::{Duration, SystemTime};
 
     const DAY: Duration = Duration::from_secs(24 * 60 * 60);

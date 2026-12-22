@@ -195,3 +195,6 @@ update_pill.Ready.from | the update pill's glide start once the update is ready
 update_pill.Ready.to | the update pill's glide end once the update is ready
 update_pill.Ready.since | when that glide began
 update_pill.Ready.swap | when the percentage began to fade into the restart label
+delivery.announced | one announcement per message for all accounts; the key names the user who got it
+group_call.first_page_asked | the joined call's first page; cleared once no call is joined
+pending_deep_link.by_agent | whether the UI driver queued the link; it goes with the link

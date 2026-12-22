@@ -331,6 +331,11 @@ fn settings_chats_page_opens_the_box_and_holds_the_suggestion_choice(cx: &mut Te
             .sticker_suggest_mode),
         qiro::sticker_suggest::StickerSuggestMode::None
     );
+    app.update(vcx, |app, cx| {
+        app.settings.page_scroll.scroll_to_bottom();
+        cx.notify();
+    });
+    frames(vcx);
     click(vcx, "settings-row-ArchivedStickers");
     vcx.executor().advance_clock(Duration::from_millis(300));
     frames(vcx);

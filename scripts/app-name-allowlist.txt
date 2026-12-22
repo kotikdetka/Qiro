@@ -15,3 +15,5 @@ src/signin.rs|Telegram will call
 src/giveaway/tests.rs|Telegram will
 # Affiliate setup (tdesktop copy): the Telegram service lists the program.
 src/ui/earn/setup.rs|Telegram will feature your program for millions of potential affiliates.
+# Art credit: the sprites come from the official app.
+src/emoji_sets_style/catalog.rs|Telegram Desktop sprites

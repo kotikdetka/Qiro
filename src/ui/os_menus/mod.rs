@@ -447,6 +447,7 @@ fn spawn_menu_sync(window: &mut Window, cx: &mut Context<QiroApp>) {
     .detach();
     // screen-scope: the menu sync follows whichever account is on screen; each pass
     // reads the current state and rebuilds the Dock and Window menus from it.
+    // window-scope: the app's own menus and the main window's state, no chat window's.
     let task = cx.spawn(async move |this, cx| {
         let mut sync = sync::MenuSync::default();
         loop {

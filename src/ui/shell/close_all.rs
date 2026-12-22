@@ -49,6 +49,9 @@ impl QiroShell {
     ) {
         let under = Self::open_kinds(app, host, cx);
         let app = app.clone();
+        // screen-scope: runs once this click's own dispatch is over; the boxes it
+        // closes are read afresh then.
+        // window-scope: `host` names the window, set around each close.
         window.defer(cx, move |window, cx| {
             let stopped = |cx: &App, closed: DialogKind| {
                 Self::open_kinds(&app, host, cx)

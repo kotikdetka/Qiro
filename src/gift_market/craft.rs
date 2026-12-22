@@ -183,8 +183,8 @@ impl AttributeChance {
             keys::Q_CORE_CHANCE_THE_CRAFTED_GIFT_WILL_HAVE,
             &[
                 ("per_mille", &format_percent(self.per_mille).to_string()),
-                ("name", &self.name().to_string()),
-                ("kind", &kind.to_string()),
+                ("name", self.name()),
+                ("kind", kind),
             ],
         )
     }

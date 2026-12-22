@@ -1,5 +1,5 @@
 use crate::ui::image_decode::{
-    DecodeError, DecodeSize, MAX_TEXTURE_EDGE, Sniffed, decode_image, sniff, unpremultiply,
+    DecodeSize, MAX_TEXTURE_EDGE, Sniffed, decode_image, sniff, unpremultiply,
 };
 use std::path::Path;
 
@@ -112,7 +112,7 @@ fn libheif_decodes_heic_when_installed() {
     #[cfg(not(windows))]
     match super::libheif::decode(&fixture("halves.heic"), DecodeSize::FULL) {
         Ok(image) => assert_halves(&image, "libheif"),
-        Err(DecodeError::Unsupported) => {}
+        Err(super::DecodeError::Unsupported) => {}
         Err(other) => panic!("libheif: {other}"),
     }
 }

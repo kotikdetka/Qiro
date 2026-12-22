@@ -23,7 +23,7 @@ pub(in crate::ui) enum DcPing {
 impl QiroApp {
     pub(in crate::ui) fn ping_datacenters(&mut self, cx: &mut Context<Self>) {
         for (ix, (_, _, ip)) in DATACENTERS.into_iter().enumerate() {
-            let task = Self::spawn_app(cx, async move |this, cx| {
+            let task = self.spawn_screen(cx, async move |this, cx| {
                 let ms = cx
                     .background_spawn(async move { qiro::dc_ping::measure(ip) })
                     .await;

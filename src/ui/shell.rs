@@ -217,22 +217,6 @@ impl QiroShell {
         Self::first_open(app).map(|spec| spec.kind.0)
     }
 
-    /// Every registered dialog's name.
-    #[cfg(test)]
-    pub(super) fn dialog_names() -> Vec<&'static str> {
-        registry().iter().map(|spec| spec.kind.0).collect()
-    }
-
-    /// The registered dialogs with a close of their own ([`DialogSpec::close`]).
-    #[cfg(test)]
-    pub(super) fn closable_dialog_names() -> Vec<&'static str> {
-        registry()
-            .iter()
-            .filter(|spec| spec.close.is_some())
-            .map(|spec| spec.kind.0)
-            .collect()
-    }
-
     #[cfg(test)]
     /// The names of every dialog whose open flag is set, shown or not.
     pub(super) fn open_dialog_names(app: &QiroApp) -> Vec<&'static str> {

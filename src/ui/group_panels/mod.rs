@@ -529,12 +529,10 @@ impl QiroApp {
                 // section can push a contact panel past the window
                 // height.
                 .child(
-                    self.profile_scroll_body("info-panel-body", content, cx)
-                        // Qiro: section cards sit on the window colour
-                        // under the top card.
-                        .when(self.look() == qiro::layout_style::Look::Lines, |this| {
-                            this.bg(cx.theme().background)
-                        }),
+                    self.info_body_frame(
+                        self.profile_scroll_body("info-panel-body", content, cx),
+                        cx,
+                    ),
                 )
                 .into_any_element(),
         )

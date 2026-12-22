@@ -168,10 +168,7 @@ pub fn viewer_now_playing(
     let title = if sender.trim().is_empty() {
         tr(keys::MEDIA_VIDEO).to_string()
     } else {
-        tr_with(
-            keys::Q_CORE_VIDEO_FROM,
-            &[("trim", &sender.trim().to_string())],
-        )
+        tr_with(keys::Q_CORE_VIDEO_FROM, &[("trim", sender.trim())])
     };
     NowPlaying {
         title,

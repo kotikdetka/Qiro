@@ -457,6 +457,7 @@ fn jump_button(app: &Entity<QiroApp>, vcx: &mut VisualTestContext) -> Bounds<Pix
 fn the_jump_button_over_a_clip_takes_the_click(cx: &mut TestAppContext) {
     let (app, mut vcx) = new_app(cx);
     let vcx = &mut vcx;
+    app.update(vcx, |app, _| app.appearance.messages_left = false);
     vcx.update(|window, _| window.activate_window());
     settle(vcx);
     // Unread messages below show the button wherever the list is scrolled.

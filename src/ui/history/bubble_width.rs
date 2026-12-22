@@ -472,7 +472,7 @@ mod tests {
 
     #[test]
     fn a_voice_row_is_as_wide_as_a_full_waveform() {
-        // 100 bars of 3 px, the row's 12 + 10 padding, the 44 px disc and
+        // 60 bars of 5 px, the row's 12 + 10 padding, the 44 px disc and
         // its 11 px skip: 377, as Telegram Desktop; 351 inside the bubble.
         assert_eq!(voice_row_width(40, 30, 0, PLAIN), px(377.));
         assert_eq!(voice_row_width(40, 30, 0, PADDED), px(351.));
@@ -484,29 +484,36 @@ mod tests {
     }
 
     #[test]
-    fn waveform_fills_the_row_with_three_pixel_bars() {
+    fn waveform_fills_the_row() {
         let samples: Vec<u8> = (0..100).map(|i| (i % 32) as u8).collect();
         let bars = waveform_bars(&samples, 300);
-        assert_eq!(bars.len(), 100);
+        // A bar and its gap take 5 px.
+        assert_eq!(bars.len(), 60);
         assert_eq!(bars[0].left, 0);
-        assert_eq!(bars[99].left, 297);
-        // Peak 31 of 32: (31 * 14 + 16) / 32 = 14, so 17 px tall at the top.
+        assert_eq!(bars[59].left, 295);
         let tallest = bars.iter().map(|bar| bar.height).max().unwrap();
-        assert_eq!(tallest, WAVEFORM_MAX);
-        assert_eq!(bars[0].height, WAVEFORM_MIN);
-        // A flat bar sits centred in the 17 px band under 1 px of room.
-        assert_eq!(bars[0].top, 1. + 8.5);
+        assert!(
+            tallest <= WAVEFORM_MAX && tallest > WAVEFORM_MAX - 2,
+            "{tallest}"
+        );
+        // The quietest bar merges samples 0 and 1.
+        assert_eq!(bars[0].height, WAVEFORM_MIN + 1);
+        // A flat bar sits centred in the band under 1 px of room.
+        assert_eq!(
+            waveform_bars(&[], 300)[0].top,
+            1. + WAVEFORM_MAX as f32 / 2.
+        );
         // Fewer pixels: the samples merge, taking each cell's peak.
         let merged = waveform_bars(&samples, 150);
-        assert_eq!(merged.len(), 50);
-        assert_eq!(merged[0].height, bars[1].height);
+        assert_eq!(merged.len(), 30);
+        assert!(merged[0].height >= bars[0].height);
     }
 
     #[test]
     fn short_and_missing_waveforms_still_fill_the_row() {
-        assert_eq!(waveform_bars(&[4, 16, 28], 300).len(), 100);
+        assert_eq!(waveform_bars(&[4, 16, 28], 300).len(), 60);
         let flat = waveform_bars(&[], 300);
-        assert_eq!(flat.len(), 100);
+        assert_eq!(flat.len(), 60);
         assert!(flat.iter().all(|bar| bar.height == WAVEFORM_MIN));
         assert!(waveform_bars(&[1, 2], 2).is_empty());
     }

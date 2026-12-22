@@ -252,6 +252,10 @@ WRITE_PROMPTS = ("src/agent/tools/write/", "src/agent/tools/td_call.rs")
 
 
 def agent_problems(files):
+    # The agent server is not in every checkout; with none of it there is
+    # nothing to hold to these rules.
+    if not any(path.startswith("src/agent/") for path in files):
+        return []
     out = []
     for path, text in files.items():
         if not path.startswith("src/agent/"):
