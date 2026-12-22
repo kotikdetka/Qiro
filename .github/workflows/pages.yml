@@ -1,15 +1,10 @@
 name: pages
 
-# Builds the product page in site/ and deploys it to GitHub Pages. The
-# version line and download sizes come from the latest published release,
-# so the page is rebuilt whenever a release is published. site/flatpak is
-# Qiro's Flatpak repo, rebuilt from the latest release's bundles.
+# Builds the product page in site/ and deploys it to GitHub Pages. Manual
+# only: the page will live on another domain. The version line and download
+# sizes come from the latest published release. site/flatpak is Qiro's
+# Flatpak repo, rebuilt from the latest release's bundles.
 on:
-  push:
-    branches: [main]
-    paths: ["site/**", "scripts/site-release-data.py", "scripts/release_verify.py", "scripts/site-flatpak-repo.sh", ".github/workflows/pages.yml"]
-  repository_dispatch:
-    types: [site-refresh]
   workflow_dispatch:
 
 permissions:
