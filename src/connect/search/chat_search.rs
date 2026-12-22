@@ -1,5 +1,6 @@
 //! Connect driver: shared media, in-chat search, the history calendar and message jumps.
 use super::*;
+use crate::lang::{keys, tr};
 
 impl<S: JsonSender> ConnectDriver<S> {
     /// tdesktop `searchInChat` when history is focused (`Command::Search` / Ctrl+F).
@@ -105,7 +106,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                     chat_id,
                     tab,
                     extra,
-                    "Could not send the shared-media request.".to_string(),
+                    tr(keys::Q_CORE_COULD_NOT_SEND_THE_SHARED_MEDIA_REQUEST).to_string(),
                 );
                 Err(err)
             }
@@ -358,7 +359,9 @@ impl<S: JsonSender> ConnectDriver<S> {
                     .open_mut()
                     .and_then(|open| open.from_picker.as_mut())
                 {
-                    picker.members.failed(Some(extra), "not sent", false);
+                    picker
+                        .members
+                        .failed(Some(extra), tr(keys::Q_CORE_NOT_SENT), false);
                 }
                 Err(err)
             }

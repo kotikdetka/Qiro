@@ -9,6 +9,7 @@
 
 use super::*;
 use crate::composer::DraftTopic;
+use crate::lang::{keys, tr};
 use crate::suggested_posts::DirectMessagesRole;
 use crate::telegram::envelope::DirectMessagesTopic;
 
@@ -277,7 +278,11 @@ impl Session {
     /// The status check `request` was refused, or never left.
     pub(crate) fn fail_direct_member(&mut self, channel: ChatId, user_id: i64, request: RequestId) {
         if let Some(status) = self.threads.direct.kicked.get_mut(&(channel.0, user_id))
-            && status.failed(Some(request), "Could not check the member", false)
+            && status.failed(
+                Some(request),
+                tr(keys::Q_CORE_COULD_NOT_CHECK_THE_MEMBER),
+                false,
+            )
         {
             self.view_generation.bump();
         }

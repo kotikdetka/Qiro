@@ -1,4 +1,5 @@
 //! Failed requests for users, contacts, profiles and secret chats.
+use crate::lang::{keys, tr, tr_with};
 use crate::state::*;
 
 impl Session {
@@ -113,25 +114,27 @@ impl Session {
                 | RequestPurpose::SetUserNote
                 | RequestPurpose::SetUserPersonalPhoto,
             ) => {
-                self.chats_state
-                    .chat_action_error
-                    .push(format!("could not save the change (error {})", err.code));
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_SAVE_THE_CHANGE_ERROR,
+                    &[("code", &err.code.to_string())],
+                ));
             }
             Some(RequestPurpose::ReportChatPhoto) => {
-                self.chats_state
-                    .chat_action_error
-                    .push(format!("could not send the report (error {})", err.code));
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_SEND_THE_REPORT_ERROR,
+                    &[("code", &err.code.to_string())],
+                ));
             }
             Some(RequestPurpose::SharePhoneNumber) => {
-                self.chats_state.chat_action_error.push(format!(
-                    "could not share your phone number (error {})",
-                    err.code
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_SHARE_YOUR_PHONE_NUMBER_ERROR,
+                    &[("code", &err.code.to_string())],
                 ));
             }
             Some(RequestPurpose::Users(UsersPurpose::SetMessageSenderBlockList { .. })) => {
-                self.chats_state.chat_action_error.push(format!(
-                    "could not change the block state (error {})",
-                    err.code
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_CHANGE_THE_BLOCK_STATE_ERROR,
+                    &[("code", &err.code.to_string())],
                 ));
             }
             Some(RequestPurpose::BlockSenderFromReplies) => {
@@ -152,16 +155,20 @@ impl Session {
             // in the contacts settings section.
             Some(RequestPurpose::RemoveContact) => {
                 let what = if pending.and_then(|p| p.user_id()).is_some() {
-                    "the contact"
+                    tr(keys::Q_CORE_THE_CONTACT)
                 } else {
-                    "synced contacts"
+                    tr(keys::Q_CORE_SYNCED_CONTACTS)
                 };
-                self.users_state.contacts_notice =
-                    Some(format!("could not delete {what} (error {})", err.code));
+                self.users_state.contacts_notice = Some(tr_with(
+                    keys::Q_CORE_COULD_NOT_DELETE_ERROR,
+                    &[("what", &what.to_string()), ("code", &err.code.to_string())],
+                ));
             }
             Some(RequestPurpose::ImportContacts) => {
-                self.users_state.contacts_notice =
-                    Some(format!("could not import contacts (error {})", err.code));
+                self.users_state.contacts_notice = Some(tr_with(
+                    keys::Q_CORE_COULD_NOT_IMPORT_CONTACTS_ERROR,
+                    &[("code", &err.code.to_string())],
+                ));
             }
             Some(RequestPurpose::AddContactByPhone) => {
                 let id = pending.map(|p| p.id);
@@ -173,9 +180,9 @@ impl Session {
                 }
             }
             Some(RequestPurpose::ClearImportedContacts) => {
-                self.users_state.contacts_notice = Some(format!(
-                    "could not delete synced contacts (error {})",
-                    err.code
+                self.users_state.contacts_notice = Some(tr_with(
+                    keys::Q_CORE_COULD_NOT_DELETE_SYNCED_CONTACTS_ERROR,
+                    &[("code", &err.code.to_string())],
                 ));
             }
             _ => {}
@@ -185,7 +192,10 @@ impl Session {
         if pending.map(|p| p.purpose) == Some(RequestPurpose::GetContacts) {
             self.users_state.contacts.failed(
                 pending.map(|p| p.id),
-                format!("error {}", err.code),
+                tr_with(
+                    keys::Q_OPS_ERR_ERROR_CODE,
+                    &[("code", &err.code.to_string())],
+                ),
                 true,
             );
         }

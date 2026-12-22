@@ -13,7 +13,7 @@
 //! `connect::suggested_posts`, the screens in `ui::suggested_posts_ui`.
 
 use crate::ids::{ChatId, MessageId, RequestId};
-use crate::lang::{keys, tr, tr_with};
+use crate::lang::{keys, tr, tr_with, trn_decimal, trn_with};
 use crate::local_time::{CivilTime, hhmm, short_month_name};
 use serde_json::{Value, json};
 use std::collections::{HashMap, VecDeque};
@@ -88,17 +88,18 @@ impl SuggestedPrice {
     pub fn label(self) -> String {
         let number = self.number_text();
         match (self, number == "1") {
-            (Self::Stars(_), true) => "1 Star".into(),
-            (Self::Stars(_), false) => format!("{number} Stars"),
-            (Self::TonCents(_), true) => "1 Gram".into(),
-            (Self::TonCents(_), false) => format!("{number} Grams"),
+            (Self::Stars(count), _) => trn_decimal(keys::ACTION_GIFT_FOR_STARS, count),
+            (Self::TonCents(_), true) => tr(keys::Q_CORE_1_GRAM).into(),
+            (Self::TonCents(_), false) => {
+                tr_with(keys::Q_CORE_GRAMS, &[("number", &number.to_string())])
+            }
         }
     }
 }
 
 /// "Free" for no price (`lng_suggest_action_price_free`), else the label.
 pub fn price_label(price: Option<SuggestedPrice>) -> String {
-    price.map_or_else(|| "Free".into(), SuggestedPrice::label)
+    price.map_or_else(|| tr(keys::PREMIUM_FREE).into(), SuggestedPrice::label)
 }
 
 /// `SuggestedPostState`.
@@ -299,7 +300,7 @@ impl SuggestMode {
     /// The price box title.
     pub fn price_title(self) -> &'static str {
         match self {
-            Self::New | Self::Publish => "Suggest a Message",
+            Self::New | Self::Publish => tr(keys::Q_CORE_SUGGEST_A_MESSAGE),
             Self::Change => tr(keys::Q_MONEY_SUGGEST_CHANGES),
         }
     }
@@ -315,17 +316,17 @@ impl SuggestMode {
     /// The time box's confirm button.
     pub fn time_submit(self) -> &'static str {
         match self {
-            Self::Publish => "Publish",
-            Self::New => "Save",
-            Self::Change => "Update Time",
+            Self::Publish => tr(keys::Q_MONEY_PUBLISH),
+            Self::New => tr(keys::AI_COMPOSE_TONE_SAVE),
+            Self::Change => tr(keys::Q_CORE_UPDATE_TIME),
         }
     }
 
     /// The time box's left button, which picks no time.
     pub fn time_none(self) -> &'static str {
         match self {
-            Self::Publish => "Publish Now",
-            Self::New | Self::Change => "Anytime",
+            Self::Publish => tr(keys::Q_CORE_PUBLISH_NOW),
+            Self::New | Self::Change => tr(keys::Q_MONEY_ANYTIME),
         }
     }
 }
@@ -395,35 +396,50 @@ impl Changes {
 /// The first line of the block above a suggestion.
 pub fn block_title(from_self: bool, from: &str, changes: Option<Changes>) -> String {
     match changes {
-        None if from_self => "You suggest to post this message.".into(),
-        None => format!("{from} suggests to post this message."),
-        Some(c) if c.message => format!("{from} suggests changes for the message."),
-        Some(c) if c.price && c.date => {
-            format!("{from} suggests a new price and time for the message.")
-        }
-        Some(c) if c.price => format!("{from} suggests a new price for the message."),
-        Some(_) => format!("{from} suggests a new time for the message."),
+        None if from_self => tr(keys::Q_CORE_YOU_SUGGEST_TO_POST_THIS_MESSAGE).into(),
+        None => tr_with(
+            keys::Q_CORE_SUGGESTS_TO_POST_THIS_MESSAGE,
+            &[("from", &from.to_string())],
+        ),
+        Some(c) if c.message => tr_with(
+            keys::Q_CORE_SUGGESTS_CHANGES_FOR_THE_MESSAGE,
+            &[("from", &from.to_string())],
+        ),
+        Some(c) if c.price && c.date => tr_with(
+            keys::Q_CORE_SUGGESTS_A_NEW_PRICE_AND_TIME_FOR,
+            &[("from", &from.to_string())],
+        ),
+        Some(c) if c.price => tr_with(
+            keys::Q_CORE_SUGGESTS_A_NEW_PRICE_FOR_THE_MESSAGE,
+            &[("from", &from.to_string())],
+        ),
+        Some(_) => tr_with(
+            keys::Q_CORE_SUGGESTS_A_NEW_TIME_FOR_THE_MESSAGE,
+            &[("from", &from.to_string())],
+        ),
     }
 }
 
 /// The table's labels: (price, time).
 pub fn block_labels(changes: Option<Changes>) -> (&'static str, &'static str) {
     let price = if changes.is_some_and(|c| c.price) {
-        "New Price"
+        tr(keys::Q_CORE_NEW_PRICE)
     } else {
-        "Price"
+        tr(keys::Q_MONEY_PRICE)
     };
     let time = if changes.is_some_and(|c| c.date) {
-        "New Time"
+        tr(keys::Q_CORE_NEW_TIME)
     } else {
-        "Time"
+        tr(keys::Q_MONEY_TIME)
     };
     (price, time)
 }
 
 /// The faded line under the table when the message changed
 /// (`lng_suggest_change_text_label`).
-pub const BLOCK_CHECK_BELOW: &str = "Check the suggested message below";
+pub fn block_check_below() -> &'static str {
+    tr(keys::Q_CORE_BLOCK_CHECK_BELOW)
+}
 
 /// What a price check found (`AddStarsTonPriceInput::computeResult`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -557,7 +573,10 @@ impl SuggestedPostLimits {
         } else {
             SuggestedPrice::Stars(self.star_min)
         };
-        format!("Minimum price is {}.", price.label())
+        tr_with(
+            keys::Q_CORE_MINIMUM_PRICE_IS,
+            &[("price", &price.label().to_string())],
+        )
     }
 
     fn per_mille(&self, price: SuggestedPrice) -> i64 {
@@ -588,6 +607,25 @@ impl SuggestedPostLimits {
         }
     }
 
+    /// The channel's share with its unit: "850 Stars", "1 Gram".
+    pub fn after_commission_label(&self, price: SuggestedPrice) -> String {
+        let number = self.after_commission_text(price);
+        match (price, number == "1") {
+            (SuggestedPrice::Stars(count), _) => trn_with(
+                keys::ACTION_GIFT_FOR_STARS,
+                count
+                    .saturating_mul(self.per_mille(price))
+                    .checked_div(1000)
+                    .unwrap_or(0),
+                &[("count", &number)],
+            ),
+            (SuggestedPrice::TonCents(_), true) => tr(keys::Q_CORE_1_GRAM).into(),
+            (SuggestedPrice::TonCents(_), false) => {
+                tr_with(keys::Q_CORE_GRAMS, &[("number", &number)])
+            }
+        }
+    }
+
     /// "85%" (`FormatAfterCommissionPercent`).
     pub fn percent_label(&self, price: SuggestedPrice) -> String {
         crate::paid_messages::earnings_percent(self.per_mille(price))
@@ -596,16 +634,12 @@ impl SuggestedPostLimits {
     /// The admin's note under the price field
     /// (`lng_suggest_options_you_get_stars` / `_ton`).
     pub fn you_get(&self, price: SuggestedPrice) -> String {
-        let number = self.after_commission_text(price);
-        let unit = match (price.is_ton(), number == "1") {
-            (false, true) => "Star",
-            (false, false) => "Stars",
-            (true, true) => "Gram",
-            (true, false) => "Grams",
-        };
-        format!(
-            "You will receive {number} {unit} ({}) for publishing this post.",
-            self.percent_label(price)
+        tr_with(
+            keys::Q_CORE_SUGGEST_YOU_GET,
+            &[
+                ("price", &self.after_commission_label(price)),
+                ("percent", &self.percent_label(price)),
+            ],
         )
     }
 
@@ -900,41 +934,6 @@ impl SuggestedPostPurpose {
                 ..
             } => (chat_id, message_id),
         }
-    }
-}
-
-/// The toast for a refused request. Qiro keeps only the error's class,
-/// never TDLib's text (it can carry private data), so the toast names
-/// what failed and the class.
-pub fn error_note(purpose: SuggestedPostPurpose, reason: &str) -> String {
-    let what = match purpose {
-        SuggestedPostPurpose::Approve { .. } => "publish the post",
-        SuggestedPostPurpose::Decline { .. } => "decline the post",
-        SuggestedPostPurpose::AddOffer { .. } | SuggestedPostPurpose::SendChange { .. } => {
-            "send the offer"
-        }
-    };
-    format!("Couldn't {what}: {reason}.")
-}
-
-/// What "Edit Message" puts in the composer, and whether the suggestion
-/// is media (its caption is edited and the media copied). `None` when
-/// the content can't be edited that way (tdesktop
-/// `CanEditSuggestedMessage`: no rich pages, media must take a caption).
-pub fn edit_source(content: &crate::telegram::envelope::MessageContent) -> Option<(String, bool)> {
-    use crate::telegram::envelope::MessageContent as C;
-    match content {
-        C::Text(text) => Some((
-            crate::composer::entities_to_markup(&text.text, &text.entities),
-            false,
-        )),
-        C::Photo(photo) => Some((photo.caption.clone(), true)),
-        C::Video(video) => Some((video.caption.clone(), true)),
-        C::Document(document) => Some((document.caption.clone(), true)),
-        C::Audio(audio) => Some((audio.caption.clone(), true)),
-        C::Animation(animation) => Some((animation.caption.clone(), true)),
-        C::VoiceNote(note) => Some((note.caption.clone(), true)),
-        _ => None,
     }
 }
 

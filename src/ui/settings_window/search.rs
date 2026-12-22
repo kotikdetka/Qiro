@@ -414,13 +414,16 @@ impl QiroApp {
             .flex()
             .items_center()
             .w_full()
-            .rounded(cx.theme().radius)
+            .rounded(px(rows::ROW_RADIUS))
             .when(selected, |this| this.bg(cx.theme().secondary))
             .child(
                 Button::new(("settings-search-hit", ix))
                     .ghost()
                     .flex_1()
+                    .min_w_0()
                     .h_auto()
+                    .rounded(px(rows::ROW_RADIUS))
+                    .px(px(14.))
                     .py_2()
                     .accessibility_label(title)
                     .child(
@@ -429,9 +432,12 @@ impl QiroApp {
                             .flex_col()
                             .items_start()
                             .w_full()
+                            .min_w_0()
                             .child(div().text_sm().child(styled))
                             .child(
                                 div()
+                                    .w_full()
+                                    .truncate()
                                     .text_xs()
                                     .text_color(cx.theme().muted_foreground)
                                     .child(path),
@@ -447,6 +453,7 @@ impl QiroApp {
                         .icon(IconName::X)
                         .ghost()
                         .small()
+                        .rounded_full()
                         .accessibility_label(tr(keys::Q_SETTINGS_SEARCH_FORGET))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             let recent = this.search_recent();

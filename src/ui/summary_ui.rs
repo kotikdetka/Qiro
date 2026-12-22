@@ -160,8 +160,7 @@ pub(in crate::ui) fn summary_header(
                     .child(div().truncate().text_sm().text_color(muted).child(about)),
             )
             .child(
-                Icon::new(gpui_kit::assets::IconName::Sparkles)
-                    .size(px(18.))
+                crate::ui::pressable::row_icon(gpui_kit::assets::IconName::Sparkles)
                     .text_color(color)
                     .flex_none(),
             )

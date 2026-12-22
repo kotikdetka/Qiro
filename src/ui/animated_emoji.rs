@@ -119,8 +119,10 @@ fn lone_emoji_block(
             .flex()
             .items_center()
             .justify_center()
-            .text_size(px(qiro::bubble_layout::LARGE_EMOJI_SIZE as f32))
-            .child(glyph.clone())
+            .child(crate::ui::emoji_sprites::drawn(
+                &glyph,
+                px(qiro::bubble_layout::LARGE_EMOJI_SIZE as f32),
+            ))
             .into_any_element()
     };
     let still = animated

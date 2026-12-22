@@ -6,10 +6,37 @@ use image::RgbaImage;
 use qiro::telegram::envelope::StickerFormat;
 use std::path::Path;
 
-/// The emoji drawn at `edge` points by the system (Apple Color Emoji), as
-/// straight RGBA. Must run on the main thread (AppKit drawing).
-#[cfg(target_os = "macos")]
+/// The emoji drawn at `edge` points: the active set's picture, else the
+/// system's (Apple Color Emoji), as straight RGBA. `None` where neither
+/// draws it.
 pub(super) fn rasterize_emoji(emoji: &str, edge: f64) -> Option<RgbaImage> {
+    set_emoji(emoji, edge).or_else(|| system_emoji(emoji, edge))
+}
+
+fn set_emoji(emoji: &str, edge: f64) -> Option<RgbaImage> {
+    let image = super::emoji_sprites::sprite(emoji)?;
+    let size = image.size(0);
+    let mut bytes = image.as_bytes(0)?.to_vec();
+    for pixel in bytes.as_chunks_mut::<4>().0 {
+        pixel.swap(0, 2);
+    }
+    let picture = RgbaImage::from_raw(
+        u32::try_from(size.width.0).ok()?,
+        u32::try_from(size.height.0).ok()?,
+        bytes,
+    )?;
+    let edge = edge as u32;
+    Some(trim_transparent(image::imageops::resize(
+        &picture,
+        edge,
+        edge,
+        image::imageops::FilterType::CatmullRom,
+    )))
+}
+
+/// The emoji drawn by the system, as straight RGBA. Must run on the main thread (AppKit drawing).
+#[cfg(target_os = "macos")]
+fn system_emoji(emoji: &str, edge: f64) -> Option<RgbaImage> {
     use objc2::AnyThread;
     use objc2::runtime::AnyObject;
     use objc2_app_kit::{
@@ -41,7 +68,7 @@ pub(super) fn rasterize_emoji(emoji: &str, edge: f64) -> Option<RgbaImage> {
 }
 
 #[cfg(not(target_os = "macos"))]
-pub(super) fn rasterize_emoji(_emoji: &str, _edge: f64) -> Option<RgbaImage> {
+fn system_emoji(_emoji: &str, _edge: f64) -> Option<RgbaImage> {
     None
 }
 

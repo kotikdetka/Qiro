@@ -171,6 +171,7 @@ impl QiroApp {
             .flex()
             .justify_end()
             .gap_2()
+            .flex_wrap_reverse()
             .child(
                 Button::new("event-log-filter-cancel")
                     .label(tr(keys::CANCEL))
@@ -205,7 +206,7 @@ impl QiroApp {
                 .pt_1()
                 .text_sm()
                 .font_semibold()
-                .text_color(theme.primary)
+                .text_color(theme.muted_foreground)
                 .child(text)
         };
         let is_channel = open.is_channel;

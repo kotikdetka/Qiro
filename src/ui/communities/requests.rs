@@ -551,6 +551,7 @@ impl QiroApp {
                 .flex()
                 .justify_between()
                 .gap_2()
+                .flex_wrap_reverse()
                 .w_full()
                 .child(
                     Button::new("community-requests-decline-all")

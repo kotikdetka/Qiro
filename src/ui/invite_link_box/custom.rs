@@ -156,6 +156,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("invite-link-custom-cancel")
                         .label(tr(keys::CANCEL))

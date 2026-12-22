@@ -1,51 +1,95 @@
-// Qiro product page: accent picker, the live chat in the hero, the
-// feature scenes and the install helper. Everything works without it.
+// Qiro product page: the story steps, the live app pieces on each step and
+// the install helper. Without JS every step is shown, one under another.
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
-  const HEART = '<img class="rx" src="emoji/heart.png" alt="" width="24" height="24">';
   const REPO = "https://github.com/kotikdetka/Qiro";
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // --- accent: Qiro Dark's own choices (app_theme/embedded.rs) ---
-  const ACCENTS = [
-    ["#0a84ff", "Синий"], ["#6a6cff", "Индиго"], ["#34c27a", "Зелёный"], ["#9b7bff", "Фиолетовый"],
-    ["#ff6fa8", "Розовый"], ["#f2a93b", "Оранжевый"], ["#3fc6d0", "Бирюзовый"], ["#ff5f57", "Красный"],
-  ];
-  const onColor = (hex) => {
-    const n = parseInt(hex.slice(1), 16), lin = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
-    const L = .2126 * lin(n >> 16) + .7152 * lin((n >> 8) & 255) + .0722 * lin(n & 255);
-    return (1.05 / (L + .05)) >= 4.5 ? "#fff" : "#000";
+  const steps = [...document.querySelectorAll(".step")];
+  const story = steps.filter((s) => s.id !== "faq");
+  const byId = (id) => steps.find((s) => s.id === id);
+
+  // --- scenes: one owned timer each, running only while its step is on ---
+  const runners = new Map(); // step -> [{ start, stop }]
+  const scene = (el, tick) => {
+    let timer = 0;
+    const r = {
+      start() { clearTimeout(timer); const run = () => { timer = setTimeout(run, tick()); }; run(); },
+      stop() { clearTimeout(timer); timer = 0; },
+    };
+    const st = el.closest(".step");
+    runners.set(st, [...(runners.get(st) || []), r]);
   };
-  const setAccent = (hex, save) => {
+  const onEnter = new Map(); // step -> callback when it comes on
+  const each = (st, k) => (runners.get(st) || []).forEach((r) => r[k]());
+
+  // --- tab bar ---
+  const ind = $(".topbar-ind"), tabs = [...document.querySelectorAll(".topbar [data-tab]")];
+  const placeInd = () => {
+    const a = tabs.find((t) => t.getAttribute("aria-current") === "page");
+    if (!a) return;
+    ind.style.left = `${a.offsetLeft}px`; ind.style.width = `${a.offsetWidth}px`;
+  };
+
+  // --- step switching ---
+  let current = null, leaving = null, leaveTimer = 0;
+  const go = (id, first) => {
+    const next = byId(id);
+    if (!next || next === current) return;
+    const hadFocus = current && current.contains(document.activeElement);
+    clearTimeout(leaveTimer);
+    if (leaving) leaving.classList.remove("leaving");
+    if (current) {
+      each(current, "stop");
+      current.classList.remove("on");
+      leaving = current;
+      leaving.classList.add("leaving");
+      leaveTimer = setTimeout(() => { leaving.classList.remove("leaving"); leaving = null; }, 380);
+    }
+    current = next;
+    current.classList.add("on");
+    current.scrollTop = 0;
+    each(current, "start");
+    (onEnter.get(current) || (() => {}))();
+    const tab = current.id === "faq" ? "faq" : "story";
+    tabs.forEach((t) => { if (t.dataset.tab === tab) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current"); });
+    placeInd();
+    if (!first) history.replaceState(null, "", `#${id}`);
+    document.dispatchEvent(new CustomEvent("qiro:step", { detail: { id, index: steps.indexOf(current) } }));
+    if (hadFocus) { const h = $("h1, h2", current); h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  };
+
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a || !byId(a.getAttribute("href").slice(1))) return;
+    e.preventDefault();
+    go(a.getAttribute("href").slice(1));
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || !current) return;
+    if (e.target.closest("input, textarea, select, [role=tablist]")) return;
+    const i = story.indexOf(current);
+    if (i < 0) return;
+    if (e.key === "ArrowRight" && i < story.length - 1) go(story[i + 1].id);
+    if (e.key === "ArrowLeft" && i > 0) go(story[i - 1].id);
+  });
+
+  // progress pills and staggered copy
+  const feat = story.slice(1);
+  feat.forEach((st, k) => {
+    const p = $(".progress", st);
+    if (p) p.innerHTML = feat.map((_, j) => `<span${j === k ? ' class="on"' : ""}></span>`).join("");
+  });
+  steps.forEach((st) => [...$(".copy", st).children].forEach((c, i) => c.style.setProperty("--i", i)));
+
+  // the object leans after the pointer
+  if (!reduced) addEventListener("pointermove", (e) => {
     const root = document.documentElement.style;
-    root.setProperty("--accent", hex);
-    root.setProperty("--on-accent", onColor(hex));
-    document.querySelectorAll(".swatch").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.c === hex)));
-    if (save) try { localStorage.setItem("qiro-accent", hex); } catch (e) { /* private mode */ }
-  };
-  const row = $("#accentRow");
-  let saved = "#0a84ff";
-  try { saved = localStorage.getItem("qiro-accent") || saved; } catch (e) { /* ignore */ }
-  for (const [c, name] of ACCENTS) {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "swatch"; b.dataset.c = c; b.style.setProperty("--c", c);
-    b.setAttribute("aria-label", name);
-    b.addEventListener("click", () => setAccent(c, true));
-    row.append(b);
-  }
-  setAccent(ACCENTS.some(([c]) => c === saved) ? saved : "#0a84ff", false);
+    root.setProperty("--ry", `${((e.clientX / innerWidth) - .5) * 8}deg`);
+    root.setProperty("--rx", `${(.5 - (e.clientY / innerHeight)) * 6}deg`);
+  }, { passive: true });
 
-  // --- one owned timer per scene, paused while off screen ---
-  const scene = (el, step) => {
-    let timer = 0, live = false;
-    const run = () => { if (!live) return; const wait = step(); timer = setTimeout(run, wait); };
-    const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting && !live) { live = true; run(); }
-      else if (!e.isIntersecting && live) { live = false; clearTimeout(timer); }
-    }, { threshold: .2 });
-    io.observe(el);
-  };
-
+  // --- bubbles ---
   const bubble = (box, who, html, tail = true) => {
     const b = document.createElement("div");
     b.className = `bubble ${who}${tail ? " tail" : ""} pop`;
@@ -55,146 +99,165 @@
     box.append(b);
     return b;
   };
-  const typing = (box) => {
-    const t = document.createElement("div");
-    t.className = "bubble in tail typing pop"; t.innerHTML = "<i></i><i></i><i></i>";
-    box.append(t); return t;
-  };
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
-  // --- hero chat ---
-  const msgs = $("#heroMsgs"), status = $("#chatStatus"), preview = $("#rowPreview");
-  const SCRIPT = [
-    ["in", "Привет! Ты уже поставил Qiro?", "12:38"],
-    ["out", "Да, вчера вечером", "12:39"],
-    ["out", "Тёмный, всё скруглено, окно открывается сразу", "12:39"],
-    ["in", "Хочу тоже. Скинь ссылку", "12:41"],
-    ["out", "<span class=\"link\">github.com/kotikdetka/Qiro</span>", "12:41", "react"],
-    ["in", "Спасибо, ставлю", "12:42"],
-  ];
-  const time = (t, out) => `<time>${t}${out ? "<span class=\"check read\"></span>" : ""}</time>`;
-  if (reduced) {
-    for (const [who, text, t] of SCRIPT) bubble(msgs, who, text + time(t, who === "out")).classList.remove("pop");
-  } else {
-    let i = 0, phase = 0, typer = null;
-    scene(msgs, () => {
-      if (i >= SCRIPT.length) {
-        if (phase === 0) { phase = 1; return 4200; }
-        msgs.replaceChildren(); i = 0; phase = 0; return 600;
-      }
-      const [who, text, t, extra] = SCRIPT[i];
-      if (who === "in" && !typer) { typer = typing(msgs); status.textContent = "печатает…"; return 1300; }
-      if (typer) { typer.remove(); typer = null; status.textContent = "в сети"; }
-      const b = bubble(msgs, who, text + time(t, who === "out"));
-      preview.textContent = text.replace(/<[^>]+>/g, "");
-      i++;
-      if (extra === "react") setTimeout(() => {
-        const chip = document.createElement("span");
-        chip.className = "chip pop"; chip.innerHTML = HEART + "1";
-        b.insertBefore(chip, b.querySelector("time"));
-      }, 900);
-      return who === "out" ? 1100 : 1500;
-    });
+  // --- ghost: switches turn on, the other side stops seeing you ---
+  {
+    const sws = $$("#ghost .sw"), seen = $("#ghostSeen"), check = $("#ghostCheck");
+    const show = (k) => {
+      sws.forEach((s, j) => s.classList.toggle("on", j < k));
+      seen.textContent = k >= 3 ? "был(а) недавно" : "в сети";
+      check.classList.toggle("one", k >= 2);
+    };
+    if (reduced) show(5);
+    else { let k = 0; scene(seen, () => { k = (k + 1) % 8; show(Math.min(k, 5)); return k === 0 ? 1200 : k >= 5 ? 1400 : 700; }); }
   }
 
-  // --- feature tiles: CSS loops run only while visible ---
-  const tiles = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("is-on", e.isIntersecting)), { threshold: .25 });
-  document.querySelectorAll(".tile").forEach((t) => tiles.observe(t));
-
-  // voice waveform with a moving playhead
-  const wave = $("#wave"), vtime = $(".vtime");
-  const H = [6, 10, 16, 22, 14, 8, 18, 26, 30, 20, 12, 8, 14, 24, 32, 26, 16, 10, 6, 12, 20, 28, 22, 14, 10, 16, 24, 18, 12, 8, 14, 22, 30, 24, 16, 10, 8, 12, 18, 10];
-  wave.innerHTML = H.map((h) => `<i style="height:${h}px"></i>`).join("");
-  const bars = [...wave.children];
-  if (reduced) bars.forEach((b) => b.classList.add("on"));
-  else {
-    let p = 0;
-    scene(wave, () => {
-      p = (p + 1) % (bars.length + 12);
-      bars.forEach((b, k) => b.classList.toggle("on", k < p));
-      const s = Math.min(12, Math.round((p / bars.length) * 12));
-      vtime.textContent = `0:${String(s).padStart(2, "0")}`;
-      return 150;
-    });
+  // --- deleted: the message stays with a mark; the old text under the time ---
+  {
+    const del = $("#deleted .del-msg"), ed = $("#deleted .edit-msg");
+    if (reduced) { del.classList.add("gone"); ed.classList.add("peek"); }
+    else {
+      let k = 0;
+      scene(del, () => {
+        k = (k + 1) % 4;
+        del.classList.toggle("gone", k >= 1);
+        ed.classList.toggle("peek", k === 2);
+        return [1400, 1600, 2600, 1800][k];
+      });
+    }
   }
 
-  // call timer
-  const ct = $("#callTimer");
-  if (!reduced) {
-    let s = 0;
-    scene(ct, () => { s++; ct.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; return 1000; });
-  } else ct.textContent = "1:24";
+  // --- inline answers: typed, answered, Tab puts the answer in ---
+  {
+    const draft = $("#calcDraft"), ans = $("#calcAnswer"), hint = $("#calcHint");
+    const EX = [["2+2*3", "8"], ["5 km to mi", "3.10685596119 mi"], ["100c в f", "212 f"], ["18:00 msk to berlin", "16:00 Berlin"]];
+    if (reduced) { draft.textContent = EX[1][0]; ans.textContent = `= ${EX[1][1]}`; ans.classList.add("show"); hint.classList.add("show"); }
+    else {
+      let e = 0, c = 0, phase = 0;
+      scene(draft, () => {
+        const [q, a] = EX[e];
+        if (phase === 0) { // typing
+          draft.textContent = q.slice(0, ++c);
+          if (c < q.length) return 70 + Math.random() * 60;
+          phase = 1; return 300;
+        }
+        if (phase === 1) { ans.textContent = `= ${a}`; ans.classList.add("show"); hint.classList.add("show"); phase = 2; return 1800; }
+        if (phase === 2) { ans.classList.toggle("show", false); hint.classList.toggle("show", false); draft.textContent = `${q} = ${a}`; phase = 3; return 1400; }
+        draft.textContent = ""; c = 0; phase = 0; e = (e + 1) % EX.length; return 500;
+      });
+    }
+  }
+
+  // --- dot commands: typed one by one, its line lights up ---
+  {
+    const draft = $("#cmdDraft"), rows = $$("#cmdList .cmd");
+    const CMDS = rows.map((r) => r.querySelector("code").textContent);
+    if (reduced) { draft.textContent = CMDS[0]; rows[0].classList.add("hot"); }
+    else {
+      let e = 0, c = 0;
+      scene(draft, () => {
+        const q = CMDS[e];
+        if (c < q.length) { draft.textContent = q.slice(0, ++c); rows.forEach((r, j) => r.classList.toggle("hot", j === e && c > 1)); return 90 + Math.random() * 50; }
+        if (c === q.length) { c++; return 1500; }
+        draft.textContent = ""; c = 0; e = (e + 1) % CMDS.length; return 400;
+      });
+    }
+  }
+
+  // --- streamer mode: on, and your data turns into dots ---
+  {
+    const sw = $("#streamSw"), secrets = $$("#streamer .secret");
+    secrets.forEach((el) => { el.dataset.real = el.textContent; });
+    let swap = 0;
+    const set = (on) => {
+      sw.classList.toggle("on", on);
+      secrets.forEach((el) => el.classList.add("hid"));
+      clearTimeout(swap);
+      swap = setTimeout(() => secrets.forEach((el) => { el.textContent = on ? el.dataset.dots : el.dataset.real; el.classList.toggle("hid", false); }), reduced ? 0 : 220);
+    };
+    if (reduced) set(true);
+    else { let on = false; scene(sw, () => { on = !on; set(on); return on ? 3200 : 2000; }); }
+  }
+
+  // --- data-centre ping: bars fill as each answer comes back ---
+  {
+    const rows = $$("#ping .dc");
+    // shortcut: demo values, the app measures real ones from the user's network
+    const MS = [[150, 190], [40, 70], [210, 260]];
+    const fill = () => rows.forEach((r, j) => {
+      const [a, b] = MS[j], ms = Math.round(a + Math.random() * (b - a));
+      r.querySelector("em").style.width = `${Math.max(12, 100 - ms / 3)}%`;
+      r.querySelector("b").textContent = `${ms} мс`;
+    });
+    const clear = () => rows.forEach((r) => { r.querySelector("em").style.width = "0"; r.querySelector("b").textContent = "…"; });
+    if (reduced) fill();
+    else { let k = 0; scene(rows[0], () => { k = (k + 1) % 2; if (k) { fill(); return 3600; } clear(); return 700; }); }
+  }
 
   // --- install helper ---
   const OS = {
     win: { asset: "qiro-windows-x86_64-setup.exe", label: "для Windows", steps: [
-      "Скачайте установщик: кнопка «Скачать» на этой странице.",
+      "Скачайте установщик: белая кнопка на этой странице.",
       "Запустите файл. Если Windows покажет синее окно, нажмите «Подробнее», затем «Выполнить в любом случае».",
       "Откройте Qiro и войдите: по QR-коду с телефона или по номеру.",
       "Готово. Обновления Qiro будет ставить сам." ] },
-    mac: { asset: "qiro-macos-aarch64.dmg", label: "для Mac (Apple Silicon)", steps: [
-      "Скачайте образ: кнопка «Скачать» на этой странице. Нужен Mac на Apple Silicon.",
+    mac: { asset: "qiro-macos-aarch64.dmg", label: "для Mac", steps: [
+      "Скачайте образ: белая кнопка на этой странице. Нужен Mac на Apple Silicon.",
       "Перетащите Qiro в «Программы».",
       "Первый раз откройте через правый щелчок и «Открыть»: сборка не подписана сертификатом Apple.",
       "Войдите по QR-коду с телефона или по номеру." ] },
-    linux: { asset: "qiro-linux-x86_64-bundle.tar.gz", label: "для Linux (x86_64)", steps: [
-      "Скачайте архив: кнопка «Скачать» на этой странице. Для ARM есть сборка aarch64 на странице выпуска.",
+    linux: { asset: "qiro-linux-x86_64-bundle.tar.gz", label: "для Linux", steps: [
+      "Скачайте архив: белая кнопка на этой странице. Для ARM есть сборка aarch64 на странице выпуска.",
       "Распакуйте его в удобную папку.",
       "Запустите qiro из распакованной папки.",
       "Войдите по QR-коду с телефона или по номеру." ] },
   };
   const sizes = {};
   const btn = $("#installBtn"), file = $("#installFile"), box = $("#installMsgs"), hero = $("#heroDownload");
-  let osTimer = 0;
   const mb = (n) => `${Math.round(n / 1048576)} МБ`;
-  const showOs = (key, animate) => {
+  const ua = navigator.userAgent;
+  let os = /Mac/.test(ua) ? "mac" : /Linux|X11/.test(ua) && !/Android/.test(ua) ? "linux" : "win";
+  let k = 0;
+  scene(box, () => {
+    const o = OS[os];
+    if (k >= o.steps.length) return 60000;
+    const b = bubble(box, "in", o.steps[k++]);
+    if (reduced) b.classList.remove("pop");
+    return reduced ? 0 : 700;
+  });
+  const installRun = () => runners.get(byId("install"))[0];
+  const showOs = (key) => {
+    os = key;
     const o = OS[key];
     document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.os === key)));
     btn.href = `${REPO}/releases/latest/download/${o.asset}`;
     btn.textContent = `Скачать ${o.label}`;
     file.textContent = sizes[o.asset] ? `${o.asset}, ${mb(sizes[o.asset])}` : o.asset;
-    clearTimeout(osTimer);
-    box.replaceChildren();
-    let k = 0;
-    const next = () => {
-      if (k >= o.steps.length) return;
-      const b = bubble(box, "in", o.steps[k]);
-      if (!animate || reduced) b.classList.remove("pop");
-      k++;
-      if (animate && !reduced) osTimer = setTimeout(next, 700); else next();
-    };
-    next();
+    box.replaceChildren(); k = 0;
+    if (current === byId("install")) installRun().start();
   };
-  document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => showOs(b.dataset.os, true)));
-  const ua = navigator.userAgent;
-  const guess = /Mac/.test(ua) ? "mac" : /Linux|X11/.test(ua) && !/Android/.test(ua) ? "linux" : "win";
-  hero.href = `${REPO}/releases/latest/download/${OS[guess].asset}`;
-  hero.textContent = `Скачать ${OS[guess].label}`;
-  let shown = false;
-  new IntersectionObserver(([e], io) => { if (e.isIntersecting && !shown) { shown = true; showOs(guess, true); io.disconnect(); } }, { threshold: .3 }).observe(box);
-  showOs(guess, false);
-  shown = false; box.replaceChildren();
+  onEnter.set(byId("install"), () => { box.replaceChildren(); k = 0; });
+  document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => showOs(b.dataset.os)));
+  hero.href = `${REPO}/releases/latest/download/${OS[os].asset}`;
+  hero.textContent = `Скачать ${OS[os].label}`;
+  showOs(os);
 
   // release data written at deploy time (scripts/site-release-data.py)
   fetch("data/release.json").then((r) => r.ok ? r.json() : null).then((d) => {
     const rel = d && d.release;
     if (!rel) return;
     for (const a of rel.assets || []) sizes[a.name] = a.size;
-    $("#heroVersion").textContent = `Версия ${rel.tag.replace(/^v/, "")}`;
-    const cur = document.querySelector(".seg button[aria-selected=\"true\"]");
-    const o = OS[cur ? cur.dataset.os : guess];
+    $("#heroVersion").textContent = `Версия ${rel.tag.replace(/^v/, "")} · Windows, macOS, Linux · бесплатно`;
+    const o = OS[os];
     if (sizes[o.asset]) file.textContent = `${o.asset}, ${mb(sizes[o.asset])}`;
   }).catch(() => { /* the static links still work */ });
 
-  // --- section entrances, staggered ---
-  if (!reduced) {
-    const parts = document.querySelectorAll(".hero-copy > *, .tile, .install-copy > *, .install .win, .faq h2, .qa details, .foot-cols, .word");
-    parts.forEach((p) => p.classList.add("rise"));
-    const io = new IntersectionObserver((es) => es.forEach((e) => {
-      if (!e.isIntersecting) return;
-      const sibs = [...e.target.parentElement.children].filter((c) => c.classList.contains("rise"));
-      e.target.style.transitionDelay = `${Math.min(sibs.indexOf(e.target), 6) * 70}ms`;
-      e.target.classList.add("in"); io.unobserve(e.target);
-    }), { threshold: .12 });
-    parts.forEach((p) => io.observe(p));
-  }
+  // --- start ---
+  document.documentElement.classList.add("no-ind");
+  go(byId(location.hash.slice(1)) ? location.hash.slice(1) : "welcome", true);
+  requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove("no-ind")));
+  addEventListener("hashchange", () => go(location.hash.slice(1) || "welcome"));
+  addEventListener("resize", placeInd);
+  if (document.fonts) document.fonts.ready.then(placeInd);
 })();

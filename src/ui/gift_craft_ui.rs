@@ -132,7 +132,7 @@ fn craft_panel(count: usize) -> Div {
         .items_center()
         .gap_3()
         .p_4()
-        .rounded_lg()
+        .rounded(px(22.))
         .text_color(panel_ink())
         .bg(linear_gradient(
             180.,
@@ -348,9 +348,7 @@ impl QiroApp {
     pub(super) fn craft_info_box(&mut self, cx: &mut Context<Self>) -> BoxView {
         let roots = self.media_display_roots();
         let mut body = div().flex().flex_col().gap_4();
-        if let Some(session) = self.session()
-            && let Some(primary) = self.gift_market.craft.primary()
-        {
+        if let Some(primary) = self.gift_market.craft.primary() {
             body = body.child(
                 div()
                     .flex()
@@ -358,11 +356,12 @@ impl QiroApp {
                     .items_center()
                     .gap_2()
                     .child(collectible_tile(
+                        self,
                         ("craft-info-cover", 0),
                         &primary.gift,
-                        session,
                         &roots,
                         120.,
+                        cx,
                     ))
                     .child(
                         div()
@@ -433,11 +432,12 @@ impl QiroApp {
                     .size(px(SLOT))
                     .child(
                         collectible_tile(
+                            self,
                             ("craft-slot", index as u64),
                             &gift.gift,
-                            session,
                             &roots,
                             SLOT,
+                            cx,
                         )
                         .h(px(SLOT)),
                     )
@@ -477,7 +477,7 @@ impl QiroApp {
                         .ghost()
                         .w(px(SLOT))
                         .h(px(SLOT))
-                        .rounded_lg()
+                        .rounded(px(16.))
                         .border_1()
                         .border_color(panel_ink().opacity(EMPTY_SLOT_BORDER_ALPHA))
                         .bg(panel_ink().opacity(EMPTY_SLOT_FILL_ALPHA))
@@ -565,14 +565,8 @@ impl QiroApp {
         )
         .disabled(!ready)
         .on_click(cx.listener(|this, _, _, cx| this.craft_now(cx)));
-        BoxView::new(tr(keys::GIFT_CRAFT_TITLE), div().child(panel)).footer(
-            div()
-                .flex()
-                .justify_end()
-                .gap_2()
-                .child(self.market_back_button("craft-back", tr(keys::Q_MONEY_BACK), cx))
-                .child(craft_button),
-        )
+        BoxView::new(tr(keys::GIFT_CRAFT_TITLE), div().child(panel))
+            .footer(div().flex().justify_end().gap_2().child(craft_button))
     }
 
     /// The forge: the first gift glowing, the others fading, a ring
@@ -605,22 +599,24 @@ impl QiroApp {
                     .rounded_xl()
                     .bg(rgb(glow).opacity(pulse))
                     .child(collectible_tile(
+                        self,
                         ("craft-forge-cover", 0),
                         &primary.gift,
-                        session,
                         &roots,
                         SLOT,
+                        cx,
                     )),
             );
         }
         let mut lost = div().flex().gap_2();
         for (index, slot) in craft.slots.iter().enumerate().skip(1) {
             lost = lost.child(div().opacity(1. - progress).child(collectible_tile(
+                self,
                 ("craft-forge-lost", index as u64),
                 &slot.gift,
-                session,
                 &roots,
                 56.,
+                cx,
             )));
         }
         let waiting = progress >= 1. && craft.crafting();
@@ -675,12 +671,18 @@ impl QiroApp {
                 this.close_kit_dialog_if_done(DialogKind::GiftMarket, window, cx);
             }));
         let footer = |label: &'static str, cx: &mut Context<Self>| {
-            div().flex().justify_end().gap_2().child(close).child(
-                Button::new("craft-result-again")
-                    .label(label)
-                    .primary()
-                    .on_click(cx.listener(|this, _, _, cx| this.craft_again(cx))),
-            )
+            div()
+                .flex()
+                .justify_end()
+                .gap_2()
+                .flex_wrap_reverse()
+                .child(close)
+                .child(
+                    Button::new("craft-result-again")
+                        .label(label)
+                        .primary()
+                        .on_click(cx.listener(|this, _, _, cx| this.craft_again(cx))),
+                )
         };
         match craft.result() {
             Some(CraftResult::Success { gift, .. }) => {
@@ -689,11 +691,12 @@ impl QiroApp {
                     .flex_col()
                     .gap_3()
                     .child(div().flex().justify_center().child(collectible_tile(
+                        self,
                         ("craft-result", 0),
                         gift,
-                        session,
                         &roots,
                         160.,
+                        cx,
                     )))
                     .child(attribute_row(
                         tr(keys::GIFT_RESALE_MODEL),

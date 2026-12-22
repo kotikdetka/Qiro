@@ -224,7 +224,7 @@ impl QiroApp {
             .flex()
             .flex_col()
             .gap_1()
-            .max_h(px(220.))
+            .min_h_0()
             .overflow_y_scroll();
         if choices.is_empty() {
             list = list.child(
@@ -255,12 +255,7 @@ impl QiroApp {
         }
         let card = div()
             .id("group-call-share-box")
-            .w(px(340.))
-            .max_h(relative(0.9))
-            .rounded(px(12.))
-            .bg(cx.theme().background)
-            .text_color(cx.theme().foreground)
-            .p(px(16.))
+            .min_h_0()
             .flex()
             .flex_col()
             .gap(px(12.))
@@ -323,17 +318,12 @@ impl QiroApp {
                             ),
                     ),
             );
-        Some(
-            div()
-                .absolute()
-                .inset_0()
-                .bg(hsla(0., 0., 0., 0.5))
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(card)
-                .into_any_element(),
-        )
+        Some(crate::ui::group_call_ui::call_box(
+            "group-call-share-overlay",
+            card.into_any_element(),
+            cx.listener(|this, _, _, cx| this.close_group_call_share_links(cx)),
+            cx,
+        ))
     }
 }
 

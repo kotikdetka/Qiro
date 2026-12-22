@@ -5,7 +5,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use crate::ui::app::QiroApp;
-use crate::ui::pressable::action_row;
+use crate::ui::pressable::profile_row;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
 use gpui_kit::{TestSupportExt, *};
@@ -65,7 +65,7 @@ impl QiroApp {
             if let Some(command) = find_command(commands, command) {
                 let command = command.to_string();
                 column = column.child(
-                    action_row(id, Some(icon), label, false, cx)
+                    profile_row(id, icon, label, false, cx)
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.send_profile_bot_command(user_id, &command, window, cx);
                         }))
@@ -74,9 +74,9 @@ impl QiroApp {
             }
         }
         column = column.child(
-            action_row(
+            profile_row(
                 "info-panel-bot-privacy",
-                Some(IconName::Shield),
+                IconName::Shield,
                 tr(keys::PROFILE_BOT_PRIVACY),
                 false,
                 cx,
@@ -131,9 +131,9 @@ impl QiroApp {
             .get(&chat_id.0)
             .is_some_and(|chat| chat.can_be_reported && !session.chat_is_owner(chat_id));
         reportable.then(|| {
-            action_row(
+            profile_row(
                 "info-panel-channel-report",
-                Some(IconName::Flag),
+                IconName::Flag,
                 tr(keys::PROFILE_REPORT),
                 true,
                 cx,
@@ -155,9 +155,9 @@ impl QiroApp {
     ) -> Option<AnyElement> {
         let not_in = self.session()?.chat_not_joined(chat_id);
         not_in.then(|| {
-            action_row(
+            profile_row(
                 "info-panel-channel-join",
-                Some(IconName::UserPlus),
+                IconName::UserPlus,
                 tr(keys::PROFILE_JOIN_CHANNEL),
                 false,
                 cx,

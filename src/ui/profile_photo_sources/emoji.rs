@@ -187,10 +187,7 @@ impl QiroApp {
                 .h(px(size))
                 .object_fit(ObjectFit::Contain)
                 .into_any_element(),
-            None => div()
-                .text_size(px(size * 0.7))
-                .child(item.emoji.clone())
-                .into_any_element(),
+            None => crate::ui::emoji_sprites::drawn(&item.emoji, px(size * 0.7)),
         }
     }
 
@@ -370,8 +367,6 @@ impl QiroApp {
                     .collect();
                 let empty = if failed {
                     Some(tr(keys::Q_PEOPLE_COULDNT_LOAD_THE_EMOJI_GO))
-                } else if items.is_empty() {
-                    Some(tr(keys::Q_PEOPLE_LOADING_EMOJI))
                 } else {
                     None
                 };
@@ -398,6 +393,7 @@ impl QiroApp {
                 (items, empty)
             }
         };
+        let waiting = items.is_empty() && empty.is_none();
         let mut grid = div()
             .id("profile-photo-emoji-grid")
             .flex()
@@ -465,6 +461,11 @@ impl QiroApp {
                     )),
             )
             .child(grid)
+            .when(waiting, |this| {
+                this.child(crate::ui::scroll_load::waiting_block(
+                    "profile-photo-emoji-waiting",
+                ))
+            })
             .children(empty.map(|text| div().text_sm().text_color(muted).child(text)))
             .child(self.source_buttons(
                 tr(keys::PROFILE_SET_PHOTO_BUTTON),

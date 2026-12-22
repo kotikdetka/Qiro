@@ -16,6 +16,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
+use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::emoji_sets_style::catalog::EmojiSetId;
 use qiro::emoji_sets_style::pack::{Cell, SpritePack, sheet_path};
@@ -251,6 +252,73 @@ pub(super) fn glyph(emoji: &str, size: Pixels) -> Option<AnyElement> {
             .object_fit(ObjectFit::Contain)
             .into_any_element(),
     )
+}
+
+/// One emoji sized like text of `font`: the active set's picture, else the
+/// system glyph. Every lone emoji on screen goes through this (or
+/// [`one_line`] / [`words`] inside text), so the chosen set shows everywhere.
+pub(super) fn drawn(emoji: &str, font: Pixels) -> AnyElement {
+    glyph(emoji, edge_for(font)).unwrap_or_else(|| {
+        div()
+            .flex_none()
+            .text_size(font)
+            .child(emoji.to_string())
+            .into_any_element()
+    })
+}
+
+/// Wrapping plain text whose emoji are the active set's pictures. `None`
+/// when there is nothing to draw, or for right-to-left text.
+pub(super) fn words(text: &str, font: Pixels, end: bool) -> Option<Div> {
+    if qiro::text::has_rtl_text(text) {
+        return None;
+    }
+    pieces(text)?;
+    let edge = edge_for(font);
+    Some(
+        div()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .children(text.split('\n').map(|line| {
+                let row = div()
+                    .min_h(font)
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .when(end, |row| row.justify_end());
+                match pieces(line) {
+                    None => row.child(div().min_w_0().child(line.to_string())),
+                    Some(pieces) => row.children(pieces.into_iter().flat_map(|piece| {
+                        let stretch = line.get(piece.range).unwrap_or_default();
+                        match piece.image {
+                            Some(image) => vec![
+                                img(ImageSource::Render(image))
+                                    .size(edge)
+                                    .flex_none()
+                                    .object_fit(ObjectFit::Contain)
+                                    .into_any_element(),
+                            ],
+                            None => stretch
+                                .split_inclusive(' ')
+                                .map(|word| {
+                                    div().min_w_0().child(word.to_string()).into_any_element()
+                                })
+                                .collect(),
+                        }
+                    })),
+                }
+            })),
+    )
+}
+
+/// A country's flag: the active set's picture, else the system glyph.
+/// Windows has no flag glyphs (it writes "us"), so there it draws nothing.
+pub(super) fn flag(flag: &str) -> Option<AnyElement> {
+    glyph(flag, px(18.)).or_else(|| {
+        (!cfg!(windows) && !flag.is_empty())
+            .then(|| div().flex_none().child(flag.to_string()).into_any_element())
+    })
 }
 
 /// A one-line label whose emoji are the active set's pictures: the text

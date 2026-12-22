@@ -9,7 +9,7 @@
 //! behind an explicit confirmation in the UI.
 #![deny(clippy::indexing_slicing)]
 
-use crate::lang::{Key, keys, tr};
+use crate::lang::{Key, keys, tr, trn_decimal};
 use crate::state::fetch::Fetch;
 use crate::telegram::envelope::{MessageSender, StickerContent, parse_sticker_value};
 pub use feature::{BusinessFeature, PremiumFeature};
@@ -164,6 +164,9 @@ pub struct StarTx {
     pub peer: Option<MessageSender>,
     /// `starTransactionType*` constructor name, for diagnostics and tests.
     pub kind: String,
+    /// The gift's sticker, for a transaction about a gift (the receipt
+    /// shows it over the amount, tdesktop `creditsHistoryEntryStarGiftSize`).
+    pub gift_sticker: Option<StickerContent>,
 }
 
 impl StarTx {
@@ -184,6 +187,9 @@ pub fn parse_star_tx(value: &Value) -> Option<StarTx> {
         detail,
         peer,
         kind: text_of(ty, "@type"),
+        gift_sticker: ty
+            .get("gift")
+            .and_then(|gift| parse_gift_info(gift).sticker),
     })
 }
 
@@ -193,10 +199,19 @@ pub struct StarTxPage {
     pub balance: StarAmount,
     pub transactions: Vec<StarTx>,
     pub next_offset: String,
+    /// The gift stickers' files, for the downloader.
+    pub files: Vec<crate::telegram::envelope::ParsedFile>,
 }
 
 pub fn parse_star_transactions(value: &Value) -> StarTxPage {
+    let rows = value.get("transactions").and_then(Value::as_array);
     StarTxPage {
+        files: rows
+            .into_iter()
+            .flatten()
+            .filter_map(|row| row.get("type")?.get("gift"))
+            .flat_map(|gift| parse_gift_info(gift).files)
+            .collect(),
         balance: StarAmount::parse(value.get("star_amount")),
         transactions: value
             .get("transactions")
@@ -347,7 +362,7 @@ impl ReceivedGift {
         if self.gift.upgraded {
             self.gift.title.clone()
         } else {
-            format!("{} Stars", group_digits(self.gift.star_count))
+            trn_decimal(keys::ACTION_GIFT_FOR_STARS, self.gift.star_count)
         }
     }
 }

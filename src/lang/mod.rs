@@ -88,7 +88,10 @@ pub(crate) fn plural_in(
 ) -> String {
     let template = plural_template(snapshot, key, count);
     let number = count.to_string();
-    let decimal = format::group_digits(count);
+    let decimal = format::group_digits_with(
+        count,
+        format::thousands_separator(snapshot.map_or("en", Snapshot::pack_id)),
+    );
     let short = format::short_count(count);
     let mut all: Vec<(&str, &str)> = Vec::with_capacity(tags.len() + 3);
     all.extend_from_slice(tags);

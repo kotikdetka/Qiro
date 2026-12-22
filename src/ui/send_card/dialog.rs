@@ -37,12 +37,15 @@ use gpui_kit::*;
 use qiro::lang::{keys, tr};
 use qiro::send_button::{SendButtonKind, format_slowmode};
 
-/// The box's width: the mosaic's room, the previews' inset and border (18)
-/// and the dialog's own padding and border (34).
-const BOX_WIDTH: f32 = MOSAIC_WIDTH as f32 + 52.;
+/// The box's width: mokaGram `boxWideWidth`, the mosaic 28 in from each
+/// side (`boxPhotoPadding`).
+const BOX_WIDTH: f32 = MOSAIC_WIDTH as f32 + 56.;
 /// The caption takes the focus when the box appears. Kept as the box's
 /// element state, so it happens once each time the box is put on screen.
 struct CaptionFocused;
+
+/// mokaGram `BoxParts::Pill` height.
+const PILL_HEIGHT: f32 = 40.;
 
 /// The caption's one-line height inside its 44 card (4 above and below).
 const CAPTION_SEAT: f32 = 36.;
@@ -151,7 +154,12 @@ impl QiroApp {
             },
         );
         let theme = cx.theme();
-        let (surface, accent): (Hsla, Hsla) = (theme.tokens.group_box.into(), theme.primary);
+        let (surface, accent, line): (Hsla, Hsla, Hsla) = (
+            theme.tokens.group_box.into(),
+            theme.primary,
+            theme.muted_foreground.opacity(40. / 255.),
+        );
+        // mokaGram: the media stand on the box itself, no card around them.
         let previews = div()
             .id("send-box-previews")
             .debug_selector(|| "send-box-previews".to_string())
@@ -159,10 +167,9 @@ impl QiroApp {
             .flex_col()
             .items_center()
             .gap_2()
-            .p_2()
-            // Qiro `kCardRadius`; the photo inside keeps 22 - 8.
             .rounded(px(22.))
-            .bg(surface)
+            .border_1()
+            .border_color(transparent_black())
             // Files dragged over the previews will join them
             // (`send_box_drop_layer` takes the drop).
             .drag_over::<ExternalPaths>(move |style, _, _, _| style.border_color(accent))
@@ -175,14 +182,22 @@ impl QiroApp {
             .gap_3()
             .child(previews)
             .when(!rows.is_empty(), |body| {
+                // mokaGram `layoutMokaOptions`: every option in one card,
+                // a hairline between rows from 16 in.
+                let count = rows.len();
                 body.child(
                     div()
                         .id("send-box-options")
                         .debug_selector(|| "send-box-options".to_string())
                         .flex()
                         .flex_col()
-                        .gap_2()
-                        .children(rows),
+                        .rounded(px(22.))
+                        .bg(surface)
+                        .children(rows.into_iter().enumerate().flat_map(|(ix, row)| {
+                            let divider = (ix + 1 < count)
+                                .then(|| div().h(px(1.)).ml(px(16.)).bg(line).into_any_element());
+                            std::iter::once(row).chain(divider)
+                        })),
                 )
             })
             .into_any_element()
@@ -328,6 +343,8 @@ impl QiroApp {
     /// Add, what the tray waits on, Cancel and Send.
     fn send_box_buttons(&self, cx: &mut Context<Self>) -> AnyElement {
         let muted = cx.theme().muted_foreground;
+        let (surface, accent): (Hsla, Hsla) =
+            (cx.theme().tokens.group_box.into(), cx.theme().primary);
         let kind = self.send_button_kind_now(false, true);
         let wait = self.slow_mode_wait_secs();
         if wait.is_some() {
@@ -343,6 +360,9 @@ impl QiroApp {
             .label(label)
             .primary()
             .rounded_full()
+            // mokaGram `BoxParts::Pill`: 40 tall, 30 a side.
+            .h(px(PILL_HEIGHT))
+            .px(px(30.))
             .disabled(kind == SendButtonKind::Slowmode)
             .tooltip(kind.tooltip(wait))
             .on_click(cx.listener(|this, _, window, cx| this.send_from_box(window, cx)));
@@ -363,13 +383,21 @@ impl QiroApp {
             .items_center()
             .gap_2()
             .child(
-                Button::new("send-box-add")
-                    .debug_selector(|| "send-box-add".to_string())
-                    .label(tr(keys::Q_MEDIA_ADD))
-                    .secondary()
-                    .rounded_full()
-                    .tooltip(tr(keys::Q_CHAT_CHOOSE_FILES))
-                    .on_click(cx.listener(|this, _, _, cx| this.pick_attachments(false, cx))),
+                // A long label must not squeeze the pill.
+                div().flex_none().child(
+                    Button::new("send-box-add")
+                        .debug_selector(|| "send-box-add".to_string())
+                        .label(tr(keys::Q_MEDIA_ADD))
+                        .ghost()
+                        .rounded_full()
+                        // mokaGram `PillLight`: accent text on the card colour.
+                        .h(px(PILL_HEIGHT))
+                        .px(px(30.))
+                        .bg(surface)
+                        .text_color(accent)
+                        .tooltip(tr(keys::Q_CHAT_CHOOSE_FILES))
+                        .on_click(cx.listener(|this, _, _, cx| this.pick_attachments(false, cx))),
+                ),
             )
             .child(
                 div()

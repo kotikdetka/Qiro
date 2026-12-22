@@ -8,18 +8,20 @@
 //! opens Fragment's withdrawal page. Nothing here moves Grams.
 #![deny(clippy::indexing_slicing)]
 
-use super::sticker_tile;
 use crate::ui::app::QiroApp;
 use crate::ui::chat_theme::success;
 use crate::ui::message_text::format_unix_date_time;
 use crate::ui::scroll_load::{loading_row, watch};
+use crate::ui::settings_window::rows::link_row_tinted;
 use crate::ui::shell::{DialogKind, QiroShell};
 use crate::ui::status_note::StatusNote;
+use crate::ui::ton_wallet_details::facts;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::skeleton::Skeleton;
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::*;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::link_policy::{OpenDecision, open_decision};
@@ -109,20 +111,6 @@ fn muted_note(text: impl Into<SharedString>, cx: &App) -> Div {
         .text_center()
         .text_color(cx.theme().muted_foreground)
         .child(text.into())
-}
-
-fn fact_row(label: &str, value: String, cx: &App) -> Div {
-    div()
-        .flex()
-        .justify_between()
-        .gap_3()
-        .text_sm()
-        .child(
-            div()
-                .text_color(cx.theme().muted_foreground)
-                .child(label.to_string()),
-        )
-        .child(div().font_medium().text_right().child(value))
 }
 
 impl QiroApp {
@@ -216,19 +204,15 @@ impl QiroApp {
             return None;
         }
         let balance = gram_balance_short(grams.balance_nano.unwrap_or(0));
-        Some(
-            Button::new("settings-Grams")
-                .label(tr(keys::SETTINGS_CURRENCY))
-                .ghost()
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(format!("{GRAM} {balance}")),
-                )
-                .on_click(move |_, window, cx| on_open(window, cx))
-                .into_any_element(),
-        )
+        Some(link_row_tinted(
+            "settings-Grams",
+            Some(gpui_kit::assets::IconName::Gem),
+            Some(rgb(0x3b82f6).into()),
+            tr(keys::SETTINGS_CURRENCY),
+            Some(format!("{GRAM} {balance}").into()),
+            move |_, window, cx| on_open(window, cx),
+            cx,
+        ))
     }
 
     pub(in crate::ui) fn build_grams_dialog(
@@ -252,9 +236,10 @@ impl QiroApp {
             };
             let grams = &session.payments.hub.grams;
             let body = match grams.selected_tx() {
-                Some(tx) => receipt(session, tx, &roots, cx),
-                None => overview(session, grams, &roots, cx),
+                Some(tx) => receipt(this, session, tx, &roots, cx),
+                None => overview(this, session, grams, &roots, cx),
             };
+            let in_receipt = grams.selected_tx().is_some();
             let scroll = this.payments.grams_scroll.clone();
             let body = Rc::new(Cell::new(Some(
                 watch(body, cx, Self::grams_more).into_any_element(),
@@ -267,6 +252,9 @@ impl QiroApp {
                         content.child(body)
                     },
                 ))
+                .when(in_receipt, |dialog| {
+                    dialog.on_back(cx.listener(|this, _, _, cx| this.select_grams_tx(None, cx)))
+                })
                 .on_close(on_close)
         })
     }
@@ -274,6 +262,7 @@ impl QiroApp {
 
 /// About, top-up, balance, withdrawal, then the history.
 fn overview(
+    app: &QiroApp,
     session: &Session,
     grams: &GramsHub,
     roots: &[PathBuf],
@@ -359,12 +348,13 @@ fn overview(
                 .child(muted_note(tr(keys::CREDITS_CURRENCY_SUMMARY_SUBTITLE), cx)),
         );
     }
-    body = body.child(history(session, grams, roots, cx));
+    body = body.child(history(app, session, grams, roots, cx));
     body.into_any_element()
 }
 
 /// The tabs (or the "All Transactions" title), the rows and the loading row.
 fn history(
+    app: &QiroApp,
     session: &Session,
     grams: &GramsHub,
     roots: &[PathBuf],
@@ -377,7 +367,9 @@ fn history(
             div().debug_selector(|| "grams-retry".to_string()).child(
                 Button::new("grams-retry")
                     .label(tr(keys::Q_CHAT_RETRY))
-                    .ghost()
+                    .secondary()
+                    .small()
+                    .rounded_full()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.retry_grams(cx);
                     })),
@@ -387,12 +379,9 @@ fn history(
     // tdesktop shows no history section until it has rows.
     if grams.rows.is_empty() && !grams.shows_tabs() {
         if grams.load.is_loading() {
-            col = col.child(
-                div()
-                    .text_sm()
-                    .text_color(muted)
-                    .child(tr(keys::Q_MONEY_LOADING_TRANSACTIONS)),
-            );
+            col = col.child(crate::ui::scroll_load::waiting_block(
+                "money-loading-transactions",
+            ));
         }
         return col.into_any_element();
     }
@@ -404,7 +393,7 @@ fn history(
             .unwrap_or(0);
         col = col.child(
             TabBar::new("grams-tabs")
-                .underline()
+                .segmented()
                 .children(
                     TxFilter::ALL
                         .iter()
@@ -427,15 +416,12 @@ fn history(
         );
     }
     if grams.load.is_loading() && grams.rows.is_empty() {
-        col = col.child(
-            div()
-                .text_sm()
-                .text_color(muted)
-                .child(tr(keys::Q_MONEY_LOADING_TRANSACTIONS)),
-        );
+        col = col.child(crate::ui::scroll_load::waiting_block(
+            "money-loading-transactions",
+        ));
     }
     for tx in &grams.rows {
-        col = col.child(tx_row(session, tx, roots, cx));
+        col = col.child(tx_row(app, session, tx, roots, cx));
     }
     if grams.has_more() && grams.load.is_loading() {
         col = col.child(loading_row("grams-loading", cx));
@@ -444,7 +430,14 @@ fn history(
 }
 
 /// The row's picture: the peer's photo, the sticker, or a glyph.
-fn row_icon(session: &Session, tx: &TonTx, roots: &[PathBuf], side: f32) -> AnyElement {
+fn row_icon(
+    app: &QiroApp,
+    session: &Session,
+    tx: &TonTx,
+    roots: &[PathBuf],
+    side: f32,
+    cx: &mut Context<QiroApp>,
+) -> AnyElement {
     if let Some(peer) = tx.peer() {
         let photo = match peer {
             MessageSender::User { user_id } => session.user_photo_path(user_id),
@@ -469,13 +462,13 @@ fn row_icon(session: &Session, tx: &TonTx, roots: &[PathBuf], side: f32) -> AnyE
         TonTxKind::StakeDiceStake | TonTxKind::StakeDicePayout => "\u{1F3B2}",
         _ => GRAM,
     };
-    sticker_tile(
+    app.playing_sticker(
         ("grams-row-icon", tx_key(tx)),
         tx.sticker(),
-        &session.media.files,
-        roots,
         side,
+        roots,
         fallback,
+        cx,
     )
 }
 
@@ -496,6 +489,7 @@ fn amount_color(tx: &TonTx, cx: &App) -> Hsla {
 }
 
 fn tx_row(
+    app: &QiroApp,
     session: &Session,
     tx: &TonTx,
     roots: &[PathBuf],
@@ -526,7 +520,7 @@ fn tx_row(
         .aria_label(format!("{label}, {amount}"))
         .tab_index(0)
         .on_click(cx.listener(move |this, _, _, cx| this.select_grams_tx(Some(key.clone()), cx)))
-        .child(row_icon(session, tx, roots, ROW_ICON))
+        .child(row_icon(app, session, tx, roots, ROW_ICON, cx))
         .child(
             div()
                 .flex()
@@ -562,6 +556,7 @@ fn tx_row(
 /// The receipt: picture, amount, title and the facts (tdesktop
 /// `ReceiptCreditsBox` for a Gram entry).
 fn receipt(
+    app: &QiroApp,
     session: &Session,
     tx: &TonTx,
     roots: &[PathBuf],
@@ -571,14 +566,7 @@ fn receipt(
         .flex()
         .flex_col()
         .gap_2()
-        .debug_selector(|| "grams-receipt".to_string())
-        .child(
-            Button::new("grams-back")
-                .label(tr(keys::Q_MONEY_BACK_2))
-                .ghost()
-                .small()
-                .on_click(cx.listener(|this, _, _, cx| this.select_grams_tx(None, cx))),
-        );
+        .debug_selector(|| "grams-receipt".to_string());
     col = col.child(
         div()
             .flex()
@@ -588,15 +576,14 @@ fn receipt(
             .py_2()
             .child(match tx.gift() {
                 // A gift deal shows the gift, as tdesktop's receipt does.
-                Some(gift) => sticker_tile(
+                Some(gift) => app.gift_sticker(
                     ("grams-receipt-gift", tx_key(tx)),
                     gift.sticker.as_ref(),
-                    &session.media.files,
-                    roots,
                     96.,
-                    "\u{1F381}",
+                    roots,
+                    cx,
                 ),
-                None => row_icon(session, tx, roots, 72.),
+                None => row_icon(app, session, tx, roots, 72., cx),
             })
             .child(
                 div()
@@ -611,6 +598,9 @@ fn receipt(
                     .child(name_or_placeholder(row_title(session, tx), 140.)),
             ),
     );
+    let mut rows: Vec<(String, AnyElement)> = Vec::new();
+    let text =
+        |label: &str, value: String| (label.to_string(), div().child(value).into_any_element());
     if let Some(peer) = tx.peer() {
         // The buyer of a sold gift, the seller of a bought one, the
         // channel of a suggested post.
@@ -622,69 +612,52 @@ fn receipt(
             _ if tx.is_incoming() => keys::CREDITS_BOX_HISTORY_ENTRY_PEER_IN,
             _ => keys::CREDITS_BOX_HISTORY_ENTRY_PEER,
         };
-        col = col.child(
-            div()
-                .flex()
-                .justify_between()
-                .gap_3()
-                .text_sm()
-                .child(
-                    div()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(tr(label).to_string()),
-                )
-                .child(
-                    div()
-                        .font_medium()
-                        .min_w_0()
-                        .child(name_or_placeholder(peer_name(session, peer), 100.)),
-                ),
-        );
+        rows.push((
+            tr(label).to_string(),
+            name_or_placeholder(peer_name(session, peer), 100.),
+        ));
     }
     if matches!(
         tx.kind,
         TonTxKind::FragmentDeposit { .. } | TonTxKind::FragmentWithdrawal { .. }
     ) {
-        col = col.child(fact_row(
+        rows.push(text(
             tr(keys::CREDITS_BOX_HISTORY_ENTRY_VIA),
             tr(keys::CREDITS_BOX_HISTORY_ENTRY_FRAGMENT).to_string(),
-            cx,
         ));
     }
     let status = tx.detail();
     if matches!(tx.kind, TonTxKind::FragmentWithdrawal { .. }) && !status.is_empty() || tx.is_refund
     {
-        col = col.child(fact_row(tr(keys::Q_MONEY_STATUS), status, cx));
+        rows.push(text(tr(keys::Q_MONEY_STATUS), status));
     }
-    col = col.child(fact_row(
+    rows.push(text(
         tr(keys::GIFT_RESALE_DATE),
         format_unix_date_time(i64::from(tx.date)),
-        cx,
     ));
     // A row TDLib sent without an id has nothing to copy.
     if tx.id.is_empty() {
-        return col.into_any_element();
+        return col.child(facts(rows)).into_any_element();
     }
     let id = tx.id.clone();
-    col.child(fact_row(
-        tr(keys::CREDITS_BOX_HISTORY_ENTRY_ID),
-        id.clone(),
-        cx,
-    ))
-    .child(
-        Button::new("grams-copy-id")
-            .label(tr(keys::Q_MONEY_COPY_TRANSACTION_ID))
-            .ghost()
-            .small()
-            .on_click(cx.listener(move |this, _, _, cx| {
-                cx.write_to_clipboard(ClipboardItem::new_string(id.clone()));
-                this.set_note(StatusNote::info(tr(
-                    keys::CREDITS_BOX_HISTORY_ENTRY_ID_COPIED,
-                )));
-                cx.notify();
-            })),
-    )
-    .into_any_element()
+    rows.push(text(tr(keys::CREDITS_BOX_HISTORY_ENTRY_ID), id.clone()));
+    col.child(facts(rows))
+        .child(
+            Button::new("grams-copy-id")
+                .label(tr(keys::Q_MONEY_COPY_TRANSACTION_ID))
+                .secondary()
+                .w_full()
+                .h(px(44.))
+                .rounded_full()
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    cx.write_to_clipboard(ClipboardItem::new_string(id.clone()));
+                    this.set_note(StatusNote::info(tr(
+                        keys::CREDITS_BOX_HISTORY_ENTRY_ID_COPIED,
+                    )));
+                    cx.notify();
+                })),
+        )
+        .into_any_element()
 }
 
 #[cfg(test)]

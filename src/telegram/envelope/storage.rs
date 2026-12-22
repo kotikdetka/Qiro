@@ -1,4 +1,5 @@
 use crate::data_settings::StorageChatStats;
+use crate::lang::{keys, tr};
 
 /// Phase S2: one aggregated file-type entry of a `getStorageStatistics`
 /// answer. `storageStatisticsByFileType file_type:FileType size:int53
@@ -58,19 +59,19 @@ pub(crate) const STORAGE_CATEGORY_ORDER: &[&str] = &[
 /// equivalent).
 pub(crate) fn storage_category_label(file_type: &str) -> &'static str {
     match file_type {
-        "fileTypePhoto" => "Photos",
-        "fileTypeVideo" => "Videos",
-        "fileTypeVoiceNote" => "Voice messages",
-        "fileTypeVideoNote" => "Video messages",
-        "fileTypeDocument" => "Files",
-        "fileTypeAudio" => "Music",
+        "fileTypePhoto" => tr(keys::ALL_PHOTOS),
+        "fileTypeVideo" => tr(keys::ALL_VIDEOS),
+        "fileTypeVoiceNote" => tr(keys::Q_PEOPLE_PROFILE_TAB_VOICE),
+        "fileTypeVideoNote" => tr(keys::Q_CORE_VIDEO_MESSAGES),
+        "fileTypeDocument" => tr(keys::ALL_FILES),
+        "fileTypeAudio" => tr(keys::Q_MEDIA_SHARED_TAB_MUSIC),
         "fileTypeAnimation" => "GIFs",
-        "fileTypeSecret" => "Secret media and files",
-        "fileTypeThumbnail" => "Thumbnails",
-        "fileTypeSticker" => "Stickers",
-        "fileTypeProfilePhoto" => "Profile photos",
-        "fileTypeWallpaper" => "Wallpapers",
-        _ => "Other",
+        "fileTypeSecret" => tr(keys::Q_OPS_STORAGE_TYPE_SECRET),
+        "fileTypeThumbnail" => tr(keys::Q_OPS_STORAGE_TYPE_THUMBS),
+        "fileTypeSticker" => tr(keys::STICKERS_INSTALLED_TAB),
+        "fileTypeProfilePhoto" => tr(keys::Q_OPS_STORAGE_TYPE_AVATARS),
+        "fileTypeWallpaper" => tr(keys::Q_OPS_STORAGE_TYPE_WALLPAPERS),
+        _ => tr(keys::REPORT_REASON_OTHER),
     }
 }
 
@@ -97,7 +98,7 @@ pub fn storage_category_rows(stats: &StorageStats) -> Vec<(&'static str, i64, i3
             (size.saturating_add(e.size), count.saturating_add(e.count))
         });
     if other_size > 0 || other_count > 0 {
-        rows.push(("Other", other_size, other_count));
+        rows.push((tr(keys::REPORT_REASON_OTHER), other_size, other_count));
     }
     rows
 }

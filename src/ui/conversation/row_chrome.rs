@@ -1,6 +1,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::*;
+use qiro::lang::{keys, tr};
 
 pub(super) struct ChromeInputs<'a> {
     pub(super) session: Option<&'a Session>,
@@ -74,13 +75,22 @@ impl ChromeInputs<'_> {
                 self.sender_name.to_string()
             }
         });
-        let sender =
-            (!message.is_outgoing && (service || (is_group && spot.sender_changed))).then(|| {
-                SenderLabel {
-                    name: name.clone(),
-                    accent: accent.filter(|_| is_group),
-                    status: session.and_then(|s| s.sender_status(message)),
-                }
+        // A channel post carries the channel's name on top of its bubble
+        // (tdesktop Message::hasFromName: any non-user peer), even when the
+        // viewer is an admin and the post counts as outgoing.
+        let channel = matches!(
+            self.chat.map(|summary| &summary.kind),
+            Some(ChatKind::Supergroup {
+                is_channel: true,
+                ..
+            })
+        );
+        let sender = ((channel && spot.sender_changed)
+            || (!message.is_outgoing && (service || (is_group && spot.sender_changed))))
+            .then(|| SenderLabel {
+                name: name.clone(),
+                accent: accent.filter(|_| is_group || channel),
+                status: session.and_then(|s| s.sender_status(message)),
             });
         let receipt = if message.is_outgoing {
             self.chat

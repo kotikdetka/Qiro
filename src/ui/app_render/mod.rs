@@ -20,7 +20,7 @@ use gpui_kit::*;
 use qiro::auth::{AuthAction, view_for};
 use qiro::ids::ChatId;
 use qiro::lang::{keys, tr};
-use qiro::state::{ConnectionIndicator, connection_indicator};
+use qiro::state::ConnectionIndicator;
 impl QiroApp {
     /// What each frame of the main window starts with, whether it renders
     /// the app or only redraws the animation layers. The first call of a
@@ -135,8 +135,11 @@ impl Render for QiroApp {
         self.unasked(|this| this.frame_upkeep(window, cx));
         // Locked: the lock screen is all this window builds.
         if self.account.passcode.is_locked() {
+            // No picture of the chats stays behind the lock.
+            self.frame.surfaces.layers = Default::default();
             return self.locked_root(outer_scope, cx);
         }
+        self.settle_layers(true, window, cx);
         let auth_state = self.current_auth();
         let auth = view_for(&auth_state);
         let inputs_live =
@@ -148,10 +151,12 @@ impl Render for QiroApp {
         // Slice parity:platform-offline-indicator — re-read every frame
         // (the 40ms `poll_live` loop applies `updateConnectionState` and
         // re-renders), so the indicator follows TDLib live.
+        // With the chats on screen the header says it and a ring turns at
+        // the chat list's foot (`connection_circle`); the strip is for
+        // signing in, which has neither.
         let connection = self
-            .session()
-            .map(|session| session.connection)
-            .and_then(connection_indicator);
+            .connection_shown()
+            .filter(|_| self.pane_mode() == super::app::PaneMode::Connecting);
         // A focus left on something no longer drawn comes back where the
         // root's actions reach it: Settings while open, else the chat's
         // composer, else the chat list.
@@ -627,7 +632,8 @@ impl Render for QiroApp {
             .children(self.wallet_card_overlay(window, cx))
             .when_some(self.link_tooltip_overlay(cx), |this, overlay| {
                 this.child(overlay)
-            });
+            })
+            .children(self.leaving_layers(cx));
         // Middle-click autoscroll: the anchor mark, and any other press
         // ends the mode (`ListWidget::mousePressEvent`).
         let root = self.autoscroll_layer(cx).on(root, cx.weak_entity());

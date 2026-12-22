@@ -14,9 +14,11 @@ pub(in crate::ui) mod list_parts;
 pub(in crate::ui) mod menu_pop;
 pub(in crate::ui) mod menu_shape;
 pub(in crate::ui) mod miniature;
+pub(in crate::ui) mod person_row;
 pub(in crate::ui) mod radius;
 
 use crate::ui::app::QiroApp;
+use gpui_kit::TestSupportExt;
 use gpui_kit::component::theme::ActiveTheme;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -70,7 +72,8 @@ impl QiroApp {
     }
 
     /// How one page gives way to the next in this window (a chat switch,
-    /// a folder page): cut in Classic, crossed in Floating.
+    /// a folder page): cut in Classic (chats fade there by
+    /// `layer_fade`), crossed in Floating.
     pub(in crate::ui) fn page_switch(&self) -> PageSwitch {
         match self.look() {
             Look::Lines => PageSwitch::Cut,
@@ -145,7 +148,7 @@ impl QiroApp {
 
     /// The composer's frame: Classic's line over it, or nothing of its own:
     /// it is a row of the composer's card (`stack_card`).
-    /// `split`: the bare input row, whose attach, field, emoji and send
+    /// `split`: the bare input row, whose attach, field and send
     /// carry their own fills (`composer_surface`), so the frame has none.
     pub(in crate::ui) fn composer_frame<E: Styled>(&self, this: E, split: bool, cx: &App) -> E {
         match self.look() {
@@ -199,7 +202,7 @@ impl QiroApp {
         self.conversation_frame().insets()
     }
 
-    /// A chat's left tab column: Classic's lined column, or a card.
+    /// A chat's left tab column: Classic's plain column, or a card.
     pub(in crate::ui) fn tab_column_frame<E: Styled + FluentBuilder>(
         &self,
         this: E,
@@ -207,10 +210,7 @@ impl QiroApp {
     ) -> E {
         let theme = cx.theme();
         match self.look() {
-            Look::Lines => this
-                .bg(theme.background)
-                .border_r_1()
-                .border_color(theme.border),
+            Look::Lines => this.bg(theme.background),
             Look::Cards => {
                 let chrome = self.chrome();
                 let glass = self.card_glass(cx);
@@ -386,37 +386,61 @@ fn over_fill(fill: Hsla, tint: Hsla) -> Hsla {
 /// `history_view_top_bar_widget.cpp`).
 const EXTRAS_BAR_RADIUS: f32 = 22.;
 
-/// Qiro's split composer (`history_widget.cpp` paint): attach, emoji and
-/// send each on a 40 circle, the field a pill between them, 6 apart.
+/// Qiro's split composer (`history_widget.cpp` paint): attach and send
+/// each on a 40 circle, the field a pill between them, 6 apart.
+const EXTRAS_COMPOSER_SIDE: f32 = 40.;
 pub(in crate::ui) const EXTRAS_COMPOSER_GAP: f32 = 6.;
 
-/// One of the split composer's surfaces: a 40 circle round `button`, or,
-/// with `pill`, the field's pill (radius min(22, h/2)).
-pub(in crate::ui) fn composer_surface(button: AnyElement, pill: bool, cx: &App) -> AnyElement {
-    // The pills float over the history: clicks stop here, the wheel still scrolls it.
-    let surface = div()
+/// A 40 circle round one of the split composer's buttons.
+pub(in crate::ui) fn composer_surface(button: AnyElement, cx: &App) -> AnyElement {
+    div()
+        .flex_none()
+        .size(px(EXTRAS_COMPOSER_SIDE))
         .flex()
         .items_center()
         .justify_center()
+        .rounded_full()
         .bg(cx.theme().sidebar)
-        .block_mouse_except_scroll();
-    if pill {
-        surface
-            .flex_1()
-            .min_w_0()
-            .min_h(px(40.))
-            .px(px(14.))
-            .rounded(px(EXTRAS_BAR_RADIUS))
-            .child(button)
-            .into_any_element()
-    } else {
-        surface
-            .flex_none()
-            .size(px(40.))
-            .rounded_full()
-            .child(button)
-            .into_any_element()
-    }
+        // The surfaces float over the history: clicks stop here, the wheel still scrolls it.
+        .block_mouse_except_scroll()
+        .child(button)
+        .into_any_element()
+}
+
+/// The split composer's field pill (radius min(22, h/2)); `tools` stand
+/// inside it at the right end, by the field's last line.
+pub(in crate::ui) fn composer_pill(
+    field: AnyElement,
+    tools: Vec<AnyElement>,
+    cx: &App,
+) -> AnyElement {
+    div()
+        .id("composer-pill")
+        .test_support()
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .items_end()
+        .pl(px(14.))
+        .pr(px(if tools.is_empty() { 14. } else { 4. }))
+        .rounded(px(EXTRAS_BAR_RADIUS))
+        .bg(cx.theme().sidebar)
+        .block_mouse_except_scroll()
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .min_h(px(EXTRAS_COMPOSER_SIDE))
+                .flex()
+                .items_center()
+                .child(field),
+        )
+        .children(
+            tools
+                .into_iter()
+                .map(|tool| crate::ui::conversation::composer_slot(tool, EXTRAS_COMPOSER_SIDE)),
+        )
+        .into_any_element()
 }
 
 /// Classic's header with the bars under it, as Qiro draws them: one

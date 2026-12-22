@@ -205,8 +205,14 @@ pub fn format_entity(kind: CollectibleKind, entity: &str) -> String {
 /// `lng_collectible_*_title` around the already formatted entity.
 pub fn title_parts(kind: CollectibleKind) -> (&'static str, &'static str) {
     match kind {
-        CollectibleKind::Username => ("", " is a collectible username that belongs to"),
-        CollectibleKind::Phone => ("", " is a collectible phone number that belongs to"),
+        CollectibleKind::Username => (
+            "",
+            tr(keys::Q_CORE_IS_A_COLLECTIBLE_USERNAME_THAT_BELONGS_TO),
+        ),
+        CollectibleKind::Phone => (
+            "",
+            tr(keys::Q_CORE_IS_A_COLLECTIBLE_PHONE_NUMBER_THAT_BELONGS),
+        ),
     }
 }
 
@@ -231,8 +237,8 @@ pub fn word_range(sentence: &str, word: &str) -> Option<std::ops::Range<usize>> 
 /// `lng_collectible_*_copy`.
 pub fn copy_label(kind: CollectibleKind) -> &'static str {
     match kind {
-        CollectibleKind::Username => "Copy Link",
-        CollectibleKind::Phone => "Copy Phone Number",
+        CollectibleKind::Username => tr(keys::CONTEXT_COPY_LINK),
+        CollectibleKind::Phone => tr(keys::PROFILE_COPY_PHONE),
     }
 }
 

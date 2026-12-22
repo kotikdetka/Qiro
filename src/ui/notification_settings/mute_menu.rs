@@ -1,6 +1,7 @@
 //! The per-chat mute menu.
 
 use super::*;
+use crate::ui::settings_window::rows;
 use crate::ui::status_note::StatusNote;
 use qiro::lang::{keys, tr, tr_with, trn};
 
@@ -159,7 +160,11 @@ impl QiroApp {
                 ("sound_label", &sound_label.to_string()),
                 (
                     "if_preview_on_on_else_off",
-                    (if preview_on { "on" } else { "off" }),
+                    (if preview_on {
+                        tr(keys::Q_PREFS_PREVIEWS_ON)
+                    } else {
+                        tr(keys::Q_PREFS_PREVIEWS_OFF)
+                    }),
                 ),
             ],
         );
@@ -172,13 +177,14 @@ impl QiroApp {
         ];
         let sound_disabled = !chat_settings.use_default_sound && chat_settings.sound_id == 0;
         let custom_open = self.notify.mute_section() == MuteSection::Custom;
-        let mut preset_row = div().id("mute-presets").flex().flex_wrap().gap_1();
+        let mut preset_row = div().id("mute-presets").flex().flex_wrap().gap_2();
         for (label, seconds) in presets {
             preset_row = preset_row.child(
                 Button::new(format!("mute-for-{seconds}"))
                     .small()
                     .label(label)
-                    .outline()
+                    .secondary()
+                    .rounded_full()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(chat_id) = open_chat {
                             this.apply_chat_mute(chat_id, seconds, cx);
@@ -193,7 +199,8 @@ impl QiroApp {
             Button::new("mute-custom-toggle")
                 .small()
                 .label(tr(keys::Q_PREFS_CUSTOM))
-                .outline()
+                .secondary()
+                .rounded_full()
                 .on_click(cx.listener(|this, _, window, cx| {
                     if this.notify.toggle_mute_section(MuteSection::Custom) {
                         this.reset_mute_time_inputs(window, cx);
@@ -206,7 +213,8 @@ impl QiroApp {
                 Button::new("mute-unmute")
                     .small()
                     .label(tr(keys::MUTE_MENU_UNMUTE))
-                    .outline()
+                    .secondary()
+                    .rounded_full()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(chat_id) = open_chat {
                             this.apply_chat_mute(chat_id, 0, cx);
@@ -237,6 +245,7 @@ impl QiroApp {
                             Button::new("mute-custom-apply")
                                 .small()
                                 .primary()
+                                .rounded_full()
                                 .label(if mute_for == 0 {
                                     tr(keys::MUTE_MENU_UNMUTE)
                                 } else {
@@ -254,104 +263,38 @@ impl QiroApp {
                         ),
                     )
             });
-        let sound_toggle = Button::new("mute-sound-toggle")
-            .small()
-            .label(qiro::mute_menu::sound_toggle_label(sound_disabled))
-            .outline()
-            .on_click(cx.listener(move |this, _, _, cx| {
+        let section = self.notify.mute_section();
+        // The opened picker sits under its row.
+        let picker = |target, current, cx: &mut Context<Self>| {
+            div()
+                .px_2()
+                .child(self.notification_sound_picker(cx, target, current, &saved_sounds))
+                .into_any_element()
+        };
+        let mut sound = rows::card(cx).p_1().child(rows::switch_row(
+            "mute-sound-toggle",
+            tr(keys::Q_PREFS_ALLOW_SOUND),
+            None,
+            !sound_disabled,
+            cx.listener(move |this, _: &bool, _, cx| {
                 if let Some(chat_id) = open_chat {
                     let (use_default, sound_id) =
                         qiro::mute_menu::sound_toggle_target(sound_disabled);
                     this.apply_chat_sound(chat_id, use_default, sound_id, cx);
                 }
-            }));
-
-        let mut panel = div()
-            .id("mute-menu")
-            .flex()
-            .flex_col()
-            .gap_2()
-            .child(
-                div()
-                    .text_size(px(13.))
-                    .text_color(cx.theme().muted_foreground)
-                    .child(status),
-            )
-            // Phase S1: TGX `NotificationChannelSecretChat` — secret chats
-            // get their own custom-settings label with the peer's name.
-            .when_some(Self::secret_notif_label(session), |this, label| {
-                this.child(
-                    div()
-                        .text_size(px(13.))
-                        .text_color(cx.theme().accent)
-                        .child(label),
-                )
-            })
-            .child(
-                div()
-                    .text_size(px(13.))
-                    .font_semibold()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr(keys::Q_PREFS_MUTE_FOR_2)),
-            )
-            .child(preset_row)
-            .children(custom_row)
-            .child(div().flex().child(sound_toggle))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap_2()
-                    .child(
-                        div()
-                            .text_sm()
-                            .child(tr(keys::Q_PREFS_SHOW_MESSAGE_PREVIEW_IN_NOTIFICATIONS)),
-                    )
-                    .child(
-                        // Phase 6: kit Switch (was: On/Off ghost button).
-                        Switch::new("notif-preview-toggle")
-                            .checked(preview_on)
-                            .accessibility_label(tr(
-                                keys::Q_PREFS_SHOW_MESSAGE_PREVIEW_IN_NOTIFICATIONS,
-                            ))
-                            .on_click(cx.listener(move |this, &on, _, cx| {
-                                if let Some(chat_id) = open_chat {
-                                    this.apply_chat_preview(chat_id, on, cx);
-                                }
-                            })),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap_2()
-                    .child(div().text_sm().child(tr_with(
-                        keys::Q_PREFS_NOTIFICATION_SOUND,
-                        &[("sound_label", &sound_label.to_string())],
-                    )))
-                    .child(
-                        Button::new("notif-sound-picker-toggle")
-                            .small()
-                            .label(if self.notify.mute_section() == MuteSection::SoundPicker {
-                                tr(keys::Q_PREFS_HIDE)
-                            } else {
-                                tr(keys::Q_PREFS_CHANGE)
-                            })
-                            .ghost()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if this.notify.toggle_mute_section(MuteSection::SoundPicker)
-                                    && let Some(live) = this.live.as_mut()
-                                {
-                                    let _ = live.driver.maybe_fetch_notification_sounds();
-                                }
-                                cx.notify();
-                            })),
-                    ),
-            );
-        if self.notify.mute_section() == MuteSection::SoundPicker
+            }),
+            cx,
+        ));
+        sound = sound.child(rows::link_row(
+            "notif-sound-picker-toggle",
+            tr(keys::Q_PREFS_SOUND_TITLE),
+            Some(sound_label.clone().into()),
+            cx.listener(|this, _, _, cx| {
+                this.toggle_sound_section(MuteSection::SoundPicker, cx);
+            }),
+            cx,
+        ));
+        if section == MuteSection::SoundPicker
             && let Some(chat_id) = open_chat
         {
             let current = if chat_settings.use_default_sound {
@@ -361,93 +304,64 @@ impl QiroApp {
             } else {
                 SoundChoice::Custom(chat_settings.sound_id)
             };
-            panel = panel.child(self.notification_sound_picker(
-                cx,
-                SoundPickerTarget::Chat(chat_id),
-                current,
-                &saved_sounds,
-            ));
+            sound = sound.child(picker(SoundPickerTarget::Chat(chat_id), current, cx));
         }
         if let Some(chat_id) = open_chat {
-            panel = panel.children(self.chat_volume_row(chat_id, sound_disabled, cx));
+            sound = sound.children(
+                self.chat_volume_row(chat_id, sound_disabled, cx)
+                    .map(|row| div().pl(px(rows::ROW_TEXT_X)).pr(px(18.)).py_2().child(row)),
+            );
         }
+        let sound = sound.child(rows::switch_row(
+            "notif-preview-toggle",
+            tr(keys::Q_PREFS_SHOW_MESSAGE_PREVIEW_IN_NOTIFICATIONS),
+            None,
+            preview_on,
+            cx.listener(move |this, &on: &bool, _, cx| {
+                if let Some(chat_id) = open_chat {
+                    this.apply_chat_preview(chat_id, on, cx);
+                }
+            }),
+            cx,
+        ));
         // Parity slice (`parity:stories-notify-settings`): per-chat story
-        // controls — mute toggle, poster toggle, and a story-sound picker
-        // reusing the saved-sound picker with a story target.
-        panel = panel.child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap_2()
-                .child(
-                    div()
-                        .text_sm()
-                        .child(tr(keys::Q_PREFS_MUTE_STORY_NOTIFICATIONS)),
-                )
-                .child(
-                    Switch::new("notif-story-mute-toggle")
-                        .checked(story_muted)
-                        .accessibility_label(tr(keys::Q_PREFS_MUTE_STORY_NOTIFICATIONS))
-                        .on_click(cx.listener(move |this, &on, _, cx| {
-                            if let Some(chat_id) = open_chat {
-                                this.apply_chat_story_mute(chat_id, on, cx);
-                            }
-                        })),
-                ),
-        );
-        panel = panel.child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap_2()
-                .child(div().text_sm().child(tr(keys::Q_PREFS_SHOW_STORY_POSTER)))
-                .child(
-                    Switch::new("notif-story-poster-toggle")
-                        .checked(story_poster_on)
-                        .accessibility_label(tr(keys::Q_PREFS_SHOW_STORY_POSTER))
-                        .on_click(cx.listener(move |this, &on, _, cx| {
-                            if let Some(chat_id) = open_chat {
-                                this.apply_chat_story_poster(chat_id, on, cx);
-                            }
-                        })),
-                ),
-        );
-        panel = panel.child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap_2()
-                .child(div().text_sm().child(tr_with(
-                    keys::Q_PREFS_STORY_SOUND,
-                    &[("story_sound_label", &story_sound_label.to_string())],
-                )))
-                .child(
-                    Button::new("notif-story-sound-picker-toggle")
-                        .small()
-                        .label(
-                            if self.notify.mute_section() == MuteSection::StorySoundPicker {
-                                tr(keys::Q_PREFS_HIDE)
-                            } else {
-                                tr(keys::Q_PREFS_CHANGE)
-                            },
-                        )
-                        .ghost()
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            if this
-                                .notify
-                                .toggle_mute_section(MuteSection::StorySoundPicker)
-                                && let Some(live) = this.live.as_mut()
-                            {
-                                let _ = live.driver.maybe_fetch_notification_sounds();
-                            }
-                            cx.notify();
-                        })),
-                ),
-        );
-        if self.notify.mute_section() == MuteSection::StorySoundPicker
+        // controls, reusing the saved-sound picker with a story target.
+        let mut stories = rows::card(cx)
+            .p_1()
+            .child(rows::switch_row(
+                "notif-story-mute-toggle",
+                tr(keys::Q_PREFS_MUTE_STORY_NOTIFICATIONS),
+                None,
+                story_muted,
+                cx.listener(move |this, &on: &bool, _, cx| {
+                    if let Some(chat_id) = open_chat {
+                        this.apply_chat_story_mute(chat_id, on, cx);
+                    }
+                }),
+                cx,
+            ))
+            .child(rows::switch_row(
+                "notif-story-poster-toggle",
+                tr(keys::Q_PREFS_SHOW_STORY_POSTER),
+                None,
+                story_poster_on,
+                cx.listener(move |this, &on: &bool, _, cx| {
+                    if let Some(chat_id) = open_chat {
+                        this.apply_chat_story_poster(chat_id, on, cx);
+                    }
+                }),
+                cx,
+            ))
+            .child(rows::link_row(
+                "notif-story-sound-picker-toggle",
+                tr(keys::Q_PREFS_SOUND_TITLE),
+                Some(story_sound_label.into()),
+                cx.listener(|this, _, _, cx| {
+                    this.toggle_sound_section(MuteSection::StorySoundPicker, cx);
+                }),
+                cx,
+            ));
+        if section == MuteSection::StorySoundPicker
             && let Some(chat_id) = open_chat
         {
             let current = if chat_settings.use_default_story_sound {
@@ -457,22 +371,52 @@ impl QiroApp {
             } else {
                 SoundChoice::Custom(chat_settings.story_sound_id)
             };
-            panel = panel.child(self.notification_sound_picker(
-                cx,
-                SoundPickerTarget::ChatStory(chat_id),
-                current,
-                &saved_sounds,
-            ));
+            stories = stories.child(picker(SoundPickerTarget::ChatStory(chat_id), current, cx));
         }
-        panel.child(
-            Button::new("notif-open-defaults")
-                .small()
-                .label(tr(keys::Q_PREFS_DEFAULTS_FOR_ALL_CHATS))
-                .ghost()
-                .on_click(cx.listener(|this, _, _, cx| {
+
+        div()
+            .id("mute-menu")
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(rows::card_note(&status, cx))
+            // Phase S1: TGX `NotificationChannelSecretChat` — secret chats
+            // get their own custom-settings label with the peer's name.
+            .when_some(Self::secret_notif_label(session), |this, label| {
+                this.child(rows::card_note(&label, cx).text_color(cx.theme().primary))
+            })
+            .child(rows::section_heading(tr(keys::Q_PREFS_MUTE_FOR_2), cx))
+            .child(
+                rows::card(cx)
+                    .p_3()
+                    .gap_3()
+                    .child(preset_row)
+                    .children(custom_row),
+            )
+            .child(rows::section_heading(tr(keys::Q_PREFS_SOUND_TITLE), cx).pt_2())
+            .child(sound)
+            .child(rows::section_heading(tr(keys::Q_MEDIA_STORIES), cx).pt_2())
+            .child(stories)
+            .child(rows::card(cx).p_1().mt_2().child(rows::link_row(
+                "notif-open-defaults",
+                tr(keys::Q_PREFS_DEFAULTS_FOR_ALL_CHATS),
+                None,
+                cx.listener(|this, _, _, cx| {
                     this.close_mute_menu(cx);
                     this.open_notification_settings(cx);
-                })),
-        )
+                }),
+                cx,
+            )))
+    }
+
+    /// Opens or closes one of the dialog's sound pickers; opening asks for
+    /// the saved sounds.
+    fn toggle_sound_section(&mut self, section: MuteSection, cx: &mut Context<Self>) {
+        if self.notify.toggle_mute_section(section)
+            && let Some(live) = self.live.as_mut()
+        {
+            let _ = live.driver.maybe_fetch_notification_sounds();
+        }
+        cx.notify();
     }
 }

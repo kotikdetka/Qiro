@@ -68,15 +68,14 @@ impl QiroApp {
                 );
             }
             body = match (this.twofa.view(), state) {
+                (TwofaView::Status, None) if loading => {
+                    body.children(crate::ui::gift_send_ui::waiting_rows(4))
+                }
                 (TwofaView::Status, None) => body.child(
                     div()
                         .text_xs()
                         .text_color(cx.theme().muted_foreground)
-                        .child(if loading {
-                            tr(keys::Q_PREFS_LOADING)
-                        } else {
-                            tr(keys::Q_PREFS_NO_TWO_STEP_VERIFICATION_DATA)
-                        }),
+                        .child(tr(keys::Q_PREFS_NO_TWO_STEP_VERIFICATION_DATA)),
                 ),
                 (TwofaView::Status, Some(state)) => {
                     this.twofa_status_body(cx, body, &state, loading)
@@ -261,10 +260,12 @@ impl QiroApp {
                         div()
                             .text_xs()
                             .text_color(cx.theme().muted_foreground)
-                            .child(if loading {
-                                tr(keys::Q_PREFS_LOADING)
-                            } else {
-                                tr(keys::Q_PREFS_NO_SESSION_DATA_YET)
+                            .map(|list| {
+                                if loading {
+                                    list.children(crate::ui::chrome::person_row::waiting_people(4))
+                                } else {
+                                    list.px_4().child(tr(keys::Q_PREFS_NO_SESSION_DATA_YET))
+                                }
                             }),
                         cx,
                     ),
@@ -278,12 +279,7 @@ impl QiroApp {
                 // the authoritative refetch is in flight (never an optimistic
                 // delete).
                 if stale && loading {
-                    list = list.child(
-                        div()
-                            .text_xs()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(tr(keys::Q_PREFS_REFRESHING)),
-                    );
+                    list = list.child(crate::ui::scroll_load::loading_row("prefs-refreshing", cx));
                 }
                 let has_current = current.is_some();
                 let any_other = sessions.iter().any(|s| !s.is_current());

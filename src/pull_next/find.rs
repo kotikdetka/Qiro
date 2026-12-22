@@ -3,6 +3,7 @@
 
 use super::Mode;
 use crate::ids::ChatId;
+use crate::lang::{keys, tr, tr_with};
 use crate::state::{ChatSummary, Session};
 
 /// `PeerData::computeUnavailableReason` is not empty: TDLib reports a
@@ -87,17 +88,20 @@ pub fn find_next_unread_topic(session: &Session, chat: ChatId, current: i32) -> 
 /// The hint's text (`lng_pull_next_*` / `lng_release_next_*`).
 pub fn hint_text(mode: Mode, release: bool) -> &'static str {
     match (mode, release) {
-        (Mode::History, false) => "Pull up to go to the next unread channel",
-        (Mode::History, true) => "Release to go to the next unread channel",
-        (Mode::Topic, false) => "Pull up to go to the next unread topic",
-        (Mode::Topic, true) => "Release to go to the next unread topic",
+        (Mode::History, false) => tr(keys::Q_CORE_PULL_UP_TO_GO_TO_THE_NEXT),
+        (Mode::History, true) => tr(keys::Q_CORE_RELEASE_TO_GO_TO_THE_NEXT_UNREAD),
+        (Mode::Topic, false) => tr(keys::Q_CORE_PULL_UP_TO_GO_TO_THE_NEXT_2),
+        (Mode::Topic, true) => tr(keys::Q_CORE_RELEASE_TO_GO_TO_THE_NEXT_UNREAD_2),
     }
 }
 
 /// The indicator's label when nothing is left (`lng_pull_no_unread_*`).
 pub fn nothing_left_text(mode: Mode, group: &str) -> String {
     match mode {
-        Mode::History => "You have no unread channels".into(),
-        Mode::Topic => format!("No more unread topics in {group}"),
+        Mode::History => tr(keys::Q_CORE_YOU_HAVE_NO_UNREAD_CHANNELS).into(),
+        Mode::Topic => tr_with(
+            keys::Q_CORE_NO_MORE_UNREAD_TOPICS_IN,
+            &[("group", &group.to_string())],
+        ),
     }
 }

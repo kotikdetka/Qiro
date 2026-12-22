@@ -13,6 +13,7 @@
 
 use super::keys::PaletteKey;
 use super::palette::{Palette, ThemeBackground, hex_string, parse_hex};
+use crate::lang::{keys, tr, tr_with};
 use std::io::Read;
 
 /// tdesktop `kThemeFileSizeLimit`.
@@ -38,10 +39,13 @@ impl ThemeFileError {
     /// The line shown to the person importing the file.
     pub fn note(&self) -> String {
         match self {
-            Self::TooLarge => "That theme file is too large (the limit is 5 MB).".into(),
-            Self::BadArchive => "That theme file could not be read.".into(),
-            Self::BadPalette(why) => format!("That theme file has an error: {why}"),
-            Self::NothingToApply => "That theme file sets no colors Qiro uses.".into(),
+            Self::TooLarge => tr(keys::Q_CORE_THAT_THEME_FILE_IS_TOO_LARGE_THE).into(),
+            Self::BadArchive => tr(keys::Q_CORE_THAT_THEME_FILE_COULD_NOT_BE_READ).into(),
+            Self::BadPalette(why) => tr_with(
+                keys::Q_CORE_THAT_THEME_FILE_HAS_AN_ERROR,
+                &[("why", &why.to_string())],
+            ),
+            Self::NothingToApply => tr(keys::Q_CORE_THAT_THEME_FILE_SETS_NO_COLORS_QIRO).into(),
         }
     }
 }
@@ -281,17 +285,21 @@ pub fn parse_palette(text: &[u8]) -> Result<Vec<(String, String)>, ThemeFileErro
         let name = read_name(&mut at);
         if name.is_empty() {
             return Err(ThemeFileError::BadPalette(
-                "expected a key name".to_string(),
+                tr(keys::Q_CORE_EXPECTED_A_KEY_NAME).to_string(),
             ));
         }
         if !skip(&mut at) || data.get(at) != Some(&b':') {
-            return Err(ThemeFileError::BadPalette(format!(
-                "expected ':' after {name}"
+            return Err(ThemeFileError::BadPalette(tr_with(
+                keys::Q_CORE_EXPECTED_AFTER,
+                &[("name", &name.to_string())],
             )));
         }
         at += 1;
         if !skip(&mut at) {
-            return Err(ThemeFileError::BadPalette(format!("no value for {name}")));
+            return Err(ThemeFileError::BadPalette(tr_with(
+                keys::Q_CORE_NO_VALUE_FOR,
+                &[("name", &name.to_string())],
+            )));
         }
         let hash = data.get(at) == Some(&b'#');
         if hash {
@@ -299,13 +307,15 @@ pub fn parse_palette(text: &[u8]) -> Result<Vec<(String, String)>, ThemeFileErro
         }
         let value = read_name(&mut at);
         if value.is_empty() {
-            return Err(ThemeFileError::BadPalette(format!(
-                "expected a color for {name}"
+            return Err(ThemeFileError::BadPalette(tr_with(
+                keys::Q_CORE_EXPECTED_A_COLOR_FOR,
+                &[("name", &name.to_string())],
             )));
         }
         if !skip(&mut at) || data.get(at) != Some(&b';') {
-            return Err(ThemeFileError::BadPalette(format!(
-                "expected ';' after {name}"
+            return Err(ThemeFileError::BadPalette(tr_with(
+                keys::Q_CORE_EXPECTED_AFTER_2,
+                &[("name", &name.to_string())],
             )));
         }
         at += 1;

@@ -193,6 +193,10 @@ fn finish_previous_update() {
         // First, so the Settings rows stop saying "checking" at once; render
         // never computes it (`availability_now`).
         let _ = can_install_here();
+        // A build from source is no install: nothing of an update to finish.
+        if !crate::version::RELEASE_BUILD {
+            return;
+        }
         let Some(layout) = Layout::of(&exe) else {
             return;
         };
@@ -214,6 +218,9 @@ fn finish_previous_update() {
 /// to Qiro X" banner does not come back.
 pub fn startup_state() -> UpdateState {
     finish_previous_update();
+    if !crate::version::RELEASE_BUILD {
+        return UpdateState::Idle;
+    }
     let result = result_path().and_then(|p| take_receipt(&p));
     match result {
         Some(r) if r.outcome == Outcome::Failed => UpdateState::InstallFailed(
@@ -405,6 +412,9 @@ static AVAILABILITY: std::sync::OnceLock<Result<(), Unavailable>> = std::sync::O
 /// (`finish_previous_update`) or by the first caller off the render path.
 fn availability() -> Result<(), Unavailable> {
     *AVAILABILITY.get_or_init(|| {
+        if !crate::version::RELEASE_BUILD {
+            return Err(Unavailable::NotPackaged);
+        }
         let exe = std::env::current_exe()
             .and_then(fs::canonicalize)
             .map_err(|_| Unavailable::NotPackaged)?;
@@ -742,6 +752,11 @@ pub fn download_and_stage(
 /// version. The plan is claimed first, so no other launch or helper can
 /// apply it too. The caller quits next.
 pub fn hand_off(plan: &Path) -> std::io::Result<()> {
+    if !crate::version::RELEASE_BUILD {
+        return Err(std::io::Error::other(
+            "a build from source installs no update",
+        ));
+    }
     let mut ready = read_plan(plan)?;
     ready.parent = std::process::id();
     ready.args = Vec::new();

@@ -32,11 +32,15 @@ pub(in crate::ui) struct CrossLook {
     pub arriving: fn(t: f32, width: f32, forward: bool) -> SnapshotDraw,
 }
 
+/// The old page's last frame and the size it was drawn at: the region may
+/// be another size for the new page, and the picture keeps its own.
+type LeftPage = (Rc<Snapshot>, Size<Pixels>);
+
 /// A page crossing into `to` since `started`.
 pub(in crate::ui) struct Crossing<K> {
     pub to: K,
     /// The old page's last frame; `None` when it could not be taken.
-    from: Option<Rc<Snapshot>>,
+    from: Option<LeftPage>,
     /// The new page's pixels; `None` where the window has no snapshots.
     into: Option<Snapshot>,
     started: Instant,
@@ -102,11 +106,10 @@ impl<K: Copy + PartialEq> PageStage<K> {
             // Another page mid-run replaces the stage: its pictures drop.
             self.cross = PageCross::Idle;
             if let Some(forward) = forward(left, to).filter(|_| animate) {
-                let from = self
-                    .region
-                    .get()
-                    .and_then(|region| window.snapshot_last_frame(region, look.old_scale))
-                    .map(Rc::new);
+                let from = self.region.get().and_then(|region| {
+                    let picture = window.snapshot_last_frame(region, look.old_scale)?;
+                    Some((Rc::new(picture), region.size))
+                });
                 let into = window.snapshots_supported().then(|| window.new_snapshot());
                 self.cross = PageCross::Crossing(Crossing {
                     to,
@@ -162,10 +165,11 @@ impl<K: Copy + PartialEq> PageStage<K> {
             .get()
             .map_or(0., |region| f32::from(region.size.width));
         let (forward, leaving) = (run.forward, look.leaving);
-        let old = run.from.clone().map(|picture| {
+        let old = run.from.clone().map(|(picture, size)| {
             canvas(
                 |_, _, _| {},
                 move |bounds, _, window, _| {
+                    let bounds = Bounds::new(bounds.origin, size);
                     window.paint_snapshot(&picture, bounds, leaving(t, width, forward));
                 },
             )

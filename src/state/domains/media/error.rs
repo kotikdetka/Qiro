@@ -1,4 +1,5 @@
 //! Failed requests for files, downloads, uploads and the shared-media gallery.
+use crate::lang::{keys, tr};
 use crate::location_picker::LocationPickerPurpose;
 use crate::state::*;
 
@@ -52,7 +53,7 @@ impl Session {
                 chat_id,
                 tab,
                 request,
-                call_request_error_line(err, "Could not load shared media"),
+                call_request_error_line(err, tr(keys::Q_CORE_COULD_NOT_LOAD_SHARED_MEDIA)),
             );
         }
         // The gallery's Gifts tab loads from its own request (Stories fail in
@@ -66,7 +67,7 @@ impl Session {
                 chat_id,
                 SharedMediaTab::Gifts,
                 request,
-                call_request_error_line(err, "Could not load this tab"),
+                call_request_error_line(err, tr(keys::Q_CORE_COULD_NOT_LOAD_THIS_TAB)),
             );
         }
         if let Some(RequestPurpose::Media(MediaPurpose::GetProfileAudios { .. })) =
@@ -76,7 +77,7 @@ impl Session {
             self.fail_profile_audios(
                 user_id,
                 pending.map(|p| p.id),
-                call_request_error_line(err, "Could not load the playlist"),
+                call_request_error_line(err, tr(keys::Q_CORE_COULD_NOT_LOAD_THE_PLAYLIST)),
             );
         }
         if let Some(RequestPurpose::Media(MediaPurpose::GetSharedMediaMore { tab })) =

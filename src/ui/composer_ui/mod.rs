@@ -251,22 +251,6 @@ impl QiroApp {
         self.set_note(StatusNote::silent(tr(keys::Q_CHAT_STICKERS_CLOSED)));
         cx.notify();
     }
-
-    pub(super) fn select_sticker_set(&mut self, set_id: i64, cx: &mut Context<Self>) {
-        if let Some(live) = self.live.as_mut() {
-            self.screen.connection.set_note_for(
-                &self.screen.windows,
-                match live.driver.select_sticker_set(set_id) {
-                    Ok(_) => StatusNote::silent(tr(keys::Q_CHAT_STICKER_SET)),
-                    Err(_) => StatusNote::error(tr(keys::Q_CHAT_COULD_NOT_OPEN_STICKER_SET)),
-                },
-            );
-        } else if let Some(session) = self.demo_session.as_mut() {
-            session.select_sticker_set(set_id);
-            self.set_note(StatusNote::silent(tr(keys::Q_CHAT_STICKER_SET)));
-        }
-        cx.notify();
-    }
 }
 
 /// What the body of a context bar does when clicked
@@ -334,7 +318,7 @@ fn composer_context_bar_rich(
         .min_w_0()
         .items_center()
         .gap_3()
-        .child(Icon::new(icon).size(px(18.)).text_color(color))
+        .child(crate::ui::pressable::row_icon(icon).text_color(color))
         .child(body)
         .when_some(clicks, |this, clicks| {
             let (kind, run) = (clicks.kind, clicks.run);
@@ -389,14 +373,21 @@ impl QiroApp {
         Button::new("composer-attach")
             .icon(IconName::Paperclip)
             .custom(still_icon_button(cx))
-            .tooltip(tr(keys::Q_CHAT_ATTACH))
             .accessibility_label(tr(keys::Q_CHAT_ATTACH))
-            .on_click(|event, window, cx| {
-                if matches!(event, ClickEvent::Keyboard(_)) {
-                    window.dispatch_action(
-                        Box::new(gpui_kit::base::actions::Confirm { secondary: false }),
-                        cx,
-                    );
+            .on_click({
+                let owner = owner.clone();
+                move |event, window, cx| {
+                    if matches!(event, ClickEvent::Keyboard(_)) {
+                        // The keyboard opens the menu: it has no hover.
+                        window.dispatch_action(
+                            Box::new(gpui_kit::base::actions::Confirm { secondary: false }),
+                            cx,
+                        );
+                    } else {
+                        // A click goes straight to photos and videos, no menu
+                        // (Telegram `chooseAttach`); hover shows the menu.
+                        let _ = owner.update(cx, |this, cx| this.pick_attachments(false, cx));
+                    }
                 }
             })
             .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
@@ -443,7 +434,7 @@ impl QiroApp {
                 ));
                 // shortcut: picks any file (audio goes as music), no saved-music box like Qiro's `MusicAttachBox`; upgrade when Qiro grows one.
                 rows.push((
-                    tr(keys::RIGHTS_CHAT_MUSIC),
+                    tr(keys::Q_MEDIA_SHARED_TAB_MUSIC),
                     IconName::Volume2,
                     std::rc::Rc::new(|this, _, cx| this.pick_attachments(true, cx)),
                 ));
@@ -480,19 +471,19 @@ impl QiroApp {
                 }
                 menu
             })
-            // Qiro opens the attach menu on hover too.
+            // Hover shows the menu, leaving it closes it (300 ms).
             .open_on_hover(true)
     }
 }
 
-/// A Qiro attach-menu row: 20px outline icon, 14px label, 32 tall.
+/// A Qiro attach-menu row: the shared row icon, 14px label, 32 tall.
 fn attach_menu_row(label: impl Into<SharedString>, icon: Icon) -> impl IntoElement {
     h_flex()
         .h(px(32.))
         .gap(px(12.))
         .items_center()
         .text_size(px(14.))
-        .child(icon.size(px(20.)))
+        .child(super::pressable::row_icon(icon))
         .child(label.into())
 }
 
@@ -506,6 +497,7 @@ impl QiroApp {
         let selected = self.composer_ui.mention_selected.min(items.len() - 1);
         let mut list = div()
             .id("mention-menu")
+            .occlude()
             .role(gpui_kit::Role::ListBox)
             .aria_label(tr(keys::Q_CHAT_MENTION_SUGGESTIONS))
             .flex()

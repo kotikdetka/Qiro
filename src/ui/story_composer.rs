@@ -496,12 +496,14 @@ impl QiroApp {
             Some(media) if media.kind == StoryMediaKind::Photo => {
                 img(std::path::Path::new(&media.path))
                     .size_full()
+                    .rounded(px(12.))
                     .object_fit(ObjectFit::Contain)
                     .with_fallback(move || hint(tr(keys::Q_MEDIA_COULD_NOT_RENDER), text_bright()))
                     .into_any_element()
             }
             Some(media) if story_poster(&media.path).exists() => img(story_poster(&media.path))
                 .size_full()
+                .rounded(px(12.))
                 .object_fit(ObjectFit::Contain)
                 .into_any_element(),
             Some(_) => hint(tr(keys::Q_MEDIA_VIDEO_UPLOADS_THE_FULL_FILE), text_bright()),
@@ -519,6 +521,7 @@ impl QiroApp {
             .h(px(330.))
             .rounded(px(12.))
             .overflow_hidden()
+            .clip_rounded()
             .border_1()
             .border_color(transparent_black())
             .bg(card_fill)
@@ -740,6 +743,7 @@ impl QiroApp {
                 .p(px(14.))
                 .rounded(px(28.))
                 .overflow_hidden()
+                .clip_rounded()
                 .bg(theme.background)
                 .shadow_lg()
                 .child(header)
@@ -758,7 +762,14 @@ impl QiroApp {
                                 .gap_3()
                                 .child(div().flex().justify_center().child(preview))
                                 .child(caption)
-                                .children(self.story_music_row(cx))
+                                .children(self.story_music_row(cx).map(|row| {
+                                    div()
+                                        .px_4()
+                                        .py_2()
+                                        .rounded(px(16.))
+                                        .bg(card_fill)
+                                        .child(row)
+                                }))
                                 .children(options_card)
                                 .when_some(status, |this, status| {
                                     this.child(div().px_4().text_sm().child(status))

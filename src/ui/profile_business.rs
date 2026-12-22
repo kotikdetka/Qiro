@@ -127,7 +127,7 @@ impl QiroApp {
             .id("info-business-location")
             .flex()
             .flex_col()
-            .pl(px(14.))
+            .pl(px(24.))
             .pr(px(16.))
             .pt(px(6.))
             .pb(px(4.))
@@ -143,7 +143,7 @@ impl QiroApp {
             .child(super::bidi_line::aligned_block(value).text_sm())
             .child(
                 div()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(muted)
                     .child(tr(keys::INFO_LOCATION_LABEL)),
             )
@@ -213,7 +213,7 @@ impl QiroApp {
             .id("info-business-hours")
             .flex()
             .flex_col()
-            .pl(px(14.))
+            .pl(px(24.))
             .pr(px(16.))
             .pt(px(6.))
             .pb(px(4.))
@@ -251,7 +251,7 @@ impl QiroApp {
                     .flex()
                     .justify_between()
                     .items_center()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(muted)
                     .child(tr(keys::INFO_HOURS_LABEL))
                     .when(distinct, |this| {

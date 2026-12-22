@@ -125,6 +125,7 @@ impl QiroApp {
         let field = div().id("chat-search-side-field").flex_1().min_w_0().child(
             crate::ui::chrome::list_parts::search_field(
                 div()
+                    // square: search_field rounds it.
                     .h(px(self.row_density().search_field))
                     .flex()
                     .items_center()
@@ -211,7 +212,7 @@ impl QiroApp {
                         .justify_center()
                         .child(icon),
                 )
-                .child(div().flex_1().min_w_0().child(menu))
+                .child(div().flex().flex_1().min_w_0().child(menu))
                 .child(cross)
         };
         let menu_label = |text: String| {
@@ -222,7 +223,7 @@ impl QiroApp {
                 .text_size(px(13.))
                 .font_semibold()
                 .child(div().truncate().child(text))
-                .child(Icon::new(IconName::ChevronDown).size(px(14.)))
+                .child(Icon::new(IconName::ChevronDown).size(px(16.)))
         };
         let this_chat = tr(keys::SEARCH_TAB_THIS_CHAT);
         let chat_row = scope_row(
@@ -255,8 +256,7 @@ impl QiroApp {
                 .on_click(cx.listener(|this, _, window, cx| this.close_chat_search_ui(window, cx))),
         );
         let type_row = scope_row(
-            Icon::new(IconName::LayoutDashboard)
-                .size(px(18.))
+            crate::ui::pressable::row_icon(IconName::LayoutDashboard)
                 .text_color(muted)
                 .into_any_element(),
             {
@@ -358,7 +358,9 @@ impl QiroApp {
                 list = list.child(
                     Button::new("chat-search-side-retry")
                         .label(tr(keys::Q_CHAT_RETRY))
-                        .ghost()
+                        .secondary()
+                        .small()
+                        .rounded_full()
                         .on_click(cx.listener(|this, _, _, cx| this.chat_search_retry_more(cx))),
                 );
             }

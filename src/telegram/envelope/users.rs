@@ -182,9 +182,8 @@ pub struct ParsedUser {
     /// the user has no status at all. A collectible status has this but
     /// no `emoji_status_id`. Undo after a change puts it back.
     pub emoji_status_until: Option<i32>,
-    /// A worn gift's backdrop (`upgradedGiftBackdropColors` center and
-    /// edge, 0xRRGGBB): the profile cover is tinted with it.
-    pub gift_backdrop: Option<(u32, u32)>,
+    /// The gift worn as the status: the profile cover is painted with it.
+    pub worn_gift: Option<super::WornGift>,
 }
 
 impl ParsedUser {
@@ -192,7 +191,7 @@ impl ParsedUser {
         let name = format!("{} {}", self.first_name, self.last_name);
         let name = name.trim();
         if name.is_empty() {
-            format!("User {}", self.id)
+            tr_with(keys::Q_MONEY_USER, &[("id", &self.id.to_string())])
         } else {
             name.to_string()
         }
@@ -441,16 +440,6 @@ pub(crate) fn parse_user(value: &Value) -> Option<ParsedUser> {
     // A worn gift comes as `emojiStatusTypeUpgradedGift` with `model_custom_emoji_id`.
     let emoji_status_id =
         super::chat_appearance::parse_chat_emoji_status(value.get("emoji_status"));
-    let gift_backdrop = value
-        .pointer("/emoji_status/type/backdrop_colors")
-        .and_then(|c| {
-            let rgb = |k: &str| {
-                c.get(k)
-                    .and_then(Value::as_u64)
-                    .map(|v| (v & 0xFF_FFFF) as u32)
-            };
-            Some((rgb("center_color")?, rgb("edge_color")?))
-        });
     let emoji_status_until = value
         .get("emoji_status")
         .filter(|s| s.is_object())
@@ -500,7 +489,7 @@ pub(crate) fn parse_user(value: &Value) -> Option<ParsedUser> {
         verification,
         emoji_status_id,
         emoji_status_until,
-        gift_backdrop,
+        worn_gift: super::WornGift::parse(value.get("emoji_status")),
     })
 }
 

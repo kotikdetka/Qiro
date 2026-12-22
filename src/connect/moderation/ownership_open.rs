@@ -2,9 +2,12 @@
 //! on their Retry: a request that cannot be sent lands in a `Failed` stage the
 //! box draws with Retry, never in the "still checking" one.
 use super::*;
+use crate::lang::{keys, tr};
 use crate::state::send_failed_line;
 
-const SEND_FAILED: &str = "Could not check whether the owner can be changed";
+fn send_failed() -> &'static str {
+    tr(keys::Q_CORE_OWN_OWNER_CHECK)
+}
 
 impl<S: JsonSender> ConnectDriver<S> {
     /// The box opened for `chat_id`: the gate, the heir after leaving and
@@ -25,7 +28,11 @@ impl<S: JsonSender> ConnectDriver<S> {
     /// The member lists the new owner is picked from (the Pick step's
     /// Retry too). A list that cannot be asked is `Failed`.
     pub fn request_ownership_candidates(&mut self, chat_id: ChatId) {
-        let failed = || SupergroupMembersFetch::Failed(send_failed_line("Could not load members"));
+        let failed = || {
+            SupergroupMembersFetch::Failed(send_failed_line(tr(
+                keys::Q_CORE_COULD_NOT_LOAD_MEMBERS,
+            )))
+        };
         for filter in [MemberListFilter::Administrators, MemberListFilter::Recent] {
             if self
                 .refresh_supergroup_members(chat_id, filter, "")
@@ -50,13 +57,15 @@ impl<S: JsonSender> ConnectDriver<S> {
             .groups
             .ownership
             .check
-            .fail_dropping_data(send_failed_line(SEND_FAILED));
+            .fail_dropping_data(send_failed_line(send_failed()));
     }
 
     pub(super) fn fail_owner_lookup_send(&mut self, chat_id: ChatId) {
         self.session.groups.ownership.owner_after_leaving.insert(
             chat_id.0,
-            OwnerLookup::Failed(send_failed_line("Could not find out who becomes the owner")),
+            OwnerLookup::Failed(send_failed_line(tr(
+                keys::Q_CORE_COULD_NOT_FIND_OUT_WHO_BECOMES_THE,
+            ))),
         );
     }
 }

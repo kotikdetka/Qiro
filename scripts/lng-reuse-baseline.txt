@@ -51,7 +51,6 @@ qro_chat_i_understand
 qro_chat_join
 qro_chat_join_requests_2
 qro_chat_loading
-qro_chat_loading_2
 qro_chat_mark_as_unread
 qro_chat_messages
 qro_chat_monetization
@@ -83,7 +82,6 @@ qro_chat_stop_poll
 qro_chat_translate
 qro_chat_unblock_user
 qro_chat_unpin
-qro_chat_video
 qro_chat_view_discussion
 qro_chatlist_community
 qro_chatlist_connecting
@@ -100,7 +98,6 @@ qro_chatlist_topics
 qro_emoji_status_selector
 qro_language_link_status
 qro_leftovers_muted
-qro_leftovers_stickers
 qro_leftovers_unmuted
 qro_media_about
 qro_media_add
@@ -141,7 +138,6 @@ qro_media_report
 qro_media_restart_bot
 qro_media_result
 qro_media_resume
-qro_media_search
 qro_media_send
 qro_media_share
 qro_media_shared_tab_gifts
@@ -167,7 +163,6 @@ qro_misc_connection_connecting
 qro_misc_copy
 qro_misc_corners_none
 qro_misc_custom
-qro_misc_discard
 qro_misc_dismiss
 qro_misc_forward_to
 qro_misc_game
@@ -208,7 +203,6 @@ qro_misc_undo
 qro_misc_unmute
 qro_misc_unpin
 qro_misc_video_message
-qro_misc_video_message_2
 qro_misc_voice_message
 qro_misc_write_a_message
 qro_misc_zoom_out
@@ -228,14 +222,12 @@ qro_money_confirm
 qro_money_decline
 qro_money_failed
 qro_money_free
-qro_money_frequent_contacts
 qro_money_from
 qro_money_gifts
 qro_money_hidden
 qro_money_incoming
 qro_money_learn_more_2
 qro_money_loading
-qro_money_loading_2
 qro_money_members
 qro_money_message
 qro_money_messages
@@ -365,7 +357,6 @@ qro_people_community_created
 qro_people_decline
 qro_people_delete_chat
 qro_people_delete_community
-qro_people_discuss
 qro_people_edit_messages
 qro_people_edit_profile
 qro_people_gifts

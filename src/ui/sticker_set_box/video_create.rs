@@ -3,10 +3,12 @@
 //! thread with a cancel flag the box's close sets, then uploaded like any
 //! other new sticker. Also the chosen video that was still downloading:
 //! the editor opens on it once the file is here (`LoadDocumentMedia`).
+
 use super::state::CreateSticker;
 use super::*;
 use crate::ui::status_note::StatusNote;
-use qiro::sticker_video::{ENCODING_NOTE, VideoStickerJob, encode_sticker};
+use qiro::lang::{keys, tr};
+use qiro::sticker_video::{VideoStickerJob, encode_sticker, encoding_note};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -28,7 +30,7 @@ impl QiroApp {
             return false;
         }
         let cancel = Arc::new(AtomicBool::new(false));
-        self.set_note(StatusNote::silent(ENCODING_NOTE));
+        self.set_note(StatusNote::silent(encoding_note()));
         let kind = create.kind;
         let flag = cancel.clone();
         let worker = cx.background_spawn(async move {

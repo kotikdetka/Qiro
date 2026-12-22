@@ -688,9 +688,7 @@ impl QiroApp {
                 .child(
                     div()
                         .w(px(320.))
-                        .rounded(cx.theme().radius_lg)
-                        .border_1()
-                        .border_color(cx.theme().border)
+                        .rounded(px(28.))
                         .bg(cx.theme().background)
                         .text_color(cx.theme().foreground)
                         .p_4()

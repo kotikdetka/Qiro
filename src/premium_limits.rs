@@ -17,7 +17,7 @@
 //! limits live in [`crate::folder_limits`]; they keep their own box.
 #![deny(clippy::indexing_slicing)]
 
-use crate::lang::{keys, tr};
+use crate::lang::{keys, tr, tr_with, trn};
 use std::collections::HashMap;
 
 /// Which limit a box talks about.
@@ -256,10 +256,6 @@ pub fn kind_for_message(message: &str) -> Option<PremiumLimitKind> {
     None
 }
 
-fn plural(count: i64, one: &str, many: &str) -> String {
-    format!("{count} {}", if count == 1 { one } else { many })
-}
-
 /// What a limit box says.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LimitBoxText {
@@ -283,133 +279,74 @@ pub fn limit_box_text(
     premium_possible: bool,
 ) -> Option<LimitBoxText> {
     let upsell = !is_premium && premium_possible;
-    let join = |first: String, second: String| {
-        if upsell {
-            format!("{first} {second}")
-        } else {
-            first
-        }
-    };
-    let (title, message) = match kind {
+    // Title, first sentence, the Premium offer, and what to do without it.
+    let (title, first, offer, alone) = match kind {
         PremiumLimitKind::Pins | PremiumLimitKind::PinsArchive | PremiumLimitKind::SavedPins => (
-            "Limit Reached".to_string(),
-            join(
-                format!(
-                    "Sorry, you can't pin more than {} to the top.",
-                    plural(shown, "chat", "chats")
-                ),
-                format!(
-                    "Unpin some of the currently pinned ones or subscribe to Telegram Premium to \
-                     double the limit to {}.",
-                    plural(premium, "chat", "chats")
-                ),
-            ),
+            keys::FILTERS_LIMIT_TITLE,
+            trn(keys::Q_CORE_LIMIT_PINS, shown),
+            trn(keys::Q_CORE_LIMIT_PINS_PREMIUM, premium),
+            None,
         ),
         PremiumLimitKind::Channels => (
-            "Too Many Communities".to_string(),
-            join(
-                format!(
-                    "You are a member of {}.",
-                    plural(shown, "group or channel", "groups and channels")
-                ),
-                format!(
-                    "Please leave some before joining a new one, or upgrade to Telegram Premium \
-                     to double the limit to {}.",
-                    plural(premium, "group or channel", "groups and channels")
-                ),
-            ) + if upsell {
-                ""
-            } else {
-                " Please leave some before joining a new one."
-            },
+            keys::Q_CORE_LIMIT_CHANNELS_TITLE,
+            trn(keys::Q_CORE_LIMIT_CHANNELS, shown),
+            trn(keys::Q_CORE_LIMIT_CHANNELS_PREMIUM, premium),
+            Some(keys::Q_CORE_LIMIT_CHANNELS_LEAVE),
         ),
         PremiumLimitKind::PublicLinks => (
-            "Too Many Public Links".to_string(),
-            join(
-                format!(
-                    "You have reserved {}.",
-                    plural(shown, "public link", "public links")
-                ),
-                format!(
-                    "Try revoking the link from an older group or channel, or subscribe to \
-                     Telegram Premium to double the limit to {}.",
-                    plural(premium, "public link", "public links")
-                ),
-            ) + if upsell {
-                ""
-            } else {
-                " Try revoking the link from an older group or channel."
-            },
+            keys::Q_CORE_LIMIT_LINKS_TITLE,
+            trn(keys::Q_CORE_LIMIT_LINKS, shown),
+            trn(keys::Q_CORE_LIMIT_LINKS_PREMIUM, premium),
+            Some(keys::Q_CORE_LIMIT_LINKS_REVOKE),
         ),
         PremiumLimitKind::Caption => (
-            "Limit Reached".to_string(),
-            join(
-                format!(
-                    "Sorry, you can't use more than {} in media captions.",
-                    plural(shown, "character", "characters")
-                ),
-                format!(
-                    "Make the caption shorter or subscribe to Telegram Premium to double the \
-                     limit to {}.",
-                    plural(premium, "character", "characters")
-                ),
-            ),
+            keys::FILTERS_LIMIT_TITLE,
+            trn(keys::Q_CORE_LIMIT_CAPTION, shown),
+            trn(keys::Q_CORE_LIMIT_CAPTION_PREMIUM, premium),
+            None,
         ),
         PremiumLimitKind::FileSize => (
-            "File Too Large".to_string(),
-            join(
-                format!("The document can't be sent, because it is larger than {shown} GB."),
-                format!(
-                    "You can double this limit to {premium} GB per document by subscribing to \
-                     Telegram Premium."
-                ),
+            keys::Q_CORE_FILE_TOO_LARGE,
+            tr_with(
+                keys::Q_CORE_THE_DOCUMENT_CANT_BE_SENT_BECAUSE_IT,
+                &[("shown", &shown.to_string())],
             ),
+            tr_with(
+                keys::Q_CORE_LIMIT_FILE_PREMIUM,
+                &[("count", &premium.to_string())],
+            ),
+            None,
         ),
         PremiumLimitKind::ActiveStories => (
-            "Limit Reached".to_string(),
-            join(
-                format!(
-                    "Sorry, you can't have more than {} at once.",
-                    plural(shown, "active story", "active stories")
-                ),
-                format!(
-                    "Delete one or wait for the oldest to expire, or subscribe to Telegram \
-                     Premium to raise the limit to {}.",
-                    plural(premium, "story", "stories")
-                ),
-            ) + if upsell {
-                ""
-            } else {
-                " Delete one or wait for the oldest to expire."
-            },
+            keys::FILTERS_LIMIT_TITLE,
+            trn(keys::Q_CORE_LIMIT_STORIES_ACTIVE, shown),
+            trn(keys::Q_CORE_LIMIT_STORIES_ACTIVE_PREMIUM, premium),
+            Some(keys::Q_CORE_LIMIT_STORIES_DELETE),
         ),
-        PremiumLimitKind::WeeklyStories | PremiumLimitKind::MonthlyStories => {
-            let period = if kind == PremiumLimitKind::WeeklyStories {
-                "week"
-            } else {
-                "month"
-            };
-            (
-                "Limit Reached".to_string(),
-                join(
-                    format!(
-                        "Sorry, you can't post more than {} a {period}.",
-                        plural(shown, "story", "stories")
-                    ),
-                    format!(
-                        "Subscribe to Telegram Premium to raise the limit to {} a {period}.",
-                        plural(premium, "story", "stories")
-                    ),
-                ),
-            )
-        }
+        PremiumLimitKind::WeeklyStories => (
+            keys::FILTERS_LIMIT_TITLE,
+            trn(keys::Q_CORE_LIMIT_STORIES_WEEK, shown),
+            trn(keys::Q_CORE_LIMIT_STORIES_WEEK_PREMIUM, premium),
+            None,
+        ),
+        PremiumLimitKind::MonthlyStories => (
+            keys::FILTERS_LIMIT_TITLE,
+            trn(keys::Q_CORE_LIMIT_STORIES_MONTH, shown),
+            trn(keys::Q_CORE_LIMIT_STORIES_MONTH_PREMIUM, premium),
+            None,
+        ),
         PremiumLimitKind::SavedGifs
         | PremiumLimitKind::FavoriteStickers
         | PremiumLimitKind::SimilarChats
         | PremiumLimitKind::OwnedBots => return None,
     };
+    let message = match (upsell, alone) {
+        (true, _) => format!("{first} {offer}"),
+        (false, Some(alone)) => format!("{first} {}", tr(alone)),
+        (false, None) => first,
+    };
     Some(LimitBoxText {
-        title,
+        title: tr(title).to_string(),
         message,
         offer_upgrade: upsell,
     })

@@ -1,4 +1,5 @@
 //! Applies TDLib updates and answers for settings: privacy, notifications, sessions, storage, proxy and the account.
+use crate::lang::{keys, tr};
 use crate::state::*;
 use crate::telegram::envelope::SettingsPayload;
 
@@ -248,7 +249,7 @@ impl Session {
                         self.settings.sessions_op.failed(pending.map(|p| p.id));
                         self.settings
                             .sessions
-                            .fail("Telegram returned an invalid device session.");
+                            .fail(tr(keys::Q_CORE_TELEGRAM_RETURNED_AN_INVALID_DEVICE_SESSION));
                     }
                 }
             }

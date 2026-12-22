@@ -152,6 +152,8 @@ impl Content {
     /// layer draws it). Tiles and mirrors are the row's own children.
     fn paint_inline(&self, bounds: Bounds<Pixels>, window: &mut Window, cx: Option<&App>) {
         match self {
+            // Scrolled out of sight: no frame to decode.
+            Content::Frames(_) if !window.content_mask().bounds.intersects(&bounds) => {}
             Content::Frames(view) => view.paint(bounds, window),
             Content::Paint { paint, .. } => paint(bounds, window),
             Content::DrivenPaint { paint, .. } => {

@@ -350,7 +350,7 @@ impl QiroApp {
                         .text_xs()
                         .font_semibold()
                         .text_color(muted)
-                        .child(*title),
+                        .child(tr(*title)),
                 );
             }
             // "Read Messages" is always granted (tdesktop disables it).
@@ -368,7 +368,7 @@ impl QiroApp {
                 block = block.child(
                     Checkbox::new(("business-bot-right", (group * 16 + index) as u64))
                         .checked(rights.has(right))
-                        .label(*label)
+                        .label(tr(*label))
                         .on_click(cx.listener(move |this, &on: &bool, _, cx| {
                             this.set_business_bot_right(right, on, cx);
                         })),
@@ -431,12 +431,7 @@ impl QiroApp {
                                 })),
                         ),
                 ),
-                None => body.child(
-                    div()
-                        .text_sm()
-                        .text_color(muted)
-                        .child(tr(keys::Q_MEDIA_LOADING)),
-                ),
+                None => body.children(crate::ui::gift_send_ui::waiting_rows(3)),
             };
         }
         if let BotNotice::Warning(warning) = notice.clone() {
@@ -445,10 +440,9 @@ impl QiroApp {
                     .flex()
                     .flex_col()
                     .gap_2()
-                    .p_2()
-                    .rounded(px(16.))
-                    .border_1()
-                    .border_color(cx.theme().warning)
+                    .p_4()
+                    .rounded(px(22.))
+                    .bg(cx.theme().warning.opacity(0.12))
                     .child(
                         div()
                             .text_sm()

@@ -1,5 +1,6 @@
 use super::*;
 use crate::ids::FileId;
+use crate::lang::{keys, tr};
 use crate::text::TextEntity;
 use serde_json::Value;
 
@@ -106,7 +107,7 @@ pub(crate) fn parse_speech_recognition(value: Option<&Value>) -> Option<SpeechRe
                 .get("error")
                 .and_then(|error| error.get("message"))
                 .and_then(Value::as_str)
-                .unwrap_or("transcription failed")
+                .unwrap_or(tr(keys::Q_CORE_TRANSCRIPTION_FAILED))
                 .to_string(),
         }),
         _ => None,

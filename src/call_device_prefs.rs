@@ -6,10 +6,15 @@
 //! no output "Test" playback, so Qiro has none either.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr};
 use crate::telegram::envelope::ParsedSession;
 
-pub const ACCEPT_CALLS_TITLE: &str = "Accept calls on this device";
-pub const SYSTEM_PREFS_TITLE: &str = "Open system sound preferences";
+pub fn accept_calls_title() -> &'static str {
+    tr(keys::Q_SETTINGS_CALLS_ACCEPT_ON_DEVICE)
+}
+pub fn system_prefs_title() -> &'static str {
+    tr(keys::Q_SETTINGS_CALLS_SYSTEM_SOUND_PREFS)
+}
 
 /// The current session's id and whether it accepts calls, from the
 /// `getActiveSessions` list. `None` until the list arrives (or when no

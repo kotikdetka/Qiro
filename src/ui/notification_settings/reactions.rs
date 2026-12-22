@@ -3,6 +3,7 @@
 use super::*;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use qiro::lang::{keys, tr, tr_with};
 
 impl QiroApp {
@@ -171,9 +172,6 @@ impl QiroApp {
             .session()
             .and_then(|s| s.settings.reaction_notification_settings.clone())
             .unwrap_or_default();
-        let loaded = self
-            .session()
-            .is_some_and(|s| s.settings.reaction_notification_settings.is_some());
         let sound_label = match settings.sound_id {
             -1 => tr(keys::SETTINGS_NOTIFICATIONS_DISPLAY_DEFAULT).to_string(),
             0 => tr(keys::SETTINGS_NO_BLOCKED_USERS).to_string(),
@@ -200,25 +198,9 @@ impl QiroApp {
             .bg(cx.theme().tokens.group_box)
             .child(
                 div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .child(
-                        div()
-                            .font_semibold()
-                            .text_sm()
-                            .child(tr(keys::NOTIFICATION_REACTIONS)),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(13.))
-                            .text_color(cx.theme().muted_foreground)
-                            .child(if loaded {
-                                tr(keys::Q_PREFS_SET).to_string()
-                            } else {
-                                tr(keys::Q_PREFS_LOADING).to_string()
-                            }),
-                    ),
+                    .font_semibold()
+                    .text_sm()
+                    .child(tr(keys::NOTIFICATION_REACTIONS)),
             );
         for (kind, label, ids) in [
             (
@@ -256,6 +238,8 @@ impl QiroApp {
                         .gap_2()
                         .child(
                             div()
+                                .flex_1()
+                                .min_w_0()
                                 .text_size(px(14.))
                                 .child(tr(keys::Q_PREFS_SHOW_SENDER_AND_EMOJI_IN)),
                         )
@@ -267,7 +251,8 @@ impl QiroApp {
                                 .on_click(cx.listener(move |this, &on, _, cx| {
                                     this.apply_reaction_preview(on, cx);
                                 })),
-                        ),
+                        )
+                        .switch_row(),
                     cx,
                 ),
             )
@@ -279,7 +264,7 @@ impl QiroApp {
                         .items_center()
                         .justify_between()
                         .gap_2()
-                        .child(div().text_size(px(14.)).child(tr_with(
+                        .child(div().flex_1().min_w_0().text_size(px(14.)).child(tr_with(
                             keys::Q_PREFS_SOUND,
                             &[("sound_label", &sound_label.to_string())],
                         )))

@@ -2,6 +2,7 @@
 //! requests, the boosts list and boost link, and supergroup usernames.
 use super::*;
 use crate::ids::{ChatId, RequestId};
+use crate::lang::{keys, tr};
 use crate::state::GroupsPurpose;
 use crate::state::{
     AdminLinksState, BOOSTS_PAGE_SIZE, BoostsListState, INVITE_ADMIN_PAGE_SIZE, InviteLinkFetch,
@@ -351,7 +352,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             // The rows already loaded stay; the page that never left shows
             // its error (a first page has no rows, so it shows the error
             // instead of "Loading").
-            state.stage = PageStage::Failed("Could not load boosts".into());
+            state.stage = PageStage::Failed(tr(keys::Q_CORE_COULD_NOT_LOAD_BOOSTS).into());
         }
         sent
     }

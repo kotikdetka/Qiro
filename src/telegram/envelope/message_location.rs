@@ -1,4 +1,5 @@
 use super::*;
+use crate::lang::{keys, tr, tr_with};
 use serde_json::Value;
 
 /// `location` (TDLib 1.8.67, `schema/td_api.tl:646`): `latitude` /
@@ -128,16 +129,25 @@ impl LiveLocationState {
     pub fn status_label_at(&self, now: i64) -> String {
         let remaining = self.remaining_at(now);
         if remaining <= 0 {
-            return "Live location ended".into();
+            return tr(keys::Q_CORE_LIVE_LOCATION_ENDED).into();
         }
-        let mut parts = vec![format!("Live · expires in {}", duration_label(remaining))];
+        let mut parts = vec![tr_with(
+            keys::Q_CORE_LIVE_EXPIRES_IN,
+            &[("remaining", &duration_label(remaining).to_string())],
+        )];
         if self.heading > 0 {
-            parts.push(format!("heading {}°", self.heading));
+            parts.push(tr_with(
+                keys::Q_CORE_HEADING,
+                &[("heading", &self.heading.to_string())],
+            ));
         }
         if self.proximity_alert_radius > 0 {
-            parts.push(format!(
-                "proximity alert ≤ {}",
-                meters_label(self.proximity_alert_radius)
+            parts.push(tr_with(
+                keys::Q_CORE_PROXIMITY_ALERT,
+                &[(
+                    "proximity_alert_radius",
+                    &meters_label(self.proximity_alert_radius).to_string(),
+                )],
             ));
         }
         parts.join(" · ")
@@ -168,13 +178,16 @@ pub(crate) fn duration_label(seconds: i32) -> String {
     if minutes >= 60 {
         format!("{}h {:02}m", minutes / 60, minutes % 60)
     } else {
-        format!("{minutes} min")
+        tr_with(keys::Q_CORE_MIN_2, &[("minutes", &minutes.to_string())])
     }
 }
 
 pub(crate) fn meters_label(meters: i32) -> String {
     if meters >= 1000 {
-        format!("{:.1} km", meters as f64 / 1000.0)
+        tr_with(
+            keys::Q_CORE_KM,
+            &[("meters", &format!("{:.1}", meters as f64 / 1000.0))],
+        )
     } else {
         format!("{meters} m")
     }

@@ -13,6 +13,7 @@ mod tests;
 
 use super::app::QiroApp;
 use super::chat_row::saved_messages_avatar;
+use super::profile_panels::action_row::ProfilePeer;
 use super::video_avatar::COVER_SIZE;
 use gpui_kit::component::button::*;
 use gpui_kit::component::tooltip::Tooltip;
@@ -147,9 +148,10 @@ impl QiroApp {
                         .truncate()
                         // Qiro `infoProfileStatus`: 13px.
                         .text_size(px(13.))
+                        .line_height(px(18.))
                         // Qiro: white on a gift's backdrop, the accent while
                         // online, grey otherwise.
-                        .text_color(if self.user_cover_tinted(user.id) {
+                        .text_color(if self.cover_tinted(ProfilePeer::User(user.id)) {
                             gpui_kit::white().opacity(0.75)
                         } else if user.status.is_online() {
                             cx.theme().primary

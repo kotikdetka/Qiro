@@ -67,16 +67,31 @@ fn a_sticker_picked_in_a_chat_window_skips_the_business_start_page(cx: &mut Test
     in_main(&h, cx, |app, window, cx| {
         app.open_business(window, cx);
         app.business_go(View::StartPage, window, cx);
-        app.business_go(View::StickerPick, window, cx);
+        app.open_media_panel(PanelTab::Stickers, cx);
+        app.set_media_panel_mode(crate::ui::media_panel::PanelMode::StartPageSticker);
     });
+    let sticker = qiro::telegram::envelope::StickerItem {
+        custom_emoji_id: None,
+        id: 7,
+        set_id: 3,
+        emoji: String::new(),
+        width: 512,
+        height: 512,
+        format: qiro::telegram::envelope::StickerFormat::Webp,
+        file_id: FileId(1),
+        thumb_file_id: None,
+        thumb_width: 0,
+        thumb_height: 0,
+        premium: None,
+    };
     let taken = scoped(&h, Some(OTHER), cx, |app, cx| {
-        app.route_business_start_page_sticker(FileId(1), cx)
+        app.route_business_start_page_sticker(&sticker, cx)
     });
     assert!(!taken, "the chat window's pick is not the Start Page's");
-    let view = scoped(&h, None, cx, |app, _| app.business_view());
-    assert_eq!(view, Some(View::StickerPick), "the step still waits");
+    let waits = scoped(&h, None, cx, |app, _| app.start_page_sticker_active());
+    assert!(waits, "the page still waits for its sticker");
     let taken = scoped(&h, None, cx, |app, cx| {
-        app.route_business_start_page_sticker(FileId(1), cx)
+        app.route_business_start_page_sticker(&sticker, cx)
     });
     assert!(taken, "a pick in the main window still goes to the page");
 }

@@ -6,11 +6,12 @@
 use super::{CustomBox, InviteLinkBox};
 use crate::ui::app::QiroApp;
 use crate::ui::os_open::open_link_in;
+use crate::ui::settings_window::rows;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::radio::{Radio, RadioGroup};
-use gpui_kit::component::switch::Switch;
 use gpui_kit::component::*;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use qiro::invite_link_form::{
     DAY, Expire, ExpireOption, HOUR, InviteLinkForm, STARS_USD_RATE_DEFAULT, SubscriptionToggle,
@@ -24,19 +25,11 @@ use qiro::premium_hub::group_digits;
 const STARS_TERMS_URL: &str = "https://telegram.org/tos/stars";
 
 fn heading(text: &str, cx: &App) -> Div {
-    div()
-        .pt_2()
-        .text_sm()
-        .font_semibold()
-        .text_color(cx.theme().foreground)
-        .child(text.to_string())
+    rows::section_heading(text, cx).pt_2()
 }
 
-fn about(text: impl Into<SharedString>, cx: &App) -> Div {
-    div()
-        .text_size(px(13.))
-        .text_color(cx.theme().muted_foreground)
-        .child(text.into())
+fn about(text: &str, cx: &App) -> Div {
+    rows::card_note(text, cx)
 }
 
 /// tdesktop `FormatExpireDate` and the preset labels.
@@ -99,11 +92,16 @@ impl QiroApp {
 
     fn invite_link_subscription(&self, link_box: &InviteLinkBox, cx: &mut Context<Self>) -> Div {
         let form = &link_box.form;
-        let mut block = div().flex().flex_col().gap_2().child(
-            Switch::new("invite-link-subscription")
-                .label(tr(keys::GROUP_INVITE_SUBSCRIPTION))
-                .checked(form.is_subscription())
-                .on_click(cx.listener(|this, _, _, cx| {
+        let mut block = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(rows::card(cx).p_1().child(rows::switch_row(
+                "invite-link-subscription",
+                tr(keys::GROUP_INVITE_SUBSCRIPTION),
+                None,
+                form.is_subscription(),
+                cx.listener(|this, _, _, cx| {
                     let mut locked = false;
                     this.edit_invite_link_form(cx, |form| {
                         locked = form.toggle_subscription() == SubscriptionToggle::Locked;
@@ -111,8 +109,9 @@ impl QiroApp {
                     if locked {
                         this.set_note(StatusNote::info(tr(keys::GROUP_INVITE_SUBSCRIPTION_TOAST)));
                     }
-                })),
-        );
+                }),
+                cx,
+            )));
         if form.is_subscription() {
             let rate = self
                 .session()
@@ -145,7 +144,8 @@ impl QiroApp {
         let range = start..start.saturating_add(link.len()).min(text.len());
         block.child(
             div()
-                .text_size(px(13.))
+                .px_4()
+                .text_xs()
                 .text_color(cx.theme().muted_foreground)
                 .child(
                     InteractiveText::new(
@@ -182,19 +182,23 @@ fn invite_link_expire(form: &InviteLinkForm, cx: &mut Context<QiroApp>) -> Div {
         .gap_2()
         .child(heading(tr(keys::GROUP_INVITE_EXPIRE_TITLE), cx))
         .child(
-            RadioGroup::vertical("invite-link-expire")
-                .children(radios)
-                .selected_index(selected)
-                .on_click(cx.listener(move |this, index: &usize, window, cx| {
-                    match options.get(*index) {
-                        Some(ExpireOption::Value(expire)) => {
-                            let expire = *expire;
-                            this.edit_invite_link_form(cx, |form| form.expire = expire);
+            rows::card(cx).p_4().child(
+                RadioGroup::vertical("invite-link-expire")
+                    .children(radios)
+                    .selected_index(selected)
+                    .on_click(cx.listener(move |this, index: &usize, window, cx| {
+                        match options.get(*index) {
+                            Some(ExpireOption::Value(expire)) => {
+                                let expire = *expire;
+                                this.edit_invite_link_form(cx, |form| form.expire = expire);
+                            }
+                            Some(ExpireOption::Custom) => {
+                                this.open_invite_link_custom_date(window, cx)
+                            }
+                            None => {}
                         }
-                        Some(ExpireOption::Custom) => this.open_invite_link_custom_date(window, cx),
-                        None => {}
-                    }
-                })),
+                    })),
+            ),
         )
         .child(about(tr(keys::GROUP_INVITE_EXPIRE_ABOUT), cx))
 }
@@ -214,24 +218,29 @@ fn invite_link_usage(form: &InviteLinkForm, cx: &mut Context<QiroApp>) -> Div {
         .gap_2()
         .child(heading(tr(keys::GROUP_INVITE_USAGE_TITLE), cx))
         .child(
-            RadioGroup::vertical("invite-link-usage")
-                .children(radios)
-                .selected_index(selected)
-                .on_click(cx.listener(move |this, index: &usize, window, cx| {
-                    match options.get(*index) {
-                        Some(UsageOption::Value(usage)) => {
-                            let usage = *usage;
-                            this.edit_invite_link_form(cx, |form| form.usage = usage);
+            rows::card(cx).p_4().child(
+                RadioGroup::vertical("invite-link-usage")
+                    .children(radios)
+                    .selected_index(selected)
+                    .on_click(cx.listener(move |this, index: &usize, window, cx| {
+                        match options.get(*index) {
+                            Some(UsageOption::Value(usage)) => {
+                                let usage = *usage;
+                                this.edit_invite_link_form(cx, |form| form.usage = usage);
+                            }
+                            Some(UsageOption::Custom) => {
+                                this.open_invite_link_custom_limit(window, cx)
+                            }
+                            None => {}
                         }
-                        Some(UsageOption::Custom) => this.open_invite_link_custom_limit(window, cx),
-                        None => {}
-                    }
-                })),
+                    })),
+            ),
         )
         .child(about(tr(keys::GROUP_INVITE_USAGE_ABOUT), cx))
 }
 
 fn invite_link_approval(form: &InviteLinkForm, cx: &mut Context<QiroApp>) -> Div {
+    let locked = form.approval_locked();
     let label = if form.facts.group {
         tr(keys::GROUP_INVITE_REQUEST_APPROVE)
     } else {
@@ -243,13 +252,21 @@ fn invite_link_approval(form: &InviteLinkForm, cx: &mut Context<QiroApp>) -> Div
         .gap_2()
         .pt_2()
         .child(
-            Switch::new("invite-link-approval")
-                .label(label)
-                .checked(form.approving())
-                .disabled(form.approval_locked())
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.edit_invite_link_form(cx, InviteLinkForm::toggle_approval);
-                })),
+            rows::card(cx)
+                .p_1()
+                .when(locked, |card| card.opacity(0.4))
+                .child(rows::switch_row(
+                    "invite-link-approval",
+                    label,
+                    None,
+                    form.approving(),
+                    cx.listener(move |this, _, _, cx| {
+                        if !locked {
+                            this.edit_invite_link_form(cx, InviteLinkForm::toggle_approval);
+                        }
+                    }),
+                    cx,
+                )),
         )
         .child(about(approval_about(form), cx))
 }

@@ -94,6 +94,12 @@ fn tags_and_counts() {
     assert_eq!(format::group_digits(1234567), "1,234,567");
     assert_eq!(format::group_digits(-1000), "-1,000");
     assert_eq!(format::group_digits(999), "999");
+    assert_eq!(
+        format::group_digits_with(1222, format::thousands_separator("ru")),
+        "1\u{a0}222"
+    );
+    assert_eq!(format::thousands_separator("pt-br"), '.');
+    assert_eq!(format::thousands_separator("en"), ',');
     assert_eq!(format::short_count(9999), "9999");
     assert_eq!(format::short_count(12345), "12.3K");
     assert_eq!(format::short_count(2_000_000), "2M");
@@ -167,8 +173,8 @@ fn forms_in_use(code: &str) -> std::collections::BTreeSet<usize> {
         .collect()
 }
 
-/// Every shipped overlay (`lang/<code>/*.strings`) translates only Qiro's
-/// own English keys, once, with English's placeholders, and gives each
+/// Every shipped overlay (`lang/<code>/*.strings`) translates only keys the
+/// English table has, once, with English's placeholders, and gives each
 /// plural key every form its language's rules use.
 #[test]
 fn overlays_match_english() {
@@ -184,10 +190,6 @@ fn overlays_match_english() {
             let (base, form) = parse::split_plural(&entry.key);
             let at = format!("{code}:{}: {}", entry.line, entry.key);
             assert!(
-                base.starts_with("qro_"),
-                "{at}: overlays translate qro_* only"
-            );
-            assert!(
                 parse::braces_balanced(&entry.value),
                 "{at}: unbalanced braces"
             );
@@ -202,7 +204,10 @@ fn overlays_match_english() {
                     .or_else(|| forms.get(Form::Other.index()).copied().flatten()),
                 _ => panic!("{at}: English has the other kind"),
             };
-            if let Some(english_value) = english_value {
+            // Telegram's own wording may add a `{count}` English leaves out.
+            if let Some(english_value) = english_value
+                && base.starts_with("qro_")
+            {
                 assert_eq!(
                     tags(english_value),
                     tags(&entry.value),

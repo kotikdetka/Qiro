@@ -172,7 +172,7 @@ pub(super) static ESC_LAYERS: &[EscLayer] = &[
     layer!(
         "profile-modal",
         |app| app.profile_modal_active(),
-        |app, _, cx| app.close_profile_modal(cx)
+        |app, window, cx| app.profile_modal_back(window, cx)
     ),
     layer!(
         "earn-layer",
@@ -195,15 +195,14 @@ pub(super) static ESC_LAYERS: &[EscLayer] = &[
             .is_some_and(|session| session.payments.receipt.is_open()),
         |app, _, cx| app.close_payment_receipt(cx)
     ),
-    // MED2: Esc never discards a recording silently. With the confirm row
+    // MED2: Esc never discards a recording silently. With the discard box
     // open, Esc dismisses it and keeps recording; otherwise Esc opens the
-    // confirm row (locked recordings ignore Esc beyond a hint).
+    // box (locked recordings ignore Esc beyond a hint).
     layer!(
         "record-discard-confirm",
         |app| app.recording.discard_confirming() && app.recording_here(),
         |app, _, cx| {
-            app.recording.set_discard_confirming(false);
-            cx.notify();
+            app.keep_recording(cx);
         }
     ),
     layer!("recording", |app| app.recording_here(), |app, _, cx| {

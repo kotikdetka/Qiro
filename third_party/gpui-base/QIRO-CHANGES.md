@@ -313,3 +313,9 @@ Added in 2026 with gpui-pre's `WheelGlider` (`docs/decisions/smooth-wheel-scroll
   `ordinary_mouse_wheel_keeps_the_shared_viewport_undisplaced`,
   `wheel_scrolling_interrupts_the_shared_return`, and the `wheel` helper of
   the `scrollable_mask` tests.
+
+## popups_closed.rs
+
+`PopupsClosed`, a global that counts the popups closed in each window
+(`popover.rs` `transition_to` notes one). The app observes it to fade out the
+last frame that showed the popup.

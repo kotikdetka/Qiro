@@ -13,6 +13,7 @@
 //! notifications (`Enforced`); there the options are hidden, as in
 //! tdesktop.
 
+use crate::lang::{keys, tr_with};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
@@ -281,7 +282,13 @@ pub fn display_checksum(identifier: &str) -> u64 {
 
 /// tdesktop's display choice label: "Display (1920×1080)".
 pub fn display_label(width: f32, height: f32) -> String {
-    format!("Display ({}\u{00D7}{})", width.round(), height.round())
+    tr_with(
+        keys::Q_CORE_DISPLAY_WITH_SIZE,
+        &[(
+            "size",
+            &format!("{}\u{00D7}{}", width.round(), height.round()),
+        )],
+    )
 }
 
 #[cfg(test)]

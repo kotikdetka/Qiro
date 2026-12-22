@@ -239,7 +239,7 @@ impl QiroApp {
     }
 
     fn copy_invitation(&mut self, cx: &mut Context<Self>) {
-        cx.write_to_clipboard(ClipboardItem::new_string(index::INVITE_TEXT.to_string()));
+        cx.write_to_clipboard(ClipboardItem::new_string(index::invite_text().to_string()));
         self.set_note(StatusNote::info(tr(
             keys::Q_CHATLIST_INVITATION_COPIED_TO_THE_CLIPBOARD,
         )));
@@ -393,7 +393,7 @@ fn contacts_action(
                         .w(px(42.))
                         .flex()
                         .justify_center()
-                        .child(Icon::new(icon).size_5().text_color(primary)),
+                        .child(crate::ui::pressable::row_icon(icon).text_color(primary)),
                 )
                 .child(div().font_medium().child(label)),
         )

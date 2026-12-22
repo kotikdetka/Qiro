@@ -48,27 +48,36 @@ pub(crate) struct NotifyDelivery {
     pub(super) polled_redraw: super::notifications::PolledRedraw,
     /// Qiro's own notification windows (`notify_windows`).
     pub(super) windows: super::notify_windows::NotifyWindows,
-    /// Supergroup and channel messages already announced: their ids are
-    /// the same on every account, so one message in a group two signed-in
-    /// accounts share is announced once, not once per account.
-    pub(super) announced: std::collections::VecDeque<(ChatId, qiro::ids::MessageId)>,
+    /// Messages already announced, by the user who got them (`None` for
+    /// supergroups and channels, whose ids are the same on every account):
+    /// a group two signed-in accounts share, or one user signed in twice,
+    /// announces a message once, not once per account.
+    pub(super) announced: std::collections::VecDeque<(Option<i64>, ChatId, qiro::ids::MessageId)>,
 }
 
 /// How many announced messages `first_announcement` keeps.
 const ANNOUNCED_KEEP: usize = 64;
 
 /// Whether `message_id` in `chat_id` is announced for the first time;
-/// records it. Only supergroups and channels (`-100…` ids) share ids across
-/// accounts; anything else always counts as first.
+/// records it. Supergroups and channels (`-100…` ids) share ids across
+/// accounts; any other chat's ids are the same only for one `owner` (the
+/// user signed in on two accounts). A notification with no message (a
+/// reaction) always counts as first.
 fn first_announcement(
-    announced: &mut std::collections::VecDeque<(ChatId, qiro::ids::MessageId)>,
+    announced: &mut std::collections::VecDeque<(Option<i64>, ChatId, qiro::ids::MessageId)>,
+    owner: Option<i64>,
     chat_id: ChatId,
     message_id: Option<qiro::ids::MessageId>,
 ) -> bool {
-    let Some(message_id) = message_id.filter(|_| chat_id.0 < -1_000_000_000_000) else {
+    let Some(message_id) = message_id else {
         return true;
     };
-    let seen = (chat_id, message_id);
+    let shared = chat_id.0 < -1_000_000_000_000;
+    let owner = if shared { None } else { owner };
+    if !shared && owner.is_none() {
+        return true;
+    }
+    let seen = (owner, chat_id, message_id);
     if announced.contains(&seen) {
         return false;
     }
@@ -84,10 +93,11 @@ impl NotifyDelivery {
     /// ([`first_announcement`]).
     pub(super) fn first_announcement(
         &mut self,
+        owner: Option<i64>,
         chat_id: ChatId,
         message_id: Option<qiro::ids::MessageId>,
     ) -> bool {
-        first_announcement(&mut self.announced, chat_id, message_id)
+        first_announcement(&mut self.announced, owner, chat_id, message_id)
     }
 
     /// `account` logged out or was removed: what its notifications kept
@@ -125,13 +135,37 @@ mod tests {
     #[test]
     fn a_shared_group_message_is_announced_once() {
         let mut seen = std::collections::VecDeque::new();
-        let mut first =
-            |chat: i64, id: i64| first_announcement(&mut seen, ChatId(chat), Some(MessageId(id)));
-        assert!(first(-1_001_234_567_890, 7));
-        assert!(!first(-1_001_234_567_890, 7));
-        assert!(first(-1_001_234_567_890, 8));
-        // Private and basic-group ids are per account.
-        assert!(first(42, 7));
-        assert!(first(42, 7));
+        let mut first = |owner: i64, chat: i64, id: i64| {
+            first_announcement(&mut seen, Some(owner), ChatId(chat), Some(MessageId(id)))
+        };
+        assert!(first(1, -1_001_234_567_890, 7));
+        assert!(!first(2, -1_001_234_567_890, 7));
+        assert!(first(1, -1_001_234_567_890, 8));
+        // Private and basic-group ids are per user: two users' chat 42 are
+        // different chats.
+        assert!(first(1, 42, 7));
+        assert!(first(2, 42, 7));
+    }
+
+    /// One user signed in on two accounts: both queue the same private
+    /// message, which pops up once.
+    #[test]
+    fn one_user_on_two_accounts_hears_a_message_once() {
+        let mut seen = std::collections::VecDeque::new();
+        assert!(first_announcement(
+            &mut seen,
+            Some(5),
+            ChatId(42),
+            Some(MessageId(7))
+        ));
+        assert!(!first_announcement(
+            &mut seen,
+            Some(5),
+            ChatId(42),
+            Some(MessageId(7))
+        ));
+        // A reaction has no message to match.
+        assert!(first_announcement(&mut seen, Some(5), ChatId(42), None));
+        assert!(first_announcement(&mut seen, Some(5), ChatId(42), None));
     }
 }

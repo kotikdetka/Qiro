@@ -57,7 +57,6 @@
 "qro_misc_chat_look" = "Вид чата";
 "qro_misc_chat_preview" = "Предпросмотр чата";
 "qro_misc_chat_theme" = "Тема чата {name}";
-"qro_misc_chat_themes_load_from_telegram" = "Темы чатов загружаются из Telegram после входа.";
 "qro_misc_checking_the_boost_level_press" = "Проверка уровня бустов. Нажмите «Применить» ещё раз через мгновение.";
 "qro_misc_checking_this_s_boost_level_channel" = "Проверяем уровень бустов канала…";
 "qro_misc_checking_this_s_boost_level_group" = "Проверяем уровень бустов группы…";
@@ -163,8 +162,6 @@
 "qro_misc_dialog_content" = "Содержимое диалога";
 "qro_misc_dictionaries_come_from_the_open" = "Словари берутся из открытой коллекции wooorm/dictionaries и сохраняют свои лицензии.";
 "qro_misc_disable_notifications" = "Отключить уведомления";
-"qro_misc_discard" = "Отменить";
-"qro_misc_discard_recording" = "Отменить запись?";
 "qro_misc_dismiss" = "Закрыть";
 "qro_misc_download" = "Скачать {name}";
 "qro_misc_download_failed" = "Не удалось скачать";
@@ -248,7 +245,6 @@
 "qro_misc_jump_to_poll_votes_right" = "Перейти к голосам опроса · правый клик — больше";
 "qro_misc_jumping_to_date" = "Переход к дате…";
 "qro_misc_kb" = "{n_1024} КБ";
-"qro_misc_keep" = "Оставить";
 "qro_misc_keep_qiro_in_the_system" = "Оставлять Qiro в системном трее со счётчиком непрочитанных.";
 "qro_misc_language" = "Язык";
 "qro_misc_last_name" = "Фамилия";
@@ -262,13 +258,8 @@
 "qro_misc_load_full_message" = "Загрузить полное сообщение";
 "qro_misc_loading_days" = "Загрузка дней…";
 "qro_misc_loading_full_message" = "Загрузка полного сообщения…";
-"qro_misc_loading_icons" = "Загрузка значков";
 "qro_misc_loading_image" = "Загрузка изображения";
-"qro_misc_loading_scores" = "Загрузка результатов…";
-"qro_misc_loading_statuses" = "Загрузка статусов";
 "qro_misc_loading_the_day" = "Загрузка дня…";
-"qro_misc_loading_wallpapers" = "Загрузка обоев…";
-"qro_misc_loading_your_emoji_packs" = "Загрузка ваших наборов эмодзи";
 "qro_misc_wait_for_the_dictionary_download" = "Дождитесь завершения загрузки текущего словаря.";
 "qro_misc_you_have_no_emoji_packs" = "У вас нет наборов эмодзи";
 "qro_misc_location" = "📍 Местоположение";
@@ -368,7 +359,6 @@
 "qro_misc_pinning" = "Закрепление…";
 "qro_misc_play" = "Воспроизвести";
 "qro_misc_play_2" = "▶ Воспроизвести";
-"qro_misc_play_once" = "Воспроизвести один раз";
 "qro_misc_play_once_off" = "Однократное воспроизведение выключено";
 "qro_misc_play_pause" = "Воспроизведение/пауза";
 "qro_misc_premium" = "Premium";
@@ -568,7 +558,6 @@
 "qro_misc_venue" = "Место";
 "qro_misc_via" = "{coords_label} · через {provider}";
 "qro_misc_video_message" = "видеосообщение";
-"qro_misc_video_message_2" = "Видеосообщение";
 "qro_misc_video_note_mode" = "Режим видеосообщения";
 "qro_misc_video_note_not_sent_its_window_closed" = "Видеосообщение не отправлено — окно его чата закрылось";
 "qro_misc_video_recording_cancelled" = "Запись видео отменена";
@@ -656,5 +645,4 @@
 "qro_misc_boost_no_ads" = "Отключение рекламы";
 "qro_misc_menu_version" = "Версия {version}";
 "qro_misc_menu_about" = "О программе";
-"qro_misc_menu_channel" = "Канал";
 "qro_misc_menu_app_name" = "Qiro Desktop";

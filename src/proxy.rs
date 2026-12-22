@@ -18,6 +18,7 @@
 
 use crate::calls::proxy::{EnabledProxy, ProxyKind};
 use crate::ids::RequestId;
+use crate::lang::{keys, tr, tr_with};
 pub use crate::proxy_ops::{FAILED_RETRY_AFTER, FAILED_RETRY_MAX, ProxyFetch, ProxyListOps};
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
@@ -237,13 +238,9 @@ pub enum ProxyIssue {
 impl ProxyIssue {
     pub fn message(self) -> &'static str {
         match self {
-            ProxyIssue::Invalid => "The proxy link is invalid.",
-            ProxyIssue::Unsupported => {
-                "Qiro doesn't support this proxy type or the proxy link is invalid."
-            }
-            ProxyIssue::IncorrectSecret => {
-                "This proxy link uses an invalid secret. Please contact the proxy provider and ask them to update the MTProxy source code and configure it with a correct secret value, then get a new link."
-            }
+            ProxyIssue::Invalid => tr(keys::Q_CORE_THE_PROXY_LINK_IS_INVALID),
+            ProxyIssue::Unsupported => tr(keys::Q_CORE_QIRO_DOESNT_SUPPORT_THIS_PROXY_TYPE_OR),
+            ProxyIssue::IncorrectSecret => tr(keys::Q_CORE_THIS_PROXY_LINK_USES_AN_INVALID_SECRET),
         }
     }
 }
@@ -538,8 +535,10 @@ impl PingStatus {
     pub fn label(self) -> String {
         match self {
             PingStatus::Checking(_) => "checking…".into(),
-            PingStatus::Available(ms) => format!("available (ping: {ms} ms)"),
-            PingStatus::Unavailable => "not available".into(),
+            PingStatus::Available(ms) => {
+                tr_with(keys::Q_CORE_AVAILABLE_PING_MS, &[("ms", &ms.to_string())])
+            }
+            PingStatus::Unavailable => tr(keys::PROXY_UNAVAILABLE).into(),
         }
     }
 }

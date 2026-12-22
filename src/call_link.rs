@@ -15,11 +15,13 @@
 #![deny(clippy::indexing_slicing)]
 
 use crate::ids::RequestId;
-use crate::lang::{keys, tr};
+use crate::lang::{keys, tr, tr_with};
 use crate::telegram::envelope::ChatKind;
 
 /// tdesktop `lng_group_invite_bad_link`.
-pub const BAD_LINK_NOTE: &str = "This invite link is invalid or has expired.";
+pub fn bad_link_note() -> &'static str {
+    tr(keys::Q_CORE_BAD_LINK_NOTE)
+}
 
 /// What a call link does once its chat is open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -84,14 +86,17 @@ pub fn plan(
 /// The line shown for a step that does not offer the call.
 pub fn step_note(step: CallLinkStep, live_stream: bool) -> Option<String> {
     let what = if live_stream {
-        "live stream"
+        tr(keys::Q_CORE_LIVE_STREAM)
     } else {
-        "voice chat"
+        tr(keys::Q_CORE_VOICE_CHAT)
     };
     match step {
         CallLinkStep::JustOpen | CallLinkStep::Offer { .. } => None,
-        CallLinkStep::NoCall => Some(BAD_LINK_NOTE.into()),
-        CallLinkStep::AlreadyJoined => Some(format!("You are already in this {what}.")),
+        CallLinkStep::NoCall => Some(bad_link_note().into()),
+        CallLinkStep::AlreadyJoined => Some(tr_with(
+            keys::Q_CORE_YOU_ARE_ALREADY_IN_THIS,
+            &[("what", &what.to_string())],
+        )),
         // Busy: no note; the leave confirmation box answers it
         // (`CallLinkConfirm`).
         CallLinkStep::OtherCallOn => None,
@@ -368,7 +373,7 @@ mod tests {
         );
         assert_eq!(
             step_note(CallLinkStep::NoCall, false).as_deref(),
-            Some(BAD_LINK_NOTE)
+            Some(bad_link_note())
         );
     }
 

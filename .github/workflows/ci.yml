@@ -61,6 +61,8 @@ jobs:
         run: python3 scripts/check-request-match.py
       - name: owned timers
         run: python3 scripts/check-owned-timers.py
+      - name: Square fills
+        run: python3 scripts/check-square-fills.py
       # docs/contributing/panic-safety.md, rule 6: no new panicking borrows.
       - name: refcell borrows
         run: python3 scripts/check-refcell-borrows.py

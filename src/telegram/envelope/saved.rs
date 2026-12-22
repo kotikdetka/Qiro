@@ -75,7 +75,7 @@ pub(crate) fn parse_saved_messages_topic(value: &Value) -> Option<SavedMessagesT
         last_message_id: last_message.as_ref().map_or(0, |m| m.id.0),
         last_message_date: last_message.as_ref().map_or(0, |m| m.date),
         last_message_preview: last_message
-            .map(|m| effective_content(&m.content, m.ephemeral.as_ref()).preview())
+            .map(|m| effective_content(&m.content, m.ephemeral.as_ref()).preview_for(m.is_outgoing))
             .unwrap_or_default(),
         hidden_sender_name,
     })

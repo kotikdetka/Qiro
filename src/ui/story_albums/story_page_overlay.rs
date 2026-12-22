@@ -99,8 +99,11 @@ impl QiroApp {
                         .gap_2()
                         .child(
                             Button::new("story-page-back")
-                                .label(tr(keys::Q_MEDIA_ALBUMS))
+                                .icon(gpui_kit::assets::IconName::ArrowLeft)
+                                .tooltip(tr(keys::Q_MEDIA_ALBUMS))
+                                .accessibility_label(tr(keys::Q_MEDIA_ALBUMS))
                                 .ghost()
+                                .rounded_full()
                                 .text_color(cx.theme().foreground)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.back_to_story_albums(cx);
@@ -126,6 +129,8 @@ impl QiroApp {
                         )
                         .child(
                             Button::new("story-page-rename")
+                                .secondary()
+                                .rounded_full()
                                 .disabled(busy)
                                 .label(tr(keys::Q_MEDIA_RENAME))
                                 .on_click(cx.listener(|this, _, _, cx| {
@@ -135,6 +140,9 @@ impl QiroApp {
                 )
                 .child(
                     Button::new("story-page-delete")
+                        .secondary()
+                        .rounded_full()
+                        .text_color(cx.theme().danger)
                         .disabled(busy)
                         .label(if view.delete_armed(album_id) {
                             tr(keys::Q_MEDIA_CONFIRM_DELETE)
@@ -174,7 +182,9 @@ impl QiroApp {
                                         .disabled(busy)
                                         .label(tr(keys::Q_MEDIA_TOP))
                                         .ghost()
-                                        .text_color(cx.theme().accent)
+                                        .small()
+                                        .rounded_full()
+                                        .text_color(cx.theme().primary)
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.move_story_to_album_top(album_id, story_id, cx);
                                         })),
@@ -184,7 +194,9 @@ impl QiroApp {
                                         .disabled(busy)
                                         .label(tr(keys::BOX_REMOVE))
                                         .ghost()
-                                        .text_color(cx.theme().accent)
+                                        .small()
+                                        .rounded_full()
+                                        .text_color(cx.theme().primary)
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.remove_story_from_album(album_id, story_id, cx);
                                         })),
@@ -195,6 +207,8 @@ impl QiroApp {
             detail = detail.child(
                 div().flex().items_center().gap_2().child(
                     Button::new("story-page-add-stories")
+                        .secondary()
+                        .rounded_full()
                         .label(tr(keys::Q_MEDIA_ALBUM_ADD_STORIES))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.open_album_picker(AlbumPickerTarget::Album(album_id), cx);
@@ -247,7 +261,9 @@ impl QiroApp {
                                     Button::new(("story-page-open", album_id as u64))
                                         .label(tr(keys::PROFILE_OPEN_APP_SHORT))
                                         .ghost()
-                                        .text_color(cx.theme().accent)
+                                        .small()
+                                        .rounded_full()
+                                        .text_color(cx.theme().primary)
                                         .on_click(cx.listener(move |this, _, window, cx| {
                                             this.open_story_album(album_id, window, cx);
                                         })),
@@ -256,7 +272,9 @@ impl QiroApp {
                                     Button::new(("story-page-up", album_id as u64))
                                         .label("↑")
                                         .ghost()
-                                        .text_color(cx.theme().accent)
+                                        .small()
+                                        .rounded_full()
+                                        .text_color(cx.theme().primary)
                                         .disabled(at_top)
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.move_story_album(album_id, true, cx);
@@ -266,7 +284,9 @@ impl QiroApp {
                                     Button::new(("story-page-down", album_id as u64))
                                         .label("↓")
                                         .ghost()
-                                        .text_color(cx.theme().accent)
+                                        .small()
+                                        .rounded_full()
+                                        .text_color(cx.theme().primary)
                                         .disabled(at_bottom)
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.move_story_album(album_id, false, cx);
@@ -298,8 +318,10 @@ impl QiroApp {
                             .child(
                                 Button::new("story-page-choose-stories")
                                     .label(tr(keys::Q_MEDIA_ALBUM_CHOOSE_STORIES))
-                                    .outline()
-                                    .rounded(px(10.))
+                                    .secondary()
+                                    .rounded_full()
+                                    .h(px(44.))
+                                    .flex_1()
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.open_album_picker(AlbumPickerTarget::NewAlbum, cx);
                                     })),
@@ -309,7 +331,9 @@ impl QiroApp {
                                     .disabled(busy)
                                     .label(tr(keys::Q_MEDIA_CREATE_ALBUM))
                                     .primary()
-                                    .rounded(px(10.))
+                                    .rounded_full()
+                                    .h(px(44.))
+                                    .flex_1()
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.create_story_album(cx);
                                     })),
@@ -373,7 +397,9 @@ impl QiroApp {
                                     tr(keys::CONTEXT_PIN_MSG)
                                 })
                                 .ghost()
-                                .text_color(cx.theme().accent)
+                                .small()
+                                .rounded_full()
+                                .text_color(cx.theme().primary)
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.toggle_story_pin(story_id, cx);
                                 })),
@@ -432,6 +458,16 @@ impl QiroApp {
             body = body.child(list).child(chat_page).child(archive);
         }
 
+        let picking = self
+            .stories
+            .page
+            .as_ref()
+            .is_some_and(|page| page.picker.is_some());
+        let heading = if picking {
+            tr(keys::Q_MEDIA_ALBUM_ADD_STORIES_TITLE).to_string()
+        } else {
+            tr_with(keys::Q_MEDIA_STORIES_2, &[("title", &title.to_string())])
+        };
         DismissLayer::new(
             "story-page-overlay",
             cx.listener(|this, _, _, cx| this.close_story_page(cx)),
@@ -454,34 +490,63 @@ impl QiroApp {
                 .w(px(440.))
                 .max_h(relative(0.88))
                 .overflow_y_scroll()
-                .rounded(px(18.))
+                .rounded(px(28.))
                 .bg(cx.theme().popover)
                 .shadow_lg()
                 .child(
                     div()
+                        .relative()
                         .flex()
                         .items_center()
-                        .justify_between()
+                        .justify_center()
+                        .h(px(36.))
+                        .px(px(44.))
                         .child(
                             div()
+                                .truncate()
                                 .text_lg()
                                 .font_semibold()
                                 .text_color(cx.theme().foreground)
-                                .child(tr_with(
-                                    keys::Q_MEDIA_STORIES_2,
-                                    &[("title", &title.to_string())],
-                                )),
+                                .child(heading),
                         )
+                        .children(picking.then(|| {
+                            div().absolute().left_0().top_0().child(
+                                Button::new("story-album-picker-back")
+                                    .icon(gpui_kit::assets::IconName::ArrowLeft)
+                                    .tooltip(tr(keys::Q_MEDIA_ALBUMS))
+                                    .accessibility_label(tr(keys::Q_MEDIA_ALBUMS))
+                                    .secondary()
+                                    .rounded_full()
+                                    .size(px(36.))
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.close_album_picker(cx);
+                                    })),
+                            )
+                        }))
                         .child(
-                            Button::new("story-page-close")
-                                .icon(gpui_kit::assets::IconName::X)
-                                .tooltip(tr(keys::CLOSE))
-                                .accessibility_label(tr(keys::CLOSE))
-                                .ghost()
-                                .text_color(cx.theme().muted_foreground)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.close_story_page(cx);
-                                })),
+                            div()
+                                .absolute()
+                                .top_0()
+                                // A page with a back arrow has its cross on the right.
+                                .map(|this| {
+                                    if picking {
+                                        this.right_0()
+                                    } else {
+                                        this.left_0()
+                                    }
+                                })
+                                .child(
+                                    Button::new("story-page-close")
+                                        .icon(gpui_kit::assets::IconName::X)
+                                        .tooltip(tr(keys::CLOSE))
+                                        .accessibility_label(tr(keys::CLOSE))
+                                        .secondary()
+                                        .rounded_full()
+                                        .size(px(36.))
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.close_story_page(cx);
+                                        })),
+                                ),
                         ),
                 )
                 .when_some(op_status, |this, status| {

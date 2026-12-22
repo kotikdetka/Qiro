@@ -235,32 +235,41 @@ fn corner_button(
                 }),
             glass,
         ))
-        .child(
-            div()
-                .absolute()
-                .top_0()
-                .left_0()
-                .right_0()
-                .flex()
-                .justify_center()
-                .child(
-                    div()
-                        .h(px(BADGE_SIZE))
-                        .min_w(px(BADGE_SIZE))
-                        .px_1p5()
-                        .rounded_full()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .bg(super::accent_strong())
-                        .text_color(super::text_on_fill())
-                        .text_xs()
-                        .font_semibold()
-                        .child(compact_count(count)),
-                ),
-        )
+        .child(count_badge(count))
         .into_any_element()
 }
+
+/// The unread count over a round corner button, centred on its top edge
+/// (tdesktop `historyToDownBadge`): the "@" / heart stack and the
+/// jump-to-bottom arrow draw the same one. The button under it sits
+/// `BADGE_SIZE / 2` lower, in a `relative` parent.
+pub(super) fn count_badge(count: i32) -> Div {
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .right_0()
+        .flex()
+        .justify_center()
+        .child(
+            div()
+                .h(px(BADGE_SIZE))
+                .min_w(px(BADGE_SIZE))
+                .px_1p5()
+                .rounded_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(super::accent_strong())
+                .text_color(super::text_on_fill())
+                .text_xs()
+                .font_semibold()
+                .child(compact_count(count)),
+        )
+}
+
+/// Room the badge takes over a corner button (half its height).
+pub(super) const BADGE_OVERHANG: f32 = BADGE_SIZE / 2.;
 
 #[cfg(test)]
 mod tests {

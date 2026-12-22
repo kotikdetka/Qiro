@@ -1,5 +1,6 @@
 //! A language pack opened from `t.me/setlanguage/<id>`: what
 //! `getLanguagePackInfo` said. Qiro never switches language from a link.
+use crate::lang::{keys, tr};
 use crate::state::*;
 use crate::telegram::envelope::LanguagePackInfoData;
 
@@ -83,7 +84,8 @@ impl Session {
         if let Some(lookup) = self.settings.language_link.as_mut()
             && lookup.is_ours(pending)
         {
-            lookup.stage = LanguageLinkStage::Failed("This language link is not valid.".into());
+            lookup.stage =
+                LanguageLinkStage::Failed(tr(keys::Q_CORE_THIS_LANGUAGE_LINK_IS_NOT_VALID).into());
         }
     }
 }

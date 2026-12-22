@@ -39,7 +39,7 @@ mod video_note;
 mod visual;
 
 pub(super) use action_card::{action_card, is_bubble_card};
-pub(super) use audio::{audio_row, transcription_row, voice_note_row, waveform_row};
+pub(super) use audio::{audio_row, transcription_row, voice_note_row};
 pub(super) use call::call_card;
 pub(super) use cards::{ContactCardState, contact_row};
 pub(super) use dice::dice_row;
@@ -54,7 +54,7 @@ pub(super) use layout::{
 };
 pub(super) use location::{location_row, venue_row};
 pub(super) use picture_file::picture_file_attachment;
-pub(super) use scrubber::{AudioScrubber, HoverHandler, ScrubberFace};
+pub(super) use scrubber::{AudioScrubber, HoverHandler, ScrubberFace, waveform_canvas};
 pub(super) use sticker::{sticker_attachment, sticker_box};
 pub(super) use story_card::{expired_mention_text, story_mention_extras};
 pub(super) use surfaces::{clip_tile, fading_spoiler, spoiler_cover, spoiler_surface, video_badge};

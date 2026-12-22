@@ -19,14 +19,18 @@
 //! `Session::story_post.check_error` → composer status line.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr};
 use crate::telegram::envelope::ErrorClass;
 
 /// TGX `ChatDisabledStory`, verbatim.
-pub const CHAT_DISABLED_STORY: &str = "Only admins can send stories in this group";
+pub fn chat_disabled_story() -> &'static str {
+    tr(keys::Q_CORE_CHAT_DISABLED_STORY)
+}
 
 /// TGX `ChatRestrictedStory`, verbatim.
-pub const CHAT_RESTRICTED_STORY: &str =
-    "The admins of this group have restricted your ability to send stories.";
+pub fn chat_restricted_story() -> &'static str {
+    tr(keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_HAVE_RESTRICTED_11)
+}
 
 /// Classify a raw TDLib `error.message` into a scrub-safe `ErrorClass`.
 /// Only story-posting restriction server strings are recognized —
@@ -65,8 +69,8 @@ pub fn classify_server_message(message: &str) -> Option<ErrorClass> {
 /// `None` when the error is not a story-posting restriction.
 pub fn notice_for_error_class(class: ErrorClass) -> Option<&'static str> {
     match class {
-        ErrorClass::StoryChatDisabled => Some(CHAT_DISABLED_STORY),
-        ErrorClass::StoryUserRestricted => Some(CHAT_RESTRICTED_STORY),
+        ErrorClass::StoryChatDisabled => Some(chat_disabled_story()),
+        ErrorClass::StoryUserRestricted => Some(chat_restricted_story()),
         _ => None,
     }
 }
@@ -85,7 +89,7 @@ mod tests {
                 "CHAT_ADMIN_REQUIRED",
                 400,
                 ErrorClass::StoryChatDisabled,
-                CHAT_DISABLED_STORY,
+                chat_disabled_story(),
             ),
             // Headline case: TDLib's `StoryManager::can_send_story`
             // client-side gate (pinned 1.8.67) delivers this 400 message
@@ -94,13 +98,13 @@ mod tests {
                 "Not enough rights to post stories in the chat",
                 400,
                 ErrorClass::StoryChatDisabled,
-                CHAT_DISABLED_STORY,
+                chat_disabled_story(),
             ),
             (
                 "USER_RESTRICTED",
                 403,
                 ErrorClass::StoryUserRestricted,
-                CHAT_RESTRICTED_STORY,
+                chat_restricted_story(),
             ),
         ] {
             let json = format!(r#"{{"@type":"error","code":{code},"message":"{message}"}}"#);

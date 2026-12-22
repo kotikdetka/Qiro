@@ -1,5 +1,6 @@
 //! Message-history state types.
 use super::*;
+use crate::lang::{keys, tr_with};
 
 /// Parity slice: map a chat to its `NotificationSettingsScope` for
 /// `use_default_*` fallback (`notificationSettingsScope*`, td_api.tl lines
@@ -42,7 +43,7 @@ impl Session {
 pub(crate) fn placeholder_chat(chat_id: ChatId) -> ChatSummary {
     ChatSummary {
         id: chat_id,
-        title: format!("chat {}", chat_id.0),
+        title: tr_with(keys::Q_CORE_CHAT, &[("chat_id", &chat_id.0.to_string())]),
         kind: ChatKind::Unknown,
         unread_count: 0,
         last_read_inbox_message_id: MessageId(0),
@@ -86,7 +87,7 @@ pub(crate) fn placeholder_chat(chat_id: ChatId) -> ChatSummary {
 /// shows, so `ephemeral_content` wins over the regular content (schema
 /// 1.8.67, line 3161: "must be shown instead of the regular content").
 pub fn effective_preview(message: &HistoryMessage) -> String {
-    effective_content(&message.content, message.ephemeral.as_ref()).preview()
+    effective_content(&message.content, message.ephemeral.as_ref()).preview_for(message.is_outgoing)
 }
 
 /// A row's send state, from `message.sending_state` (TDLib 1.8.67, line

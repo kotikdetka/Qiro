@@ -1,9 +1,11 @@
 //! Connect driver: mask sticker sets (the manage dialog and the photo
 //! editor's Masks strip). Kept apart from the regular sticker panel, like
 //! tdesktop's separate `StickersType::Masks` lists.
+
 use super::settings::NoteSlot;
 use super::*;
 use crate::ids::RequestId;
+use crate::lang::{keys, tr};
 use crate::state::{MaskChangeTarget, MasksTab, RequestPurpose, StickersPurpose};
 use crate::telegram::requests::{
     change_sticker_set, get_archived_mask_sets, get_installed_mask_sets, get_sticker_set,
@@ -15,7 +17,9 @@ const STRIP_SETS: usize = 4;
 /// Mask stickers whose pictures the editor strip downloads.
 const STRIP_STICKERS: usize = 24;
 /// The line of a mask change that never left.
-const MASK_CHANGE_NOT_SENT: &str = "Could not change the mask sets";
+fn mask_change_not_sent() -> &'static str {
+    tr(keys::Q_CORE_MASK_CHANGE_NOT_SENT)
+}
 
 impl<S: JsonSender> ConnectDriver<S> {
     /// Send one mask request (the caller says whether one is already out).
@@ -151,7 +155,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         self.send_noted(
             NoteSlot::Masks(MaskChangeTarget::Set(set_id)),
             extra,
-            MASK_CHANGE_NOT_SENT,
+            mask_change_not_sent(),
             &change_sticker_set(extra, set_id, installed, archived),
         )
         .map(Some)
@@ -195,7 +199,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         self.send_noted(
             NoteSlot::Masks(MaskChangeTarget::Reorder),
             extra,
-            MASK_CHANGE_NOT_SENT,
+            mask_change_not_sent(),
             &reorder_installed_mask_sets(extra, &ids),
         )
         .map(Some)

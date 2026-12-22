@@ -276,7 +276,7 @@ impl QiroApp {
             }
             let size_label = tr_with(
                 keys::EXPORT_OPTION_SIZE_LIMIT,
-                &[("size", &(size_limit_label(settings.size_limit)).to_string())],
+                &[("size", &size_limit_label(settings.size_limit))],
             );
             let size = div()
                 .id("account-export-size")
@@ -354,6 +354,7 @@ impl QiroApp {
             .flex()
             .justify_end()
             .gap_2()
+            .flex_wrap_reverse()
             .child(
                 Button::new("account-export-cancel")
                     .label(tr(keys::CANCEL))

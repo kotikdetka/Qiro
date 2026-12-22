@@ -414,7 +414,8 @@ impl RenderOnce for RadioGroup {
             .axis(self.layout)
             .refine_style(&self.style)
             .child(
-                base.gap_3()
+                // QIRO: a column of choices reads as rows, not as one paragraph.
+                base.map(|this| if self.layout.is_vertical() { this.gap_4() } else { this.gap_3() })
                     .children(self.radios.into_iter().enumerate().map(|(ix, mut radio)| {
                         let checked = selected_ix == Some(ix);
 

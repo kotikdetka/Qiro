@@ -65,7 +65,10 @@ impl QiroApp {
                 .justify_center()
                 .text_size(px(side * 0.8))
                 .line_height(px(side))
-                .child(super::super::reactions::emoji_presentation(&effect.emoji))
+                .child(crate::ui::emoji_sprites::drawn(
+                    &effect.emoji,
+                    px(side * 0.8),
+                ))
                 .into_any_element(),
         }
     }

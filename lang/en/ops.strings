@@ -86,7 +86,6 @@
 "lng_chatbots_all_except" = "All 1-to-1 Chats Except…";
 "lng_chatbots_exclude_about" = "Select chats or entire chat categories which the bot will not have access to.";
 "lng_close" = "Close";
-"lng_community_chat_loading" = "Loading…";
 "lng_community_create" = "Create Community";
 "lng_community_create_name" = "Community Name";
 "lng_community_create_title" = "New Community";
@@ -418,7 +417,6 @@
 "qro_ops_collectible_gift_name" = "Collectible gift name";
 "qro_ops_comment" = "Comment";
 "qro_ops_comment_and_sender_receiver_only" = "Comment and sender: receiver only";
-"qro_ops_comment_and_sender_visible_to" = "Comment and sender: visible to everyone";
 "qro_ops_comment_limit_unavailable_reload_the" = "Comment limit unavailable. Reload the gift before sending a comment.";
 "qro_ops_communities" = "Communities";
 "qro_ops_community_not_found" = "Community not found";
@@ -696,11 +694,7 @@
 "qro_ops_load_the_newly_entered_gift" = "Load the newly entered gift before buying.";
 "qro_ops_loading" = "Loading…";
 "qro_ops_location" = "location";
-"qro_ops_loading_2" = "Loading {to_lowercase}…";
-"qro_ops_loading_calls" = "Loading calls…";
-"qro_ops_loading_recent_actions" = "Loading recent actions…";
-"qro_ops_loading_secret_chat" = "🔒 Loading secret chat…";
-"qro_ops_loading_the_gift" = "Loading the gift…";
+"qro_ops_loading_secret_chat" = "Opening the secret chat…";
 "qro_ops_log_out" = "Log out";
 "qro_ops_make_paid" = "Make paid";
 "qro_ops_marketplace_collectible_gift" = "Marketplace collectible gift";

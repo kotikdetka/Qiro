@@ -9,6 +9,7 @@
 
 use super::*;
 use gpui_kit::component::checkbox::Checkbox;
+use qiro::lang::{keys, tr, tr_with};
 use qiro::message_menu_origin::{
     RepliesBlock, RepliesSender, original_date, replies_sender, send_another_gift_offered,
 };
@@ -120,7 +121,7 @@ impl QiroApp {
             RepliesSender::Hidden(name) => RepliesBlock::new(message.id, name.clone(), name, false),
         };
         Some(menu_row(
-            order::SELECT + 1,
+            order::SELECT + 2,
             IconName::Ban,
             "menu-block-sender",
             tr(keys::PROFILE_BLOCK_USER),
@@ -238,12 +239,21 @@ impl QiroApp {
             else {
                 return dialog.on_close(on_close);
             };
-            let mut body = div().flex().flex_col().gap_3();
+            let head = crate::ui::confirm_boxes::confirm_head(
+                None,
+                tr_with(keys::BLOCKED_LIST_CONFIRM_TITLE, &[("name", &block.name)]),
+            );
+            let mut body = div()
+                .flex()
+                .flex_col()
+                .gap(px(14.))
+                .text_size(px(14.))
+                .child(head);
             if block.is_user {
-                body = body.child(div().text_sm().child(tr_with(
+                body = body.child(tr_with(
                     keys::BLOCKED_LIST_CONFIRM_TEXT,
                     &[("name", &block.name)],
-                )));
+                ));
             }
             body = body
                 .child(
@@ -286,41 +296,31 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
-                    Button::new("replies-block-cancel")
-                        .label(tr(keys::CANCEL))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.close_replies_block(cx);
-                            this.close_kit_dialog_if_done(DialogKind::BlockFromReplies, window, cx);
-                        })),
+                    crate::ui::confirm_boxes::box_button(
+                        "replies-block-cancel",
+                        tr(keys::CANCEL),
+                        false,
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.close_replies_block(cx);
+                        this.close_kit_dialog_if_done(DialogKind::BlockFromReplies, window, cx);
+                    })),
                 )
                 .child(
-                    Button::new("replies-block-submit")
-                        .label(tr(keys::BLOCKED_LIST_CONFIRM_OK))
-                        .danger()
-                        .disabled(
-                            block.stage != qiro::message_menu_origin::RepliesBlockStage::Editing,
-                        )
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.submit_replies_block(cx);
-                            this.close_kit_dialog_if_done(DialogKind::BlockFromReplies, window, cx);
-                        })),
+                    crate::ui::confirm_boxes::box_button(
+                        "replies-block-submit",
+                        tr(keys::BLOCKED_LIST_CONFIRM_OK),
+                        true,
+                    )
+                    .disabled(block.stage != qiro::message_menu_origin::RepliesBlockStage::Editing)
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.submit_replies_block(cx);
+                        this.close_kit_dialog_if_done(DialogKind::BlockFromReplies, window, cx);
+                    })),
                 );
-            dialog
-                .title(crate::ui::shell::dialog_title(tr_with(
-                    keys::BLOCKED_LIST_CONFIRM_TITLE,
-                    &[("name", &block.name)],
-                )))
-                .content(crate::ui::shell::scrollable_dialog_content({
-                    let body = std::cell::Cell::new(Some(body.into_any_element()));
-                    move |content, _, _| {
-                        let body = body.take().unwrap_or_else(|| div().into_any_element());
-                        content.child(body)
-                    }
-                }))
-                .footer(footer)
-                .on_close(on_close)
+            crate::ui::confirm_boxes::confirm_look(dialog, body, footer).on_close(on_close)
         })
     }
 }

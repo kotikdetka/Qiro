@@ -129,6 +129,25 @@ fn assert_switches(
     close(app, vcx);
 }
 
+/// The drawer covers the chat list: a right press on it opens no chat's menu.
+#[gpui_kit::test]
+fn a_right_press_on_the_main_menu_never_reaches_the_chats(cx: &mut TestAppContext) {
+    let (app, mut vcx) = open(cx, 40);
+    let at = chat_rows(&mut vcx)[0].center();
+    right_press(&mut vcx, at);
+    assert!(
+        matches!(shown(&app, &vcx), Shown::Row(_)),
+        "without the drawer"
+    );
+    close(&app, &mut vcx);
+    vcx.update(|window, cx| {
+        app.update(cx, |app, cx| app.set_main_menu_open(true, window, cx));
+    });
+    frames(&mut vcx);
+    right_press(&mut vcx, at);
+    assert_eq!(shown(&app, &vcx), Shown::None);
+}
+
 #[gpui_kit::test]
 fn a_right_press_moves_the_menu_to_the_next_target(cx: &mut TestAppContext) {
     // The layouts below are saved; keep them out of other tests' prefs.

@@ -154,7 +154,7 @@ impl QiroApp {
                         .pb_1()
                         .text_sm()
                         .font_semibold()
-                        .text_color(cx.theme().primary)
+                        .text_color(cx.theme().muted_foreground)
                         .child(tr(keys::STORY_DRAFTS_TITLE)),
                 );
             }
@@ -253,20 +253,24 @@ impl QiroApp {
                 .justify_end()
                 .gap_2()
                 .child(
-                    Button::new("story-discard-cancel")
-                        .label(tr(keys::CANCEL))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, _, cx| this.close_posting_box(cx))),
+                    crate::ui::confirm_boxes::box_button(
+                        "story-discard-cancel",
+                        tr(keys::CANCEL),
+                        false,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.close_posting_box(cx))),
                 )
                 .child(
-                    Button::new("story-discard-confirm")
-                        .label(if from_draft {
+                    crate::ui::confirm_boxes::box_button(
+                        "story-discard-confirm",
+                        if from_draft {
                             tr(keys::STORY_DELETE_DRAFT)
                         } else {
                             tr(keys::STORY_DISCARD_BUTTON)
-                        })
-                        .danger()
-                        .on_click(cx.listener(|this, _, _, cx| this.discard_story_composer(cx))),
+                        },
+                        true,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.discard_story_composer(cx))),
                 );
             let footer = div()
                 .flex()
@@ -275,32 +279,28 @@ impl QiroApp {
                 .gap_2()
                 .when(can_save, |col| {
                     col.child(
-                        Button::new("story-discard-save")
-                            .label(if from_draft {
+                        crate::ui::confirm_boxes::box_button(
+                            "story-discard-save",
+                            if from_draft {
                                 tr(keys::STORY_KEEP_DRAFT)
                             } else {
                                 tr(keys::STORY_SAVE_DRAFT)
-                            })
-                            .primary()
-                            .w_full()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.save_story_draft_and_close(cx);
-                            })),
+                            },
+                            false,
+                        )
+                        .w_full()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.save_story_draft_and_close(cx);
+                        })),
                     )
                 })
                 .child(row);
-            dialog
-                .overlay(true)
-                .centered()
-                .w(px(WIDE_WIDTH))
-                .title(crate::ui::shell::dialog_title(tr(
-                    keys::STORY_DISCARD_TITLE,
-                )))
-                .content(|content, _, _| {
-                    content.child(div().text_sm().child(tr(keys::STORY_DISCARD_TEXT)))
-                })
-                .footer(footer)
-                .on_close(on_close)
+            let body = crate::ui::confirm_boxes::confirm_body(
+                None,
+                Some(tr(keys::STORY_DISCARD_TITLE).into()),
+                tr(keys::STORY_DISCARD_TEXT),
+            );
+            crate::ui::confirm_boxes::confirm_look(dialog, body, footer).on_close(on_close)
         })
     }
 

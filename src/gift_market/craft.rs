@@ -1,7 +1,8 @@
 //! Gift crafting: up to four collectibles of one collection are burnt for
 //! a chance at a rarer one (tdesktop `boxes/star_gift_craft_box.cpp`).
 
-use super::{array, int32, plural, text};
+use super::{array, int32, text};
+use crate::lang::{keys, tr, tr_with, trn_decimal};
 use crate::premium_hub::upgraded::{Collectible, GiftAttribute, GiftBackdrop, parse_collectible};
 use serde_json::Value;
 
@@ -69,14 +70,12 @@ impl CraftGate {
             Self::Ready | Self::Unavailable => None,
             Self::Later(date) => {
                 let (day, time) = when(date);
-                Some(format!(
-                    "This gift will become available for crafting on {day} at {time}."
+                Some(tr_with(
+                    keys::Q_CORE_THIS_GIFT_WILL_BECOME_AVAILABLE_FOR_CRAFTING,
+                    &[("day", &day.to_string()), ("time", &time.to_string())],
                 ))
             }
-            Self::Exported => Some(
-                "This gift has been exported to the blockchain and can't be used as the primary gift for crafting."
-                    .into(),
-            ),
+            Self::Exported => Some(tr(keys::Q_CORE_THIS_GIFT_HAS_BEEN_EXPORTED_TO_THE).into()),
         }
     }
 }
@@ -180,10 +179,13 @@ impl AttributeChance {
             ChanceAttribute::Backdrop(_) => "background",
             ChanceAttribute::Symbol(_) => "symbol",
         };
-        format!(
-            "{} chance the crafted gift will have {} {kind}.",
-            format_percent(self.per_mille),
-            self.name()
+        tr_with(
+            keys::Q_CORE_CHANCE_THE_CRAFTED_GIFT_WILL_HAVE,
+            &[
+                ("per_mille", &format_percent(self.per_mille).to_string()),
+                ("name", &self.name().to_string()),
+                ("kind", &kind.to_string()),
+            ],
         )
     }
 }
@@ -253,17 +255,10 @@ pub fn craft_colors(count: usize) -> (u32, u32, u32, u32) {
 
 /// "This crafting attempt was unsuccessful.\n2 gifts were lost."
 pub fn craft_failed_text(count: usize) -> String {
-    format!(
-        "This crafting attempt was unsuccessful.\n{} lost.",
-        plural(count as i64, "gift was", "gifts were")
-    )
+    trn_decimal(keys::Q_CORE_CRAFT_FAILED_LOST, count as i64)
 }
 
 /// "{n} suitable gifts on sale" (`lng_gift_craft_select_market`).
 pub fn suitable_on_sale(count: i32) -> String {
-    plural(
-        i64::from(count),
-        "suitable gift on sale",
-        "suitable gifts on sale",
-    )
+    trn_decimal(keys::Q_CORE_SUITABLE_ON_SALE, i64::from(count))
 }

@@ -290,11 +290,11 @@ impl QiroApp {
             div()
                 .id("auth-unofficial-notice")
                 .role(Role::Label)
-                .aria_label(qiro::about::INTRO_NOTICE)
+                .aria_label(qiro::about::intro_notice())
                 .text_xs()
                 .text_center()
                 .text_color(cx.theme().muted_foreground)
-                .child(qiro::about::INTRO_NOTICE),
+                .child(qiro::about::intro_notice()),
         );
         div()
             .id("onboarding")

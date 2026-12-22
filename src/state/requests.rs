@@ -1,5 +1,6 @@
 //! Request plumbing: errors, registry, forwarding and payment flights.
 use super::*;
+use crate::lang::{keys, tr, tr_with};
 use std::time::{Duration, Instant};
 
 /// How long a sweepable request may stay unanswered before the periodic
@@ -210,8 +211,11 @@ impl AuthRequestError {
         let base = self.base_message();
         match (self.class, self.flood_wait_secs) {
             (ErrorClass::Flood, Some(secs)) => {
-                let base = base.trim_suffix(" — wait and try again");
-                format!("{base} — try again in {secs} seconds")
+                let base = base.trim_suffix(tr(keys::Q_CORE_WAIT_AND_TRY_AGAIN_SUFFIX));
+                tr_with(
+                    keys::Q_CORE_TRY_AGAIN_IN_SECONDS,
+                    &[("base", &base.to_string()), ("secs", &secs.to_string())],
+                )
             }
             _ => base.to_string(),
         }
@@ -221,69 +225,71 @@ impl AuthRequestError {
         match (self.purpose, self.class) {
             // tdesktop `phoneSubmitFail` / `lng_bad_phone`,
             // `lng_error_phone_flood`; the banned number gets its own box.
-            (_, ErrorClass::PhoneInvalid) => "Invalid phone number. Please try again.",
-            (_, ErrorClass::PhoneBanned) => "This phone number is banned.",
-            (_, ErrorClass::PhoneFlood) => {
-                "You have deleted and re-created your account too many times recently. Please wait for a few days before signing up again."
-            }
+            (_, ErrorClass::PhoneInvalid) => tr(keys::BAD_PHONE),
+            (_, ErrorClass::PhoneBanned) => tr(keys::SIGNIN_BANNED_TEXT),
+            (_, ErrorClass::PhoneFlood) => tr(keys::Q_CORE_YOU_HAVE_DELETED_AND_RE_CREATED_YOUR),
             (RequestPurpose::ResetAuthenticationEmail, ErrorClass::TaskAlreadyExists) => {
-                "an email reset is already pending"
+                tr(keys::Q_CORE_AN_EMAIL_RESET_IS_ALREADY_PENDING)
             }
-            (RequestPurpose::ResetAuthenticationEmail, _) => "couldn't start the email reset",
+            (RequestPurpose::ResetAuthenticationEmail, _) => {
+                tr(keys::Q_CORE_COULDNT_START_THE_EMAIL_RESET)
+            }
             (RequestPurpose::RegisterUser, ErrorClass::Invalid) => {
-                "registration not accepted — check your name"
+                tr(keys::Q_CORE_REGISTRATION_NOT_ACCEPTED_CHECK_YOUR_NAME)
             }
             (RequestPurpose::RegisterUser, ErrorClass::Flood) => {
-                "too many registration attempts — wait and try again"
+                tr(keys::Q_CORE_TOO_MANY_REGISTRATION_ATTEMPTS_WAIT_AND_TRY)
             }
-            (RequestPurpose::SetPhoneNumber, ErrorClass::Invalid) => "phone not accepted",
+            (RequestPurpose::SetPhoneNumber, ErrorClass::Invalid) => {
+                tr(keys::Q_CORE_PHONE_NOT_ACCEPTED)
+            }
             (RequestPurpose::SetPhoneNumber, ErrorClass::Flood) => {
-                "too many phone attempts — wait and try again"
+                tr(keys::Q_CORE_TOO_MANY_PHONE_ATTEMPTS_WAIT_AND_TRY)
             }
             (RequestPurpose::SetAuthenticationEmail, ErrorClass::Invalid) => {
-                "email address not accepted"
+                tr(keys::Q_CORE_EMAIL_ADDRESS_NOT_ACCEPTED)
             }
             (RequestPurpose::SetAuthenticationEmail, ErrorClass::Flood) => {
-                "too many email attempts — wait and try again"
+                tr(keys::Q_CORE_TOO_MANY_EMAIL_ATTEMPTS_WAIT_AND_TRY)
             }
             (
                 RequestPurpose::CheckAuthenticationCode
                 | RequestPurpose::CheckAuthenticationEmailCode,
                 ErrorClass::Invalid,
-            ) => "code not accepted",
+            ) => tr(keys::Q_CORE_CODE_NOT_ACCEPTED),
             (
                 RequestPurpose::CheckAuthenticationCode
                 | RequestPurpose::CheckAuthenticationEmailCode,
                 ErrorClass::Flood,
-            ) => "too many code attempts — wait and try again",
+            ) => tr(keys::Q_CORE_TOO_MANY_CODE_ATTEMPTS_WAIT_AND_TRY),
             (RequestPurpose::CheckAuthenticationPassword, ErrorClass::Invalid) => {
-                "password not accepted"
+                tr(keys::Q_CORE_PASSWORD_NOT_ACCEPTED)
             }
             (RequestPurpose::CheckAuthenticationPassword, ErrorClass::Flood) => {
-                "too many password attempts — wait and try again"
+                tr(keys::Q_CORE_TOO_MANY_PASSWORD_ATTEMPTS_WAIT_AND_TRY)
             }
             (RequestPurpose::ResendAuthenticationCode, ErrorClass::Invalid) => {
-                "couldn't resend the code"
+                tr(keys::Q_CORE_COULDNT_RESEND_THE_CODE)
             }
             // No invented local cooldown: a too-early resend fails
             // server-side (429), and this is the honest surface for it.
             (RequestPurpose::ResendAuthenticationCode, ErrorClass::Flood) => {
-                "too many resends — wait and try again"
+                tr(keys::Q_CORE_TOO_MANY_RESENDS_WAIT_AND_TRY_AGAIN)
             }
             (RequestPurpose::RequestAuthenticationPasswordRecovery, ErrorClass::Invalid) => {
-                "couldn't send the recovery code"
+                tr(keys::Q_CORE_RECOVERY_NOT_SENT)
             }
             (RequestPurpose::RequestAuthenticationPasswordRecovery, ErrorClass::Flood) => {
-                "too many recovery requests — wait and try again"
+                tr(keys::Q_CORE_TOO_MANY_RECOVERY_REQUESTS_WAIT_AND_TRY)
             }
             (RequestPurpose::RecoverAuthenticationPassword, ErrorClass::Invalid) => {
-                "recovery code not accepted"
+                tr(keys::Q_CORE_RECOVERY_CODE_NOT_ACCEPTED)
             }
             (RequestPurpose::RecoverAuthenticationPassword, ErrorClass::Flood) => {
-                "too many recovery attempts — wait and try again"
+                tr(keys::Q_CORE_TOO_MANY_RECOVERY_ATTEMPTS_WAIT_AND_TRY)
             }
-            (_, ErrorClass::Unauthorized) => "session is no longer authorized",
-            _ => "Telegram rejected the request",
+            (_, ErrorClass::Unauthorized) => tr(keys::Q_OPS_ERR_UNAUTHORIZED),
+            _ => tr(keys::Q_OPS_ERR_REJECTED),
         }
     }
 }

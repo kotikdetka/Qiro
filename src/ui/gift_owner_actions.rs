@@ -6,8 +6,10 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::gift_manage_ui::{hint, panel, stars};
+use super::gift_manage_ui::{hint as plain_hint, stars};
 use super::message_text::format_unix_date_time;
+use super::pressable::action_row;
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputState};
@@ -19,6 +21,35 @@ use qiro::local_time::now_unix;
 use qiro::premium_hub::ReceivedGift;
 use qiro::premium_hub::gift_view::GiftForm;
 use qiro::state::Session;
+
+/// One action row of the gift's card; it fades and stays inert while
+/// another change is on its way.
+pub(super) fn gift_action(
+    id: &'static str,
+    icon: IconName,
+    label: impl Into<SharedString>,
+    destructive: bool,
+    busy: bool,
+    on_click: impl Fn(&mut QiroApp, &mut Window, &mut Context<QiroApp>) + 'static,
+    cx: &mut Context<QiroApp>,
+) -> AnyElement {
+    let row = action_row(id, Some(icon), label, destructive, cx).px_4();
+    if busy {
+        return row.opacity(0.4).into_any_element();
+    }
+    row.on_click(cx.listener(move |this, _, window, cx| on_click(this, window, cx)))
+        .into_any_element()
+}
+
+/// The place of a question or a form between the rows of the gift's card.
+pub(super) fn gift_form() -> Div {
+    div().flex().flex_col().gap_2().px(px(14.)).py_2()
+}
+
+/// A muted line between the rows, set in like their labels.
+fn hint(text: impl Into<SharedString>, cx: &App) -> Div {
+    plain_hint(text, cx).px_4().py_1()
+}
 
 /// The owner's actions for the gift on screen, below the show/hide and
 /// convert buttons of the gift page. `price_text` is what the resale price
@@ -46,7 +77,7 @@ pub(super) fn gift_owner_actions(
             )],
         )
     };
-    let mut col = div().flex().flex_col().gap_2();
+    let mut col = div().flex().flex_col();
     col = pin_section(col, gift, mine, manage, &hub.received.rows, busy, cx);
     if let Some(cost) = gift.upgrade_cost(mine) {
         col = upgrade_section(
@@ -105,34 +136,34 @@ pub(super) fn gift_owner_actions(
     }
     // tdesktop's "Craft" in the gift's menu (`CanCraftGift`).
     if let Some(craft) = super::gift_craft_ui::craft_gift_of(gift).filter(|_| mine) {
-        col = col.child(
-            Button::new("gift-craft")
-                .label(tr(keys::GIFT_CRAFT_MENU_BUTTON))
-                .small()
-                .disabled(busy)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.open_craft_info(craft.clone(), cx);
-                })),
-        );
+        col = col.child(gift_action(
+            "gift-craft",
+            IconName::Sparkles,
+            tr(keys::GIFT_CRAFT_MENU_BUTTON),
+            false,
+            busy,
+            move |this, _, cx| this.open_craft_info(craft.clone(), cx),
+            cx,
+        ));
     }
     if gift.can_delete(session.gifts_deletable()) {
         let id = gift.id.clone();
         col = col.child(
-            div().debug_selector(|| "gift-delete".into()).child(
-                Button::new("gift-delete")
-                    .label(tr(keys::GIFT_MENU_DELETE))
-                    .small()
-                    .ghost()
-                    .text_color(cx.theme().danger)
-                    .disabled(busy)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.ask_delete_gift(&id, window, cx)
-                    })),
-            ),
+            div()
+                .debug_selector(|| "gift-delete".into())
+                .child(gift_action(
+                    "gift-delete",
+                    IconName::Trash,
+                    tr(keys::GIFT_MENU_DELETE),
+                    true,
+                    busy,
+                    move |this, window, cx| this.ask_delete_gift(&id, window, cx),
+                    cx,
+                )),
         );
     }
     if mine && !manage.collections().is_empty() {
-        let mut chips = div().flex().flex_wrap().gap_1();
+        let mut chips = div().flex().flex_wrap().gap_1().px_4().pb_2();
         for collection in manage.collections() {
             let cid = collection.id;
             let gid = gift.id.clone();
@@ -145,6 +176,8 @@ pub(super) fn gift_owner_actions(
                         collection.name.clone()
                     })
                     .small()
+                    .secondary()
+                    .rounded_full()
                     .selected(inside)
                     .disabled(busy)
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -175,22 +208,24 @@ fn pin_section(
     let id = gift.id.clone();
     let limit = manage.limits.pinned();
     match gift.pin_gate(mine, pinned_ids(gifts).len(), limit) {
-        PinGate::Pin => col.child(
-            Button::new("gift-pin")
-                .label(tr(keys::Q_MONEY_PIN_TO_THE_TOP_OF))
-                .ghost()
-                .disabled(busy)
-                .on_click(cx.listener(move |this, _, _, cx| this.pin_received_gift(&id, true, cx))),
-        ),
-        PinGate::Unpin => col.child(
-            Button::new("gift-unpin")
-                .label(tr(keys::Q_MONEY_UNPIN_FROM_THE_TOP))
-                .ghost()
-                .disabled(busy)
-                .on_click(
-                    cx.listener(move |this, _, _, cx| this.pin_received_gift(&id, false, cx)),
-                ),
-        ),
+        PinGate::Pin => col.child(gift_action(
+            "gift-pin",
+            IconName::Pin,
+            tr(keys::Q_MONEY_PIN_TO_THE_TOP_OF),
+            false,
+            busy,
+            move |this, _, cx| this.pin_received_gift(&id, true, cx),
+            cx,
+        )),
+        PinGate::Unpin => col.child(gift_action(
+            "gift-unpin",
+            IconName::PinOff,
+            tr(keys::Q_MONEY_UNPIN_FROM_THE_TOP),
+            false,
+            busy,
+            move |this, _, cx| this.pin_received_gift(&id, false, cx),
+            cx,
+        )),
         PinGate::Full => col.child(hint(
             tr_with(
                 keys::Q_MONEY_YOU_CAN_PIN_UP_TO,
@@ -215,25 +250,25 @@ fn upgrade_section(
 ) -> Div {
     let id = gift.id.clone();
     let Some(GiftForm::Upgrade { keep_details, .. }) = form else {
-        return col.child(
-            Button::new("gift-upgrade")
-                .label(if cost == 0 {
-                    tr(keys::Q_MONEY_UPGRADE_TO_A_COLLECTIBLE_FREE).to_string()
-                } else {
-                    tr_with(
-                        keys::Q_MONEY_UPGRADE_TO_A_COLLECTIBLE,
-                        &[("stars", &(stars(cost)).to_string())],
-                    )
-                })
-                .ghost()
-                .disabled(busy)
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.set_gift_form(Some(GiftForm::upgrade(false)), window, cx)
-                })),
-        );
+        return col.child(gift_action(
+            "gift-upgrade",
+            IconName::Sparkles,
+            if cost == 0 {
+                tr(keys::Q_MONEY_UPGRADE_TO_A_COLLECTIBLE_FREE).to_string()
+            } else {
+                tr_with(
+                    keys::Q_MONEY_UPGRADE_TO_A_COLLECTIBLE,
+                    &[("stars", &(stars(cost)).to_string())],
+                )
+            },
+            false,
+            busy,
+            move |this, window, cx| this.set_gift_form(Some(GiftForm::upgrade(false)), window, cx),
+            cx,
+        ));
     };
     let keep = *keep_details;
-    let mut p = panel(cx).child(div().text_sm().child(if cost == 0 {
+    let mut p = gift_form().child(div().text_sm().child(if cost == 0 {
         tr(keys::Q_MONEY_UPGRADE_THIS_GIFT_TO_A).to_string()
     } else {
         tr_with(
@@ -248,7 +283,7 @@ fn upgrade_section(
             .on_click(cx.listener(|this, _, _, cx| this.toggle_keep_details(cx))),
     );
     if too_poor {
-        p = p.child(hint(balance_line.to_string(), cx));
+        p = p.child(plain_hint(balance_line.to_string(), cx));
     }
     col.child(
         p.child(
@@ -265,6 +300,10 @@ fn upgrade_section(
                                 &[("price", &(stars(cost)).to_string())],
                             )
                         })
+                        .primary()
+                        .h(px(44.))
+                        .flex_1()
+                        .rounded_full()
                         .disabled(busy || too_poor)
                         .on_click(
                             cx.listener(move |this, _, _, cx| this.confirm_upgrade(&id, keep, cx)),
@@ -273,7 +312,10 @@ fn upgrade_section(
                 .child(
                     Button::new("gift-upgrade-no")
                         .label(tr(keys::CANCEL))
-                        .ghost()
+                        .secondary()
+                        .h(px(44.))
+                        .flex_1()
+                        .rounded_full()
                         .on_click(
                             cx.listener(|this, _, window, cx| this.set_gift_form(None, window, cx)),
                         ),
@@ -283,13 +325,17 @@ fn upgrade_section(
 }
 
 /// "Transfer": opens the transfer picker (tdesktop `ShowTransferGiftBox`).
-fn transfer_button(gift: &ReceivedGift, busy: bool, cx: &mut Context<QiroApp>) -> Button {
+fn transfer_button(gift: &ReceivedGift, busy: bool, cx: &mut Context<QiroApp>) -> AnyElement {
     let id = gift.id.clone();
-    Button::new("gift-transfer")
-        .label(tr(keys::GIFT_TRANSFER_BUTTON))
-        .ghost()
-        .disabled(busy)
-        .on_click(cx.listener(move |this, _, window, cx| this.open_gift_transfer(&id, window, cx)))
+    gift_action(
+        "gift-transfer",
+        IconName::Send,
+        tr(keys::GIFT_TRANSFER_BUTTON),
+        false,
+        busy,
+        move |this, window, cx| this.open_gift_transfer(&id, window, cx),
+        cx,
+    )
 }
 
 fn resale_section(
@@ -306,17 +352,19 @@ fn resale_section(
     let listed = gift.manage.listed;
     let open = matches!(form, Some(GiftForm::Resale { .. }));
     if !open {
-        let edit = Button::new("gift-resale")
-            .label(if listed {
+        let edit = gift_action(
+            "gift-resale",
+            IconName::Tag,
+            if listed {
                 tr(keys::Q_MONEY_CHANGE_THE_PRICE)
             } else {
                 tr(keys::Q_MONEY_SELL_ON_THE_MARKETPLACE)
-            })
-            .ghost()
-            .disabled(busy)
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.set_gift_form(Some(GiftForm::resale()), window, cx)
-            }));
+            },
+            false,
+            busy,
+            move |this, window, cx| this.set_gift_form(Some(GiftForm::resale()), window, cx),
+            cx,
+        );
         if !listed {
             return col.child(edit);
         }
@@ -331,29 +379,28 @@ fn resale_section(
                 ),
                 cx,
             ))
-            .child(
-                div().flex().gap_2().child(edit).child(
-                    Button::new("gift-resale-remove")
-                        .label(tr(keys::Q_MONEY_REMOVE_FROM_SALE))
-                        .ghost()
-                        .disabled(busy)
-                        .on_click(
-                            cx.listener(move |this, _, _, cx| this.confirm_resale(&id, None, cx)),
-                        ),
-                ),
-            );
+            .child(edit)
+            .child(gift_action(
+                "gift-resale-remove",
+                IconName::X,
+                tr(keys::Q_MONEY_REMOVE_FROM_SALE),
+                false,
+                busy,
+                move |this, _, cx| this.confirm_resale(&id, None, cx),
+                cx,
+            ));
     }
     let (min, max) = manage.limits.resale_range();
     let price = parse_stars_input(price_text).filter(|p| manage.limits.resale_price_ok(*p));
     col.child(
-        panel(cx)
+        gift_form()
             .child(
                 div()
                     .text_sm()
                     .child(tr(keys::Q_MONEY_PUT_THIS_GIFT_ON_THE)),
             )
             .child(Input::new(price_input).aria_label(tr(keys::Q_MONEY_RESALE_PRICE_IN_STARS)))
-            .child(hint(
+            .child(plain_hint(
                 tr_with(
                     keys::Q_MONEY_BETWEEN_AND,
                     &[
@@ -380,6 +427,10 @@ fn resale_section(
                                 ),
                                 None => tr(keys::Q_MONEY_LIST_FOR_SALE).to_string(),
                             })
+                            .primary()
+                            .h(px(44.))
+                            .flex_1()
+                            .rounded_full()
                             .disabled(busy || price.is_none())
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 let typed =
@@ -390,7 +441,10 @@ fn resale_section(
                     .child(
                         Button::new("gift-resale-no")
                             .label(tr(keys::CANCEL))
-                            .ghost()
+                            .secondary()
+                            .h(px(44.))
+                            .flex_1()
+                            .rounded_full()
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.set_gift_form(None, window, cx)
                             })),

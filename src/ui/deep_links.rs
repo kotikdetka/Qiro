@@ -649,6 +649,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("deep-link-invite-cancel")
                         .label(tr(keys::CANCEL))
@@ -725,16 +726,21 @@ impl QiroApp {
                 .gap_3()
                 .child(div().text_sm().text_color(text_muted()).child(text))
                 .into_any_element();
-            let footer = div().flex().justify_end().gap_2().child(
-                Button::new("deep-link-ok")
-                    .label(tr(keys::BOX_OK))
-                    .primary()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.message_ui.deep_link_info = None;
-                        cx.notify();
-                        this.close_kit_dialog_if_done(DialogKind::DeepLinkInfo, window, cx);
-                    })),
-            );
+            let footer = div()
+                .flex()
+                .justify_end()
+                .gap_2()
+                .flex_wrap_reverse()
+                .child(
+                    Button::new("deep-link-ok")
+                        .label(tr(keys::BOX_OK))
+                        .primary()
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.message_ui.deep_link_info = None;
+                            cx.notify();
+                            this.close_kit_dialog_if_done(DialogKind::DeepLinkInfo, window, cx);
+                        })),
+                );
             dialog
                 .overlay(true)
                 .title(crate::ui::shell::dialog_title(tr(

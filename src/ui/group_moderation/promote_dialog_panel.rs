@@ -1,6 +1,11 @@
 //! Methods moved out of `group_moderation.rs` to keep files under 1000 lines.
 
 use super::*;
+use crate::ui::chrome::person_row::{PERSON_AVATAR, person_row, waiting_people};
+use crate::ui::pressable::PressableDiv;
+use crate::ui::settings_window::rows;
+use gpui_kit::assets::IconName;
+use gpui_kit::prelude::FluentBuilder as _;
 use qiro::lang::{keys, tr, tr_with};
 
 impl QiroApp {
@@ -59,8 +64,11 @@ impl QiroApp {
                     )
                     .child(
                         Button::new("admin-promote-search")
-                            .label(tr(keys::Q_PEOPLE_SEARCH))
-                            .outline()
+                            .icon(IconName::Search)
+                            .custom(crate::ui::composer_ui::still_icon_button(cx))
+                            .rounded_full()
+                            .size(px(40.))
+                            .accessibility_label(tr(keys::Q_PEOPLE_SEARCH))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.search_promote_members(cx);
                             })),
@@ -70,12 +78,7 @@ impl QiroApp {
             None
             | Some(SupergroupMembersFetch::Loading { .. } | SupergroupMembersFetch::Stale { .. }) =>
             {
-                panel = panel.child(
-                    div()
-                        .text_sm()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(tr(keys::Q_PEOPLE_LOADING_MEMBERS)),
-                );
+                panel = panel.children(waiting_people(4));
             }
             Some(
                 SupergroupMembersFetch::Failed(message) | SupergroupMembersFetch::NotSent(message),
@@ -95,7 +98,9 @@ impl QiroApp {
                         .child(
                             Button::new("admin-promote-retry")
                                 .label(tr(keys::Q_PEOPLE_RETRY))
-                                .ghost()
+                                .secondary()
+                                .small()
+                                .rounded_full()
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.search_promote_members(cx);
                                 })),
@@ -103,8 +108,6 @@ impl QiroApp {
                 );
             }
             Some(SupergroupMembersFetch::Loaded { members, .. }) => {
-                // Phase 6: kit RadioGroup (was: buttons with a ●/○ prefix).
-                // Controlled: the chosen index writes the value.
                 let candidates: Vec<(i64, String)> = members
                     .iter()
                     .filter_map(|member| match member.member_id {
@@ -132,45 +135,58 @@ impl QiroApp {
                             .child(tr(keys::Q_PEOPLE_NO_MEMBERS_FOUND)),
                     );
                 } else {
-                    let selected_ix = candidates
-                        .iter()
-                        .position(|(user_id, _)| selected_user == Some(*user_id));
-                    panel = panel.child(
-                        RadioGroup::vertical("admin-promote-member")
-                            .selected_index(selected_ix)
-                            .children(candidates.iter().map(|(user_id, name)| {
-                                Radio::new(format!("admin-promote-member-{user_id}"))
-                                    .label(name.clone())
-                            }))
-                            .on_click(cx.listener(move |this, &ix: &usize, _, cx| {
-                                let Some(user_id) = candidates.get(ix).map(|candidate| candidate.0)
-                                else {
-                                    return;
-                                };
-                                if let Some(dialog) = this.admin.admin_dialog.as_mut()
-                                    && let AdminDialogKind::Promote { selected_user, .. } =
-                                        &mut dialog.kind
-                                {
-                                    *selected_user = Some(user_id);
-                                }
-                                cx.notify();
-                            })),
-                    );
+                    let mut list = div()
+                        .id("admin-promote-member")
+                        .flex()
+                        .flex_col()
+                        .max_h(px(260.))
+                        .overflow_y_scroll();
+                    for (user_id, name) in candidates {
+                        let picked = selected_user == Some(user_id);
+                        list = list.child(
+                            person_row(
+                                format!("admin-promote-member-{user_id}"),
+                                self.user_avatar(user_id, &name, PERSON_AVATAR),
+                                name.clone(),
+                                "",
+                                cx,
+                            )
+                            .cursor_pointer()
+                            .role(Role::RadioButton)
+                            .aria_label(name)
+                            .aria_selected(picked)
+                            .tab_index(0)
+                            .pressable(cx.theme())
+                            .when(picked, |row| {
+                                row.child(
+                                    Icon::new(IconName::Check)
+                                        .size(px(20.))
+                                        .text_color(cx.theme().primary),
+                                )
+                            })
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    if let Some(dialog) = this.admin.admin_dialog.as_mut()
+                                        && let AdminDialogKind::Promote { selected_user, .. } =
+                                            &mut dialog.kind
+                                    {
+                                        *selected_user = Some(user_id);
+                                    }
+                                    cx.notify();
+                                },
+                            )),
+                        );
+                    }
+                    panel = panel.child(rows::card(cx).p_1().child(list));
                 }
             }
         }
         let summary = admin_rights_summary(rights);
         panel = panel
-            .child(
-                div()
-                    .text_xs()
-                    .font_semibold()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr_with(
-                        keys::Q_PEOPLE_RIGHTS,
-                        &[("summary", &summary.to_string())],
-                    )),
-            )
+            .child(rows::section_heading(
+                &tr_with(keys::Q_PEOPLE_RIGHTS, &[("summary", &summary.to_string())]),
+                cx,
+            ))
             .child(self.rights_checkboxes(rights, "admin-right", cx));
         panel.into_any_element()
     }
@@ -210,21 +226,14 @@ impl QiroApp {
                 );
             }
             None => {
-                panel = panel.child(
-                    div()
-                        .text_sm()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(tr(keys::Q_PEOPLE_LOADING_RIGHTS)),
-                );
+                panel = panel.children(crate::ui::gift_send_ui::waiting_rows(6));
             }
             Some(rights) => {
                 panel = panel
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(admin_rights_summary(&rights)),
-                    )
+                    .child(rows::card_note(
+                        &admin_rights_summary(&rights).to_string(),
+                        cx,
+                    ))
                     .child(self.rights_checkboxes(&rights, "admin-edit-right", cx));
             }
         }

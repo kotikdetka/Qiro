@@ -680,6 +680,7 @@ impl QiroApp {
         let selected = active.selected;
         let panel = div()
             .id("suggest-menu")
+            .occlude()
             .role(gpui_kit::Role::ListBox)
             .flex()
             .mx_4()

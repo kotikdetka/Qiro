@@ -249,7 +249,7 @@ pub fn windows_state(existing_command: Option<&str>) -> LinkHandlerState {
             let file = command_file_name(command);
             let name = file.trim_suffix(".exe");
             LinkHandlerState::Other(if name.is_empty() {
-                "another app".into()
+                tr(keys::Q_PREFS_DEFAULT_APP_ANOTHER_APP).into()
             } else {
                 name.into()
             })

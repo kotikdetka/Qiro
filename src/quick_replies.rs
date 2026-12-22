@@ -24,6 +24,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use crate::composer::CommandMenuItem;
+use crate::lang::{keys, tr};
 use serde_json::{Value, json};
 
 /// tdesktop `kShortcutLimit`: the longest shortcut name.
@@ -45,7 +46,7 @@ pub fn with_edit_row(mut rows: Vec<CommandMenuItem>) -> Vec<CommandMenuItem> {
             0,
             CommandMenuItem {
                 command: String::new(),
-                description: "Edit Quick Replies".into(),
+                description: tr(keys::Q_CORE_EDIT_QUICK_REPLIES).into(),
                 global: false,
                 is_ephemeral: false,
                 quick_reply: Some(EDIT_ROW),
@@ -67,9 +68,9 @@ pub enum NameProblem {
 impl NameProblem {
     pub fn line(self) -> &'static str {
         match self {
-            Self::Empty => "Enter a shortcut.",
-            Self::TooLong => "The shortcut can have at most 32 characters.",
-            Self::BadSymbols => "Use letters, digits and underscores only.",
+            Self::Empty => tr(keys::Q_CORE_ENTER_A_SHORTCUT),
+            Self::TooLong => tr(keys::Q_CORE_THE_SHORTCUT_CAN_HAVE_AT_MOST_32),
+            Self::BadSymbols => tr(keys::Q_CORE_USE_LETTERS_DIGITS_AND_UNDERSCORES_ONLY),
         }
     }
 }
@@ -350,7 +351,9 @@ pub fn send_request(extra: &str, chat_id: i64, shortcut_id: i32, sending_id: i32
 
 /// tdesktop `lng_replies_error_occupied`; shown when a name is already used
 /// (checked here, since TDLib errors carry no readable text in Qiro).
-pub const NAME_TAKEN_LINE: &str = "This shortcut is already used.";
+pub fn name_taken_line() -> &'static str {
+    tr(keys::Q_CORE_NAME_TAKEN_LINE)
+}
 
 #[cfg(test)]
 mod tests {

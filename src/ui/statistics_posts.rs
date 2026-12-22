@@ -13,7 +13,6 @@ use super::statistics_graph::{OverviewCell, overview_grid};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
-use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -95,7 +94,7 @@ fn post_counts(views: i32, forwards: i32, reactions: i32) -> Div {
         .items_end()
         .flex_none()
         .text_xs()
-        .child(super::statistics::plural(views, "view", "views"))
+        .child(super::statistics::plural(views, keys::Q_CORE_STAT_VIEWS))
         .child(bottom)
 }
 
@@ -359,7 +358,7 @@ impl QiroApp {
         let Some(session) = self.session() else {
             return div().into_any_element();
         };
-        let mut page = div().flex().flex_col().gap_4().child(self.page_header(
+        let mut page = div().flex().flex_col().gap(px(8.)).child(self.page_header(
             chat_id,
             tr(keys::Q_MONEY_MESSAGE_STATISTICS),
             cx,
@@ -449,7 +448,9 @@ impl QiroApp {
         page = page.child(overview_grid(cells));
         match state.map(|s| &s.statistics) {
             None | Some(MessageStatsFetch::Idle | MessageStatsFetch::Loading { .. }) => {
-                page = page.child(loading_line(tr(keys::Q_MONEY_LOADING_STATISTICS)));
+                page = page.child(crate::ui::scroll_load::waiting_block(
+                    "statistics-part-loading-1",
+                ));
             }
             Some(MessageStatsFetch::Failed(message)) => {
                 page = page
@@ -497,7 +498,7 @@ impl QiroApp {
                     if let Some(section) =
                         self.stat_graph_section(chat_id, &id, title, graph, kind, cx)
                     {
-                        page = page.child(divider(cx)).child(section);
+                        page = page.child(super::earn::card(cx).child(section));
                     }
                 }
             }
@@ -516,7 +517,7 @@ impl QiroApp {
                         ChartKind::Linear,
                         cx,
                     ) {
-                        page = page.child(divider(cx)).child(section);
+                        page = page.child(super::earn::card(cx).child(section));
                     }
                 }
                 Some(PollStatsFetch::Loading(_)) => {}
@@ -572,7 +573,8 @@ impl QiroApp {
                 Some(
                     Button::new("message-forwards-retry")
                         .label(tr(keys::Q_MONEY_RETRY))
-                        .ghost()
+                        .secondary()
+                        .rounded_full()
                         .small()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(live) = this.live.as_mut() {
@@ -618,7 +620,7 @@ impl QiroApp {
         let Some(session) = self.session() else {
             return div().into_any_element();
         };
-        let mut page = div().flex().flex_col().gap_4().child(self.page_header(
+        let mut page = div().flex().flex_col().gap(px(8.)).child(self.page_header(
             chat_id,
             tr(keys::Q_MONEY_STORY_STATISTICS),
             cx,
@@ -663,12 +665,16 @@ impl QiroApp {
         }
         let Some(state) = state else {
             return page
-                .child(loading_line(tr(keys::Q_MONEY_LOADING_STATISTICS)))
+                .child(crate::ui::scroll_load::waiting_block(
+                    "statistics-part-loading-2",
+                ))
                 .into_any_element();
         };
         match &state.statistics {
             StoryStatsFetch::Idle | StoryStatsFetch::Loading { .. } => {
-                page = page.child(loading_line(tr(keys::Q_MONEY_LOADING_STATISTICS)))
+                page = page.child(crate::ui::scroll_load::waiting_block(
+                    "statistics-part-loading-3",
+                ))
             }
             StoryStatsFetch::Failed(message) => {
                 page = page
@@ -712,7 +718,7 @@ impl QiroApp {
                     if let Some(section) =
                         self.stat_graph_section(chat_id, &id, title, graph, kind, cx)
                     {
-                        page = page.child(divider(cx)).child(section);
+                        page = page.child(super::earn::card(cx).child(section));
                     }
                 }
             }
@@ -769,8 +775,7 @@ impl QiroApp {
         if total > 0 {
             list = list.child(section_title(super::statistics::plural(
                 total,
-                tr(keys::Q_MONEY_PUBLIC_SHARE),
-                tr(keys::Q_MONEY_PUBLIC_SHARES_2),
+                keys::Q_CORE_STAT_PUBLIC_SHARES,
             )));
         }
         for (index, forward) in forwards.iter().enumerate() {
@@ -800,13 +805,13 @@ impl QiroApp {
             });
             let members_text = members.map(|m| {
                 if is_group {
-                    super::statistics::plural(m, "member", "members")
+                    super::statistics::plural(m, keys::CHAT_STATUS_MEMBERS)
                 } else {
-                    super::statistics::plural(m, "subscriber", "subscribers")
+                    super::statistics::plural(m, keys::CHAT_STATUS_SUBSCRIBERS)
                 }
             });
             let views_text = (forward.view_count > 0)
-                .then(|| super::statistics::plural(forward.view_count, "view", "views"));
+                .then(|| super::statistics::plural(forward.view_count, keys::Q_CORE_STAT_VIEWS));
             let status = match (members_text, views_text) {
                 (Some(m), Some(v)) => format!("{m}, {v}"),
                 (Some(text), None) | (None, Some(text)) => text,
@@ -832,21 +837,12 @@ impl QiroApp {
             list = list.child(div().text_sm().text_color(danger()).child(error));
         }
         if loading {
-            list = list.child(loading_line(tr(keys::Q_MONEY_LOADING_PUBLIC_SHARES)));
+            list = list.child(crate::ui::scroll_load::waiting_block(
+                "statistics-part-loading-4",
+            ));
         } else if let Some(more) = more {
             list = list.child(more);
         }
         list.into_any_element()
     }
-}
-
-fn loading_line(text: &'static str) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .gap_2()
-        .text_xs()
-        .text_color(text_muted())
-        .child(Spinner::new().small())
-        .child(text)
 }

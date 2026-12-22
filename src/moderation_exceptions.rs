@@ -4,6 +4,7 @@
 //! list, and where the Duration choice starts when an exception is edited.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr_with};
 use crate::moderation::{MAX_RESTRICT_DAYS, RestrictUntil};
 
 /// True when the end date means "forever": none, or further ahead than
@@ -29,7 +30,10 @@ pub fn restricted_status(until_date: i32, now: i64, format: impl Fn(i32) -> Stri
     if is_forever(until_date, now) {
         "restricted".into()
     } else {
-        format!("restricted until {}", format(until_date))
+        tr_with(
+            keys::Q_CORE_RESTRICTED_UNTIL,
+            &[("until_date", &format(until_date).to_string())],
+        )
     }
 }
 

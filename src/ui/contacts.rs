@@ -47,6 +47,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("import-contacts-cancel")
                         .label(tr(keys::CANCEL))
@@ -197,6 +198,16 @@ impl QiroApp {
             let footer = div()
                 .flex()
                 .gap_2()
+                .flex_wrap_reverse()
+                .child(
+                    Button::new("add-contact-cancel")
+                        .label(tr(keys::CANCEL))
+                        .ghost()
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.close_add_contact_dialog(cx);
+                            this.close_kit_dialog_if_done(DialogKind::AddContact, window, cx);
+                        })),
+                )
                 .child(
                     Button::new("add-contact-submit")
                         .label(tr(keys::Q_PEOPLE_ADD_CONTACT))
@@ -204,15 +215,6 @@ impl QiroApp {
                         .disabled(saving)
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.submit_add_contact_dialog(window, cx);
-                            this.close_kit_dialog_if_done(DialogKind::AddContact, window, cx);
-                        })),
-                )
-                .child(
-                    Button::new("add-contact-cancel")
-                        .label(tr(keys::CANCEL))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.close_add_contact_dialog(cx);
                             this.close_kit_dialog_if_done(DialogKind::AddContact, window, cx);
                         })),
                 );
@@ -291,13 +293,15 @@ impl QiroApp {
                 .child(
                     Button::new("contacts-retry")
                         .label(tr(keys::Q_PEOPLE_RETRY))
-                        .ghost()
+                        .secondary()
+                        .small()
+                        .rounded_full()
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.retry_contacts(cx);
                         })),
                 );
         } else if loading {
-            list = list.child(note(tr(keys::Q_PEOPLE_LOADING_CONTACTS), cx));
+            list = list.child(crate::ui::scroll_load::waiting_block("contacts-loading"));
         } else if items.is_empty() {
             let searching = !self
                 .chat_list
@@ -421,7 +425,6 @@ impl QiroApp {
                     .child(super::chat_row::with_presence_dot(
                         chat_avatar(&name, photo.as_deref(), CONTACT_AVATAR),
                         online,
-                        12.,
                         cx,
                     ))
                     .child(

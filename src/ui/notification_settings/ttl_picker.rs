@@ -125,11 +125,13 @@ impl QiroApp {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .child(div().flex_1())
+                    .pt_2()
                     .child(
                         Button::new("ttl-cancel")
-                            .small()
-                            .ghost()
+                            .secondary()
+                            .rounded_full()
+                            .flex_1()
+                            .h(px(44.))
                             .label(tr(keys::CANCEL))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.notify.close_ttl();
@@ -138,8 +140,10 @@ impl QiroApp {
                     )
                     .child(
                         Button::new("ttl-save")
-                            .small()
                             .primary()
+                            .rounded_full()
+                            .flex_1()
+                            .h(px(44.))
                             .label(tr(keys::SETTINGS_SAVE))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 if let Some(chat_id) = open_chat {
@@ -159,33 +163,33 @@ impl QiroApp {
         open_chat_summary: Option<&ChatSummary>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let presets: Vec<(&str, i32)> = vec![
-            (tr(keys::SETTINGS_TTL_AFTER_OFF), 0),
-            ("5s", 5),
-            ("30s", 30),
-            ("1m", 60),
-            ("1h", 3600),
-            ("1d", 86400),
-            ("1w", 604800),
-        ];
+        let presets: Vec<(String, i32)> = [0, 5, 30, 60, 3600, 86400, 604800]
+            .into_iter()
+            .map(|secs| match secs {
+                0 => (tr(keys::SETTINGS_TTL_AFTER_OFF).to_string(), 0),
+                secs => (format_ttl(secs), secs),
+            })
+            .collect();
         let active_ix = presets.iter().position(|(_, secs)| {
             open_chat_summary.is_some_and(|chat| chat.message_auto_delete_time == *secs)
         });
-        RadioGroup::horizontal("ttl-presets")
-            .selected_index(active_ix)
-            .children(
-                presets
-                    .iter()
-                    .map(|(label, secs)| Radio::new(format!("ttl-set-{secs}")).label(*label)),
-            )
-            .on_click(cx.listener(move |this, &ix: &usize, _, cx| {
-                let Some(secs) = presets.get(ix).map(|preset| preset.1) else {
-                    return;
-                };
-                if let Some(chat_id) = open_chat {
-                    this.apply_chat_ttl(chat_id, secs, cx);
-                }
-            }))
+        let radios =
+            RadioGroup::vertical("ttl-presets")
+                .selected_index(active_ix)
+                .children(presets.iter().map(|(label, secs)| {
+                    Radio::new(format!("ttl-set-{secs}")).label(label.clone())
+                }))
+                .on_click(cx.listener(move |this, &ix: &usize, _, cx| {
+                    let Some(secs) = presets.get(ix).map(|preset| preset.1) else {
+                        return;
+                    };
+                    if let Some(chat_id) = open_chat {
+                        this.apply_chat_ttl(chat_id, secs, cx);
+                    }
+                }));
+        crate::ui::settings_window::rows::card(cx)
+            .p_4()
+            .child(radios)
             .into_any_element()
     }
 }

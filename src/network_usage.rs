@@ -81,18 +81,18 @@ impl UsageKind {
 
     pub fn label(self) -> &'static str {
         match self {
-            UsageKind::Photos => "Photos",
-            UsageKind::Videos => "Videos",
+            UsageKind::Photos => tr(keys::Q_OPS_EXPORT_PHOTOS),
+            UsageKind::Videos => tr(keys::MEDIA_VIDEO_TITLE),
             UsageKind::Animations => "GIFs",
-            UsageKind::Files => "Files",
-            UsageKind::Music => "Music",
-            UsageKind::Voice => "Voice messages",
-            UsageKind::VideoNotes => "Video messages",
-            UsageKind::Stickers => "Stickers",
-            UsageKind::OtherMedia => "Other media",
-            UsageKind::Messages => "Messages and other data",
-            UsageKind::Secret => "Secret chats",
-            UsageKind::Calls => "Calls",
+            UsageKind::Files => tr(keys::MEDIA_FILE_TITLE),
+            UsageKind::Music => tr(keys::Q_MEDIA_SHARED_TAB_MUSIC),
+            UsageKind::Voice => tr(keys::Q_PEOPLE_PROFILE_TAB_VOICE),
+            UsageKind::VideoNotes => tr(keys::Q_CORE_VIDEO_MESSAGES),
+            UsageKind::Stickers => tr(keys::Q_CHAT_STICKERS),
+            UsageKind::OtherMedia => tr(keys::Q_CORE_OTHER_MEDIA),
+            UsageKind::Messages => tr(keys::Q_CORE_MESSAGES_AND_OTHER_DATA),
+            UsageKind::Secret => tr(keys::Q_PREFS_SECRET_CHATS),
+            UsageKind::Calls => tr(keys::MENU_CALLS),
         }
     }
 

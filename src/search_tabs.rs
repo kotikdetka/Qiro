@@ -67,7 +67,7 @@ impl SearchTab {
             Self::Downloads => tr(keys::ALL_DOWNLOADS),
             Self::Links => tr(keys::ALL_LINKS),
             Self::Files => tr(keys::ALL_FILES),
-            Self::Music => tr(keys::RIGHTS_CHAT_MUSIC),
+            Self::Music => tr(keys::Q_MEDIA_SHARED_TAB_MUSIC),
             Self::Voice => tr(keys::Q_SEARCH_VOICE),
         }
     }

@@ -1,4 +1,5 @@
 //! Failed requests for bots: inline queries, callback buttons, commands, games and login URLs.
+use crate::lang::{keys, tr, tr_with};
 use crate::state::*;
 
 impl Session {
@@ -35,22 +36,30 @@ impl Session {
                     && let Some(bot) = pending.user_id()
                     && let Some(fetch) = self.bots.bot_users.get_mut(&bot)
                 {
-                    fetch.failed(Some(pending.id), "could not load the bot", true);
+                    fetch.failed(
+                        Some(pending.id),
+                        tr(keys::Q_CORE_COULD_NOT_LOAD_THE_BOT),
+                        true,
+                    );
                 }
             }
             // Slice B2: refused `sendBotStartMessage` / `getBotSimilarBots` —
             // a refusal is never shown as success.
             Some(RequestPurpose::SendBotStartMessage) => {
-                self.chats_state
-                    .chat_action_error
-                    .push(format!("could not start the bot (error {})", err.code));
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_START_THE_BOT_ERROR,
+                    &[("code", &err.code.to_string())],
+                ));
             }
             // The list of recent inline bots goes back to being askable
             // (the next "@" asks again), instead of staying in flight.
             Some(RequestPurpose::GetRecentInlineBots) => {
                 self.bots.reply_keyboards.recent_inline_bots.failed(
                     pending.map(|p| p.id),
-                    format!("could not load recent inline bots (error {})", err.code),
+                    tr_with(
+                        keys::Q_CORE_COULD_NOT_LOAD_RECENT_INLINE_BOTS_ERROR,
+                        &[("code", &err.code.to_string())],
+                    ),
                     false,
                 );
             }
@@ -63,13 +72,17 @@ impl Session {
                 {
                     fetch.failed(
                         Some(pending.id),
-                        crate::state::call_request_error_line(err, "Could not load similar bots"),
+                        crate::state::call_request_error_line(
+                            err,
+                            tr(keys::Q_CORE_COULD_NOT_LOAD_SIMILAR_BOTS),
+                        ),
                         false,
                     );
                 }
-                self.chats_state
-                    .chat_action_error
-                    .push(format!("could not load similar bots (error {})", err.code));
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_LOAD_SIMILAR_BOTS_ERROR,
+                    &[("code", &err.code.to_string())],
+                ));
             }
             // The chat shows the keyboard among its loaded messages and
             // does not ask again at every re-select.
@@ -81,20 +94,21 @@ impl Session {
                 }
             }
             Some(RequestPurpose::SetMessageSenderBotVerification) => {
-                self.chats_state
-                    .chat_action_error
-                    .push(format!("could not verify the account (error {})", err.code));
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_VERIFY_THE_ACCOUNT_ERROR,
+                    &[("code", &err.code.to_string())],
+                ));
             }
             Some(RequestPurpose::RemoveMessageSenderBotVerification) => {
-                self.chats_state.chat_action_error.push(format!(
-                    "could not remove the verification (error {})",
-                    err.code
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_REMOVE_THE_VERIFICATION_ERROR,
+                    &[("code", &err.code.to_string())],
                 ));
             }
             Some(RequestPurpose::ShareWithBot) => {
-                self.chats_state.chat_action_error.push(format!(
-                    "the bot could not receive what you shared (error {})",
-                    err.code
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_THE_BOT_COULD_NOT_RECEIVE_WHAT_YOU,
+                    &[("code", &err.code.to_string())],
                 ));
             }
             // Bots slice: a failed first page lands in the slot so
@@ -107,7 +121,7 @@ impl Session {
                         InlineQueryFetch::Loading { request } if Some(*request) == asked => {
                             slot.fetch = InlineQueryFetch::Failed(call_request_error_line(
                                 err,
-                                "Could not load inline results",
+                                tr(keys::Q_CORE_COULD_NOT_LOAD_INLINE_RESULTS),
                             ));
                         }
                         InlineQueryFetch::Loaded {
@@ -181,7 +195,7 @@ impl Session {
             self.note_callback_answer(
                 pending.and_then(|p| p.chat_id),
                 CallbackQueryAnswer {
-                    text: "couldn't load the scores".to_string(),
+                    text: tr(keys::Q_CORE_COULDNT_LOAD_THE_SCORES).to_string(),
                     show_alert: false,
                     url: String::new(),
                 },
@@ -199,7 +213,7 @@ impl Session {
             self.note_callback_answer(
                 pending.and_then(|p| p.chat_id),
                 CallbackQueryAnswer {
-                    text: "bot did not answer".to_string(),
+                    text: tr(keys::Q_CORE_BOT_DID_NOT_ANSWER).to_string(),
                     show_alert: false,
                     url: String::new(),
                 },
@@ -210,9 +224,9 @@ impl Session {
         // is the generic bot-timeout note.
         if pending.map(|p| p.purpose) == Some(RequestPurpose::GetCallbackQueryAnswerWithPassword) {
             let text = if err.code == 400 {
-                "wrong 2-step verification password"
+                tr(keys::Q_CORE_WRONG_2_STEP_VERIFICATION_PASSWORD)
             } else {
-                "bot did not answer"
+                tr(keys::Q_CORE_BOT_DID_NOT_ANSWER)
             };
             self.note_callback_answer(
                 pending.and_then(|p| p.chat_id),

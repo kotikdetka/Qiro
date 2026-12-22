@@ -342,9 +342,9 @@ impl AuctionState {
     pub fn bubble_subtext(&self, chosen: i64) -> String {
         let mine = self.my_stars();
         if chosen == mine {
-            "your bid".into()
+            tr(keys::Q_CORE_YOUR_BID).into()
         } else if chosen == self.slider().max {
-            "click to bid more".into()
+            tr(keys::Q_CORE_CLICK_TO_BID_MORE).into()
         } else if mine > 0 && chosen > mine {
             format!(
                 "+{}",

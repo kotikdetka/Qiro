@@ -14,6 +14,7 @@
 //! `src/ui/drop_zones.rs` draws the zones.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr};
 use std::path::{Path, PathBuf};
 
 use crate::composer::{AttachmentKind, is_gif_path, media_kind_for};
@@ -117,8 +118,8 @@ pub fn zones(state: DragState) -> Zones {
         }
     }
     let documents = zone(
-        "Drop files here",
-        "to send them as documents",
+        tr(keys::Q_CORE_DROP_FILES_HERE),
+        tr(keys::Q_CORE_TO_SEND_THEM_AS_DOCUMENTS),
         DropAction::AsDocuments,
     );
     match state {
@@ -129,40 +130,40 @@ pub fn zones(state: DragState) -> Zones {
         DragState::FilesArchive => Zones {
             top: documents,
             bottom: Some(zone(
-                "Drop files here",
-                "to send them as one archive",
+                tr(keys::Q_CORE_DROP_FILES_HERE),
+                tr(keys::Q_CORE_TO_SEND_THEM_AS_ONE_ARCHIVE),
                 DropAction::Archive,
             )),
         },
         DragState::PhotoFiles => Zones {
             top: zone(
-                "Drop images here",
-                "to send them without compression",
+                tr(keys::Q_CORE_DROP_IMAGES_HERE),
+                tr(keys::Q_CORE_TO_SEND_THEM_WITHOUT_COMPRESSION),
                 DropAction::AsDocuments,
             ),
             bottom: Some(zone(
-                "Drop photos here",
-                "to send them in a quick way",
+                tr(keys::Q_CORE_DROP_PHOTOS_HERE),
+                tr(keys::Q_CORE_TO_SEND_THEM_IN_A_QUICK_WAY),
                 DropAction::AsMedia,
             )),
         },
         DragState::MediaFiles => Zones {
             top: documents,
             bottom: Some(zone(
-                "Drop photos and videos",
-                "to send them as media files",
+                tr(keys::Q_CORE_DROP_PHOTOS_AND_VIDEOS),
+                tr(keys::Q_CORE_TO_SEND_THEM_AS_MEDIA_FILES),
                 DropAction::AsMedia,
             )),
         },
         DragState::Folder => Zones {
             top: zone(
-                "Drop folder here",
-                "to send all its files",
+                tr(keys::Q_CORE_DROP_FOLDER_HERE),
+                tr(keys::Q_CORE_TO_SEND_ALL_ITS_FILES),
                 DropAction::FolderFiles,
             ),
             bottom: Some(zone(
-                "Drop folder here",
-                "to send it as an archive",
+                tr(keys::Q_CORE_DROP_FOLDER_HERE),
+                tr(keys::Q_CORE_TO_SEND_IT_AS_AN_ARCHIVE),
                 DropAction::Archive,
             )),
         },
@@ -204,12 +205,12 @@ pub fn plan_drop(action: DropAction, paths: &[PathBuf], folder_files: &[PathBuf]
                     media_kind_for(path).unwrap_or(AttachmentKind::Document)
                 })
             } else {
-                DropPlan::Reject("Only photos and videos can be sent this way.")
+                DropPlan::Reject(tr(keys::Q_CORE_ONLY_PHOTOS_AND_VIDEOS_CAN_BE_SENT))
             }
         }
         DropAction::FolderFiles => {
             if folder_files.is_empty() {
-                DropPlan::Reject("That folder has no files to send.")
+                DropPlan::Reject(tr(keys::Q_CORE_THAT_FOLDER_HAS_NO_FILES_TO_SEND))
             } else {
                 // Like a plain drop: all-media goes as an album, anything else
                 // as documents (an album cannot mix them).
@@ -230,14 +231,14 @@ pub fn plan_drop(action: DropAction, paths: &[PathBuf], folder_files: &[PathBuf]
             files if !files.is_empty() && files.iter().all(|path| !path.is_dir()) => {
                 DropPlan::Archive(ArchiveSource::Files(files.to_vec()))
             }
-            _ => DropPlan::Reject("Drop one folder, or files, to send an archive."),
+            _ => DropPlan::Reject(tr(keys::Q_CORE_DROP_ONE_FOLDER_OR_FILES_TO_SEND)),
         },
     }
 }
 
 fn attach_all(paths: &[PathBuf], kind: impl Fn(&Path) -> AttachmentKind) -> DropPlan {
     if paths.is_empty() {
-        return DropPlan::Reject("Nothing to attach.");
+        return DropPlan::Reject(tr(keys::Q_CORE_NOTHING_TO_ATTACH));
     }
     DropPlan::Attach(
         paths

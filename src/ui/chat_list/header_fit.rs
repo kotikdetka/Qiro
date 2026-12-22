@@ -97,10 +97,13 @@ impl QiroApp {
         div()
             .flex()
             .items_center()
-            .gap_2()
+            .gap(px(self.density().sidebar_gap))
             .w_full()
             .min_w_0()
-            .child(div().flex_none().child(self.main_navigation_menu(cx)))
+            .child(
+                self.menu_seat(div().flex_none().flex().justify_center())
+                    .child(self.main_navigation_menu(cx)),
+            )
             .when(lock, |this| {
                 this.child(div().flex_none().child(self.lock_button(cx)))
             })
@@ -181,10 +184,10 @@ mod tests {
 
     #[test]
     fn one_button_breakpoint_is_pinned() {
-        // 24 padding + 36 for the menu button + 228 of labels.
+        // 14 padding + 36 for the menu button + 228 of labels.
         assert!(tabs_icon_only(240., 1, english(S), S));
-        assert!(tabs_icon_only(287., 1, english(S), S));
-        assert!(!tabs_icon_only(288., 1, english(S), S));
+        assert!(tabs_icon_only(277., 1, english(S), S));
+        assert!(!tabs_icon_only(278., 1, english(S), S));
         // 16 padding + 28 for the Small menu button + 216 of Small tabs.
         assert!(tabs_icon_only(259., 1, english(C), C));
         assert!(!tabs_icon_only(260., 1, english(C), C));
@@ -194,9 +197,9 @@ mod tests {
     fn longer_translations_push_the_breakpoint_up() {
         let german = labelled_tabs_width(&["Unterhaltungen", "Kontakte", "Anrufliste"], S);
         assert!(german > english(S));
-        assert!(!tabs_icon_only(288., 1, english(S), S));
-        assert!(tabs_icon_only(288., 1, german, S));
-        assert!(!tabs_icon_only(288. + (german - english(S)), 1, german, S));
+        assert!(!tabs_icon_only(278., 1, english(S), S));
+        assert!(tabs_icon_only(278., 1, german, S));
+        assert!(!tabs_icon_only(278. + (german - english(S)), 1, german, S));
     }
 
     #[test]

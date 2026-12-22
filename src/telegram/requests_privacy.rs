@@ -150,59 +150,38 @@ impl PrivacySettingKey {
 
     /// The editor's radio header (tdesktop `lng_edit_privacy_*_header`).
     pub fn header(self) -> &'static str {
-        match self {
-            PrivacySettingKey::ShowStatus => "Who can see my last seen time",
-            PrivacySettingKey::ShowPhoneNumber => "Who can see my phone number",
-            PrivacySettingKey::ShowProfilePhoto => "Who can see my profile photos",
-            PrivacySettingKey::ShowLinkInForwardedMessages => {
-                "Who can add a link to my account when forwarding my messages"
-            }
-            PrivacySettingKey::AllowChatInvites => "Who can add me to groups and channels",
-            PrivacySettingKey::ShowBio => "Who can see my bio",
-            PrivacySettingKey::ShowBirthdate => "Who can see my date of birth",
-            PrivacySettingKey::ShowProfileAudio => "Who can see my saved music in profile",
-            PrivacySettingKey::AllowFindingByPhoneNumber => "Who can find me by my number",
-            PrivacySettingKey::AllowVoiceMessages => "Who can send me voice messages",
-            PrivacySettingKey::AutosaveGifts => "Who can display gifts on my profile",
-            PrivacySettingKey::AllowCalls => "Who can call me",
-            PrivacySettingKey::PeerToPeer => "Use peer-to-peer with",
-            PrivacySettingKey::AllowUnpaidMessages => "Who can message me for free",
-        }
+        tr(match self {
+            PrivacySettingKey::ShowStatus => keys::Q_SETTINGS_PRIVACY_SEE_LAST_SEEN,
+            PrivacySettingKey::ShowPhoneNumber => keys::Q_SETTINGS_PRIVACY_SEE_PHONE,
+            PrivacySettingKey::ShowProfilePhoto => keys::Q_SETTINGS_PRIVACY_SEE_PHOTO,
+            PrivacySettingKey::ShowLinkInForwardedMessages => keys::Q_SETTINGS_PRIVACY_SEE_FORWARDS,
+            PrivacySettingKey::AllowChatInvites => keys::Q_SETTINGS_PRIVACY_INVITES,
+            PrivacySettingKey::ShowBio => keys::Q_SETTINGS_PRIVACY_SEE_BIO,
+            PrivacySettingKey::ShowBirthdate => keys::Q_SETTINGS_PRIVACY_SEE_BIRTHDATE,
+            PrivacySettingKey::ShowProfileAudio => keys::Q_SETTINGS_PRIVACY_SEE_MUSIC,
+            PrivacySettingKey::AllowFindingByPhoneNumber => keys::Q_SETTINGS_PRIVACY_FIND_BY_NUMBER,
+            PrivacySettingKey::AllowVoiceMessages => keys::Q_SETTINGS_PRIVACY_VOICE_MESSAGES,
+            PrivacySettingKey::AutosaveGifts => keys::Q_SETTINGS_PRIVACY_SEE_GIFTS,
+            PrivacySettingKey::AllowCalls => keys::EDIT_PRIVACY_CALLS_HEADER,
+            PrivacySettingKey::PeerToPeer => keys::Q_SETTINGS_PRIVACY_P2P,
+            PrivacySettingKey::AllowUnpaidMessages => keys::Q_PREFS_WHO_CAN_MESSAGE_FREE,
+        })
     }
 
     /// The note under the exception rows (tdesktop
     /// `lng_edit_privacy_*_exceptions`).
     pub fn exceptions_note(self) -> &'static str {
-        match self {
-            PrivacySettingKey::ShowPhoneNumber => {
-                "Add users or groups to override the settings above."
-            }
-            PrivacySettingKey::ShowBio => {
-                "These users will or will not be able to see your profile bio regardless of the settings above."
-            }
-            PrivacySettingKey::ShowBirthdate => {
-                "These users will or will not be able to see your date of birth regardless of the settings above."
-            }
-            PrivacySettingKey::AutosaveGifts => {
-                "Choose whether gifts from specific senders need your approval before they're visible to others on your profile."
-            }
-            PrivacySettingKey::ShowProfileAudio => {
-                "These users will or will not be able to see your saved music regardless of the settings above."
-            }
-            PrivacySettingKey::AllowVoiceMessages => {
-                "These users will or will not be able to send voice and video messages to you regardless of the settings above."
-            }
-            PrivacySettingKey::AllowCalls => {
-                "These users will or will not be able to call you regardless of the settings above."
-            }
-            PrivacySettingKey::PeerToPeer => {
-                "Peer-to-peer in calls will or will not be used with these users regardless of the settings above."
-            }
-            PrivacySettingKey::AllowUnpaidMessages => {
-                "Add users or entire groups who won't be charged for sending messages to you."
-            }
-            _ => "Add users or groups to override the settings above.",
-        }
+        tr(match self {
+            PrivacySettingKey::ShowBio => keys::EDIT_PRIVACY_ABOUT_EXCEPTIONS,
+            PrivacySettingKey::ShowBirthdate => keys::EDIT_PRIVACY_BIRTHDAY_EXCEPTIONS,
+            PrivacySettingKey::AutosaveGifts => keys::EDIT_PRIVACY_GIFTS_EXCEPTIONS,
+            PrivacySettingKey::ShowProfileAudio => keys::EDIT_PRIVACY_SAVED_MUSIC_EXCEPTIONS,
+            PrivacySettingKey::AllowVoiceMessages => keys::EDIT_PRIVACY_VOICES_EXCEPTIONS,
+            PrivacySettingKey::AllowCalls => keys::EDIT_PRIVACY_CALLS_EXCEPTIONS,
+            PrivacySettingKey::PeerToPeer => keys::EDIT_PRIVACY_CALLS_P2P_EXCEPTIONS,
+            PrivacySettingKey::AllowUnpaidMessages => keys::Q_PREFS_UNPAID_EXCEPTIONS,
+            _ => keys::EDIT_PRIVACY_PHONE_NUMBER_EXCEPTIONS,
+        })
     }
 
     /// Radio choices the key supports. tdesktop's "find me by number"

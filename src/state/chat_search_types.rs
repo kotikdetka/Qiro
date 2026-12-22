@@ -1,5 +1,6 @@
 //! In-chat search state: the bar's surface, its results and its pages.
 use super::*;
+use crate::lang::{keys, tr_with};
 
 /// In-chat search (tdesktop `searchInChat` / ComposeSearch): `searchChatMessages`.
 /// What survives closing the bar (the jump a hit starts, the quiet window of
@@ -530,13 +531,16 @@ impl ChatSearchState {
     /// server's total, not just the pages loaded so far.
     pub fn position_label(&self) -> String {
         match (self.selected(), self.hits().len()) {
-            (Some(i), n) if n > 0 => {
-                format!(
-                    "{} of {}",
-                    i + 1,
-                    (self.total_count().max(0) as usize).max(n)
-                )
-            }
+            (Some(i), n) if n > 0 => tr_with(
+                keys::Q_CORE_OF,
+                &[
+                    ("i", &(i + 1).to_string()),
+                    (
+                        "n",
+                        &((self.total_count().max(0) as usize).max(n)).to_string(),
+                    ),
+                ],
+            ),
             _ => String::new(),
         }
     }

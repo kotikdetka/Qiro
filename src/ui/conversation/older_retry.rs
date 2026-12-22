@@ -62,7 +62,9 @@ pub(in crate::ui) fn with_newer_retry(
                 .child(
                     Button::new("newer-retry")
                         .label(tr(keys::Q_CHAT_RETRY))
-                        .ghost()
+                        .secondary()
+                        .small()
+                        .rounded_full()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.retry_newer_page(which, cx);
                         })),
@@ -106,7 +108,9 @@ pub(in crate::ui) fn with_older_retry(
                 .child(
                     Button::new("older-retry")
                         .label(tr(keys::Q_CHAT_RETRY))
-                        .ghost()
+                        .secondary()
+                        .small()
+                        .rounded_full()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.retry_older_page(which, cx);
                         })),

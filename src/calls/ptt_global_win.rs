@@ -3,6 +3,7 @@
 //! next hook, so the key still reaches the focused application.
 
 use super::{KeyFilter, Sink, StartError, windows_vk};
+use crate::lang::{keys, tr};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
@@ -120,7 +121,7 @@ fn run_hook(
         };
         if !installed {
             let _ = ready.send(Err(StartError::Failed(
-                "The key listener did not start.".into(),
+                tr(keys::Q_CORE_THE_KEY_LISTENER_DID_NOT_START).into(),
             )));
             return;
         }
@@ -129,7 +130,7 @@ fn run_hook(
         if hook.is_null() {
             clear_context(&active);
             let _ = ready.send(Err(StartError::Failed(
-                "Couldn't install the keyboard hook.".into(),
+                tr(keys::Q_CORE_COULDNT_INSTALL_THE_KEYBOARD_HOOK).into(),
             )));
             return;
         }
@@ -157,7 +158,7 @@ fn clear_context(active: &Arc<AtomicBool>) {
 pub fn start(key: &str, sink: Sink) -> Result<Handle, StartError> {
     let Some(target) = windows_vk(key) else {
         return Err(StartError::Unsupported(
-            "This key can't be used system-wide.".into(),
+            tr(keys::Q_CORE_THIS_KEY_CANT_BE_USED_SYSTEM_WIDE).into(),
         ));
     };
     let active = Arc::new(AtomicBool::new(true));
@@ -168,14 +169,16 @@ pub fn start(key: &str, sink: Sink) -> Result<Handle, StartError> {
         crate::thread_guard::spawn_guarded("qiro-ptt-hook", move || {
             run_hook(target, sink, active, thread_id, ready_tx)
         })
-        .map_err(|_| StartError::Failed("Couldn't start the key listener.".into()))?;
+        .map_err(|_| StartError::Failed(tr(keys::Q_CORE_COULDNT_START_THE_KEY_LISTENER).into()))?;
     }
     match ready_rx.recv_timeout(Duration::from_secs(2)) {
         Ok(Ok(())) => Ok(Handle { active, thread_id }),
         Ok(Err(err)) => Err(err),
         Err(_) => {
             active.store(false, Ordering::SeqCst);
-            Err(StartError::Failed("The key listener did not start.".into()))
+            Err(StartError::Failed(
+                tr(keys::Q_CORE_THE_KEY_LISTENER_DID_NOT_START).into(),
+            ))
         }
     }
 }

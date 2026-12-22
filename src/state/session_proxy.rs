@@ -3,6 +3,7 @@
 //! `Session::proxy`. Mutations never touch the list optimistically: the
 //! answer marks it stale and the driver refetches `getProxies`.
 use super::*;
+use crate::lang::{keys, tr};
 use crate::proxy::PingStatus;
 
 impl Session {
@@ -160,8 +161,10 @@ impl Session {
                         .ops
                         .fetch_failed(p.id, std::time::Instant::now())
                 }) {
-                    self.settings.proxy.error =
-                        Some(sessions_error_line("load the proxy list", err));
+                    self.settings.proxy.error = Some(sessions_error_line(
+                        tr(keys::Q_CORE_LOAD_THE_PROXY_LIST),
+                        err,
+                    ));
                 }
             }
             RequestPurpose::MutateProxy => {
@@ -171,7 +174,8 @@ impl Session {
                 let system =
                     pending.is_some_and(|p| self.settings.proxy.system_step.answered(p.id, true));
                 if !system {
-                    self.settings.proxy.error = Some(sessions_error_line("change the proxy", err));
+                    self.settings.proxy.error =
+                        Some(sessions_error_line(tr(keys::Q_CORE_CHANGE_THE_PROXY), err));
                 }
             }
             // A failed ping is the answer: the proxy is not available.
@@ -188,8 +192,10 @@ impl Session {
             }
             RequestPurpose::Settings(SettingsPurpose::SetPreferIpv6 { .. }) => {
                 self.settings.proxy.ops.ipv6_ended(pending.map(|p| p.id));
-                self.settings.proxy.error =
-                    Some(sessions_error_line("change the IPv6 setting", err));
+                self.settings.proxy.error = Some(sessions_error_line(
+                    tr(keys::Q_CORE_CHANGE_THE_IPV6_SETTING),
+                    err,
+                ));
             }
             _ => {}
         }

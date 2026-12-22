@@ -14,8 +14,16 @@ use gpui_kit::component::button::ButtonCustomVariant;
 use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::{
     AnyElement, App, Entity, Hsla, InteractiveElement, IntoElement, ParentElement, SharedString,
-    Styled, div, hsla, px, rgb,
+    Styled, div, hsla, px, rgb, rgba,
 };
+
+/// The media frame's corners, as in the composer's preview.
+pub(in crate::ui) const MEDIA_RADIUS: f32 = 12.;
+
+/// `mediaviewBg`: the window behind the story.
+pub(in crate::ui) fn backdrop() -> Hsla {
+    rgba(0x222222eb).into()
+}
 
 /// Names, labels and icons over the viewer's backdrop.
 pub(in crate::ui) fn fg() -> Hsla {
@@ -113,7 +121,7 @@ pub(in crate::ui) fn search_field(
         .relative()
         .h(px(32.))
         .pl(px(10.))
-        .rounded(px(8.))
+        .rounded(px(16.))
         .bg(compose_bg())
         .child(
             Textarea::new(input)

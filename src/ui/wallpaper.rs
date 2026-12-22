@@ -387,13 +387,14 @@ impl QiroApp {
             .id(id)
             .relative()
             .size(px(56.))
-            .rounded_md()
+            .rounded(px(16.))
             .overflow_hidden()
+            .clip_rounded()
             .border_2()
             .border_color(if selected {
                 cx.theme().primary
             } else {
-                cx.theme().border
+                gpui_kit::transparent_black()
             })
             .role(gpui_kit::Role::Button)
             .aria_label(tr_with(

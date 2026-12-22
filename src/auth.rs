@@ -27,7 +27,7 @@ pub fn is_device_login_qr(link: &str) -> bool {
         .is_ok_and(|bytes| !bytes.is_empty() && bytes.len() <= 1024)
 }
 
-use crate::lang::{keys, tr};
+use crate::lang::{keys, tr, tr_with};
 use crate::telegram::envelope::{AuthorizationState, ErrorClass};
 
 /// TDLib's message about a database or file it could not open
@@ -161,56 +161,59 @@ pub enum AuthAction {
 pub fn view_for(state: &AuthorizationState) -> AuthView {
     match state {
         AuthorizationState::WaitTdlibParameters => AuthView {
-            title: "Connecting",
-            body: "Connecting to Telegram…".into(),
+            title: tr(keys::Q_CORE_CONNECTING),
+            body: tr(keys::Q_MISC_CONNECTING_TO_TELEGRAM).into(),
             action: AuthAction::ProvideParameters,
             blocking: true,
         },
         AuthorizationState::WaitPhoneNumber => AuthView {
-            title: "Sign in",
-            body: "Enter the phone number for this Telegram account.".into(),
+            title: tr(keys::Q_CORE_SIGN_IN),
+            body: tr(keys::Q_CORE_ENTER_THE_PHONE_NUMBER_FOR_THIS_TELEGRAM).into(),
             action: AuthAction::EnterPhone,
             blocking: true,
         },
         AuthorizationState::WaitCode { code_length, .. } => AuthView {
-            title: "Enter the code",
+            title: tr(keys::Q_CORE_ENTER_THE_CODE),
             body: match code_length {
-                Some(len) => format!("Enter the {len}-digit code from Telegram."),
-                None => "Enter the verification code from Telegram.".into(),
+                Some(len) => tr_with(
+                    keys::Q_CORE_ENTER_THE_DIGIT_CODE_FROM_TELEGRAM,
+                    &[("len", &len.to_string())],
+                ),
+                None => tr(keys::Q_CORE_ENTER_THE_VERIFICATION_CODE_FROM_TELEGRAM).into(),
             },
             action: AuthAction::EnterCode,
             blocking: true,
         },
         AuthorizationState::WaitPassword { has_recovery_email } => AuthView {
-            title: "Enter your password",
+            title: tr(keys::Q_CORE_ENTER_YOUR_PASSWORD),
             body: if *has_recovery_email {
                 // Slice A10: recovery runs inside Qiro now — "Forgot
                 // password?" emails a recovery code via
                 // requestAuthenticationPasswordRecovery.
-                "Enter your two-step verification password, or choose \"Forgot password?\" to get a recovery code by email.".into()
+                tr(keys::Q_CORE_ENTER_YOUR_TWO_STEP_VERIFICATION_PASSWORD_OR).into()
             } else {
-                "Enter your two-step verification password.".into()
+                tr(keys::Q_CORE_ENTER_YOUR_TWO_STEP_VERIFICATION_PASSWORD).into()
             },
             action: AuthAction::EnterPassword,
             blocking: true,
         },
         AuthorizationState::WaitOtherDeviceConfirmation { .. } => AuthView {
-            title: "Confirm on another device",
-            body: "Scan this code with Telegram on a device where you're already signed in.".into(),
+            title: tr(keys::Q_CORE_CONFIRM_ON_ANOTHER_DEVICE),
+            body: tr(keys::Q_CORE_SCAN_THIS_CODE_WITH_TELEGRAM_ON_A).into(),
             action: AuthAction::WaitOtherDevice,
             blocking: true,
         },
         AuthorizationState::WaitPremiumPurchase {
             premium_day_count, ..
         } => AuthView {
-            title: "Premium required to sign in",
+            title: tr(keys::Q_CORE_PREMIUM_REQUIRED_TO_SIGN_IN),
             body: crate::signin::premium_explainer(*premium_day_count),
             action: AuthAction::PremiumRequired,
             blocking: true,
         },
         AuthorizationState::WaitEmailAddress => AuthView {
-            title: "Login email",
-            body: "Enter the email address to receive your Telegram login code.".into(),
+            title: tr(keys::SETTINGS_CLOUD_LOGIN_EMAIL_SECTION_TITLE),
+            body: tr(keys::Q_CORE_ENTER_THE_EMAIL_ADDRESS_TO_RECEIVE_YOUR).into(),
             action: AuthAction::EnterEmail,
             blocking: true,
         },
@@ -219,7 +222,7 @@ pub fn view_for(state: &AuthorizationState) -> AuthView {
             code_length,
             ..
         } => AuthView {
-            title: "Email verification code",
+            title: tr(keys::Q_CORE_EMAIL_VERIFICATION_CODE),
             body: match code_length {
                 Some(len) => format!("Enter the {len}-character code sent to {email_pattern}."),
                 None => format!("Enter the code sent to {email_pattern}."),
@@ -228,16 +231,16 @@ pub fn view_for(state: &AuthorizationState) -> AuthView {
             blocking: true,
         },
         AuthorizationState::WaitRegistration { .. } => AuthView {
-            title: "Create Telegram account",
-            body: "Enter your name and review any Telegram terms before creating your account."
-                .into(),
+            title: tr(keys::Q_CORE_CREATE_TELEGRAM_ACCOUNT),
+            body: tr(keys::Q_CORE_ENTER_YOUR_NAME_AND_REVIEW_ANY_TELEGRAM).into(),
             action: AuthAction::Register,
             blocking: true,
         },
         AuthorizationState::Unknown(name) => AuthView {
-            title: "Unsupported sign-in state",
-            body: format!(
-                "Authorization variant `{name}` is not supported. The client will not continue automatically."
+            title: tr(keys::Q_CORE_UNSUPPORTED_SIGN_IN_STATE),
+            body: tr_with(
+                keys::Q_CORE_AUTHORIZATION_VARIANT_IS_NOT_SUPPORTED_THE_CLIEN,
+                &[("name", &name.to_string())],
             ),
             action: AuthAction::UnsupportedHalt {
                 reason: "unknown-auth",
@@ -245,26 +248,26 @@ pub fn view_for(state: &AuthorizationState) -> AuthView {
             blocking: true,
         },
         AuthorizationState::Ready => AuthView {
-            title: "Ready",
-            body: "Signed in.".into(),
+            title: tr(keys::Q_CORE_READY),
+            body: tr(keys::Q_CORE_SIGNED_IN).into(),
             action: AuthAction::Ready,
             blocking: false,
         },
         AuthorizationState::LoggingOut => AuthView {
-            title: "Signing out",
-            body: "Finishing sign-out…".into(),
+            title: tr(keys::Q_CORE_SIGNING_OUT_TITLE),
+            body: tr(keys::Q_CORE_FINISHING_SIGN_OUT).into(),
             action: AuthAction::LoggingOut,
             blocking: true,
         },
         AuthorizationState::Closing => AuthView {
-            title: "Closing",
-            body: "Closing…".into(),
+            title: tr(keys::Q_MISC_CLOSING),
+            body: tr(keys::Q_MISC_CLOSING).into(),
             action: AuthAction::Closing,
             blocking: true,
         },
         AuthorizationState::Closed => AuthView {
-            title: "Connection closed",
-            body: "The connection to Telegram was closed.".into(),
+            title: tr(keys::Q_CORE_CONNECTION_CLOSED),
+            body: tr(keys::Q_CORE_THE_CONNECTION_TO_TELEGRAM_WAS_CLOSED).into(),
             action: AuthAction::Closed,
             blocking: true,
         },

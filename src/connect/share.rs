@@ -1,6 +1,7 @@
 //! Connect driver: share box search and the "send as" identity.
 use super::*;
 use crate::ids::ChatId;
+use crate::lang::{keys, tr};
 use crate::state::RequestPurpose;
 use crate::telegram::envelope::MessageSender;
 use crate::telegram::requests::{
@@ -78,7 +79,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 self.session.fail_message_senders(
                     chat_id,
                     Some(extra),
-                    "Could not send the request.".into(),
+                    tr(keys::Q_MEDIA_COULD_NOT_SEND_THE_REQUEST).into(),
                 );
             })
     }

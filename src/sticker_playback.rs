@@ -54,8 +54,12 @@ fn tgs_json(path: &Path, fitz: FitzType) -> Result<Tgs, String> {
     {
         return Err("Animated sticker is too large".into());
     }
+    tgs_from(file, fitz)
+}
+
+fn tgs_from(packed: impl Read, fitz: FitzType) -> Result<Tgs, String> {
     let mut bytes = Vec::new();
-    flate2::read::GzDecoder::new(file)
+    flate2::read::GzDecoder::new(packed)
         .take(8_388_609)
         .read_to_end(&mut bytes)
         .map_err(|_| "Invalid animated sticker compression")?;
@@ -115,7 +119,32 @@ pub fn decode_tgs_sized(
     fitz: FitzType,
     cancelled: &AtomicBool,
 ) -> Result<StickerFrames, String> {
-    let tgs = tgs_json(path, fitz)?;
+    render_tgs(&tgs_json(path, fitz)?, edge, max_frames, max_fps, cancelled)
+}
+
+/// [`decode_tgs_sized`] for an animation built into the app.
+pub fn decode_tgs_bytes(
+    packed: &[u8],
+    edge: usize,
+    max_frames: usize,
+    max_fps: f64,
+) -> Result<StickerFrames, String> {
+    render_tgs(
+        &tgs_from(packed, FitzType::None)?,
+        edge,
+        max_frames,
+        max_fps,
+        &AtomicBool::new(false),
+    )
+}
+
+fn render_tgs(
+    tgs: &Tgs,
+    edge: usize,
+    max_frames: usize,
+    max_fps: f64,
+    cancelled: &AtomicBool,
+) -> Result<StickerFrames, String> {
     if cancelled.load(Ordering::SeqCst) {
         return Err("Sticker playback cancelled".into());
     }

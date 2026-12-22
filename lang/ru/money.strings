@@ -26,7 +26,6 @@
 "qro_money_affiliate_programs" = "Партнёрские программы";
 "qro_money_affiliate_programs_2" = "Партнёрские программы";
 "qro_money_all" = "Все {who}";
-"qro_money_all_gifts" = "‹ Все подарки";
 "qro_money_all_transactions" = "Все транзакции";
 "qro_money_allow_channel_messages" = "Разрешить сообщения каналов";
 "qro_money_amounts_in_stars" = "Суммы в звёздах";
@@ -40,7 +39,6 @@
 "qro_money_auction_gifts_can_only_be" = "Подарки с аукциона можно отправлять только людям.";
 "qro_money_available_in" = "Доступно через {format_time_left}";
 "qro_money_back" = "Назад";
-"qro_money_back_2" = "‹ Назад";
 "qro_money_back_to_statistics" = "Назад к статистике";
 "qro_money_balance" = "Баланс";
 "qro_money_balance_grams" = "Баланс: {unwrap_or} Grams, {unwrap_or_2}";
@@ -96,7 +94,6 @@
 "qro_money_collections" = "Коллекции";
 "qro_money_commission" = "Комиссия";
 "qro_money_confirm" = "Подтвердить";
-"qro_money_contacts" = "‹ Контакты";
 "qro_money_convert" = "Конвертировать";
 "qro_money_convert_to_stars" = "Конвертировать в {sell_star_count} ⭐";
 "qro_money_copy_address" = "Скопировать адрес";
@@ -214,7 +211,6 @@
 "qro_money_fragment_on_for" = "{prefix}Fragment {date} за";
 "qro_money_free" = "Бесплатно";
 "qro_money_free_paid_by_telegram" = "Бесплатно (оплачивает Telegram)";
-"qro_money_frequent_contacts" = "Частые контакты";
 "qro_money_from" = "От";
 "qro_money_from_2" = "От: {join}";
 "qro_money_from_all_countries" = "Из всех стран";
@@ -264,20 +260,8 @@
 "qro_money_list_for_sale" = "Выставить на продажу";
 "qro_money_load_more" = "Загрузить ещё";
 "qro_money_loading" = "Загрузка…";
-"qro_money_loading_2" = "Загрузка…";
-"qro_money_loading_boost_status" = "Загрузка статуса буста…";
-"qro_money_loading_countries" = "Загрузка стран…";
-"qro_money_loading_features" = "Загрузка функций…";
-"qro_money_loading_gifts" = "Загрузка подарков…";
-"qro_money_loading_members" = "Загрузка участников…";
-"qro_money_loading_options" = "Загрузка вариантов…";
-"qro_money_loading_payment_form" = "Загрузка формы оплаты…";
 "qro_money_loading_prices" = "Загрузка цен…";
-"qro_money_loading_public_shares" = "Загрузка публичных репостов…";
 "qro_money_loading_statistics" = "Загрузка статистики…";
-"qro_money_loading_subscriptions" = "Загрузка подписок…";
-"qro_money_loading_the_giveaway" = "Загрузка розыгрыша…";
-"qro_money_loading_transactions" = "Загрузка транзакций…";
 "qro_money_logged_in_on_this_device" = "• Вход на этом устройстве выполнен более 24 часов назад.";
 "qro_money_login_url_unavailable" = "Ссылка для входа недоступна.";
 "qro_money_maximum_level" = "Максимальный уровень";
@@ -356,9 +340,7 @@
 "qro_money_private_shares" = "Личные репосты";
 "qro_money_processing" = "Обработка…";
 "qro_money_programs" = "Программы";
-"qro_money_public_share" = "публичный репост";
 "qro_money_public_shares" = "Публичные репосты";
-"qro_money_public_shares_2" = "публичных репоста";
 "qro_money_publish" = "Опубликовать";
 "qro_money_publish_on" = "Публикация {date}";
 "qro_money_put_this_gift_on_the" = "Выставьте подарок на маркетплейс. Любой сможет купить его по вашей цене.";
@@ -453,8 +435,6 @@
 "qro_money_suggest_a_post" = "Предложить пост";
 "qro_money_suggest_a_post_below" = "Предложить пост ниже";
 "qro_money_suggest_changes" = "Предложить изменения";
-"qro_money_symbol_per_message" = "символ за сообщение";
-"qro_money_symbols_per_message" = "символов за сообщение";
 "qro_money_telegram_premium_is_not_available" = "Telegram Premium сейчас недоступен для этого аккаунта.";
 "qro_money_telegram_shares_50_of_the" = "Telegram делится 50% дохода от рекламы, показываемой в вашем боте.";
 "qro_money_telegram_shares_50_of_the_2" = "Telegram делится 50% дохода от рекламы, показываемой в вашем канале, в виде вознаграждений.";
@@ -521,7 +501,6 @@
 "qro_money_view_all_craftable_models" = "Все модели для создания ›";
 "qro_money_view_existing_programs" = "Посмотреть существующие программы";
 "qro_money_view_in_explorer" = "Посмотреть в обозревателе";
-"qro_money_view_my_gifts" = "Мои подарки";
 "qro_money_view_my_prize" = "Посмотреть мой приз";
 "qro_money_view_receipt" = "Посмотреть чек";
 "qro_money_view_statistics" = "Посмотреть статистику";

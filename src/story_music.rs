@@ -7,6 +7,7 @@
 //! the track mixed under its own sound.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr};
 use crate::story_composer::{StoryMedia, StoryMediaKind};
 use crate::task_hold::TaskHold;
 use crate::telegram::requests::{STORY_MUSIC_MAX_SECS, StoryMusicInput};
@@ -305,7 +306,7 @@ pub fn mix_story_music(
         StoryMediaKind::Photo => {
             let (w, h) = FRAME;
             let job = crate::video_encoder::h264_job(
-                "Story music",
+                tr(keys::Q_CORE_STORY_MUSIC),
                 &photo_args(&media.path, music, &video),
                 w.saturating_mul(h),
             )?;

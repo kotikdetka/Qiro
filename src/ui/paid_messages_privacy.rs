@@ -18,7 +18,7 @@ use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
-use qiro::lang::{keys, tr};
+use qiro::lang::{keys, tr, tr_with, trn};
 use qiro::paid_messages::{
     DEFAULT_PRIVATE_PRICE, MessagesPolicy, price_about, price_steps, stars_text, step_for_price,
 };
@@ -128,13 +128,7 @@ impl QiroApp {
                 );
             }
             _ => {
-                body = body.child(
-                    div()
-                        .text_xs()
-                        .px_2()
-                        .text_color(muted)
-                        .child(tr(keys::Q_MONEY_LOADING)),
-                );
+                body = body.children(crate::ui::gift_send_ui::waiting_rows(3));
             }
         }
         if !can_restrict {
@@ -225,10 +219,12 @@ impl QiroApp {
                         div()
                             .text_xs()
                             .text_color(cx.theme().muted_foreground)
-                            .child(format!(
-                                "{} per message. {}",
-                                stars_text(stars),
-                                price_about(per_mille)
+                            .child(tr_with(
+                                keys::Q_CORE_PER_MESSAGE_2,
+                                &[
+                                    ("stars", &stars_text(stars)),
+                                    ("per_mille", &price_about(per_mille).to_string()),
+                                ],
                             )),
                     )
                     .child(
@@ -384,7 +380,7 @@ impl QiroApp {
                             .child(if count == 0 {
                                 tr(keys::Q_MONEY_ADD).to_string()
                             } else {
-                                format!("{count} added")
+                                trn(keys::Q_CORE_ADDED_COUNT, count)
                             }),
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {

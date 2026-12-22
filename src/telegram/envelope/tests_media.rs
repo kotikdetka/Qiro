@@ -424,7 +424,7 @@ fn message_video_note_parses_1_8_67_fields() {
     assert_eq!(note.thumb_file_id(), Some(FileId(42)));
     assert_eq!(note.thumb_width, 120);
     assert_eq!(note.thumb_height, 120);
-    assert_eq!(message.content.preview(), "Video note");
+    assert_eq!(message.content.preview(), "Video message");
     assert!(message.files.iter().any(|file| file.id == FileId(33)));
     assert!(message.files.iter().any(|file| file.id == FileId(42)));
 }

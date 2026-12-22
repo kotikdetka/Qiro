@@ -105,7 +105,7 @@ impl QiroApp {
                         .gap_2()
                         .flex_1()
                         .min_w_0()
-                        .child(div().text_lg().child(item.glyph))
+                        .child(crate::ui::emoji_sprites::drawn(item.glyph, px(18.)))
                         .child(
                             div()
                                 .flex_1()

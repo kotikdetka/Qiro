@@ -9,6 +9,7 @@
 //! `Data::Story::url()` builds `https://t.me/<username>/s/<id>`.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr};
 use crate::telegram::envelope::ParsedStory;
 use std::collections::BTreeSet;
 
@@ -180,18 +181,18 @@ pub fn can_save_story(story: &ParsedStory) -> bool {
 /// "Show stories").
 pub fn hide_label(archived: bool) -> &'static str {
     if archived {
-        "Unhide stories"
+        tr(keys::Q_CORE_UNHIDE_STORIES_2)
     } else {
-        "Hide stories"
+        tr(keys::Q_EXTRAS_HIDE_STORIES)
     }
 }
 
 /// Label of the profile toggle on own stories.
 pub fn profile_label(posted: bool) -> &'static str {
     if posted {
-        "Remove from profile"
+        tr(keys::Q_CORE_REMOVE_FROM_PROFILE)
     } else {
-        "Post to profile"
+        tr(keys::Q_CORE_POST_TO_PROFILE)
     }
 }
 

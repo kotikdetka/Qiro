@@ -3,7 +3,8 @@
 //! picks the upsell: unset or `box` for the emoji status box (one Unlock
 //! button), `to-buy` for the Business links preview with the plans, `gifts`
 //! for the Gifts explainer, `business` for the Business hub of a free
-//! account, `overview` for the Premium page, `stars` for the Stars box. The GPUI tests in `preview_tests.rs` drive the same pages.
+//! account, `overview` for the Premium page, `stars` for the Stars box; `QIRO_DEMO_FROM_SETTINGS=1` opens it from
+//! Settings. The GPUI tests in `preview_tests.rs` drive the same pages.
 #![deny(clippy::indexing_slicing)]
 
 use crate::ui::app::QiroApp;
@@ -54,6 +55,7 @@ fn demo_star_spends() -> Vec<qiro::premium_hub::StarTx> {
             detail: String::new(),
             peer: None,
             kind: kind.into(),
+            gift_sticker: None,
         },
     )
     .collect()
@@ -85,6 +87,10 @@ impl QiroApp {
                             "discount_percentage": 50, "month_count": 12}},
                     ],
                 })));
+        }
+        // QIRO_DEMO_FROM_SETTINGS=1: the same box opened from Settings.
+        if std::env::var("QIRO_DEMO_FROM_SETTINGS").is_ok_and(|v| v == "1") {
+            self.open_settings(None, cx);
         }
         match std::env::var("QIRO_DEMO_PREMIUM").as_deref() {
             Ok("to-buy") => self.open_premium_to_buy(BusinessFeature::AccountLinks, cx),

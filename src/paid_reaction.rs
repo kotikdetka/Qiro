@@ -11,6 +11,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use crate::ids::RequestId;
+use crate::lang::{keys, tr};
 use crate::state::fetch::Fetch;
 use crate::telegram::envelope::MessageSender;
 use serde_json::Value;
@@ -95,7 +96,7 @@ impl Refusal {
     pub fn message(self) -> &'static str {
         match self {
             Self::NotEnough => "Not enough Stars. Buy more in the Telegram app or @PremiumBot.",
-            Self::TooMany => "That is more Stars than one message can take.",
+            Self::TooMany => tr(keys::Q_CORE_THAT_IS_MORE_STARS_THAN_ONE_MESSAGE),
         }
     }
 }
@@ -269,10 +270,11 @@ impl PaidReactions {
     /// The ask `request` for the senders of `chat_id` failed: it may be
     /// tried again. Another ask's late error changes nothing.
     pub fn senders_failed(&mut self, chat_id: i64, request: Option<RequestId>) {
-        self.senders
-            .entry(chat_id)
-            .or_default()
-            .failed(request, "senders unavailable", false);
+        self.senders.entry(chat_id).or_default().failed(
+            request,
+            tr(keys::Q_CORE_SENDERS_UNAVAILABLE),
+            false,
+        );
     }
 
     /// Channels to send as in `chat_id`.

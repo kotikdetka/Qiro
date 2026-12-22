@@ -22,6 +22,7 @@ use super::screen::{
 use super::screen_bgra::FramePacer;
 use super::spa_pod::NegotiatedFormat;
 use super::{CaptureError, CaptureEvent, FrameSink, VideoFrame};
+use crate::lang::{keys, tr_with};
 use ashpd::desktop::screencast::{
     CursorMode, Screencast, SelectSourcesOptions, SourceType, StartCastOptions,
 };
@@ -132,7 +133,12 @@ fn start_portal(
             Outcome::Failed(err) => events.push_event(CaptureEvent::Failed(err)),
         }
     })
-    .map_err(|err| CaptureError::Device(format!("Couldn't start screen sharing: {err}")))?;
+    .map_err(|err| {
+        CaptureError::Device(tr_with(
+            keys::Q_CORE_COULDNT_START_SCREEN_SHARING,
+            &[("err", &err.to_string())],
+        ))
+    })?;
     Ok(Box::new(PortalCapture { stop: Some(stop) }))
 }
 
@@ -148,8 +154,9 @@ fn portal_error(err: ashpd::Error) -> Outcome {
     match err {
         ashpd::Error::Response(ResponseError::Cancelled) => Outcome::Ended,
         ashpd::Error::PortalNotFound(_) => Outcome::Failed(unsupported()),
-        other => Outcome::Failed(CaptureError::Device(format!(
-            "Screen sharing failed: {other}"
+        other => Outcome::Failed(CaptureError::Device(tr_with(
+            keys::Q_CORE_SCREEN_SHARING_FAILED,
+            &[("other", &other.to_string())],
         ))),
     }
 }
@@ -320,9 +327,9 @@ impl StreamHandler for Frames {
             }
             StreamState::Error => self
                 .sink
-                .push_event(CaptureEvent::Failed(CaptureError::Device(format!(
-                    "Screen sharing failed: {}",
-                    error.unwrap_or_default()
+                .push_event(CaptureEvent::Failed(CaptureError::Device(tr_with(
+                    keys::Q_CORE_SCREEN_SHARING_FAILED_2,
+                    &[("unwrap_or_default", &error.unwrap_or_default().to_string())],
                 )))),
             StreamState::Unconnected if self.phase != StreamPhase::Gone => {
                 self.phase = StreamPhase::Gone;

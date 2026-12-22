@@ -43,9 +43,7 @@ pub(super) fn game_card(
         .flex_col()
         .gap_1()
         .p_3()
-        .rounded_md()
-        .border_1()
-        .border_color(accent())
+        .rounded(px(12.))
         .bg(bg_canvas());
     if game.photo.sizes.is_empty() {
         card = card.child(div().text_2xl().child("🎮"));
@@ -161,12 +159,7 @@ fn game_scores_panel(
     }
     match scores.data() {
         None => {
-            panel = panel.child(
-                div()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr(keys::Q_MISC_LOADING_SCORES)),
-            );
+            panel = panel.child(crate::ui::scroll_load::waiting_block("misc-loading-scores"));
         }
         Some(rows) if rows.is_empty() => {
             panel = panel.child(

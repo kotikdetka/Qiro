@@ -20,8 +20,8 @@ use gpui_kit::*;
 use image::RgbaImage;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::sticker_image::{
-    CANVAS_SIDE, CORNERS_ABOUT, Corners, KEEP_RATIO_LABEL, accepts_image, fitted_width,
-    keep_ratio_crop, original_ratio,
+    CANVAS_SIDE, Corners, accepts_image, corners_about, fitted_width, keep_ratio_crop,
+    keep_ratio_label, original_ratio,
 };
 use qiro::sticker_set_box::SetKind;
 
@@ -271,10 +271,10 @@ impl QiroApp {
             ))
             .small()
             .ghost()
-            .tooltip(CORNERS_ABOUT)
+            .tooltip(corners_about())
             .dropdown_menu(move |mut menu, _, _| {
                 menu = menu
-                    .item(PopupMenuItem::label(CORNERS_ABOUT))
+                    .item(PopupMenuItem::label(corners_about()))
                     .item(PopupMenuItem::separator());
                 for corners in Corners::ALL {
                     let owner = owner.clone();
@@ -291,7 +291,7 @@ impl QiroApp {
                 if offers_keep_ratio {
                     let owner = owner.clone();
                     menu = menu.item(PopupMenuItem::separator()).item(
-                        PopupMenuItem::new(KEEP_RATIO_LABEL)
+                        PopupMenuItem::new(keep_ratio_label())
                             .checked(keep_ratio)
                             .on_click(move |_, _, cx| {
                                 let _ = owner.update(cx, |this, cx| {

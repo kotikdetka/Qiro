@@ -1,5 +1,6 @@
 //! OK routing: maps TDLib acknowledgements onto per-purpose handlers.
 use super::*;
+use crate::lang::{keys, tr};
 
 impl Session {
     #[allow(clippy::too_many_arguments)]
@@ -126,12 +127,12 @@ impl Session {
             Some(RequestPurpose::DeleteChatMessagesBySender) => {
                 self.messages
                     .message_action_note
-                    .push("messages deleted".into());
+                    .push(tr(keys::Q_CORE_MESSAGES_DELETED).into());
             }
             Some(RequestPurpose::ReportSupergroupSpam) => {
                 self.messages
                     .message_action_note
-                    .push("spam reported".into());
+                    .push(tr(keys::Q_CORE_SPAM_REPORTED).into());
             }
             // Forum extras and Saved Messages sublists (batch B16).
             Some(RequestPurpose::Threads(ThreadsPurpose::DeleteSavedMessagesTopicHistory {
@@ -159,7 +160,7 @@ impl Session {
             })) => {
                 self.messages
                     .message_action_note
-                    .push("reaction deleted".into());
+                    .push(tr(keys::Q_CORE_REACTION_DELETED).into());
                 if let Some(chat_id) = pending.and_then(|p| p.chat_id) {
                     self.drop_reactor_from_audience(chat_id, MessageId(message_id), sender);
                 }
@@ -834,9 +835,9 @@ impl Session {
                 // the synced flow's own notice on arrival order).
                 self.users_state.contacts_notice =
                     Some(if pending.and_then(|p| p.user_id()).is_some() {
-                        "Contact deleted.".to_string()
+                        tr(keys::Q_CORE_CONTACT_DELETED).to_string()
                     } else {
-                        "Synced contacts deleted from the servers.".to_string()
+                        tr(keys::Q_CORE_SYNCED_CONTACTS_DELETED_FROM_THE_SERVERS).to_string()
                     });
                 // Slice A6: the server confirmed the deletion —
                 // drop the contact flag on the cached user too so
@@ -862,12 +863,13 @@ impl Session {
             }
             Some(RequestPurpose::ImportContacts) => {
                 self.users_state.contacts.outdate();
-                self.users_state.contacts_notice = Some("Contacts imported.".to_string());
+                self.users_state.contacts_notice =
+                    Some(tr(keys::Q_CORE_CONTACTS_IMPORTED).to_string());
             }
             Some(RequestPurpose::ClearImportedContacts) => {
                 self.users_state.contacts.outdate();
                 self.users_state.contacts_notice =
-                    Some("Synced contacts deleted from the servers.".to_string());
+                    Some(tr(keys::Q_CORE_SYNCED_CONTACTS_DELETED_FROM_THE_SERVERS).to_string());
             }
             _ => {}
         }

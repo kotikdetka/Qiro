@@ -1,4 +1,5 @@
 //! Applies TDLib updates and answers for one-to-one calls, group calls and video chats.
+use crate::lang::{keys, tr};
 use crate::state::*;
 use crate::telegram::envelope::CallsPayload;
 
@@ -129,7 +130,7 @@ impl Session {
                 {
                     self.calls.group_call_error = Some(call_request_error_line(
                         &error,
-                        "Could not send the message",
+                        tr(keys::Q_CORE_COULD_NOT_SEND_THE_MESSAGE),
                     ));
                 }
             }
@@ -201,14 +202,14 @@ impl Session {
                     self.calls.group_call_error = match result {
                         InviteGroupCallParticipantResult::Success { .. } => None,
                         InviteGroupCallParticipantResult::UserPrivacyRestricted => Some(
-                            "Couldn't invite: that user restricts group-call invitations."
+                            tr(keys::Q_CORE_COULDNT_INVITE_THAT_USER_RESTRICTS_GROUP_CALL)
                                 .to_string(),
                         ),
                         InviteGroupCallParticipantResult::UserAlreadyParticipant => {
-                            Some("That user is already in the voice chat.".to_string())
+                            Some(tr(keys::Q_CORE_THAT_USER_IS_ALREADY_IN_THE_VOICE).to_string())
                         }
                         InviteGroupCallParticipantResult::UserWasBanned => {
-                            Some("That user was banned from the voice chat.".to_string())
+                            Some(tr(keys::Q_CORE_THAT_USER_WAS_BANNED_FROM_THE_VOICE).to_string())
                         }
                     };
                 }

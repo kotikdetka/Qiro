@@ -40,7 +40,10 @@ pub(in crate::ui) fn thumbed_document_chip(
     let status = if downloading_now {
         let done = file.map(|f| f.local.downloaded_size()).unwrap_or(0);
         match (done > 0, size > 0) {
-            (true, true) => format!("{} of {}", format_bytes(done), format_bytes(size)),
+            (true, true) => tr_with(
+                keys::Q_CORE_OF_4,
+                &[("done", &format_bytes(done)), ("size", &format_bytes(size))],
+            ),
             _ => tr(keys::Q_MISC_DOWNLOADING).to_string(),
         }
     } else if failed_now {

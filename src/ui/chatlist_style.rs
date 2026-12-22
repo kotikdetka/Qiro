@@ -11,6 +11,11 @@ use gpui_kit::*;
 use qiro::chatlist_style::{PreviewPiece, VisualPiece, visual_pieces};
 use qiro::text::{RunStyle, TextEntity, styled_runs};
 
+/// Side of a custom emoji in a one-line text (a chat's preview, a quote, a
+/// bot's button): the same everywhere.
+pub(super) const PREVIEW_EMOJI: super::sticker_player::EmojiSide =
+    super::sticker_player::EmojiSide(18.);
+
 /// A piece of the preview line before it is ordered for display.
 enum Item {
     /// The sender ("Name: ") in the accent color.
@@ -210,7 +215,9 @@ pub(crate) fn chat_list_preview_line_layered(
         }
         if let Some(clip) = run.custom_emoji_id.and_then(|id| layered.get(&id)) {
             let frames = super::anim_layer::frames(clip.clone());
-            items.push(Item::picture(div().child(frames.size(px(14.)).flex_none())));
+            items.push(Item::picture(
+                div().child(frames.size(px(PREVIEW_EMOJI.0)).flex_none()),
+            ));
             continue;
         }
         if let Some(source) = run.custom_emoji_id.and_then(|id| emoji.get(&id)) {
@@ -218,7 +225,7 @@ pub(crate) fn chat_list_preview_line_layered(
                 div().child(
                     img(source.clone())
                         .id(SharedString::from(format!("preview-emoji-{key}-{index}")))
-                        .size(px(14.))
+                        .size(px(PREVIEW_EMOJI.0))
                         .aspect_square()
                         .object_fit(ObjectFit::Contain),
                 ),
@@ -237,7 +244,7 @@ pub(crate) fn chat_list_preview_line_layered(
                         Some(image) => Item::picture(
                             div().child(
                                 img(ImageSource::Render(image))
-                                    .size(px(14.))
+                                    .size(px(PREVIEW_EMOJI.0))
                                     .object_fit(ObjectFit::Contain),
                             ),
                         ),

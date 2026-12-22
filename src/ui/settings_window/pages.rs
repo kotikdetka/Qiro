@@ -3,7 +3,7 @@
 //! closing one comes back here.
 #![deny(clippy::indexing_slicing)]
 
-use super::rows::{CARD_GAP, card_note, group, link_row, link_row_icon, link_row_tinted};
+use super::rows::{CARD_GAP, card, card_note, group, link_row, link_row_tinted};
 use super::{QiroApp, SubPage};
 use crate::ui::navigation::NavigationAction as Nav;
 use gpui_kit::assets::IconName;
@@ -52,6 +52,12 @@ pub(super) fn stack(sections: impl IntoIterator<Item = AnyElement>) -> Option<An
     })
 }
 
+/// One-row sections of one kind in a single card: each still draws its own
+/// row, and they share the card's fill.
+fn joined(sections: Vec<AnyElement>, cx: &App) -> Option<AnyElement> {
+    (!sections.is_empty()).then(|| card(cx).children(sections).into_any_element())
+}
+
 pub(super) fn sub_title(sub: SubPage) -> &'static str {
     tr(match sub {
         SubPage::Experimental => keys::SETTINGS_EXPERIMENTAL,
@@ -62,6 +68,7 @@ pub(super) fn sub_title(sub: SubPage) -> &'static str {
         SubPage::ExtrasDeleted => keys::Q_EXTRAS_DELETED,
         SubPage::ExtrasCommands => keys::Q_EXTRAS_COMMANDS,
         SubPage::ExtrasStreamer => keys::Q_EXTRAS_STREAMER,
+        SubPage::ExtrasCustomize => keys::Q_EXTRAS_CUSTOMIZE,
         SubPage::ExtrasTools => keys::Q_EXTRAS_TOOLS,
     })
 }
@@ -75,17 +82,19 @@ impl QiroApp {
         value: Option<SharedString>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let icon = match action {
-            Nav::Premium => Some(IconName::StarFill),
-            Nav::Stars => Some(IconName::Sparkles),
-            Nav::MyGifts => Some(IconName::Gift),
-            Nav::Business => Some(IconName::Briefcase),
-            Nav::Subscriptions => Some(IconName::Coins),
-            _ => None,
+        // The tiles of the same rows in the settings list.
+        let (icon, tint) = match action {
+            Nav::Premium => (Some(IconName::StarFill), Some(0x9a5ef0)),
+            Nav::Stars => (Some(IconName::Sparkles), Some(0xf5a623)),
+            Nav::MyGifts => (Some(IconName::Gift), Some(0xf2544c)),
+            Nav::Business => (Some(IconName::Briefcase), Some(0x34aadc)),
+            Nav::Subscriptions => (Some(IconName::Coins), Some(0x3ec762)),
+            _ => (None, None),
         };
-        link_row_icon(
+        link_row_tinted(
             SharedString::from(format!("settings-row-{action:?}")),
             icon,
+            tint.map(|tint| rgb(tint).into()),
             title,
             value,
             cx.listener(move |this, _, window, cx| this.navigate(action, window, cx)),
@@ -234,18 +243,17 @@ impl QiroApp {
                 );
                 let mut system = vec![autostart, self.general_link_handler_section(cx)];
                 system.extend(self.general_send_to_section(cx));
+                let (window, close) =
+                    self.window_behavior_sections(qiro::tray::tray_available(), cx);
                 column
-                    .children(stack(system))
-                    .children(stack(
-                        self.window_behavior_sections(qiro::tray::tray_available(), cx),
-                    ))
+                    .children(joined(system, cx))
+                    .children(joined(window, cx))
+                    .children(close)
                     .children(cards([self.update_settings_section(cx)]))
             }
             Page::Folders => column.child(self.folders_page(cx)),
             Page::DataStorage => column.child(self.data_storage_page(cx)),
-            Page::Connection => {
-                column.children(cards([self.proxy_settings_body(cx).into_any_element()]))
-            }
+            Page::Connection => column.child(self.proxy_settings_body(cx)),
             Page::Calls => {
                 self.ensure_ptt_delay_slider(cx);
                 // The call list lives here, not in the burger (Qiro
@@ -290,6 +298,7 @@ impl QiroApp {
             SubPage::ExtrasDeleted => self.extras_deleted_page(cx),
             SubPage::ExtrasCommands => self.extras_commands_page(cx),
             SubPage::ExtrasStreamer => self.extras_streamer_page(cx),
+            SubPage::ExtrasCustomize => self.extras_customize_page(cx),
             SubPage::ExtrasTools => self.extras_tools_page(cx),
         }
     }
@@ -348,9 +357,10 @@ impl QiroApp {
         ]);
         // tdesktop's "Premium Gifting", where Premium can be bought.
         if gift {
-            let row = link_row_icon(
+            let row = link_row_tinted(
                 "settings-row-SendGift",
                 Some(IconName::Gift),
+                Some(rgb(0x2ec4b6).into()),
                 tr(keys::SETTINGS_GIFT_PREMIUM),
                 None,
                 cx.listener(|this, _, window, cx| this.open_gift_recipients(window, cx)),

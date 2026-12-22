@@ -293,7 +293,9 @@ impl QiroApp {
                         .child(
                             Button::new("chat-search-more-retry")
                                 .label(tr(keys::Q_CHAT_RETRY))
-                                .ghost()
+                                .secondary()
+                                .small()
+                                .rounded_full()
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.chat_search_retry_more(cx);
                                 })),
@@ -780,12 +782,10 @@ impl QiroApp {
                 )
             })
             .collect();
-        if rows.is_empty() {
-            let text = if picker.loading() {
-                tr(keys::Q_CHAT_LOADING_MEMBERS)
-            } else {
-                tr(keys::Q_CHAT_NO_MEMBERS_FOUND)
-            };
+        if rows.is_empty() && picker.loading() {
+            list = list.children(crate::ui::gift_send_ui::waiting_rows(4));
+        } else if rows.is_empty() {
+            let text = tr(keys::Q_CHAT_NO_MEMBERS_FOUND);
             list = list.child(
                 div()
                     .text_xs()

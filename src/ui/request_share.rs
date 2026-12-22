@@ -403,16 +403,21 @@ impl QiroApp {
                 return dialog.on_close(on_close);
             };
             let mut body = div().flex().flex_col().gap_2();
-            let mut footer = div().flex().justify_end().gap_2().child(
-                Button::new("request-share-cancel")
-                    .label(tr(keys::CANCEL))
-                    .ghost()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.message_ui.request_share = None;
-                        cx.notify();
-                        this.close_kit_dialog_if_done(DialogKind::RequestShare, window, cx);
-                    })),
-            );
+            let mut footer = div()
+                .flex()
+                .justify_end()
+                .gap_2()
+                .flex_wrap_reverse()
+                .child(
+                    Button::new("request-share-cancel")
+                        .label(tr(keys::CANCEL))
+                        .ghost()
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.message_ui.request_share = None;
+                            cx.notify();
+                            this.close_kit_dialog_if_done(DialogKind::RequestShare, window, cx);
+                        })),
+                );
             let mut ready = true;
             let confirming = share.kind.confirming();
             let (title, confirm_label) = match (&share.kind, confirming) {

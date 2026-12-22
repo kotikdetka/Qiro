@@ -27,10 +27,10 @@ use super::state::{TextInputState, sync_focused_input_registry};
 use super::{GutterStyle, InputContentType, InputState, sync_native_content_type};
 
 /// Qiro (Qiro `defaultInputField`): a field's corner radius.
-const FIELD_RADIUS: gpui::Pixels = gpui::px(16.);
+pub(crate) const FIELD_RADIUS: gpui::Pixels = gpui::px(16.);
 /// Qiro (Qiro): the focus ring, drawn on the field's own edge in the
 /// accent; at rest the edge is transparent, so there is no second frame.
-const FIELD_RING: gpui::Pixels = gpui::px(1.5);
+pub(crate) const FIELD_RING: gpui::Pixels = gpui::px(1.5);
 
 /// Qiro (Qiro `textMargins` 16): the horizontal text inset of a
 /// single-line field; small sizes keep the kit's tighter inset.

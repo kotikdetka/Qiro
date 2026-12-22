@@ -1,11 +1,13 @@
 #![deny(clippy::indexing_slicing)]
 use super::app::QiroApp;
 use super::shell::{DialogKind, QiroShell};
+use crate::ui::settings_window::rows;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::Textarea;
 use gpui_kit::component::*;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use qiro::ids::ChatId;
 use qiro::lang::{keys, tr, tr_with};
@@ -165,6 +167,9 @@ impl QiroApp {
                         .id("gift-instructions")
                         .role(Role::Label)
                         .aria_label(tr(keys::Q_OPS_LOAD_A_COLLECTIBLE_BY_ITS))
+                        .px_4()
+                        .text_sm()
+                        .text_color(cx.theme().muted_foreground)
                         .child(tr(keys::Q_OPS_LOAD_A_COLLECTIBLE_BY_ITS)),
                 )
                 .child(
@@ -174,6 +179,10 @@ impl QiroApp {
                 )
                 .child(
                     Button::new("gift-load")
+                        .secondary()
+                        .w_full()
+                        .h(px(44.))
+                        .rounded_full()
                         .label(tr(keys::Q_OPS_LOAD_GIFT))
                         .disabled(busy)
                         .on_click(cx.listener(|this, _, _, cx| this.load_marketplace_gift(cx))),
@@ -186,11 +195,28 @@ impl QiroApp {
                         .id("gift-error")
                         .role(Role::Label)
                         .aria_label(error.clone())
+                        .px_4()
+                        .text_sm()
+                        .text_color(crate::ui::chat_theme::danger())
                         .child(error),
                 );
             }
             if let Some(gift) = gift {
-                body = body.child(
+                let muted = cx.theme().muted_foreground;
+                let mut card = rows::card(cx).px_4().py_3().gap_1().text_sm();
+                if let Some(quote) = gift.quote() {
+                    let title = format!("{} — {}", quote.title, quote.name);
+                    card = card.child(
+                        div()
+                            .id("gift-title")
+                            .role(Role::Label)
+                            .aria_label(title.clone())
+                            .text_size(px(15.))
+                            .font_semibold()
+                            .child(title),
+                    );
+                }
+                card = card.child(
                     div()
                         .id("gift-recipient")
                         .role(Role::Label)
@@ -204,30 +230,34 @@ impl QiroApp {
                         )),
                 );
                 if gift.is_loading() {
-                    body = body.child(div().child(tr(keys::Q_OPS_LOADING_THE_GIFT)));
+                    card = card.children(crate::ui::gift_send_ui::waiting_rows(1));
                 }
                 if let Some(note) = gift.note() {
-                    body = body.child(
+                    card = card.child(
                         div()
                             .id("gift-result")
                             .role(Role::Label)
                             .aria_label(note.clone())
+                            .text_color(muted)
                             .child(note),
                     );
                 }
+                body = body.child(card);
                 if let Some(quote) = gift.quote().cloned() {
-                    let title = format!("{} — {}", quote.title, quote.name);
-                    body = body.child(
-                        div()
-                            .id("gift-title")
-                            .role(Role::Label)
-                            .aria_label(title.clone())
-                            .font_semibold()
-                            .child(title),
-                    );
+                    let locked = busy || gift.is_completed();
+                    let mut prices = div().flex().gap_2();
                     for price in [quote.stars, quote.ton].into_iter().flatten() {
-                        body = body.child(
+                        prices = prices.child(
                             Button::new(format!("gift-price-{}", price.label()))
+                                .map(|button| {
+                                    if gift.price() == Some(price) {
+                                        button.primary()
+                                    } else {
+                                        button.secondary()
+                                    }
+                                })
+                                .flex_1()
+                                .rounded_full()
                                 .label(price.label())
                                 .selected(gift.price() == Some(price))
                                 .disabled(busy || gift.is_completed())
@@ -243,13 +273,14 @@ impl QiroApp {
                         );
                     }
                     body = body
+                        .child(prices)
                         .child(
                             Textarea::new(&this.payments.marketplace_comment_input)
                                 .disabled(busy || gift.is_completed())
                                 .aria_label(tr(keys::Q_OPS_PERSONAL_COMMENT)),
                         )
                         .child(
-                            div().text_xs().child(
+                            div().px_4().text_xs().text_color(muted).child(
                                 limit
                                     .map(|l| {
                                         tr_with(
@@ -263,26 +294,36 @@ impl QiroApp {
                             ),
                         )
                         .child(
-                            Button::new("gift-private")
-                                .label(if marketplace_private {
-                                    tr(keys::Q_OPS_COMMENT_AND_SENDER_RECEIVER_ONLY)
-                                } else {
-                                    tr(keys::Q_OPS_COMMENT_AND_SENDER_VISIBLE_TO)
-                                })
-                                .selected(marketplace_private)
-                                .disabled(busy || gift.is_completed())
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    if let Some(draft) = this.payments.marketplace.open_draft_mut()
-                                    {
-                                        draft.private.toggle();
-                                    }
-                                    cx.notify();
-                                })),
+                            rows::card(cx)
+                                .p_1()
+                                .child(rows::switch_row(
+                                    "gift-private",
+                                    tr(keys::Q_OPS_COMMENT_AND_SENDER_RECEIVER_ONLY),
+                                    None,
+                                    marketplace_private,
+                                    cx.listener(move |this, _: &bool, _, cx| {
+                                        if locked {
+                                            return;
+                                        }
+                                        if let Some(draft) =
+                                            this.payments.marketplace.open_draft_mut()
+                                        {
+                                            draft.private.toggle();
+                                        }
+                                        cx.notify();
+                                    }),
+                                    cx,
+                                ))
+                                .when(locked, |card| card.opacity(0.4)),
                         );
                     if let Some(price) = gift.price() {
                         let quoted_name = quote.name.clone();
                         body = body.child(
                             Button::new("gift-buy")
+                                .primary()
+                                .w_full()
+                                .h(px(44.))
+                                .rounded_full()
                                 .label(tr_with(
                                     keys::Q_OPS_BUY_FOR_AND_SEND_TO,
                                     &[

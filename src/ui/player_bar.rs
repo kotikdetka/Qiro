@@ -659,6 +659,7 @@ impl QiroApp {
 
         Some(
             div()
+                // square: a full-width bar; bar_frame rounds it in the Cards look.
                 .id("player-bar")
                 .flex_none()
                 .flex()
@@ -805,6 +806,7 @@ impl QiroApp {
 
 mod island;
 mod lyrics_panel;
+pub(in crate::ui) use lyrics_panel::LyricsShown;
 
 #[cfg(test)]
 #[cfg(feature = "demo-capture")]

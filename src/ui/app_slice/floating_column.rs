@@ -8,7 +8,7 @@ use super::super::app::QiroApp;
 use super::super::conversation::ConversationPart;
 use super::slice_elements::MeasureHeight;
 use super::{SliceParts, full};
-use crate::ui::chrome::frame::{ConversationFrame, Pills};
+use crate::ui::chrome::frame::Pills;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
@@ -143,13 +143,14 @@ impl QiroApp {
 
     /// What a measured slice height redraws when it changes: the view that
     /// sizes the slice's box (`AppOnly`, or the chat window), and the
-    /// history when its rows clear the pills.
+    /// history, whose rows keep clear of it.
     pub(super) fn height_redraw(&self) -> Vec<EntityId> {
         let slot = self.windows.view_in_place().or(self.slices.app_only_id());
-        let history = match self.conversation_frame() {
-            ConversationFrame::Floating(_) => self.conversation_view_id(),
-            ConversationFrame::Stacked => None,
-        };
-        slot.into_iter().chain(history).collect()
+        // In both looks the rows keep clear of the composer over them
+        // (`history_insets`): without the history the rows stayed put while
+        // a reply bar slid open and jumped at the next redraw.
+        slot.into_iter()
+            .chain(self.conversation_view_id())
+            .collect()
     }
 }

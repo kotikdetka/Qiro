@@ -12,7 +12,6 @@
 
 use super::app::QiroApp;
 use super::entity_links::OpenLinkConfirm;
-use super::premium_ui::sticker_tile;
 use super::shell::{DialogKind, QiroShell};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
@@ -165,7 +164,7 @@ impl QiroApp {
                             *slot = Some(GiftValueLookup {
                                 stage: GiftValueStage::Failed(qiro::lang::tr_with(
                                     qiro::lang::keys::Q_GIFT_VALUE_COULDNT_LOAD,
-                                    &[("reason", "not connected")],
+                                    &[("reason", tr(keys::Q_CORE_NOT_CONNECTED))],
                                 )),
                                 ..lookup
                             })
@@ -327,6 +326,8 @@ impl QiroApp {
                     .columns(1)
                     .bordered(true)
                     .small()
+                    .radius(px(22.))
+                    .cell_padding(px(13.), px(10.))
                     .label_width(px(130.)),
                 |list, row| {
                     let label = SharedString::from(row.label.clone());
@@ -335,16 +336,20 @@ impl QiroApp {
             );
 
             let owner = cx.entity().downgrade();
-            let links = availability(&info).into_iter().map(|link| {
-                availability_button(
-                    link,
-                    lookup.sticker.as_ref(),
-                    session,
-                    &roots,
-                    owner.clone(),
-                    primary,
-                )
-            });
+            let links = availability(&info)
+                .into_iter()
+                .map(|link| {
+                    availability_button(
+                        this,
+                        link,
+                        lookup.sticker.as_ref(),
+                        &roots,
+                        owner.clone(),
+                        primary,
+                        cx,
+                    )
+                })
+                .collect::<Vec<_>>();
 
             let body = div()
                 .id("gift-value-box")
@@ -354,13 +359,12 @@ impl QiroApp {
                 .items_center()
                 .gap_3()
                 .pt_2()
-                .child(sticker_tile(
+                .child(this.gift_sticker(
                     ("gift-value-sticker", 0),
                     lookup.sticker.as_ref(),
-                    &session.media.files,
-                    &roots,
                     STICKER,
-                    "\u{1F381}",
+                    &roots,
+                    cx,
                 ))
                 .child(price)
                 .child(about)
@@ -386,22 +390,26 @@ impl QiroApp {
                     },
                 ))
                 .footer(
-                    div().flex().justify_end().w_full().child(
-                        div().debug_selector(|| "gift-value-ok".to_string()).child(
-                            Button::new("gift-value-ok")
-                                .label(tr(keys::BOX_OK))
-                                .primary()
-                                .on_click(move |_, window, cx| {
-                                    let _ = ok_app.update(cx, |this, cx| {
-                                        this.close_gift_value(cx);
-                                        this.close_kit_dialog_if_done(
-                                            DialogKind::GiftValue,
-                                            window,
-                                            cx,
-                                        );
-                                    });
-                                }),
-                        ),
+                    div().flex().w_full().child(
+                        div()
+                            .flex()
+                            .flex_1()
+                            .debug_selector(|| "gift-value-ok".to_string())
+                            .child(
+                                Button::new("gift-value-ok")
+                                    .label(tr(keys::BOX_OK))
+                                    .primary()
+                                    .on_click(move |_, window, cx| {
+                                        let _ = ok_app.update(cx, |this, cx| {
+                                            this.close_gift_value(cx);
+                                            this.close_kit_dialog_if_done(
+                                                DialogKind::GiftValue,
+                                                window,
+                                                cx,
+                                            );
+                                        });
+                                    }),
+                            ),
                     ),
                 )
                 .on_close(on_close)
@@ -442,12 +450,13 @@ fn value_cell(row: ValueRow, cx: &App) -> AnyElement {
 /// "{count} {emoji} for sale on {platform} {arrow}" as a quiet button:
 /// the gift's sticker for `{emoji}`, a chevron for `{arrow}`.
 fn availability_button(
+    app: &QiroApp,
     link: Availability,
     sticker: Option<&StickerContent>,
-    session: &Session,
     roots: &[PathBuf],
     owner: WeakEntity<QiroApp>,
     color: Hsla,
+    cx: &mut Context<QiroApp>,
 ) -> Div {
     let (id, platform) = match link.platform {
         Platform::Telegram => ("gift-value-on-telegram", Platform::Telegram),
@@ -476,16 +485,9 @@ fn availability_button(
             content = content.child(before.to_string());
         }
         content = if which == 0 {
-            content.child(sticker_tile(
-                (id, 1),
-                sticker,
-                &session.media.files,
-                roots,
-                18.,
-                "\u{1F381}",
-            ))
+            content.child(app.gift_sticker((id, 1), sticker, 18., roots, cx))
         } else {
-            content.child(Icon::new(IconName::ChevronRight).with_size(px(14.)))
+            content.child(Icon::new(IconName::ChevronRight).with_size(px(16.)))
         };
         rest = rest.get(at.saturating_add(tag.len())..).unwrap_or_default();
     }

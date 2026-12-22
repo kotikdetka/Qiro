@@ -4,7 +4,8 @@
 //! (`settings_credits` `BuildCreditsButtons`).
 
 use super::*;
-use crate::ui::pressable::action_row;
+use crate::ui::pressable::{action_row, panel_card, profile_row};
+use crate::ui::settings_window::rows::card_note;
 use gpui_kit::assets::IconName;
 use qiro::earn::*;
 use qiro::ids::ChatId;
@@ -62,7 +63,7 @@ impl QiroApp {
         value: Div,
         cx: &App,
     ) -> gpui_kit::Stateful<Div> {
-        action_row(id, Some(icon), label, false, cx)
+        profile_row(id, icon, label, false, cx)
             .child(div().flex_1())
             .child(value)
     }
@@ -110,15 +111,17 @@ impl QiroApp {
     }
 
     /// A bot profile's "Affiliate Program" row and "Balance" section
-    /// (tdesktop `addAffiliateProgram` and `addBalanceActions`).
+    /// (tdesktop `addAffiliateProgram` and `addBalanceActions`), each a
+    /// block of the profile's column.
     pub(in crate::ui) fn bot_earn_rows(
         &self,
         user_id: i64,
         cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        let session = self.session()?;
-        let mut column = div().flex().flex_col().gap_0p5();
-        let mut any = false;
+    ) -> Vec<AnyElement> {
+        let mut blocks = Vec::new();
+        let Some(session) = self.session() else {
+            return blocks;
+        };
         let program = session
             .bots
             .bot_info
@@ -126,46 +129,51 @@ impl QiroApp {
             .and_then(|info| info.as_ref()?.affiliate_program)
             .filter(|p| p.params.commission_per_mille > 0);
         if let Some(program) = program {
-            any = true;
             let commission = format_commission(program.params.commission_per_mille);
             let name = peer_name(session, EarnPeer::User(user_id));
-            column = column
-                .child(
-                    Self::earn_value_row(
-                        "info-panel-affiliate",
-                        IconName::Share2,
-                        tr(keys::Q_MONEY_AFFILIATE_PROGRAM),
-                        div()
-                            .text_sm()
-                            .text_color(text_muted())
-                            .child(commission.clone()),
-                        cx,
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.earn_call(
-                            tr(keys::Q_MONEY_COULDNT_OPEN_THE_AFFILIATE_PROGRAM),
+            blocks.push(
+                panel_card(cx)
+                    .child(
+                        Self::earn_value_row(
+                            "info-panel-affiliate",
+                            IconName::Share2,
+                            tr(keys::Q_MONEY_AFFILIATE_PROGRAM),
+                            div()
+                                .text_sm()
+                                .text_color(text_muted())
+                                .child(commission.clone()),
                             cx,
-                            |driver| driver.open_bot_affiliate_join(user_id),
-                        );
-                    })),
-                )
-                .child(
-                    about(tr_with(
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.earn_call(
+                                tr(keys::Q_MONEY_COULDNT_OPEN_THE_AFFILIATE_PROGRAM),
+                                cx,
+                                |driver| driver.open_bot_affiliate_join(user_id),
+                            );
+                        })),
+                    )
+                    .into_any_element(),
+            );
+            blocks.push(
+                card_note(
+                    &tr_with(
                         keys::MANAGE_PEER_BOT_STAR_REF_ABOUT,
                         &[
                             ("bot", &name.to_string()),
                             ("amount", &commission.to_string()),
                         ],
-                    ))
-                    .px_2(),
-                );
+                    ),
+                    cx,
+                )
+                .into_any_element(),
+            );
         }
         let peer = EarnPeer::User(user_id);
         let earn = &session.payments.earn;
         let (ton, stars) = (earn.ton_balance(peer), earn.star_balance(peer));
         if positive_ton(ton) || positive_stars(stars) {
-            any = true;
-            column = column.child(header(tr(keys::Q_MONEY_BALANCE), cx).px_2());
+            let mut column =
+                panel_card(cx).child(header(tr(keys::Q_MONEY_BALANCE), cx).px_4().pt_2());
             if positive_ton(ton) {
                 column = column.child(
                     Self::earn_value_row(
@@ -208,8 +216,9 @@ impl QiroApp {
                     })),
                 );
             }
+            blocks.push(column.into_any_element());
         }
-        any.then(|| column.into_any_element())
+        blocks
     }
 
     /// The bot edit box's "Toncoin", "Stars" and "Affiliate Program" rows

@@ -81,14 +81,15 @@ pub(super) fn star_amount(amount: StarAmount, size: f32) -> Div {
 }
 
 /// tdesktop `addAboutWithLearn`: the about text with its inline
-/// "Learn more ›" link on the divider band.
+/// "Learn more ›" link.
 pub(super) fn learn_more_band(
     id: &'static str,
     text: &'static str,
     on_click: impl Fn(&mut Window, &mut App) + 'static,
     cx: &App,
 ) -> Div {
-    divider_label(about_with_link(id, text, on_click, cx), cx)
+    // mokaGram: a plain note, in its card or on the backdrop.
+    about_with_link(id, text, on_click, cx)
 }
 
 /// The about line with tdesktop's inline "Learn more ›" link.
@@ -98,7 +99,7 @@ pub(super) fn about_with_link(
     on_click: impl Fn(&mut Window, &mut App) + 'static,
     cx: &App,
 ) -> Div {
-    about_link(id, text, LEARN_MORE, "", on_click, cx)
+    about_link(id, text, learn_more(), "", on_click, cx)
 }
 
 /// A click on a link that opens the learn box.
@@ -172,18 +173,21 @@ impl QiroApp {
         let is_bot = channel_id.is_none();
         let ton = page.ton.ready();
         let stars = page.stars.ready().filter(|_| !is_bot);
-        let mut body = div().flex().flex_col().gap_3();
+        let mut body = div().flex().flex_col().gap(px(CARD_GAP));
         if ton.is_some() {
-            body = body.child(learn_more_band(
-                "earn-learn",
-                if is_bot {
-                    tr(keys::Q_MONEY_TELEGRAM_SHARES_50_OF_THE)
-                } else {
-                    tr(keys::Q_MONEY_TELEGRAM_SHARES_50_OF_THE_2)
-                },
-                open_learn(cx),
-                cx,
-            ));
+            body = body.child(
+                learn_more_band(
+                    "earn-learn",
+                    if is_bot {
+                        tr(keys::Q_MONEY_TELEGRAM_SHARES_50_OF_THE)
+                    } else {
+                        tr(keys::Q_MONEY_TELEGRAM_SHARES_50_OF_THE_2)
+                    },
+                    open_learn(cx),
+                    cx,
+                )
+                .px(px(14.)),
+            );
         }
         // Charts: ad impressions, TON rewards, Stars revenue.
         let chart_chat = peer.chat_id();
@@ -224,21 +228,14 @@ impl QiroApp {
                 cx,
             ));
         }
-        let has_charts = !charts.is_empty();
-        for (ix, chart) in charts.into_iter().enumerate() {
-            if ix > 0 {
-                body = body.child(divider(cx));
-            }
-            body = body.child(chart);
-        }
-        if has_charts {
-            body = body.child(divider(cx));
+        for chart in charts {
+            body = body.child(card(cx).child(chart));
         }
         // Rewards overview: TON on the left, Stars on the right.
         let has_stars = stars.is_some_and(|s| s.status.has_any());
         let ton_rate = ton.map_or(0.0, |t| t.usd_rate);
         let star_rate = stars.map_or(0.0, |s| s.usd_rate);
-        body = body.child(header(tr(keys::CHANNEL_EARN_OVERVIEW_TITLE), cx));
+        let mut overview = card(cx).child(header(tr(keys::CHANNEL_EARN_OVERVIEW_TITLE), cx));
         let rows: [(&'static str, i64, StarAmount); 3] = [
             (
                 tr(keys::CHANNEL_EARN_AVAILABLE),
@@ -283,7 +280,7 @@ impl QiroApp {
                         }),
                 );
             }
-            body = body.child(
+            overview = overview.child(
                 div()
                     .flex()
                     .flex_col()
@@ -292,27 +289,30 @@ impl QiroApp {
                     .child(about(label)),
             );
         }
+        body = body.child(overview);
         // Only the owner sees the balances and the history.
         if let Some(chat_id) = channel_id
             && !session.earn_is_channel_creator(chat_id)
         {
             return body;
         }
-        body = body.child(divider(cx));
         if let Some(ton) = ton.filter(|t| t.amounts.available > 0) {
-            body = body.child(self.ton_balance_block(peer, ton, cx));
+            body = body.child(card(cx).child(self.ton_balance_block(peer, ton, cx)));
         }
         if let Some(stars) = stars.filter(|s| s.status.available.stars > 0) {
-            body = body
-                .child(header(tr(keys::BOT_EARN_AVAILABLE), cx))
-                .child(self.stars_withdrawal(session, page, stars, cx));
+            body = body.child(
+                card(cx)
+                    .child(header(tr(keys::BOT_EARN_AVAILABLE), cx))
+                    .child(self.stars_withdrawal(session, page, stars, cx)),
+            );
         }
         if session.earn_join_allowed(peer) {
-            body = body
-                .child(self.earn_stars_button(peer, cx))
-                .child(divider(cx));
+            body = body.child(card(cx).p(px(6.)).child(self.earn_stars_button(peer, cx)));
         }
-        body = body.children(self.monetization_history(session, page, cx));
+        body = body.children(
+            self.monetization_history(session, page, cx)
+                .map(|history| card(cx).child(history)),
+        );
         if let Some(chat_id) = channel_id
             && session.chats.get(&chat_id).is_some_and(|c| {
                 matches!(
@@ -486,7 +486,7 @@ impl QiroApp {
         } else {
             block = block.child(self.ton_rows(page, cx));
         }
-        Some(block.child(divider(cx)))
+        Some(block)
     }
 
     fn ton_rows(&self, page: &EarnPage, cx: &mut Context<Self>) -> Div {
@@ -616,7 +616,9 @@ impl QiroApp {
         };
         let peer = page.peer;
         let is_self = matches!(peer, EarnPeer::User(id) if session.my_user_id == Some(id));
-        let mut body = div().flex().flex_col().gap_3();
+        // mokaGram: each block is a card 22 round, 8 apart, with its
+        // footnote under it on the backdrop.
+        let mut body = div().flex().flex_col().gap(px(CARD_GAP));
         if let Some(graph) = stats.by_day.as_ref()
             && let Some(chart) = self.earn_chart(
                 peer.chat_id(),
@@ -628,16 +630,16 @@ impl QiroApp {
                 cx,
             )
         {
-            body = body.child(chart).child(divider(cx));
+            body = body.child(card(cx).child(chart));
         }
-        body = body.child(header(tr(keys::BOT_EARN_OVERVIEW_TITLE), cx));
+        let mut overview = card(cx).child(header(tr(keys::BOT_EARN_OVERVIEW_TITLE), cx));
         let rows = [
             (tr(keys::BOT_EARN_AVAILABLE), stats.status.available),
             (tr(keys::BOT_EARN_REWARD), stats.status.current),
             (tr(keys::BOT_EARN_TOTAL), stats.status.total),
         ];
         for (ix, (label, amount)) in rows.into_iter().enumerate() {
-            body = body.child(
+            overview = overview.child(
                 div()
                     .id(("earn-proceeds", ix))
                     .flex()
@@ -657,16 +659,21 @@ impl QiroApp {
             );
         }
         body = body
-            .child(divider_label(about(tr(keys::BOT_EARN_BALANCE_ABOUT)), cx))
-            .child(header(tr(keys::BOT_EARN_AVAILABLE), cx))
-            .child(self.stars_withdrawal(session, page, stats, cx));
+            .child(overview)
+            .child(footnote(tr(keys::BOT_EARN_BALANCE_ABOUT)))
+            .child(
+                card(cx)
+                    .child(header(tr(keys::BOT_EARN_AVAILABLE), cx))
+                    .child(self.stars_withdrawal(session, page, stats, cx)),
+            );
         if !is_self && session.earn_join_allowed(peer) {
-            body = body
-                .child(self.earn_stars_button(peer, cx))
-                .child(divider(cx));
+            body = body.child(card(cx).p(px(6.)).child(self.earn_stars_button(peer, cx)));
         }
         if !is_self {
-            body = body.children(self.stars_history(session, page, cx));
+            body = body.children(
+                self.stars_history(session, page, cx)
+                    .map(|history| card(cx).child(history)),
+            );
         }
         body
     }
@@ -818,8 +825,8 @@ impl QiroApp {
         div()
             .flex()
             .flex_col()
-            .gap_1()
-            .child(row)
-            .child(divider_label(about(tr(keys::CHANNEL_EARN_OFF_ABOUT)), cx))
+            .gap(px(CARD_GAP))
+            .child(card(cx).p(px(6.)).child(row))
+            .child(footnote(tr(keys::CHANNEL_EARN_OFF_ABOUT)))
     }
 }

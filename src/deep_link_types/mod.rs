@@ -599,7 +599,9 @@ pub fn route(link: &InternalLink, original: &str) -> LinkRoute {
             domain: username.clone(),
             start_parameter: start_parameter.clone(),
         }),
-        InternalLink::MainWebApp { .. } => LinkRoute::Message(tr(keys::Q_CHAT_LINK_APP_BROKEN).into()),
+        InternalLink::MainWebApp { .. } => {
+            LinkRoute::Message(tr(keys::Q_CHAT_LINK_APP_BROKEN).into())
+        }
         InternalLink::AttachmentMenuBot { username, url } if !username.is_empty() => {
             LinkRoute::Resolve(A::OpenAttachmentBot {
                 domain: username.clone(),
@@ -665,20 +667,21 @@ pub fn route(link: &InternalLink, original: &str) -> LinkRoute {
                 LinkRoute::Ui(DeepLinkUi::Share { text: text.clone() })
             }
         }
-        InternalLink::Settings(SettingsTarget::PrivacyPolicy) => LinkRoute::Message(
-            tr(keys::Q_CHAT_PRIVACY_POLICY_LINK).into(),
-        ),
+        InternalLink::Settings(SettingsTarget::PrivacyPolicy) => {
+            LinkRoute::Message(tr(keys::Q_CHAT_PRIVACY_POLICY_LINK).into())
+        }
         InternalLink::Settings(target) => LinkRoute::Ui(DeepLinkUi::Settings(*target)),
-        InternalLink::AuthenticationCode { .. } => LinkRoute::Message(
-            tr(keys::Q_CHAT_SIGN_IN_CODE_ALREADY)
-                .into(),
-        ),
-        InternalLink::Invoice { name } => match crate::payment_invoice::invoice_link_invoice(name) {
-            Some(_) => LinkRoute::Ui(DeepLinkUi::Invoice {
-                name: name.trim().to_string(),
-            }),
-            None => LinkRoute::Message(tr(keys::Q_CHAT_LINK_INVOICE_BROKEN).into()),
-        },
+        InternalLink::AuthenticationCode { .. } => {
+            LinkRoute::Message(tr(keys::Q_CHAT_SIGN_IN_CODE_ALREADY).into())
+        }
+        InternalLink::Invoice { name } => {
+            match crate::payment_invoice::invoice_link_invoice(name) {
+                Some(_) => LinkRoute::Ui(DeepLinkUi::Invoice {
+                    name: name.trim().to_string(),
+                }),
+                None => LinkRoute::Message(tr(keys::Q_CHAT_LINK_INVOICE_BROKEN).into()),
+            }
+        }
         InternalLink::ChatBoost { url } => {
             if url.is_empty() {
                 LinkRoute::Message(tr(keys::Q_CHAT_LINK_BOOST_BROKEN).into())
@@ -762,7 +765,7 @@ pub fn route(link: &InternalLink, original: &str) -> LinkRoute {
         // `addtheme` links install a desktop theme file (`.tdesktop-theme`),
         // which Qiro's own light and dark themes do not use.
         InternalLink::Theme => LinkRoute::Message(
-            "Desktop theme links install Telegram Desktop theme files, which Qiro doesn't use. Pick colors in Appearance instead.".into(),
+            tr(keys::Q_CORE_DESKTOP_THEME_LINKS_INSTALL_TELEGRAM_DESKTOP_THE).into(),
         ),
         InternalLink::UserPhoneNumber { phone, draft_text } => {
             let phone: String = phone.chars().filter(char::is_ascii_digit).collect();

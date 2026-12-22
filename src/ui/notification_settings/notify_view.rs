@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::ui::status_note::StatusNote;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use qiro::lang::{keys, tr};
 use qiro::notify::NotifyView;
 
@@ -78,6 +79,7 @@ impl QiroApp {
                             }
                         })),
                 )
+                .switch_row()
         };
         Some(
             div()
@@ -134,7 +136,8 @@ impl QiroApp {
                                     .on_click(cx.listener(|this, &on, _, cx| {
                                         this.set_notify_photo_previews(on, cx);
                                     })),
-                            ),
+                            )
+                            .switch_row(),
                         cx,
                     ),
                 )

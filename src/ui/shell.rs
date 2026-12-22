@@ -33,6 +33,8 @@ use qiro::lang::{keys, tr};
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DialogKind(&'static str);
 
+mod close_all;
+
 impl DialogKind {
     /// Only [`register_dialogs!`] should call this.
     pub(crate) const fn named(name: &'static str) -> Self {
@@ -434,16 +436,22 @@ impl QiroShell {
                     // the hand-rolled dialogs had no dialog-level Enter behavior,
                     // so keep it disabled. A builder that wants Enter-to-confirm
                     // can set its own `on_ok`, which overrides this default.
-                    let dialog = build(&app_c, &shell_c, dialog.on_ok(|_, _, _| false), cx)
+                    let pressed = app_c.clone();
+                    let dialog =
+                        dialog
+                            .on_ok(|_, _, _| false)
+                            .on_backdrop_press(move |window, cx| {
+                                Self::close_all_after(&pressed, spec.kind, host, window, cx);
+                            });
+                    let dialog = build(&app_c, &shell_c, dialog, cx)
                         .max_w((window.viewport_size().width - px(48.)).max(px(240.)))
                         .max_h((window.viewport_size().height - px(48.)).max(px(120.)));
                     // Premium, Stars, gifts and Business opened from Settings
                     // take the settings card's place, like its other pages.
                     let settings_open = app_c.read(cx).settings.nav.is_open();
-                    let section =
-                        spec.kind.0 == "Business" && app_c.read(cx).business_section_open();
+                    // A Business section (Hours, Greeting...) is the hub's
+                    // next page in the same sheet; its back returns to the hub.
                     let in_settings = settings_open
-                        && !section
                         && matches!(
                             spec.kind.0,
                             "Stars"
@@ -452,25 +460,43 @@ impl QiroShell {
                                 | "Business"
                                 | "Subscriptions"
                                 | "ExtrasPage"
+                                | "QuickReplies"
                         );
                     // DESIGN.md: a box over Settings has a back arrow on
                     // the left (it returns to the page) and the ✕ on the right.
                     let dialog = if in_settings {
-                        super::settings_window::as_settings_sheet(dialog, window).back_button(true)
+                        super::settings_window::as_settings_sheet(dialog, window, cx)
+                            .back_button(true)
+                    } else if spec.kind == DialogKind::PeerQr {
+                        // Drawn at one fixed width: narrower cuts it.
+                        dialog.centered()
+                    } else if dialog.is_bare(super::confirm_boxes::CONFIRM_WIDTH) {
+                        // A question keeps its own 320 over any page: stretched
+                        // to the card behind, its edges merge with that card.
+                        dialog
+                    } else if let Some(w) = app_c.read(cx).earn_box_width(window) {
+                        let (top, room) = super::settings_window::window_place(window, cx);
+                        dialog.w(w).max_w(w).margin_top(top).max_h(room)
                     } else if settings_open {
-                        // Any other box over Settings is centred on its card,
-                        // 10 px in from each side so the card shows around it.
+                        // Any other box over Settings is narrower than its
+                        // card (mokaGram: 364 over 392) and a step lower, so
+                        // that its edges don't merge with the card's.
                         // Its ✕ on the left is the way back (mokaGram
                         // `MakeHeaderButton`); a box with steps sets `on_back`.
-                        let (w, _) = super::settings_window::settings_card_size(window);
-                        let w = (w - px(20.)).max(px(300.));
-                        dialog.w(w).max_w(w).centered()
+                        let (w, _) = super::settings_window::settings_card_size(window, cx);
+                        super::settings_window::as_nested_box(dialog, w, window, cx)
                     } else if app_c.read(cx).profile_modal_active() {
-                        // A box over the profile card is never wider than it.
+                        // A box over the profile card, the same way.
                         let w = px(super::profile_modal::MODAL_WIDTH);
-                        dialog.w(w).max_w(w).centered()
-                    } else {
+                        super::settings_window::as_nested_box(dialog, w, window, cx)
+                    } else if matches!(spec.kind.0, "SendBox" | "ProfileGift") {
+                        // mokaGram stands these in the middle.
                         dialog
+                    } else {
+                        // Every other window hangs from the top and grows
+                        // down with its content.
+                        let (top, room) = super::settings_window::window_place(window, cx);
+                        dialog.margin_top(top).max_h(room)
                     };
                     // Every dialog's pictures go through the main window's
                     // bounded image cache, so closing one lets them go.
@@ -670,6 +696,37 @@ pub(crate) fn dialog_heading(title: impl Into<SharedString>) -> Stateful<Div> {
         .role(Role::Heading)
         .aria_label(title.clone())
         .child(title)
+}
+
+/// How far right of the title area the kit's right-hand round button
+/// (✕ beside a back arrow) stands.
+const TITLE_SIDE: f32 = 52.;
+
+/// A centred dialog title with one action in the header's right corner,
+/// where the kit leaves room: ✕ stands on the left (mokaGram's header).
+/// With a back arrow ✕ takes that corner, so the action stops before it.
+pub(crate) fn dialog_title_with_action(
+    title: impl IntoElement,
+    action: Option<AnyElement>,
+    has_back: bool,
+) -> AnyElement {
+    div()
+        .relative()
+        .w_full()
+        .flex()
+        .justify_center()
+        .child(title)
+        .children(action.map(|action| {
+            div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .right(px(if has_back { 0. } else { -TITLE_SIDE }))
+                .flex()
+                .items_center()
+                .child(action)
+        }))
+        .into_any_element()
 }
 
 #[cfg(test)]

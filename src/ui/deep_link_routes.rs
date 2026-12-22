@@ -356,15 +356,20 @@ impl QiroApp {
                 .child(this.chooser_search(tr(keys::Q_OPS_SEARCH_FORWARDING_DESTINATIONS), cx))
                 .child(list)
                 .into_any_element();
-            let footer = div().flex().justify_end().gap_2().child(
-                Button::new("share-link-cancel")
-                    .label(tr(keys::CANCEL))
-                    .ghost()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.cancel_share_link(cx);
-                        this.close_kit_dialog_if_done(DialogKind::DeepLinkShare, window, cx);
-                    })),
-            );
+            let footer = div()
+                .flex()
+                .justify_end()
+                .gap_2()
+                .flex_wrap_reverse()
+                .child(
+                    Button::new("share-link-cancel")
+                        .label(tr(keys::CANCEL))
+                        .ghost()
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.cancel_share_link(cx);
+                            this.close_kit_dialog_if_done(DialogKind::DeepLinkShare, window, cx);
+                        })),
+                );
             dialog
                 .overlay(true)
                 .title(crate::ui::shell::dialog_title(tr(keys::Q_MISC_SHARE_TO)))

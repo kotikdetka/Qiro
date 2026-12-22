@@ -142,3 +142,59 @@ fn narrow_rows_take_the_pane_less_its_gutters(cx: &mut TestAppContext) {
     let (app, mut vcx) = open(cx, "ready-chats", 700., LayoutStyle::Floating);
     assert_rows_in_column(&app, &mut vcx, 700. - 32.);
 }
+
+/// The bottom of the lowest row painted.
+fn last_row(app: &Entity<QiroApp>, vcx: &mut VisualTestContext) -> f32 {
+    app.read_with(vcx, |app, _| {
+        app.history
+            .hit_rows
+            .borrow()
+            .iter()
+            .map(|(_, row)| f32::from(row.bottom()))
+            .fold(0., f32::max)
+    })
+}
+
+const FRAME: std::time::Duration = std::time::Duration::from_millis(16);
+
+/// Answering a message: the reply bar slides open and the rows ride up on
+/// it, instead of jumping once it is there.
+#[gpui_kit::test]
+fn the_rows_ride_up_on_an_opening_reply_bar(cx: &mut TestAppContext) {
+    let _prefs = own_appearance_prefs("qiro-reply-glide");
+    for layout in [LayoutStyle::Classic, LayoutStyle::Floating] {
+        let (app, mut vcx) = open(cx, "ready-text-entities", 1440., layout);
+        let vcx = &mut vcx;
+        let clock = &crate::ui::surface_reveal::TEST_CLOCK;
+        let mut now = std::time::Instant::now();
+        clock.set(Some(now));
+        vcx.update(|window, cx| window.render_frame(cx));
+        let start = last_row(&app, vcx);
+        app.update_in(vcx, |app, window, cx| {
+            let chat = app.open_chat_id().expect("an open chat");
+            let message = app
+                .session()
+                .and_then(|session| session.histories.get(&chat.0)?.ordered().last().copied())
+                .expect("a message")
+                .id;
+            app.begin_reply_from_message(chat, message, window, cx);
+        });
+        let mut at = vec![start];
+        for _ in 0..30 {
+            now += FRAME;
+            clock.set(Some(now));
+            vcx.executor().advance_clock(FRAME);
+            vcx.run_until_parked();
+            vcx.update(|window, cx| window.render_frame(cx));
+            at.push(last_row(&app, vcx));
+        }
+        clock.set(None);
+        let risen = start - at.last().copied().unwrap_or(start);
+        assert!(risen > 20., "{layout:?}: the rows made room: {at:?}");
+        let step = at
+            .windows(2)
+            .map(|pair| (pair[0] - pair[1]).abs())
+            .fold(0., f32::max);
+        assert!(step < risen * 0.6, "{layout:?}: no jump: {at:?}");
+    }
+}

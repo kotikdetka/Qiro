@@ -139,7 +139,7 @@
 "qro_chatlist_edit_invite_link" = "Edit invite link";
 "qro_chatlist_edit_link" = "Edit link";
 "qro_chatlist_email_address" = "Email address";
-"qro_chatlist_exclude" = "Exclude:";
+"qro_chatlist_exclude" = "Exclude";
 "qro_chatlist_exit_selection" = "Exit selection";
 "qro_chatlist_failed_to_send" = "Failed to send";
 "qro_chatlist_fetching_the_communitys_chats" = "Fetching the community's chats.";
@@ -157,7 +157,7 @@
 "qro_chatlist_get_premium" = "Get Premium";
 "qro_chatlist_hide" = "Hide";
 "qro_chatlist_hide_new_chats" = "Hide new chats";
-"qro_chatlist_include_types" = "Include types:";
+"qro_chatlist_include_types" = "Include types";
 "qro_chatlist_increase_limit" = "Increase Limit";
 "qro_chatlist_invitation_copied_to_the_clipboard" = "Invitation copied to the clipboard";
 "qro_chatlist_invite_friends" = "Invite friends";
@@ -167,10 +167,6 @@
 "qro_chatlist_joining_chats#other" = "joining {count} chats…";
 "qro_chatlist_link_names_are_at_most" = "Link names are at most 32 characters.";
 "qro_chatlist_loading_community" = "Loading community…";
-"qro_chatlist_loading_folder" = "Loading folder…";
-"qro_chatlist_loading_folder_chats_to_leave" = "Loading the chats you can leave…";
-"qro_chatlist_loading_folder_options" = "Loading folder options…";
-"qro_chatlist_loading_links" = "Loading links…";
 "qro_chatlist_manage_chat_folders" = "Manage chat folders";
 "qro_chatlist_mark_all_as_read" = "Mark all as read";
 "qro_chatlist_marked_as_read" = "Marked as read";

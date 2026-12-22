@@ -547,7 +547,7 @@ fn serve(
 fn not_responding() -> io::Error {
     io::Error::new(
         io::ErrorKind::TimedOut,
-        "another Qiro instance is running but not responding",
+        tr(keys::Q_CORE_ANOTHER_QIRO_INSTANCE_IS_RUNNING_BUT_NOT),
     )
 }
 

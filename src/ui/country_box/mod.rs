@@ -354,10 +354,11 @@ impl QiroApp {
         let empty = value.is_empty();
         let text = if empty { label.to_string() } else { value };
         Button::new(SharedString::from(format!("country-field-{}", host.id())))
-            .outline()
+            .secondary()
+            .rounded(px(16.))
             .w_full()
-            .h(px(36.))
-            .px_3()
+            .h(px(40.))
+            .px_4()
             .justify_start()
             .child(
                 div()
@@ -374,7 +375,11 @@ impl QiroApp {
                             .when(empty, |this| this.text_color(muted))
                             .child(text),
                     )
-                    .child(Icon::new(IconName::ChevronDown).small().text_color(muted)),
+                    .child(
+                        Icon::new(IconName::ChevronDown)
+                            .size(px(16.))
+                            .text_color(muted),
+                    ),
             )
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.open_country_box(host, window, cx);
@@ -435,23 +440,21 @@ impl QiroApp {
         if hits.is_empty() {
             list = list.child(if countries.is_empty() && self.countries_failed() {
                 self.countries_failed_row(id, cx)
+            } else if countries.is_empty() {
+                crate::ui::scroll_load::waiting_block("countries-loading").into_any_element()
             } else {
                 div()
                     .p_3()
                     .text_sm()
                     .text_color(muted)
-                    .child(if countries.is_empty() {
-                        tr(keys::Q_MONEY_LOADING_COUNTRIES)
-                    } else {
-                        tr(keys::Q_OPS_COUNTRY_NOT_FOUND)
-                    })
+                    .child(tr(keys::Q_OPS_COUNTRY_NOT_FOUND))
                     .into_any_element()
             });
         }
         for country in hits {
             let iso = country.iso.clone();
             let chosen = country_box.selection.contains(&iso);
-            let label = format!("{}  {}", country.flag, country.name);
+            let label = country.name.clone();
             let row_id = SharedString::from(format!("country-row-{id}-{iso}"));
             if multi {
                 list = list.child(
@@ -480,9 +483,11 @@ impl QiroApp {
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.country_box_click(host, &iso, window, cx);
                         }))
-                        .child(div().w(px(24.)).child(country.flag.clone()))
+                        .children(super::emoji_sprites::flag(&country.flag))
                         .child(div().flex_1().text_sm().child(country.name.clone()))
-                        .when(chosen, |row| row.child(Icon::new(IconName::Check).small())),
+                        .when(chosen, |row| {
+                            row.child(Icon::new(IconName::Check).size(px(16.)))
+                        }),
                 );
             }
         }

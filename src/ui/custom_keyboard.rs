@@ -223,7 +223,7 @@ impl QiroApp {
         let source = self
             .custom_emoji_images(
                 &[entity],
-                crate::ui::sticker_player::EmojiSide(18.),
+                crate::ui::chatlist_style::PREVIEW_EMOJI,
                 crate::ui::sticker_player::Part::Chrome,
                 cx,
             )

@@ -4,8 +4,10 @@
 //! comments and holds Star reactions for the Undo window (tdesktop
 //! `Messages::reactionsPaidAdd`, `kPaidAccumulatePeriod`).
 //! Nothing here spends Stars unless the viewer asked for it.
+
 use super::*;
 use crate::calls::live_video::LiveKey;
+use crate::lang::{keys, tr};
 use crate::live_story::{PendingLiveReaction, comment_text};
 use crate::paid_reaction::Refusal;
 use crate::state::{LiveBursts, LiveStoryPurpose, StoriesPurpose};
@@ -19,7 +21,9 @@ use crate::telegram::requests::{
 
 /// Why the story stream stopped, or never started: a call you are in for
 /// the same chat holds the chat's stream.
-const STORY_CHAT_TAKEN: &str = "a call in this chat is using its stream";
+fn story_chat_taken() -> &'static str {
+    tr(keys::Q_CORE_STORY_CHAT_TAKEN)
+}
 
 /// Which step of a live comment's delete box did not go out.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -535,7 +539,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         }
         self.teardown_group_call_transport(group_call_id);
         if let Some(call) = self.session.calls.story_stream.as_mut() {
-            call.transport.connect_failed(STORY_CHAT_TAKEN);
+            call.transport.connect_failed(story_chat_taken());
         }
     }
 
@@ -557,7 +561,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             .as_mut()
             .filter(|call| call.id == group_call_id)
         {
-            call.transport.fail(STORY_CHAT_TAKEN);
+            call.transport.fail(story_chat_taken());
         }
         true
     }

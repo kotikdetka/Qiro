@@ -10,7 +10,7 @@
 use super::*;
 use crate::ui::folder_share::finish_dialog;
 use qiro::composer::ComposerAttachment;
-use qiro::lang::{keys, tr, tr_with};
+use qiro::lang::{keys, tr, tr_with, trn};
 use qiro::premium_limits::{
     FileSizeCheck, LimitPair, PremiumLimitKind, check_file_size, limit_box_text, line_ratio,
     shown_limit,
@@ -55,10 +55,8 @@ fn view_of(session: &Session, kind: PremiumLimitKind, extra: i64) -> Option<Limi
     let text = limit_box_text(kind, shown, pair.premium_value, is_premium, possible)?;
     let mut message = text.message;
     if kind == PremiumLimitKind::Caption && extra > 0 {
-        message.push_str(&format!(
-            " Please make the caption shorter by {extra} character{}.",
-            if extra == 1 { "" } else { "s" }
-        ));
+        message.push(' ');
+        message.push_str(&trn(keys::Q_CORE_CAPTION_SHORTER_BY, extra));
     }
     let current = (shown
         + if kind == PremiumLimitKind::Caption {

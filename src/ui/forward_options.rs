@@ -84,11 +84,7 @@ impl QiroApp {
             .role(Role::Button)
             .aria_label(tr(keys::Q_OPS_FORWARD_MESSAGE_TITLE))
             .on_click(cx.listener(|this, _, _, cx| this.open_forward_options(cx)))
-            .child(
-                Icon::new(IconName::Forward)
-                    .size(px(20.))
-                    .text_color(accent()),
-            )
+            .child(crate::ui::pressable::row_icon(IconName::Forward).text_color(accent()))
             .children(thumbs)
             .child(
                 div()
@@ -279,6 +275,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("forward-options-cancel")
                         .label(tr(keys::CANCEL))

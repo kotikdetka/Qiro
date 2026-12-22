@@ -1,5 +1,6 @@
 //! Call state types: 1:1 and group calls.
 use super::*;
+use crate::lang::{keys, tr, tr_with};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -710,13 +711,16 @@ impl CallSummary {
                 // is never stored (it can contain secrets), so any other
                 // code renders as the code only.
                 let line = if *code == 4005000 {
-                    "No answer — the call timed out".to_string()
+                    tr(keys::Q_CORE_NO_ANSWER_THE_CALL_TIMED_OUT).to_string()
                 } else {
-                    format!("Call failed (error {code})")
+                    tr_with(
+                        keys::Q_CORE_CALL_FAILED_ERROR,
+                        &[("code", &code.to_string())],
+                    )
                 };
                 (line, false, false, false)
             }
-            _ => ("Call ended".to_string(), false, false, false),
+            _ => (tr(keys::Q_CORE_CALL_ENDED).to_string(), false, false, false),
         };
         let end = match &call.state {
             CallState::Discarded {

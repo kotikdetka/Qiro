@@ -2,6 +2,7 @@
 //! Playlist), their counts for the tab bar, and the Photos / Videos split.
 use super::*;
 use crate::ids::ChatId;
+use crate::lang::{keys, tr};
 use crate::state::{MediaPurpose, RequestPurpose, SharedMediaTab};
 use crate::telegram::envelope::{ChatKind, MessageSender};
 use crate::telegram::requests::{
@@ -134,7 +135,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             self.session.media.shared_media.fail_profile_unsent(
                 tab,
                 append,
-                "Could not send the request.".to_string(),
+                tr(keys::Q_MEDIA_COULD_NOT_SEND_THE_REQUEST).to_string(),
             );
         }
         result
@@ -172,7 +173,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             self.session.fail_profile_audios(
                 user_id,
                 None,
-                "Could not send the request.".to_string(),
+                tr(keys::Q_MEDIA_COULD_NOT_SEND_THE_REQUEST).to_string(),
             );
         }
         sent
@@ -193,7 +194,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 self.session.fail_profile_audios(
                     user_id,
                     None,
-                    "Could not send the request.".to_string(),
+                    tr(keys::Q_MEDIA_COULD_NOT_SEND_THE_REQUEST).to_string(),
                 );
             }
         }

@@ -60,6 +60,12 @@ impl Session {
         self.bots.group_bot_commands.insert(key, bot_commands);
     }
 
+    /// Whether the chat is a group whose bots have commands.
+    pub fn group_has_bot_commands(&self, chat_id: ChatId) -> bool {
+        self.group_commands_key(chat_id)
+            .is_some_and(|key| !self.group_command_rows(chat_id, key).is_empty())
+    }
+
     /// Which `bot_commands` list a chat reads: basic groups and megagroups
     /// have one, broadcast channels do not (tdesktop `isMegagroup`).
     pub fn group_commands_key(&self, chat_id: ChatId) -> Option<GroupCommandsKey> {

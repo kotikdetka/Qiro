@@ -41,10 +41,10 @@ impl QiroApp {
                 .items_center()
                 .gap_3()
                 .px_3()
-                .py_1p5()
+                .py_1()
                 .text_xs()
                 .text_color(text_muted())
-                .child(Icon::new(IconName::Eye).size(px(16.)))
+                .child(crate::ui::pressable::row_icon(IconName::Eye))
                 .child(label)
                 .child(
                     div()

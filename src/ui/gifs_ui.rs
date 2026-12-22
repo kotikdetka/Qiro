@@ -741,7 +741,7 @@ impl QiroApp {
     fn gif_sections(&self, panel: &GifPanel, cx: &mut Context<Self>) -> AnyElement {
         let metrics = self.chrome_metrics();
         let shown = GifSection::of(self.pickers.gif_tab.wanted(), panel);
-        let glyph = |icon| Icon::new(icon).size(px(18.)).into_any_element();
+        let glyph = |icon| Icon::new(icon).size(px(20.)).into_any_element();
         let mut sections = vec![
             (
                 GifSection::Saved,
@@ -757,10 +757,7 @@ impl QiroApp {
         sections.extend(panel.provider_emojis.iter().map(|emoji| {
             (
                 GifSection::Emoji(emoji.clone()),
-                div()
-                    .text_size(px(18.))
-                    .child(emoji.clone())
-                    .into_any_element(),
+                crate::ui::emoji_sprites::drawn(emoji, px(18.)),
                 SharedString::from(emoji.clone()),
             )
         }));

@@ -179,7 +179,11 @@ impl QiroApp {
 
     /// The chat list column in the layout: whole, narrowed while it slides
     /// (the list keeps its width and slides out to the left), or gone.
-    pub(super) fn docked_sidebar(&self, layout: &ShellLayout, cx: &App) -> Option<AnyElement> {
+    pub(super) fn docked_sidebar(
+        &self,
+        layout: &ShellLayout,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let rail = self.folder_rail_width();
         let full = layout.gutter() + layout.list? + rail;
         let visible = layout.list_column(rail);

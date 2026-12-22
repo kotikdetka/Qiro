@@ -8,13 +8,11 @@
 "qro_people_abort" = "Прервать";
 "qro_people_about_copied" = "Описание скопировано в буфер обмена";
 "qro_people_action_failed" = "Не удалось выполнить действие";
-"qro_people_activate" = "Активировать";
 "qro_people_add_a_personal_channel" = "Добавить личный канал";
 "qro_people_add_contact" = "Добавить контакт";
 "qro_people_add_link_previews" = "Добавить предпросмотр ссылок";
 "qro_people_add_member_s" = "Добавить участников ({len})";
 "qro_people_add_members" = "▾ Добавить участников";
-"qro_people_add_members_2" = "▸ Добавить участников";
 "qro_people_add_name" = "Добавить имя";
 "qro_people_add_your_birthday" = "Добавить день рождения";
 "qro_people_adding_members" = "Добавление участников";
@@ -170,7 +168,6 @@
 "qro_people_custom_titles_need_a_live" = "Для титулов нужно подключение (демо)";
 "qro_people_dana" = "Дана";
 "qro_people_day" = "День";
-"qro_people_deactivate" = "Деактивировать";
 "qro_people_decline" = "Отклонить";
 "qro_people_default_icon" = "Значок по умолчанию";
 "qro_people_delete_and_all_its_messages" = "Удалить {name} вместе со всеми сообщениями? Это нельзя отменить.";
@@ -205,7 +202,6 @@
 "qro_people_demo_mode_this_needs_a" = "Демо-режим: для этого нужен активный сеанс.";
 "qro_people_demote" = "Разжаловать {name}?";
 "qro_people_demote_2" = "Разжаловать";
-"qro_people_discuss" = "Обсудить";
 "qro_people_edit_messages" = "Редактировать сообщения";
 "qro_people_edit_name" = "Изменить имя";
 "qro_people_edit_profile" = "Изменить профиль";
@@ -268,17 +264,10 @@
 "qro_people_load_more" = "Загрузить ещё";
 "qro_people_load_refresh_group_packs" = "Загрузить / обновить наборы стикеров группы";
 "qro_people_loading" = "Загрузка…";
-"qro_people_loading_administrators" = "Загрузка администраторов…";
 "qro_people_loading_contacts" = "Загрузка контактов…";
-"qro_people_loading_emoji" = "Загрузка эмодзи…";
-"qro_people_loading_icons" = "Загрузка значков";
 "qro_people_loading_invite_links" = "Загрузка ссылок-приглашений…";
 "qro_people_loading_join_requests" = "Загрузка заявок на вступление…";
-"qro_people_loading_members" = "Загрузка участников…";
 "qro_people_loading_packs" = "Загрузка наборов…";
-"qro_people_loading_rights" = "Загрузка прав…";
-"qro_people_loading_saved_chats" = "Загрузка сохранённых чатов";
-"qro_people_loading_welcome_messages" = "Загрузка приветственных сообщений…";
 "qro_people_location" = "Местоположение: {value}";
 "qro_people_main_profile_photo_updated" = "Основное фото профиля обновлено";
 "qro_people_manage_channel" = "Управление каналом";
@@ -338,7 +327,6 @@
 "qro_people_on" = "Вкл.";
 "qro_people_only_groups_with_more_than" = "Темы можно включить только в группах с более чем {forum_min_members} участниками.";
 "qro_people_open_on_map" = "Открыть на карте";
-"qro_people_open_the_discussion_group" = "Открыть группу обсуждения";
 "qro_people_opening_the_camera" = "Открытие камеры…";
 "qro_people_owner" = "👑 Владелец";
 "qro_people_pack" = "Набор {current}";
@@ -358,7 +346,6 @@
 "qro_people_pick_at_least_one_contact" = "Выберите хотя бы один контакт для добавления";
 "qro_people_pinned_2" = " · закреплено";
 "qro_people_pinning_needs_a_live_connection" = "Для закрепления нужно подключение (демо)";
-"qro_people_press_check_to_validate_the" = "Нажмите «Проверить», чтобы проверить имя пользователя.";
 "qro_people_primary_link" = "Основная ссылка";
 "qro_people_profile_edits_need_a_signed" = "Для изменения профиля нужен выполненный вход в аккаунт.";
 "qro_people_profile_photo_changes_need_a" = "Для изменения фото профиля нужно подключение (демо)";
@@ -451,7 +438,7 @@
 "qro_people_the_contact" = "Контакт";
 "qro_people_the_group" = "группу";
 "qro_people_the_group_chat_will_be" = "Групповой чат будет разделён на темы, созданные администраторами или пользователями. Сначала группа будет преобразована в супергруппу.";
-"qro_people_the_topic_list_arrives_via" = "Список тем загружается через getForumTopics.";
+"qro_people_the_topic_list_arrives_via" = "Здесь появятся темы этой группы.";
 "qro_people_the_year_is_optional_your" = "Год указывать необязательно. Ваши контакты видят день рождения в вашем профиле.";
 "qro_people_they_will_become_a_regular" = "Он станет обычным участником и потеряет все права администратора.";
 "qro_people_this_chat" = "этот чат";
@@ -516,7 +503,6 @@
 "qro_people_you_dont_have_any_groups" = "У вас нет групп, которые можно связать.";
 "qro_people_your_birthday" = "Ваш день рождения";
 "qro_people_your_recent_and_favorite_animated" = "Здесь отображаются ваши недавние и избранные анимированные стикеры.";
-"qro_people_your_saved_messages_are_being" = "Ваши сохранённые сообщения группируются по чатам.";
 // The Contacts import box: choose a .vcf file, see what it holds, then import.
 "qro_people_import_choose_text" = "Выберите файл .vcf с контактами для импорта. Импортируются только карточки с номером телефона.";
 "qro_people_import_choose_file" = "Выбрать файл…";
@@ -570,3 +556,10 @@
 "qro_people_you_joined_group" = "Вы вступили в группу: {date}";
 "qro_people_you_joined_channel" = "Вы подписались на канал: {date}";
 "qro_people_edit_short" = "Изменить";
+"qro_people_status_owner" = "владелец";
+"qro_people_status_member" = "участник";
+"qro_people_status_restricted" = "ограничен";
+"qro_people_status_banned" = "заблокирован";
+"qro_people_status_left" = "не в группе";
+"qro_people_username_move_up" = "Переместить выше";
+"qro_people_username_move_down" = "Переместить ниже";

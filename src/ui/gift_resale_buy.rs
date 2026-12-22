@@ -23,10 +23,12 @@ use qiro::premium_hub::upgraded::Rarity;
 pub(super) fn price_text(price: GiftPrice) -> String {
     match price {
         GiftPrice::Stars(n) => format!("\u{2605}{}", qiro::premium_hub::group_digits(n)),
-        GiftPrice::TonCents(n) => format!(
-            "{}.{:02} Grams",
-            qiro::premium_hub::group_digits(n / 100),
-            n % 100
+        GiftPrice::TonCents(n) => tr_with(
+            keys::Q_CORE_GRAMS_2,
+            &[
+                ("n", &qiro::premium_hub::group_digits(n / 100)),
+                ("n2", &format!("{:02}", n % 100)),
+            ],
         ),
     }
 }
@@ -69,6 +71,27 @@ impl QiroApp {
             buy.go(step);
         }
         cx.notify();
+    }
+
+    pub(super) fn buy_past_first_step(&self) -> bool {
+        self.session()
+            .and_then(|s| s.payments.gift_market.buy.as_ref())
+            .is_some_and(|buy| buy.step() != BuyStep::View)
+    }
+
+    /// The header's arrow inside the buy box: the previous step. `false`
+    /// on the first one, where the arrow leaves the box.
+    pub(super) fn buy_step_back(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(buy) = self.resale_buy_mut() else {
+            return false;
+        };
+        let previous = match buy.step() {
+            BuyStep::View => return false,
+            BuyStep::Confirm if !buy.recipient.is_self => BuyStep::Send,
+            BuyStep::Send | BuyStep::Confirm => BuyStep::View,
+        };
+        self.set_buy_step(previous, cx);
+        true
     }
 
     fn set_buy_grams(&mut self, grams: bool, cx: &mut Context<Self>) {
@@ -119,11 +142,12 @@ impl QiroApp {
             BuyStep::View => {
                 body = body
                     .child(div().flex().justify_center().child(collectible_tile(
+                        self,
                         ("resale-buy-cover", 0),
                         gift,
-                        session,
                         &roots,
                         160.,
+                        cx,
                     )))
                     .child(
                         div()
@@ -237,10 +261,7 @@ impl QiroApp {
                 if let Some(balance) = session.payments.hub.balance {
                     body = body.child(div().text_xs().text_color(muted).child(tr_with(
                         keys::Q_LEFTOVERS_STARS_BALANCE_IS,
-                        &[(
-                            "amount",
-                            &(qiro::premium_hub::group_digits(balance.stars)).to_string(),
-                        )],
+                        &[("amount", &qiro::premium_hub::group_digits(balance.stars))],
                     )));
                 }
             }
@@ -284,22 +305,6 @@ impl QiroApp {
                 .disabled(sending)
                 .on_click(cx.listener(move |this, _, _, cx| this.confirm_resale_buy(price, cx))),
         };
-        let back = Button::new("resale-buy-back")
-            .label(if step == BuyStep::View {
-                tr(keys::Q_MONEY_BACK)
-            } else {
-                tr(keys::CANCEL)
-            })
-            .ghost()
-            .on_click(cx.listener(move |this, _, window, cx| match step {
-                BuyStep::View => {
-                    this.market_back(cx);
-                    this.close_kit_dialog_if_done(super::shell::DialogKind::GiftMarket, window, cx);
-                }
-                BuyStep::Send => this.set_buy_step(BuyStep::View, cx),
-                BuyStep::Confirm if is_self => this.set_buy_step(BuyStep::View, cx),
-                BuyStep::Confirm => this.set_buy_step(BuyStep::Send, cx),
-            }));
         let title = match step {
             BuyStep::View => name,
             BuyStep::Send => tr(keys::GIFT_SEND_TITLE).to_string(),
@@ -307,13 +312,6 @@ impl QiroApp {
                 tr_with(keys::GIFT_BUY_RESALE_TITLE, &[("name", &name.to_string())])
             }
         };
-        BoxView::new(title, body).footer(
-            div()
-                .flex()
-                .justify_end()
-                .gap_2()
-                .child(back)
-                .child(action.primary()),
-        )
+        BoxView::new(title, body).footer(div().flex().justify_end().gap_2().child(action.primary()))
     }
 }

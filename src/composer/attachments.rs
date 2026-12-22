@@ -1,6 +1,7 @@
 //! Composer attachments: picked, dropped and pasted files.
 
 use super::*;
+use crate::lang::{keys, tr};
 
 /// How the user chose to send a local file.
 /// Video is `inputMessageVideo`, not a document (tdesktop Photo/Video vs File).
@@ -317,7 +318,7 @@ impl ComposerAttachment {
             .iter()
             .map(|(path, kind)| Self::pick(path, *kind))
             .collect::<Option<Vec<_>>>()
-            .ok_or("Could not attach files. Drop existing files, not folders.")?;
+            .ok_or(tr(keys::Q_CORE_COULD_NOT_ATTACH_FILES_DROP_EXISTING_FILES))?;
 
         list.extend(picked);
         Ok(planned.len())

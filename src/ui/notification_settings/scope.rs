@@ -432,7 +432,7 @@ impl QiroApp {
         // One menu for the mute choices, its button naming the current
         // state (was: five loose text buttons under the title).
         let mute_label = if !loaded {
-            tr(keys::Q_PREFS_LOADING)
+            "…"
         } else if muted {
             tr(keys::NOTIFICATION_EXCEPTIONS_MUTED)
         } else {
@@ -481,7 +481,8 @@ impl QiroApp {
                         Button::new(format!("scope-retry-{scope:?}"))
                             .label(tr(keys::Q_CHAT_RETRY))
                             .small()
-                            .ghost()
+                            .secondary()
+                            .rounded_full()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.fetch_notification_settings();
                                 cx.notify();
@@ -630,7 +631,7 @@ impl QiroApp {
         let exceptions_label = match exceptions {
             Some(fetch) => match (fetch.data(), fetch.is_loading()) {
                 (Some(ids), _) => trn(keys::FILTERS_CHATS_COUNT, ids.len()),
-                (None, true) => tr(keys::Q_PREFS_LOADING).to_string(),
+                (None, true) => String::new(),
                 (None, false) => "—".to_string(),
             },
             None => "—".to_string(),
@@ -678,32 +679,36 @@ impl QiroApp {
             // On its way (asked by the page, again after a drop), or failed:
             // then a Retry, never a request every frame.
             let muted = cx.theme().muted_foreground;
+            if !failed {
+                return list
+                    .children(crate::ui::chrome::person_row::waiting_people(2))
+                    .into_any_element();
+            }
             return list
                 .child(
                     div()
                         .flex()
                         .items_center()
                         .gap_2()
-                        .child(div().text_size(px(13.)).text_color(muted).child(if failed {
-                            tr(keys::Q_PREFS_EXCEPTIONS_UNAVAILABLE_REOPEN_THE_DIALOG)
-                        } else {
-                            tr(keys::Q_PREFS_LOADING)
-                        }))
-                        .when(failed, |row| {
-                            row.child(
-                                Button::new(format!("scope-exceptions-retry-{scope:?}"))
-                                    .label(tr(keys::Q_CHAT_RETRY))
-                                    .ghost()
-                                    .small()
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        if let Some(live) = this.live.as_mut() {
-                                            let _ =
-                                                live.driver.retry_notification_exceptions(scope);
-                                        }
-                                        cx.notify();
-                                    })),
-                            )
-                        }),
+                        .child(
+                            div()
+                                .text_size(px(13.))
+                                .text_color(muted)
+                                .child(tr(keys::Q_PREFS_EXCEPTIONS_UNAVAILABLE_REOPEN_THE_DIALOG)),
+                        )
+                        .child(
+                            Button::new(format!("scope-exceptions-retry-{scope:?}"))
+                                .label(tr(keys::Q_CHAT_RETRY))
+                                .secondary()
+                                .rounded_full()
+                                .small()
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    if let Some(live) = this.live.as_mut() {
+                                        let _ = live.driver.retry_notification_exceptions(scope);
+                                    }
+                                    cx.notify();
+                                })),
+                        ),
                 )
                 .into_any_element();
         };

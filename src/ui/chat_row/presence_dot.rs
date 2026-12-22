@@ -1,24 +1,24 @@
-//! The green "online" dot on a row's avatar.
+//! The "online" dot on a row's avatar, in the accent colour.
 
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
-/// An avatar with a green "online" dot at its bottom-right, ringed in the
-/// sidebar color (chat list and contacts).
+/// mokaGram's `dialogsOnlineBadge*`: a 10 ellipse under a 2 px pen of the
+/// row's fill centred on its edge, so a dot of 8 in a box of 12.
+const BOX: f32 = 12.;
+const DOT: f32 = 8.;
+
+/// An avatar with the "online" dot at its bottom-right, ringed in the
+/// sidebar color (contacts and the search's frequent people).
 pub(in crate::ui) fn with_presence_dot(
     avatar: impl IntoElement,
     online: bool,
-    dot: f32,
     cx: &App,
 ) -> impl IntoElement {
-    with_presence_dot_scaled(
-        avatar,
-        if online { 1. } else { 0. },
-        dot,
-        cx.theme().sidebar,
-        cx,
-    )
+    let theme = cx.theme();
+    let scale = if online { 1. } else { 0. };
+    with_presence_dot_scaled(avatar, scale, theme.primary, theme.sidebar)
 }
 
 /// [`with_presence_dot`] with the dot at `scale` (0 hidden, 1 full): the
@@ -28,12 +28,10 @@ pub(in crate::ui) fn with_presence_dot(
 pub(in crate::ui) fn with_presence_dot_scaled(
     avatar: impl IntoElement,
     scale: f32,
-    dot: f32,
+    fill: Hsla,
     // The ring between dot and photo: the row's fill.
     ring: Hsla,
-    cx: &App,
 ) -> impl IntoElement {
-    const RING: f32 = 2.;
     div()
         .relative()
         .flex_none()
@@ -42,26 +40,21 @@ pub(in crate::ui) fn with_presence_dot_scaled(
             this.child(
                 div()
                     .absolute()
-                    .right(px(0.))
+                    .right(px(-1.))
                     .bottom(px(1.))
-                    .size(px(dot))
+                    .size(px(BOX))
                     .flex()
                     .items_center()
                     .justify_center()
                     .child(
                         div()
-                            .size(px(dot * scale))
+                            .size(px(BOX * scale))
                             .flex()
                             .items_center()
                             .justify_center()
                             .rounded_full()
                             .bg(ring)
-                            .child(
-                                div()
-                                    .size(px((dot - 2. * RING) * scale))
-                                    .rounded_full()
-                                    .bg(cx.theme().success),
-                            ),
+                            .child(div().size(px(DOT * scale)).rounded_full().bg(fill)),
                     ),
             )
         })

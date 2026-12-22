@@ -8,7 +8,7 @@
 
 use super::app::QiroApp;
 use super::chat_row::initials_avatar;
-use super::chat_theme::{accent, bg_canvas, border, danger, text_menu, text_muted};
+use super::chat_theme::{accent, bg_canvas, danger, text_menu, text_muted};
 use super::scroll_load::{load_due, loading_row, scrolled_near_end, watch_scroll};
 use super::statistics::format_stat_count;
 use super::statistics_graph::stat_graph_block;
@@ -207,11 +207,9 @@ impl QiroApp {
             .overflow_y_scroll()
             .track_scroll(&self.stories.stats_scroll)
             .on_scroll(watch_scroll(cx, Self::story_forwards_more))
-            .p_2()
-            .rounded_md()
+            .p_4()
+            .rounded(px(22.))
             .bg(bg_canvas())
-            .border_1()
-            .border_color(border())
             .child(
                 div()
                     .text_sm()
@@ -230,12 +228,9 @@ impl QiroApp {
         });
         let Some(state) = state else {
             return panel
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(text_muted())
-                        .child(tr(keys::Q_MEDIA_LOADING_STATISTICS)),
-                )
+                .child(crate::ui::scroll_load::waiting_block(
+                    "media-loading-statistics",
+                ))
                 .into_any_element();
         };
         let info = self.current_story().and_then(|s| s.interaction_info);
@@ -273,12 +268,9 @@ impl QiroApp {
         }
         match &state.statistics {
             StoryStatsFetch::Idle | StoryStatsFetch::Loading { .. } => {
-                panel = panel.child(
-                    div()
-                        .text_sm()
-                        .text_color(text_muted())
-                        .child(tr(keys::Q_MEDIA_LOADING_STATISTICS)),
-                );
+                panel = panel.child(crate::ui::scroll_load::waiting_block(
+                    "media-loading-statistics",
+                ));
             }
             StoryStatsFetch::Failed(message) => {
                 panel = panel

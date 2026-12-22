@@ -192,7 +192,7 @@ fn a_failed_follow_of_the_other_sides_conference_shows_the_failed_call() {
     );
     let summary = session.calls.summary.as_ref().expect("end screen");
     assert_eq!(summary.call_id, 5);
-    assert_eq!(summary.end_line, CONFERENCE_FOLLOW_FAILED);
+    assert_eq!(summary.end_line, conference_follow_failed());
     assert!(session.calls.group_call_error.is_none());
     assert!(session.calls.active_group_call.is_none());
 }

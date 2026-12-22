@@ -15,7 +15,7 @@ use crate::{
     actions::{Cancel, Confirm},
     button::{Button, ButtonVariants as _},
     h_flex,
-    input::{Delete, clear_button, input_style},
+    input::{Delete, FIELD_RADIUS, FIELD_RING, clear_button, input_style},
     v_flex,
 };
 
@@ -251,7 +251,7 @@ impl DatePickerState {
 
     /// Set the format of the value displayed in the picker.
     ///
-    /// Default: `%Y/%m/%d`, followed by the time in the configured precision
+    /// Default: `%d.%m.%Y`, followed by the time in the configured precision
     /// and hour cycle when the picker edits times, e.g. `%H:%M` or `%I:%M %p`.
     pub fn date_format(mut self, format: impl Into<SharedString>) -> Self {
         self.date_format = Some(format.into());
@@ -531,8 +531,8 @@ impl DatePickerState {
             return format.clone();
         }
         match self.edited_time_precision() {
-            Some(precision) => format!("%Y/%m/%d {}", precision.format(self.hour_cycle)).into(),
-            None => "%Y/%m/%d".into(),
+            Some(precision) => format!("%d.%m.%Y {}", precision.format(self.hour_cycle)).into(),
+            None => "%d.%m.%Y".into(),
         }
     }
 }
@@ -650,9 +650,8 @@ impl DatePicker {
                 _ => this.mt_3().pt_3(),
             })
             .gap_3()
+            .items_center()
             .justify_between()
-            .border_t_1()
-            .border_color(cx.theme().border)
             .child(
                 div()
                     .map(|this| match size {
@@ -691,6 +690,12 @@ impl RenderOnce for DatePicker {
             .unwrap_or(placeholder);
 
         let (bg, fg) = input_style(self.disabled, cx);
+        // Qiro: a field like the text inputs: a soft fill, an edge only for
+        // the keyboard's focus.
+        let show_ring = is_focused
+            && !self.disabled
+            && self.focus_ring_enabled
+            && window.last_input_was_keyboard();
 
         let picker_state = self.state.clone();
 
@@ -725,17 +730,18 @@ impl RenderOnce for DatePicker {
                         this.bg(bg)
                             .text_color(fg)
                             .when(self.disabled, |this| this.opacity(0.5))
-                            .border_1()
-                            .border_color(cx.theme().input)
-                            .rounded(cx.theme().radius)
-                            .when(is_focused, |this| {
-                                this.border_1().border_color(cx.theme().ring)
+                            .rounded(if cx.theme().radius > px(0.) {
+                                FIELD_RADIUS
+                            } else {
+                                px(0.)
+                            })
+                            .border(FIELD_RING)
+                            .border_color(if show_ring {
+                                cx.theme().ring
+                            } else {
+                                gpui::transparent_black()
                             })
                     })
-                    .when(
-                        is_focused && self.appearance && !self.disabled && self.focus_ring_enabled,
-                        |this| this.focus_ring_style(window, cx),
-                    )
                     .input_text_size(self.size)
                     .input_size(self.size)
                     .when(!state.open && !self.disabled, |this| {

@@ -9,7 +9,7 @@ use super::message_media::{MediaCorners, spoiler_surface};
 use super::message_text::{MONO_FONT, format_unix_date_time};
 use super::wallet_notice::notice_button;
 use gpui_kit::component::button::*;
-use gpui_kit::component::description_list::DescriptionList;
+use gpui_kit::component::description_list::{DescriptionList, DescriptionText};
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -25,25 +25,20 @@ use std::path::PathBuf;
 /// One Gram in nanograms, for the hint's rate line.
 const ONE_GRAM: i64 = 1_000_000_000;
 
-/// Label and value pairs as a kit description list (one column).
-pub(super) fn facts(items: impl IntoIterator<Item = (String, String)>) -> DescriptionList {
+/// Label and value pairs as mokaGram's rounded table (one column).
+pub(super) fn facts<V: Into<DescriptionText>>(
+    items: impl IntoIterator<Item = (String, V)>,
+) -> DescriptionList {
     items.into_iter().fold(
         DescriptionList::horizontal()
             .columns(1)
-            .bordered(false)
+            .bordered(true)
             .small()
+            .radius(px(22.))
+            .cell_padding(px(13.), px(10.))
             .label_width(px(140.)),
-        |list, (label, value)| list.item(SharedString::from(label), SharedString::from(value), 1),
+        |list, (label, value)| list.item(SharedString::from(label), value, 1),
     )
-}
-
-fn back_button(cx: &mut Context<QiroApp>) -> AnyElement {
-    Button::new("money-back")
-        .label(tr(keys::Q_MONEY_BACK_2))
-        .ghost()
-        .small()
-        .on_click(cx.listener(|this, _, _, cx| this.money_back(cx)))
-        .into_any_element()
 }
 
 /// An address in groups of four with Copy Address and View in Explorer.
@@ -58,7 +53,10 @@ pub(super) fn address_block(
     div()
         .flex()
         .flex_col()
-        .gap_1()
+        .gap_2()
+        .p(px(16.))
+        .rounded(px(22.))
+        .bg(cx.theme().tokens.group_box)
         .child(
             div()
                 .text_xs()
@@ -75,12 +73,14 @@ pub(super) fn address_block(
         .child(
             div()
                 .flex()
-                .gap_1()
+                .gap_2()
                 .child(
                     Button::new((id, 1u64))
                         .label(tr(keys::Q_MONEY_COPY_ADDRESS))
-                        .ghost()
-                        .small()
+                        .secondary()
+                        .h(px(36.))
+                        .flex_1()
+                        .rounded_full()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.copy_ton_address(copy.clone(), cx);
                         })),
@@ -88,8 +88,10 @@ pub(super) fn address_block(
                 .child(
                     Button::new((id, 2u64))
                         .label(tr(keys::Q_MONEY_VIEW_IN_EXPLORER))
-                        .ghost()
-                        .small()
+                        .secondary()
+                        .h(px(36.))
+                        .flex_1()
+                        .rounded_full()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.open_ton_explorer(&open, cx);
                         })),
@@ -114,7 +116,7 @@ pub(super) fn nft_thumb(
         .flex()
         .items_center()
         .justify_center()
-        .rounded_md()
+        .rounded(px(if side > 64. { 22. } else { 12. }))
         .overflow_hidden()
         .bg(cx.theme().secondary);
     let path = nft.thumbnail.as_ref().and_then(|thumb| {
@@ -148,13 +150,15 @@ pub(super) fn tx_lookup_state(error: Option<&str>, cx: &mut Context<QiroApp>) ->
         .flex()
         .flex_col()
         .gap_2()
-        .child(back_button(cx))
-        .child(
-            div()
-                .text_sm()
-                .text_color(cx.theme().muted_foreground)
-                .child(error.unwrap_or(tr(keys::Q_MONEY_LOADING)).to_string()),
-        )
+        .map(|col| match error {
+            Some(error) => col.child(
+                div()
+                    .text_sm()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(error.to_string()),
+            ),
+            None => col.children(super::gift_send_ui::waiting_rows(4)),
+        })
         .into_any_element()
 }
 
@@ -172,8 +176,7 @@ pub(super) fn tx_details(
         .flex()
         .flex_col()
         .gap_2()
-        .debug_selector(|| "money-tx-details".to_string())
-        .child(back_button(cx));
+        .debug_selector(|| "money-tx-details".to_string());
     if let own::TxKind::NftTransfer { nft, .. } = &tx.kind {
         col = col.child(div().flex().justify_center().child(nft_thumb(
             "money-tx-nft",
@@ -319,7 +322,10 @@ pub(super) fn tx_details(
         col.child(
             Button::new("money-tx-explorer")
                 .label(tr(keys::Q_MONEY_VIEW_IN_EXPLORER))
-                .outline()
+                .secondary()
+                .w_full()
+                .h(px(44.))
+                .rounded_full()
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.open_link(&url, cx);
                 })),
@@ -341,7 +347,6 @@ pub(super) fn nft_details(
         .flex_col()
         .gap_2()
         .debug_selector(|| "money-nft-details".to_string())
-        .child(back_button(cx))
         .child(div().flex().justify_center().child(nft_thumb(
             "money-nft-big",
             session,

@@ -13,15 +13,19 @@ use qiro::peer_qr::state::{CustomQr, QrPeer, QrSubject};
 use qiro::telegram::envelope::ChatKind;
 
 /// The QR button at the end of a profile row (tdesktop `AddQrButton`):
-/// a 34 round button with the 20 `menu/qr_code` glyph. The row under it
-/// copies on click, so the click stops here.
+/// a 34 round button with the 24 `menu/qr_code` glyph in the accent
+/// colour. The row under it copies on click, so the click stops here.
 pub(in crate::ui) fn qr_row_button(
     id: impl Into<ElementId>,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Button {
     let label = tr(keys::GROUP_INVITE_CONTEXT_QR);
     Button::new(id)
-        .icon(gpui_kit::component::Icon::new(IconName::QrCode).size(px(20.)))
+        .icon(
+            gpui_kit::component::Icon::new(IconName::QrCode)
+                .size(px(20.))
+                .text_color(crate::ui::chat_theme::accent()),
+        )
         .ghost()
         .rounded_full()
         .size(px(34.))

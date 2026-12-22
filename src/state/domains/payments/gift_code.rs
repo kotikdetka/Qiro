@@ -1,5 +1,6 @@
 //! A Premium gift code opened from `t.me/giftcode/<code>`: what
 //! `checkPremiumGiftCode` said and the progress of an explicit Apply.
+use crate::lang::{keys, tr, tr_with};
 use crate::state::*;
 use crate::telegram::envelope::GiftCodeInfoData;
 
@@ -133,7 +134,7 @@ impl Session {
                 if is_ours(pending, RequestPurpose::CheckPremiumGiftCode, *check) =>
             {
                 lookup.stage = GiftCodeStage::Failed(
-                    "This gift code link has expired or is not valid.".into(),
+                    tr(keys::Q_CORE_THIS_GIFT_CODE_LINK_HAS_EXPIRED_OR).into(),
                 );
             }
             GiftCodeStage::Applying { request, info }
@@ -141,7 +142,10 @@ impl Session {
             {
                 lookup.stage = GiftCodeStage::ApplyFailed {
                     info: info.clone(),
-                    error: format!("Couldn't use the gift code: {}", error_reason(err)),
+                    error: tr_with(
+                        keys::Q_CORE_COULDNT_USE_THE_GIFT_CODE,
+                        &[("err", &error_reason(err))],
+                    ),
                 };
             }
             _ => {}

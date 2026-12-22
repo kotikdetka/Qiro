@@ -71,12 +71,9 @@ impl QiroApp {
         );
         if status_missing {
             section = if status_in_flight {
-                section.child(
-                    div()
-                        .text_xs()
-                        .text_color(muted)
-                        .child(tr(keys::Q_MONEY_LOADING_BOOST_STATUS)),
-                )
+                section.child(crate::ui::scroll_load::waiting_block(
+                    "money-loading-boost-status",
+                ))
             } else {
                 section.child(
                     div()
@@ -93,7 +90,8 @@ impl QiroApp {
                         .child(
                             Button::new("boosts-status-retry")
                                 .label(tr(keys::Q_MONEY_RETRY))
-                                .ghost()
+                                .secondary()
+                                .rounded_full()
                                 .small()
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.retry_boost_status(chat_id, cx);

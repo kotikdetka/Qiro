@@ -11,6 +11,7 @@
 
 use super::super::app::QiroApp;
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::StyledExt as _;
 use gpui_kit::component::button::*;
 use gpui_kit::*;
 use qiro::lang::{keys, tr};
@@ -27,9 +28,11 @@ impl QiroApp {
 
 /// A call card on the main window's lock screen: a ringing call that the
 /// locked window's kit box cannot show (the box is a layer of the locked
-/// window, so it is not drawn). `locked_root` stacks the cards.
+/// window, so it is not drawn). `locked_root` stacks the cards. Who calls
+/// stands as in every confirm box: the 48 avatar beside the kind of call.
 pub(in crate::ui) fn lock_call_card(
     id: &'static str,
+    avatar: AnyElement,
     title: String,
     body: String,
     decline: Button,
@@ -39,29 +42,46 @@ pub(in crate::ui) fn lock_call_card(
     let theme = cx.theme();
     div()
         .id(id)
-        .w(px(360.))
-        .p_3()
-        .gap_2()
+        .w(crate::ui::confirm_boxes::CONFIRM_WIDTH)
+        .p_4()
+        .gap_4()
         .flex()
         .flex_col()
-        .rounded(px(16.))
-        .border_1()
-        .border_color(theme.border)
+        .rounded(px(22.))
         .bg(theme.popover)
-        .child(
-            div()
-                .text_sm()
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(title),
-        )
-        .child(div().text_sm().child(body))
+        .text_color(theme.popover_foreground)
+        .shadow(crate::ui::chrome::frames::card_shadow(theme))
         .child(
             div()
                 .flex()
-                .justify_end()
+                .items_center()
+                .gap(px(12.))
+                .child(avatar)
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .text_size(px(16.))
+                                .line_height(px(22.))
+                                .font_semibold()
+                                .child(title),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(14.))
+                                .text_color(theme.muted_foreground)
+                                .child(body),
+                        ),
+                ),
+        )
+        .child(
+            div()
+                .flex()
                 .gap_2()
-                .child(decline)
-                .child(answer),
+                .child(decline.h(px(40.)).flex_1().rounded_full())
+                .child(answer.h(px(40.)).flex_1().rounded_full()),
         )
         .into_any_element()
 }
@@ -111,6 +131,7 @@ impl QiroApp {
 
     fn swap_call_card(&self, ids: SwapCardIds, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (title, caller) = self.swap_call_text()?;
+        let avatar = self.swap_call_avatar()?;
         let decline = Button::new(ids.decline)
             .label(tr(keys::CALL_DECLINE))
             .danger()
@@ -119,7 +140,9 @@ impl QiroApp {
             .label(tr(keys::Q_OPS_END_ANSWER))
             .primary()
             .on_click(cx.listener(|this, _, _, cx| this.answer_swap_call(cx)));
-        Some(lock_call_card(ids.card, title, caller, decline, answer, cx))
+        Some(lock_call_card(
+            ids.card, avatar, title, caller, decline, answer, cx,
+        ))
     }
 }
 

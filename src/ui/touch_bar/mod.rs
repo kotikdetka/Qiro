@@ -14,7 +14,7 @@
 
 use crate::ui::status_note::StatusNote;
 use crate::ui::user_error::user_error_for;
-use qiro::lang::keys;
+use qiro::lang::{keys, tr};
 pub(crate) mod model;
 
 mod mac;
@@ -155,7 +155,7 @@ impl QiroApp {
             pin_of(my_id, false).unwrap_or(Pin {
                 kind: PinKind::SavedMessages,
                 chat_id: None,
-                title: "Saved Messages".into(),
+                title: tr(keys::SAVED_MESSAGES).into(),
                 photo: None,
                 badge: None,
                 online: false,

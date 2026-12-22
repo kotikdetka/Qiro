@@ -7,17 +7,18 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::time_field::{TimeField, TimeFieldState};
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::business_hours_edit::{
-    self as edit, DAY, Interval, WEEKDAYS, day_from_clock, day_summary, extract_day,
-    next_added_interval, replace_day,
+    self as edit, DAY, Interval, day_from_clock, day_summary, extract_day, next_added_interval,
+    replace_day, weekdays,
 };
 use qiro::business_info::{BusinessInfo, OpeningHours};
 use qiro::business_settings::{TimeZone, closest_time_zone};
-use qiro::lang::{keys, tr};
+use qiro::lang::{keys, tr, tr_with};
 use qiro::local_time::{now_unix, utc_offset_at};
 
 fn about() -> &'static str {
@@ -204,7 +205,14 @@ impl QiroApp {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(div().text_sm().child(tr(keys::HOURS_SHOW)))
+                    .gap_3()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_sm()
+                            .child(tr(keys::HOURS_SHOW)),
+                    )
                     .child(
                         Switch::new("business-hours-enable")
                             .checked(enabled)
@@ -217,7 +225,8 @@ impl QiroApp {
                                 }
                                 cx.notify();
                             })),
-                    ),
+                    )
+                    .switch_row(),
             );
         if !enabled {
             return body;
@@ -225,7 +234,7 @@ impl QiroApp {
         let week = self.business_week();
         let hover = cx.theme().secondary;
         let mut days = div().flex().flex_col();
-        for (index, name) in WEEKDAYS.iter().enumerate() {
+        for (index, name) in weekdays().iter().enumerate() {
             let intervals = extract_day(&week, index);
             let open = !intervals.is_empty();
             days = days.child(
@@ -262,7 +271,10 @@ impl QiroApp {
                     .child(
                         Switch::new(("business-day-open", index as u64))
                             .checked(open)
-                            .accessibility_label(format!("{name} open"))
+                            .accessibility_label(tr_with(
+                                keys::Q_CORE_OPEN,
+                                &[("name", &name.to_string())],
+                            ))
                             .on_click(cx.listener(move |this, &on: &bool, _, cx| {
                                 let all_day: &[Interval] = if on { &[(0, DAY)] } else { &[] };
                                 this.set_business_day(index, all_day, cx);
@@ -432,10 +444,10 @@ impl QiroApp {
                             })),
                     ),
                 None => div()
-                    .py_2()
-                    .text_sm()
-                    .text_color(muted)
-                    .child(tr(keys::Q_OPS_LOADING)),
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .children(crate::ui::gift_send_ui::waiting_rows(6)),
             });
         }
         for (index, zone) in zones

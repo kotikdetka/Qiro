@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::ui::chrome::frame::ConversationFrame;
+use qiro::lang::{keys, tr};
 
 impl QiroApp {
     /// The history shows a reply thread's list (`history_body`).
@@ -92,7 +93,7 @@ impl QiroApp {
         let chat_actions = chat.and_then(|chat| {
             chat.supported().then_some((
                 chat.id,
-                chat.is_muted(),
+                session.is_some_and(|s| s.effective_muted(chat)),
                 chat.notification_settings.is_muted_forever(),
                 chat.in_archive(),
             ))

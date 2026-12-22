@@ -1,4 +1,5 @@
 //! Applies TDLib updates and answers for users, contacts, profiles and secret chats.
+use crate::lang::{keys, tr};
 use crate::state::*;
 use crate::telegram::envelope::UsersPayload;
 
@@ -299,7 +300,8 @@ impl Session {
                     };
                 } else if pending.map(|p| p.purpose) == Some(RequestPurpose::ImportContacts) {
                     self.users_state.contacts.outdate();
-                    self.users_state.contacts_notice = Some("Contacts imported.".to_string());
+                    self.users_state.contacts_notice =
+                        Some(tr(keys::Q_CORE_CONTACTS_IMPORTED).to_string());
                 }
             }
             UsersPayload::ProfileShareThemeBackdrops(backdrops) => {

@@ -586,12 +586,9 @@ impl QiroApp {
                     .into_any_element();
             }
             return body
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(muted)
-                        .child(tr(keys::Q_CHATLIST_LOADING_FOLDER)),
-                )
+                .child(crate::ui::scroll_load::waiting_block(
+                    "folder-share-loading",
+                ))
                 .into_any_element();
         };
         if !folder_can_be_shared(&spec) {
@@ -610,12 +607,9 @@ impl QiroApp {
                     .into_any_element();
             }
             return body
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(muted)
-                        .child(tr(keys::Q_CHATLIST_LOADING_LINKS)),
-                )
+                .child(crate::ui::scroll_load::waiting_block(
+                    "chatlist-loading-links",
+                ))
                 .into_any_element();
         };
         let mut list = div().id("folder-share-links").flex().flex_col().gap_1();
@@ -905,6 +899,7 @@ impl QiroApp {
             .flex()
             .justify_end()
             .gap_2()
+            .flex_wrap_reverse()
             .child(
                 Button::new("folder-link-cancel")
                     .label(tr(keys::CANCEL))

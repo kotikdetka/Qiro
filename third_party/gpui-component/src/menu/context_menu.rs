@@ -599,11 +599,12 @@ fn open_menu(trigger: &Rc<Trigger>, position: Point<Pixels>, window: &mut Window
             // closes leaks its PopupMenu entity.
             let _subscription = window.subscribe(&menu, cx, {
                 let shared_state = Rc::downgrade(&shared_state);
-                move |_, _: &DismissEvent, window, _cx| {
+                move |_, _: &DismissEvent, window, cx| {
                     if let Some(shared_state) = shared_state.upgrade() {
                         let mut state = shared_state.borrow_mut();
                         state.open = false;
                         state.selection_input = None;
+                        gpui_base::PopupsClosed::note(window, cx);
                         window.refresh();
                     }
                 }

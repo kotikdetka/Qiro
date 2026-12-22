@@ -1,5 +1,7 @@
 //! Sticker and GIF panel state types.
+
 use super::*;
+use crate::lang::{keys, tr};
 use crate::state::fetch::Fetch;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -558,7 +560,9 @@ pub struct GifSearch {
     pub asked_offset: String,
 }
 
-const GIF_FAILED: &str = "gif request failed";
+fn gif_failed() -> &'static str {
+    tr(keys::Q_CORE_GIF_FAILED)
+}
 
 impl GifPanel {
     /// The saved list was answered, or failed after being asked (it counts
@@ -669,7 +673,7 @@ impl GifPanel {
             return;
         }
         self.saved = Fetch::Failed {
-            error: GIF_FAILED.to_string(),
+            error: gif_failed().to_string(),
             stale: Some(()),
         };
     }
@@ -692,7 +696,7 @@ impl GifPanel {
     /// list's).
     pub fn saved_mutation_failed(&mut self) {
         if !self.saved.is_loading() {
-            self.saved.fail(GIF_FAILED);
+            self.saved.fail(gif_failed());
         }
     }
 
@@ -839,7 +843,7 @@ impl GifPanel {
     /// The search failed, or could not be sent.
     pub fn search_failed_now(&mut self) {
         if let GifList::Search(search) = &mut self.list {
-            search.fetch.fail(GIF_FAILED);
+            search.fetch.fail(gif_failed());
         }
     }
 

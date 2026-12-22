@@ -420,6 +420,12 @@ impl Button {
         self
     }
 
+    /// Set the icon's own size, apart from the button's.
+    pub fn icon_size(mut self, size: impl Into<Size>) -> Self {
+        self.icon_size = Some(size.into());
+        self
+    }
+
     /// Set the tooltip of the button.
     pub fn tooltip(mut self, tooltip: impl Into<SharedString>) -> Self {
         self.tooltip = Some((tooltip.into(), None));
@@ -646,7 +652,19 @@ impl InteractiveElement for Button {
 
 impl RenderOnce for Button {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let style: ButtonVariant = self.variant;
+        // qiro: a labelled button of a dialog's footer is one of its pills: the
+        // plain one is the action, the bare-text one the tonal pill beside it.
+        let footer_pill = crate::dialog::in_footer()
+            && (self.label.is_some() || !self.children.is_empty())
+            && matches!(self.size, Size::Medium | Size::Large)
+            && !matches!(self.variant, ButtonVariant::Link | ButtonVariant::Text);
+        let style: ButtonVariant = match self.variant {
+            _ if footer_pill && self.outline => ButtonVariant::Secondary,
+            ButtonVariant::Ghost if footer_pill => ButtonVariant::Secondary,
+            ButtonVariant::Default if footer_pill => ButtonVariant::Primary,
+            variant => variant,
+        };
+        let outline = self.outline && !footer_pill;
         let interactive = self.interactive();
         let hoverable = self.hoverable();
         let disabled = self.disabled;
@@ -661,12 +679,18 @@ impl RenderOnce for Button {
         let mut base = self.base;
         let children = self.children;
         let instance_style = base.style().clone();
-        let normal_style = style.normal(self.outline, cx);
-        let selected_style = style.selected(self.outline, cx);
-        let disabled_style = style.disabled(self.outline, cx);
+        let normal_style = style.normal(outline, cx);
+        let selected_style = style.selected(outline, cx);
+        let disabled_style = style.disabled(outline, cx);
+        let icon_only = self.label.is_none() && children.is_empty();
         let icon_size = self.icon_size.unwrap_or_else(|| match self.size {
             Size::Size(v) => Size::Size(v * 0.75),
-            _ => self.size,
+            // qiro: one glyph size per kind of button (DESIGN.md «Размер
+            // иконок»): mokaGram's own 24 alone, 16 beside a label.
+            Size::Large | Size::Medium if icon_only => Size::Size(gpui::px(24.)),
+            Size::Small if icon_only => Size::Size(gpui::px(18.)),
+            Size::XSmall if !icon_only => Size::Size(gpui::px(12.)),
+            _ => Size::Size(gpui::px(16.)),
         });
         let has_content = self.icon.is_some() || self.label.is_some() || !children.is_empty();
         // Only borderless variants use this; the others tint their border.
@@ -753,7 +777,7 @@ impl RenderOnce for Button {
             .when(border_corners.bottom_right, |this| {
                 this.rounded_br(rounding)
             })
-            .when(self.variant.is_default() || self.outline, |this| {
+            .when(style.is_default() || outline, |this| {
                 this.when(border_edges.left, |this| this.border_l_1())
                     .when(border_edges.right, |this| this.border_r_1())
                     .when(border_edges.top, |this| this.border_t_1())
@@ -768,13 +792,13 @@ impl RenderOnce for Button {
                     // to the pointer, it is not waiting for another click.
                     .when(interactive, |this| {
                         this.active(|this| {
-                            let active_style = style.active(self.outline, cx);
+                            let active_style = style.active(outline, cx);
                             this.bg(active_style.bg)
                                 .border_color(active_style.border)
                                 .text_color(active_style.fg)
                         })
                         .when_some(hover_group, |this, group| {
-                            let idle_bg = style.hovered(self.outline, cx).bg.opacity(0.5);
+                            let idle_bg = style.hovered(outline, cx).bg.opacity(0.5);
                             this.when(hover_group_held, |this| this.bg(idle_bg))
                                 .group_hover(group, |this| this.bg(idle_bg))
                         })
@@ -787,10 +811,19 @@ impl RenderOnce for Button {
                 if !interactive || selected {
                     return this;
                 }
-                let hover_style = style.hovered(self.outline, cx);
+                let hover_style = style.hovered(outline, cx);
                 this.bg(hover_style.bg)
                     .border_color(hover_style.border)
                     .text_color(hover_style.fg)
+            })
+            .when(footer_pill, |this| {
+                this.h(gpui::px(44.))
+                    .px_4()
+                    .min_w_0()
+                    .flex_grow(1.)
+                    .flex_shrink(1.)
+                    .rounded_full()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
             })
             .line_height(relative(1.25))
             .refine_style(&instance_style);

@@ -3,6 +3,7 @@
 #![deny(clippy::indexing_slicing)]
 
 mod commands_page;
+pub(in crate::ui) mod customize;
 mod deleted_page;
 mod ghost_page;
 mod streamer_page;
@@ -13,7 +14,7 @@ pub(in crate::ui) mod pages;
 
 use super::QiroApp;
 use super::settings_window::rows::{
-    card_note, group, group_with_reset, link_row_tinted, switch_row, switch_row_with_default,
+    card_note, group, group_with_reset, link_row_tinted, switch_row_icon, switch_row_with_default,
 };
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
@@ -217,7 +218,7 @@ impl QiroApp {
                 IconName::Palette,
                 0x34C759,
                 tr(keys::Q_EXTRAS_CUSTOMIZE),
-                |this, _, cx| this.show_settings_page_from_qiro(Page::Appearance, cx),
+                |this, _, cx| this.show_settings_sub(SubPage::ExtrasCustomize, cx),
             ),
             section(
                 "extras-privacy",
@@ -231,7 +232,7 @@ impl QiroApp {
                 IconName::Shield,
                 0x32ADE6,
                 tr(keys::Q_EXTRAS_SECURITY),
-                |this, _, cx| this.show_settings_page_from_qiro(Page::Privacy, cx),
+                |this, _, cx| this.show_settings_page(Page::Privacy, cx),
             ),
             section(
                 "extras-deleted",
@@ -251,7 +252,7 @@ impl QiroApp {
                 "extras-music",
                 IconName::Music,
                 0x5E5CE6,
-                tr(keys::RIGHTS_CHAT_MUSIC),
+                tr(keys::Q_MEDIA_SHARED_TAB_MUSIC),
                 |this, window, cx| this.open_extras_music(window, cx),
             ),
             section(
@@ -259,14 +260,14 @@ impl QiroApp {
                 IconName::Gauge,
                 0x5E5CE6,
                 tr(keys::SETTINGS_PERFORMANCE),
-                |this, _, cx| this.show_settings_page_from_qiro(Page::Power, cx),
+                |this, _, cx| this.show_settings_page(Page::Power, cx),
             ),
             section(
                 "extras-system",
                 IconName::Monitor,
                 0x5E5CE6,
                 tr(keys::Q_EXTRAS_SYSTEM),
-                |this, _, cx| this.show_settings_page_from_qiro(Page::System, cx),
+                |this, _, cx| this.show_settings_page(Page::System, cx),
             ),
             section(
                 "extras-tools",
@@ -298,21 +299,25 @@ impl QiroApp {
     pub(in crate::ui) fn extras_privacy_page(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let ghost_cards = self.ghost_cards(cx);
         let locked = self.private_mode_on();
-        let mut lock_rows = vec![switch_row(
+        let mut lock_rows = vec![switch_row_icon(
             "extras-private-mode",
+            Some(IconName::Lock),
             tr(keys::Q_EXTRAS_PRIVATE_MODE),
             Some(tr(keys::Q_EXTRAS_PRIVATE_MODE_ABOUT)),
             locked,
+            None,
             cx.listener(|this, &on, _, cx| this.set_private_mode(on, cx)),
             cx,
         )];
         lock_rows.extend(LOCK_ROWS.iter().map(|row| {
             let key = row.key;
-            switch_row(
+            switch_row_icon(
                 SharedString::from(format!("extras-lock-{}", key.td_type())),
+                Some(IconName::LockKeyhole),
                 tr(row.title),
                 None,
                 self.chat_prefs.private_mode.is_picked(row),
+                None,
                 cx.listener(move |this, &on, _, cx| {
                     this.set_chat_prefs(cx, |c| c.private_mode.set_picked(key, on))
                 }),
@@ -337,13 +342,14 @@ impl QiroApp {
     pub(in crate::ui) fn extras_chats_page(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let chats = self.chat_prefs.chats;
         type Set = fn(&mut qiro::extras::ChatsPrefs, bool);
-        let row = |id: &'static str, title, about, value: bool, set: Set| {
+        let row = |id: &'static str, icon, title, about, value: bool, set: Set| {
             // The default is the value whose setting leaves the defaults as they are.
             let defaults = qiro::extras::ChatsPrefs::default();
             let mut on = defaults;
             set(&mut on, true);
-            switch_row_with_default(
+            switch_row_icon(
                 id,
+                Some(icon),
                 tr(title),
                 Some(tr(about)),
                 value,
@@ -372,6 +378,7 @@ impl QiroApp {
         let mut messages = vec![
             row(
                 "extras-short-edited",
+                IconName::Pencil,
                 keys::Q_EXTRAS_SHORT_EDITED,
                 keys::Q_EXTRAS_SHORT_EDITED_ABOUT,
                 chats.short_edited,
@@ -379,6 +386,7 @@ impl QiroApp {
             ),
             row(
                 "extras-reveal-spoilers",
+                IconName::Eye,
                 keys::Q_EXTRAS_REVEAL_SPOILERS,
                 keys::Q_EXTRAS_REVEAL_SPOILERS_ABOUT,
                 chats.reveal_spoilers,
@@ -387,6 +395,7 @@ impl QiroApp {
         ];
         let time = vec![row(
             "extras-show-seconds",
+            IconName::Clock,
             keys::Q_EXTRAS_SHOW_SECONDS,
             keys::Q_EXTRAS_SHOW_SECONDS_ABOUT,
             chats.show_seconds,
@@ -394,6 +403,7 @@ impl QiroApp {
         )];
         let ads = vec![row(
             "extras-hide-sponsored",
+            IconName::Megaphone,
             keys::Q_EXTRAS_HIDE_SPONSORED,
             keys::Q_EXTRAS_HIDE_SPONSORED_ABOUT,
             chats.hide_sponsored,
@@ -401,6 +411,7 @@ impl QiroApp {
         )];
         let select = row(
             "extras-select-more",
+            IconName::ListChecks,
             keys::Q_EXTRAS_SELECT_MORE,
             keys::Q_EXTRAS_SELECT_MORE_ABOUT,
             chats.select_more,
@@ -409,20 +420,15 @@ impl QiroApp {
         messages.push(select);
         messages.push(row(
             "extras-hide-blocked",
+            IconName::Ban,
             keys::Q_EXTRAS_HIDE_BLOCKED,
             keys::Q_EXTRAS_HIDE_BLOCKED_ABOUT,
             chats.hide_blocked,
             |c, on| c.hide_blocked = on,
         ));
-        let stories = vec![row(
-            "extras-hide-stories",
-            keys::Q_EXTRAS_HIDE_STORIES,
-            keys::Q_EXTRAS_HIDE_STORIES_ABOUT,
-            chats.hide_stories,
-            |c, on| c.hide_stories = on,
-        )];
         let profile = vec![row(
             "extras-show-reg-date",
+            IconName::CalendarDays,
             keys::Q_EXTRAS_SHOW_REG_DATE,
             keys::Q_EXTRAS_SHOW_REG_DATE_ABOUT,
             chats.show_reg_date,
@@ -450,7 +456,6 @@ impl QiroApp {
                 ads,
                 &[|c, on| c.hide_sponsored = on],
             ))
-            .child(group(None, stories))
             .child(reset_group(
                 "extras-reset-profile",
                 keys::Q_EXTRAS_CHATS_PROFILE,

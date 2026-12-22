@@ -38,11 +38,9 @@ impl QiroApp {
             };
             let mut body = div().flex().flex_col().gap_3();
             if session.payments.checkout.is_loading() {
-                body = body.child(
-                    div()
-                        .text_sm()
-                        .child(tr(keys::Q_MONEY_LOADING_PAYMENT_FORM)),
-                );
+                body = body.child(crate::ui::scroll_load::waiting_block(
+                    "money-loading-payment-form",
+                ));
             }
             if let Some(note) = session.payments.checkout.note() {
                 body = body.child(
@@ -245,9 +243,11 @@ impl QiroApp {
             let mut body = div().flex().flex_col().gap_3();
             if let Some(subs) = session.payments.star_subscriptions.data() {
                 body = body.child(
-                    div()
-                        .flex()
+                    crate::ui::settings_window::rows::card(cx)
+                        .flex_row()
                         .justify_between()
+                        .px(px(22.))
+                        .py(px(12.))
                         .text_size(px(15.))
                         .child(div().child(tr(keys::Q_MONEY_STAR_BALANCE)))
                         .child(div().font_semibold().child(crate::ui::earn::stars_label(
@@ -262,9 +262,12 @@ impl QiroApp {
                             .text_color(cx.theme().muted_foreground)
                             .child(crate::ui::earn::stars_label(
                                 12.,
-                                format!(
-                                    "{} needed to extend expiring subscriptions",
-                                    subs.required_star_count
+                                tr_with(
+                                    keys::Q_CORE_NEEDED_TO_EXTEND_EXPIRING_SUBSCRIPTIONS,
+                                    &[(
+                                        "required_star_count",
+                                        &subs.required_star_count.to_string(),
+                                    )],
                                 ),
                             )),
                     );
@@ -273,12 +276,7 @@ impl QiroApp {
             if session.payments.star_subscriptions.is_loading()
                 && session.payments.star_subscriptions.data().is_none()
             {
-                body = body.child(
-                    div()
-                        .text_sm()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(tr(keys::Q_MONEY_LOADING_SUBSCRIPTIONS)),
-                );
+                body = body.children(crate::ui::gift_send_ui::waiting_rows(3));
             }
             if let Some(err) = session.payments.star_subscriptions.error() {
                 body = body.child(div().text_sm().child(err.to_string()));

@@ -22,7 +22,6 @@ use super::video_editor_stage::EditorStage;
 use super::video_editor_timeline::EditorMotion;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::dialog::Dialog;
-use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::composer::{
     AttachmentExtras, AttachmentKind, EditMediaKind, GifMode, VideoEdit, VideoPrep,
@@ -314,7 +313,7 @@ impl QiroApp {
         if for_set && !info.is_some_and(|info| qiro::sticker_video::accepts_source(&info)) {
             self.close_video_editor(cx);
             self.close_kit_dialog_if_done(DialogKind::VideoEditor, window, cx);
-            self.set_note(StatusNote::error(qiro::sticker_video::BAD_VIDEO_NOTE));
+            self.set_note(StatusNote::error(qiro::sticker_video::bad_video_note()));
             cx.notify();
             return;
         }
@@ -640,19 +639,15 @@ impl QiroApp {
         };
         let body = app.update(cx, |this, cx| this.video_editor_layer(cx));
         let body = Rc::new(Cell::new(Some(body)));
-        // Nearly the whole window, edge to edge inside the kit's margin, on
-        // the layer's own dark background.
+        // The whole window, edge to edge, on the layer's own dark background.
         dialog
             .overlay(true)
             .close_button(false)
-            .w(px(100_000.))
-            .margin_top(px(0.))
+            .full_window()
             .p_0()
             .bg(palette::layer())
-            .border_color(palette::layer())
-            .content(move |content, window, cx| {
-                let margin = cx.theme().spacing_tokens().lg;
-                let height = (window.viewport_size().height - margin * 2.).max(px(320.));
+            .content(move |content, window, _| {
+                let height = window.viewport_size().height;
                 let body = body.take().unwrap_or_else(|| div().into_any_element());
                 content.child(div().h(height).w_full().child(body))
             })

@@ -94,12 +94,12 @@ pub fn decide_call_notify(input: &CallNotifyInput) -> Option<CallNotification> {
         return None;
     }
     let kind = if input.is_video {
-        "Incoming video call"
+        tr(keys::Q_OPS_INCOMING_VIDEO_CALL)
     } else {
-        "Incoming voice call"
+        tr(keys::Q_OPS_INCOMING_VOICE_CALL)
     };
     let (title, body) = if input.locked {
-        ("Qiro".to_string(), kind.to_string())
+        (tr(keys::Q_MISC_QIRO).to_string(), kind.to_string())
     } else {
         (input.caller.to_string(), kind.to_string())
     };

@@ -32,6 +32,7 @@
 "qro_notes_stories_skipped#other" = "Skipped {count} stories that can't be added to albums.";
 "qro_notes_couldnt_do" = "Couldn't {what}.";
 "qro_notes_failed_log_out" = "Couldn't log out.";
+"qro_notes_account_already_added" = "This Telegram account is already in Qiro. The second sign-in was closed.";
 "qro_notes_failed_delete_account" = "Couldn't delete the account.";
 "qro_notes_failed_set_account_ttl" = "Couldn't change the self-destruct timer.";
 "qro_notes_failed_set_auto_delete" = "Couldn't change the auto-delete timer.";

@@ -228,13 +228,7 @@ impl QiroApp {
                     .flex()
                     .justify_end()
                     .gap_2()
-                    .child(
-                        Button::new("new-contact-create")
-                            .label(tr(keys::ADD_CONTACT))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.submit_new_contact(window, cx);
-                            })),
-                    )
+                    .flex_wrap_reverse()
                     .child(
                         Button::new("new-contact-cancel")
                             .label(tr(keys::CANCEL))
@@ -242,6 +236,13 @@ impl QiroApp {
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.close_add_contact_dialog(cx);
                                 this.close_kit_dialog_if_done(DialogKind::AddContact, window, cx);
+                            })),
+                    )
+                    .child(
+                        Button::new("new-contact-create")
+                            .label(tr(keys::ADD_CONTACT))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.submit_new_contact(window, cx);
                             })),
                     );
                 (body, footer)

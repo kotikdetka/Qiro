@@ -15,6 +15,7 @@ use gpui_kit::component::{Root, StyledExt, TitleBar};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::ids::ChatId;
+use qiro::lang::{keys, tr};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -246,6 +247,7 @@ impl Render for ChatWindowView {
                 app.sync_viewer_hdr(window);
                 app.per_window_upkeep(window, cx);
             }
+            app.settle_layers(false, window, cx);
             let body = app.chat_window_body(chat_id, window, cx);
             // A submenu opened by key focuses its first row once drawn.
             app.frame.menu.items.apply_pending_focus(window, cx);
@@ -367,7 +369,7 @@ impl ChatWindowView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let chat_id = self.chat_id;
-        let title = "Qiro".to_string();
+        let title = tr(keys::Q_MISC_QIRO).to_string();
         if self.title_shown != title {
             window.set_window_title(&title);
             self.title_shown = title;
@@ -381,6 +383,8 @@ impl ChatWindowView {
             // The viewer the lock closed gives the window back its full
             // screen Space here too, before its deadline passes unseen.
             app.viewer_follow_window_fullscreen(window);
+            // No picture of the unlocked window over the lock screen.
+            app.frame.surfaces.layers = Default::default();
             let body = app.chat_window_body(chat_id, window, cx);
             let strip = (app.look(), app.window_backdrop_layer(cx));
             app.set_window_scope(outer);
@@ -532,7 +536,7 @@ pub(super) fn open_chat_window(
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         window_min_size: Some(size(px(380.), px(400.))),
         titlebar: Some(TitlebarOptions {
-            title: Some("Qiro".into()),
+            title: Some(tr(keys::Q_MISC_QIRO).into()),
             appears_transparent: super::super::window_frame::titlebar_hidden(),
             ..TitleBar::title_bar_options()
         }),

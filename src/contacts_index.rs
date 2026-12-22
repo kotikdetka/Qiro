@@ -11,6 +11,7 @@
 //! letters when the column is too short for all of them.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr};
 use crate::state::ContactRow;
 use crate::telegram::envelope::UserStatusKind;
 
@@ -35,8 +36,8 @@ impl SortMode {
     /// Label of the button that switches *to* the other mode.
     pub fn switch_label(self) -> &'static str {
         match self {
-            Self::Online => "Sort by name",
-            Self::Alphabet => "Sort by last seen",
+            Self::Online => tr(keys::Q_CORE_SORT_BY_NAME),
+            Self::Alphabet => tr(keys::Q_CORE_SORT_BY_LAST_SEEN),
         }
     }
 }
@@ -292,7 +293,9 @@ pub fn jump_offset(stop: &SectionStop, total_height: f32, viewport: f32) -> f32 
 }
 
 /// Text copied by "Invite friends": the message the mobile clients share.
-pub const INVITE_TEXT: &str = "Hey, I'm on Telegram. Join me: https://telegram.org/dl";
+pub fn invite_text() -> &'static str {
+    tr(keys::Q_CORE_INVITE_TEXT)
+}
 
 #[cfg(test)]
 mod tests {

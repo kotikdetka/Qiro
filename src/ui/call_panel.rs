@@ -292,6 +292,7 @@ impl QiroApp {
         };
         Some(
             div()
+                // square: a full-width strip; the Cards look rounds it (tinted_tile_frame).
                 .id("call-bar")
                 .h(px(38.))
                 .map(|this| self.tinted_tile_frame(this, cx))
@@ -717,10 +718,14 @@ impl Render for CallPanel {
                         .py(px(4.))
                         .rounded_full()
                         .bg(call_chrome::pill())
-                        .text_size(px(18.))
                         .flex()
+                        .items_center()
                         .gap(px(4.))
-                        .children(snap.emojis.iter().map(|emoji| div().child(emoji.clone())))
+                        .children(
+                            snap.emojis
+                                .iter()
+                                .map(|emoji| crate::ui::emoji_sprites::drawn(emoji, px(18.))),
+                        )
                         .children(
                             snap.signal_bars
                                 .map(|bars| notices::signal_bars(bars, notices::BarsStyle::Panel)),

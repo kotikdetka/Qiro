@@ -14,6 +14,7 @@ use gpui_kit::component::button::*;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -23,7 +24,7 @@ use qiro::giveaway::{
     gift_code_months, gift_code_price,
 };
 use qiro::ids::ChatId;
-use qiro::lang::{keys, tr, tr_with, trn};
+use qiro::lang::{keys, tr, tr_with, trn, trn_with};
 use qiro::local_time::now_unix;
 use qiro::state::{GiveawayOptions, Session};
 use qiro::telegram::envelope::{ChatKind, format_payment_price};
@@ -191,11 +192,12 @@ impl QiroApp {
                                 this.edit_giveaway(cx, |d| d.set_days_ahead(now, days - 1));
                             })),
                     )
-                    .child(div().id("giveaway-date").text_sm().child(format!(
-                        "{} · in {} day{}",
-                        day_text(draft.selection_date),
-                        days,
-                        if days == 1 { "" } else { "s" }
+                    .child(div().id("giveaway-date").text_sm().child(tr_with(
+                        keys::Q_CORE_DATE_IN_DAYS,
+                        &[
+                            ("date", &day_text(draft.selection_date)),
+                            ("days", &trn(keys::DAYS, days)),
+                        ],
                     )))
                     .child(
                         Button::new("giveaway-days-more")
@@ -220,8 +222,15 @@ impl QiroApp {
                     .flex()
                     .items_center()
                     .justify_between()
+                    .gap_3()
                     .pt_3()
-                    .child(div().text_sm().child(tr(keys::GIVEAWAY_SHOW_WINNERS)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_sm()
+                            .child(tr(keys::GIVEAWAY_SHOW_WINNERS)),
+                    )
                     .child(
                         Switch::new("giveaway-show-winners")
                             .checked(draft.has_public_winners)
@@ -229,7 +238,8 @@ impl QiroApp {
                             .on_click(cx.listener(|this, &on: &bool, _, cx| {
                                 this.edit_giveaway(cx, |d| d.has_public_winners = on);
                             })),
-                    ),
+                    )
+                    .switch_row(),
             )
             .child(about_line(tr(keys::GIVEAWAY_SHOW_WINNERS_ABOUT)));
         body
@@ -380,14 +390,10 @@ impl QiroApp {
         let users = draft.award_user_ids.len();
         let (currency, amount) =
             gift_code_price(options.premium_options(), draft.premium_months, users)?;
-        Some(format!(
-            "{} for {users} Premium {}",
-            format_payment_price(&currency, amount),
-            if users == 1 {
-                "subscription"
-            } else {
-                "subscriptions"
-            }
+        Some(trn_with(
+            keys::Q_CORE_PRICE_PREMIUM_SUBS,
+            users,
+            &[("price", &format_payment_price(&currency, amount))],
         ))
     }
 
@@ -572,7 +578,8 @@ impl QiroApp {
                             .child(
                                 Button::new("giveaway-award-retry")
                                     .label(tr(keys::Q_MONEY_RETRY))
-                                    .ghost()
+                                    .secondary()
+                                    .rounded_full()
                                     .small()
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.load_more_award_members(cx);
@@ -580,12 +587,7 @@ impl QiroApp {
                             ),
                     );
                 } else if list.is_loading() {
-                    body = body.child(
-                        div()
-                            .text_sm()
-                            .text_color(muted)
-                            .child(tr(keys::Q_MONEY_LOADING_MEMBERS)),
-                    );
+                    body = body.children(crate::ui::chrome::person_row::waiting_people(3));
                 } else if shown == 0 {
                     body = body.child(
                         div()
@@ -620,7 +622,7 @@ impl QiroApp {
                         list.sort_by_key(|c| c.name.to_lowercase());
                         for country in list.into_iter().take(ROWS_MAX) {
                             let code = country.iso.clone();
-                            let label = format!("{} {}", country.flag, country.name);
+                            let label = country.name.clone();
                             body =
                                 body.child(
                                     Checkbox::new(SharedString::from(format!(
@@ -639,12 +641,9 @@ impl QiroApp {
                         body = body.child(self.countries_failed_row("giveaway", cx));
                     }
                     None => {
-                        body = body.child(
-                            div()
-                                .text_sm()
-                                .text_color(muted)
-                                .child(tr(keys::Q_MONEY_LOADING_COUNTRIES)),
-                        );
+                        body = body.child(crate::ui::scroll_load::waiting_block(
+                            "money-loading-countries",
+                        ));
                     }
                 }
             }

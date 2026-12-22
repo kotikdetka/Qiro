@@ -1,6 +1,7 @@
 //! Connect driver: reactions, pins, links, instant view.
 use super::*;
 use crate::ids::{ChatId, MessageId, RequestId, TopicId};
+use crate::lang::{keys, tr};
 use crate::settings::InstantViewMode;
 use crate::state::MessagesPurpose;
 use crate::state::fetch::Fetch;
@@ -318,7 +319,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 .pinned_messages
                 .entry(chat_id.0)
                 .or_default()
-                .fail("could not send the pinned messages request");
+                .fail(tr(keys::Q_CORE_COULD_NOT_SEND_THE_PINNED_MESSAGES_REQUEST));
             return Err(err);
         }
         Ok(())

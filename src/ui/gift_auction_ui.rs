@@ -11,7 +11,6 @@ use super::gift_manage_ui::hint;
 use super::gift_market_state::MarketBox;
 use super::gift_market_ui::{BoxView, feature_row, two_line_button};
 use super::message_text::format_unix_date_time;
-use super::premium_ui::sticker_tile;
 use super::shell::DialogKind;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
@@ -47,11 +46,12 @@ pub(super) fn auction_title(session: &Session, state: &AuctionState) -> String {
 /// The heading block of the auction boxes: the sticker, an optional
 /// pretitle and the title.
 fn auction_cover(
+    app: &QiroApp,
     session: &Session,
     state: &AuctionState,
     pretitle: Option<&'static str>,
     roots: &[std::path::PathBuf],
-    cx: &App,
+    cx: &mut Context<QiroApp>,
 ) -> Div {
     let preview = session
         .payments
@@ -80,13 +80,12 @@ fn auction_cover(
         .flex_col()
         .items_center()
         .gap_1()
-        .child(sticker_tile(
+        .child(app.gift_sticker(
             ("auction-cover", state.gift_id() as u64),
             sticker,
-            &session.media.files,
-            roots,
             96.,
-            "\u{1F381}",
+            roots,
+            cx,
         ))
         .when_some(pretitle, |col, pretitle| {
             col.child(
@@ -247,7 +246,9 @@ impl QiroApp {
         let Some(state) = session.payments.gift_market.auctions.get(&gift_id) else {
             return BoxView::new(
                 tr(keys::AUCTION_ABOUT_TITLE),
-                div().child(tr(keys::Q_MONEY_LOADING)),
+                v_flex()
+                    .gap_2()
+                    .children(super::gift_send_ui::waiting_rows(5)),
             );
         };
         // Countdowns and the cover change every second.
@@ -257,6 +258,7 @@ impl QiroApp {
         let finished = state.finished(now);
         let title = auction_title(session, state);
         let mut body = div().flex().flex_col().gap_3().child(auction_cover(
+            self,
             session,
             state,
             (!started).then_some(tr(keys::AUCTION_PREVIEW_NAME)),
@@ -273,7 +275,7 @@ impl QiroApp {
                 })),
         );
         let rows = info_rows(state, now, |date| format_unix_date_time(i64::from(date)));
-        body = body.child(super::ton_wallet_details::facts(rows).bordered(true));
+        body = body.child(super::ton_wallet_details::facts(rows));
         if let AuctionPhase::Finished(done) = &state.phase
             && done.average_price > 0
         {
@@ -360,13 +362,12 @@ impl QiroApp {
             .flex()
             .flex_col()
             .gap_3()
-            .child(div().flex().justify_center().child(sticker_tile(
+            .child(div().flex().justify_center().child(self.gift_sticker(
                 ("auction-send-sticker", gift_id as u64),
                 state.gift.sticker.as_ref(),
-                &session.media.files,
-                &roots,
                 96.,
-                "\u{1F381}",
+                &roots,
+                cx,
             )))
             .child(
                 Textarea::new(&self.payments.gift_message_input)
@@ -418,14 +419,7 @@ impl QiroApp {
             ),
             _ => tr(keys::GIFT_SEND_TITLE).to_string(),
         };
-        BoxView::new(title, body).footer(
-            div()
-                .flex()
-                .justify_end()
-                .gap_2()
-                .child(self.market_back_button("auction-send-back", tr(keys::Q_MONEY_BACK), cx))
-                .child(action),
-        )
+        BoxView::new(title, body).footer(div().flex().justify_end().gap_2().child(action))
     }
 
     pub(super) fn change_recipient_box(&mut self, gift_id: i64, cx: &mut Context<Self>) -> BoxView {
@@ -477,7 +471,6 @@ impl QiroApp {
             |s| auction_title(session, s),
         );
         let count = state.map_or(0, AuctionState::acquired);
-        let muted = cx.theme().muted_foreground;
         let mut body = div().flex().flex_col().gap_3();
         match market.acquired.get(&gift_id) {
             Some(Fetch::Failed { .. }) => {
@@ -498,12 +491,7 @@ impl QiroApp {
                 | Fetch::Outdated { held: None, .. }
                 | Fetch::Loading { stale: None, .. },
             ) => {
-                body = body.child(
-                    div()
-                        .text_sm()
-                        .text_color(muted)
-                        .child(tr(keys::Q_MONEY_LOADING)),
-                );
+                body = body.children(super::gift_send_ui::waiting_rows(4));
             }
             Some(
                 Fetch::Ready(list)
@@ -547,17 +535,11 @@ impl QiroApp {
                                 ("n", &gift.round.to_string()),
                             ],
                         )))
-                        .child(super::ton_wallet_details::facts(rows).bordered(true));
+                        .child(super::ton_wallet_details::facts(rows));
                 }
             }
         }
-        BoxView::new(bought_title(count), body).footer(
-            div().flex().justify_end().child(self.market_back_button(
-                "auction-bought-close",
-                tr(keys::CLOSE),
-                cx,
-            )),
-        )
+        BoxView::new(bought_title(count), body)
     }
 
     pub(super) fn variants_box(&mut self, gift_id: i64, cx: &mut Context<Self>) -> BoxView {
@@ -586,25 +568,23 @@ impl QiroApp {
                 keys::Q_LEFTOVERS_COLLECTIBLE_MODELS,
                 count as i64,
             )));
-            let mut grid = div().flex().flex_wrap().gap_2();
+            let mut grid = super::gift_market_ui::collectible_grid();
             for (ix, model) in preview.models.iter().enumerate() {
                 grid = grid.child(
                     div()
-                        .w(px(112.))
                         .p_2()
-                        .rounded_lg()
+                        .rounded(px(16.))
                         .bg(cx.theme().secondary)
                         .flex()
                         .flex_col()
                         .items_center()
                         .gap_1()
-                        .child(sticker_tile(
+                        .child(self.gift_sticker(
                             ("variant-model", ix as u64),
                             model.sticker.as_ref(),
-                            &session.media.files,
-                            &roots,
                             64.,
-                            "\u{1F381}",
+                            &roots,
+                            cx,
                         ))
                         .child(
                             div()
@@ -623,13 +603,7 @@ impl QiroApp {
             }
             body = body.child(grid);
         }
-        BoxView::new(tr(keys::AUCTION_PREVIEW_MODELS_BUTTON), body)
-            .wide()
-            .footer(div().flex().justify_end().child(self.market_back_button(
-                "variants-close",
-                tr(keys::CLOSE),
-                cx,
-            )))
+        BoxView::new(tr(keys::AUCTION_PREVIEW_MODELS_BUTTON), body).wide()
     }
 
     /// Raise the bid of one of the active auctions.
@@ -699,13 +673,12 @@ impl QiroApp {
                             .flex()
                             .items_center()
                             .gap_3()
-                            .child(sticker_tile(
+                            .child(self.gift_sticker(
                                 ("active-auction", gift_id as u64),
                                 state.gift.sticker.as_ref(),
-                                &session.media.files,
-                                &roots,
                                 48.,
-                                "\u{1F381}",
+                                &roots,
+                                cx,
                             ))
                             .child(
                                 div()
@@ -757,11 +730,6 @@ impl QiroApp {
             },
             body,
         )
-        .footer(div().flex().justify_end().child(self.market_back_button(
-            "active-auctions-close",
-            tr(keys::CLOSE),
-            cx,
-        )))
     }
 
     /// The chat-list bar while the user has bids in running auctions
@@ -793,7 +761,7 @@ impl QiroApp {
         } else {
             theme.muted_foreground
         };
-        let (border, fill) = (theme.border, theme.accent.opacity(0.1));
+        let fill = theme.accent.opacity(0.1);
         let single = (list.len() == 1)
             .then(|| list.first().map(AuctionState::gift_id))
             .flatten();
@@ -816,8 +784,6 @@ impl QiroApp {
                 .px_3()
                 .py_2()
                 .rounded(px(16.))
-                .border_1()
-                .border_color(border)
                 .bg(fill)
                 .cursor_pointer()
                 .role(Role::Button)

@@ -10,7 +10,7 @@ use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::component::*;
 use gpui_kit::*;
-use qiro::lang::{keys, tr, tr_with, trn};
+use qiro::lang::{Key, keys, tr, tr_with, trn};
 use zeroize::Zeroize;
 /// Slice A9: account lifecycle UI — the A7 UI half. One "Account" dialog
 /// with the self-destruct TTL picker and the delete-account danger zone.
@@ -182,11 +182,11 @@ impl QiroApp {
         busy: bool,
         error: Option<String>,
     ) -> Div {
-        const PRESETS: [(&str, i32); 4] = [
-            ("Off", 0),
-            ("1 day", 86_400),
-            ("1 week", 604_800),
-            ("1 month", 2_678_400),
+        const PRESETS: [(Key, i32); 4] = [
+            (keys::Q_CORE_OFF_LABEL, 0),
+            (keys::Q_OPS_RESTRICT_DAY, 86_400),
+            (keys::Q_OPS_RESTRICT_WEEK, 604_800),
+            (keys::Q_OPS_RESTRICT_MONTH, 2_678_400),
         ];
         body = body
             .child(
@@ -224,11 +224,9 @@ impl QiroApp {
         body.child(
             RadioGroup::horizontal("default-auto-delete-options")
                 .selected_index(active_ix)
-                .children(
-                    PRESETS
-                        .iter()
-                        .map(|(label, _)| Radio::new(format!("default-ttl-{label}")).label(*label)),
-                )
+                .children(PRESETS.iter().map(|(label, secs)| {
+                    Radio::new(("default-ttl", *secs as usize)).label(tr(*label))
+                }))
                 .on_click(cx.listener(move |this, &ix: &usize, _, cx| {
                     if let Some(preset) = PRESETS.get(ix) {
                         this.submit_default_auto_delete(preset.1, cx);
@@ -281,6 +279,40 @@ impl QiroApp {
             }
         }
         cx.notify();
+    }
+
+    /// A sign-in on screen turned out to be a user another account in the
+    /// list is already signed in as: that session is logged out at once,
+    /// so one user is one account and each message pops up once. Its
+    /// sign-in screen's Back then returns to the account already there.
+    pub(in crate::ui) fn refuse_duplicate_sign_in(&mut self, cx: &mut Context<Self>) {
+        let Some(session) = self.live.as_ref().map(|live| &live.driver.session) else {
+            return;
+        };
+        let (Some(me), true, true) = (
+            session.my_user_id,
+            matches!(
+                session.auth,
+                qiro::telegram::envelope::AuthorizationState::Ready
+            ),
+            session.sign_in_origin == qiro::account_data::SignInOrigin::Fresh,
+        ) else {
+            return;
+        };
+        let key = session.account.clone();
+        if self.account.accounts.duplicate_signed_out.as_ref() == Some(&key) {
+            return;
+        }
+        let Some(existing) = qiro::settings::safe_app_root()
+            .and_then(|root| qiro::account_data::signed_in_elsewhere(&root, &key, me))
+        else {
+            return;
+        };
+        if self.submit_logout(cx) {
+            self.account.accounts.duplicate_signed_out = Some(key.clone());
+            self.account.accounts.add_return = Some((existing, key));
+            self.set_note(StatusNote::error(tr(keys::Q_NOTES_ACCOUNT_ALREADY_ADDED)));
+        }
     }
 
     /// Slice auth-logout-warning: send `logOut`; the driver guards on
@@ -588,8 +620,6 @@ impl QiroApp {
             .px_3()
             .py_2()
             .rounded(px(16.))
-            .border_1()
-            .border_color(danger())
             .bg(danger_bg())
             .child(
                 div()
@@ -675,8 +705,6 @@ impl QiroApp {
             .px_3()
             .py_2()
             .rounded(px(16.))
-            .border_1()
-            .border_color(danger())
             .bg(danger_bg())
             .child(
                 div()

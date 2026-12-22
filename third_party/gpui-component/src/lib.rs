@@ -90,6 +90,7 @@ pub mod spinner;
 pub mod status_bar;
 pub mod stepper;
 pub mod switch;
+pub mod switch_row;
 pub mod tab;
 pub mod table;
 pub mod tag;

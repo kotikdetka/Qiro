@@ -6,14 +6,20 @@
 //! editor's Masks tab and a two-tab manage box (Masks, Archived). This is
 //! the same split: a `MasksPanel` that never shares a slot with the regular
 //! sticker panel.
+
+use crate::lang::{keys, tr};
 use crate::state::fetch::Fetch;
 use crate::state::{PendingRequest, RequestId, RequestPurpose, Session, StickersPurpose};
 use crate::telegram::envelope::{StickerItem, StickerSetInfo};
 use std::collections::HashMap;
 
 /// The line a failed mask list or change leaves under the dialog.
-const MASK_LIST_FAILED: &str = "Could not load mask sets";
-const MASK_CHANGE_FAILED: &str = "Could not change the mask sets";
+fn mask_list_failed() -> &'static str {
+    tr(keys::Q_CORE_MASK_LIST_FAILED)
+}
+fn mask_change_failed() -> &'static str {
+    tr(keys::Q_CORE_MASK_CHANGE_FAILED)
+}
 
 /// The page size `getArchivedStickerSets` is asked for.
 pub const ARCHIVED_MASK_PAGE: usize = 100;
@@ -287,12 +293,12 @@ impl Session {
             Some(RequestPurpose::Stickers(StickersPurpose::GetInstalledMaskSets)) => {
                 masks
                     .installed
-                    .failed(pending.map(|p| p.id), MASK_LIST_FAILED, false);
+                    .failed(pending.map(|p| p.id), mask_list_failed(), false);
             }
             Some(RequestPurpose::Stickers(StickersPurpose::GetArchivedMaskSets { .. })) => {
                 masks
                     .archived
-                    .failed(pending.map(|p| p.id), MASK_LIST_FAILED, false);
+                    .failed(pending.map(|p| p.id), mask_list_failed(), false);
             }
             Some(RequestPurpose::Stickers(
                 StickersPurpose::ChangeMaskSet { .. } | StickersPurpose::ReorderInstalledMaskSets,
@@ -302,7 +308,7 @@ impl Session {
                 // line.
                 masks
                     .change_note
-                    .refused(pending.map(|p| p.id), MASK_CHANGE_FAILED);
+                    .refused(pending.map(|p| p.id), mask_change_failed());
                 if let Some(pending) = pending {
                     masks.settle_change(pending.id);
                 }

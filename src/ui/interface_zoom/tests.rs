@@ -69,7 +69,7 @@ fn a_resize_callback_that_panics_leaves_the_next_zoom_change_able_to_run_it() {
 fn zoom_for_percent_clamps_like_the_setting() {
     assert_eq!(zoom_for_percent(100), 1.);
     assert_eq!(zoom_for_percent(150), 1.5);
-    assert_eq!(zoom_for_percent(0), 1.);
+    assert_eq!(zoom_for_percent(0), 0.5);
     assert_eq!(zoom_for_percent(999), 3.);
 }
 

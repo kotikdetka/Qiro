@@ -91,7 +91,7 @@ impl QiroApp {
             .flex()
             .flex_col()
             // A details-card row (`profile_details_card`), room for the QR.
-            .pl(px(14.))
+            .pl(px(24.))
             .pr(px(44.))
             .pt(px(6.))
             .pb(px(4.))

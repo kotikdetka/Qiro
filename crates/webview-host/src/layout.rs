@@ -126,6 +126,9 @@ impl PlatformContainers {
             let mut builder = WindowBuilder::new()
                 .with_title("Mini App Overlay")
                 .with_transparent(true)
+                // Without this Windows keeps an opaque white surface under the
+                // web view, and an open menu covers the page with it.
+                .with_no_redirection_bitmap(true)
                 .with_decorations(false)
                 .with_skip_taskbar(true)
                 .with_visible(false)

@@ -5,6 +5,7 @@
 //! the frame on screen.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr};
 use crate::locks::LockExt;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -87,7 +88,9 @@ impl CameraStream {
         choice: &crate::capture_choice::CaptureChoice,
     ) -> Result<Self, String> {
         if !crate::media_tools::is_installed("ffmpeg") {
-            return Err(crate::media_tools::ffmpeg_missing_message("The camera"));
+            return Err(crate::media_tools::ffmpeg_missing_message(tr(
+                keys::Q_CORE_THE_CAMERA,
+            )));
         }
         let args = stream_args(
             &crate::media_tools::camera_input(choice)?,
@@ -102,7 +105,10 @@ impl CameraStream {
             .stderr(log_file)
             .spawn()
             .map_err(|e| e.to_string())?;
-        let mut stdout = child.stdout.take().ok_or("Couldn't start the camera.")?;
+        let mut stdout = child
+            .stdout
+            .take()
+            .ok_or(tr(keys::Q_CORE_COULDNT_START_THE_CAMERA))?;
         let latest = Arc::new(Mutex::new(Latest::default()));
         let cancelled = Arc::new(AtomicBool::new(false));
         let child = Arc::new(Mutex::new(Some(child)));

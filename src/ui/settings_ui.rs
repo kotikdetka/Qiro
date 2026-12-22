@@ -4,16 +4,17 @@
 use super::app::QiroApp;
 use super::privacy::PrivacyEditorTarget;
 use super::settings_state::SettingsBox;
-use super::settings_window::rows::{switch_row, titled_card};
+use super::settings_window::rows::{card, card_note, section_heading, switch_row, titled_card};
 use super::shell::{DialogKind, QiroShell};
 use crate::ui::{status_note::StatusNote, user_error::user_error_for};
 use gpui_kit::component::button::*;
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::table::TableCell;
 use gpui_kit::component::*;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use qiro::data_settings::NetworkKind;
 use qiro::lang::{keys, tr};
@@ -44,6 +45,18 @@ pub(super) const ARCHIVE_SETTING_ROWS: [(qiro::lang::Key, qiro::lang::Key, qiro:
         keys::SETTINGS_CHATS_FROM_FOLDERS_ABOUT,
     ),
 ];
+
+/// One archive setting as tdesktop lays it out: its heading, the switch in
+/// a card, and what it does under it.
+fn archive_setting_block(title: &str, row: AnyElement, about: &str, cx: &App) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .child(section_heading(title, cx))
+        .child(card(cx).p_1().child(row))
+        .child(card_note(about, cx))
+}
 
 /// Slice CL2: read one `archiveChatListSettings` field by schema-order
 /// index.
@@ -151,12 +164,7 @@ impl QiroApp {
                 .is_some_and(|s| s.chat_list.archive_settings_loading());
             let mut body = div().flex().flex_col().gap_3();
             if loading {
-                body = body.child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(tr(keys::Q_PREFS_LOADING_ARCHIVE_SETTINGS)),
-                );
+                body = body.children(super::gift_send_ui::waiting_rows(3));
             } else if settings.is_none() {
                 body = body
                     .child(
@@ -168,7 +176,9 @@ impl QiroApp {
                     .child(
                         Button::new("archive-settings-retry")
                             .label(tr(keys::Q_PREFS_RETRY))
-                            .ghost()
+                            .secondary()
+                            .small()
+                            .rounded_full()
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.open_archive_settings(cx);
                                 this.close_kit_dialog_if_done(
@@ -185,38 +195,26 @@ impl QiroApp {
                         continue;
                     }
                     let enabled = archive_setting_get(&settings, index);
-                    body = body.child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap_1()
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(tr(*title)),
-                            )
-                            .child(
-                                // Phase 6: kit Checkbox (was: ghost button with ☑/☐ label).
-                                Checkbox::new(format!("archive-setting-{index}"))
-                                    .checked(enabled)
-                                    .label(tr(*label))
-                                    .on_click(cx.listener(move |this, &on, window, cx| {
-                                        this.set_archive_setting(index, on, cx);
-                                        this.close_kit_dialog_if_done(
-                                            DialogKind::ArchiveSettings,
-                                            window,
-                                            cx,
-                                        );
-                                    })),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(tr(*desc)),
-                            ),
-                    );
+                    body = body.child(archive_setting_block(
+                        tr(*title),
+                        switch_row(
+                            format!("archive-setting-{index}"),
+                            tr(*label),
+                            None,
+                            enabled,
+                            cx.listener(move |this, &on: &bool, window, cx| {
+                                this.set_archive_setting(index, on, cx);
+                                this.close_kit_dialog_if_done(
+                                    DialogKind::ArchiveSettings,
+                                    window,
+                                    cx,
+                                );
+                            }),
+                            cx,
+                        ),
+                        tr(*desc),
+                        cx,
+                    ));
                 }
             }
             dialog
@@ -362,6 +360,7 @@ impl QiroApp {
                             })),
                     ),
                 )
+                .switch_row()
         };
         // Qiro: each heading sits above its own card.
         // Text on the shared rows' 22 from the card edge (8 + the rows' 8 + 4
@@ -461,7 +460,8 @@ impl QiroApp {
                                     cx.notify();
                                 })),
                         ),
-                    );
+                    )
+                    .switch_row();
                 self.setting_spot(&["calls.less_data"], row, cx)
             })
             .child(ptt_section)
@@ -470,11 +470,9 @@ impl QiroApp {
         let allow_card = if let Some(row) = allow_failed {
             row
         } else if privacy_loading && allow_calls.is_none() {
-            div()
-                .text_xs()
-                .text_color(cx.theme().muted_foreground)
-                .px_2()
-                .child(tr(keys::Q_PREFS_LOADING_PRIVACY_SETTINGS))
+            v_flex()
+                .gap_2()
+                .children(crate::ui::gift_send_ui::waiting_rows(2))
                 .into_any_element()
         } else {
             privacy_group(
@@ -487,11 +485,9 @@ impl QiroApp {
         let p2p_card = if let Some(row) = p2p_failed {
             row
         } else if privacy_loading && p2p.is_none() {
-            div()
-                .text_xs()
-                .text_color(cx.theme().muted_foreground)
-                .px_2()
-                .child(tr(keys::Q_PREFS_LOADING_PRIVACY_SETTINGS))
+            v_flex()
+                .gap_2()
+                .children(crate::ui::gift_send_ui::waiting_rows(2))
                 .into_any_element()
         } else {
             privacy_group("call-privacy-p2p", p2p, PrivacySettingKey::PeerToPeer).into_any_element()
@@ -542,7 +538,9 @@ impl QiroApp {
                 div().debug_selector(|| format!("{id}-retry")).child(
                     Button::new(format!("{id}-retry"))
                         .label(tr(keys::Q_PREFS_RETRY))
-                        .ghost()
+                        .secondary()
+                        .small()
+                        .rounded_full()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(live) = this.live.as_mut() {
                                 let _ = live.driver.fetch_privacy_rules(key);
@@ -736,19 +734,8 @@ impl QiroApp {
         let session = self.session();
         let settings = session.and_then(|s| s.chat_list.archive_chat_list_settings());
         let loading = session.is_some_and(|s| s.chat_list.archive_settings_loading());
-        let mut section = div().flex().flex_col().gap_1().child(
-            div()
-                .text_sm()
-                .text_color(cx.theme().muted_foreground)
-                .px_1()
-                .child(tr(keys::SETTINGS_AUTO_ARCHIVE)),
-        );
+        let mut section = div().flex().flex_col().gap_3();
         let Some(settings) = settings else {
-            let note = if loading {
-                tr(keys::Q_PREFS_LOADING)
-            } else {
-                tr(keys::Q_PREFS_COULDNT_LOAD_THESE_SETTINGS)
-            };
             return section
                 .child(
                     self.setting_spot(
@@ -762,7 +749,16 @@ impl QiroApp {
                             .px_2()
                             .text_xs()
                             .text_color(cx.theme().muted_foreground)
-                            .child(note),
+                            .flex()
+                            .flex_col()
+                            .gap_2()
+                            .map(|note| {
+                                if loading {
+                                    note.children(super::gift_send_ui::waiting_rows(3))
+                                } else {
+                                    note.child(tr(keys::Q_PREFS_COULDNT_LOAD_THESE_SETTINGS))
+                                }
+                            }),
                         cx,
                     ),
                 )
@@ -779,39 +775,25 @@ impl QiroApp {
                 1 => &["privacy.archive_unmuted"],
                 _ => &["privacy.archive_folders"],
             };
-            section = section.child(
-                self.setting_spot(
-                    ids,
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .px_2()
-                        .py_1()
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(cx.theme().muted_foreground)
-                                .child(tr(*title)),
-                        )
-                        .child(
-                            Switch::new(format!("archive-privacy-{index}"))
-                                .checked(archive_setting_get(&settings, index))
-                                .label(tr(*label))
-                                .accessibility_label(format!("{}: {}", tr(*title), tr(*label)))
-                                .on_click(cx.listener(move |this, &on, _, cx| {
-                                    this.set_archive_setting(index, on, cx);
-                                })),
-                        )
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(cx.theme().muted_foreground)
-                                .child(tr(*desc)),
-                        ),
+            section = section.child(self.setting_spot(
+                ids,
+                archive_setting_block(
+                    tr(*title),
+                    switch_row(
+                        format!("archive-privacy-{index}"),
+                        tr(*label),
+                        None,
+                        archive_setting_get(&settings, index),
+                        cx.listener(move |this, &on: &bool, _, cx| {
+                            this.set_archive_setting(index, on, cx);
+                        }),
+                        cx,
+                    ),
+                    tr(*desc),
                     cx,
                 ),
-            );
+                cx,
+            ));
         }
         section.into_any_element()
     }

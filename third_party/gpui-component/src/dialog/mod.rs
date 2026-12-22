@@ -5,6 +5,7 @@ mod dialog;
 mod dispatch_anchor;
 mod entrance;
 mod footer;
+mod footer_pills;
 mod header;
 mod title;
 
@@ -15,5 +16,6 @@ pub use dialog::*;
 pub(crate) use dispatch_anchor::DialogDispatchAnchor;
 pub use entrance::DialogEntrance;
 pub use footer::*;
+pub(crate) use footer_pills::in_footer;
 pub use header::DialogHeader;
 pub use title::DialogTitle;

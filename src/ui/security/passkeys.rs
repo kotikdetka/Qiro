@@ -377,8 +377,7 @@ impl QiroApp {
         let icon = self
             .passkey_emoji(passkey.software_icon_custom_emoji_id, ICON_SIZE, cx)
             .unwrap_or_else(|| {
-                Icon::new(IconName::UserKey)
-                    .size(px(24.))
+                crate::ui::pressable::row_icon(IconName::UserKey)
                     .text_color(cx.theme().primary)
                     .into_any_element()
             });
@@ -552,7 +551,15 @@ impl QiroApp {
                 .and_then(|id| state.find(id))
                 .cloned();
             let busy = state.is_removing();
-            let mut body = div().flex().flex_col().gap_3();
+            let mut body =
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(14.))
+                    .child(crate::ui::confirm_boxes::confirm_head(
+                        None,
+                        tr(keys::SETTINGS_PASSKEYS_DELETE_SURE_TITLE),
+                    ));
             if let Some(passkey) = &passkey {
                 let emoji = this.passkey_emoji(passkey.software_icon_custom_emoji_id, 18., cx);
                 body = body.child(question(&passkey.name, emoji));
@@ -571,33 +578,29 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
-                    Button::new("passkey-delete-cancel")
-                        .label(tr(keys::CANCEL))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.dismiss_delete_passkey(cx);
-                            this.close_kit_dialog_if_done(DialogKind::PasskeyDelete, window, cx);
-                        })),
+                    crate::ui::confirm_boxes::box_button(
+                        "passkey-delete-cancel",
+                        tr(keys::CANCEL),
+                        false,
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.dismiss_delete_passkey(cx);
+                        this.close_kit_dialog_if_done(DialogKind::PasskeyDelete, window, cx);
+                    })),
                 )
                 .child(
-                    Button::new("passkey-delete-confirm")
-                        .label(tr(keys::BOX_DELETE))
-                        .danger()
-                        .loading(busy)
-                        .disabled(busy || passkey.is_none())
-                        .on_click(cx.listener(|this, _, _, cx| this.confirm_delete_passkey(cx))),
+                    crate::ui::confirm_boxes::box_button(
+                        "passkey-delete-confirm",
+                        tr(keys::BOX_DELETE),
+                        true,
+                    )
+                    .loading(busy)
+                    .disabled(busy || passkey.is_none())
+                    .on_click(cx.listener(|this, _, _, cx| this.confirm_delete_passkey(cx))),
                 );
-            dialog
-                .title(crate::ui::shell::dialog_title(tr(
-                    keys::SETTINGS_PASSKEYS_DELETE_SURE_TITLE,
-                )))
-                .width(px(400.))
-                .content(crate::ui::shell::scrollable_dialog_content(once(
-                    body.into_any_element(),
-                )))
-                .footer(footer)
-                .on_close(on_close)
+            crate::ui::confirm_boxes::confirm_look(dialog, body, footer).on_close(on_close)
         })
     }
 
@@ -625,7 +628,7 @@ impl QiroApp {
                 div()
                     .flex()
                     .gap_3()
-                    .child(Icon::new(icon).size(px(20.)).flex_none().mt_0p5())
+                    .child(crate::ui::pressable::row_icon(icon).flex_none().mt_0p5())
                     .child(
                         div()
                             .flex_1()

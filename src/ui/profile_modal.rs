@@ -28,6 +28,8 @@ const OPEN_FADE: Duration = Duration::from_millis(160);
 const CLOSE_FADE: Duration = Duration::from_millis(110);
 /// How far the card rises while fading in.
 const RISE: f32 = 14.;
+/// Scroll distance over which the corner buttons get their plate.
+const PLATE_SCROLL: f32 = 40.;
 
 /// Where the modal's fade stands; the glide (0 = hidden, 1 = shown) is
 /// part of the stage.
@@ -58,6 +60,9 @@ pub(super) struct ProfileModal {
     /// What the info column showed before the modal took it over: the
     /// modal's close puts it back.
     previous: Option<InfoPanelTarget>,
+    /// The profiles the modal came through (a group, then its member), the
+    /// latest last: Back and Escape return to them.
+    back: Vec<InfoPanelTarget>,
     /// A media counter opened the shared-media gallery in the box (Qiro
     /// swaps the box's content and shows a back arrow).
     media: bool,
@@ -109,6 +114,10 @@ impl QiroApp {
         let mut glide = Glide::settled(0., now, ease_out_circ);
         glide.go(1., OPEN_FADE, self.frame.window_active.get(), now);
         // A modal opened from inside another keeps the column it found.
+        if self.profile_modal_active() {
+            self.open_info_panel_target(target, window, cx);
+            return;
+        }
         let previous = match self.dialogs.profile_modal.take() {
             Some(modal) => modal.previous,
             None => self
@@ -118,6 +127,7 @@ impl QiroApp {
         self.dialogs.profile_modal = Some(ProfileModal {
             target,
             previous,
+            back: Vec::new(),
             media: false,
             fade: ModalFade::Open(glide),
         });
@@ -290,22 +300,63 @@ impl QiroApp {
             self.common_groups.close();
         }
         if modal.media {
-            if let Some(live) = self.live.as_mut() {
-                live.driver.close_shared_media();
-            } else if let Some(session) = self.demo_session.as_mut() {
-                session.media.shared_media.close();
-            }
+            self.close_modal_gallery();
         }
     }
 
-    /// Another info target opens while the modal is up (a member row inside
-    /// a group's modal, Statistics): it takes the column, and the modal,
-    /// which shows only its own target, goes instead of coming back later
-    /// with a stale column to give back.
+    /// Another info target opens while the modal is up. A profile (a member
+    /// row inside a group's modal) is the modal's next page, with a way
+    /// back. Anything else (Statistics) takes the column, and the modal goes
+    /// instead of coming back later with a stale column to give back.
     pub(super) fn profile_modal_replaced_by(&mut self, target: InfoPanelTarget) {
-        self.dialogs
+        let shown = self.profile_modal_active();
+        let Some(modal) = self
+            .dialogs
             .profile_modal
-            .take_if(|modal| modal.target != target);
+            .as_mut()
+            .filter(|modal| modal.target != target)
+        else {
+            return;
+        };
+        let profile = matches!(
+            target,
+            InfoPanelTarget::User(_)
+                | InfoPanelTarget::Supergroup(_)
+                | InfoPanelTarget::BasicGroup(_)
+        );
+        if !shown || !profile || modal.fade.is_closing() {
+            self.dialogs.profile_modal = None;
+            return;
+        }
+        match modal.back.iter().position(|place| *place == target) {
+            Some(at) => modal.back.truncate(at),
+            None => modal.back.push(modal.target),
+        }
+        modal.target = target;
+        if std::mem::take(&mut modal.media) {
+            self.close_modal_gallery();
+        }
+    }
+
+    /// Back and Escape in the modal: the profile it came from, else out.
+    pub(super) fn profile_modal_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let to = self
+            .dialogs
+            .profile_modal
+            .as_ref()
+            .and_then(|modal| modal.back.last().copied());
+        match to {
+            Some(to) => self.open_info_panel_target(to, window, cx),
+            None => self.close_profile_modal(cx),
+        }
+    }
+
+    fn close_modal_gallery(&mut self) {
+        if let Some(live) = self.live.as_mut() {
+            live.driver.close_shared_media();
+        } else if let Some(session) = self.demo_session.as_mut() {
+            session.media.shared_media.close();
+        }
     }
 
     /// The modal layer, above the window content.
@@ -339,7 +390,7 @@ impl QiroApp {
         if modal.fade.glide().animating(now) {
             self.request_animation_tick(60, cx);
         }
-        let max_height = (window.viewport_size().height * 0.86).max(px(240.));
+        let (top, max_height) = super::settings_window::window_place(window, cx);
         let media = self.profile_modal_shows_media();
         let body = if media {
             self.shared_media_view(true, cx)?
@@ -348,6 +399,14 @@ impl QiroApp {
             self.profile_scroll_body("profile-modal-body", content, cx)
                 .into_any_element()
         };
+        // Bare over the cover; scrolled content under the corner buttons
+        // brings their plate in with the scroll.
+        let scrolled = if media {
+            0.
+        } else {
+            (-f32::from(self.inline_members.scroll.offset().y) / PLATE_SCROLL).clamp(0., 1.)
+        };
+        let plate = cx.theme().secondary.opacity(scrolled);
         let card = div()
             .id("profile-modal-card")
             .relative()
@@ -369,6 +428,21 @@ impl QiroApp {
             // The rounded corners cut what scrolls under them.
             .clip_rounded()
             .child(body)
+            .when(!media && !modal.back.is_empty(), |card| {
+                card.child(
+                    div().absolute().top(px(12.)).left(px(12.)).child(
+                        Button::new("profile-modal-back")
+                            .icon(gpui_kit::assets::IconName::ArrowLeft)
+                            .ghost()
+                            .rounded_full()
+                            .bg(plate)
+                            .accessibility_label(qiro::lang::tr(qiro::lang::keys::Q_CHAT_BACK))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.profile_modal_back(window, cx);
+                            })),
+                    ),
+                )
+            })
             // mokaGram's X in the top-right corner of the box.
             .child(
                 div().absolute().top(px(12.)).right(px(12.)).child(
@@ -376,6 +450,7 @@ impl QiroApp {
                         .icon(gpui_kit::assets::IconName::Close)
                         .ghost()
                         .rounded_full()
+                        .bg(plate)
                         .accessibility_label(qiro::lang::tr(qiro::lang::keys::CLOSE))
                         .on_click(cx.listener(|this, _, _, cx| this.close_profile_modal(cx))),
                 ),
@@ -383,13 +458,14 @@ impl QiroApp {
         Some(
             DismissLayer::new(
                 "profile-modal",
-                cx.listener(|this, _, _, cx| this.close_profile_modal(cx)),
+                cx.listener(|this, _, _, cx| this.close_layers(cx)),
             )
             .layer(|layer| {
                 layer
                     .flex()
-                    .items_center()
+                    .items_start()
                     .justify_center()
+                    .pt(top)
                     .bg(gpui_kit::black().opacity(0.45 * shown))
             })
             .content(card)

@@ -167,6 +167,8 @@ pub(crate) struct HistoryUi {
     /// start). The first frame after the fly's run takes it out
     /// (`reaction_fly_for`), so none outlives its animation.
     pub(super) reaction_fly: std::cell::Cell<Option<super::history_fx::ReactionFly>>,
+    /// The confetti of received gifts.
+    pub(super) gift_confetti: super::gift_confetti::GiftConfetti,
     /// Floating date pill state (shown while scrolling the history).
     pub(super) scroll_date: super::history_fx::ScrollDate,
     /// Rows painted this frame: `(row, bounds, starts its day)`.
@@ -310,6 +312,7 @@ impl HistoryUi {
             sponsored: Default::default(),
             highlight_fade: None,
             reaction_fly: Default::default(),
+            gift_confetti: Default::default(),
             scroll_date: Default::default(),
             scroll_probe: Default::default(),
             scroll_top_probe: Default::default(),

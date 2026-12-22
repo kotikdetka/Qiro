@@ -7,7 +7,10 @@ use crate::ui::screenshot_demo::ScreenshotDemo;
 use crate::ui::shell::QiroShell;
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{AppContext, Entity, Focusable, TestAppContext, VisualTestContext, px, size};
+use gpui_kit::{
+    AppContext, Entity, Focusable, Modifiers, ScrollDelta, ScrollEvent, TestAppContext, TouchPhase,
+    VisualTestContext, point, px, size,
+};
 
 fn new_app(cx: &mut TestAppContext) -> (Entity<QiroApp>, VisualTestContext) {
     cx.update(gpui_kit::init);
@@ -251,4 +254,47 @@ fn the_slash_menu_stays_closed_while_a_message_is_edited(cx: &mut TestAppContext
         });
     });
     assert_eq!(composer_text(&app, vcx).0, "/st hurry");
+}
+
+#[gpui_kit::test]
+fn the_slash_button_puts_a_slash_in_the_field(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx);
+    let vcx = &mut vcx;
+    type_text(&app, vcx, "", 0);
+    assert!(menu_commands(&app, vcx).is_empty());
+    vcx.update(|window, cx| {
+        app.update(cx, |app, cx| app.start_bot_command(window, cx));
+    });
+    vcx.run_until_parked();
+    assert_eq!(composer_text(&app, vcx), ("/".to_string(), 1));
+    assert!(!menu_commands(&app, vcx).is_empty());
+}
+
+/// The history under the menu listens to the wheel first, so the open menu
+/// has to end the hit test to scroll at all.
+#[gpui_kit::test]
+fn the_wheel_scrolls_the_open_command_menu(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx);
+    let vcx = &mut vcx;
+    type_text(&app, vcx, "/", 1);
+    for _ in 0..3 {
+        vcx.update(|window, cx| window.render_frame(cx));
+    }
+    let scroll = app.read_with(vcx, |app, _| app.composer_ui.command_scroll.clone());
+    assert!(
+        scroll.max_offset().y > px(0.),
+        "the list is taller than its box"
+    );
+    let start = scroll.offset().y;
+    for down in [-60., 60.] {
+        vcx.simulate_event(ScrollEvent {
+            position: scroll.bounds().center(),
+            delta: ScrollDelta::Pixels(point(px(0.), px(-down))),
+            modifiers: Modifiers::default(),
+            touch_phase: TouchPhase::Moved,
+            source: gpui_kit::ScrollSource::Pointer,
+        });
+        vcx.update(|window, cx| window.render_frame(cx));
+    }
+    assert!(scroll.offset().y < start, "{:?}", scroll.offset());
 }

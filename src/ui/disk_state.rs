@@ -539,6 +539,7 @@ impl QiroApp {
             };
             let settings_can_show = self.pane_mode() != PaneMode::Connecting;
             h_flex()
+                // square: a full-width banner.
                 .w_full()
                 .flex_none()
                 .pr_4()

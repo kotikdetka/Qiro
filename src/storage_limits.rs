@@ -5,6 +5,7 @@
 //! and the optimizer only runs while `use_storage_optimizer` is on.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr, tr_with, trn};
 use crate::telegram::envelope::OptionValue;
 
 const KIB: i64 = 1024;
@@ -117,9 +118,9 @@ pub fn size_limit_label(bytes: i64) -> String {
     let mb = bytes / MIB;
     let gb = mb / 1024;
     if gb > 0 {
-        format!("{gb} GB")
+        tr_with(keys::Q_CORE_GB, &[("gb", &gb.to_string())])
     } else {
-        format!("{mb} MB")
+        tr_with(keys::Q_CORE_MB, &[("mb", &mb.to_string())])
     }
 }
 
@@ -129,11 +130,11 @@ pub fn keep_label(secs: i64) -> String {
     let months = days / 29;
     let weeks = days / 7;
     if months > 0 {
-        format!("{months} month{}", if months == 1 { "" } else { "s" })
+        trn(keys::MONTHS, months)
     } else if secs > 0 {
-        format!("{weeks} week{}", if weeks == 1 { "" } else { "s" })
+        trn(keys::WEEKS, weeks)
     } else {
-        "Never".to_string()
+        tr(keys::LOCAL_STORAGE_LIMIT_NEVER).to_string()
     }
 }
 

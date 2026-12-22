@@ -1,5 +1,6 @@
 //! Full-info caches, fetch cursors and contact rows.
 use super::*;
+use crate::lang::{keys, tr, tr_with};
 
 /// Phase 6: cached `userFullInfo` subset (schema 1.8.67, line 2468) — the
 /// bio and the preferred profile-photo file from `photo:chatPhoto`
@@ -755,13 +756,13 @@ impl ChatEventLogPage {
 pub fn event_log_relative_time_for(date_unix: i32, now_unix: i64) -> String {
     let age = now_unix.saturating_sub(i64::from(date_unix));
     if age < 60 {
-        "just now".to_owned()
+        tr(keys::MEDIAVIEW_JUST_NOW).to_owned()
     } else if age < 3600 {
-        format!("{}m ago", age / 60)
+        tr_with(keys::Q_CORE_M_AGO, &[("age", &(age / 60).to_string())])
     } else if age < 86_400 {
-        format!("{}h ago", age / 3600)
+        tr_with(keys::Q_CORE_H_AGO, &[("age", &(age / 3600).to_string())])
     } else {
-        format!("{}d ago", age / 86_400)
+        tr_with(keys::Q_CORE_D_AGO, &[("400", &(age / 86_400).to_string())])
     }
 }
 

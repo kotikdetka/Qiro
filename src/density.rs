@@ -127,10 +127,12 @@ pub struct DensityMetrics {
 pub const STANDARD: DensityMetrics = DensityMetrics {
     control: ControlSize::Medium,
     icon_button: 32.,
-    title_bar: 34.,
-    sidebar_inset_x: 12.,
-    sidebar_inset_y: 12.,
-    sidebar_gap: 8.,
+    // mokaGram's `defaultWindowTitle.height`.
+    title_bar: 24.,
+    // mokaGram's `dialogsFilterPadding`: the search field 7 from everything.
+    sidebar_inset_x: 7.,
+    sidebar_inset_y: 7.,
+    sidebar_gap: 7.,
     tab_padding: 34.,
     // tdesktop/Qiro: 62 rows, 46 photo, 10 from the edge, text at 68;
     // a forum (third line) row 80, a tagged row 72 (`forumDialogRow`,
@@ -156,12 +158,16 @@ pub const STANDARD: DensityMetrics = DensityMetrics {
     channel_bar: 52.,
     message_gap: 4.,
     sender_gap: 8.,
-    search_field: 40.,
+    search_field: 35.,
 };
 
 /// Standard in the Floating layout: Web K's 72 px rows, 54 px photos and
 /// 44 px search field; everything else is Standard's.
 pub const STANDARD_WEBK: DensityMetrics = DensityMetrics {
+    title_bar: 34.,
+    sidebar_inset_x: 12.,
+    sidebar_inset_y: 12.,
+    sidebar_gap: 8.,
     row_base: 72.,
     avatar: 54.,
     search_field: 44.,

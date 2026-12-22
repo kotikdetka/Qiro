@@ -15,7 +15,9 @@ use qiro::power_saving::{Flag, GROUPS, with_flag};
 use std::sync::OnceLock;
 
 /// The first entry of the font list: the platform default (`lng_font_default`).
-const DEFAULT_LABEL: &str = "Default";
+fn default_label() -> &'static str {
+    tr(keys::SETTINGS_NOTIFICATIONS_DISPLAY_DEFAULT)
+}
 
 /// One row of the font family list, drawn in its own typeface the way
 /// tdesktop's `ChooseFontBox` previews each family. `None` is the platform
@@ -34,7 +36,7 @@ impl SelectItem for FontChoice {
     fn title(&self) -> SharedString {
         self.family
             .clone()
-            .unwrap_or_else(|| SharedString::from(DEFAULT_LABEL))
+            .unwrap_or_else(|| SharedString::from(default_label()))
     }
 
     fn render(&self, _: &mut Window, cx: &mut App) -> impl IntoElement {

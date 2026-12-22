@@ -7,6 +7,7 @@
 
 use super::super::app::QiroApp;
 use super::super::pressable::PressableDiv;
+use super::super::settings_window::rows::section_heading;
 use super::super::shell::{DialogKind, QiroShell};
 use super::map::{MAP_COLLAPSED, MAP_HEIGHT};
 use gpui_kit::assets::IconName;
@@ -24,8 +25,8 @@ use qiro::location_picker::{AddressLine, HereState, Venue, VenueView};
 /// (`pickLocationRowHeight`).
 const WINDOW_WIDTH: f32 = 364.;
 const BODY_HEIGHT: f32 = 600.;
-const ROW_HEIGHT: f32 = 52.;
-const ICON_SIZE: f32 = 42.;
+const ROW_HEIGHT: f32 = 56.;
+const ICON_SIZE: f32 = 40.;
 /// tdesktop `pickLocationLoading` area.
 const LOADING_HEIGHT: f32 = 56.;
 
@@ -81,7 +82,7 @@ impl QiroApp {
                 .child(
                     Input::new(search)
                         .small()
-                        .prefix(Icon::new(IconName::Search).small())
+                        .prefix(Icon::new(IconName::Search).size(px(16.)))
                         .aria_label(tr(keys::DLG_FILTER)),
                 )
                 .child(
@@ -105,30 +106,34 @@ impl QiroApp {
             .session()
             .and_then(|session| session.location.picker())
             .is_some_and(|picker| picker.can_search());
-        h_flex()
+        let search =
+            can_search.then(|| {
+                div()
+                    .debug_selector(|| "location-search-open".to_string())
+                    .child(
+                        Button::new("location-search-open")
+                            .icon(IconName::Search)
+                            .secondary()
+                            .rounded_full()
+                            .size(px(36.))
+                            .accessibility_label(tr(keys::DLG_FILTER))
+                            .tooltip(tr(keys::DLG_FILTER))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.location_search_open(window, cx)
+                            })),
+                    )
+                    .into_any_element()
+            });
+        // The map runs to the window's edges, so the header keeps the side
+        // padding the other windows have.
+        div()
             .w_full()
-            .pl_4()
-            .pr_8()
-            .justify_between()
-            .items_center()
-            .child(crate::ui::shell::dialog_heading(tr(keys::MAPS_POINT)))
-            .when(can_search, |row| {
-                row.child(
-                    div()
-                        .debug_selector(|| "location-search-open".to_string())
-                        .child(
-                            Button::new("location-search-open")
-                                .icon(IconName::Search)
-                                .small()
-                                .ghost()
-                                .accessibility_label(tr(keys::DLG_FILTER))
-                                .tooltip(tr(keys::DLG_FILTER))
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.location_search_open(window, cx)
-                                })),
-                        ),
-                )
-            })
+            .px_4()
+            .child(crate::ui::shell::dialog_title_with_action(
+                crate::ui::shell::dialog_heading(tr(keys::MAPS_POINT)),
+                search,
+                false,
+            ))
             .into_any_element()
     }
 
@@ -167,7 +172,8 @@ impl QiroApp {
             .aria_label(tr(keys::MAPS_POINT_SEND))
             .tab_index(0)
             .h(px(ROW_HEIGHT))
-            .px(px(18.))
+            .flex_shrink_0()
+            .px(px(10.))
             .flex()
             .items_center()
             .gap(px(10.))
@@ -225,7 +231,8 @@ impl QiroApp {
             .aria_label(SharedString::from(venue.title.clone()))
             .tab_index(0)
             .h(px(ROW_HEIGHT))
-            .px(px(18.))
+            .flex_shrink_0()
+            .px(px(10.))
             .flex()
             .items_center()
             .gap(px(10.))
@@ -305,6 +312,9 @@ impl QiroApp {
                     .child(tr(keys::Q_LOCATION_VENUES_FAILED))
                     .child(
                         Button::new("location-venues-retry")
+                            .secondary()
+                            .small()
+                            .rounded_full()
                             .label(tr(keys::Q_LOCATION_VENUES_RETRY))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.location_retry_venues(cx);
@@ -360,23 +370,14 @@ impl QiroApp {
             .id("location-list")
             .flex_1()
             .min_h_0()
+            .p_2()
             .overflow_y_scroll()
             .track_scroll(&self.location_ui.list_scroll)
             .on_scroll(cx.listener(|_, _, _, cx| cx.notify()));
         if !searching {
             list = list
                 .child(self.location_send_row(cx))
-                .child(div().h(px(1.)).bg(cx.theme().border))
-                .child(
-                    div()
-                        .px(px(18.))
-                        .pt_3()
-                        .pb_1()
-                        .text_sm()
-                        .font_semibold()
-                        .text_color(cx.theme().primary)
-                        .child(tr(keys::MAPS_OR_CHOOSE)),
-                );
+                .child(section_heading(tr(keys::MAPS_OR_CHOOSE), cx).pt_3().pb_1());
         }
         list = list.children(self.location_venues(cx));
         v_flex()

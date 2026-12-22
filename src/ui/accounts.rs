@@ -13,9 +13,13 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use super::chrome::person_row::{PERSON_AVATAR, person_row};
+use super::message_text::kit_avatar_element;
+use super::settings_window::rows;
 use super::shell::{DialogKind, QiroShell};
 use super::*;
 use crate::ui::status_note::StatusNote;
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
@@ -127,6 +131,9 @@ pub(crate) struct AccountsUiState {
     /// While a just-added account waits for sign-in: (the account to go
     /// back to, the new one). Its sign-in screen offers Back.
     pub(crate) add_return: Option<(AccountKey, AccountKey)>,
+    /// The account whose sign-in turned out to be a user already in the
+    /// list, once its `logOut` went out (`refuse_duplicate_sign_in`).
+    pub(crate) duplicate_signed_out: Option<AccountKey>,
 }
 
 impl AccountsUiState {
@@ -157,6 +164,7 @@ impl AccountsUiState {
             add_name,
             rename_name,
             add_return: None,
+            duplicate_signed_out: None,
         }
     }
 }
@@ -494,6 +502,8 @@ impl QiroApp {
             .flex()
             .items_center()
             .gap_2()
+            .min_h(px(52.))
+            .px_2()
             .child(
                 div().flex_1().min_w_0().child(
                     Input::new(&self.account.accounts.rename_name)
@@ -504,6 +514,7 @@ impl QiroApp {
                 Button::new("accounts-rename-save")
                     .label(tr(keys::SETTINGS_SAVE))
                     .primary()
+                    .rounded_full()
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.save_account_name(window, cx);
                     })),
@@ -511,7 +522,8 @@ impl QiroApp {
             .child(
                 Button::new("accounts-rename-cancel")
                     .label(tr(keys::CANCEL))
-                    .ghost()
+                    .secondary()
+                    .rounded_full()
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.account.accounts.dialog.ask(AccountRowEdit::None);
                         cx.notify();
@@ -538,86 +550,77 @@ impl QiroApp {
         } else {
             record.display_name.clone()
         };
-        let mut row = div().flex().flex_col().gap_1();
-        let rename = Button::new(format!("accounts-rename-{}", record.key))
-            .label(tr(keys::Q_PREFS_RENAME))
-            .ghost()
-            .on_click({
-                let record = record.clone();
-                cx.listener(move |this, _, window, cx| {
-                    this.start_account_rename(&record, window, cx);
-                })
-            });
-        let actions: AnyElement = if is_active {
-            div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(tr(keys::Q_OPS_ACTIVE_2)),
-                )
-                .child(rename)
-                .into_any_element()
-        } else {
-            let key_switch = record.key.clone();
-            let name_c = name.clone();
-            let key_remove_arm = record.key.clone();
-            div()
-                .flex()
-                .gap_2()
-                .child(
-                    Button::new(format!("accounts-switch-{key_switch}"))
-                        .label(tr(keys::Q_OPS_SWITCH))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.switch_account(&key_switch, &name_c, window, cx);
-                        })),
-                )
-                .child(rename)
-                .child(
-                    Button::new(format!("accounts-remove-{key_remove_arm}"))
-                        .label(tr(keys::BOX_REMOVE))
-                        .ghost()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.account
-                                .accounts
-                                .dialog
-                                .ask(AccountRowEdit::ConfirmRemove(key_remove_arm.clone()));
-                            cx.notify();
-                        })),
-                )
-                .into_any_element()
+        let icon_action = |id: String, icon, label, cx: &App| {
+            Button::new(id)
+                .icon(icon)
+                .custom(super::composer_ui::still_icon_button(cx))
+                .rounded_full()
+                .size(px(36.))
+                .accessibility_label(tr(label))
         };
+        let rename = icon_action(
+            format!("accounts-rename-{}", record.key),
+            IconName::Pencil,
+            keys::Q_PREFS_RENAME,
+            cx,
+        )
+        .on_click({
+            let record = record.clone();
+            cx.listener(move |this, _, window, cx| {
+                this.start_account_rename(&record, window, cx);
+            })
+        });
         // Another account's unread counter or status
         // (`parity:notify-all-accounts`).
         let badge = (!is_active)
             .then(|| self.background_account_badge(&record.key, cx))
             .flatten();
-        row = row.child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap_2()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .min_w_0()
-                        .child(
-                            div()
-                                .font_semibold()
-                                .text_sm()
-                                .truncate()
-                                .child(super::bidi_line::name_line(name.clone())),
-                        )
-                        .children(badge),
+        let mut line = person_row(
+            format!("accounts-row-{}", record.key),
+            kit_avatar_element(&name, None, px(PERSON_AVATAR)),
+            name.clone(),
+            if is_active {
+                tr(keys::Q_OPS_ACTIVE_2)
+            } else {
+                ""
+            },
+            cx,
+        )
+        .children(badge);
+        if !is_active {
+            let key_switch = record.key.clone();
+            let name = name.clone();
+            line = line.child(
+                Button::new(format!("accounts-switch-{key_switch}"))
+                    .label(tr(keys::Q_OPS_SWITCH))
+                    .secondary()
+                    .small()
+                    .rounded_full()
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.switch_account(&key_switch, &name, window, cx);
+                    })),
+            );
+        }
+        line = line.child(rename);
+        if !is_active {
+            let key = record.key.clone();
+            line = line.child(
+                icon_action(
+                    format!("accounts-remove-{key}"),
+                    IconName::Trash,
+                    keys::BOX_REMOVE,
+                    cx,
                 )
-                .child(actions),
-        );
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.account
+                        .accounts
+                        .dialog
+                        .ask(AccountRowEdit::ConfirmRemove(key.clone()));
+                    cx.notify();
+                })),
+            );
+        }
+        let mut row = div().flex().flex_col().child(line);
         if confirming_remove {
             let key_confirm = record.key.clone();
             let key_cancel = record.key.clone();
@@ -626,12 +629,15 @@ impl QiroApp {
                     .flex()
                     .flex_col()
                     .gap_2()
+                    .px_2()
+                    .pb_2()
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(px(13.))
                             .text_color(cx.theme().muted_foreground)
-                            .child(format!(
-                                "Remove “{name}”? This deletes its local data. Telegram-side data is untouched."
+                            .child(tr_with(
+                                keys::Q_CORE_REMOVE_THIS_DELETES_ITS_LOCAL_DATA_TELEGRAM,
+                                &[("name", &name.to_string())],
                             )),
                     )
                     .child(
@@ -641,6 +647,9 @@ impl QiroApp {
                             .child(
                                 Button::new(format!("accounts-remove-confirm-{key_confirm}"))
                                     .label(tr(keys::BOX_REMOVE))
+                                    .danger()
+                                    .small()
+                                    .rounded_full()
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.remove_account_key(&key_confirm, cx);
                                     })),
@@ -648,7 +657,9 @@ impl QiroApp {
                             .child(
                                 Button::new(format!("accounts-remove-cancel-{key_cancel}"))
                                     .label(tr(keys::CANCEL))
-                                    .ghost()
+                                    .secondary()
+                                    .small()
+                                    .rounded_full()
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.account.accounts.dialog.ask(AccountRowEdit::None);
                                         cx.notify();
@@ -691,46 +702,43 @@ impl QiroApp {
                         .child(tr_with(keys::Q_OPS_ERROR_2, &[("line", &line.to_string())])),
                 );
             }
+            let mut list = rows::card(cx).p_1();
             for record in &accounts {
                 let is_active = active.as_ref().is_some_and(|a| a == &record.key);
-                body = body.child(this.account_row(record, is_active, &row_edit, cx));
+                list = list.child(this.account_row(record, is_active, &row_edit, cx));
             }
             body = body
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(tr(keys::Q_OPS_ACCOUNTS_YOU_ARE_NOT_USING)),
-                )
-                .child(
-                    div()
-                        .font_semibold()
-                        .text_sm()
-                        .child(tr(keys::Q_OPS_ADD_ANOTHER_ACCOUNT)),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(tr_with(
-                            keys::Q_LEFTOVERS_ACCOUNT_LIMIT_ABOUT,
-                            &[
-                                ("limit", &(qiro::signin::MAX_ACCOUNTS).to_string()),
-                                (
-                                    "premium_limit",
-                                    &(qiro::signin::MAX_ACCOUNTS_PREMIUM).to_string(),
-                                ),
-                            ],
-                        )),
-                )
+                .child(list)
+                .child(rows::card_note(
+                    tr(keys::Q_OPS_ACCOUNTS_YOU_ARE_NOT_USING),
+                    cx,
+                ))
+                .child(rows::section_heading(tr(keys::Q_OPS_ADD_ANOTHER_ACCOUNT), cx).pt_2())
                 .child(
                     Textarea::new(&this.account.accounts.add_name)
                         .aria_label(tr(keys::Q_OPS_ACCOUNT_DISPLAY_NAME))
                         .h(px(40.)),
                 )
+                .child(rows::card_note(
+                    &tr_with(
+                        keys::Q_LEFTOVERS_ACCOUNT_LIMIT_ABOUT,
+                        &[
+                            ("limit", &(qiro::signin::MAX_ACCOUNTS).to_string()),
+                            (
+                                "premium_limit",
+                                &(qiro::signin::MAX_ACCOUNTS_PREMIUM).to_string(),
+                            ),
+                        ],
+                    ),
+                    cx,
+                ))
                 .child(
                     Button::new("accounts-add")
                         .label(tr(keys::Q_OPS_ADD_ACCOUNT))
+                        .primary()
+                        .rounded_full()
+                        .w_full()
+                        .h(px(44.))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.add_account_named(window, cx);
                         })),

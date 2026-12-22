@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::ui::status_emoji::{StatusGlyph, status_element};
-use qiro::lang::{keys, tr};
+use qiro::lang::{keys, tr, trn};
 
 /// The active-video-chat badge on a group or channel avatar, bottom-right
 /// and ringed in the sidebar color like the online dot (tdesktop paints a
@@ -47,6 +47,16 @@ pub(in crate::ui) fn with_call_badge(avatar: AnyElement, active: bool, cx: &App)
 }
 
 /// Small inline icon in a chat row (lock, muted bell, pin, receipts).
+/// A chat-type mark (`dialogsChatIcon`, `dialogsChannelIcon`,
+/// `dialogsBotIcon`): tdesktop's filled 16 px mask at its own size.
+pub(in crate::ui) fn kind_glyph(path: &'static str, color: Hsla) -> impl IntoElement {
+    Icon::empty()
+        .path(path)
+        .size(px(16.))
+        .flex_none()
+        .text_color(color)
+}
+
 pub(in crate::ui) fn row_glyph(name: IconName, color: Hsla) -> impl IntoElement {
     Icon::new(name).size(px(14.)).flex_none().text_color(color)
 }
@@ -178,19 +188,16 @@ pub(in crate::ui) fn title_badge_element(
     }
     match (badge, emoji) {
         (TitleBadge::Verified, _) => Icon::new(IconName::BadgeCheck)
-            .size(px(14.))
+            .size(px(18.))
             .flex_none()
+            .my(px(-2.))
             .text_color(Hsla::from(accent_strong()))
             .into_any_element(),
-        (TitleBadge::EmojiStatus(_), Some(emoji)) => status_element(emoji, 14.),
+        (TitleBadge::EmojiStatus(_), Some(emoji)) => status_element(emoji),
         // A status that has not downloaded yet shows the star.
-        (TitleBadge::EmojiStatus(_) | TitleBadge::PremiumStar, _) => div()
-            .flex_none()
-            .text_size(px(13.))
-            .line_height(px(14.))
-            .text_color(Hsla::from(accent_strong()))
-            .child("\u{2605}")
-            .into_any_element(),
+        (TitleBadge::EmojiStatus(_) | TitleBadge::PremiumStar, _) => {
+            crate::ui::status_emoji::status_star(accent_strong().into())
+        }
         (TitleBadge::Scam | TitleBadge::Fake, _) => div().into_any_element(),
     }
 }
@@ -253,7 +260,7 @@ pub(super) fn unread_pill(
         .aria_label(if dot {
             tr(keys::Q_CHATLIST_MARKED_AS_UNREAD_2).to_string()
         } else {
-            format!("{count} unread")
+            trn(keys::Q_CORE_UNREAD_COUNT, count)
         })
         .when(!dot, |this| this.child(label))
         .into_any_element()

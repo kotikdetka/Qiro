@@ -1,5 +1,5 @@
 use super::*;
-use crate::lang::{keys, tr};
+use crate::lang::{keys, tr, tr_with};
 use crate::rich::{RichBlock, parse_rich_message};
 use crate::text::{TextEntity, TextEntityKind, utf16_to_utf8_offset};
 use serde_json::Value;
@@ -315,79 +315,99 @@ impl From<String> for TextContent {
     }
 }
 
+/// How much of a text a one-line preview keeps: past any width it is drawn
+/// at, so the line ends where its row does (truncated with "…" by width,
+/// as Telegram Desktop's message bars), not mid-row.
+pub const PREVIEW_CHARS: usize = 512;
+
 impl MessageContent {
+    /// [`Self::preview`] of a message whose direction is known: a call
+    /// nobody answered is "Cancelled" for the caller, "Missed" for the other.
+    pub fn preview_for(&self, is_outgoing: bool) -> String {
+        match self {
+            MessageContent::Call {
+                is_video,
+                discard_reason,
+                duration,
+            } => call_entry_label(*is_video, discard_reason, *duration, is_outgoing),
+            other => other.preview(),
+        }
+    }
+
     pub fn preview(&self) -> String {
         match self {
-            MessageContent::Text(text) => text.text.chars().take(80).collect(),
+            MessageContent::Text(text) => text.text.chars().take(PREVIEW_CHARS).collect(),
             // M2: first text-ish block of the rich message.
             MessageContent::RichMessage(rich) => rich
                 .blocks
                 .iter()
                 .filter_map(RichBlock::preview_text)
                 .next()
-                .map(|text| text.chars().take(80).collect())
+                .map(|text| text.chars().take(PREVIEW_CHARS).collect())
                 .unwrap_or_else(|| "Rich message".to_string()),
-            MessageContent::Photo(photo) if photo.caption.is_empty() => "Photo".into(),
-            MessageContent::Photo(photo) => photo.caption.chars().take(80).collect(),
+            MessageContent::Photo(photo) if photo.caption.is_empty() => {
+                tr(keys::IN_DLG_PHOTO).into()
+            }
+            MessageContent::Photo(photo) => photo.caption.chars().take(PREVIEW_CHARS).collect(),
             MessageContent::Document(doc) if !doc.caption.is_empty() => {
-                doc.caption.chars().take(80).collect()
+                doc.caption.chars().take(PREVIEW_CHARS).collect()
             }
             MessageContent::Document(doc) if !doc.file_name.is_empty() => {
-                doc.file_name.chars().take(80).collect()
+                doc.file_name.chars().take(PREVIEW_CHARS).collect()
             }
-            MessageContent::Document(_) => "Document".into(),
+            MessageContent::Document(_) => tr(keys::IN_DLG_FILE).into(),
             MessageContent::Sticker(sticker) if !sticker.emoji.is_empty() => sticker.emoji.clone(),
-            MessageContent::Sticker(_) => "Sticker".into(),
+            MessageContent::Sticker(_) => tr(keys::IN_DLG_STICKER).into(),
             MessageContent::Animation(animation) if !animation.caption.is_empty() => {
-                animation.caption.chars().take(80).collect()
+                animation.caption.chars().take(PREVIEW_CHARS).collect()
             }
             MessageContent::Animation(_) => "GIF".into(),
             MessageContent::Video(video) if !video.caption.is_empty() => {
-                video.caption.chars().take(80).collect()
+                video.caption.chars().take(PREVIEW_CHARS).collect()
             }
-            MessageContent::Video(_) => "Video".into(),
-            MessageContent::VideoNote(_) => "Video note".into(),
+            MessageContent::Video(_) => tr(keys::IN_DLG_VIDEO).into(),
+            MessageContent::VideoNote(_) => tr(keys::IN_DLG_VIDEO_MESSAGE).into(),
             MessageContent::VoiceNote(note) if !note.caption.is_empty() => {
-                note.caption.chars().take(80).collect()
+                note.caption.chars().take(PREVIEW_CHARS).collect()
             }
-            MessageContent::VoiceNote(_) => "Voice message".into(),
+            MessageContent::VoiceNote(_) => tr(keys::IN_DLG_AUDIO).into(),
             MessageContent::Audio(audio) if !audio.caption.is_empty() => {
-                audio.caption.chars().take(80).collect()
+                audio.caption.chars().take(PREVIEW_CHARS).collect()
             }
             MessageContent::Audio(audio) if !audio.title.is_empty() => {
-                audio.title.chars().take(80).collect()
+                audio.title.chars().take(PREVIEW_CHARS).collect()
             }
             MessageContent::Audio(audio) if !audio.file_name.is_empty() => {
-                audio.file_name.chars().take(80).collect()
+                audio.file_name.chars().take(PREVIEW_CHARS).collect()
             }
-            MessageContent::Audio(_) => "Audio".into(),
+            MessageContent::Audio(_) => tr(keys::IN_DLG_AUDIO_FILE).into(),
             MessageContent::Poll(poll) => {
                 let question = poll.poll.question.trim();
                 if question.is_empty() {
-                    "Poll".into()
+                    tr(keys::IN_DLG_POLL).into()
                 } else {
-                    question.chars().take(80).collect()
+                    question.chars().take(PREVIEW_CHARS).collect()
                 }
             }
             MessageContent::Checklist(checklist) => {
                 let title = checklist.list.title.trim();
                 if title.is_empty() {
-                    "\u{2611} Checklist".into()
+                    tr(keys::Q_CORE_CHECKLIST).into()
                 } else {
                     format!("\u{2611} {}", title.chars().take(76).collect::<String>())
                 }
             }
             MessageContent::Location(location) => {
                 if location.live.is_some() {
-                    "📍 Live location".into()
+                    tr(keys::Q_MISC_LIVE_LOCATION).into()
                 } else {
-                    "📍 Location".into()
+                    tr(keys::Q_MISC_LOCATION).into()
                 }
             }
             MessageContent::Venue(venue) => {
                 let title = venue.title.trim();
                 if title.is_empty() {
-                    "📍 Venue".into()
+                    tr(keys::Q_CORE_VENUE).into()
                 } else {
                     format!("📍 {}", title.chars().take(76).collect::<String>())
                 }
@@ -395,7 +415,7 @@ impl MessageContent {
             MessageContent::Contact(contact) => {
                 let name = contact.display_name();
                 if name.is_empty() {
-                    "👤 Contact".into()
+                    tr(keys::Q_CORE_CONTACT).into()
                 } else {
                     format!("👤 {}", name.chars().take(76).collect::<String>())
                 }
@@ -406,18 +426,21 @@ impl MessageContent {
             // "Self-destruct"/"Auto-delete" via `chat_ttl_service_label`.
             MessageContent::ChatTtlChanged { secs } => {
                 if *secs > 0 {
-                    format!("Timer set to {}", format_ttl_setting(*secs))
+                    tr_with(
+                        keys::Q_CORE_TIMER_SET_TO,
+                        &[("secs", &format_ttl_setting(*secs).to_string())],
+                    )
                 } else {
-                    "Timer turned off".to_string()
+                    tr(keys::Q_CORE_TIMER_TURNED_OFF).to_string()
                 }
             }
             // Phase C2f: chat-list last-message preview for a
             // `messageGroupCall` invitation.
             MessageContent::GroupCallInvitation { is_video, .. } => {
                 if *is_video {
-                    "📹 Video chat invitation".to_string()
+                    tr(keys::Q_CORE_VIDEO_CHAT_INVITATION).to_string()
                 } else {
-                    "📞 Voice chat invitation".to_string()
+                    tr(keys::Q_CORE_VOICE_CHAT_INVITATION).to_string()
                 }
             }
             // Phase C2i: chat-list last-message preview for a `messageCall`.
@@ -427,53 +450,47 @@ impl MessageContent {
                 is_video,
                 discard_reason,
                 duration,
-            } => {
-                let icon = if *is_video { "📹" } else { "📞" };
-                format!(
-                    "{icon} {}",
-                    call_entry_label(*is_video, discard_reason, *duration, false)
-                )
-            }
+            } => call_entry_label(*is_video, discard_reason, *duration, false),
             MessageContent::Action(action) => crate::service_text::action_preview(action),
-            MessageContent::Unsupported { .. } => "Unsupported message".into(),
+            MessageContent::Unsupported { .. } => tr(keys::Q_CORE_UNSUPPORTED_MESSAGE).into(),
             // tdesktop `lng_in_dlg_widget`; a caption wins, like media.
             MessageContent::Widget(widget) if !widget.caption.is_empty() => {
-                widget.caption.chars().take(80).collect()
+                widget.caption.chars().take(PREVIEW_CHARS).collect()
             }
-            MessageContent::Widget(_) => "Widget".into(),
+            MessageContent::Widget(_) => tr(keys::IN_DLG_WIDGET).into(),
             // Slice bots-games: chat-list preview for a game card.
             MessageContent::Game(game) => {
                 let title = game.title.trim();
                 if title.is_empty() {
-                    "🎮 Game".to_string()
+                    tr(keys::Q_CORE_GAME).to_string()
                 } else {
                     format!("🎮 {}", title.chars().take(76).collect::<String>())
                 }
             }
             // Phase S1: chat-list preview for `messageScreenshotTaken`
             // (TGX ChatContentScreenshot).
-            MessageContent::ScreenshotTaken => "Took a screenshot".to_string(),
+            MessageContent::ScreenshotTaken => tr(keys::Q_CORE_TOOK_A_SCREENSHOT).to_string(),
             // Slice C2k: community service messages (TGX
             // ActionChatAddedToCommunityUnknown / ActionChatRemovedFromCommunity;
             // no name lookup in the envelope layer, so no "%1$s" form).
             MessageContent::ChatAddedToCommunity { .. } => {
-                "This chat was added to a community".to_string()
+                tr(keys::Q_CORE_THIS_CHAT_WAS_ADDED_TO_A_COMMUNITY).to_string()
             }
             MessageContent::ChatRemovedFromCommunity => {
-                "This chat was removed from a community".to_string()
+                tr(keys::Q_CORE_THIS_CHAT_WAS_REMOVED_FROM_A_COMMUNITY).to_string()
             }
             // Slice G9: chat-list preview for `messageChatJoinFromCommunity`
             // (TGX ChatContentGroupJoinCommunity; no name lookup in the
             // envelope layer, so no sender/community-name form).
             MessageContent::ChatJoinFromCommunity { .. } => {
-                "Joined the group from the community".to_string()
+                tr(keys::Q_CORE_JOINED_THE_GROUP_FROM_THE_COMMUNITY).to_string()
             }
             // Slice P1: chat-list previews for payments (TGX shows the
             // invoice title / "Payment successful").
             MessageContent::Invoice(invoice) => {
                 let title = invoice.title.trim();
                 if title.is_empty() {
-                    "🧾 Invoice".to_string()
+                    tr(keys::Q_CORE_INVOICE).to_string()
                 } else {
                     format!("🧾 {}", title.chars().take(76).collect::<String>())
                 }
@@ -481,15 +498,18 @@ impl MessageContent {
             MessageContent::PaymentSuccessful(success) => {
                 let name = success.invoice_name.trim();
                 if name.is_empty() {
-                    "✅ Payment successful".to_string()
+                    tr(keys::Q_CORE_PAYMENT_SUCCESSFUL).to_string()
                 } else {
-                    format!(
-                        "✅ Payment successful: {}",
-                        name.chars().take(60).collect::<String>()
+                    tr_with(
+                        keys::Q_CORE_PAYMENT_SUCCESSFUL_2,
+                        &[(
+                            "tring",
+                            &(name.chars().take(60).collect::<String>()).to_string(),
+                        )],
                     )
                 }
             }
-            MessageContent::PaymentReceived(_) => "💸 Payment received".to_string(),
+            MessageContent::PaymentReceived(_) => tr(keys::Q_CORE_PAYMENT_RECEIVED).to_string(),
         }
     }
 

@@ -4,6 +4,7 @@ use super::*;
 use crate::business_info::{BusinessLocation, OpeningHours};
 use crate::business_settings::{self as bs, AwaySettings, BusinessSettingKind, GreetingSettings};
 use crate::ids::RequestId;
+use crate::lang::{keys, tr};
 use crate::state::{RequestPurpose, SettingsPurpose};
 
 impl<S: JsonSender> ConnectDriver<S> {
@@ -60,7 +61,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 .settings
                 .business
                 .time_zones
-                .fail("The time zones request was not sent."),
+                .fail(tr(keys::Q_CORE_THE_TIME_ZONES_REQUEST_WAS_NOT_SENT)),
         }
         sent.map(|_| ())
     }

@@ -6,6 +6,7 @@
 //! the two.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr, tr_with, trn};
 use crate::telegram::{Poll, PollVoteRestrictionReason};
 
 /// Poll creation constraints (schema `inputMessagePoll`, `td_api.tl:6193`):
@@ -175,7 +176,7 @@ pub fn poll_is_rtl(poll: &Poll) -> bool {
 /// Human voter-count line under the poll question ("1 vote" / "N votes").
 pub fn voter_count_label(total_voter_count: i32) -> String {
     if total_voter_count == 1 {
-        "1 vote".to_string()
+        tr(keys::Q_CORE_1_VOTE).to_string()
     } else {
         format!("{total_voter_count} votes")
     }
@@ -251,10 +252,12 @@ pub fn can_retract_vote(poll: &Poll) -> bool {
 /// silently. Labels follow the schema descriptions verbatim-ish.
 pub fn poll_vote_restriction_label(reason: &PollVoteRestrictionReason) -> String {
     match reason {
-        PollVoteRestrictionReason::Closed => "Voting is closed".to_string(),
-        PollVoteRestrictionReason::YetUnsent => "This poll hasn't been sent yet".to_string(),
+        PollVoteRestrictionReason::Closed => tr(keys::Q_CORE_VOTING_IS_CLOSED).to_string(),
+        PollVoteRestrictionReason::YetUnsent => {
+            tr(keys::Q_CORE_THIS_POLL_HASNT_BEEN_SENT_YET).to_string()
+        }
         PollVoteRestrictionReason::Scheduled => {
-            "Voting opens when the scheduled poll is sent".to_string()
+            tr(keys::Q_CORE_VOTING_OPENS_WHEN_THE_SCHEDULED_POLL_IS).to_string()
         }
         PollVoteRestrictionReason::CountryRestricted { country_code }
             if !country_code.is_empty() =>
@@ -262,13 +265,13 @@ pub fn poll_vote_restriction_label(reason: &PollVoteRestrictionReason) -> String
             format!("Voting isn't available in your country ({country_code})")
         }
         PollVoteRestrictionReason::CountryRestricted { .. } => {
-            "Voting isn't available in your country".to_string()
+            tr(keys::Q_CORE_VOTING_ISNT_AVAILABLE_IN_YOUR_COUNTRY).to_string()
         }
         PollVoteRestrictionReason::MembershipRequired { .. } => {
-            "You need to be a member of this chat for at least a day to vote".to_string()
+            tr(keys::Q_CORE_YOU_NEED_TO_BE_A_MEMBER_OF).to_string()
         }
         PollVoteRestrictionReason::Other => {
-            "Voting isn't available for you in this poll".to_string()
+            tr(keys::Q_CORE_VOTING_ISNT_AVAILABLE_FOR_YOU_IN_THIS).to_string()
         }
     }
 }
@@ -337,13 +340,13 @@ pub fn can_offer_add_option(can_add_option: bool, poll: &Poll) -> bool {
 pub fn validate_new_option(poll: &Poll, text: &str) -> Result<String, &'static str> {
     let text = text.trim();
     if text.is_empty() {
-        return Err("Type the option text.");
+        return Err(tr(keys::Q_CORE_TYPE_THE_OPTION_TEXT));
     }
     if text.chars().count() > POLL_OPTION_MAX_CHARS {
-        return Err("The option is too long (100 max).");
+        return Err(tr(keys::Q_CORE_THE_OPTION_IS_TOO_LONG_100_MAX));
     }
     if poll.options.len() >= POLL_OPTIONS_MAX {
-        return Err("This poll already has the maximum number of options.");
+        return Err(tr(keys::Q_CORE_THIS_POLL_ALREADY_HAS_THE_MAXIMUM_NUMBER));
     }
     let lowered = text.to_lowercase();
     if poll
@@ -351,7 +354,7 @@ pub fn validate_new_option(poll: &Poll, text: &str) -> Result<String, &'static s
         .iter()
         .any(|option| option.text.trim().to_lowercase() == lowered)
     {
-        return Err("This option already exists.");
+        return Err(tr(keys::Q_CORE_THIS_OPTION_ALREADY_EXISTS));
     }
     Ok(text.to_string())
 }
@@ -370,17 +373,26 @@ pub fn poll_ends_in_label(poll: &Poll, now: i64) -> Option<String> {
     let days = left / 86_400;
     Some(if days >= 1 {
         if days == 1 {
-            "ends in 1 day".to_string()
+            tr(keys::Q_CORE_ENDS_IN_1_DAY).to_string()
         } else {
-            format!("ends in {days} days")
+            trn(keys::Q_CORE_ENDS_IN_DAYS_COUNT, days)
         }
     } else {
         let hours = left / 3600;
         let minutes = (left % 3600 + 59) / 60;
         if hours >= 1 {
-            format!("ends in {hours}h {}m", minutes.min(59))
+            tr_with(
+                keys::Q_CORE_ENDS_IN_H_M,
+                &[
+                    ("hours", &hours.to_string()),
+                    ("minutes", &minutes.min(59).to_string()),
+                ],
+            )
         } else {
-            format!("ends in {}m", minutes.max(1))
+            tr_with(
+                keys::Q_CORE_ENDS_IN_M,
+                &[("minutes", &minutes.max(1).to_string())],
+            )
         }
     })
 }
@@ -499,49 +511,49 @@ impl PollDraft {
         let question = self.question.trim();
         let question_len = question.chars().count();
         if question_len == 0 {
-            return Some("add a poll question");
+            return Some(tr(keys::Q_CORE_ADD_A_POLL_QUESTION));
         }
         if question_len > POLL_QUESTION_MAX_CHARS {
-            return Some("the question is too long (255 max)");
+            return Some(tr(keys::Q_CORE_THE_QUESTION_IS_TOO_LONG_255_MAX));
         }
         let options = self.usable_options();
         if options.len() < POLL_OPTIONS_MIN {
-            return Some("add at least 2 options");
+            return Some(tr(keys::Q_CORE_ADD_AT_LEAST_2_OPTIONS));
         }
         if options.len() > POLL_OPTIONS_MAX {
-            return Some("at most 10 options");
+            return Some(tr(keys::Q_CORE_AT_MOST_10_OPTIONS));
         }
         if self.is_quiz {
             if self.quiz_correct().is_empty() {
-                return Some("mark the correct option");
+                return Some(tr(keys::Q_CORE_MARK_THE_CORRECT_OPTION));
             }
             let explanation_len = self.quiz_explanation.chars().count();
             if explanation_len > QUIZ_EXPLANATION_MAX_CHARS {
-                return Some("the quiz explanation is too long (200 max)");
+                return Some(tr(keys::Q_CORE_THE_QUIZ_EXPLANATION_IS_TOO_LONG_200));
             }
             let line_feeds = self.quiz_explanation.chars().filter(|&c| c == '\n').count();
             if line_feeds > QUIZ_EXPLANATION_MAX_LINE_FEEDS {
-                return Some("the quiz explanation has too many line breaks (2 max)");
+                return Some(tr(keys::Q_CORE_THE_QUIZ_EXPLANATION_HAS_TOO_MANY_LINE));
             }
         }
         let close_max = poll_close_max((self.close_max > 0).then_some(self.close_max));
         match self.deadline {
             Some(PollClose::Date(date)) if date > 0 => {
                 if date < now.saturating_add(POLL_DEADLINE_MIN_SECS) {
-                    return Some("the deadline must be in the future");
+                    return Some(tr(keys::Q_CORE_THE_DEADLINE_MUST_BE_IN_THE_FUTURE));
                 }
                 if date > now.saturating_add(close_max) {
-                    return Some("the deadline is too far ahead");
+                    return Some(tr(keys::Q_CORE_THE_DEADLINE_IS_TOO_FAR_AHEAD));
                 }
             }
             Some(PollClose::Period(secs)) if secs > close_max => {
-                return Some("the poll stays open too long");
+                return Some(tr(keys::Q_CORE_THE_POLL_STAYS_OPEN_TOO_LONG));
             }
             _ => {}
         }
         for code in &self.country_codes {
             if code.len() != 2 || !code.bytes().all(|b| b.is_ascii_uppercase()) {
-                return Some("country codes must be 2-letter ISO codes");
+                return Some(tr(keys::Q_CORE_COUNTRY_CODES_MUST_BE_2_LETTER_ISO));
             }
         }
         None

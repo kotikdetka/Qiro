@@ -89,7 +89,9 @@ fn several_birthdays_open_the_list_and_a_row_opens_the_gift(cx: &mut TestAppCont
     click_label(vcx, &format!("Grace Hopper{today}"));
     assert_eq!(shown_dialog(&shell, vcx), Some(DialogKind::SendGift));
     assert_eq!(gift_for(&app, vcx).as_deref(), Some("Grace Hopper"));
-    app.read_with(vcx, |app, _| assert!(!app.payments.gift_recipients_open));
+    app.read_with(vcx, |app, _| {
+        assert!(app.payments.gift_recipients.is_none())
+    });
 }
 
 #[gpui_kit::test]
@@ -167,7 +169,7 @@ fn settings_offers_premium_gifting_where_premium_is_sold(cx: &mut TestAppContext
     vcx.update(|window, cx| window.click("settings-row-SendGift", cx));
     assert_eq!(shown_dialog(&shell, vcx), Some(DialogKind::GiftRecipients));
     app.update_in(vcx, |app, window, cx| {
-        app.payments.gift_recipients_open = false;
+        app.payments.gift_recipients = None;
         app.close_kit_dialog_if_done(DialogKind::GiftRecipients, window, cx);
         if let Some(session) = app.demo_session.as_mut() {
             session.payments.premium_available = Some(false);

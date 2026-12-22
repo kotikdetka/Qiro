@@ -2,6 +2,7 @@
 //! cursor of the open query, the Channels tab's recommendations and the
 //! Posts tab's free-search quota.
 use super::*;
+use crate::lang::{keys, tr, tr_with, trn};
 
 /// `publicPostSearchLimits` (schema line 3135): the daily quota of the
 /// Posts tab. tdesktop shows the free searches left on its intro.
@@ -19,24 +20,23 @@ impl PublicPostLimits {
     /// The line under the Posts tab: the free searches left today.
     pub fn quota_line(&self) -> String {
         if self.remaining_free > 0 {
-            let left = self.remaining_free;
-            return format!(
-                "{left} free search{} left today",
-                if left == 1 { "" } else { "es" }
-            );
+            return trn(keys::Q_CORE_FREE_SEARCHES_LEFT, self.remaining_free);
         }
         if self.next_free_in > 0 {
             let minutes = (self.next_free_in + 59) / 60;
             return if minutes >= 60 {
-                format!(
-                    "No free searches left. The next one is in {} h",
-                    minutes / 60
+                tr_with(
+                    keys::Q_CORE_NO_FREE_SEARCHES_LEFT_THE_NEXT_ONE,
+                    &[("minutes", &(minutes / 60).to_string())],
                 )
             } else {
-                format!("No free searches left. The next one is in {minutes} min")
+                tr_with(
+                    keys::Q_CORE_NO_FREE_SEARCHES_LEFT_THE_NEXT_ONE_2,
+                    &[("minutes", &minutes.to_string())],
+                )
             };
         }
-        "No free searches left today".to_string()
+        tr(keys::Q_CORE_NO_FREE_SEARCHES_LEFT_TODAY).to_string()
     }
 }
 
@@ -49,11 +49,17 @@ impl PublicPostLimits {
         let minutes = (self.next_free_in + 59) / 60;
         let (hours, minutes) = (minutes / 60, minutes % 60);
         let span = match (hours, minutes) {
-            (0, m) => format!("{m} min"),
+            (0, m) => tr_with(keys::Q_CORE_MIN, &[("m", &m.to_string())]),
             (h, 0) => format!("{h} h"),
-            (h, m) => format!("{h} h {m} min"),
+            (h, m) => tr_with(
+                keys::Q_CORE_H_MIN,
+                &[("h", &h.to_string()), ("m", &m.to_string())],
+            ),
         };
-        Some(format!("A free search unlocks in {span}"))
+        Some(tr_with(
+            keys::Q_CORE_A_FREE_SEARCH_UNLOCKS_IN,
+            &[("span", &span.to_string())],
+        ))
     }
 }
 

@@ -8,6 +8,7 @@
 //! `logs/tdlib.log`; normally the native stream is emptied so nothing leaves
 //! TDLib (`TdJson::secure_native_logging`).
 
+use crate::lang::{keys, tr};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -121,7 +122,7 @@ pub fn start_tdlib_log(api: &crate::telegram::ffi::TdJson, root: &Path) -> Resul
         let ok = matches!(api.execute(&request), Ok(Some(body)) if body.contains("\"ok\""));
         if !ok {
             let _ = api.secure_native_logging();
-            return Err("TDLib did not accept the log stream".into());
+            return Err(tr(keys::Q_CORE_TDLIB_DID_NOT_ACCEPT_THE_LOG_STREAM).into());
         }
     }
     Ok(())
@@ -224,9 +225,9 @@ fn append_line(path: &Path, message: &str, max_bytes: u64) {
 /// the files go because Qiro keeps them in its data folder).
 pub fn confirm_text(currently_on: bool) -> &'static str {
     if currently_on {
-        "Do you want to disable DEBUG logs?"
+        tr(keys::Q_CORE_DO_YOU_WANT_TO_DISABLE_DEBUG_LOGS)
     } else {
-        "Do you want to enable DEBUG logs?\n\nAll network events will be logged. The logs can contain account data and stay in the logs folder on this device."
+        tr(keys::Q_CORE_DO_YOU_WANT_TO_ENABLE_DEBUG_LOGS)
     }
 }
 

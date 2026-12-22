@@ -182,7 +182,7 @@ impl QiroApp {
 crate::ui::shell::register_dialogs! {
     /// "Reply in Another Chat" over the window (tdesktop `ShowReplyToChatBox`).
     ReplyElsewhere => DialogSpec::new(
-        2931,
+        2929,
         |app| app.reply_chooser_open(),
         QiroApp::build_reply_elsewhere_dialog,
     )

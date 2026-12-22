@@ -4,6 +4,7 @@
 //! Stars: the Stars leave only with a `sendMessage` the user confirmed.
 use super::*;
 use crate::ids::{ChatId, RequestId};
+use crate::lang::{keys, tr_with};
 use crate::paid_messages::PaidTarget;
 use crate::paid_messages_guard::{HeldSend, PaidOutcome};
 use crate::state::{RequestPurpose, unix_ms_now};
@@ -84,7 +85,12 @@ impl<S: JsonSender> ConnectDriver<S> {
         let path = self.paths.root.join(TRUST_FILE);
         let written = std::fs::create_dir_all(&self.paths.root)
             .and_then(|()| std::fs::write(path, json))
-            .map_err(|err| format!("Couldn't remember this price: {err}"));
+            .map_err(|err| {
+                tr_with(
+                    keys::Q_CORE_COULDNT_REMEMBER_THIS_PRICE,
+                    &[("err", &err.to_string())],
+                )
+            });
         self.session
             .payments
             .paid_messages

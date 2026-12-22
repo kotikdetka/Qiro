@@ -50,24 +50,34 @@ pub(super) fn preview_stickers(
         .take(super::preview::STICKER_TILES)
 }
 
-/// The `(file id, priority)` pairs the shown preview draws: the promotion
-/// clip once the Premium state is known, and the example stickers once
-/// their answer is in. It is a function of the state alone, with no
+/// Priority of the clips no one looks at yet.
+const AHEAD: i32 = 8;
+
+/// The `(file id, priority)` pairs the open Premium box needs: every
+/// promotion clip once the Premium state is known (the one on show first),
+/// so paging never waits, and the example stickers once their answer is in. It is a function of the state alone, with no
 /// deadline: an answer that comes late is downloaded when it comes.
 pub(super) fn preview_downloads(hub: &qiro::premium_hub::PremiumHub) -> Vec<(i32, i32)> {
-    let PromoPage::Preview { feature, .. } = hub.promo_page() else {
-        return Vec::new();
-    };
     if !hub.premium_open() {
         return Vec::new();
     }
-    let clip = hub
+    let shown = match hub.promo_page() {
+        PromoPage::Preview { feature, .. } => Some(feature),
+        _ => None,
+    };
+    let animations = hub
         .premium_state
         .data()
-        .and_then(|state| animation_for(&state.animations, feature))
+        .map_or(&[][..], |state| &state.animations);
+    let clip = shown
+        .and_then(|feature| animation_for(animations, feature))
         .map(|animation| (animation.file_id, 32));
+    let others = animations
+        .iter()
+        .map(|animation| (animation.file_id, AHEAD))
+        .filter(|(id, _)| clip.is_none_or(|(shown, _)| shown != *id));
     let stickers: Vec<(i32, i32)> =
-        if feature == PromoFeature::Premium(PremiumFeature::UniqueStickers) {
+        if shown == Some(PromoFeature::Premium(PremiumFeature::UniqueStickers)) {
             preview_stickers(hub)
                 .filter_map(|sticker| sticker.display_file_id())
                 .map(|id| (id.0, 16))
@@ -75,7 +85,7 @@ pub(super) fn preview_downloads(hub: &qiro::premium_hub::PremiumHub) -> Vec<(i32
         } else {
             Vec::new()
         };
-    clip.into_iter().chain(stickers).collect()
+    clip.into_iter().chain(stickers).chain(others).collect()
 }
 
 /// Each feature's own glyph, so the list reads at a glance.
@@ -191,10 +201,24 @@ impl QiroApp {
         let Some(session) = self.session() else {
             return;
         };
-        let downloads = preview_downloads(&session.payments.hub);
+        let mut downloads = preview_downloads(&session.payments.hub);
+        // The open Stars receipt's gift sticker.
+        downloads.extend(
+            session
+                .payments
+                .hub
+                .selected_tx()
+                .and_then(|tx| tx.gift_sticker.as_ref())
+                .and_then(|sticker| sticker.display_file_id())
+                .map(|id| (id.0, 16)),
+        );
         if let Some(live) = self.live.as_mut() {
             for (id, priority) in downloads {
-                let _ = live.driver.download_file(FileId(id), priority);
+                let _ = if priority == AHEAD {
+                    live.driver.preload_file(FileId(id), priority)
+                } else {
+                    live.driver.download_file(FileId(id), priority)
+                };
             }
         }
     }
@@ -251,12 +275,9 @@ impl QiroApp {
             body = body.child(div().text_sm().child(err.to_string()));
         }
         if hub.premium.is_loading() && hub.premium.data().is_none() {
-            body = body.child(
-                div()
-                    .text_sm()
-                    .text_color(muted)
-                    .child(tr(keys::Q_MONEY_LOADING_FEATURES)),
-            );
+            body = body.child(crate::ui::scroll_load::waiting_block(
+                "money-loading-features",
+            ));
         }
         if let Some(info) = hub.premium.data() {
             let mut list = div().flex().flex_col().gap_1();
@@ -282,7 +303,7 @@ impl QiroApp {
                     )
                     .cursor_pointer()
                     .hover(|s| s.bg(fill_muted()))
-                    .child(Icon::new(IconName::ChevronRight).with_size(px(14.)))
+                    .child(Icon::new(IconName::ChevronRight).with_size(px(16.)))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.set_promo_page(target, cx);
                     }));
@@ -340,11 +361,11 @@ impl QiroApp {
                 price = price.child(
                     div()
                         .px_1p5()
-                        .rounded_sm()
+                        .rounded_full()
                         .text_xs()
                         .font_semibold()
                         .text_color(on_brand())
-                        .bg(rgb(0x6b93ff))
+                        .bg(cx.theme().primary)
                         .child(format!("-{}%", plan.discount_percentage)),
                 );
             }
@@ -354,7 +375,7 @@ impl QiroApp {
             )));
             row = row.child(price);
             if Some(plan.months) == chosen {
-                row = row.border_1().border_color(rgb(0x6b93ff));
+                row = row.bg(cx.theme().primary.opacity(0.16));
             }
             section = section.child(row);
         }
@@ -406,20 +427,13 @@ impl QiroApp {
                             .child(
                                 div()
                                     .font_semibold()
-                                    .text_color(rgb(0x6b93ff))
+                                    .text_color(cx.theme().primary)
                                     .child(format!("{} {}", line.premium_value, line.unit)),
                             ),
                     ),
             );
         }
-        body.child(
-            Button::new("premium-limits-back")
-                .label(tr(keys::Q_MONEY_BACK))
-                .ghost()
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.set_promo_page(PromoPage::Overview, cx);
-                })),
-        )
+        body
     }
 }
 

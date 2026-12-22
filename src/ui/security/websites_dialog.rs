@@ -47,14 +47,14 @@ impl QiroApp {
             if let Some(confirm) = this.privacy.websites.confirm() {
                 body = body.child(this.websites_confirm_banner(confirm, &websites, mutating, cx));
             }
-            if websites.is_empty() {
+            if websites.is_empty() && loading {
+                body = body.children(crate::ui::chrome::person_row::waiting_people(4));
+            } else if websites.is_empty() {
                 body = body.child(
                     div()
                         .text_xs()
                         .text_color(cx.theme().muted_foreground)
-                        .child(if loading {
-                            tr(keys::Q_PREFS_LOADING)
-                        } else if has_websites {
+                        .child(if has_websites {
                             tr(keys::Q_PREFS_NO_ACTIVE_LOGINS_YOU_CAN)
                         } else {
                             tr(keys::Q_PREFS_NO_WEBSITE_DATA_YET)
@@ -62,12 +62,7 @@ impl QiroApp {
                 );
             } else {
                 if stale && loading {
-                    body = body.child(
-                        div()
-                            .text_xs()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(tr(keys::Q_PREFS_REFRESHING)),
-                    );
+                    body = body.child(crate::ui::scroll_load::loading_row("prefs-refreshing", cx));
                 }
                 body = body
                     .child(
@@ -117,15 +112,20 @@ impl QiroApp {
                         .child(tr(keys::Q_PREFS_TAP_TO_DISCONNECT_FROM_YOUR)),
                 );
             }
-            let footer = div().flex().justify_end().gap_2().child(
-                Button::new("websites-refresh")
-                    .label(tr(keys::Q_PREFS_REFRESH))
-                    .ghost()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.refresh_websites(cx);
-                        this.close_kit_dialog_if_done(DialogKind::Websites, window, cx);
-                    })),
-            );
+            let footer = div()
+                .flex()
+                .justify_end()
+                .gap_2()
+                .flex_wrap_reverse()
+                .child(
+                    Button::new("websites-refresh")
+                        .label(tr(keys::Q_PREFS_REFRESH))
+                        .ghost()
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.refresh_websites(cx);
+                            this.close_kit_dialog_if_done(DialogKind::Websites, window, cx);
+                        })),
+                );
             dialog
                 .overlay(true)
                 // TGX `WebSessionsTitle`, verbatim.

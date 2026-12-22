@@ -124,8 +124,10 @@ impl RenderOnce for Avatar {
             .overflow_hidden()
             .bg(cx.theme().tokens.secondary)
             .text_color(cx.theme().background)
-            .border_1()
-            .border_color(border_color)
+            // A photo has no outline (tdesktop userpics are bare circles).
+            .when(self.src.is_none(), |this| {
+                this.border_1().border_color(border_color)
+            })
             .fallback(fallback)
             .when_some(self.src, |this, src| {
                 this.image(

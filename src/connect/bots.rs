@@ -1,6 +1,7 @@
 //! Connect driver: bots, callback queries, login URLs.
 use super::*;
 use crate::ids::{ChatId, MessageId, RequestId};
+use crate::lang::{keys, tr};
 use crate::state::{BotsPurpose, CallbackButtonKey, CallbackPress, LoginUrlStage, UsersPurpose};
 use crate::state::{
     InlineBotResolve, InlineMore, InlineQueryFetch, InlineQuerySlot, LoginUrlRequest,
@@ -572,7 +573,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         if sent.is_err() {
             self.session.bots.reply_keyboards.recent_inline_bots.failed(
                 Some(extra),
-                "not sent",
+                tr(keys::Q_CORE_NOT_SENT),
                 false,
             );
         }
@@ -775,7 +776,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 self.session.requests.take(extra);
                 self.session.bots.set_inline_bot(InlineBotResolve::Failed {
                     username: username.to_string(),
-                    reason: "could not look up the bot".to_string(),
+                    reason: tr(keys::Q_CORE_COULD_NOT_LOOK_UP_THE_BOT).to_string(),
                 });
                 Err(err)
             }

@@ -40,7 +40,6 @@
 "qro_media_attach" = "Прикрепить";
 "qro_media_attach_a_picture_sticker_or" = "Прикрепите картинку, стикер или ссылку";
 "qro_media_back" = "Назад";
-"qro_media_back_to_results" = "Назад к результатам";
 "qro_media_bot" = "Бот";
 "qro_media_bot_2" = "Бот {id}";
 "qro_media_bot_3" = "Бот {user_id}";
@@ -75,13 +74,10 @@
 "qro_media_choose_image" = "Выбрать изображение";
 "qro_media_choose_photo" = "Выбрать фото";
 "qro_media_choose_where_to_send_the" = "Выберите, куда отправить игру.";
-"qro_media_clear_recent_stickers" = "Очистить недавние стикеры";
-"qro_media_clearing_recent_stickers" = "Очистка недавних стикеров…";
 "qro_media_close_anyway" = "Всё равно закрыть";
 "qro_media_close_friends" = "Близкие друзья…";
 "qro_media_close_friends_selected" = "Близкие друзья · выбрано: {count}";
 "qro_media_close_friends_updated" = "Близкие друзья обновлены";
-"qro_media_close_stickers" = "Закрыть стикеры";
 "qro_media_close_story_composer" = "Закрыть редактор истории";
 "qro_media_close_story_viewer" = "Закрыть просмотр истории";
 "qro_media_close_the_mini_app" = "Закрыть мини-приложение?";
@@ -97,7 +93,6 @@
 "qro_media_could_not_change_the_sticker" = "Не удалось изменить набор стикеров";
 "qro_media_could_not_change_the_stories" = "Не удалось изменить список историй";
 "qro_media_could_not_check_posting_eligibility" = "Не удалось проверить возможность публикации";
-"qro_media_could_not_clear_recent_stickers" = "Не удалось очистить недавние стикеры";
 "qro_media_could_not_delete_story" = "Не удалось удалить историю";
 "qro_media_could_not_enable_stealth_mode" = "Не удалось включить скрытый режим";
 "qro_media_could_not_install_emoji_pack" = "Не удалось установить набор эмодзи";
@@ -110,7 +105,6 @@
 "qro_media_could_not_load_members" = "Не удалось загрузить участников";
 "qro_media_could_not_load_more_media" = "Не удалось загрузить больше медиа";
 "qro_media_could_not_load_more_emoji" = "Не удалось загрузить ещё наборы эмодзи";
-"qro_media_could_not_load_more_stickers" = "Не удалось загрузить ещё стикеры";
 "qro_media_could_not_load_more_trending" = "Не удалось загрузить ещё популярные стикеры";
 "qro_media_could_not_load_more_voters" = "Не удалось загрузить ещё проголосовавших";
 "qro_media_could_not_load_poll_stats" = "Не удалось загрузить статистику опроса";
@@ -138,7 +132,6 @@
 "qro_media_could_not_save" = "Не удалось сохранить: {err}";
 "qro_media_could_not_save_close_friends" = "Не удалось сохранить близких друзей";
 "qro_media_could_not_search_emoji_packs" = "Не удалось найти наборы эмодзи";
-"qro_media_could_not_search_stickers" = "Не удалось найти стикеры";
 "qro_media_could_not_search_stories" = "Не удалось найти истории";
 "qro_media_could_not_send_poll" = "Не удалось отправить опрос";
 "qro_media_could_not_send_story_reply" = "Не удалось отправить ответ на историю";
@@ -159,7 +152,6 @@
 "qro_media_could_not_stop_the_bot" = "Не удалось остановить ответ бота";
 "qro_media_could_not_stop_the_reply" = "Не удалось остановить ответ. Повторите попытку.";
 "qro_media_could_not_update_emoji_packs" = "Не удалось обновить наборы эмодзи. Повторите действие.";
-"qro_media_could_not_update_favorite_sticker" = "Не удалось обновить избранный стикер";
 "qro_media_could_not_update_the_checklist" = "Не удалось обновить чек-лист";
 "qro_media_could_not_vote" = "Не удалось проголосовать";
 "qro_media_couldnt_add_the_bot_to" = "Не удалось добавить бота в меню.";
@@ -248,7 +240,6 @@
 "qro_media_fact_check" = "Проверка фактов";
 "qro_media_failed" = "{label} — ошибка: {reason}";
 "qro_media_fast_buttons_mode" = "Режим быстрых кнопок";
-"qro_media_favorites" = "Избранное";
 "qro_media_file_moved_choose_again" = "Файл перемещён или удалён. Выберите его снова.";
 "qro_media_game_data_missing_cant_launch" = "Нет данных игры — запустить нельзя.";
 "qro_media_game_sent" = "Игра отправлена";
@@ -263,7 +254,6 @@
 "qro_media_installed" = "Установлено";
 "qro_media_installed_and_recommended" = "Установленные и рекомендуемые";
 "qro_media_installed_only" = "Только установленные";
-"qro_media_installing" = "Установка…";
 "qro_media_installing_emoji_pack" = "Установка набора эмодзи…";
 "qro_media_installing_sticker_set" = "Установка набора стикеров…";
 "qro_media_interactions" = "Взаимодействия";
@@ -283,17 +273,9 @@
 "qro_media_load_archived_stories" = "загрузить архивные истории";
 "qro_media_load_chat_page_stories" = "загрузить истории со страницы чата";
 "qro_media_loading" = "Загрузка…";
-"qro_media_loading_apps" = "Загрузка приложений…";
-"qro_media_loading_emoji_packs" = "Загрузка наборов эмодзи…";
-"qro_media_loading_members" = "Загрузка участников…";
-"qro_media_loading_more_stickers" = "Загрузка ещё стикеров…";
-"qro_media_loading_more_trending_stickers" = "Загрузка ещё популярных стикеров…";
-"qro_media_loading_reactions" = "Загрузка реакций…";
 "qro_media_loading_results" = "Загрузка результатов…";
 "qro_media_loading_similar_bots" = "Загрузка похожих ботов…";
-"qro_media_loading_statistics" = "Загрузка статистики…";
 "qro_media_loading_stats" = "Загрузка статистики…";
-"qro_media_loading_stickers" = "Загрузка стикеров…";
 "qro_media_loading_viewers" = "Загрузка зрителей…";
 "qro_media_loading_voters" = "Загрузка проголосовавших…";
 "qro_media_mark_as_done" = "Отметить «{text}» как выполненное";
@@ -308,8 +290,6 @@
 "qro_media_mini_apps_need_webkitgtk_libwebkit2gtk" = "Для мини-приложений нужен установленный WebKitGTK (libwebkit2gtk-4.1).";
 "qro_media_mini_apps_open_in_their" = "Мини-приложения открываются в отдельном окне. Платежи в них пока не поддерживаются.";
 "qro_media_more" = "Ещё";
-"qro_media_more_stickers" = "Ещё стикеры";
-"qro_media_more_trending_sets" = "Ещё популярные наборы";
 "qro_media_name" = "Название";
 "qro_media_new_album" = "Новый альбом";
 "qro_media_new_checklist" = "Новый чек-лист";
@@ -334,7 +314,6 @@
 "qro_media_no_public_stories_found" = "Публичные истории не найдены";
 "qro_media_no_results" = "Ничего не найдено";
 "qro_media_no_sticker_sets_yet" = "Наборов стикеров пока нет.";
-"qro_media_no_stickers_found" = "Стикеры не найдены.";
 "qro_media_no_stickers_here_yet" = "Здесь пока нет стикеров.";
 "qro_media_no_trending_sticker_sets" = "Нет популярных наборов стикеров.";
 "qro_media_no_viewers_yet" = "Зрителей пока нет";
@@ -411,7 +390,6 @@
 "qro_media_reacted_3" = "Реакция ✨";
 "qro_media_reaction_removed" = "Реакция удалена";
 "qro_media_reactions" = "Реакции";
-"qro_media_recent" = "Недавние";
 "qro_media_record_a_video_message" = "Записать видеосообщение";
 "qro_media_record_a_voice_message" = "Записать голосовое сообщение";
 "qro_media_recording_video_reply" = "Запись видеоответа";
@@ -449,14 +427,11 @@
 "qro_media_result" = "Результат";
 "qro_media_resume" = "Продолжить";
 "qro_media_retry" = "Повторить";
-"qro_media_right_click_a_sticker_to" = "Щёлкните стикер правой кнопкой, чтобы добавить его в избранное.";
 "qro_media_save_story" = "Сохранить историю";
 "qro_media_saved" = "Сохранено.";
 "qro_media_saved_to" = "Сохранено: {display}";
 "qro_media_saving" = "Сохранение…";
 "qro_media_saving_is_not_allowed_for" = "Сохранять эту историю нельзя";
-"qro_media_search" = "Поиск";
-"qro_media_search_by_emoji_title_or" = "Ищите по эмодзи, названию или ключевому слову.";
 "qro_media_search_chats" = "Поиск чатов";
 "qro_media_search_contacts" = "Поиск контактов";
 "qro_media_search_emoji" = "Поиск эмодзи";
@@ -466,7 +441,6 @@
 "qro_media_search_stickers" = "Поиск стикеров";
 "qro_media_search_story_privacy_exceptions" = "Поиск исключений в настройках истории";
 "qro_media_searching" = "Поиск…";
-"qro_media_searching_stickers" = "Поиск стикеров…";
 "qro_media_searching_stories" = "Поиск историй…";
 "qro_media_select_a_chat_to_send" = "Выберите чат для отправки";
 "qro_media_select_an_option_to_see" = "Выберите вариант, чтобы увидеть проголосовавших.";
@@ -498,9 +472,7 @@
 "qro_media_sticker_set_added" = "Набор стикеров добавлен";
 "qro_media_sticker_set_removed" = "Набор стикеров удалён";
 "qro_media_sticker_set_update_already_in" = "Набор стикеров уже обновляется";
-"qro_media_stickers" = "{title} · стикеров: {size}";
 "qro_media_stickers_2" = "Стикеры";
-"qro_media_stickers_you_send_appear_here" = "Отправленные вами стикеры появятся здесь.";
 "qro_media_stop_generating" = "Остановить генерацию";
 "qro_media_stop_quiz" = "Остановить викторину";
 "qro_media_stop_this_poll" = "Остановить этот опрос?";
@@ -560,7 +532,6 @@
 "qro_media_unblocking_user" = "Разблокировка пользователя…";
 "qro_media_unpin" = "Открепить";
 "qro_media_updating_checklist" = "Обновление чек-листа…";
-"qro_media_updating_favorite_stickers" = "Обновление избранных стикеров…";
 "qro_media_user" = "Пользователь {user_id}";
 "qro_media_verification_description" = "Описание подтверждения";
 "qro_media_verified" = "{name} (подтверждён)";
@@ -634,10 +605,10 @@
 "qro_media_shared_tab_stories" = "Истории";
 "qro_media_shared_tab_gifts" = "Подарки";
 "qro_media_emoji_set_system" = "Системный";
-"qro_media_count_photos#one" = "{count} фото";
-"qro_media_count_photos#few" = "{count} фото";
-"qro_media_count_photos#many" = "{count} фото";
-"qro_media_count_photos#other" = "{count} фото";
+"qro_media_count_photos#one" = "{count} фотография";
+"qro_media_count_photos#few" = "{count} фотографии";
+"qro_media_count_photos#many" = "{count} фотографий";
+"qro_media_count_photos#other" = "{count} фотографии";
 "qro_media_count_videos#one" = "{count} видео";
 "qro_media_count_videos#few" = "{count} видео";
 "qro_media_count_videos#many" = "{count} видео";
@@ -711,4 +682,7 @@
 "qro_media_story_keep_in_profile" = "Оставить в профиле";
 "qro_media_story_protect" = "Запретить пересылку и скриншоты";
 "qro_media_story_publish" = "Опубликовать";
-"qro_media_open_app_agree" = "Открывая это мини-приложение, Вы принимаете";
+"qro_media_open_app_agree" = "Открывая это мини-приложение, Вы принимаете {terms}.";
+"qro_media_inline_not_bot" = "@{username} — не бот";
+"qro_media_inline_unsupported" = "@{username} не поддерживает встроенный режим";
+"qro_media_play_sound" = "Прослушать";

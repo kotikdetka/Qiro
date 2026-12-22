@@ -66,6 +66,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("archive-mute-suggestion-cancel")
                         .debug_selector(|| "archive-mute-suggestion-cancel".into())

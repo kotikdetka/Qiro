@@ -390,6 +390,16 @@ Dialog:
     zh-HK: 取消
     zh-TW: 取消
     it: Annulla
+  close:
+    en: Close
+    ru: "Закрыть"
+    pt-BR: "Fechar"
+    it: Chiudi
+  back:
+    en: Back
+    ru: "Назад"
+    pt-BR: "Voltar"
+    it: Indietro
 Command:
   placeholder:
     en: Type a command or search...

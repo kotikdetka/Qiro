@@ -280,6 +280,7 @@ pub enum ChatsPayload {
     UpdateChatEmojiStatus {
         chat_id: i64,
         emoji_status_id: i64,
+        worn_gift: Option<WornGift>,
     },
     /// `parity:platform-deep-links`: `deepLinkInfo` (schema 1.8.67, line
     /// 10087) — the `getDeepLinkInfo` answer. The actionable data is in

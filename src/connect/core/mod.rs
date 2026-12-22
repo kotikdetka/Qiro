@@ -3,6 +3,7 @@ use super::composer::ai_rich_draft_note;
 use super::*;
 use crate::credentials::TelegramCredentials;
 use crate::ids::{ChatId, ChatMessage, MessageId, RequestId};
+use crate::lang::{keys, tr};
 use crate::state::fetch::Fetch;
 use crate::state::{AiAnswer, AiResult};
 use crate::state::{GroupsPurpose, MessagesPurpose, StickersPurpose, ThreadsPurpose};
@@ -782,7 +783,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 self.session
                     .messages
                     .message_link_error
-                    .push("message link not available for this message".into());
+                    .push(tr(keys::Q_CORE_MESSAGE_LINK_NOT_AVAILABLE_FOR_THIS_MESSAGE).into());
             }
         }
         if let Some((chat_id, message_id, actions)) = audience_gate {

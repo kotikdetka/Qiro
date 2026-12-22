@@ -29,7 +29,7 @@ use qiro::text::LinkTarget;
 pub(super) type BoxAction = fn(&mut QiroApp, &mut Window, &mut Context<QiroApp>);
 
 fn footer() -> Div {
-    div().flex().justify_end().gap_2()
+    div().flex().justify_end().gap_2().flex_wrap_reverse()
 }
 
 /// What the password box draws, derived each frame from the caller's own

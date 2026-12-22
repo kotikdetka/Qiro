@@ -3,6 +3,7 @@
 
 use super::app::QiroApp;
 use super::chat_row::initials_avatar;
+use super::dismiss_layer::DismissLayer;
 use super::*;
 use gpui_kit::component::button::*;
 use gpui_kit::component::input::Textarea;
@@ -11,6 +12,42 @@ use gpui_kit::*;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::state::{ActiveGroupCall, HistoryMessage};
 use qiro::telegram::envelope::{MessageSender, ParsedGroupCallParticipant};
+/// A box over a call window: one card, dropped from the top and grown
+/// down to its content, with the window showing around it. A click beside
+/// it closes it.
+pub(super) fn call_box(
+    id: &'static str,
+    content: AnyElement,
+    on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> AnyElement {
+    DismissLayer::new(id, on_close)
+        .layer(|layer| {
+            layer
+                .bg(crate::ui::app_theme::call_chrome::scrim())
+                .flex()
+                .items_start()
+                .justify_center()
+                .px(px(20.))
+                .py(px(40.))
+        })
+        .content(
+            div()
+                .w_full()
+                .max_w(px(360.))
+                .max_h_full()
+                .flex()
+                .flex_col()
+                .overflow_hidden()
+                .rounded(px(28.))
+                .bg(cx.theme().background)
+                .text_color(cx.theme().foreground)
+                .p(px(16.))
+                .child(content),
+        )
+        .into_any_element()
+}
+
 impl QiroApp {
     /// Phase C3a: group-call overlay — the voice-chat card above
     /// everything else. **Signaling only**: no audio/video transport
@@ -181,9 +218,7 @@ impl QiroApp {
             .flex()
             .flex_col()
             .gap_2()
-            .p_3()
-            .rounded(px(16.))
-            .bg(crate::ui::app_theme::call_chrome::group_raised())
+            .min_h_0()
             .child(
                 div()
                     .flex()
@@ -222,7 +257,7 @@ impl QiroApp {
             .flex()
             .flex_col()
             .gap_0p5()
-            .max_h(px(320.))
+            .min_h_0()
             .overflow_y_scroll();
         let mut shown = 0;
         for user_id in contacts.iter().filter(|id| !in_call.contains(id)).take(30) {
@@ -243,6 +278,7 @@ impl QiroApp {
                     .flex()
                     .items_center()
                     .gap_3()
+                    .flex_none()
                     .h(px(52.))
                     .px_1()
                     .child(crate::ui::chat_row::chat_avatar(
@@ -282,18 +318,17 @@ impl QiroApp {
                 .child(
                     Button::new("group-call-invite-retry")
                         .label(tr(keys::Q_PEOPLE_RETRY))
-                        .ghost()
+                        .secondary()
+                        .small()
+                        .rounded_full()
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.retry_group_call_contacts(cx);
                         })),
                 );
         } else if shown == 0 && contacts_loading {
-            panel = panel.child(
-                div()
-                    .text_sm()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr(keys::Q_PEOPLE_LOADING_CONTACTS)),
-            );
+            panel = panel.child(crate::ui::scroll_load::waiting_block(
+                "people-loading-contacts",
+            ));
         } else if shown == 0 {
             panel = panel.child(
                 div()

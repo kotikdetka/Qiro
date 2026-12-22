@@ -168,11 +168,6 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// A title and its about line with an icon (tdesktop `infoRow`).
-    fn setup_info_row(icon: IconName, title: &'static str, text: &'static str, cx: &App) -> Div {
-        info_point(icon, title, text, cx)
-    }
-
     /// The setup page.
     pub(super) fn setup_page(&self, bot_user_id: i64, cx: &mut Context<Self>) -> AnyElement {
         let Some(session) = self.session() else {
@@ -180,7 +175,9 @@ impl QiroApp {
         };
         let earn = &session.payments.earn;
         let Some(setup) = earn.setup.as_ref().filter(|s| s.bot_user_id == bot_user_id) else {
-            let waiting = about(tr(keys::Q_MONEY_LOADING)).into_any_element();
+            let waiting = card(cx)
+                .children(crate::ui::gift_send_ui::waiting_rows(4))
+                .into_any_element();
             return self.earn_unloaded(EarnPanel::Setup { bot_user_id }, waiting, cx);
         };
         let exists = setup.exists();
@@ -188,7 +185,7 @@ impl QiroApp {
         let mut page = div()
             .flex()
             .flex_col()
-            .gap_3()
+            .gap(px(CARD_GAP))
             .child(
                 div()
                     .flex()
@@ -210,33 +207,30 @@ impl QiroApp {
                                     .text_color(cx.theme().primary_foreground),
                             ),
                     )
-                    .child(
-                        div()
-                            .text_lg()
-                            .font_semibold()
-                            .child(tr(keys::Q_MONEY_AFFILIATE_PROGRAM)),
-                    )
                     .child(about(tr(keys::STAR_REF_ABOUT)).text_center()),
             )
-            .child(Self::setup_info_row(
-                IconName::Percent,
-                tr(keys::STAR_REF_SHARE_TITLE),
-                tr(keys::STAR_REF_SHARE_ABOUT),
-                cx,
-            ))
-            .child(Self::setup_info_row(
-                IconName::Megaphone,
-                tr(keys::STAR_REF_LAUNCH_TITLE),
-                tr(keys::STAR_REF_LAUNCH_ABOUT),
-                cx,
-            ))
-            .child(Self::setup_info_row(
-                IconName::Link,
-                tr(keys::STAR_REF_LET_TITLE),
-                tr(keys::STAR_REF_LET_ABOUT),
-                cx,
-            ))
-            .child(header(tr(keys::Q_MONEY_COMMISSION), cx));
+            .child(
+                card(cx)
+                    .child(info_point(
+                        IconName::Percent,
+                        tr(keys::STAR_REF_SHARE_TITLE),
+                        tr(keys::STAR_REF_SHARE_ABOUT),
+                        cx,
+                    ))
+                    .child(info_point(
+                        IconName::Megaphone,
+                        tr(keys::STAR_REF_LAUNCH_TITLE),
+                        tr(keys::STAR_REF_LAUNCH_ABOUT),
+                        cx,
+                    ))
+                    .child(info_point(
+                        IconName::Link,
+                        tr(keys::STAR_REF_LET_TITLE),
+                        tr(keys::STAR_REF_LET_ABOUT),
+                        cx,
+                    )),
+            );
+        let mut commission = card(cx).child(header(tr(keys::Q_MONEY_COMMISSION), cx));
         let sliders = self
             .earn
             .sliders
@@ -247,71 +241,78 @@ impl QiroApp {
             ..
         }) = sliders
         {
-            page = page.child(self.commission_slider(slider, stops, setup, cx));
+            commission = commission.child(self.commission_slider(slider, stops, setup, cx));
         }
         page = page
-            .child(about(tr(keys::STAR_REF_COMMISSION_ABOUT)))
-            .child(header(tr(keys::Q_MONEY_DURATION), cx));
+            .child(commission)
+            .child(footnote(tr(keys::STAR_REF_COMMISSION_ABOUT)));
+        let mut duration = card(cx).child(header(tr(keys::Q_MONEY_DURATION), cx));
         if let Some(SetupSliders {
             duration: (slider, stops),
             ..
         }) = sliders
         {
-            page = page.child(self.duration_slider(slider, stops, setup, cx));
+            duration = duration.child(self.duration_slider(slider, stops, setup, cx));
         }
         page = page
-            .child(about(tr(keys::STAR_REF_DURATION_ABOUT)))
+            .child(duration)
+            .child(footnote(tr(keys::STAR_REF_DURATION_ABOUT)))
             .child(
-                div()
-                    .id("earn-setup-existing")
-                    .flex()
-                    .items_center()
-                    .gap_3()
-                    .p_2()
-                    .rounded(px(16.))
-                    .cursor_pointer()
-                    .role(gpui_kit::Role::Button)
-                    .aria_label(tr(keys::Q_MONEY_VIEW_EXISTING_PROGRAMS))
-                    .tab_index(0)
-                    .hover(|s| s.bg(cx.theme().secondary))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.earn_call(tr(keys::Q_MONEY_COULDNT_LOAD_THE_PROGRAMS), cx, |driver| {
-                            driver.open_starref_programs_box()
-                        });
-                    }))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .flex_1()
-                            .min_w_0()
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .font_semibold()
-                                    .child(tr(keys::Q_MONEY_VIEW_EXISTING_PROGRAMS)),
-                            )
-                            .child(about(tr(keys::STAR_REF_EXISTING_ABOUT))),
-                    )
-                    .child(
-                        Icon::new(IconName::ChevronRight)
-                            .size(px(16.))
-                            .text_color(text_muted()),
-                    ),
-            )
-            .child(divider(cx));
+                card(cx).p(px(4.)).child(
+                    div()
+                        .id("earn-setup-existing")
+                        .flex()
+                        .items_center()
+                        .gap_3()
+                        .px(px(10.))
+                        .py_2()
+                        .rounded(px(16.))
+                        .cursor_pointer()
+                        .role(gpui_kit::Role::Button)
+                        .aria_label(tr(keys::Q_MONEY_VIEW_EXISTING_PROGRAMS))
+                        .tab_index(0)
+                        .hover(|s| s.bg(crate::ui::pressable::hover_fill(cx.theme())))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.earn_call(
+                                tr(keys::Q_MONEY_COULDNT_LOAD_THE_PROGRAMS),
+                                cx,
+                                |driver| driver.open_starref_programs_box(),
+                            );
+                        }))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .flex_1()
+                                .min_w_0()
+                                .child(
+                                    div()
+                                        .text_sm()
+                                        .font_semibold()
+                                        .child(tr(keys::Q_MONEY_VIEW_EXISTING_PROGRAMS)),
+                                )
+                                .child(about(tr(keys::STAR_REF_EXISTING_ABOUT))),
+                        )
+                        .child(
+                            Icon::new(IconName::ChevronRight)
+                                .size(px(16.))
+                                .text_color(text_muted()),
+                        ),
+                ),
+            );
         if exists {
-            page = page
-                .child(
+            page = page.child(
+                card(cx).p(px(4.)).child(
                     div()
                         .id("earn-setup-end")
-                        .p_2()
+                        .px(px(10.))
+                        .py_2()
                         .rounded(px(16.))
                         .cursor_pointer()
                         .role(gpui_kit::Role::Button)
                         .aria_label(tr(keys::Q_MONEY_END_AFFILIATE_PROGRAM))
                         .tab_index(0)
-                        .hover(|s| s.bg(cx.theme().secondary))
+                        .hover(|s| s.bg(crate::ui::pressable::hover_fill(cx.theme())))
                         .text_sm()
                         .text_color(danger())
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -321,8 +322,8 @@ impl QiroApp {
                             cx.notify();
                         }))
                         .child(tr(keys::Q_MONEY_END_AFFILIATE_PROGRAM)),
-                )
-                .child(divider(cx));
+                ),
+            );
         }
         page.into_any_element()
     }
@@ -344,8 +345,6 @@ impl QiroApp {
             div()
                 .id("earn-setup-bottom")
                 .flex_none()
-                .border_t_1()
-                .border_color(cx.theme().border)
                 .px_4()
                 .pt_3()
                 .pb_4()
@@ -460,6 +459,8 @@ impl QiroApp {
                 .label(label)
                 .primary()
                 .w_full()
+                .h(px(44.))
+                .rounded_full()
                 .disabled(locked || setup.is_saving())
                 .loading(setup.is_saving())
                 .on_click(cx.listener(|this, _, _, cx| {

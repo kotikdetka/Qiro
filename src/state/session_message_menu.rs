@@ -2,6 +2,7 @@
 //! "N Seen" / "N Reacted" lists (Telegram Desktop `ShowReportFlowBox`,
 //! `AddWhoReactedAction`).
 use super::*;
+use crate::lang::{keys, tr};
 use crate::telegram::envelope::{
     AddedReactionsPage, MessageReadDate, MessageViewer, ReactionType, ReportChatOutcome,
 };
@@ -476,9 +477,9 @@ impl Session {
                 option_id,
                 is_optional,
             },
-            ReportChatOutcome::MessagesRequired => {
-                MessageReportStage::Failed("Telegram needs more messages to report.".into())
-            }
+            ReportChatOutcome::MessagesRequired => MessageReportStage::Failed(
+                tr(keys::Q_CORE_TELEGRAM_NEEDS_MORE_MESSAGES_TO_REPORT).into(),
+            ),
         };
     }
 

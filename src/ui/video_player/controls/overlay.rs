@@ -231,6 +231,7 @@ fn live_content(row_id: u64, state: PictureState, cx: &App) -> Result<AnyElement
             })
             .into_any_element(),
         PictureState::LiveEnded { on_leave } => fill()
+            // square: covers the video, which rounds it.
             .id(("live-ended", row_id))
             .debug_selector(|| "live-ended".into())
             .occlude()

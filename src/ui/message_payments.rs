@@ -499,9 +499,7 @@ pub(super) fn invoice_body(
         .flex_col()
         .gap_1()
         .p_3()
-        .rounded_md()
-        .border_1()
-        .border_color(accent())
+        .rounded(px(12.))
         .bg(bg_canvas())
         .child(
             div()
@@ -555,7 +553,7 @@ pub(super) fn payment_success_row(
         keys::Q_MONEY_PAYMENT_SUCCESSFUL,
         &[(
             "total_amount",
-            &(format_payment_price(&success.currency, success.total_amount)).to_string(),
+            &format_payment_price(&success.currency, success.total_amount),
         )],
     );
     if success.is_recurring {
@@ -576,7 +574,7 @@ pub(super) fn payment_received_row(
         keys::Q_MONEY_PAYMENT_RECEIVED,
         &[(
             "total_amount",
-            &(format_payment_price(&received.currency, received.total_amount)).to_string(),
+            &format_payment_price(&received.currency, received.total_amount),
         )],
     );
     if received.is_recurring {

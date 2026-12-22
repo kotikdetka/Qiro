@@ -396,7 +396,8 @@ impl QiroApp {
             header = header.child(
                 Textarea::new(&input)
                     .aria_label(tr(keys::Q_PEOPLE_SEARCH_RECENT_ACTIONS))
-                    .h(px(32.)),
+                    .flex_none()
+                    .h(px(40.)),
             );
         }
         header = header.child(
@@ -409,16 +410,11 @@ impl QiroApp {
         let content = match fetch {
             None | Some(ChatEventLogFetch::Idle | ChatEventLogFetch::Loading { .. }) => {
                 self.event_log_reset_list();
-                self.event_log_centered(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .text_sm()
-                        .text_color(muted)
-                        .child(Spinner::new().small())
-                        .child(tr(keys::Q_OPS_LOADING_RECENT_ACTIONS)),
-                )
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .child(crate::ui::scroll_load::waiting_block("event-log-loading"))
+                    .into_any_element()
             }
             Some(ChatEventLogFetch::Failed(message)) => {
                 self.event_log_reset_list();
@@ -585,8 +581,9 @@ impl QiroApp {
                     .child(
                         Button::new("event-log-older-retry")
                             .label(tr(keys::Q_PEOPLE_RETRY))
-                            .ghost()
-                            .xsmall()
+                            .secondary()
+                            .rounded_full()
+                            .small()
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.load_more_event_log(chat_id, cx);
                             })),

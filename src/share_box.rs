@@ -4,6 +4,7 @@
 
 use crate::composer::{ComposerScheduling, SendOptions};
 use crate::ids::ChatId;
+use crate::lang::{keys, tr, tr_with, trn};
 
 /// How the share box sends: its Send button, the "Send without sound" menu
 /// entry and the schedule picker (`SendMenu::Action` in tdesktop).
@@ -120,29 +121,67 @@ pub fn forward_bar_lines(
     preview: &str,
 ) -> (String, String) {
     let from = match senders {
-        _ if hide_sender => "Sender names removed".to_string(),
-        [] => "Sender names removed".to_string(),
+        _ if hide_sender => tr(keys::Q_CORE_SENDER_NAMES_REMOVED).to_string(),
+        [] => tr(keys::Q_CORE_SENDER_NAMES_REMOVED).to_string(),
         [only] => only.clone(),
-        [first, second] => format!("{first} and {second}"),
-        [first, _, _] => format!("{first} and 2 others"),
-        [first, rest @ ..] => format!("{first} and {} others", rest.len()),
+        [first, second] => tr_with(
+            keys::Q_CORE_AND,
+            &[
+                ("first", &first.to_string()),
+                ("second", &second.to_string()),
+            ],
+        ),
+        [first, _, _] => tr_with(keys::Q_CORE_AND_2_OTHERS, &[("first", &first.to_string())]),
+        [first, rest @ ..] => tr_with(
+            keys::Q_CORE_AND_OTHERS,
+            &[
+                ("first", &first.to_string()),
+                ("rest", &rest.len().to_string()),
+            ],
+        ),
     };
     let text = if count < 2 {
         preview.to_string()
     } else {
-        format!("{count} forwarded messages")
+        trn(keys::Q_CORE_FORWARDED_MESSAGES_COUNT, count)
     };
     (from, text)
 }
 
 /// Confirmation after a share box send (tdesktop `lng_share_message_to_*`).
 pub fn share_done_label(messages: usize, destinations: &[String]) -> String {
-    let noun = if messages == 1 { "Message" } else { "Messages" };
+    let one = messages == 1;
     match destinations {
-        [] => format!("{noun} not sent"),
-        [one] => format!("{noun} forwarded to {one}."),
-        [a, b] => format!("{noun} forwarded to {a} and {b}."),
-        many => format!("{noun} forwarded to {} chats.", many.len()),
+        [] => tr(if one {
+            keys::Q_CORE_SHARE_ONE_NOT_SENT
+        } else {
+            keys::Q_CORE_SHARE_MANY_NOT_SENT
+        })
+        .to_string(),
+        [first] => tr_with(
+            if one {
+                keys::Q_CORE_SHARE_ONE_TO_1
+            } else {
+                keys::Q_CORE_SHARE_MANY_TO_1
+            },
+            &[("first", first)],
+        ),
+        [first, second] => tr_with(
+            if one {
+                keys::Q_CORE_SHARE_ONE_TO_2
+            } else {
+                keys::Q_CORE_SHARE_MANY_TO_2
+            },
+            &[("first", first), ("second", second)],
+        ),
+        many => trn(
+            if one {
+                keys::Q_CORE_SHARE_ONE_TO_CHATS
+            } else {
+                keys::Q_CORE_SHARE_MANY_TO_CHATS
+            },
+            many.len(),
+        ),
     }
 }
 

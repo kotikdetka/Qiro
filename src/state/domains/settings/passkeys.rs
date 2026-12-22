@@ -2,6 +2,7 @@
 //! the creation options, the added passkey and failures. Nothing is
 //! optimistic: a passkey leaves the list only after the server confirmed
 //! the removal, and joins it only with the server's `passkey`.
+use crate::lang::{keys, tr};
 use crate::passkeys::{PasskeysPayload, PasskeysPurpose};
 use crate::state::*;
 use std::time::Instant;
@@ -51,7 +52,7 @@ impl Session {
                     let passkeys = &mut self.settings.passkeys;
                     passkeys.fail_register(
                         pending.map(|p| p.id),
-                        "Could not add the passkey: unreadable answer".into(),
+                        tr(keys::Q_CORE_COULD_NOT_ADD_THE_PASSKEY_UNREADABLE_ANSWER).into(),
                     );
                 }
             }
@@ -72,7 +73,7 @@ impl Session {
         let login = &mut self.settings.passkeys.login;
         if !login.accept_parameters(id, json, Instant::now()) {
             crate::webauthn::log("unreadable sign-in options");
-            login.fail(crate::passkeys::login::UNREADABLE_OPTIONS.into());
+            login.fail(crate::passkeys::login::unreadable_options().into());
         }
     }
 
@@ -103,22 +104,34 @@ impl Session {
                 // Retrying is the user's next look, not every ingest. A look
                 // older than a removal says nothing about the list now.
                 if let Some(id) = id {
-                    passkeys.list_failed(id, sessions_error_line("load the passkeys", err));
+                    passkeys.list_failed(
+                        id,
+                        sessions_error_line(tr(keys::Q_CORE_LOAD_THE_PASSKEYS), err),
+                    );
                 }
                 true
             }
             Some(PasskeysPurpose::Remove) => {
                 // Only the removal in flight fails.
-                passkeys.removal_failed(id, sessions_error_line("delete the passkey", err));
+                passkeys.removal_failed(
+                    id,
+                    sessions_error_line(tr(keys::Q_CORE_DELETE_THE_PASSKEY), err),
+                );
                 true
             }
             Some(PasskeysPurpose::Parameters) => {
-                passkeys.fail_register(id, sessions_error_line("add the passkey", err));
+                passkeys.fail_register(
+                    id,
+                    sessions_error_line(tr(keys::Q_CORE_ADD_THE_PASSKEY), err),
+                );
                 true
             }
             Some(PasskeysPurpose::Add) => {
                 // tdesktop drops the options after a failed registration.
-                passkeys.fail_register(id, sessions_error_line("add the passkey", err));
+                passkeys.fail_register(
+                    id,
+                    sessions_error_line(tr(keys::Q_CORE_ADD_THE_PASSKEY), err),
+                );
                 true
             }
             Some(PasskeysPurpose::LoginConfig) => {
@@ -147,5 +160,5 @@ impl Session {
 fn login_error_text(err: &TdError) -> String {
     err.server_type
         .clone()
-        .unwrap_or_else(|| sessions_error_line("sign in with the passkey", err))
+        .unwrap_or_else(|| sessions_error_line(tr(keys::Q_CORE_SIGN_IN_WITH_THE_PASSKEY), err))
 }

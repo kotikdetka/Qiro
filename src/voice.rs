@@ -9,6 +9,7 @@
 //! the OGG ([`crate::voice_opus`]). No ffmpeg, no libopus.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr};
 use crate::locks::LockExt;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -481,7 +482,7 @@ impl VoiceCapture {
 
     #[cfg(not(feature = "ui"))]
     pub fn start() -> Result<Self, String> {
-        Err("Recording needs the full Qiro build.".into())
+        Err(tr(keys::Q_CORE_RECORDING_NEEDS_THE_FULL_QIRO_BUILD).into())
     }
 
     /// Screenshot / fixture bar. Does not open a microphone.
@@ -687,7 +688,7 @@ fn join_worker(worker: Option<Worker>) -> Option<Result<u64, String>> {
             .join()
             .ok()
             .flatten()
-            .unwrap_or_else(|| Err("The voice encoder crashed.".into())),
+            .unwrap_or_else(|| Err(tr(keys::Q_CORE_THE_VOICE_ENCODER_CRASHED).into())),
     )
 }
 
@@ -889,25 +890,27 @@ pub struct RecordBarFacts {
     pub once_allowed: bool,
 }
 
-/// The bar's controls, left to right. Tdesktop swaps the lock for a pause
-/// button once locked and shows the play button on a paused recording;
-/// Qiro keeps the lock beside them and puts the one-time switch before
-/// the delete button.
+/// The bar's controls, left to right, in tdesktop's order: Cancel (the bin
+/// on a paused recording, with what was recorded beside it), the one-time
+/// switch, then the lock and pause. Tdesktop swaps the lock for a pause
+/// button once locked; Qiro keeps both.
 pub fn record_controls(facts: RecordBarFacts) -> Vec<RecordControl> {
-    let mut controls = Vec::new();
-    if facts.video {
-        controls.push(RecordControl::Lock);
-    } else if facts.paused {
+    let paused = facts.paused && !facts.video;
+    let mut controls = vec![RecordControl::Discard];
+    if paused {
         controls.push(RecordControl::Preview);
-        controls.push(RecordControl::Resume);
-    } else {
-        controls.push(RecordControl::Lock);
-        controls.push(RecordControl::Pause);
     }
     if facts.once_allowed {
         controls.push(RecordControl::PlayOnce);
     }
-    controls.push(RecordControl::Discard);
+    if paused {
+        controls.push(RecordControl::Resume);
+    } else {
+        controls.push(RecordControl::Lock);
+        if !facts.video {
+            controls.push(RecordControl::Pause);
+        }
+    }
     controls.push(RecordControl::Send);
     controls
 }
@@ -916,16 +919,16 @@ impl RecordControl {
     /// Tooltip and accessible name (tdesktop `lng_record_*`).
     pub fn label(self, active: bool) -> &'static str {
         match self {
-            RecordControl::Lock if active => "Unlock recording",
-            RecordControl::Lock => "Lock recording",
-            RecordControl::Pause => "Pause recording",
-            RecordControl::Resume => "Resume recording",
-            RecordControl::Preview if active => "Pause playback",
-            RecordControl::Preview => "Play recording",
-            RecordControl::PlayOnce if active => "The recipient will be able to listen only once.",
-            RecordControl::PlayOnce => "Click to set this message to Play Once.",
-            RecordControl::Discard => "Delete recording",
-            RecordControl::Send => "Send recording",
+            RecordControl::Lock if active => tr(keys::Q_CORE_UNLOCK_RECORDING),
+            RecordControl::Lock => tr(keys::Q_CORE_LOCK_RECORDING),
+            RecordControl::Pause => tr(keys::Q_CORE_PAUSE_RECORDING),
+            RecordControl::Resume => tr(keys::Q_CORE_RESUME_RECORDING),
+            RecordControl::Preview if active => tr(keys::Q_CORE_PAUSE_PLAYBACK),
+            RecordControl::Preview => tr(keys::Q_CORE_PLAY_RECORDING),
+            RecordControl::PlayOnce if active => tr(keys::RECORD_ONCE_ACTIVE_TOOLTIP),
+            RecordControl::PlayOnce => tr(keys::Q_CORE_CLICK_TO_SET_THIS_MESSAGE_TO_PLAY),
+            RecordControl::Discard => tr(keys::Q_CORE_DELETE_RECORDING),
+            RecordControl::Send => tr(keys::Q_CORE_SEND_RECORDING),
         }
     }
 }
@@ -1083,14 +1086,14 @@ mod tests {
     fn the_bar_offers_pause_while_recording_and_resume_when_paused() {
         use RecordControl::*;
         let live = RecordBarFacts::default();
-        assert_eq!(record_controls(live), vec![Lock, Pause, Discard, Send]);
+        assert_eq!(record_controls(live), vec![Discard, Lock, Pause, Send]);
         let paused = RecordBarFacts {
             paused: true,
             ..live
         };
         assert_eq!(
             record_controls(paused),
-            vec![Preview, Resume, Discard, Send]
+            vec![Discard, Preview, Resume, Send]
         );
         // Play once only where self-destructing messages exist.
         let private = RecordBarFacts {
@@ -1099,7 +1102,7 @@ mod tests {
         };
         assert_eq!(
             record_controls(private),
-            vec![Preview, Resume, PlayOnce, Discard, Send]
+            vec![Discard, Preview, PlayOnce, Resume, Send]
         );
     }
 
@@ -1111,7 +1114,7 @@ mod tests {
             paused: true,
             once_allowed: false,
         };
-        assert_eq!(record_controls(video), vec![Lock, Discard, Send]);
+        assert_eq!(record_controls(video), vec![Discard, Lock, Send]);
     }
 
     #[test]

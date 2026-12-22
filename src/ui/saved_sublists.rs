@@ -402,17 +402,17 @@ impl QiroApp {
         let topics = session.threads.saved.ordered_topics();
         if topics.is_empty() {
             let loading = !session.threads.saved.topics_exhausted();
+            if loading {
+                return div()
+                    .px_3()
+                    .child(crate::ui::scroll_load::waiting_block(
+                        "saved-sublists-waiting",
+                    ))
+                    .into_any_element();
+            }
             return pane_placeholder(
-                if loading {
-                    tr(keys::Q_PEOPLE_LOADING_SAVED_CHATS)
-                } else {
-                    tr(keys::Q_PEOPLE_NO_SAVED_CHATS_YET)
-                },
-                if loading {
-                    tr(keys::Q_PEOPLE_YOUR_SAVED_MESSAGES_ARE_BEING)
-                } else {
-                    tr(keys::NO_SAVED_SUBLISTS)
-                },
+                tr(keys::Q_PEOPLE_NO_SAVED_CHATS_YET),
+                tr(keys::NO_SAVED_SUBLISTS),
                 cx,
             )
             .into_any_element();
@@ -545,7 +545,7 @@ impl QiroApp {
                                     .child(super::bidi_line::name_line(title)),
                             )
                             .when(pinned, |this| {
-                                this.child(Icon::new(IconName::Pin).size(px(14.)).text_color(muted))
+                                this.child(Icon::new(IconName::Pin).size(px(16.)).text_color(muted))
                             })
                             .when_some(stamp, |this, stamp| {
                                 this.child(div().text_xs().text_color(muted).child(stamp))

@@ -300,6 +300,8 @@ impl RenderOnce for DescriptionList {
         // Group items by columns
         let rows = Self::group_item_rows(self.items, self.columns);
         let rows_len = rows.len();
+        let radius = self.radius.unwrap_or(cx.theme().radius);
+        let inner_radius = (radius - px(1.)).max(px(0.));
 
         v_flex()
             .gap(gap)
@@ -354,6 +356,17 @@ impl RenderOnce for DescriptionList {
                                                     })
                                                     .border_color(cx.theme().border)
                                                     .bg(cx.theme().tokens.description_list_label)
+                                                    // QIRO: the list does not clip its
+                                                    // children, so the label fill keeps
+                                                    // the outer corners itself.
+                                                    .when(is_first_col, |this| {
+                                                        this.when(ix == 0, |this| {
+                                                            this.rounded_tl(inner_radius)
+                                                        })
+                                                        .when(is_last, |this| {
+                                                            this.rounded_bl(inner_radius)
+                                                        })
+                                                    })
                                                 })
                                                 .map(|this| match label_width {
                                                     Some(label_width) => {

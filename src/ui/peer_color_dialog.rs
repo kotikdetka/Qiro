@@ -380,10 +380,7 @@ impl QiroApp {
                 .h(px(size))
                 .object_fit(ObjectFit::Contain)
                 .into_any_element(),
-            None => div()
-                .text_size(px(size * 0.7))
-                .child(sticker.emoji.clone())
-                .into_any_element(),
+            None => crate::ui::emoji_sprites::drawn(&sticker.emoji, px(size * 0.7)),
         }
     }
 
@@ -682,12 +679,7 @@ impl QiroApp {
             .child(div().font_semibold().child(icon_title))
             .child(self.peer_color_icon_grid(selected_icon, cx))
             .when(icons_loading, |this| {
-                this.child(
-                    div()
-                        .text_size(px(13.))
-                        .text_color(muted)
-                        .child(tr(keys::Q_MISC_LOADING_ICONS)),
-                )
+                this.child(crate::ui::scroll_load::waiting_block("misc-loading-icons"))
             })
             .when(icons_failed, |this| {
                 this.child(
@@ -802,13 +794,12 @@ impl QiroApp {
                             d.name_emoji_id = colors.model_emoji_id;
                         });
                     }))
-                    .child(super::premium_ui::sticker_tile(
+                    .child(self.gift_sticker(
                         ("peer-color-gift-sticker", ix as u64),
                         gift.gift.sticker.as_ref(),
-                        &session.media.files,
-                        &roots,
                         52.,
-                        "\u{1F381}",
+                        &roots,
+                        cx,
                     ))
                     .child(
                         div()

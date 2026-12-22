@@ -3,6 +3,7 @@
 //! {topic}" while a reply is pending.
 use super::*;
 use crate::composer::TopicPlaceholder;
+use crate::lang::{keys, tr};
 
 /// `Data::ForumTopic::kGeneralId`.
 const GENERAL_TOPIC_ID: i32 = 1;
@@ -40,7 +41,14 @@ impl Session {
             .map(|topic| topic.name.trim())
             .filter(|name| !name.is_empty())
             .map_or_else(
-                || if general { "General" } else { "Topic" }.to_string(),
+                || {
+                    if general {
+                        tr(keys::Q_CORE_GENERAL)
+                    } else {
+                        tr(keys::Q_CORE_TOPIC)
+                    }
+                    .to_string()
+                },
                 str::to_string,
             );
         Some(TopicPlaceholder {

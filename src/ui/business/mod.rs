@@ -24,6 +24,7 @@ mod messages;
 mod recipients;
 mod screen;
 mod start_page;
+pub(super) use start_page::{INTRO_STICKER, intro_bubble};
 mod state;
 #[cfg(test)]
 #[cfg(feature = "demo-capture")]
@@ -68,7 +69,11 @@ pub(in crate::ui) fn section_header(
         .gap_3()
         .pt_2()
         .pb_1()
-        .child(div().text_size(px(64.)).line_height(px(76.)).child(emoji))
+        .child(
+            div()
+                .line_height(px(76.))
+                .child(crate::ui::emoji_sprites::drawn(emoji, px(64.))),
+        )
         .child(
             div()
                 .text_size(px(13.))
@@ -146,8 +151,8 @@ impl QiroApp {
     }
 
     pub(super) fn close_business(&mut self, cx: &mut Context<Self>) {
-        if let Some(closed) = self.dialogs.business_dialog.take() {
-            self.sticker_pick_left(closed.view(), None);
+        self.close_start_page_stickers(cx);
+        if self.dialogs.business_dialog.take().is_some() {
             cx.notify();
         }
     }
@@ -169,7 +174,7 @@ impl QiroApp {
         else {
             return true;
         };
-        // A sub-screen (a day, the picker, the sticker panel) hangs from
+        // A sub-screen (a day, the picker) hangs from
         // the screen that holds the draft: closing saves that screen.
         let saving = if view.saves_on_leave() { view } else { parent };
         match self.business_leave(saving, window, cx) {
@@ -237,7 +242,10 @@ impl QiroApp {
     pub(super) fn business_go(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
         // The screen changes first: a section keeps its draft when it is
         // the one open, and a new one waits for it (`missing`).
-        self.business_show(view);
+        self.close_start_page_stickers(cx);
+        if let Some(d) = self.business_mut() {
+            d.screen.go(view);
+        }
         let missing = self.business_draft_missing(view);
         match view {
             View::Greeting | View::Away | View::Location | View::StartPage | View::Hours => {
@@ -260,7 +268,6 @@ impl QiroApp {
                     search.update(cx, |input, cx| input.set_value("", window, cx));
                 }
             }
-            View::StickerPick => self.open_start_page_stickers(cx),
             View::ChatLinks => {
                 if let Some(live) = self.live.as_mut() {
                     let _ = live.driver.ensure_chat_links();
@@ -314,7 +321,7 @@ impl QiroApp {
             (Screen::Location(draft), View::Location) => {
                 *draft = location.map_or(Draft::Unbuilt, Draft::Ready);
             }
-            (Screen::StartPage { draft, .. }, View::StartPage) => {
+            (Screen::StartPage(draft), View::StartPage) => {
                 *draft = start_page.map_or(Draft::Unbuilt, Draft::Ready);
             }
             _ => {}
@@ -390,15 +397,6 @@ impl QiroApp {
         }
     }
 
-    /// A Business section (not the hub) is open: it shows as a compact
-    /// box over Settings, not in the settings card's place (mokaGram).
-    pub(in crate::ui) fn business_section_open(&self) -> bool {
-        self.dialogs
-            .business_dialog
-            .as_ref()
-            .is_some_and(|d| d.view() != View::Hub)
-    }
-
     pub(super) fn business_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(d) = self.dialogs.business_dialog.as_ref() else {
             return;
@@ -448,7 +446,7 @@ impl QiroApp {
         send: impl FnOnce(&mut qiro::connect::ConnectDriver<qiro::connect::LiveSender>) -> bool,
     ) -> Leave {
         match self.live.as_mut() {
-            None => Leave::Go(Some(Self::DEMO_LINE.into())),
+            None => Leave::Go(Some(Self::demo_line().into())),
             Some(live) => {
                 if send(&mut live.driver) {
                     Leave::Go(None)
@@ -463,7 +461,9 @@ impl QiroApp {
     }
 
     /// The line shown when a save cannot be sent in demo mode.
-    pub(super) const DEMO_LINE: &'static str = "Business settings need a live session.";
+    pub(super) fn demo_line() -> &'static str {
+        tr(keys::Q_CORE_DEMO_LINE)
+    }
 
     /// A hub row was chosen. Without Premium tdesktop shows the feature's
     /// preview to buy instead (it opens above this dialog); the chatbots

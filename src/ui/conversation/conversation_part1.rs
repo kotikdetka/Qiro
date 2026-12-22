@@ -34,6 +34,7 @@ impl QiroApp {
                 self.pin_vanish_now();
                 let history = self.history_pane(mode, forum_on_screen, cx);
                 let dust = self.vanish_overlay(cx);
+                let confetti = self.gift_confetti_overlay(cx);
                 let lyrics = self.lyrics_panel(cx);
                 let (calls, strips) = match frame {
                     ConversationFrame::Stacked => (self.call_rows(cx), self.strip_rows(cx)),
@@ -52,6 +53,7 @@ impl QiroApp {
                     .children(lyrics)
                     // A deleted message's dust drifts over everything.
                     .children(dust.map(super::anim_layer::occluder))
+                    .children(confetti.map(super::anim_layer::occluder))
                     .into_any_element()
             }
             ConversationPart::Bottom => {
@@ -226,9 +228,7 @@ impl QiroApp {
 
     /// The note in the composer's place as a row.
     fn composer_note_row(&self, note: String, cx: &mut Context<Self>) -> AnyElement {
-        // A rights restriction is centered like tdesktop's
-        // `TextErrorSendRestriction`; other notes stay left.
-        let centered = self.composer_restriction().is_some();
+        // Centred like tdesktop's `TextErrorSendRestriction`.
         div()
             .id("composer-note")
             .px_3()
@@ -236,7 +236,7 @@ impl QiroApp {
             .map(|this| self.bar_frame(this, BarLine::Over, cx))
             .text_sm()
             .text_color(cx.theme().muted_foreground)
-            .when(centered, |this| this.text_center())
+            .text_center()
             .child(note)
             .into_any_element()
     }
@@ -272,8 +272,12 @@ impl QiroApp {
         } else {
             None
         };
+        let suggest_bar = self.suggest_bar_panel(cx);
+        let preview_chip = self.preview_chip(cx);
+        let options_row = (!boxed).then(|| self.composer_options_row(cx)).flatten();
         // Qiro splits the bare composer into circles and a field pill;
-        // any bar over the row (reply, edit, forward, ...) keeps one bubble.
+        // any bar over the row (reply, edit, forward, link preview, ...)
+        // or a bot's Menu button keeps one bubble.
         let split = self.look() == qiro::layout_style::Look::Lines
             && show_attach
             && bot_menu.is_none()
@@ -284,10 +288,13 @@ impl QiroApp {
             && self.forward_draft().is_none()
             && self.open_chat_force_reply().is_none()
             && self.open_chat_custom_keyboard().is_none()
-            && !self.chat_ui.rich.editor_open();
-        let surface = |el: AnyElement, pill: bool, cx: &mut Context<Self>| {
+            && !self.chat_ui.rich.editor_open()
+            && suggest_bar.is_none()
+            && preview_chip.is_none()
+            && options_row.is_none();
+        let surface = |el: AnyElement, cx: &mut Context<Self>| {
             if split {
-                crate::ui::chrome::composer_surface(el, pill, cx)
+                crate::ui::chrome::composer_surface(el, cx)
             } else {
                 el
             }
@@ -296,6 +303,19 @@ impl QiroApp {
         // grown field they stay by the last line with centres on one line.
         let seat = crate::ui::conversation::composer_seat(self.density().composer_field_min_h);
         let slot = move |el: AnyElement| crate::ui::conversation::composer_slot(el, seat);
+        // The field, or its empty seat while the send box holds it.
+        let field = if boxed {
+            div()
+                .flex_1()
+                .min_w_0()
+                .when_some(self.density().composer_field_min_h, |seat, height| {
+                    seat.min_h(px(height))
+                })
+                .into_any_element()
+        } else {
+            self.composer_field(cx).into_any_element()
+        };
+        let field_tools = self.composer_field_tools(show_attach, sendable, boxed, cx);
         div()
             .id("composer-file-drop")
             .relative()
@@ -353,9 +373,6 @@ impl QiroApp {
             .flex()
             .flex_col()
             .gap_2()
-            .when(self.recording_here(), |this| {
-                this.child(self.record_bar(cx))
-            })
             .when_some(self.chat_ui.forward_result.clone(), |this, result| {
                 this.child(self.forward_success_banner(&result, cx))
             })
@@ -384,7 +401,7 @@ impl QiroApp {
             )
             .children(self.composer_edit_bar_slot(cx))
             .children(self.composer_reply_bar_slot(cx))
-            .when_some(self.suggest_bar_panel(cx), |this, bar| this.child(bar))
+            .when_some(suggest_bar, |this, bar| this.child(bar))
             .when_some(self.reply_quote_panel(cx), |this, panel| this.child(panel))
             // Force-reply keyboard bar (`replyMarkupForceReply`)
             // above the composer.
@@ -429,14 +446,11 @@ impl QiroApp {
                 this.child(self.schedule_popup(cx))
             })
             .when_some(self.paid_messages_notice(cx), |this, row| this.child(row))
-            .when_some(
-                (!boxed).then(|| self.composer_options_row(cx)).flatten(),
-                |this, row| this.child(row),
-            )
+            .when_some(options_row, |this, row| this.child(row))
             // MED4: detected-URL chip (send-time preview
             // control) and caption bar (above/below toggle
             // while editing a caption, n / max counter).
-            .when_some(self.preview_chip(cx), |this, chip| this.child(chip))
+            .when_some(preview_chip, |this, chip| this.child(chip))
             .when_some(self.edit_replacement_chip(cx), |this, chip| {
                 this.child(chip)
             })
@@ -451,105 +465,63 @@ impl QiroApp {
             // it; no fixed height, no custom focus ring or
             // placeholder machinery), the voice/video record
             // button, and the round send button.
-            .child(
-                div()
-                    .id("composer-input-row")
-                    .relative()
-                    .flex()
-                    // Bottom-aligned like Qiro; the seats (see `slot`)
-                    // put every centre on the one-line field's centre line.
-                    .items_end()
-                    .map(|row| {
-                        if split {
-                            row.gap(px(crate::ui::chrome::EXTRAS_COMPOSER_GAP))
-                        } else {
-                            row.gap(px(self.density().composer_gap))
-                        }
-                    })
-                    .when(show_attach, |row| {
-                        let attach = self.ai_compose_attach_column(
-                            self.attach_menu_button(polls_allowed, cx)
-                                .into_any_element(),
-                            cx,
-                        );
-                        row.when_some(bot_menu, |row, button| row.child(slot(button)))
-                            .child(surface(attach.into_any_element(), false, cx))
-                    })
-                    .when(!show_attach, |row| {
-                        row.children(self.ai_compose_button(cx).map(slot))
-                    })
-                    .when_some(rich_preview, |row, preview| row.child(preview))
-                    // The field, or its empty seat while the
-                    // send box holds it.
-                    .child(if boxed {
-                        // The resting pill keeps the bar's shape while the
-                        // send box holds the field.
-                        let seat = div()
-                            .flex_1()
-                            .min_w_0()
-                            .when_some(self.density().composer_field_min_h, |seat, height| {
-                                seat.min_h(px(height))
-                            });
-                        surface(seat.into_any_element(), true, cx)
-                    } else {
-                        let field = self.composer_field(cx).into_any_element();
-                        surface(field, true, cx)
-                    })
-                    // Qiro's inline answer: «= 8» for a draft like 2+2*3.
-                    .when_some(
-                        (!boxed).then(|| self.inline_answer_chip(cx)).flatten(),
-                        |row, chip| row.child(slot(chip)),
-                    )
-                    // Scheduled-messages button while the chat has
-                    // any (`updateChatHasScheduledMessages`).
-                    .when_some(self.scheduled_messages_button(cx), |row, button| {
-                        row.child(slot(button))
-                    })
-                    // Show / hide the bot's reply keyboard (Qiro has
-                    // no `/` button; the Menu pill lists the commands).
-                    .when_some(self.keyboard_toggle_button(cx), |row, button| {
-                        row.child(slot(button.into_any_element()))
-                    })
-                    .when_some(self.suggest_post_toggle(cx), |row, button| {
-                        row.child(slot(button.into_any_element()))
-                    })
-                    // "Send as" identity of the chat
-                    // (`chat.message_sender_id`).
-                    .when_some(self.send_as_button(cx), |row, button| {
-                        row.child(slot(button))
-                    })
-                    // tdesktop keeps the emoji button on the right, by Send;
-                    // the panel opens over it.
-                    .when(show_attach, |row| {
-                        let emoji = Button::new("composer-emoji")
-                            .icon(IconName::FaceSlightlySmiling)
-                            .custom(crate::ui::composer_ui::still_icon_button(cx))
-                            .tooltip(if self.sticker_panel_open() {
-                                tr(keys::Q_CHAT_CLOSE_STICKERS)
+            // While it records, the record bar stands in the row's place.
+            .child(if self.recording_here() {
+                self.record_input_row(seat, cx)
+            } else {
+                crate::ui::recording_bar::input_row_in(
+                    div()
+                        .id("composer-input-row")
+                        .relative()
+                        .flex()
+                        // Bottom-aligned like Qiro; the seats (see `slot`)
+                        // put every centre on the one-line field's centre line.
+                        .items_end()
+                        .map(|row| {
+                            if split {
+                                row.gap(px(crate::ui::chrome::EXTRAS_COMPOSER_GAP))
                             } else {
-                                tr(keys::Q_CHAT_STICKERS)
-                            })
-                            .accessibility_label(tr(keys::Q_CHAT_STICKERS))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.toggle_media_panel(super::media_panel::PanelTab::Emoji, cx);
-                            }));
-                        row.child(slot(surface(emoji.into_any_element(), false, cx)))
-                    })
-                    // Telegram Desktop's round button: the mic
-                    // while there's nothing to send, Send once
-                    // there is, Save when editing, the slow-mode
-                    // countdown while the chat is rate-limited.
-                    .child({
-                        let send = self.composer_send_button(show_attach, sendable, cx);
-                        slot(surface(send, false, cx))
-                    })
-                    // Emoji for `:word` or a pointed-at word,
-                    // as wide as the row.
-                    .when_some(
-                        (!boxed).then(|| self.emoji_bar_overlay(cx)).flatten(),
-                        |row, bar| row.child(bar),
-                    ),
-            )
+                                row.gap(px(self.density().composer_gap))
+                            }
+                        })
+                        .when(show_attach, |row| {
+                            let attach = self.ai_compose_attach_column(
+                                self.attach_menu_button(polls_allowed, cx)
+                                    .into_any_element(),
+                                cx,
+                            );
+                            row.when_some(bot_menu, |row, button| row.child(slot(button)))
+                                .child(surface(attach.into_any_element(), cx))
+                        })
+                        .when(!show_attach, |row| {
+                            row.children(self.ai_compose_button(cx).map(slot))
+                        })
+                        .when_some(rich_preview, |row, preview| row.child(preview))
+                        // The field with what stands at its right end: one pill
+                        // of their own when split, plain row parts otherwise.
+                        .map(|row| {
+                            if split {
+                                row.child(crate::ui::chrome::composer_pill(field, field_tools, cx))
+                            } else {
+                                row.child(field).children(field_tools.into_iter().map(slot))
+                            }
+                        })
+                        // Telegram Desktop's round button: the mic
+                        // while there's nothing to send, Send once
+                        // there is, Save when editing, the slow-mode
+                        // countdown while the chat is rate-limited.
+                        .child({
+                            let send = self.composer_send_button(show_attach, sendable, cx);
+                            slot(surface(send, cx))
+                        })
+                        // Emoji for `:word` or a pointed-at word,
+                        // as wide as the row.
+                        .when_some(
+                            (!boxed).then(|| self.emoji_bar_overlay(cx)).flatten(),
+                            |row, bar| row.child(bar),
+                        ),
+                )
+            })
             // M2: rich editor block bar + live block preview
             // under the textarea while the editor is open.
             .when(self.chat_ui.rich.editor_open(), |this| {
@@ -675,44 +647,79 @@ impl QiroApp {
             Some(frame) => frame.wrap(pane),
             None => pane,
         };
+        // Everything but a list of chats stands on the chat's wallpaper, as
+        // the history itself does.
+        let look = self.chat_look(self.viewed_chat().map(|c| c.0), cx);
+        let seat = self.wallpaper_seat();
+        let slot = cx.entity_id();
+        let on_wallpaper = move |pane: AnyElement| {
+            super::wallpaper::history_backdrop(
+                div()
+                    .relative()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .size_full(),
+                seat,
+                look.wallpaper.as_ref(),
+                look.dimming,
+                super::wallpaper_cache::Slot::History(slot),
+            )
+            .child(
+                div()
+                    .relative()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .child(pane),
+            )
+            .into_any_element()
+        };
+        let service_pill = super::chat_palette::service_bg(cx.theme().secondary);
+        let service_text = cx.theme().secondary_foreground;
+        let bubble = move |content: AnyElement| {
+            super::chrome::history_parts::pane_bubble(content, service_pill, service_text)
+        };
         super::subsection_tabs::with_left_column(
             tabs_left,
             px(self.chrome_metrics().gutter),
             if let Some(reason) = gate {
-                pane(
-                    pane_placeholder(tr(keys::Q_CHAT_UNSUPPORTED_CHAT), reason, cx)
+                on_wallpaper(pane(self.pane_note(
+                    tr(keys::Q_CHAT_UNSUPPORTED_CHAT),
+                    reason,
+                    cx,
+                )))
+            } else if open.is_none() {
+                // Qiro: the wallpaper with one centred pill.
+                on_wallpaper(
+                    div()
+                        .flex()
+                        .flex_1()
+                        .size_full()
+                        .items_center()
+                        .justify_center()
+                        .child(
+                            div()
+                                .px_3()
+                                .py_1()
+                                .rounded_full()
+                                // Same service pill as the day separators.
+                                .bg(service_pill)
+                                .text_sm()
+                                .font_medium()
+                                .text_color(service_text)
+                                .child(tr(keys::Q_CHAT_SELECT_A_CHAT_TO_START)),
+                        )
                         .into_any_element(),
                 )
-            } else if open.is_none() {
-                // Qiro: an empty backdrop with one centred pill.
-                div()
-                    .flex()
-                    .flex_1()
-                    .size_full()
-                    .items_center()
-                    .justify_center()
-                    .child(
-                        div()
-                            .px_3()
-                            .py_1()
-                            .rounded_full()
-                            // Same service pill as the day separators.
-                            .bg(super::chat_palette::service_bg(cx.theme().secondary))
-                            .text_sm()
-                            .font_medium()
-                            .text_color(cx.theme().secondary_foreground)
-                            .child(tr(keys::Q_CHAT_SELECT_A_CHAT_TO_START)),
-                    )
-                    .into_any_element()
             } else if !supported {
-                pane(
-                    pane_placeholder(
-                        tr(keys::Q_CHAT_UNSUPPORTED_CHAT),
-                        tr(keys::Q_CHAT_THIS_CONVERSATION_TYPE_IS_NOT),
-                        cx,
-                    )
-                    .into_any_element(),
-                )
+                on_wallpaper(pane(self.pane_note(
+                    tr(keys::Q_CHAT_UNSUPPORTED_CHAT),
+                    tr(keys::Q_CHAT_THIS_CONVERSATION_TYPE_IS_NOT),
+                    cx,
+                )))
             } else if saved_mode == Some(super::saved_sublists::SavedMode::Sublists) {
                 pane(self.saved_sublists_pane(cx))
             } else if let Some((key, rows)) = saved_rows {
@@ -732,7 +739,7 @@ impl QiroApp {
                     .then_some(super::older_retry::OlderRetryFor::Saved);
                 super::older_retry::with_older_retry(list, failed, cx)
             } else if thread_pending {
-                pane(self.thread_status_pane(cx))
+                on_wallpaper(pane(bubble(self.thread_status_pane(cx))))
             } else if let Some(thread) = thread_open {
                 let (key, rows) = self.thread_rows_input(thread, highlight_id);
                 let failed = (thread.history.older == qiro::state::OlderEnd::Failed)
@@ -763,11 +770,11 @@ impl QiroApp {
                 // with the topic column on screen the pane only asks for
                 // a choice.
                 if forum_on_screen {
-                    pane(self.pane_note(
+                    on_wallpaper(pane(self.pane_note(
                         tr(keys::Q_CHAT_CHOOSE_A_TOPIC),
                         tr(keys::Q_CHAT_PICK_A_TOPIC_FROM_THE),
                         cx,
-                    ))
+                    )))
                 } else {
                     pane(self.forum_topics_pane(open, cx).into_any_element())
                 }
@@ -776,15 +783,17 @@ impl QiroApp {
                 // fed from the topic history store (`searchChatMessages`
                 // with `topic_id`).
                 if topic_failed {
-                    pane(self.topic_load_failed_row(cx).into_any_element())
+                    on_wallpaper(pane(bubble(
+                        self.topic_load_failed_row(cx).into_any_element(),
+                    )))
                 } else if topic_loading {
-                    pane(history_skeleton().into_any_element())
+                    on_wallpaper(pane(history_skeleton().into_any_element()))
                 } else if topic_empty {
-                    pane(self.pane_note(
+                    on_wallpaper(pane(self.pane_note(
                         tr(keys::Q_CHAT_NO_MESSAGES_IN_THIS_TOPIC),
                         tr(keys::Q_CHAT_NO_MESSAGES_IN_THIS_TOPIC_2),
                         cx,
-                    ))
+                    )))
                 } else {
                     let (key, rows) =
                         self.topic_rows_input(open, open_topic, topic_history, highlight_id);
@@ -828,21 +837,23 @@ impl QiroApp {
                 // (`select_chat_open`, `open_chat_window`); a send that
                 // could not go out is the Failed row. Render only draws.
                 if history_failed {
-                    pane(history_load_failed(cx))
+                    on_wallpaper(pane(bubble(history_load_failed(cx))))
                 } else if history_loading {
-                    pane(history_skeleton().into_any_element())
+                    on_wallpaper(pane(history_skeleton().into_any_element()))
                 } else if is_secret {
-                    pane(self.secret_empty_explainer(cx).into_any_element())
+                    on_wallpaper(pane(bubble(
+                        self.secret_empty_explainer(cx).into_any_element(),
+                    )))
                 } else if let Some(intro) = self.bot_about_intro(chat.as_ref(), cx) {
-                    pane(intro)
+                    on_wallpaper(pane(intro))
                 } else if let Some(intro) = self.locked_intro(chat.as_ref(), cx) {
-                    pane(intro)
+                    on_wallpaper(pane(intro))
                 } else if let Some(intro) = self.greeting_intro(chat.as_ref(), cx) {
-                    pane(intro)
+                    on_wallpaper(pane(intro))
                 } else {
                     // tdesktop paints nothing for an empty group or channel
                     // it did not create; no developer text in the pane.
-                    pane(div().id("empty-chat").flex_1().into_any_element())
+                    on_wallpaper(pane(div().id("empty-chat").flex_1().into_any_element()))
                 }
             } else {
                 let (key, rows) =
@@ -913,7 +924,9 @@ fn history_load_failed(cx: &mut Context<QiroApp>) -> AnyElement {
         .child(
             Button::new("history-retry")
                 .label(tr(keys::Q_CHAT_RETRY))
-                .ghost()
+                .secondary()
+                .small()
+                .rounded_full()
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.retry_history_load(cx);
                 })),

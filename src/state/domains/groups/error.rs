@@ -1,4 +1,5 @@
 //! Failed requests for groups and channels: members, admin rights, invite links, join requests, boosts, communities.
+use crate::lang::{keys, tr};
 use crate::state::*;
 
 impl Session {
@@ -141,12 +142,16 @@ impl Session {
                 | RequestPurpose::DeleteCommunity),
             ) => {
                 let action = match purpose {
-                    RequestPurpose::SetCommunityName => "Could not rename the community",
-                    RequestPurpose::SetCommunityPhoto => "Could not change the community photo",
-                    RequestPurpose::SetCommunityPermissions => {
-                        "Could not change the community permissions"
+                    RequestPurpose::SetCommunityName => {
+                        tr(keys::Q_CORE_COULD_NOT_RENAME_THE_COMMUNITY)
                     }
-                    _ => "Could not delete the community",
+                    RequestPurpose::SetCommunityPhoto => {
+                        tr(keys::Q_CORE_COULD_NOT_CHANGE_THE_COMMUNITY_PHOTO)
+                    }
+                    RequestPurpose::SetCommunityPermissions => {
+                        tr(keys::Q_CORE_COULD_NOT_CHANGE_THE_COMMUNITY_PERMISSIONS)
+                    }
+                    _ => tr(keys::Q_CORE_COULD_NOT_DELETE_THE_COMMUNITY),
                 };
                 self.groups
                     .community_error
@@ -156,9 +161,12 @@ impl Session {
             // refusal (TDLib's message text is not kept, see `TdError`).
             Some(RequestPurpose::ToggleSupergroupCanHaveSponsoredMessages) => {
                 self.chats_state.chat_action_error.push(if err.code == 400 {
-                    "Could not switch off ads: the channel needs a higher boost level".to_string()
+                    tr(keys::Q_CORE_COULD_NOT_SWITCH_OFF_ADS_THE_CHANNEL).to_string()
                 } else {
-                    call_request_error_line(err, "Could not change ads for the channel")
+                    call_request_error_line(
+                        err,
+                        tr(keys::Q_CORE_COULD_NOT_CHANGE_ADS_FOR_THE_CHANNEL),
+                    )
                 });
             }
             // The unrestrict-boosts value was never applied; drop it so the
@@ -178,7 +186,7 @@ impl Session {
                     .chat_action_error
                     .push(call_request_error_line(
                         err,
-                        "Could not change the boosts needed to bypass restrictions",
+                        tr(keys::Q_CORE_COULD_NOT_CHANGE_THE_BOOSTS_NEEDED_TO),
                     ));
             }
             // B7: refused group admin changes were rolled back above; say
@@ -209,7 +217,7 @@ impl Session {
                     .chat_action_error
                     .push(call_request_error_line(
                         err,
-                        "Could not change the group's sticker pack",
+                        tr(keys::Q_CORE_COULD_NOT_CHANGE_THE_GROUPS_STICKER_PACK),
                     ));
             }
             // A statistics panel waiting for this supergroup's full info
@@ -231,7 +239,7 @@ impl Session {
                 {
                     *slot = ChatStatisticsFetch::Failed(call_request_error_line(
                         err,
-                        "Could not load statistics",
+                        tr(keys::Q_CORE_COULD_NOT_LOAD_STATISTICS_2),
                     ));
                 }
             }
@@ -239,7 +247,7 @@ impl Session {
                 if let Some(extra) = pending.map(|p| p.id) {
                     self.groups.stats.fail_graph(
                         extra,
-                        call_request_error_line(err, "Could not load the chart"),
+                        call_request_error_line(err, tr(keys::Q_CORE_COULD_NOT_LOAD_THE_CHART)),
                     );
                 }
             }
@@ -250,7 +258,7 @@ impl Session {
                 chat_id,
                 message_id,
                 pending.map(|p| p.id),
-                call_request_error_line(err, "Could not load statistics"),
+                call_request_error_line(err, tr(keys::Q_CORE_COULD_NOT_LOAD_STATISTICS_2)),
             ),
             Some(RequestPurpose::Groups(GroupsPurpose::GetMessagePublicForwards {
                 chat_id,
@@ -261,7 +269,7 @@ impl Session {
                         chat_id,
                         message_id,
                         pending.id,
-                        call_request_error_line(err, "Could not load public shares"),
+                        call_request_error_line(err, tr(keys::Q_CORE_COULD_NOT_LOAD_PUBLIC_SHARES)),
                     );
                 }
             }
@@ -294,7 +302,7 @@ impl Session {
                 {
                     fetch.failed(
                         Some(pending.id),
-                        call_request_error_line(err, "Could not load boost status"),
+                        call_request_error_line(err, tr(keys::Q_CORE_COULD_NOT_LOAD_BOOST_STATUS)),
                         false,
                     );
                 }
@@ -304,7 +312,10 @@ impl Session {
             Some(RequestPurpose::GetBoostsPerGift) => {
                 self.groups.boosts_per_gift.failed(
                     pending.map(|p| p.id),
-                    call_request_error_line(err, "Could not load the boost settings"),
+                    call_request_error_line(
+                        err,
+                        tr(keys::Q_CORE_COULD_NOT_LOAD_THE_BOOST_SETTINGS),
+                    ),
                     false,
                 );
             }
@@ -322,7 +333,7 @@ impl Session {
                         chat_id.0,
                         InviteLinkFetch::Failed(call_request_error_line(
                             err,
-                            "Could not load invite links",
+                            tr(keys::Q_CORE_COULD_NOT_LOAD_INVITE_LINKS),
                         )),
                     );
                 }
@@ -331,26 +342,29 @@ impl Session {
                 // Slice G1 fix-up: a failed mutation must not wipe
                 // the previously loaded list — surface the error in
                 // the status note and keep the last good data.
-                self.groups
-                    .invite_link_error
-                    .push(call_request_error_line(err, "Could not create invite link"));
+                self.groups.invite_link_error.push(call_request_error_line(
+                    err,
+                    tr(keys::Q_CORE_COULD_NOT_CREATE_INVITE_LINK),
+                ));
             }
             Some(RequestPurpose::EditChatInviteLink) => {
-                self.groups
-                    .invite_link_error
-                    .push(call_request_error_line(err, "Could not edit invite link"));
+                self.groups.invite_link_error.push(call_request_error_line(
+                    err,
+                    tr(keys::Q_CORE_COULD_NOT_EDIT_INVITE_LINK),
+                ));
             }
             Some(RequestPurpose::RevokeChatInviteLink) => {
-                self.groups
-                    .invite_link_error
-                    .push(call_request_error_line(err, "Could not revoke invite link"));
+                self.groups.invite_link_error.push(call_request_error_line(
+                    err,
+                    tr(keys::Q_CORE_COULD_NOT_REVOKE_INVITE_LINK),
+                ));
             }
             // Slice G1: failed primary-link replacement — keep the
             // last good list, surface the error in the note.
             Some(RequestPurpose::ReplacePrimaryChatInviteLink) => {
                 self.groups.invite_link_error.push(call_request_error_line(
                     err,
-                    "Could not replace primary invite link",
+                    tr(keys::Q_CORE_COULD_NOT_REPLACE_PRIMARY_INVITE_LINK),
                 ));
             }
             // Slice G1: the optimistic broadcast-group upgrade is rolled
@@ -372,7 +386,7 @@ impl Session {
                         chat_id.0,
                         JoinRequestFetch::Failed(call_request_error_line(
                             err,
-                            "Could not load join requests",
+                            tr(keys::Q_CORE_COULD_NOT_LOAD_JOIN_REQUESTS),
                         )),
                     );
                 }
@@ -407,7 +421,7 @@ impl Session {
             Some(RequestPurpose::Groups(GroupsPurpose::ProcessAllChatJoinRequests { .. })) => {
                 self.groups.invite_link_error.push(call_request_error_line(
                     err,
-                    "Could not process join requests",
+                    tr(keys::Q_CORE_COULD_NOT_PROCESS_JOIN_REQUESTS),
                 ));
             }
             Some(RequestPurpose::GetRevokedChatInviteLinks) => {
@@ -418,7 +432,7 @@ impl Session {
                 {
                     *slot = InviteLinkFetch::Failed(call_request_error_line(
                         err,
-                        "Could not load revoked links",
+                        tr(keys::Q_CORE_COULD_NOT_LOAD_REVOKED_LINKS),
                     ));
                 }
             }
@@ -434,7 +448,7 @@ impl Session {
                         chat_id.0,
                         InviteLinkCountsFetch::Failed(call_request_error_line(
                             err,
-                            "Could not load link counts",
+                            tr(keys::Q_CORE_COULD_NOT_LOAD_LINK_COUNTS),
                         )),
                     );
                 }
@@ -445,8 +459,10 @@ impl Session {
                     && let Some(state) = self.groups.invite_pages.members_mut(chat_id.0)
                     && state.stage.waits_for(pending.id)
                 {
-                    state.stage =
-                        PageStage::Failed(call_request_error_line(err, "Could not load members"));
+                    state.stage = PageStage::Failed(call_request_error_line(
+                        err,
+                        tr(keys::Q_CORE_COULD_NOT_LOAD_MEMBERS),
+                    ));
                 }
             }
             Some(RequestPurpose::GetAdminChatInviteLinks { revoked }) => {
@@ -456,7 +472,7 @@ impl Session {
                 {
                     let failed = InviteLinkFetch::Failed(call_request_error_line(
                         err,
-                        "Could not load invite links",
+                        tr(keys::Q_CORE_COULD_NOT_LOAD_INVITE_LINKS),
                     ));
                     let slot = if revoked {
                         &mut state.revoked
@@ -476,14 +492,14 @@ impl Session {
                 {
                     state.stage = PageStage::Failed(call_request_error_line(
                         err,
-                        "Could not load join requests",
+                        tr(keys::Q_CORE_COULD_NOT_LOAD_JOIN_REQUESTS),
                     ));
                 }
             }
             Some(RequestPurpose::Groups(GroupsPurpose::ProcessLinkJoinRequests { .. })) => {
                 self.groups.invite_link_error.push(call_request_error_line(
                     err,
-                    "Could not process join requests",
+                    tr(keys::Q_CORE_COULD_NOT_PROCESS_JOIN_REQUESTS),
                 ));
             }
             Some(RequestPurpose::GetChatBoosts { .. }) => {
@@ -492,14 +508,19 @@ impl Session {
                     && let Some(state) = self.groups.chat_boost_lists.get_mut(&chat_id.0)
                     && state.waits_for(pending.id)
                 {
-                    state.stage =
-                        PageStage::Failed(call_request_error_line(err, "Could not load boosts"));
+                    state.stage = PageStage::Failed(call_request_error_line(
+                        err,
+                        tr(keys::Q_CORE_COULD_NOT_LOAD_BOOSTS),
+                    ));
                 }
             }
             Some(RequestPurpose::GetChatBoostLink) => {
                 self.chats_state
                     .chat_action_error
-                    .push(call_request_error_line(err, "Could not get the boost link"));
+                    .push(call_request_error_line(
+                        err,
+                        tr(keys::Q_CORE_COULD_NOT_GET_THE_BOOST_LINK),
+                    ));
             }
             Some(
                 RequestPurpose::ToggleSupergroupUsername
@@ -509,21 +530,22 @@ impl Session {
                     .chat_action_error
                     .push(call_request_error_line(
                         err,
-                        "Could not change the usernames",
+                        tr(keys::Q_CORE_COULD_NOT_CHANGE_THE_USERNAMES),
                     ));
             }
             Some(RequestPurpose::DeleteRevokedChatInviteLink) => {
                 if let Some(pending) = pending {
                     self.groups.revoked_link_deletions.remove(&pending.id);
                 }
-                self.groups
-                    .invite_link_error
-                    .push(call_request_error_line(err, "Could not delete invite link"));
+                self.groups.invite_link_error.push(call_request_error_line(
+                    err,
+                    tr(keys::Q_CORE_COULD_NOT_DELETE_INVITE_LINK),
+                ));
             }
             Some(RequestPurpose::DeleteAllRevokedChatInviteLinks) => {
                 self.groups.invite_link_error.push(call_request_error_line(
                     err,
-                    "Could not delete revoked links",
+                    tr(keys::Q_CORE_COULD_NOT_DELETE_REVOKED_LINKS),
                 ));
             }
             Some(RequestPurpose::Groups(GroupsPurpose::ProcessChatJoinRequest { user_id })) => {
@@ -541,13 +563,19 @@ impl Session {
                     self.groups.fail_administrators(
                         chat_id.0,
                         pending.id,
-                        call_request_error_line(err, "Could not load administrators"),
+                        call_request_error_line(
+                            err,
+                            tr(keys::Q_CORE_COULD_NOT_LOAD_ADMINISTRATORS),
+                        ),
                     );
                 }
             }
             Some(RequestPurpose::Groups(GroupsPurpose::SetChatMemberStatus { .. })) => {
                 if let Some(chat_id) = pending.and_then(|p| p.chat_id) {
-                    let line = call_request_error_line(err, "Could not update member status");
+                    let line = call_request_error_line(
+                        err,
+                        tr(keys::Q_CORE_COULD_NOT_UPDATE_MEMBER_STATUS),
+                    );
                     // The member-management dialog and the Administrators
                     // page both show it from here; the loaded administrators
                     // list stays as it was (a refused change is not a
@@ -564,7 +592,8 @@ impl Session {
             // show; the loaded list stays.
             Some(RequestPurpose::Groups(GroupsPurpose::SetChatMemberTag { .. })) => {
                 if let Some(chat_id) = pending.and_then(|p| p.chat_id) {
-                    let line = call_request_error_line(err, "Could not set custom title");
+                    let line =
+                        call_request_error_line(err, tr(keys::Q_CORE_COULD_NOT_SET_TITLE_ERROR));
                     if let Some(pending) = pending {
                         self.groups
                             .member_action_failed(chat_id.0, pending.id, line);
@@ -580,7 +609,7 @@ impl Session {
                         chat_id.0,
                         SupergroupMembersFetch::Failed(call_request_error_line(
                             err,
-                            "Could not load members",
+                            tr(keys::Q_CORE_COULD_NOT_LOAD_MEMBERS),
                         )),
                     );
                 }
@@ -618,7 +647,7 @@ impl Session {
                     self.groups.fail_member_first(
                         (chat_id.0, filter),
                         pending,
-                        call_request_error_line(err, "Could not load members"),
+                        call_request_error_line(err, tr(keys::Q_CORE_COULD_NOT_LOAD_MEMBERS)),
                     );
                 }
             }
@@ -634,8 +663,18 @@ impl Session {
                 if let Some(pending) = pending {
                     self.fail_event_log_request(
                         pending,
-                        || call_request_error_line(err, "Could not load recent actions"),
-                        || call_request_error_line(err, "Could not load earlier actions"),
+                        || {
+                            call_request_error_line(
+                                err,
+                                tr(keys::Q_CORE_COULD_NOT_LOAD_RECENT_ACTIONS),
+                            )
+                        },
+                        || {
+                            call_request_error_line(
+                                err,
+                                tr(keys::Q_CORE_COULD_NOT_LOAD_EARLIER_ACTIONS),
+                            )
+                        },
                     );
                 }
             }
@@ -654,7 +693,7 @@ impl Session {
                 {
                     *slot = AdminRightsFetch::Failed(call_request_error_line(
                         err,
-                        "Could not load admin rights",
+                        tr(keys::Q_CORE_COULD_NOT_LOAD_ADMIN_RIGHTS),
                     ));
                 }
             }
@@ -671,7 +710,7 @@ impl Session {
                 .or_default()
                 .failed(
                     pending.map(|p| p.id),
-                    call_request_error_line(err, "Could not load welcome messages"),
+                    call_request_error_line(err, tr(keys::Q_CORE_COULD_NOT_LOAD_WELCOME_MESSAGES)),
                     false,
                 );
         }
@@ -688,7 +727,7 @@ impl Session {
         {
             state.phase = crate::boost_box::BoostPhase::main_with(call_request_error_line(
                 err,
-                "Could not boost",
+                tr(keys::Q_CORE_COULD_NOT_BOOST),
             ));
         }
     }

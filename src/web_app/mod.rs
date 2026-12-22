@@ -19,6 +19,7 @@
 //!   for (tdesktop's `isPeerTrustedOpenWebView`).
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr};
 pub mod bridge;
 pub mod theme;
 pub mod trust;
@@ -81,16 +82,16 @@ pub fn menu_items(
 ) -> Vec<(&'static str, &'static str, bool)> {
     let mut items = Vec::new();
     if settings {
-        items.push(("settings", "Settings", false));
+        items.push(("settings", tr(keys::MENU_SETTINGS), false));
     }
-    items.push(("open_bot", "Open bot", false));
-    items.push(("reload", "Reload page", false));
-    items.push(("terms", "Terms of use", false));
+    items.push(("open_bot", tr(keys::Q_CORE_OPEN_BOT), false));
+    items.push(("reload", tr(keys::Q_CORE_RELOAD_PAGE), false));
+    items.push(("terms", tr(keys::Q_CORE_TERMS_OF_USE), false));
     if has_privacy_policy {
-        items.push(("privacy", "Privacy policy", false));
+        items.push(("privacy", tr(keys::Q_MEDIA_PRIVACY_POLICY), false));
     }
     if in_attachment_menu {
-        items.push(("remove_from_menu", "Remove from menu", true));
+        items.push(("remove_from_menu", tr(keys::Q_MEDIA_REMOVE_FROM_MENU), true));
     }
     items
 }

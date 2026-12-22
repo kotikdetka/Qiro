@@ -94,7 +94,7 @@ impl QiroApp {
                         }
                     }))
                     .child(div().w(px(16.)).flex_none().when(entry.is_enabled, |this| {
-                        this.child(Icon::new(gpui_kit::assets::IconName::Check).small())
+                        this.child(Icon::new(gpui_kit::assets::IconName::Check).size(px(16.)))
                     }))
                     .child(
                         div()

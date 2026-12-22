@@ -432,7 +432,7 @@ impl QiroApp {
             if let Some(stars) = short {
                 body = body.child(div().text_xs().text_color(warning()).child(tr_with(
                     keys::Q_MONEY_YOUR_BALANCE_IS_BUY_MORE,
-                    &[("stars_text", &(stars_text(stars)).to_string())],
+                    &[("stars_text", &stars_text(stars))],
                 )));
             }
             let body = body
@@ -450,6 +450,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("paid-send-cancel")
                         .label(tr(keys::CANCEL))
@@ -522,6 +523,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("remove-fee-cancel")
                         .label(tr(keys::CANCEL))

@@ -8,3 +8,4 @@ bare:RunStage::Running src/telegram/hub.rs: the receive thread's own lifecycle, 
 bare:RunStage::Stopping src/telegram/hub.rs: a stop was asked of the receive thread; the loop's next check ends it and the hub joins the JoinHandle it holds beside the stage.
 bare:Stage::Sending src/ui/story_editor/mod.rs: the send box is up with the rendered story and waits on the person (Back or Post), nothing Qiro started; the post request itself is the composer's ComposerStage::Posting { request }
 bare:RuleState::Busy src/extras.rs: not a stage of its own but a read of the session's `PrivacyKeyState` (Loading/Saving hold their requests); Private mode only waits on it.
+bare:LyricsText::Loading src/ui/player_bar/lyrics_panel.rs: a frame's copy of what the panel draws, kept while it slides away; the load itself is `LyricsFetch::Loading { _task }`, which holds the Task.

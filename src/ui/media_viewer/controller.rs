@@ -10,6 +10,7 @@ use crate::ui::video_player::controls::{
     ControllerActions, PictureOverlay, PictureState, VideoController, speed_trigger,
 };
 use crate::ui::video_player::{PlayState, Transport};
+use qiro::lang::{keys, tr};
 use qiro::media_viewer::{BoostPress, BoostRelease, SPEED_BOOST_HOLD_MS, SPEED_BOOST_RATE};
 use std::rc::Rc;
 
@@ -131,7 +132,7 @@ impl QiroApp {
             // Failed, the reason still on its way (the session tick).
             let open_view = view.clone();
             PictureState::Failed {
-                detail: "couldn't play this video".into(),
+                detail: tr(keys::Q_CORE_COULDNT_PLAY_THIS_VIDEO).into(),
                 open: Some(Rc::new(move |_, cx| {
                     let _ = open_view.update(cx, |this, cx| this.open_viewer_clip_externally(cx));
                 })),

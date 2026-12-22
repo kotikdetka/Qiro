@@ -321,7 +321,9 @@ impl QiroApp {
                 .child(
                     Button::new("poll-voters-retry")
                         .label(tr(keys::Q_MEDIA_RETRY))
-                        .ghost()
+                        .secondary()
+                        .small()
+                        .rounded_full()
                         .on_click(cx.listener(|this, _, _, cx| {
                             let index = this
                                 .message_ui
@@ -405,7 +407,9 @@ impl QiroApp {
                 .child(
                     Button::new("poll-stats-retry")
                         .label(tr(keys::Q_MEDIA_RETRY))
-                        .ghost()
+                        .secondary()
+                        .small()
+                        .rounded_full()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.retry_poll_stats(chat_id, message_id, cx);
                         })),
@@ -741,9 +745,10 @@ impl QiroApp {
     /// quiz mode (correct-option radios + explanation), duration / country
     /// fields, anonymous / multiple-answers / revoting / shuffle / quiz
     /// toggles, discard confirmation, Create / Cancel.
-    pub(super) fn poll_dialog_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn poll_dialog_panel(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
         self.chat_ui.poll_dialog.as_ref()?;
-        self.poll_dialog_panel_body(cx)
+        let popover = self.poll_pick_popover(cx);
+        self.poll_dialog_panel_body(popover, cx)
     }
 
     /// `poll_dialog_panel` past its cheap check. A debug build reserves this
@@ -751,7 +756,11 @@ impl QiroApp {
     /// it (docs/decisions/main-thread-stack.md).
     /// The outer function repeats this body's first check; keep the two in step.
     #[inline(never)]
-    fn poll_dialog_panel_body(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn poll_dialog_panel_body(
+        &self,
+        mut popover: Option<AnyElement>,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let dialog = self.chat_ui.poll_dialog.as_ref()?;
         if dialog.country_box().is_some() {
             return self.poll_country_panel(cx);
@@ -812,7 +821,11 @@ impl QiroApp {
                         .h(px(40.)),
                 ),
             );
-            row = row.child(self.poll_option_emoji_button(AttachTarget::Row(index), cx));
+            row = row.child(self.poll_option_emoji_button(
+                AttachTarget::Row(index),
+                &mut popover,
+                cx,
+            ));
             row = row.child(self.poll_option_attach_button(AttachTarget::Row(index), cx));
             if dialog.options.len() > POLL_OPTIONS_MIN {
                 row = row.child(
@@ -877,6 +890,7 @@ impl QiroApp {
             .flex()
             .justify_end()
             .gap_2()
+            .flex_wrap_reverse()
             .child(
                 Button::new("poll-cancel")
                     .label(tr(keys::CANCEL))

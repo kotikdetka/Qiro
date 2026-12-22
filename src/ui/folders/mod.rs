@@ -4,7 +4,7 @@
 use super::app::QiroApp;
 use super::shell::{DialogKind, QiroShell};
 use super::*;
-use crate::ui::settings_window::rows::{group, switch_row};
+use crate::ui::settings_window::rows::{card, group, switch_row};
 use crate::ui::status_note::StatusNote;
 use crate::ui::user_error::user_error_for;
 use gpui_kit::assets::IconName;
@@ -18,6 +18,22 @@ use qiro::folder_picker::PickerMode;
 use qiro::ids::ChatId;
 use qiro::lang::{keys, tr, tr_with, trn};
 use qiro::telegram::envelope::ChatList;
+
+/// A folder form group: a small heading over its card.
+fn titled(title: &'static str, card: Div, cx: &App) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_1()
+        .child(
+            div()
+                .text_xs()
+                .font_semibold()
+                .text_color(cx.theme().muted_foreground)
+                .child(title),
+        )
+        .child(card)
+}
 
 impl QiroApp {
     /// kit Phase 2 (redo): folder editor hosted in a kit `Dialog` via
@@ -55,6 +71,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("folder-editor-cancel")
                         .label(tr(keys::CANCEL))
@@ -142,11 +159,21 @@ impl QiroApp {
             } else {
                 tr(keys::FILTERS_REMOVE_SURE)
             };
+            let title = if confirm.shared && !suggested.is_empty() {
+                tr(keys::FILTERS_BY_LINK_REMOVE).to_string()
+            } else {
+                tr_with(
+                    keys::Q_CHATLIST_DELETE,
+                    &[("name", &confirm.name.to_string())],
+                )
+            };
             let mut body = div()
                 .flex()
                 .flex_col()
-                .gap_3()
-                .child(div().id("folder-delete-text").text_sm().child(intro));
+                .gap(px(14.))
+                .text_size(px(14.))
+                .child(crate::ui::confirm_boxes::confirm_head(None, title))
+                .child(div().id("folder-delete-text").child(intro));
             if !suggested.is_empty() {
                 let all_ticked = leaving == suggested.len();
                 let select_ids = suggested.clone();
@@ -222,13 +249,9 @@ impl QiroApp {
                 );
             }
             if waiting {
-                body = body.child(
-                    div()
-                        .id("folder-delete-chats-loading")
-                        .text_xs()
-                        .text_color(muted)
-                        .child(tr(keys::Q_CHATLIST_LOADING_FOLDER_CHATS_TO_LEAVE)),
-                );
+                body = body.child(crate::ui::scroll_load::waiting_block(
+                    "folder-delete-chats-loading",
+                ));
             }
             if let Some(error) = leave_error {
                 body = body.child(
@@ -271,42 +294,32 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
-                    Button::new("folder-delete-cancel")
-                        .label(tr(keys::CANCEL))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.folders.delete_confirm = None;
-                            cx.notify();
-                            this.close_kit_dialog_if_done(DialogKind::FolderDelete, window, cx);
-                        })),
+                    crate::ui::confirm_boxes::box_button(
+                        "folder-delete-cancel",
+                        tr(keys::CANCEL),
+                        false,
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.folders.delete_confirm = None;
+                        cx.notify();
+                        this.close_kit_dialog_if_done(DialogKind::FolderDelete, window, cx);
+                    })),
                 )
                 .child(
-                    Button::new("folder-delete-confirm")
-                        .label(confirm_label)
-                        .danger()
-                        .disabled(waiting)
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.confirm_folder_delete(cx);
-                            this.close_kit_dialog_if_done(DialogKind::FolderDelete, window, cx);
-                        })),
+                    crate::ui::confirm_boxes::box_button(
+                        "folder-delete-confirm",
+                        confirm_label,
+                        true,
+                    )
+                    .disabled(waiting)
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.confirm_folder_delete(cx);
+                        this.close_kit_dialog_if_done(DialogKind::FolderDelete, window, cx);
+                    })),
                 );
-            let title = if confirm.shared && !suggested.is_empty() {
-                tr(keys::FILTERS_BY_LINK_REMOVE).to_string()
-            } else {
-                tr_with(
-                    keys::Q_CHATLIST_DELETE,
-                    &[("name", &confirm.name.to_string())],
-                )
-            };
-            dialog
-                .overlay(true)
-                .title(crate::ui::shell::dialog_title(title))
-                .content(crate::ui::shell::one_shot_dialog_content(
-                    body.into_any_element(),
-                ))
-                .footer(footer)
-                .on_close(on_close)
+            crate::ui::confirm_boxes::confirm_look(dialog, body, footer).on_close(on_close)
         })
     }
 
@@ -378,7 +391,7 @@ impl QiroApp {
                             .w_full()
                             .text_sm()
                             .text_color(cx.theme().primary)
-                            .child(Icon::new(IconName::Plus).size_4())
+                            .child(crate::ui::pressable::row_icon(IconName::Plus))
                             .child(tr(keys::FILTERS_NEW)),
                     )
                     .on_click(cx.listener(|this, _, window, cx| {
@@ -424,7 +437,7 @@ impl QiroApp {
                             .gap_3()
                             .w_full()
                             .py(px(6.))
-                            .child(Icon::new(glyph).size(px(18.)).text_color(muted))
+                            .child(crate::ui::pressable::row_icon(glyph).text_color(muted))
                             .child(
                                 div()
                                     .flex()
@@ -514,9 +527,10 @@ impl QiroApp {
                         .px_3()
                         .py_2()
                         .child(
-                            Icon::new(super::folder_glyphs::folder_glyph(&icon))
-                                .size(px(18.))
-                                .text_color(muted),
+                            crate::ui::pressable::row_icon(super::folder_glyphs::folder_glyph(
+                                &icon,
+                            ))
+                            .text_color(muted),
                         )
                         .child(
                             div()
@@ -594,7 +608,7 @@ impl QiroApp {
         };
         // kit Phase 2 (redo): plain form content — the kit `Dialog`
         // provides the title, padding, and chrome via `.title()`.
-        let mut panel = div().flex().flex_col().gap_2();
+        let mut panel = div().flex().flex_col().gap_3();
         panel = panel.child(
             Textarea::new(&dialog.name_input).aria_label(tr(keys::Q_CHATLIST_CHAT_FOLDER_NAME)),
         );
@@ -611,12 +625,9 @@ impl QiroApp {
             FolderLoad::Ready { .. } | FolderLoad::Merging(_) | FolderLoad::Saving(_) => {}
             FolderLoad::Loading(_) => {
                 return panel
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(tr(keys::Q_CHATLIST_LOADING_FOLDER)),
-                    )
+                    .child(crate::ui::scroll_load::waiting_block(
+                        "folder-editor-loading",
+                    ))
                     .into_any_element();
             }
             FolderLoad::Failed(message) => {
@@ -666,12 +677,12 @@ impl QiroApp {
                     )),
             );
         }
-        let mut icon_grid = div().id("folder-editor-icons").flex().flex_col().gap_1();
+        let mut icon_grid = card(cx).id("folder-editor-icons").gap_1().px_3().py_2();
         for (row_ix, names) in qiro::folder_icons::ICON_NAMES
             .chunks(qiro::folder_icons::ICONS_PER_ROW)
             .enumerate()
         {
-            let mut row = div().flex().flex_row().gap_1();
+            let mut row = div().flex().flex_row().justify_between();
             for (col_ix, name) in names.iter().copied().enumerate() {
                 let ix = row_ix * qiro::folder_icons::ICONS_PER_ROW + col_ix;
                 let selected = chosen.as_deref() == Some(name);
@@ -681,7 +692,10 @@ impl QiroApp {
                         .ghost()
                         .selected(selected)
                         .tooltip(name)
-                        .accessibility_label(format!("{name} icon"))
+                        .accessibility_label(tr_with(
+                            keys::Q_CORE_ICON,
+                            &[("name", &name.to_string())],
+                        ))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(dialog) = this.folders.editor.as_mut() {
                                 // A second click returns to the default icon.
@@ -730,44 +744,39 @@ impl QiroApp {
                 "include-bots",
             ),
         ];
-        let mut filters_row = div().flex().flex_row().flex_wrap().gap_1().child(
-            div()
-                .text_xs()
-                .font_semibold()
-                .text_color(cx.theme().muted_foreground)
-                .child(tr(keys::Q_CHATLIST_INCLUDE_TYPES)),
-        );
+        let mut filters_row = card(cx);
         for (label, checked, key) in include_filters {
-            // Phase 6: kit Checkbox (was: ghost button with ☑/☐ label).
-            filters_row = filters_row.child(
-                Checkbox::new(format!("folder-filter-{key}"))
-                    .checked(checked)
-                    .label(label)
-                    .on_click(cx.listener(move |this, &on, _, cx| {
-                        if let Some(dialog) = this.folders.editor.as_mut() {
-                            match key {
-                                "include-contacts" => {
-                                    dialog.editor.include_contacts = on;
-                                }
-                                "include-non-contacts" => {
-                                    dialog.editor.include_non_contacts = on;
-                                }
-                                "include-groups" => {
-                                    dialog.editor.include_groups = on;
-                                }
-                                "include-channels" => {
-                                    dialog.editor.include_channels = on;
-                                }
-                                _ => {
-                                    dialog.editor.include_bots = on;
-                                }
+            filters_row = filters_row.child(switch_row(
+                format!("folder-filter-{key}"),
+                label,
+                None,
+                checked,
+                cx.listener(move |this, &on, _, cx| {
+                    if let Some(dialog) = this.folders.editor.as_mut() {
+                        match key {
+                            "include-contacts" => {
+                                dialog.editor.include_contacts = on;
+                            }
+                            "include-non-contacts" => {
+                                dialog.editor.include_non_contacts = on;
+                            }
+                            "include-groups" => {
+                                dialog.editor.include_groups = on;
+                            }
+                            "include-channels" => {
+                                dialog.editor.include_channels = on;
+                            }
+                            _ => {
+                                dialog.editor.include_bots = on;
                             }
                         }
-                        cx.notify();
-                    })),
-            );
+                    }
+                    cx.notify();
+                }),
+                cx,
+            ));
         }
-        panel = panel.child(filters_row);
+        panel = panel.child(titled(tr(keys::Q_CHATLIST_INCLUDE_TYPES), filters_row, cx));
         // Included / excluded chats: a counter, the chosen chats and the
         // button that opens the picker (tdesktop `edit_filter_box.cpp`).
         panel = panel
@@ -791,38 +800,33 @@ impl QiroApp {
                 "exclude-archived",
             ),
         ];
-        let mut exclude_row = div().flex().flex_row().flex_wrap().gap_1().child(
-            div()
-                .text_xs()
-                .font_semibold()
-                .text_color(cx.theme().muted_foreground)
-                .child(tr(keys::Q_CHATLIST_EXCLUDE)),
-        );
+        let mut exclude_row = card(cx);
         for (label, checked, key) in exclude_flags {
-            // Phase 6: kit Checkbox (was: ghost button with ☑/☐ label).
-            exclude_row = exclude_row.child(
-                Checkbox::new(format!("folder-exclude-flag-{key}"))
-                    .checked(checked)
-                    .label(label)
-                    .on_click(cx.listener(move |this, &on, _, cx| {
-                        if let Some(dialog) = this.folders.editor.as_mut() {
-                            match key {
-                                "exclude-muted" => {
-                                    dialog.editor.exclude_muted = on;
-                                }
-                                "exclude-read" => {
-                                    dialog.editor.exclude_read = on;
-                                }
-                                _ => {
-                                    dialog.editor.exclude_archived = on;
-                                }
+            exclude_row = exclude_row.child(switch_row(
+                format!("folder-exclude-flag-{key}"),
+                label,
+                None,
+                checked,
+                cx.listener(move |this, &on, _, cx| {
+                    if let Some(dialog) = this.folders.editor.as_mut() {
+                        match key {
+                            "exclude-muted" => {
+                                dialog.editor.exclude_muted = on;
+                            }
+                            "exclude-read" => {
+                                dialog.editor.exclude_read = on;
+                            }
+                            _ => {
+                                dialog.editor.exclude_archived = on;
                             }
                         }
-                        cx.notify();
-                    })),
-            );
+                    }
+                    cx.notify();
+                }),
+                cx,
+            ));
         }
-        panel = panel.child(exclude_row);
+        panel = panel.child(titled(tr(keys::Q_CHATLIST_EXCLUDE), exclude_row, cx));
         panel.into_any_element()
     }
 

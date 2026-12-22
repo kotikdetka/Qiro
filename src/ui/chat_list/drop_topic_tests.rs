@@ -106,7 +106,10 @@ fn listed(app: &Entity<QiroApp>, vcx: &mut VisualTestContext) -> Vec<String> {
 }
 
 fn pick(vcx: &mut VisualTestContext, topic: i32) {
-    vcx.update(|window, cx| window.click(format!("drop-topic-{topic}"), cx));
+    let row = vcx
+        .debug_bounds(format!("drop-topic-{topic}").leak())
+        .expect("the topic's row");
+    vcx.simulate_click(row.center(), Modifiers::default());
     frames(vcx);
 }
 
@@ -130,7 +133,7 @@ fn a_file_drop_on_a_forum_row_lists_its_topics_and_opens_nothing(cx: &mut TestAp
     );
     assert_eq!(open_chat(&app, vcx), chat);
     assert_eq!(attached(&app, vcx), before);
-    assert!(vcx.update(|window, _| window.try_find("drop-topic-4").is_some()));
+    assert!(vcx.debug_bounds("drop-topic-4").is_some());
 }
 
 #[gpui_kit::test]

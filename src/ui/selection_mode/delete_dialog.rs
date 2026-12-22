@@ -223,7 +223,7 @@ impl QiroApp {
                     })
                 })
                 .ok_text(if warning.is_some() {
-                    qiro::suggested_posts::DELETE_ANYWAY
+                    qiro::suggested_posts::delete_anyway()
                 } else {
                     tr(keys::BOX_DELETE)
                 })

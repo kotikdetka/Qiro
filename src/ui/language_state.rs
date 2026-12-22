@@ -105,17 +105,22 @@ pub(crate) struct LanguageUi {
 }
 
 impl LanguageUi {
-    /// Loads the recent packs and, outside screenshot demos, installs the
-    /// strings the last run used so the first frame is already translated.
+    /// Outside screenshot demos, installs the strings the last run used,
+    /// before anything builds its strings: a field made earlier (a search
+    /// placeholder) would keep English.
+    pub(super) fn install_cached(demo: bool, cx: &mut Context<QiroApp>) {
+        if let Some(root) = (!demo).then(qiro::settings::safe_app_root).flatten() {
+            super::language_ui::install_pack(qiro::lang::prefs::load_cached_snapshot(&root), cx);
+        }
+    }
+
+    /// Loads the recent packs.
     pub(super) fn new(demo: bool, cx: &mut Context<QiroApp>) -> Self {
         let root = (!demo).then(qiro::settings::safe_app_root).flatten();
         let recent = root
             .as_deref()
             .map(qiro::lang::prefs::load_recent)
             .unwrap_or_default();
-        if let Some(root) = root.as_deref() {
-            super::language_ui::install_pack(qiro::lang::prefs::load_cached_snapshot(root), cx);
-        }
         Self {
             open: None,
             recent,

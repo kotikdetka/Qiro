@@ -1,5 +1,6 @@
 //! Mini apps: routing of the TDLib answers into [`WebApps`].
 use super::*;
+use crate::lang::{keys, tr};
 use crate::telegram::envelope::{BotsPayload, TdError};
 
 impl Session {
@@ -225,7 +226,7 @@ impl Session {
             }
             RequestPurpose::Bots(BotsPurpose::SearchWebApp { .. }) => {
                 let message = if err.code == 404 {
-                    "This bot has no app with that name.".into()
+                    tr(keys::Q_CORE_THIS_BOT_HAS_NO_APP_WITH_THAT).into()
                 } else {
                     web_app_error_text(err)
                 };
@@ -322,8 +323,8 @@ impl Session {
 /// no message text on purpose).
 fn web_app_error_text(err: &TdError) -> String {
     match err.code {
-        404 => "The bot has no app to open.".into(),
-        400 => "The bot refused to open its app.".into(),
-        _ => "The app could not be opened. Try again later.".into(),
+        404 => tr(keys::Q_CORE_THE_BOT_HAS_NO_APP_TO_OPEN).into(),
+        400 => tr(keys::Q_CORE_THE_BOT_REFUSED_TO_OPEN_ITS_APP).into(),
+        _ => tr(keys::Q_CORE_THE_APP_COULD_NOT_BE_OPENED_TRY).into(),
     }
 }

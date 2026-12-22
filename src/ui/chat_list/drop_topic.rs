@@ -7,8 +7,12 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::*;
+use crate::ui::chrome::person_row::waiting_people;
+use crate::ui::pressable::action_row;
+use crate::ui::settings_window::rows;
 use crate::ui::shell::{DialogKind, QiroShell};
 use crate::ui::status_note::StatusNote;
+use crate::ui::subsection_tabs::topic_icon;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
 use qiro::composer::{SendKeyMode, should_send_on_enter};
@@ -332,21 +336,31 @@ impl QiroApp {
                 return dialog.on_close(on_close);
             };
             let choices = this.drop_topic_choices(cx);
-            let mut list = div().id("drop-topic-list").flex().flex_col().gap_1();
+            let mut list = div().id("drop-topic-list").flex().flex_col();
             if choices.is_empty() {
-                let text = if this.drop_topic_failed() {
-                    tr(keys::Q_CHATLIST_TOPICS_COULD_NOT_LOAD)
-                } else if this.drop_topic_loaded() {
-                    tr(keys::TOPICS_NOT_FOUND)
+                if this.drop_topic_failed() || this.drop_topic_loaded() {
+                    list = list.child(
+                        div()
+                            .px_2()
+                            .py_3()
+                            .text_sm()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(if this.drop_topic_failed() {
+                                tr(keys::Q_CHATLIST_TOPICS_COULD_NOT_LOAD)
+                            } else {
+                                tr(keys::TOPICS_NOT_FOUND)
+                            }),
+                    );
                 } else {
-                    tr(keys::CONTACTS_LOADING)
-                };
-                list = list.child(div().text_sm().text_color(text_muted()).child(text));
+                    list = list.children(waiting_people(4));
+                }
                 if this.drop_topic_failed() {
                     list = list.child(
                         Button::new("drop-topic-retry")
                             .label(tr(keys::Q_MEDIA_RETRY))
+                            .secondary()
                             .small()
+                            .rounded_full()
                             .on_click(cx.listener(|this, _, _, cx| this.retry_drop_topic(cx))),
                     );
                 }
@@ -354,16 +368,43 @@ impl QiroApp {
             for choice in choices {
                 let topic = choice.topic;
                 let id = SharedString::from(format!("drop-topic-{}", topic.unwrap_or(0)));
-                let mut row = Button::new(id)
-                    .label(choice.name)
-                    .ghost()
+                let icon = topic
+                    .and_then(|id| {
+                        let session = this.session()?;
+                        let chat_id = this.chat_list.drop_topic.as_ref()?.chat_id;
+                        session
+                            .ordered_forum_topic_refs(chat_id)
+                            .into_iter()
+                            .find(|topic| topic.forum_topic_id == id)
+                    })
+                    .map(|topic| topic_icon(topic, 28., cx));
+                let row = action_row(id, None, choice.name, false, cx)
+                    .min_h(px(44.))
+                    // `action_row` starts with the label: the topic's icon
+                    // takes the place kept for it on the left.
+                    .when_some(icon, |row, icon| {
+                        row.relative().pl(px(48.)).child(
+                            div()
+                                .absolute()
+                                .left(px(8.))
+                                .top_0()
+                                .bottom_0()
+                                .flex()
+                                .items_center()
+                                .child(icon),
+                        )
+                    })
+                    .when(choice.closed, |row| {
+                        row.child(div().flex_1()).child(
+                            Icon::new(gpui_kit::assets::IconName::Lock)
+                                .size(px(16.))
+                                .text_color(cx.theme().muted_foreground),
+                        )
+                    })
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.choose_drop_topic(topic, window, cx);
                         this.close_kit_dialog_if_done(DialogKind::DropTopic, window, cx);
                     }));
-                if choice.closed {
-                    row = row.icon(gpui_kit::assets::IconName::Lock);
-                }
                 list = list.child(row);
             }
             let body = div()
@@ -375,17 +416,22 @@ impl QiroApp {
                         .aria_label(tr(keys::DLG_FILTER))
                         .h(px(36.)),
                 )
-                .child(list)
+                .child(rows::card(cx).p_1().child(list))
                 .into_any_element();
-            let footer = div().flex().justify_end().gap_2().child(
-                Button::new("drop-topic-cancel")
-                    .label(tr(keys::CANCEL))
-                    .ghost()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.close_drop_topic(cx);
-                        this.close_kit_dialog_if_done(DialogKind::DropTopic, window, cx);
-                    })),
-            );
+            let footer = div()
+                .flex()
+                .justify_end()
+                .gap_2()
+                .flex_wrap_reverse()
+                .child(
+                    Button::new("drop-topic-cancel")
+                        .label(tr(keys::CANCEL))
+                        .ghost()
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.close_drop_topic(cx);
+                            this.close_kit_dialog_if_done(DialogKind::DropTopic, window, cx);
+                        })),
+                );
             dialog
                 .overlay(true)
                 .title(crate::ui::shell::dialog_title(tr(keys::FORWARD_CHOOSE)))

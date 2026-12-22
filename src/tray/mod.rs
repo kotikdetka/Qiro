@@ -26,6 +26,7 @@
 //! the handle is re-created until it succeeds).
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr, trn};
 use crate::settings::BadgePrefs;
 use crate::state::{ChatSummary, Session};
 use crate::telegram::envelope::ChannelMemberStatus;
@@ -77,17 +78,17 @@ impl TrayToggles {
 /// (`lng_disable_notifications_from_tray` / `lng_enable_…`).
 pub fn notifications_label(enabled: bool) -> &'static str {
     if enabled {
-        "Disable notifications"
+        tr(keys::Q_MISC_DISABLE_NOTIFICATIONS)
     } else {
-        "Enable notifications"
+        tr(keys::Q_MISC_ENABLE_NOTIFICATIONS)
     }
 }
 
 pub fn sounds_label(enabled: bool) -> &'static str {
     if enabled {
-        "Disable notification sounds"
+        tr(keys::Q_CORE_DISABLE_NOTIFICATION_SOUNDS)
     } else {
-        "Enable notification sounds"
+        tr(keys::Q_CORE_ENABLE_NOTIFICATION_SOUNDS)
     }
 }
 
@@ -347,9 +348,9 @@ pub(crate) fn badge_text(unread: u32) -> String {
 /// Tray tooltip / title: "Qiro", or "Qiro - N unread".
 pub fn tray_tooltip(unread: u32) -> String {
     if unread == 0 {
-        "Qiro".to_string()
+        tr(keys::Q_MISC_QIRO).to_string()
     } else {
-        format!("Qiro \u{2014} {unread} unread")
+        trn(keys::Q_CORE_QIRO_UNREAD_COUNT, unread)
     }
 }
 
@@ -602,12 +603,12 @@ impl Tray {
         );
         let sounds_item = MenuItem::with_id("qiro-tray-sounds", sounds_label(true), true, None);
         menu.append_items(&[
-            &MenuItem::with_id("qiro-tray-open", "Open Qiro", true, None),
-            &MenuItem::with_id("qiro-tray-lock", "Lock Qiro", true, None),
+            &MenuItem::with_id("qiro-tray-open", tr(keys::Q_CORE_OPEN_QIRO), true, None),
+            &MenuItem::with_id("qiro-tray-lock", tr(keys::Q_PREFS_LOCK_QIRO), true, None),
             &notifications_item,
             &sounds_item,
             &PredefinedMenuItem::separator(),
-            &MenuItem::with_id("qiro-tray-quit", "Quit Qiro", true, None),
+            &MenuItem::with_id("qiro-tray-quit", tr(keys::Q_MISC_QUIT_QIRO), true, None),
         ])
         .ok()?;
         #[cfg(target_os = "macos")]
@@ -620,7 +621,7 @@ impl Tray {
         let icon = tray_icon::Icon::from_rgba(rgba, w, h).ok()?;
         let builder = tray_icon::TrayIconBuilder::new()
             .with_menu(Box::new(menu))
-            .with_tooltip("Qiro");
+            .with_tooltip(tr(keys::Q_MISC_QIRO));
         // Windows, as in Telegram Desktop: a left click (or a double click)
         // brings Qiro up and a right click opens the menu.
         #[cfg(windows)]

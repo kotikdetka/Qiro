@@ -6,6 +6,7 @@
 //! `docs/decisions/codex-profile-business-rows.md`.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr, tr_with};
 use serde_json::Value;
 
 const DAY: u32 = 24 * 60;
@@ -178,8 +179,8 @@ pub fn format_minute(minute: u32) -> String {
 /// one per line.
 pub fn format_day(hours: &DayHours) -> String {
     match hours {
-        DayHours::Closed => "closed".into(),
-        DayHours::Full => "open 24 hours".into(),
+        DayHours::Closed => tr(keys::Q_CORE_CLOSED).into(),
+        DayHours::Full => tr(keys::Q_CORE_OPEN_24_HOURS_2).into(),
         DayHours::Ranges {
             ranges,
             next_day_end,
@@ -189,9 +190,13 @@ pub fn format_day(hours: &DayHours) -> String {
                 .iter()
                 .enumerate()
                 .map(|(i, &(s, e))| match (i == last, next_day_end) {
-                    (true, Some(end)) => {
-                        format!("{} - {} (next day)", format_minute(s), format_minute(*end))
-                    }
+                    (true, Some(end)) => tr_with(
+                        keys::Q_CORE_NEXT_DAY_2,
+                        &[
+                            ("s", &format_minute(s).to_string()),
+                            ("end", &format_minute(*end).to_string()),
+                        ],
+                    ),
                     _ => format!("{} - {}", format_minute(s), format_minute(e)),
                 })
                 .collect::<Vec<_>>()

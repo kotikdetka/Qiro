@@ -5,6 +5,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::group_box::{GroupBox, GroupBoxVariants};
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -21,11 +22,19 @@ pub(in crate::ui) const CARD_GAP: f32 = 10.;
 const ROW_HEIGHT: f32 = 40.;
 /// A row's hover fill is a pill: half its height.
 pub(in crate::ui) const ROW_RADIUS: f32 = ROW_HEIGHT / 2.;
+/// A row's title and value: Segoe UI 15 reads as mokaGram's Inter 14.
+pub(in crate::ui) const ROW_TITLE_SIZE: Rems = Rems(15. / 16.);
+/// The line under a title and the note under a card.
+pub(in crate::ui) const ROW_CAPTION_SIZE: Rems = Rems(13. / 16.);
 /// Text of a row without an icon, from the row's edge.
-const ROW_TEXT_X: f32 = 22.;
+pub(in crate::ui) const ROW_TEXT_X: f32 = 22.;
 /// A row's icon from the row's edge; its title starts at 60.
 const ROW_ICON_X: f32 = 20.;
 const ROW_TITLE_X: f32 = 60.;
+/// mokaGram `CustomizeBox`: the icon's 30 px plate, 16 in from the card
+/// (the card's own 4 px pad counted).
+const ICON_PLATE: f32 = 30.;
+const ICON_PLATE_X: f32 = 16. - CARD_PAD;
 
 thread_local! {
     /// The lowered query of the section window's search while its page is
@@ -104,7 +113,10 @@ pub(in crate::ui) fn chevron(cx: &App) -> AnyElement {
 /// small grey heading set in from the card's edge.
 /// Qiro's section heading over a card: small, bold, upper case, muted.
 pub(in crate::ui) fn section_title_style() -> StyleRefinement {
-    StyleRefinement::default().text_xs().font_semibold().pl_4()
+    StyleRefinement::default()
+        .text_size(ROW_CAPTION_SIZE)
+        .font_semibold()
+        .pl_4()
 }
 
 /// Qiro's heading over a card: small, bold, upper case, muted.
@@ -113,7 +125,7 @@ pub(in crate::ui) fn section_heading(title: &str, cx: &App) -> Div {
         return div();
     }
     div()
-        .text_xs()
+        .text_size(ROW_CAPTION_SIZE)
         .font_semibold()
         .pl_4()
         .text_color(cx.theme().muted_foreground)
@@ -135,7 +147,7 @@ pub(in crate::ui) fn card_note(note: &str, cx: &App) -> Div {
         return div();
     }
     div()
-        .text_xs()
+        .text_size(ROW_CAPTION_SIZE)
         .px_4()
         .text_color(cx.theme().muted_foreground)
         .child(note.to_string())
@@ -199,7 +211,7 @@ pub(in crate::ui) fn group_with_reset(
             div()
                 .id(id)
                 .cursor_pointer()
-                .text_sm()
+                .text_size(ROW_TITLE_SIZE)
                 .font_normal()
                 .text_color(cx.theme().primary)
                 .child(qiro::lang::tr(qiro::lang::keys::Q_EXTRAS_RESET_GROUP))
@@ -327,7 +339,14 @@ fn tinted_row(
                             .child(Icon::new(icon).size_4()),
                     )
                 })
-                .child(div().flex_1().min_w_0().text_sm().truncate().child(title))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_size(ROW_TITLE_SIZE)
+                        .truncate()
+                        .child(title),
+                )
                 .when_some(value, |this, value| {
                     this.child(
                         div()
@@ -335,7 +354,7 @@ fn tinted_row(
                             .min_w_0()
                             .max_w(relative(0.6))
                             .truncate()
-                            .text_sm()
+                            .text_size(ROW_TITLE_SIZE)
                             .text_color(if info {
                                 accent
                             } else {
@@ -381,10 +400,10 @@ pub(in crate::ui) fn detail_row(
                         .flex_col()
                         .flex_1()
                         .min_w_0()
-                        .child(div().text_sm().truncate().child(title))
+                        .child(div().text_size(ROW_TITLE_SIZE).truncate().child(title))
                         .child(
                             div()
-                                .text_xs()
+                                .text_size(ROW_CAPTION_SIZE)
                                 .truncate()
                                 .text_color(cx.theme().muted_foreground)
                                 .child(caption.into()),
@@ -419,10 +438,17 @@ pub(in crate::ui) fn icon_row(
             div()
                 .flex()
                 .items_center()
-                .gap_3()
+                .gap(px(ROW_TITLE_X - ROW_ICON_X - 24.))
                 .w_full()
-                .child(Icon::new(icon).size_4().text_color(muted))
-                .child(div().flex_1().min_w_0().text_sm().truncate().child(title))
+                .child(crate::ui::pressable::row_icon(icon).text_color(muted))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_size(ROW_TITLE_SIZE)
+                        .truncate()
+                        .child(title),
+                )
                 .child(if trailing == IconName::ChevronRight {
                     chevron(cx)
                 } else {
@@ -456,11 +482,11 @@ pub(in crate::ui) fn danger_row(
             div()
                 .flex()
                 .items_center()
-                .gap_3()
+                .gap(px(ROW_TITLE_X - ROW_ICON_X - 24.))
                 .w_full()
-                .text_sm()
+                .text_size(ROW_TITLE_SIZE)
                 .text_color(cx.theme().danger)
-                .child(Icon::new(icon).size_4())
+                .child(crate::ui::pressable::row_icon(icon))
                 .child(title),
         )
         .on_click(on_click)
@@ -484,6 +510,23 @@ pub(in crate::ui) fn switch_row(
 /// `menuIconRestore` in a 32 px button).
 pub(in crate::ui) fn switch_row_with_default(
     id: impl Into<ElementId>,
+    title: impl Into<SharedString>,
+    caption: Option<&'static str>,
+    checked: bool,
+    default: Option<bool>,
+    on_change: impl Fn(&bool, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> AnyElement {
+    switch_row_icon(id, None, title, caption, checked, default, on_change, cx)
+}
+
+/// [`switch_row_with_default`] with mokaGram's leading icon
+/// (`CustomizeBox` rows: the glyph centred in a 30 px plate 16 in from
+/// the card, the text from 58).
+#[allow(clippy::too_many_arguments)]
+pub(in crate::ui) fn switch_row_icon(
+    id: impl Into<ElementId>,
+    icon: Option<IconName>,
     title: impl Into<SharedString>,
     caption: Option<&'static str>,
     checked: bool,
@@ -516,20 +559,34 @@ pub(in crate::ui) fn switch_row_with_default(
         .gap_3()
         .w_full()
         .min_h(px(ROW_HEIGHT))
-        .pl(px(ROW_TEXT_X))
+        .pl(px(if icon.is_some() {
+            ICON_PLATE_X
+        } else {
+            ROW_TEXT_X
+        }))
         .pr(px(18.))
         .py_2()
+        .when_some(icon, |this, icon| {
+            this.child(
+                div()
+                    .flex_none()
+                    .w(px(ICON_PLATE))
+                    .flex()
+                    .justify_center()
+                    .child(crate::ui::pressable::row_icon(icon)),
+            )
+        })
         .child(
             div()
                 .flex()
                 .flex_col()
                 .flex_1()
                 .min_w_0()
-                .child(div().text_sm().child(title.clone()))
+                .child(div().text_size(ROW_TITLE_SIZE).child(title.clone()))
                 .when_some(caption, |this, caption| {
                     this.child(
                         div()
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(cx.theme().muted_foreground)
                             .child(caption),
                     )
@@ -542,6 +599,7 @@ pub(in crate::ui) fn switch_row_with_default(
                 .accessibility_label(title)
                 .on_click(move |on, window, cx| on_change(on, window, cx)),
         )
+        .switch_row()
         .into_any_element()
 }
 
@@ -571,19 +629,26 @@ pub(in crate::ui) fn stepper_row(
         .min_h(px(ROW_HEIGHT))
         .pl(px(ROW_TEXT_X))
         .pr(px(12.))
-        .child(div().flex_1().min_w_0().text_sm().child(title))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_size(ROW_TITLE_SIZE)
+                .child(title),
+        )
         .child(
             Button::new((id, 0usize))
                 .ghost()
                 .small()
                 .icon(IconName::Minus)
+                .accessibility_label(qiro::lang::tr(qiro::lang::keys::Q_EXTRAS_STEP_LESS))
                 .on_click(step(-1)),
         )
         .child(
             div()
                 .min_w(px(48.))
                 .text_center()
-                .text_sm()
+                .text_size(ROW_TITLE_SIZE)
                 .text_color(cx.theme().primary)
                 .child(value.into()),
         )
@@ -592,6 +657,7 @@ pub(in crate::ui) fn stepper_row(
                 .ghost()
                 .small()
                 .icon(IconName::Plus)
+                .accessibility_label(qiro::lang::tr(qiro::lang::keys::Q_EXTRAS_STEP_MORE))
                 .on_click(step(1)),
         )
         .into_any_element()

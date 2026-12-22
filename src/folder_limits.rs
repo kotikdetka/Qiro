@@ -9,6 +9,7 @@
 //! (the tag colour row).
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr, tr_with, trn};
 use crate::telegram::envelope::{ChatFolderInfo, OptionValue};
 
 /// Which limit a box talks about (or, for `Tags`, which Premium feature).
@@ -226,10 +227,6 @@ impl FolderLimits {
     }
 }
 
-fn plural(count: i32, one: &str, many: &str) -> String {
-    format!("{count} {}", if count == 1 { one } else { many })
-}
-
 /// The text of a limit box: `(title, message)`. Without Premium the
 /// message ends with the upsell sentence (tdesktop `lng_*_limit1` and
 /// `lng_*_limit2`).
@@ -249,69 +246,52 @@ pub fn limit_box_text(
     };
     match kind {
         FolderLimitKind::Folders => (
-            "Limit Reached".into(),
+            tr(keys::FILTERS_LIMIT_TITLE).into(),
             join(
-                format!(
-                    "You have reached the limit of {}.",
-                    plural(current, "folder", "folders")
-                ),
-                upsell(format!(
-                    "You can double the limit to {} by subscribing to Telegram Premium.",
-                    plural(premium_value, "folder", "folders")
-                )),
+                trn(keys::Q_CORE_FOLDERS_LIMIT_REACHED, current),
+                upsell(trn(keys::Q_CORE_FOLDERS_LIMIT_DOUBLE, premium_value)),
             ),
         ),
         FolderLimitKind::ChatsIncluded => (
-            "Limit Reached".into(),
+            tr(keys::FILTERS_LIMIT_TITLE).into(),
             join(
-                format!(
-                    "Sorry, you can't add more than {} to a folder.",
-                    plural(current, "chat", "chats")
-                ),
-                upsell(format!(
-                    "You can increase this limit to {premium_value} by subscribing to Telegram Premium."
+                trn(keys::Q_CORE_FOLDER_CHATS_LIMIT, current),
+                upsell(tr_with(
+                    keys::Q_CORE_FOLDER_LIMIT_INCREASE,
+                    &[("count", &premium_value.to_string())],
                 )),
             ),
         ),
         FolderLimitKind::ChatsExcluded => (
-            "Limit Reached".into(),
+            tr(keys::FILTERS_LIMIT_TITLE).into(),
             join(
-                format!(
-                    "Sorry, you can't exclude more than {} from a folder.",
-                    plural(current, "chat", "chats")
-                ),
-                upsell(format!(
-                    "You can increase this limit to {premium_value} by subscribing to Telegram Premium."
+                trn(keys::Q_CORE_FOLDER_EXCLUDED_LIMIT, current),
+                upsell(tr_with(
+                    keys::Q_CORE_FOLDER_LIMIT_INCREASE,
+                    &[("count", &premium_value.to_string())],
                 )),
             ),
         ),
         FolderLimitKind::InviteLinks => (
-            "Limit Reached".into(),
+            tr(keys::FILTERS_LIMIT_TITLE).into(),
             join(
-                format!(
-                    "Sorry, you can't create more than {}.",
-                    plural(current, "invite link", "invite links")
-                ),
-                upsell(format!(
-                    "You can increase the limit to {} by subscribing to Telegram Premium.",
-                    plural(premium_value, "link", "links")
-                )),
+                trn(keys::Q_CORE_FOLDER_LINKS_LIMIT, current),
+                upsell(trn(keys::Q_CORE_FOLDER_LINKS_LIMIT_PREMIUM, premium_value)),
             ),
         ),
         FolderLimitKind::SharedFolders => (
-            "Limit Reached".into(),
+            tr(keys::FILTERS_LIMIT_TITLE).into(),
             join(
-                format!("Sorry, you can't add more than {current} shareable folders."),
-                upsell(format!(
-                    "You can increase the limit to {} by subscribing to Telegram Premium.",
-                    plural(premium_value, "folder", "folders")
+                trn(keys::Q_CORE_SHARED_FOLDERS_LIMIT, current),
+                upsell(trn(
+                    keys::Q_CORE_SHARED_FOLDERS_LIMIT_PREMIUM,
+                    premium_value,
                 )),
             ),
         ),
         FolderLimitKind::Tags => (
-            "Tag Your Chats".into(),
-            "Display folder names for each chat in the chat list. This is a Telegram Premium feature."
-                .into(),
+            tr(keys::PREMIUM_SUMMARY_SUBTITLE_FILTER_TAGS).into(),
+            tr(keys::Q_CORE_DISPLAY_FOLDER_NAMES_FOR_EACH_CHAT_IN).into(),
         ),
     }
 }
@@ -469,13 +449,13 @@ pub fn row_tags(
 pub fn new_chats_bar_text(count: usize) -> (String, String) {
     if count == 1 {
         (
-            "You can join 1 new chat".into(),
-            "Click here to view it".into(),
+            tr(keys::Q_CORE_YOU_CAN_JOIN_1_NEW_CHAT).into(),
+            tr(keys::Q_CORE_CLICK_HERE_TO_VIEW_IT).into(),
         )
     } else {
         (
-            format!("You can join {count} new chats"),
-            "Click here to view them".into(),
+            trn(keys::Q_CORE_YOU_CAN_JOIN_NEW_CHATS_COUNT, count),
+            tr(keys::Q_CORE_CLICK_HERE_TO_VIEW_THEM).into(),
         )
     }
 }

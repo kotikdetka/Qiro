@@ -1,5 +1,6 @@
 //! Payload dispatcher: routes every envelope payload to its handler.
 use super::*;
+use crate::lang::{keys, tr};
 
 impl Session {
     pub fn apply(&mut self, owned: OwnedEnvelope) {
@@ -51,7 +52,7 @@ impl Session {
             // belongs to an account that is gone, so it did not take.
             self.acks.settle(
                 pending.id,
-                Answer::Failed("The account changed before TDLib answered".into()),
+                Answer::Failed(tr(keys::Q_CORE_THE_ACCOUNT_CHANGED_BEFORE_TDLIB_ANSWERED).into()),
             );
             return;
         }
@@ -208,7 +209,7 @@ impl LastPreview {
         service_preview: Option<String>,
     ) -> Self {
         let content = effective_content(&message.content, message.ephemeral.as_ref());
-        let text = service_preview.unwrap_or_else(|| content.preview());
+        let text = service_preview.unwrap_or_else(|| content.preview_for(message.is_outgoing));
         let style = preview_style(content, &text);
         let thumb = match content {
             MessageContent::Photo(photo) if !photo.is_secret && !photo.has_spoiler => photo

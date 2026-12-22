@@ -608,7 +608,8 @@ impl QiroApp {
     fn translate_box_footer(&self, cx: &mut Context<Self>) -> AnyElement {
         div()
             .flex()
-            .justify_between()
+            .gap_2()
+            .flex_wrap_reverse()
             .child(
                 Button::new("translate-language")
                     .label(tr_with(

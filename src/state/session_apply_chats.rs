@@ -133,7 +133,10 @@ impl Session {
                     match self.users.get(&user_id.0) {
                         Some(user) if !user.is_bot => InlineBotResolve::Failed {
                             username: username.clone(),
-                            reason: format!("@{username} is not a bot"),
+                            reason: crate::lang::tr_with(
+                                crate::lang::keys::Q_MEDIA_INLINE_NOT_BOT,
+                                &[("username", username.as_str())],
+                            ),
                         },
                         user => InlineBotResolve::Resolved {
                             username: username.clone(),
@@ -144,7 +147,10 @@ impl Session {
                 }
                 _ => InlineBotResolve::Failed {
                     username: username.clone(),
-                    reason: format!("@{username} is not a bot"),
+                    reason: crate::lang::tr_with(
+                        crate::lang::keys::Q_MEDIA_INLINE_NOT_BOT,
+                        &[("username", username.as_str())],
+                    ),
                 },
             };
             self.bots.set_inline_bot(resolved);

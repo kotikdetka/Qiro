@@ -521,10 +521,7 @@ impl QiroApp {
                         })
                         .filter(|emoji| !emoji.is_empty());
                     match fallback {
-                        Some(emoji) => div()
-                            .text_size(px(size * 0.9))
-                            .child(emoji)
-                            .into_any_element(),
+                        Some(emoji) => crate::ui::emoji_sprites::drawn(&emoji, px(size * 0.9)),
                         None => div()
                             .size(px(size * 0.8))
                             .rounded_full()

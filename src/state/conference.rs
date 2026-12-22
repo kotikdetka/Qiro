@@ -5,7 +5,9 @@
 //! one, which is what "Add people" does to a 1:1 call. Until the join
 //! answer names the call, the join waits in [`CallsState::pending_conference`];
 //! afterwards the tracked group call carries a [`ConferenceCall`].
+
 use super::*;
+use crate::lang::{keys, tr};
 use crate::telegram::envelope::CallDiscardReason;
 
 /// How TDLib reaches a conference call that isn't joined (`InputGroupCall`).
@@ -88,7 +90,9 @@ pub struct CallUpgrade {
 
 /// The end line of a 1:1 call whose conference could not be followed
 /// (tdesktop `State::Failed`, `lng_call_status_failed`).
-pub const CONFERENCE_FOLLOW_FAILED: &str = "Failed to connect";
+pub fn conference_follow_failed() -> &'static str {
+    tr(keys::Q_CORE_COULD_NOT_CONNECT_TITLE)
+}
 
 /// What a tracked conference call keeps beside its `groupCall` fields.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -329,7 +333,7 @@ impl Session {
     /// `setState(State::Failed)`).
     pub fn conference_follow_failed(&mut self, ended: CallSummary) {
         self.calls.summary = Some(CallSummary {
-            end_line: CONFERENCE_FOLLOW_FAILED.to_string(),
+            end_line: conference_follow_failed().to_string(),
             ..ended
         });
     }

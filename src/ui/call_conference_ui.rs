@@ -294,6 +294,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("conference-link-cancel")
                         .label(tr(keys::CALL_CANCEL))
@@ -367,7 +368,11 @@ pub(super) fn e2e_badge(call: &qiro::state::ActiveGroupCall) -> Option<AnyElemen
     let pill = if emojis.is_empty() {
         pill.child(tr(keys::CONFCALL_E2E_BADGE_SMALL))
     } else {
-        pill.children(emojis.into_iter().map(|emoji| div().child(emoji)))
+        pill.children(
+            emojis
+                .iter()
+                .map(|emoji| crate::ui::emoji_sprites::drawn(emoji, px(14.))),
+        )
     };
     Some(pill.into_any_element())
 }

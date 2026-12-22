@@ -5,13 +5,14 @@
 
 use super::{GroupTypeBox, TypeBoxFacts};
 use crate::ui::app::QiroApp;
+use crate::ui::settings_window::rows;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::radio::Radio;
-use gpui_kit::component::switch::Switch;
+use gpui_kit::component::skeleton::Skeleton;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -20,32 +21,24 @@ use qiro::lang::{keys, tr, trn};
 use qiro::state::InviteLinkFetch;
 
 pub(super) fn heading(text: &str, cx: &App) -> Div {
-    div()
-        .pt_2()
-        .text_sm()
-        .font_semibold()
-        .text_color(cx.theme().foreground)
-        .child(text.to_string())
+    rows::section_heading(text, cx).pt_2()
 }
 
 pub(super) fn about(text: &str, cx: &App) -> Div {
-    div()
-        .text_size(px(13.))
-        .text_color(cx.theme().muted_foreground)
-        .child(text.to_string())
+    rows::card_note(text, cx)
 }
 
-/// A labeled on/off setting: the whole row toggles it.
+/// A labeled on/off setting in a card of its own.
 fn switch_row(
     id: &'static str,
     label: &'static str,
     on: bool,
     on_change: impl Fn(&bool, &mut Window, &mut App) + 'static,
+    cx: &App,
 ) -> impl IntoElement {
-    Switch::new(id)
-        .label(label)
-        .checked(on)
-        .on_change(on_change)
+    rows::card(cx)
+        .p_1()
+        .child(rows::switch_row(id, label, None, on, on_change, cx))
 }
 
 impl QiroApp {
@@ -120,13 +113,18 @@ impl QiroApp {
                             this.choose_group_public(id == "group-type-public", cx);
                         })),
                 )
-                .child(about(tr(text), cx).pl_6())
+                .child(
+                    div()
+                        .pl_6()
+                        .text_size(px(13.))
+                        .text_color(cx.theme().muted_foreground)
+                        .child(tr(text)),
+                )
         };
-        div()
+        rows::card(cx)
             .id("group-type-choice")
-            .flex()
-            .flex_col()
             .gap_3()
+            .p_4()
             .child(option(
                 "group-type-public",
                 public_title,
@@ -286,7 +284,9 @@ impl QiroApp {
                             .child(
                                 Button::new("group-type-link-retry")
                                     .label(tr(keys::Q_PEOPLE_RETRY))
-                                    .ghost()
+                                    .secondary()
+                                    .small()
+                                    .rounded_full()
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.refresh_invite_links(chat_id, cx);
                                     })),
@@ -299,7 +299,7 @@ impl QiroApp {
                     .child(about(tr(keys::Q_PEOPLE_NO_INVITE_LINKS), cx))
                     .into_any_element(),
                 Some(InviteLinkFetch::Loading(_)) => block
-                    .child(about(tr(keys::Q_PEOPLE_LOADING), cx))
+                    .child(Skeleton::new().w_full().h(px(40.)).rounded(px(16.)))
                     .into_any_element(),
             };
         };
@@ -430,6 +430,7 @@ fn group_type_who_can_send(
                 cx.listener(|this, &on, _, cx| {
                     this.edit_group_type_draft(cx, |draft| draft.join_to_write = on);
                 }),
+                cx,
             ));
     }
     let approve_shown = !facts.discussion || draft.join_to_write;
@@ -445,6 +446,7 @@ fn group_type_who_can_send(
             cx.listener(|this, &on, _, cx| {
                 this.edit_group_type_draft(cx, |draft| draft.request_to_join = on);
             }),
+            cx,
         ));
     }
     let about_key = if facts.discussion {
@@ -475,6 +477,7 @@ fn group_type_no_forwards(
             cx.listener(|this, &on, _, cx| {
                 this.edit_group_type_draft(cx, |draft| draft.no_forwards = on);
             }),
+            cx,
         ))
         .child(about(
             tr(if facts.group {

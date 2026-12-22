@@ -263,7 +263,12 @@ impl QiroApp {
                         .object_fit(ObjectFit::Contain),
                 )
                 .into_any_element(),
-            None => cell.child(cover.emoji.clone()).into_any_element(),
+            None => cell
+                .child(crate::ui::emoji_sprites::drawn(
+                    &cover.emoji,
+                    px(COVER_SIZE * 0.8),
+                ))
+                .into_any_element(),
         }
     }
 
@@ -395,9 +400,7 @@ impl QiroApp {
         let rows = sets.iter().fold(v_flex().w_full(), |rows, set| {
             rows.child(self.emoji_pack_row(set, panel.tab, panel.mutation.running(), cx))
         });
-        let status = if loading && sets.is_empty() {
-            Some(tr(keys::Q_MEDIA_LOADING_EMOJI_PACKS))
-        } else if panel.lists.error_of(panel.tab).is_some() || panel.mutation.is_failed() {
+        let status = if panel.lists.error_of(panel.tab).is_some() || panel.mutation.is_failed() {
             Some(tr(keys::Q_MEDIA_COULD_NOT_UPDATE_EMOJI_PACKS))
         } else if sets.is_empty() && !loading {
             Some(tr(keys::Q_MEDIA_NO_EMOJI_PACKS_FOUND))
@@ -415,6 +418,9 @@ impl QiroApp {
                     .cleanable(true)
                     .aria_label(tr(keys::Q_MEDIA_SEARCH_EMOJI_PACKS)),
             )
+            .when(loading && sets.is_empty(), |body| {
+                body.child(crate::ui::scroll_load::waiting_block("emoji-sets-loading"))
+            })
             .when_some(status, |body, status| {
                 body.child(
                     div()

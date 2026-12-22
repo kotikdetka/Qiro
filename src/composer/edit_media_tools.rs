@@ -66,7 +66,9 @@ impl EditImageFetch {
 }
 
 /// tdesktop `lng_context_clear_cover`.
-pub const CLEAR_COVER_LABEL: &str = "Clear Cover";
+pub fn clear_cover_label() -> &'static str {
+    tr(keys::Q_CORE_CLEAR_COVER_LABEL)
+}
 
 /// The video an edited message already carries, enough to resend it by
 /// file id with a new cover (`inputFileId`).

@@ -12,7 +12,7 @@ use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::business_chat_links::{ChatLink, plain_links};
-use qiro::lang::{keys, tr};
+use qiro::lang::{keys, tr, tr_with};
 use qiro::state::ChatLinkAnswer;
 
 fn name_about() -> &'static str {
@@ -164,7 +164,7 @@ impl QiroApp {
         };
         let sent = match (self.live.as_mut(), &link) {
             (None, _) => {
-                self.business_error(Self::DEMO_LINE, cx);
+                self.business_error(Self::demo_line(), cx);
                 return;
             }
             (Some(live), Some(link)) => live.driver.edit_chat_link(link, &markup, &title),
@@ -186,7 +186,7 @@ impl QiroApp {
     fn delete_business_link(&mut self, link: &str, cx: &mut Context<Self>) {
         let sent = match self.live.as_mut() {
             None => {
-                self.business_error(Self::DEMO_LINE, cx);
+                self.business_error(Self::demo_line(), cx);
                 return;
             }
             Some(live) => live.driver.delete_chat_link(link),
@@ -262,7 +262,10 @@ impl QiroApp {
                     .icon(IconName::EllipsisVertical)
                     .ghost()
                     .small()
-                    .accessibility_label(format!("{} options", link.name()))
+                    .accessibility_label(tr_with(
+                        keys::Q_CORE_OPTIONS,
+                        &[("name", &link.name().to_string())],
+                    ))
                     .dropdown_menu(move |menu, _, _| {
                         let item = |label: &'static str,
                                     action: fn(
@@ -395,12 +398,7 @@ impl QiroApp {
         match links {
             None if self.business_chat_links_error().is_some() => {}
             None => {
-                body = body.child(
-                    div()
-                        .text_sm()
-                        .text_color(muted)
-                        .child(tr(keys::CONTACTS_LOADING)),
-                );
+                body = body.children(crate::ui::gift_send_ui::waiting_rows(3));
             }
             Some(links) => {
                 let mut list = div().flex().flex_col();

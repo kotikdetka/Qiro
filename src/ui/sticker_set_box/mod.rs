@@ -23,7 +23,7 @@ use qiro::ids::FileId;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::state::{SetChange, SetChangeStage, StickerSetViewStage};
 use qiro::sticker_set_box::{
-    ARCHIVED_NOTE, SetKind, can_archive, copied_note, has_add_cell, set_link, share_label,
+    SetKind, archived_note, can_archive, copied_note, has_add_cell, set_link, share_label,
 };
 use qiro::telegram::envelope::StickerItem;
 use std::cell::Cell;
@@ -408,10 +408,7 @@ impl QiroApp {
             let (title, body, footer): (String, AnyElement, Option<AnyElement>) = match view.stage {
                 StickerSetViewStage::Loading { .. } => (
                     tr(keys::Q_MEDIA_STICKER_SET).into(),
-                    div()
-                        .text_sm()
-                        .text_color(text_muted())
-                        .child(tr(keys::Q_MEDIA_LOADING_STICKERS))
+                    crate::ui::scroll_load::waiting_block("media-loading-stickers")
                         .into_any_element(),
                     None,
                 ),
@@ -470,7 +467,7 @@ impl QiroApp {
                             .flex()
                             .items_center()
                             .gap_2()
-                            .child(div().flex_1())
+                            .flex_wrap_reverse()
                             .child(
                                 Button::new("sticker-set-reorder-done")
                                     .label(tr(keys::BOX_DONE))
@@ -485,8 +482,8 @@ impl QiroApp {
                             .flex()
                             .items_center()
                             .gap_2()
+                            .flex_wrap_reverse()
                             .children(more)
-                            .child(div().flex_1())
                             .child(
                                 Button::new("sticker-set-close")
                                     .label(tr(keys::CLOSE))

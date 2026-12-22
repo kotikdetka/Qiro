@@ -36,15 +36,89 @@ PREFER = {
     "paperclip": "stock/Resources/icons/chat/input_attach.png",
     "phone": "stock/Resources/icons/top_bar_call.png",
     "video": "stock/Resources/icons/info/info_media_video.png",
+    # Statistics (`menuIconStats`); map.tsv gives the name to "create poll".
+    "chart-column": "stock/Resources/icons/menu/stats.png",
+    # Settings → Advanced (mokaGram `menuIconManage`).
+    "sliders-horizontal": "stock/Resources/icons/menu/manage.png",
+    # The chat list's filled chat-type marks before a name (`dialogsChatIcon`,
+    # `dialogsChannelIcon`, `dialogsBotIcon`); no Lucide name, used by path.
+    "dialogs-chat": "stock/Resources/icons/dialogs/dialogs_chat.png",
+    "dialogs-channel": "stock/Resources/icons/dialogs/dialogs_channel.png",
+    "dialogs-bot": "stock/Resources/icons/dialogs/dialogs_bot.png",
+    # Lucide names with a mask of the same meaning in tdesktop's menu set.
+    "lock": "stock/Resources/icons/menu/lock.png",
+    "users": "stock/Resources/icons/menu/groups.png",
+    "user-plus": "stock/Resources/icons/menu/invite.png",
+    "eye": "stock/Resources/icons/menu/show_in_chat.png",
+    "eye-off": "stock/Resources/icons/menu/stealth.png",
+    "ban": "stock/Resources/icons/menu/disable.png",
+    "hand": "stock/Resources/icons/menu/block.png",
+    "bell": "stock/Resources/icons/menu/info_notifications.png",
+    "user": "stock/Resources/icons/menu/name_show.png",
+    "share-2": "stock/Resources/icons/menu/share2.png",
+    "pin-off": "stock/Resources/icons/menu/unpin.png",
+    "message-square": "stock/Resources/icons/menu/chat_bubble.png",
+    "flag": "stock/Resources/icons/menu/report.png",
+    "heart": "stock/Resources/icons/menu/group_reactions.png",
+    "circle-check": "stock/Resources/icons/menu/select.png",
+    "zap": "stock/Resources/icons/menu/boosts.png",
+    "timer": "stock/Resources/icons/menu/timer.png",
+    "file": "stock/Resources/icons/menu/file.png",
+    "circle-user": "stock/Resources/icons/menu/profile.png",
+    "shield-check": "stock/Resources/icons/menu/antispam.png",
+    "circle-dollar-sign": "stock/Resources/icons/menu/earn.png",
+    "user-x": "stock/Resources/icons/menu/name_hide.png",
+    "sticker": "stock/Resources/icons/menu/stickers.png",
+    "circle-plus": "stock/Resources/icons/menu/add.png",
+    "archive-restore": "stock/Resources/icons/menu/unarchive.png",
+    "tag": "stock/Resources/icons/menu/tag_sell.png",
+    "keyboard": "stock/Resources/icons/menu/shortcut.png",
+    "folder-open": "stock/Resources/icons/menu/show_in_folder.png",
+    "message-square-dot": "stock/Resources/icons/menu/unread.png",
+    "list": "stock/Resources/icons/menu/topics.png",
+    "layout-dashboard": "stock/Resources/icons/menu/bot_commands.png",
+    "gem": "stock/Resources/icons/menu/unique.png",
+    "calendar": "stock/Resources/icons/menu/calendar.png",
+    "badge-check": "stock/Resources/icons/menu/factcheck.png",
+    "at-sign": "stock/Resources/icons/menu/payment_email.png",
+    "brush": "stock/Resources/icons/menu/colors.png",
+    "trending-up": "stock/Resources/icons/menu/stats.png",
+    "thumbs-up": "stock/Resources/icons/menu/affiliate_simple.png",
+    "settings-2": "stock/Resources/icons/menu/customize.png",
+    "network": "stock/Resources/icons/menu/network.png",
+    "circle-minus": "stock/Resources/icons/menu/remove.png",
+    "circle-x": "stock/Resources/icons/menu/cancel.png",
+    "key-round": "stock/Resources/icons/menu/permissions.png",
+    "globe": "stock/Resources/icons/menu/ip_address.png",
+    "crown": "stock/Resources/icons/menu/nft_wear.png",
+    "contact": "stock/Resources/icons/menu/personal.png",
+    "contact-round": "stock/Resources/icons/menu/personal.png",
+    "music": "stock/Resources/icons/menu/sound_enable.png",
+    "rotate-ccw": "stock/Resources/icons/menu/restore.png",
+    "rotate-ccw-clock": "stock/Resources/icons/menu/reschedule.png",
+    "star-off": "stock/Resources/icons/menu/unfavorite.png",
+    "upload": "stock/Resources/icons/menu/export_theme.png",
+    "shopping-bag": "stock/Resources/icons/menu/shop.png",
+    "flip-horizontal-2": "stock/Resources/icons/menu/flip.png",
+    "tag-x": "stock/Resources/icons/menu/tag_remove.png",
+    "type": "stock/Resources/icons/menu/fonts.png",
+    "smile": "stock/Resources/icons/menu/emoji.png",
+    "face-slightly-smiling": "stock/Resources/icons/menu/emoji.png",
+    # The profile's buttons (`infoProfileTopBarAction*`), used by path.
+    "profile-more": "stock/Resources/icons/profile/profile_more.png",
+    "profile-manage": "stock/Resources/icons/profile/profile_manage.png",
+    # «/» in the composer (`historyBotCommandStart`).
+    "composer-command": "stock/Resources/icons/chat/input_bot_command.png",
 }
 # map.tsv is many stock masks to one Lucide name, so the first row is often
 # another meaning (globe -> up/down arrows). These keep their Lucide icon.
 SKIP = {
-    "check", "audio-lines", "ban", "banknote", "bell-off", "blocks", "camera",
-    "chevron-down", "chevron-up", "circle-check", "circle-plus", "eye", "eye-off",
-    "external-link", "film", "folder-plus", "gem", "globe", "hash", "key-round",
-    "link-off", "puzzle", "share-2", "shield-check", "shopping-bag",
-    "sliders-horizontal", "terminal", "type", "upload", "x",
+    "check", "audio-lines", "banknote", "bell-off", "blocks", "camera",
+    "chevron-down", "chevron-up",
+    "external-link", "film", "folder-plus", "hash",
+    # menu/add is a plus in a ring: a dot at 16 px, wrong in a stepper.
+    "link-off", "plus", "puzzle",
+    "terminal", "x",
 }
 chosen = {}
 for name, stock in PREFER.items():
@@ -72,6 +146,14 @@ for name, (p, scale, stock) in sorted(chosen.items()):
         canvas = Image.new("L", (side, side), 0)
         canvas.paste(im, (-left, -top))
         im = canvas
+    # Menu masks leave a wide margin (18 of 24): cut to the middle 20, wider
+    # only for a glyph that reaches out, so all icons fill their box alike.
+    bb = im.point(lambda v: 255 if v > 8 else 0).getbbox()
+    if bb and im.size == (grid, grid) and not name.startswith("profile-"):
+        half = grid / 2
+        reach = max(half - bb[0], half - bb[1], bb[2] - half, bb[3] - half, 10 * scale)
+        cut = max(0, int(half - reach))
+        im = im.crop((cut, cut, grid - cut, grid - cut))
     w, h = im.size
     rgba = Image.new("RGBA", (w, h), (255, 255, 255, 0))
     rgba.putalpha(im)
@@ -84,6 +166,22 @@ for name, (p, scale, stock) in sorted(chosen.items()):
            f'<!-- {stock} (Telegram Desktop, GPL-3.0, via mokaGram) -->'
            f'<image width="{vw:g}" height="{vh:g}" xlink:href="data:image/png;base64,{b64}"/></svg>\n')
     open(os.path.join(OUT, name + ".svg"), "w", encoding="utf-8").write(svg)
+
+# The rest of the profile's buttons are vector in tdesktop already.
+VECTOR = {
+    "profile-message": "profile/message", "profile-mute": "profile/mute",
+    "profile-unmute": "profile/unmute", "profile-call": "profile/call",
+    "profile-gift": "profile/gift", "profile-join": "profile/join",
+    "profile-leave": "profile/leave", "profile-report": "profile/report",
+    "profile-live-stream": "profile/live_stream",
+    "profile-add-story": "profile/add_story",
+    "profile-edit-info": "profile/edit_info",
+    "profile-set-photo": "photo_editor/camera",
+}
+for name, source in VECTOR.items():
+    svg = open(f"{MOKA}/Resources/icons/{source}.svg", encoding="utf-8").read()
+    open(os.path.join(OUT, name + ".svg"), "w", encoding="utf-8").write(svg)
+    chosen[name] = (source, 1, source)
 
 with open(RS, "w", encoding="utf-8", newline="\n") as f:
     f.write("//! mokaGram's default icons (stock Telegram Desktop masks, GPL-3.0), served\n")

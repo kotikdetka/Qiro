@@ -17,10 +17,14 @@ pub const CANVAS_SIDE: u32 = 512;
 
 /// The caption at the top of the corners menu
 /// (`lng_photo_editor_corners_about`).
-pub const CORNERS_ABOUT: &str = "Choose how rounded the sticker corners should look.";
+pub fn corners_about() -> &'static str {
+    tr(keys::Q_CORE_CORNERS_ABOUT)
+}
 /// The menu's check item that keeps the picked image's aspect ratio
 /// (`lng_photo_editor_keep_ratio`).
-pub const KEEP_RATIO_LABEL: &str = "Keep original aspect ratio";
+pub fn keep_ratio_label() -> &'static str {
+    tr(keys::Q_CORE_KEEP_RATIO_LABEL)
+}
 
 /// How round the sticker's corners are (`StickerCornersState`); the radius
 /// is the shorter side times the multiplier.

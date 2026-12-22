@@ -12,8 +12,8 @@ use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::composer::{
-    CLEAR_COVER_LABEL, ComposerEdit, EDIT_MEDIA_INVALID_FILE, EditImageFetch, EditMediaTool,
-    cover_send_path, session_allows_cover,
+    ComposerEdit, EditImageFetch, EditMediaTool, clear_cover_label, cover_send_path,
+    edit_media_invalid_file, session_allows_cover,
 };
 use qiro::lang::{keys, tr, tr_with};
 use std::path::{Path, PathBuf};
@@ -83,7 +83,7 @@ impl QiroApp {
                     .map(|tool| (tool.label(), MenuAction::Tool(*tool)))
                     .collect();
                 if has_cover {
-                    actions.push((CLEAR_COVER_LABEL, MenuAction::ClearCover));
+                    actions.push((clear_cover_label(), MenuAction::ClearCover));
                 }
                 for (label, action) in actions {
                     let owner = owner.clone();
@@ -335,7 +335,7 @@ impl QiroApp {
                     None => edit.media_edit.cover = Some(cover),
                 }
             }
-            None => self.set_note(StatusNote::silent(EDIT_MEDIA_INVALID_FILE)),
+            None => self.set_note(StatusNote::silent(edit_media_invalid_file())),
         }
         cx.notify();
     }

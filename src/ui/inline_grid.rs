@@ -25,11 +25,17 @@ use qiro::state::{DeepLinkAction, InlineBotResolve, InlineMore, InlineQueryFetch
 use qiro::telegram::envelope::{InlineQueryResultSummary, InlineQueryResultsButton};
 use std::path::PathBuf;
 
+/// A bot's text as one flowing paragraph: its own line breaks and blank
+/// lines would eat the two lines a row has.
+fn one_paragraph(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// Row title: the result title, falling back to a capitalized kind label
 /// (`sticker` results carry no title).
 fn list_title(result: &InlineQueryResultSummary) -> String {
     if !result.title.is_empty() {
-        return result.title.clone();
+        return one_paragraph(&result.title);
     }
     let mut kind = result.kind.name().replace('_', " ");
     if let Some(first) = kind.get_mut(..1) {
@@ -144,6 +150,8 @@ impl QiroApp {
             .begin_panel_render(self.windows.scope, Panel::InlineResults);
         let mut panel = div()
             .id("inline-results")
+            // The history below would take the wheel first.
+            .occlude()
             .flex()
             .flex_col()
             .mx_4()
@@ -200,7 +208,8 @@ impl QiroApp {
         if let Some(button) = button {
             body = body.child(self.inline_button_row(button, cx));
         }
-        for row in &mosaic.rows {
+        let last_row = mosaic.rows.len().saturating_sub(1);
+        for (row_index, row) in mosaic.rows.iter().enumerate() {
             let mut line = div()
                 .flex()
                 .items_start()
@@ -216,7 +225,14 @@ impl QiroApp {
                     continue;
                 };
                 let is_selected = selected == Some(cell.item.result);
-                line = line.child(self.inline_cell(result, cell, is_selected, &roots, cx));
+                line = line.child(self.inline_cell(
+                    result,
+                    cell,
+                    is_selected,
+                    row_index < last_row,
+                    &roots,
+                    cx,
+                ));
             }
             body = body.child(line);
         }
@@ -282,6 +298,7 @@ impl QiroApp {
         result: &InlineQueryResultSummary,
         cell: &Placed,
         selected: bool,
+        divided: bool,
         roots: &[PathBuf],
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -380,13 +397,14 @@ impl QiroApp {
                 .truncate()
                 .child(label.clone()),
         );
-        if !result.description.is_empty() {
+        let description = one_paragraph(&result.description);
+        if !description.is_empty() {
             text = text.child(
                 div()
                     .text_xs()
                     .text_color(muted_fg)
                     .line_clamp(2)
-                    .child(result.description.clone()),
+                    .child(description),
             );
         }
         div()
@@ -399,9 +417,8 @@ impl QiroApp {
             .gap(px(10.))
             .px(px(6.))
             .overflow_hidden()
+            .relative()
             .rounded(px(16.))
-            .border_b_1()
-            .border_color(cx.theme().border)
             .role(Role::Button)
             .aria_label(label)
             .tab_index(0)
@@ -419,6 +436,19 @@ impl QiroApp {
                     .child(thumb),
             )
             .child(text)
+            // A straight line under the text; on the cell's own edge it
+            // would curl round the corners.
+            .when(divided, |this| {
+                this.child(
+                    div()
+                        .absolute()
+                        .bottom_0()
+                        .left(side + px(16.))
+                        .right(px(6.))
+                        .h(px(1.))
+                        .bg(cx.theme().border),
+                )
+            })
             .into_any_element()
     }
 

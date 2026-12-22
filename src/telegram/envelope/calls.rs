@@ -1,4 +1,5 @@
 use super::*;
+use crate::lang::{keys, tr};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::Value;
@@ -63,25 +64,27 @@ impl CallDiscardReason {
     /// we declined theirs).
     pub fn summary(&self, is_outgoing: bool) -> String {
         match self {
-            CallDiscardReason::Empty => "Call ended".to_string(),
+            CallDiscardReason::Empty => tr(keys::Q_CORE_CALL_ENDED).to_string(),
             CallDiscardReason::Missed => {
                 if is_outgoing {
-                    "Call not answered".to_string()
+                    tr(keys::Q_CORE_CALL_NOT_ANSWERED).to_string()
                 } else {
-                    "Missed call".to_string()
+                    tr(keys::Q_CORE_MISSED_CALL).to_string()
                 }
             }
             CallDiscardReason::Declined => {
                 if is_outgoing {
-                    "Declined".to_string()
+                    tr(keys::Q_CORE_DECLINED).to_string()
                 } else {
-                    "You declined the call".to_string()
+                    tr(keys::Q_CORE_YOU_DECLINED_THE_CALL).to_string()
                 }
             }
-            CallDiscardReason::Disconnected => "Call disconnected".to_string(),
-            CallDiscardReason::HungUp => "Call ended".to_string(),
-            CallDiscardReason::UpgradeToGroupCall { .. } => "Upgraded to a group call".to_string(),
-            CallDiscardReason::Unknown(_) => "Call ended".to_string(),
+            CallDiscardReason::Disconnected => tr(keys::Q_CORE_CALL_DISCONNECTED).to_string(),
+            CallDiscardReason::HungUp => tr(keys::Q_CORE_CALL_ENDED).to_string(),
+            CallDiscardReason::UpgradeToGroupCall { .. } => {
+                tr(keys::Q_CORE_UPGRADED_TO_A_GROUP_CALL).to_string()
+            }
+            CallDiscardReason::Unknown(_) => tr(keys::Q_CORE_CALL_ENDED).to_string(),
         }
     }
 }

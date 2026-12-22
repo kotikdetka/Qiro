@@ -1,5 +1,6 @@
 use super::*;
 use crate::ids::FileId;
+use crate::lang::{keys, tr};
 use crate::text::TextEntity;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -74,18 +75,18 @@ impl PhotoContent {
     /// Placeholder copy follows file state for secret and spoiler photos.
     pub fn placeholder_label(&self, downloading: bool, ready: bool) -> String {
         let kind = if self.is_secret {
-            "Secret photo"
+            tr(keys::Q_CORE_SECRET_PHOTO)
         } else if self.has_spoiler {
-            "Photo (spoiler)"
+            tr(keys::Q_CORE_PHOTO_SPOILER)
         } else {
-            "Photo"
+            tr(keys::Q_CHAT_PHOTO)
         };
         let state = if ready {
             "ready"
         } else if downloading {
             "downloading…"
         } else {
-            "not downloaded"
+            tr(keys::Q_CORE_NOT_DOWNLOADED_TAIL)
         };
         format!("{kind} — {state}")
     }

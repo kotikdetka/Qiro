@@ -238,8 +238,7 @@ impl FileCard {
                     .items_center()
                     .justify_center()
                     .child(
-                        Icon::new(gpui_kit::assets::IconName::File)
-                            .size(px(24.))
+                        crate::ui::pressable::row_icon(gpui_kit::assets::IconName::File)
                             .text_color(gpui_kit::white()),
                     ),
             )

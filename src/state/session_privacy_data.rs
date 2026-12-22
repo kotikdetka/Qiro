@@ -3,6 +3,7 @@
 //! inactive-session TTL, the 18+ content option, network usage, and the
 //! "Do you still remember your password?" check.
 use super::*;
+use crate::lang::{keys, tr, tr_with};
 use crate::network_usage::NetworkUsage;
 use crate::privacy::{GiftSave, NewChatPrivacy, NewChatPrivacyState};
 use crate::state::saves::Optimistic;
@@ -301,9 +302,9 @@ impl Session {
         match purpose {
             RequestPurpose::Settings(SettingsPurpose::HideSuggestedAction { action }) => {
                 self.chat_list.suggestions.add_action(action);
-                self.chats_state.chat_action_error.push(format!(
-                    "could not hide the suggestion (error {})",
-                    err.code
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_HIDE_THE_SUGGESTION_ERROR,
+                    &[("code", &err.code.to_string())],
                 ));
                 return;
             }
@@ -311,17 +312,17 @@ impl Session {
                 self.chat_list
                     .suggestions
                     .add_action(crate::chatlist_suggestions::ACTION_PASSWORD);
-                self.chats_state.chat_action_error.push(format!(
-                    "could not hide the suggestion (error {})",
-                    err.code
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_HIDE_THE_SUGGESTION_ERROR,
+                    &[("code", &err.code.to_string())],
                 ));
                 return;
             }
             RequestPurpose::HideContactCloseBirthdays => {
                 if pending.is_some_and(|p| self.chat_list.suggestions.birthdays_hide_failed(p.id)) {
-                    self.chats_state.chat_action_error.push(format!(
-                        "could not hide the suggestion (error {})",
-                        err.code
+                    self.chats_state.chat_action_error.push(tr_with(
+                        keys::Q_CORE_COULD_NOT_HIDE_THE_SUGGESTION_ERROR,
+                        &[("code", &err.code.to_string())],
                     ));
                 }
                 return;
@@ -349,7 +350,7 @@ impl Session {
                 }
                 data.fail(
                     PrivacyControl::NewChat,
-                    sessions_error_line("change who can message you", err),
+                    sessions_error_line(tr(keys::Q_CORE_CHANGE_WHO_CAN_MESSAGE_YOU), err),
                 );
             }
             RequestPurpose::SetGiftSettings => {
@@ -360,7 +361,7 @@ impl Session {
                 let data = &mut self.settings.privacy_data;
                 data.fail(
                     PrivacyControl::Gifts,
-                    sessions_error_line("change the gift settings", err),
+                    sessions_error_line(tr(keys::Q_CORE_CHANGE_THE_GIFT_SETTINGS), err),
                 );
             }
             RequestPurpose::Settings(SettingsPurpose::SetInactiveSessionTtl) => {
@@ -369,19 +370,22 @@ impl Session {
                 }
                 data.fail(
                     PrivacyControl::SessionTtl,
-                    sessions_error_line("change the session timeout", err),
+                    sessions_error_line(tr(keys::Q_CORE_CHANGE_THE_SESSION_TIMEOUT), err),
                 );
             }
             RequestPurpose::SetSensitiveContent => {
                 data.fail(
                     PrivacyControl::Sensitive,
-                    sessions_error_line("change the 18+ setting", err),
+                    sessions_error_line(tr(keys::Q_CORE_CHANGE_THE_18_SETTING), err),
                 );
             }
             RequestPurpose::SetContactJoinedNotifications => {
                 data.fail(
                     PrivacyControl::ContactJoined,
-                    sessions_error_line("change the contact-joined notifications", err),
+                    sessions_error_line(
+                        tr(keys::Q_CORE_CHANGE_THE_CONTACT_JOINED_NOTIFICATIONS),
+                        err,
+                    ),
                 );
             }
             RequestPurpose::CanSendMessageToUser => {
@@ -404,14 +408,14 @@ impl Session {
                 if let Some(pending) = pending {
                     self.payments.paid_messages.save.fail(
                         pending.id,
-                        sessions_error_line("change the paid message settings", err),
+                        sessions_error_line(tr(keys::Q_CORE_CHANGE_THE_PAID_MESSAGE_SETTINGS), err),
                     );
                 }
             }
             RequestPurpose::GetNetworkStatistics => {
                 data.network.failed(
                     pending.map(|p| p.id),
-                    sessions_error_line("load the network usage", err),
+                    sessions_error_line(tr(keys::Q_CORE_LOAD_THE_NETWORK_USAGE), err),
                     false,
                 );
             }
@@ -419,8 +423,10 @@ impl Session {
                 if let Some(pending) = pending
                     && data.network_reset.waits_for(pending.id)
                 {
-                    data.network_reset =
-                        NetworkReset::Failed(sessions_error_line("reset the network usage", err));
+                    data.network_reset = NetworkReset::Failed(sessions_error_line(
+                        tr(keys::Q_CORE_RESET_THE_NETWORK_USAGE),
+                        err,
+                    ));
                 }
             }
             RequestPurpose::CheckRememberedPassword if data.password_check.waits_for(pending) => {

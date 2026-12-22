@@ -529,11 +529,13 @@ impl QiroApp {
                 .flex()
                 .items_center()
                 .gap_2()
+                .flex_wrap_reverse()
                 .when(can_share, |row| {
                     row.child(
                         Button::new("wallpaper-preview-share")
                             .label(tr(keys::Q_MISC_SHARE))
                             .ghost()
+                            .w_full()
                             .disabled(sharing)
                             .tooltip(tr(keys::Q_MISC_COPY_A_LINK_TO_THIS))
                             .on_click(
@@ -541,7 +543,6 @@ impl QiroApp {
                             ),
                     )
                 })
-                .child(div().flex_1())
                 .child(
                     Button::new("wallpaper-preview-cancel")
                         .label(tr(keys::CANCEL))

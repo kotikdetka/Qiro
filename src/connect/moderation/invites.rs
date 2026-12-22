@@ -1,5 +1,6 @@
 //! Connect driver: chat invite links and join requests.
 use super::*;
+use crate::lang::{keys, tr};
 use crate::state::send_failed_line;
 
 impl<S: JsonSender> ConnectDriver<S> {
@@ -55,7 +56,9 @@ impl<S: JsonSender> ConnectDriver<S> {
             self.session.requests.take(extra);
             self.session.groups.invite_links.insert(
                 chat_id.0,
-                InviteLinkFetch::Failed(send_failed_line("Could not load invite links")),
+                InviteLinkFetch::Failed(send_failed_line(tr(
+                    keys::Q_CORE_COULD_NOT_LOAD_INVITE_LINKS,
+                ))),
             );
             return Err(err);
         }
@@ -246,7 +249,9 @@ impl<S: JsonSender> ConnectDriver<S> {
             self.session.requests.take(extra);
             self.session.groups.join_requests.insert(
                 chat_id.0,
-                JoinRequestFetch::Failed(send_failed_line("Could not load join requests")),
+                JoinRequestFetch::Failed(send_failed_line(tr(
+                    keys::Q_CORE_COULD_NOT_LOAD_JOIN_REQUESTS,
+                ))),
             );
             return Err(err);
         }

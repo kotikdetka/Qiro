@@ -504,12 +504,6 @@ impl PopupMenu {
     }
 
     /// Set min width of the popup menu, default is 8rem
-    /// Taller rows with body-size text (a profile's More menu).
-    pub fn large(mut self) -> Self {
-        self.size = Size::Large;
-        self
-    }
-
     pub fn min_w(mut self, width: impl Into<Pixels>) -> Self {
         self.min_width = Some(width.into());
         self
@@ -1491,7 +1485,7 @@ impl PopupMenu {
         let has_left_icon = options.has_left_icon;
         let is_left_check = options.check_side.is_left() && item.is_checked();
         let right_check_icon = if options.check_side.is_right() && item.is_checked() {
-            Some(Icon::new(IconName::Check).xsmall())
+            Some(Icon::new(IconName::Check).size_4())
         } else {
             None
         };
@@ -1506,15 +1500,13 @@ impl PopupMenu {
 
         let item_height = match self.size {
             Size::Small => rems(1.25),
-            Size::Large => rems(2.125),
             _ => rems(2.),
         };
-        let large = matches!(self.size, Size::Large);
         let radius = options.radius;
 
         let this = MenuItemElement::new(ix)
             .relative()
-            .map(|this| if large { this.text_base() } else { this.text_sm() })
+            .text_sm()
             .py_0()
             .px(INNER_PADDING)
             .rounded(radius)
@@ -1549,12 +1541,10 @@ impl PopupMenu {
         match item {
             PopupMenuItem::Separator => this
                 .presentational()
-                .h_auto()
+                // Qiro (mokaGram `menuSeparator`): groups part by a gap; the
+                // line has the menu's own tone there.
+                .h(rems(0.875))
                 .p_0()
-                .my_0p5()
-                .mx_neg_1()
-                .border_b(px(2.))
-                .border_color(cx.theme().border)
                 .disabled(true),
             PopupMenuItem::Label(label) => this.disabled(true).cursor_default().child(
                 h_flex()
@@ -1696,7 +1686,7 @@ impl PopupMenu {
                         .min_h(item_height)
                         .size_full()
                         .items_center()
-                        .gap_x_1()
+                        .gap_x_3()
                         .children(Self::render_icon(
                             has_left_icon,
                             false,
@@ -1718,7 +1708,7 @@ impl PopupMenu {
                                     } else {
                                         IconName::ChevronRight
                                     })
-                                    .xsmall()
+                                    .size_4()
                                     .text_color(cx.theme().muted_foreground),
                                 ),
                         ),
@@ -1913,10 +1903,10 @@ impl Render for PopupMenu {
     }
 }
 
-/// An item's icon at the size it was given, or the menu's 16 px one
-/// (the hand-built context menus' size).
+/// An item's icon at the size it was given, or the menu's own: 20 px in a
+/// 24 px box, as every row's icon in Qiro.
 fn item_icon(icon: Icon) -> Icon {
-    if icon.has_size() { icon } else { icon.size_4() }
+    if icon.has_size() { icon } else { icon.size_5().m_0p5() }
 }
 
 #[cfg(test)]
@@ -1932,7 +1922,7 @@ mod tests {
         assert!(item_icon(styled.clone()).same_layout(&styled));
 
         let unsized_icon = Icon::new(IconName::Search);
-        assert!(item_icon(unsized_icon).same_layout(&Icon::new(IconName::Search).size_4()));
+        assert!(item_icon(unsized_icon).same_layout(&Icon::new(IconName::Search).size_5().m_0p5()));
     }
 
     #[gpui::test]

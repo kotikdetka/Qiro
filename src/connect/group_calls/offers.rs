@@ -8,6 +8,7 @@
 use super::conference::input_ref;
 use super::*;
 use crate::calls::engine::{EngineError, GroupOffer, GroupOfferKey};
+use crate::lang::{tr, tr_with};
 use crate::state::{ConferenceInput, ConferenceOrigin, GroupCallRejoin};
 use crate::telegram::requests::create_group_call;
 
@@ -312,7 +313,10 @@ impl<S: JsonSender> ConnectDriver<S> {
         self.discard_offered_instance(key);
         let id = key.id();
         if matches!(send, OfferSend::Conference) {
-            self.session.calls.group_call_error = Some(format!("Could not join the call: {err}"));
+            self.session.calls.group_call_error = Some(tr_with(
+                crate::lang::keys::Q_CORE_COULD_NOT_JOIN_THE_CALL,
+                &[("err", &err.to_string())],
+            ));
         } else if matches!(send, OfferSend::Screen)
             && let Some(call) = self.session.calls.group_call_mut(id)
         {
@@ -336,7 +340,8 @@ impl<S: JsonSender> ConnectDriver<S> {
             return;
         };
         if call.rejoin.attempt_failed(extra) && call.rejoin == GroupCallRejoin::GaveUp && current {
-            self.session.calls.group_call_error = Some("Reconnect attempts exhausted.".to_string());
+            self.session.calls.group_call_error =
+                Some(tr(crate::lang::keys::Q_CORE_RECONNECT_ATTEMPTS_EXHAUSTED).to_string());
         }
     }
 

@@ -1,5 +1,6 @@
 //! Failed requests for the chat list: loading, folders, archive and pins.
 use crate::folder_limits::limit_kind_for_error;
+use crate::lang::{keys, tr, tr_with};
 use crate::state::*;
 
 impl Session {
@@ -117,19 +118,22 @@ impl Session {
             // Only the numeric code is shown; TDLib's message is
             // never stored.
             Some(RequestPurpose::ToggleChatIsPinned) if !pins_box => {
-                self.chats_state
-                    .chat_action_error
-                    .push(format!("could not pin the chat (error {})", err.code));
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_PIN_THE_CHAT_ERROR,
+                    &[("code", &err.code.to_string())],
+                ));
             }
             Some(RequestPurpose::ToggleChatIsMarkedAsUnread) => {
-                self.chats_state
-                    .chat_action_error
-                    .push(format!("could not change read state (error {})", err.code));
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_CHANGE_READ_STATE_ERROR,
+                    &[("code", &err.code.to_string())],
+                ));
             }
             Some(RequestPurpose::DeleteChatHistory) => {
-                self.chats_state
-                    .chat_action_error
-                    .push(format!("could not clear history (error {})", err.code));
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_CLEAR_HISTORY_ERROR,
+                    &[("code", &err.code.to_string())],
+                ));
             }
             // tdesktop deletes the history whether or not leaving worked.
             Some(RequestPurpose::LeaveBeforeDelete) => {
@@ -138,9 +142,10 @@ impl Session {
                 }
             }
             Some(RequestPurpose::RemoveChatFromList) => {
-                self.chats_state
-                    .chat_action_error
-                    .push(format!("could not delete the chat (error {})", err.code));
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_DELETE_THE_CHAT_ERROR,
+                    &[("code", &err.code.to_string())],
+                ));
             }
             // The removals waiting for this spec are dropped: asking again
             // on every ingest would loop at round-trip speed.
@@ -162,22 +167,32 @@ impl Session {
                         queue.retain(|(_, folder)| *folder != folder_id);
                     }
                     if queue.len() != before {
-                        self.chats_state.chat_action_error.push(format!(
-                            "{} (error {})",
-                            crate::lang::tr(
-                                crate::lang::keys::Q_CHATLIST_COULD_NOT_REMOVE_FROM_FOLDER
-                            ),
-                            err.code
+                        self.chats_state.chat_action_error.push(tr_with(
+                            keys::Q_CORE_ERROR,
+                            &[
+                                (
+                                    "",
+                                    crate::lang::tr(
+                                        crate::lang::keys::Q_CHATLIST_COULD_NOT_REMOVE_FROM_FOLDER,
+                                    ),
+                                ),
+                                ("code", &err.code.to_string()),
+                            ],
                         ));
                     }
                 }
             }
             // The bar stays: the offer is still open and can be tried again.
             Some(RequestPurpose::ProcessChatFolderNewChats) => {
-                self.chats_state.chat_action_error.push(format!(
-                    "{} (error {})",
-                    crate::lang::tr(crate::lang::keys::Q_NOTES_FAILED_PROCESS_NEW_CHATS),
-                    err.code
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_ERROR,
+                    &[
+                        (
+                            "",
+                            crate::lang::tr(crate::lang::keys::Q_NOTES_FAILED_PROCESS_NEW_CHATS),
+                        ),
+                        ("code", &err.code.to_string()),
+                    ],
                 ));
             }
             // The poll that failed waits out the update period instead of
@@ -188,54 +203,64 @@ impl Session {
                 }
             }
             Some(RequestPurpose::HidePromotion) => {
-                self.chats_state.chat_action_error.push(format!(
-                    "{} (error {})",
-                    crate::lang::tr(crate::lang::keys::Q_CHAT_COULD_NOT_HIDE_THE_ANNOUNCEMENT),
-                    err.code
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_ERROR,
+                    &[
+                        (
+                            "",
+                            crate::lang::tr(
+                                crate::lang::keys::Q_CHAT_COULD_NOT_HIDE_THE_ANNOUNCEMENT,
+                            ),
+                        ),
+                        ("code", &err.code.to_string()),
+                    ],
                 ));
             }
             // Slice CL2: refused chat-list actions surface in the
             // status note like the CL1 ones — a refusal is never
             // shown as success.
             Some(RequestPurpose::SetPinnedChats) if !pins_box => {
-                self.chats_state.chat_action_error.push(format!(
-                    "could not reorder pinned chats (error {})",
-                    err.code
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_REORDER_PINNED_CHATS_ERROR,
+                    &[("code", &err.code.to_string())],
                 ));
             }
             Some(RequestPurpose::ReadChatInbox) => {
-                self.chats_state.chat_action_error.push(format!(
-                    "could not mark the chat as read (error {})",
-                    err.code
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_MARK_THE_CHAT_AS_READ,
+                    &[("code", &err.code.to_string())],
                 ));
             }
             Some(RequestPurpose::ReadChatList) => {
-                self.chats_state.chat_action_error.push(format!(
-                    "could not mark all chats as read (error {})",
-                    err.code
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_MARK_ALL_CHATS_AS_READ,
+                    &[("code", &err.code.to_string())],
                 ));
             }
             Some(RequestPurpose::ClearRecentlyFoundChats) => {
-                self.chats_state.chat_action_error.push(format!(
-                    "could not clear recent searches (error {})",
-                    err.code
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_CLEAR_RECENT_SEARCHES_ERROR,
+                    &[("code", &err.code.to_string())],
                 ));
             }
             Some(RequestPurpose::GetArchiveChatListSettings) => {
                 self.chat_list.archive_settings.failed(
                     pending.map(|p| p.id),
-                    format!("error {}", err.code),
+                    tr_with(
+                        keys::Q_OPS_ERR_ERROR_CODE,
+                        &[("code", &err.code.to_string())],
+                    ),
                     false,
                 );
-                self.chats_state.chat_action_error.push(format!(
-                    "could not load archive settings (error {})",
-                    err.code
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_LOAD_ARCHIVE_SETTINGS_ERROR,
+                    &[("code", &err.code.to_string())],
                 ));
             }
             Some(RequestPurpose::SetArchiveChatListSettings) => {
-                self.chats_state.chat_action_error.push(format!(
-                    "could not save archive settings (error {})",
-                    err.code
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_SAVE_ARCHIVE_SETTINGS_ERROR,
+                    &[("code", &err.code.to_string())],
                 ));
             }
             _ => {}
@@ -275,7 +300,7 @@ impl Session {
                 .or_default()
                 .failed(
                     pending_id,
-                    call_request_error_line(err, "Could not load preview"),
+                    call_request_error_line(err, tr(keys::Q_CORE_COULD_NOT_LOAD_PREVIEW)),
                     true,
                 );
         }

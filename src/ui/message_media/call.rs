@@ -4,7 +4,7 @@
 //! icon in the corner that calls back.
 
 use super::*;
-use qiro::lang::{keys, tr, tr_with};
+use qiro::lang::{keys, tr, tr_with, trn};
 use qiro::telegram::envelope::CallDiscardReason;
 
 /// `historyCallWidth`: the call card's bubble width.
@@ -53,7 +53,7 @@ pub(in crate::ui) fn duration_words(seconds: i32) -> String {
     } else if seconds == 1 {
         tr(keys::Q_OPS_1_SECOND).to_string()
     } else {
-        format!("{seconds} seconds")
+        trn(keys::SECONDS, seconds)
     }
 }
 

@@ -359,7 +359,7 @@ impl QiroApp {
             ))
             .tab_index(0)
             .cursor_pointer()
-            .hover(|style| style.bg(cx.theme().accent.opacity(0.08)))
+            .hover(|style| style.bg(crate::ui::pressable::hover_fill(cx.theme())))
             .child(
                 // Phase 6: kit Radio as the selection indicator (was: a "✓ "
                 // prefix on the title). The whole row stays the click
@@ -385,9 +385,11 @@ impl QiroApp {
         if let Some(sound_id) = preview_sound_id {
             row = row.child(
                 Button::new((row_id, sound_id as u64))
+                    .icon(gpui_kit::assets::IconName::Play)
+                    .custom(crate::ui::composer_ui::still_icon_button(cx))
+                    .rounded_full()
                     .small()
-                    .label("▶")
-                    .ghost()
+                    .accessibility_label(tr(keys::Q_MEDIA_PLAY_SOUND))
                     .on_click(cx.listener(move |this, _, _, _| {
                         this.preview_saved_sound(sound_id);
                     })),

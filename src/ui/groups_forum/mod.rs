@@ -525,10 +525,7 @@ impl QiroApp {
                         .h(px(size))
                         .object_fit(ObjectFit::Contain)
                         .into_any_element(),
-                    None => div()
-                        .text_size(px(size * 0.7))
-                        .child(sticker.emoji.clone())
-                        .into_any_element(),
+                    None => crate::ui::emoji_sprites::drawn(&sticker.emoji, px(size * 0.7)),
                 },
                 _ => letter_icon(&name, editor.color, size),
             }
@@ -640,12 +637,9 @@ impl QiroApp {
             )
             .child(grid)
             .when(loading, |this| {
-                this.child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(tr(keys::Q_PEOPLE_LOADING_ICONS)),
-                )
+                this.child(crate::ui::scroll_load::waiting_block(
+                    "people-loading-icons",
+                ))
             })
             .when_some(refused, |this, line| {
                 this.child(
@@ -817,8 +811,10 @@ impl QiroApp {
             .map(|this| self.bar_frame(this, BarLine::Under, cx))
             .child(
                 Button::new("forum-topic-back")
+                    .icon(IconName::ArrowLeft)
                     .label(tr(keys::Q_PEOPLE_TOPICS))
                     .ghost()
+                    .rounded_full()
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.deselect_topic_ui(cx);
                     })),

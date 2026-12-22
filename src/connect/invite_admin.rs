@@ -2,6 +2,7 @@
 //! counts, revoked-link deletion and Stars subscription links (batch B8).
 use super::*;
 use crate::ids::{ChatId, RequestId};
+use crate::lang::{keys, tr};
 use crate::state::GroupsPurpose;
 use crate::state::send_failed_line;
 use crate::state::{
@@ -218,7 +219,9 @@ impl<S: JsonSender> ConnectDriver<S> {
         if sent.is_err() {
             self.session.groups.revoked_invite_links.insert(
                 chat_id.0,
-                InviteLinkFetch::Failed(send_failed_line("Could not load revoked links")),
+                InviteLinkFetch::Failed(send_failed_line(tr(
+                    keys::Q_CORE_COULD_NOT_LOAD_REVOKED_LINKS,
+                ))),
             );
         }
         sent
@@ -249,9 +252,9 @@ impl<S: JsonSender> ConnectDriver<S> {
         if sent.is_err() {
             self.session.groups.invite_link_counts.insert(
                 chat_id.0,
-                InviteLinkCountsFetch::Failed(crate::state::send_failed_line(
-                    "Could not load invite links",
-                )),
+                InviteLinkCountsFetch::Failed(crate::state::send_failed_line(tr(
+                    keys::Q_CORE_COULD_NOT_LOAD_INVITE_LINKS,
+                ))),
             );
         }
         sent

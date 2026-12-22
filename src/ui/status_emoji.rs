@@ -91,11 +91,7 @@ impl QiroApp {
             item.format,
             head,
             PlayMode::Loops(PLAY_LOOPS),
-            if surface == StatusSurface::Profile {
-                PROFILE_STATUS_SIZE
-            } else {
-                STATUS_SIZE
-            },
+            STATUS_SIZE,
         );
         if may_animate && let Some(view) = self.sticker_view(ask, cx) {
             return Some(StatusGlyph::Layered(view));
@@ -177,38 +173,48 @@ impl QiroApp {
             .then(|| self.status_glyph(StatusSurface::MessageName, message, id, cx))
             .flatten();
         Some(match glyph {
-            Some(glyph) => status_element(glyph, STATUS_SIZE),
-            None => div()
-                .flex_none()
-                .text_size(px(12.))
-                .line_height(px(STATUS_SIZE))
-                .text_color(color)
-                .child("\u{2605}")
-                .into_any_element(),
+            Some(glyph) => status_element(glyph),
+            None => status_star(color),
         })
     }
 }
 
-/// Side of the status after a sender's name.
-const STATUS_SIZE: f32 = 14.;
-/// Side of the status after the name on a profile cover (user's call:
-/// bigger than the list's 14).
-pub(super) const PROFILE_STATUS_SIZE: f32 = 22.;
+/// Side of a status, or the star in its place, after a name: the same in
+/// every list, header, message and profile (user's call).
+pub(super) const STATUS_SIZE: f32 = 20.;
 /// tdesktop paints the name's star with alpha 115 of 255.
 const STAR_ALPHA: f32 = 115. / 255.;
 
-/// The glyph as an element `size` px square.
-pub(super) fn status_element(glyph: StatusGlyph, size: f32) -> AnyElement {
+/// The box of a mark after a name. It hangs over the text line, so a line
+/// with a mark is no taller than one without.
+fn mark_box() -> Div {
+    div().flex_none().size(px(STATUS_SIZE)).my(px(-3.))
+}
+
+/// The status glyph, `STATUS_SIZE` square.
+pub(super) fn status_element(glyph: StatusGlyph) -> AnyElement {
     match glyph {
-        StatusGlyph::Layered(clip) => anim_layer::frames(clip)
-            .size(px(size))
-            .flex_none()
+        StatusGlyph::Layered(clip) => mark_box()
+            .child(anim_layer::frames(clip).size(px(STATUS_SIZE)))
             .into_any_element(),
-        StatusGlyph::Still(path) => img(path)
-            .size(px(size))
-            .aspect_square()
-            .flex_none()
-            .object_fit(ObjectFit::Contain)
+        StatusGlyph::Still(path) => mark_box()
+            .child(
+                img(path)
+                    .size(px(STATUS_SIZE))
+                    .aspect_square()
+                    .object_fit(ObjectFit::Contain),
+            )
             .into_any_element(),
     }
+}
+
+/// The Premium star, as big as the status it stands for.
+pub(super) fn status_star(color: Hsla) -> AnyElement {
+    mark_box()
+        .text_size(px(18.))
+        .line_height(px(STATUS_SIZE))
+        .text_center()
+        .text_color(color)
+        .child("\u{2605}")
+        .into_any_element()
 }

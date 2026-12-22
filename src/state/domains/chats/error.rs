@@ -1,4 +1,5 @@
 //! Failed requests for chat-level look and actions: backgrounds, themes, deep links, action bar.
+use crate::lang::{keys, tr, tr_with};
 use crate::state::*;
 
 impl Session {
@@ -78,29 +79,33 @@ impl Session {
             // Slice CL3: refused report / block surfaces in the
             // status note — never shown as success.
             Some(RequestPurpose::ReportChat) => {
-                self.chats_state
-                    .chat_action_error
-                    .push(format!("could not report the chat (error {})", err.code));
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_REPORT_THE_CHAT_ERROR,
+                    &[("code", &err.code.to_string())],
+                ));
             }
             Some(RequestPurpose::RemoveChatActionBar) => {
-                self.chats_state
-                    .chat_action_error
-                    .push(format!("could not hide the bar (error {})", err.code));
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_HIDE_THE_BAR_ERROR,
+                    &[("code", &err.code.to_string())],
+                ));
             }
             Some(RequestPurpose::ToggleBusinessBotPaused) => {
-                self.chats_state
-                    .chat_action_error
-                    .push(format!("could not change the bot (error {})", err.code));
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_CHANGE_THE_BOT_ERROR,
+                    &[("code", &err.code.to_string())],
+                ));
             }
             Some(RequestPurpose::RemoveBusinessBotFromChat) => {
-                self.chats_state
-                    .chat_action_error
-                    .push(format!("could not remove the bot (error {})", err.code));
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_REMOVE_THE_BOT_ERROR,
+                    &[("code", &err.code.to_string())],
+                ));
             }
             Some(RequestPurpose::CreatePrivateChat) => {
-                self.chats_state.chat_action_error.push(format!(
-                    "could not open Saved Messages (error {})",
-                    err.code
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_OPEN_SAVED_MESSAGES_ERROR,
+                    &[("code", &err.code.to_string())],
                 ));
             }
             // `parity:platform-deep-links`: a failed deep-link request
@@ -181,43 +186,58 @@ pub(crate) fn deep_link_error_text(flow: Option<&DeepLinkState>, code: i32) -> S
         Some(DeepLinkState::ResolvingChat {
             action: DeepLinkAction::OpenUsername { domain, .. },
             ..
-        }) if not_found => format!("The username \"{domain}\" is not occupied by anyone."),
+        }) if not_found => tr_with(
+            keys::Q_CORE_THE_USERNAME_IS_NOT_OCCUPIED_BY_ANYONE,
+            &[("domain", &domain.to_string())],
+        ),
         Some(DeepLinkState::ResolvingChat {
             action:
                 DeepLinkAction::OpenPublicChatDraft { domain, .. }
                 | DeepLinkAction::OpenVideoChat { domain, .. },
             ..
-        }) if not_found => format!("The username \"{domain}\" is not occupied by anyone."),
+        }) if not_found => tr_with(
+            keys::Q_CORE_THE_USERNAME_IS_NOT_OCCUPIED_BY_ANYONE,
+            &[("domain", &domain.to_string())],
+        ),
         Some(DeepLinkState::ResolvingChat {
             action:
                 DeepLinkAction::ShareGame { domain, .. }
                 | DeepLinkAction::AddBot { domain, .. }
                 | DeepLinkAction::InviteToBot { domain },
             ..
-        }) if not_found => format!("The username \"{domain}\" is not occupied by anyone."),
+        }) if not_found => tr_with(
+            keys::Q_CORE_THE_USERNAME_IS_NOT_OCCUPIED_BY_ANYONE,
+            &[("domain", &domain.to_string())],
+        ),
         Some(DeepLinkState::ResolvingChat {
             action: DeepLinkAction::UserPhone { phone, .. },
             ..
-        }) if not_found => format!("The phone number +{phone} is not on Telegram yet."),
+        }) if not_found => tr_with(
+            keys::Q_CORE_THE_PHONE_NUMBER_IS_NOT_ON_TELEGRAM,
+            &[("phone", &phone.to_string())],
+        ),
         Some(DeepLinkState::ResolvingChat {
             action: DeepLinkAction::StickerSet { .. },
             ..
-        }) if not_found => "This sticker set doesn't exist.".to_string(),
+        }) if not_found => tr(keys::Q_CORE_THIS_STICKER_SET_DOESNT_EXIST).to_string(),
         Some(DeepLinkState::ResolvingChat {
             action: DeepLinkAction::MessageLink { .. },
             ..
-        }) if not_found => "This message link is broken or the chat is not available.".to_string(),
+        }) if not_found => tr(keys::Q_CORE_THIS_MESSAGE_LINK_IS_BROKEN_OR_THE).to_string(),
         Some(DeepLinkState::ResolvingChat {
             action: DeepLinkAction::BoostLink { .. },
             ..
-        }) if not_found => "This boost link is broken.".to_string(),
+        }) if not_found => tr(keys::Q_CHAT_LINK_BOOST_BROKEN).to_string(),
         Some(DeepLinkState::ResolvingChat {
             action: DeepLinkAction::JoinInvite { .. },
             ..
-        }) if not_found => "This invite link is broken or has expired.".to_string(),
+        }) if not_found => tr(keys::Q_CHAT_LINK_INVITE_BROKEN).to_string(),
         Some(DeepLinkState::ResolvingInfo { .. }) if not_found => {
-            "This link isn't supported by Qiro.".to_string()
+            tr(keys::Q_CORE_THIS_LINK_ISNT_SUPPORTED_BY_QIRO).to_string()
         }
-        _ => format!("Couldn't open the link (error {code})."),
+        _ => tr_with(
+            keys::Q_CORE_COULDNT_OPEN_THE_LINK_ERROR,
+            &[("code", &code.to_string())],
+        ),
     }
 }

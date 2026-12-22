@@ -96,6 +96,8 @@ impl ButtonIconVariant {
 impl Sizable for ButtonIconVariant {
     fn with_size(self, size: impl Into<crate::Size>) -> Self {
         match self {
+            // An icon given its own size keeps it.
+            Self::Icon(icon) if icon.has_size() => Self::Icon(icon),
             Self::Icon(icon) => Self::Icon(icon.with_size(size)),
             Self::Spinner(spinner) => Self::Spinner(spinner.with_size(size)),
             Self::Progress(progress) => Self::Progress(progress.with_size(size)),

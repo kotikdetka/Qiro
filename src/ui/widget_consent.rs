@@ -18,6 +18,7 @@ use gpui_kit::component::button::*;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::lang::{keys, tr};
@@ -98,8 +99,9 @@ impl QiroApp {
     ) -> Box<dyn FnOnce(MediaCorners) -> AnyElement> {
         let turn_on = Button::new(("widgets-off-turn-on", id))
             .label(tr(keys::Q_CHAT_WIDGETS_TURN_ON))
-            .outline()
+            .secondary()
             .small()
+            .rounded_full()
             .on_click(cx.listener(|this, _, _, cx| this.ask_to_allow_widgets(cx)));
         Box::new(move |_| {
             div()
@@ -156,7 +158,13 @@ impl QiroApp {
             .justify_between()
             .gap_2()
             .px_2()
-            .child(div().text_sm().child(tr(keys::Q_CHAT_WIDGETS_SETTING)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_sm()
+                    .child(tr(keys::Q_CHAT_WIDGETS_SETTING)),
+            )
             .child(
                 Switch::new("privacy-message-widgets")
                     .checked(self.widgets_allowed())
@@ -168,7 +176,8 @@ impl QiroApp {
                             this.turn_off_widgets(cx);
                         }
                     })),
-            );
+            )
+            .switch_row();
         div()
             .flex()
             .flex_col()
@@ -252,8 +261,10 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     div()
+                        .flex_grow(1.)
                         .debug_selector(|| "widget-consent-cancel".to_string())
                         .child(
                             Button::new("widget-consent-cancel")
@@ -271,6 +282,7 @@ impl QiroApp {
                 )
                 .child(
                     div()
+                        .flex_grow(1.)
                         .debug_selector(|| "widget-consent-confirm".to_string())
                         .child(
                             Button::new("widget-consent-confirm")

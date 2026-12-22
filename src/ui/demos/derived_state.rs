@@ -11,7 +11,7 @@ use crate::ui::screenshot_demo::{DemoSpec, register_demos};
 use gpui_kit::*;
 use qiro::composer::{ComposerEdit, ComposerReplyTo, ForwardDraft};
 use qiro::ids::{ChatId, MessageId};
-use qiro::telegram::envelope::MessageContent;
+use qiro::telegram::envelope::{ConnectionState, MessageContent};
 use std::sync::atomic::Ordering;
 
 const CHAT: ChatId = ChatId(11);
@@ -51,6 +51,10 @@ register_demos![
         "screenshot demo — two checked chats on the All category"
     )
     .setup(QiroApp::demo_ready_chats_select_all),
+    // No connection: the words in the chat's header, the circle at the
+    // foot of the list (wait out its second with `p:1500`).
+    DemoSpec::chats("ready-connecting", "screenshot demo — connecting")
+        .setup(QiroApp::demo_ready_connecting),
 ];
 
 impl QiroApp {
@@ -111,6 +115,12 @@ impl QiroApp {
     fn demo_ready_selection_deleted(&mut self, _window: &mut Window, _cx: &mut Context<Self>) {
         self.demo_select_two();
         self.demo_delete_message(CHAT, MessageId(102));
+    }
+
+    fn demo_ready_connecting(&mut self, _window: &mut Window, _cx: &mut Context<Self>) {
+        if let Some(session) = self.demo_session.as_mut() {
+            session.connection = ConnectionState::Connecting;
+        }
     }
 
     fn demo_chats_checked(&mut self) {

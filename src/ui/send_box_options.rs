@@ -330,7 +330,7 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) {
         let Some(cover) = cover_send_path(path) else {
-            self.set_note(StatusNote::silent(qiro::composer::EDIT_MEDIA_INVALID_FILE));
+            self.set_note(StatusNote::silent(qiro::composer::edit_media_invalid_file()));
             cx.notify();
             return;
         };

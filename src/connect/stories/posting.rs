@@ -1,5 +1,6 @@
 //! Connect driver: close friends, replies, interactions, reports, stealth mode, posting and editing.
 use super::*;
+use crate::lang::{keys, tr};
 
 impl<S: JsonSender> ConnectDriver<S> {
     /// B14: `getCloseFriends`. Deduped while in flight.
@@ -181,7 +182,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 self.session.story_viewers_send_failed(
                     chat_id.0,
                     story_id,
-                    "Could not load viewers".to_string(),
+                    tr(keys::Q_CORE_COULD_NOT_LOAD_VIEWERS).to_string(),
                 );
                 Err(err)
             }
@@ -432,7 +433,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 self.session
                     .stories
                     .post_as
-                    .fail("Could not load \"Post as\" chats");
+                    .fail(tr(keys::Q_CORE_COULD_NOT_LOAD_POST_AS_CHATS));
                 Err(err)
             }
         }

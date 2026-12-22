@@ -98,8 +98,6 @@ pub(in crate::ui) fn location_row(
         .px_3()
         .py_2()
         .rounded(px(16.))
-        .border_1()
-        .border_color(text_muted())
         .bg(bg_subtle())
         .children(tile)
         .child(
@@ -185,8 +183,6 @@ pub(in crate::ui) fn venue_row(
         .px_3()
         .py_2()
         .rounded(px(16.))
-        .border_1()
-        .border_color(text_muted())
         .bg(bg_subtle())
         .children(tile)
         .child(div().text_sm().font_medium().child(format!("📍 {title}")));

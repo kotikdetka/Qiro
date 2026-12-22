@@ -4,6 +4,7 @@
 //! (`updateTermsOfService`) — and Batch 6: the two-step verification
 //! recovery/reset flow state. Pure state and text, no UI.
 use super::*;
+use crate::lang::{keys, tr, tr_with, trn};
 use crate::telegram::envelope::{ResetPasswordOutcome, TermsOfService, UnconfirmedLogin};
 
 /// One unconfirmed login resolved from `getActiveSessions`
@@ -615,9 +616,12 @@ pub fn unconfirmed_place(device: &str, location: &str) -> String {
 pub fn unconfirmed_login_message(entries: &[UnconfirmedEntry]) -> String {
     match entries {
         [] => String::new(),
-        [only] => format!(
-            "We detected a new login to your account from {}, {}. Is it you?",
-            only.device, only.location
+        [only] => tr_with(
+            keys::Q_CORE_WE_DETECTED_A_NEW_LOGIN_TO_YOUR,
+            &[
+                ("device", &only.device.to_string()),
+                ("location", &only.location.to_string()),
+            ],
         ),
         [first, rest @ ..] => {
             let count = entries.len();
@@ -627,12 +631,17 @@ pub fn unconfirmed_login_message(entries: &[UnconfirmedEntry]) -> String {
                 .then_some(first.location.as_str())
                 .filter(|location| !location.is_empty());
             match common {
-                Some(country) => {
-                    format!(
-                        "We detected new {count} logins to your account from {country}. Is it you?"
-                    )
-                }
-                None => format!("We detected new {count} logins to your account. Is it you?"),
+                Some(country) => tr_with(
+                    keys::Q_CORE_WE_DETECTED_NEW_LOGINS_TO_YOUR_ACCOUNT,
+                    &[
+                        ("count", &count.to_string()),
+                        ("country", &country.to_string()),
+                    ],
+                ),
+                None => tr_with(
+                    keys::Q_CORE_WE_DETECTED_NEW_LOGINS_TO_YOUR_ACCOUNT_2,
+                    &[("count", &count.to_string())],
+                ),
             }
         }
     }
@@ -641,9 +650,13 @@ pub fn unconfirmed_login_message(entries: &[UnconfirmedEntry]) -> String {
 /// tdesktop `lng_unconfirmed_auth_denied_single/multiple`.
 pub fn prevented_login_message(places: &[String]) -> String {
     match places {
-        [only] => format!("We have terminated the login attempt from {only}."),
+        [only] => tr_with(
+            keys::Q_CORE_WE_HAVE_TERMINATED_THE_LOGIN_ATTEMPT_FROM,
+            &[("only", &only.to_string())],
+        ),
         _ => {
-            let mut text = String::from("We have terminated the login attempts from:");
+            let mut text =
+                String::from(tr(keys::Q_CORE_WE_HAVE_TERMINATED_THE_LOGIN_ATTEMPTS_FROM));
             for place in places.iter().take(10).filter(|place| !place.is_empty()) {
                 text.push_str("\n\u{2022} ");
                 text.push_str(place);
@@ -657,16 +670,15 @@ pub fn prevented_login_message(places: &[String]) -> String {
 /// "N days", "N hours", "N minutes" or "N seconds".
 pub fn format_reset_duration(secs: i64) -> String {
     let secs = secs.max(1);
-    let (value, unit) = if secs >= 86_400 {
-        (secs / 86_400, "day")
+    if secs >= 86_400 {
+        trn(keys::DAYS, secs / 86_400)
     } else if secs >= 3_600 {
-        (secs / 3_600, "hour")
+        trn(keys::HOURS, secs / 3_600)
     } else if secs >= 60 {
-        (secs / 60, "minute")
+        trn(keys::MINUTES, secs / 60)
     } else {
-        (secs, "second")
-    };
-    format!("{value} {unit}{}", if value == 1 { "" } else { "s" })
+        trn(keys::SECONDS, secs)
+    }
 }
 
 #[cfg(test)]

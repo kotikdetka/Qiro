@@ -1,3 +1,4 @@
+use rust_i18n::t;
 use std::{
     any::TypeId,
     borrow::Cow,
@@ -475,12 +476,15 @@ impl Render for Notification {
                     .absolute()
                     .top_1()
                     .inset_e(rems(0.25), cx)
-                    .invisible()
-                    .group_hover("", |this| this.visible())
+                    // Transparent rather than invisible until hovered: an
+                    // invisible element paints no listeners, so a screen
+                    // reader's or a keyboard's press on the close did nothing.
+                    .opacity(0.)
+                    .group_hover("", |this| this.opacity(1.))
                     .child(
                         Button::new("close")
                             .icon(IconName::Close)
-                            .accessibility_label("Close")
+                            .accessibility_label(t!("Dialog.close").to_string())
                             .ghost()
                             .xsmall()
                             .on_click(cx.listener(|this, _, window, cx| {

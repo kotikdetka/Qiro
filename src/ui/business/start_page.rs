@@ -1,24 +1,53 @@
 //! The Start Page screen ("Custom Intro", tdesktop
 //! `settings_chat_intro.cpp`): a preview, the title and message fields,
-//! the sticker (chosen in the sticker panel, a random hello sticker when
-//! none) and "Reset to Default". Saved when the screen is left.
+//! the sticker (chosen in the sticker panel rising from its row, a random
+//! hello sticker when none) and "Reset to Default". Saved when the screen is left.
 
 use super::{Leave, StartPageDraft, View};
 use crate::ui::app::QiroApp;
-use gpui_kit::component::input::Input;
+use crate::ui::media_panel::{PanelMode, PanelTab};
+use gpui_kit::component::collapsible::Collapsible;
+use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::business_info::BusinessInfo;
 use qiro::business_start_page::StartPage;
-use qiro::ids::FileId;
 use qiro::lang::{keys, tr};
 use qiro::local_path::sandboxed_display_path;
-use qiro::state::StickerTab;
 use qiro::telegram::envelope::StickerItem;
 
-fn about() -> &'static str {
-    tr(keys::CHAT_INTRO_ABOUT)
+/// The sticker of an empty chat's page (`st::chatIntroStickerPadding`).
+pub(in crate::ui) const INTRO_STICKER: f32 = 96.;
+
+/// What an empty chat shows in place of messages (tdesktop
+/// `AboutView::makeIntro`): the title, the message and the sticker on one
+/// service bubble.
+pub(in crate::ui) fn intro_bubble(
+    title: &str,
+    message: &str,
+    sticker: Option<AnyElement>,
+    cx: &App,
+) -> Div {
+    let theme = cx.theme();
+    div()
+        .flex()
+        .flex_col()
+        .items_center()
+        .max_w(px(224.))
+        .px(px(11.))
+        .pt(px(16.))
+        .pb(px(16.))
+        .rounded_xl()
+        .bg(crate::ui::chat_palette::service_bg(
+            theme.secondary.opacity(0.85),
+        ))
+        .text_color(theme.secondary_foreground)
+        .text_sm()
+        .text_center()
+        .child(div().pb(px(4.)).font_semibold().child(title.to_string()))
+        .child(message.to_string())
+        .children(sticker.map(|sticker| div().pt(px(10.)).child(sticker)))
 }
 
 impl QiroApp {
@@ -63,82 +92,43 @@ impl QiroApp {
         )
     }
 
-    /// The one way the open screen changes: the sticker panel the start
-    /// page's pick opened closes when that pick is left.
-    pub(super) fn business_show(&mut self, view: View) {
-        let Some(d) = self.business_mut() else {
+    /// The sticker panel is open for this page. Only the main window draws
+    /// the box.
+    pub(in crate::ui) fn start_page_sticker_active(&self) -> bool {
+        !self.windows.in_window()
+            && self.business_view() == Some(View::StartPage)
+            && self.pickers.media_panel.for_start_page_sticker()
+    }
+
+    fn toggle_start_page_stickers(&mut self, cx: &mut Context<Self>) {
+        if self.start_page_sticker_active() {
+            self.close_start_page_stickers(cx);
             return;
-        };
-        let from = d.view();
-        d.screen.go(view);
-        self.sticker_pick_left(from, Some(view));
+        }
+        self.open_media_panel(PanelTab::Stickers, cx);
+        self.set_media_panel_mode(PanelMode::StartPageSticker);
     }
 
-    /// The box was on `from` and goes to `to` (`None`: it closes). Leaving
-    /// the sticker pick closes the account's sticker panel it opened, or
-    /// the main window's first Esc would close a panel nobody sees, and its
-    /// downloads would go on.
-    pub(super) fn sticker_pick_left(&mut self, from: View, to: Option<View>) {
-        if from == View::StickerPick && to != Some(View::StickerPick) {
-            self.close_start_page_stickers();
+    pub(super) fn close_start_page_stickers(&mut self, cx: &mut Context<Self>) {
+        if self.start_page_sticker_active() {
+            self.close_media_panel(cx);
         }
     }
 
-    fn close_start_page_stickers(&mut self) {
-        if let Some(live) = self.live.as_mut() {
-            live.driver.close_sticker_panel();
-        } else if let Some(session) = self.demo_session.as_mut() {
-            session.stickers.stickers.close();
-        }
-    }
-
-    /// The sticker panel opens on the installed sets.
-    pub(super) fn open_start_page_stickers(&mut self, cx: &mut Context<Self>) {
-        if let Some(live) = self.live.as_mut() {
-            let _ = live.driver.select_sticker_tab(StickerTab::Installed);
-        } else if let Some(session) = self.demo_session.as_mut() {
-            session.stickers.stickers.tab = StickerTab::Installed;
-        }
-        cx.notify();
-    }
-
-    /// A sticker clicked in the panel while it chooses the start page
-    /// sticker. `true` when it was taken here (it is not sent). Only a
-    /// click in the window that shows the box counts: another window's
-    /// sticker panel sends to its own chat.
+    /// A sticker clicked in the panel. `true` when the start page took it
+    /// (it is not sent).
     pub(in crate::ui) fn route_business_start_page_sticker(
         &mut self,
-        file_id: FileId,
+        sticker: &StickerItem,
         cx: &mut Context<Self>,
     ) -> bool {
-        if self.business_view() != Some(View::StickerPick)
-            || !self
-                .windows
-                .dialog_may_show_in(crate::ui::shell::DialogKind::Business, self.windows.scope)
-        {
+        if !self.start_page_sticker_active() {
             return false;
         }
-        let found = self.session().and_then(|s| {
-            let panel = &s.stickers.stickers;
-            [
-                &panel.selection.stickers,
-                &panel.recent,
-                &panel.favorites,
-                &panel.search.stickers,
-                &panel.suggestions,
-            ]
-            .into_iter()
-            .flatten()
-            .find(|sticker| sticker.file_id == file_id)
-            .cloned()
-        });
-        if let Some(d) = self.business_mut()
-            && let (Some(sticker), Some(page)) = (found, d.screen.start_page_mut())
-        {
-            page.sticker = Some(sticker);
+        if let Some(page) = self.business_mut().and_then(|d| d.screen.start_page_mut()) {
+            page.sticker = Some(sticker.clone());
         }
-        self.business_show(View::StartPage);
-        cx.notify();
+        self.close_media_panel(cx);
         true
     }
 
@@ -200,43 +190,48 @@ impl QiroApp {
         list.get(at).cloned()
     }
 
-    /// The intro card's title and message, as an empty chat shows them;
-    /// callers add the sticker.
-    pub(super) fn business_intro_texts(&self, page: &StartPage, cx: &App) -> Div {
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap_1()
-            .px_4()
-            .py_3()
-            .rounded_lg()
-            .bg(cx.theme().secondary)
-            .child(
-                div()
-                    .text_sm()
-                    .font_semibold()
-                    .text_center()
-                    .child(page.shown_title().to_string()),
-            )
-            .child(
-                div()
-                    .text_sm()
-                    .text_color(cx.theme().muted_foreground)
-                    .text_center()
-                    .child(page.shown_message().to_string()),
-            )
-    }
-
-    /// The settings preview: the card with the chosen sticker, or a random
-    /// hello sticker (tdesktop `IntroWithRandomSticker`).
-    fn business_intro_card(&mut self, page: &StartPage, seed: i64, cx: &mut Context<Self>) -> Div {
+    /// The preview over the default chat wallpaper: the page as an empty
+    /// chat shows it, with the chosen sticker or a random hello sticker
+    /// (tdesktop `PreviewWrap`, `IntroWithRandomSticker`).
+    fn business_start_page_preview(
+        &mut self,
+        page: &StartPage,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let me = self.session().and_then(|s| s.my_user_id).unwrap_or(0);
         let sticker = page
             .sticker
             .clone()
-            .or_else(|| self.business_random_greeting(seed));
-        let sticker = sticker.map(|s| self.business_sticker_still(&s, 96., cx));
-        self.business_intro_texts(page, cx).children(sticker)
+            .or_else(|| self.business_random_greeting(me));
+        let sticker = sticker.map(|s| self.business_sticker_still(&s, INTRO_STICKER, cx));
+        let look = self.chat_look(None, cx);
+        crate::ui::wallpaper::paint_wallpaper(
+            div()
+                .id("business-intro-preview")
+                .relative()
+                .w_full()
+                .rounded_lg()
+                .overflow_hidden()
+                .bg(cx.theme().background)
+                .aria_label(tr(keys::Q_MISC_CHAT_PREVIEW)),
+            look.wallpaper.as_ref(),
+            look.dimming,
+            crate::ui::wallpaper_cache::Slot::Preview,
+        )
+        .child(
+            div()
+                .relative()
+                .flex()
+                .justify_center()
+                .py(px(16.))
+                .child(intro_bubble(
+                    page.shown_title(),
+                    page.shown_message(),
+                    sticker,
+                    cx,
+                )),
+        )
+        .into_any_element()
     }
 
     pub(super) fn business_start_page_body(&mut self, cx: &mut Context<Self>) -> Div {
@@ -256,85 +251,93 @@ impl QiroApp {
             message: message.read(cx).value().trim().to_string(),
             sticker: sticker.clone(),
         };
-        let me = self.session().and_then(|s| s.my_user_id).unwrap_or(0);
-        let preview = self.business_intro_card(&page, me, cx);
-        let counter = |len: usize, max: usize| {
-            div()
-                .text_xs()
-                .text_color(muted)
-                .child(format!("{len}/{max}"))
+        let preview = self.business_start_page_preview(&page, cx);
+        // tdesktop `AddLengthLimitLabel`: what is left, inside the field,
+        // once little is.
+        let field = |input: &Entity<InputState>, label: &'static str, max: usize| {
+            let left =
+                qiro::admin_extras::length_counter(input.read(cx).value().chars().count(), max);
+            Input::new(input)
+                .aria_label(label)
+                .when_some(left, |field, left| {
+                    field.suffix(div().text_xs().text_color(muted).child(left))
+                })
         };
+        let title_field = field(&title, tr(keys::Q_OPS_TITLE), title_max);
+        let message_field = field(&message, tr(keys::Q_OPS_MESSAGE), message_max);
         let sticker_side = match &sticker {
-            Some(sticker) => self.business_sticker_still(sticker, 28., cx),
+            Some(sticker) => self.business_sticker_still(sticker, 24., cx),
             None => div()
                 .text_color(cx.theme().primary)
                 .child(tr(keys::Q_OPS_RANDOM))
                 .into_any_element(),
         };
+        let panel = self.start_page_sticker_active().then(|| {
+            self.media_panel_popover("business-intro-sticker-cover", cx, |this, cx| {
+                this.close_start_page_stickers(cx)
+            })
+        });
         div()
             .flex()
             .flex_col()
             .gap_2()
+            .child(preview)
+            .child(title_field)
+            .child(message_field)
             .child(
                 div()
-                    .flex()
-                    .justify_center()
-                    .py_2()
-                    .rounded(px(16.))
-                    .bg(cx.theme().muted)
-                    .child(preview),
-            )
-            .child(Input::new(&title).aria_label(tr(keys::Q_OPS_TITLE)))
-            .child(counter(page.title.chars().count(), title_max))
-            .child(Input::new(&message).aria_label(tr(keys::Q_OPS_MESSAGE)))
-            .child(counter(page.message.chars().count(), message_max))
-            .child(
-                crate::ui::pressable::action_row(
-                    "business-intro-sticker",
-                    None,
-                    tr(keys::Q_OPS_CHOOSE_STICKER),
-                    false,
-                    cx,
-                )
-                .justify_between()
-                .child(div().flex_1())
-                .child(sticker_side)
-                .on_click(cx.listener(|this, _, window, cx| {
-                    this.business_go(View::StickerPick, window, cx);
-                })),
-            )
-            .child(div().text_xs().text_color(muted).child(about()))
-            .when(!page.is_empty(), |this| {
-                this.child(
-                    crate::ui::pressable::action_row(
-                        "business-intro-reset",
-                        None,
-                        tr(keys::Q_OPS_RESET_TO_DEFAULT),
-                        true,
-                        cx,
+                    .relative()
+                    .child(
+                        crate::ui::pressable::action_row(
+                            "business-intro-sticker",
+                            None,
+                            tr(keys::Q_OPS_CHOOSE_STICKER),
+                            false,
+                            cx,
+                        )
+                        .child(div().flex_1())
+                        .child(sticker_side)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.toggle_start_page_stickers(cx);
+                        })),
                     )
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        if let Some(page) =
-                            this.business_mut().and_then(|d| d.screen.start_page_mut())
-                        {
-                            page.sticker = None;
-                            let (title, message) = (page.title.clone(), page.message.clone());
-                            title.update(cx, |input, cx| input.set_value("", window, cx));
-                            message.update(cx, |input, cx| input.set_value("", window, cx));
-                        }
-                        cx.notify();
-                    })),
-                )
-            })
-    }
-
-    /// The sticker panel while it picks the start page sticker.
-    pub(super) fn business_sticker_pick_body(&mut self, cx: &mut Context<Self>) -> Div {
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .child(self.sticker_picker_panel(cx).into_any_element())
+                    .children(panel),
+            )
+            .child(
+                div()
+                    .px_2()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(tr(keys::CHAT_INTRO_ABOUT)),
+            )
+            .child(
+                Collapsible::new()
+                    .motion_id("business-intro-reset-reveal")
+                    .open(!page.is_empty())
+                    .content(
+                        crate::ui::pressable::action_row(
+                            "business-intro-reset",
+                            None,
+                            tr(keys::Q_OPS_RESET_TO_DEFAULT),
+                            true,
+                            cx,
+                        )
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            if let Some(page) =
+                                this.business_mut().and_then(|d| d.screen.start_page_mut())
+                            {
+                                page.sticker = None;
+                                let (title, message) = (page.title.clone(), page.message.clone());
+                                title.update(cx, |input, cx| {
+                                    input.set_value("", window, cx);
+                                    input.focus(window, cx);
+                                });
+                                message.update(cx, |input, cx| input.set_value("", window, cx));
+                            }
+                            cx.notify();
+                        })),
+                    ),
+            )
     }
 
     /// Save of the start page (when it is left).

@@ -17,8 +17,9 @@ use qiro::ids::{ChatId, MessageId};
 use qiro::lang::{keys, tr};
 use qiro::local_time::now_unix;
 use qiro::suggested_posts::{
-    DECLINE_REASON_MAX, DirectMessagesRole, LOW_TON_BUTTON, LOW_TON_TEXT, LOW_TON_URL, SuggestMode,
-    SuggestTerms, SuggestedPostInfo, SuggestedPostState, accept_text, decline_text, low_ton_title,
+    DECLINE_REASON_MAX, DirectMessagesRole, LOW_TON_URL, SuggestMode, SuggestTerms,
+    SuggestedPostInfo, SuggestedPostState, accept_text, decline_text, low_ton_button, low_ton_text,
+    low_ton_title,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -613,10 +614,10 @@ impl QiroApp {
                 .flex()
                 .flex_col()
                 .gap_3()
-                .child(div().text_sm().child(LOW_TON_TEXT))
+                .child(div().text_sm().child(low_ton_text()))
                 .child(
                     Button::new("suggest-grams-fragment")
-                        .label(LOW_TON_BUTTON)
+                        .label(low_ton_button())
                         .primary()
                         .w_full()
                         .on_click(cx.listener(|this, _, window, cx| {

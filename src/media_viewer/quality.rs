@@ -4,6 +4,7 @@
 
 use super::{MediaViewer, MediaViewerItem};
 use crate::ids::FileId;
+use crate::lang::{keys, tr_with};
 use crate::telegram::envelope::VideoAlternative;
 
 /// One playable rendition of a video.
@@ -20,7 +21,10 @@ impl VideoQualityOption {
     /// "720p", with "(Original)" appended for the uploaded file.
     pub fn label(&self) -> String {
         if self.original {
-            format!("{}p (Original)", self.height)
+            tr_with(
+                keys::Q_CORE_P_ORIGINAL,
+                &[("height", &self.height.to_string())],
+            )
         } else {
             format!("{}p", self.height)
         }

@@ -225,10 +225,9 @@ impl QiroApp {
                         .items_center()
                         .justify_center()
                         .rounded_md()
-                        .text_xl()
                         .cursor_pointer()
                         .hover(|style| style.bg(gpui_kit::white().opacity(0.12)))
-                        .child(emoji)
+                        .child(crate::ui::emoji_sprites::drawn(emoji, px(20.)))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             match super::editor_art::rasterize_emoji(emoji, 256.0) {
                                 Some(image) => {

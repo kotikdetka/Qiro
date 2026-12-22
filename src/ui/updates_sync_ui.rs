@@ -84,6 +84,7 @@ impl QiroApp {
         self.session()?.sync.freeze.as_ref()?;
         Some(
             div()
+                // square: a full-width banner.
                 .id("frozen-account-banner")
                 .role(Role::Button)
                 .aria_label(tr(keys::Q_OPS_YOUR_ACCOUNT_IS_FROZEN_VIEW))
@@ -260,6 +261,7 @@ impl QiroApp {
             .flex()
             .justify_end()
             .gap_2()
+            .flex_wrap_reverse()
             .child(
                 Button::new("frozen-close")
                     .label(tr(keys::CLOSE))
@@ -319,6 +321,7 @@ impl QiroApp {
             .flex()
             .justify_end()
             .gap_2()
+            .flex_wrap_reverse()
             .child(
                 Button::new("age-verify-close")
                     .label(tr(keys::CLOSE))

@@ -16,11 +16,12 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::{Input, InputContentType, InputState, Textarea, TextareaState};
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::file_prefs::{self, OpenWarning};
-use qiro::lang::{keys, tr, tr_with};
+use qiro::lang::{keys, tr, tr_with, trn};
 use qiro::privacy::GiftSettings;
 use qiro::state::{PasswordCheck, PrivacyControl};
 use qiro::telegram::requests::PrivacyWho;
@@ -86,7 +87,12 @@ impl QiroApp {
         on_pick: impl Fn(&mut QiroApp, &mut Context<QiroApp>) + 'static,
     ) -> AnyElement {
         let radio_id = SharedString::from(format!("{id}-radio"));
-        let mut text = div().flex().flex_col().child(div().text_sm().child(label));
+        let mut text = div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .child(div().text_sm().child(label));
         if let Some(about) = about {
             text = text.child(
                 div()
@@ -247,7 +253,12 @@ impl QiroApp {
         on: bool,
         apply: fn(&mut GiftSettings, bool),
     ) -> AnyElement {
-        let mut text = div().flex().flex_col().child(div().text_sm().child(label));
+        let mut text = div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .child(div().text_sm().child(label));
         if let Some(about) = about {
             text = text.child(
                 div()
@@ -272,6 +283,7 @@ impl QiroApp {
                         this.update_gift_settings(|g| apply(g, next), cx);
                     })),
             )
+            .switch_row()
             .into_any_element()
     }
 
@@ -367,7 +379,8 @@ impl QiroApp {
                                 .on_click(cx.listener(|this, &on: &bool, _, cx| {
                                     this.toggle_sensitive_content(on, cx);
                                 })),
-                        ),
+                        )
+                        .switch_row(),
                     cx,
                 ),
             );
@@ -376,7 +389,10 @@ impl QiroApp {
         let summary = if prefs.no_warning_extensions.is_empty() && prefs.ip_reveal_warning {
             tr(keys::SETTINGS_NOTIFICATIONS_DISPLAY_DEFAULT).to_string()
         } else {
-            format!("{} trusted", prefs.no_warning_extensions.len())
+            trn(
+                keys::Q_CORE_TRUSTED_TYPES,
+                prefs.no_warning_extensions.len(),
+            )
         };
         section = section.child(
             self.setting_spot(
@@ -514,7 +530,8 @@ impl QiroApp {
                                 this.privacy.extra.file_open_ip_draft = on;
                                 cx.notify();
                             })),
-                    ),
+                    )
+                    .switch_row(),
             )
             .child(
                 div()
@@ -707,6 +724,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("file-open-cancel")
                         .label(tr(keys::CANCEL))
@@ -968,7 +986,7 @@ mod tests {
     #[test]
     fn messages_row_value_follows_the_server_state() {
         let mut session = session();
-        assert_eq!(new_chat_privacy_value(&session), "Loading…");
+        assert_eq!(new_chat_privacy_value(&session), "");
         session.settings.privacy_data.new_chat = Some(NewChatPrivacyState::Failed);
         assert_eq!(new_chat_privacy_value(&session), "Couldn't load");
         let ready = |allow, stars| {

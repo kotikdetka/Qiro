@@ -268,7 +268,7 @@ impl QiroApp {
                         .items_center()
                         .gap_3()
                         .px_3()
-                        .py_1p5()
+                        .py_1()
                         .rounded(px(16.))
                         .cursor_pointer()
                         .text_sm()
@@ -277,7 +277,7 @@ impl QiroApp {
                         .menu_key_target(row_key(audience_order), &self.frame.menu.items, cx)
                         .role(gpui_kit::Role::MenuItem)
                         .aria_label(label.clone())
-                        .child(Icon::new(IconName::Eye).size(px(16.)))
+                        .child(crate::ui::pressable::row_icon(IconName::Eye))
                         .child(label)
                         .child(div().flex().items_center().ml_auto().children(
                             avatars.into_iter().enumerate().map(|(ix, (name, photo))| {
@@ -602,6 +602,10 @@ impl QiroApp {
                                 .h(px(44.))
                                 .px(px(14.))
                                 .when(index > 0, |row| row.border_t_1().border_color(line))
+                                // The group's 12 corners: GPUI does not clip
+                                // a child's hover to them.
+                                .when(index == 0, |row| row.rounded_t(px(12.)))
+                                .when(index + 1 == options.len(), |row| row.rounded_b(px(12.)))
                                 .cursor_pointer()
                                 .text_size(px(14.))
                                 .text_color(text_menu())
@@ -611,7 +615,7 @@ impl QiroApp {
                                 .child(div().min_w_0().truncate().child(option.text.clone()))
                                 .child(
                                     Icon::new(IconName::ChevronRight)
-                                        .size(px(14.))
+                                        .size(px(16.))
                                         .text_color(text_muted()),
                                 )
                                 .on_click(cx.listener(move |this, _, _, cx| {

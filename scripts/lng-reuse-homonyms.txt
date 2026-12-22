@@ -30,10 +30,30 @@ qro_misc_boost_emoji_status boost perk name; lng_* is a bot permission
 qro_misc_boost_no_ads boost perk name; lng_channel_earn_off is a revenue switch
 qro_misc_channel Qiro's own channel link; lng_* is a personal channel field label
 qro_misc_menu_about main menu About Qiro; lng_auction_menu_about is about an auction
-qro_misc_menu_channel main menu link to Qiro's channel; lng_* is a personal channel field label
 qro_money_spend_gifts spending category; lng_qr_box_gifts is a QR box option
 qro_ops_qr_message quick-reply content type; lng_* are a profile button and a screen-reader column
 qro_ops_storage_type_other storage category; lng_* are an export header and a report reason
 qro_ops_storage_type_stickers storage category; lng_stickers_installed_tab is the installed tab
 qro_people_status_online user presence; lng_proxy_online is a proxy state
 qro_prefs_lock_inactive_off auto-lock choice; lng_* are other settings' off states
+qro_chat_bottom_channel_mute the big button under a channel; Russian needs the full phrase for notifications, lng_mute_menu_mute is the short menu verb
+qro_chat_bottom_channel_unmute the pair of qro_chat_bottom_channel_mute
+qro_core_admin a capitalised row title; lng_admin_badge is the lowercase badge by a name
+qro_core_call_ended the capitalised text of a call message; lng_call_status_ended is the lowercase status in the call panel
+qro_core_closed lowercase tail of an opening-hours line; the lng_* texts are capitalised labels of their own
+qro_core_could_not_connect_title a capitalised notice; lng_call_status_failed is the lowercase status in the call panel
+qro_core_files_count a sentence part in lowercase; lng_media_selected_file is the capitalised selection counter
+qro_core_gift_transferred a note that ends with a period; lng_gift_transferred_title is a box title
+qro_core_join joins a gift auction; lng_group_call_join connects to a call
+qro_core_joined_count people who joined by a link; lng_group_invite_joined counts joins in a chart
+qro_core_live_stream a lowercase noun inside a sentence; the lng_* texts are capitalised labels
+qro_core_not_downloaded_tail lowercase tail after a dash; lng_sr_message_not_downloaded is a state of its own
+qro_core_off_label the option Off of a choice; the lng_* texts are worded for their own rows (Russian "No")
+qro_core_personal_account_title a capitalised name; lng_group_call_join_as_personal is the lowercase status under one
+qro_core_topic a capitalised fallback title; lng_action_topic_placeholder stands inside a sentence (Russian genitive)
+qro_core_unclaimed prizes nobody took; lng_boosts_list_unclaimed is a boost that still waits
+qro_core_video_messages a file kind in a list; lng_rights_chat_video_messages completes a permission phrase (Russian genitive)
+qro_extras_step_more a bigger amount on a stepper; lng_profile_action_short_more opens a menu
+qro_people_status_owner lowercase member status next to "admin" and "member"; lng_gift_unique_owner is the owner row of a gift.
+qro_prefs_previews_on lowercase, inside a sentence ("previews on"); the lng_* texts are stand-alone values.
+qro_prefs_previews_off lowercase, inside a sentence ("previews off"); the lng_* texts are stand-alone values.

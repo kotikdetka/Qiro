@@ -1,4 +1,5 @@
 //! Applies TDLib updates and answers for groups and channels: members, admin rights, invite links, join requests, boosts, communities.
+use crate::lang::{keys, tr};
 use crate::state::*;
 use crate::telegram::envelope::GroupsPayload;
 
@@ -937,13 +938,13 @@ impl Session {
                             request,
                         },
                         ChatJoinResult::RequestSent => DeepLinkState::ShowText(
-                            "Join request sent — the admins need to approve it.".into(),
+                            tr(keys::Q_CORE_JOIN_REQUEST_SENT_THE_ADMINS_NEED_TO).into(),
                         ),
                         ChatJoinResult::GuardBotApprovalRequired => DeepLinkState::ShowText(
-                            "This invite needs a guard bot's approval first.".into(),
+                            tr(keys::Q_CORE_THIS_INVITE_NEEDS_A_GUARD_BOTS_APPROVAL).into(),
                         ),
                         ChatJoinResult::Declined => {
-                            DeepLinkState::ShowText("The invite was declined.".into())
+                            DeepLinkState::ShowText(tr(keys::Q_CORE_THE_INVITE_WAS_DECLINED).into())
                         }
                     });
                 } else if pending.map(|p| p.purpose) == Some(RequestPurpose::JoinChat)

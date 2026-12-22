@@ -577,9 +577,7 @@ impl QiroApp {
             .flex()
             .flex_col()
             .items_center()
-            .rounded_lg()
-            .border_1()
-            .border_color(cx.theme().danger)
+            .rounded(px(22.))
             .bg(cx.theme().secondary)
             .child(
                 div()
@@ -638,14 +636,12 @@ impl QiroApp {
                 }
             });
         let label = match &selected {
-            Some(country) => format!(
-                "{}  {}  {}",
-                country.flag,
-                country.name,
-                country.display_code()
-            ),
+            Some(country) => format!("{}  {}", country.name, country.display_code()),
             None => tr(keys::Q_OPS_SELECT_COUNTRY).to_string(),
         };
+        let flag = selected
+            .as_ref()
+            .and_then(|country| super::emoji_sprites::flag(&country.flag));
         let mut out: Vec<AnyElement> = Vec::new();
         // The country list drops down over the card from a field-shaped
         // button (tdesktop's country field), so opening it does not push
@@ -665,11 +661,24 @@ impl QiroApp {
                     });
                 })
                 .trigger(
+                    // A field, not an action: filled like the phone field
+                    // under it, the country at the left in the text colour.
                     Button::new("country-select")
-                        .label(label)
-                        .outline()
+                        .secondary()
+                        .rounded(px(16.))
                         .w_full()
                         .h(px(40.))
+                        .px_4()
+                        .accessibility_label(label.clone())
+                        .child(
+                            div()
+                                .w_full()
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .children(flag)
+                                .child(div().flex_1().min_w_0().truncate().child(label)),
+                        )
                         .dropdown_caret(true),
                 )
                 .content(move |_, _, cx| {
@@ -766,7 +775,7 @@ impl QiroApp {
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.signin_pick_country(&iso, window, cx);
                     }))
-                    .child(div().w(px(24.)).child(country.flag.clone()))
+                    .children(super::emoji_sprites::flag(&country.flag))
                     .child(div().flex_1().text_sm().child(country.name.clone()))
                     .child(
                         div()

@@ -7,7 +7,10 @@
 use super::app::QiroApp;
 use super::gift_craft_ui::gate_notice;
 use super::gift_market_state::MarketBox;
-use super::gift_market_ui::{BoxView, collectible_tile, price_line};
+use super::gift_market_ui::{
+    BoxView, GRID_TILE, GRID_TILE_HEIGHT, collectible_grid, collectible_tile, price_line,
+};
+use super::gift_send_ui::waiting_tiles;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
 use gpui_kit::component::*;
@@ -17,9 +20,6 @@ use qiro::gift_market::{CraftGate, ResaleBuy, format_percent, listing_price, sui
 use qiro::lang::{keys, tr};
 use qiro::local_time::now_unix;
 use qiro::telegram::envelope::MessageSender;
-
-/// A tile's side in the select box.
-const TILE: f32 = 96.;
 
 /// A small badge in a tile's top right corner.
 fn corner_badge(text: String) -> Div {
@@ -181,23 +181,25 @@ impl QiroApp {
             );
         }
         body = body.child(heading(tr(keys::GIFT_CRAFT_SELECT_YOUR).into()));
-        let mut own = div().flex().flex_wrap().gap_2();
+        let mut own = collectible_grid();
         let mut own_count = 0;
         for gift in craft.free_candidates() {
             own_count += 1;
             let id = gift.received_gift_id.clone();
             let tile = collectible_tile(
+                self,
                 ("craft-own", gift.gift.id as u64),
                 &gift.gift,
-                session,
                 &roots,
-                TILE,
+                GRID_TILE,
+                cx,
             )
+            .w_full()
             .child(corner_badge(format_percent(gift.gift.craft_per_mille)));
             own = own.child(
                 div()
                     .id(SharedString::from(format!("craft-own-{id}")))
-                    .rounded_lg()
+                    .rounded(px(16.))
                     .cursor_pointer()
                     .tab_index(0)
                     .role(Role::Button)
@@ -207,12 +209,7 @@ impl QiroApp {
             );
         }
         if craft.candidates_load.is_loading() && own_count == 0 {
-            body = body.child(
-                div()
-                    .text_sm()
-                    .text_color(muted)
-                    .child(tr(keys::Q_MONEY_LOADING)),
-            );
+            body = body.child(collectible_grid().children(waiting_tiles(3, GRID_TILE_HEIGHT)));
         } else if own_count == 0 && craft.candidates_load.error().is_none() {
             body = body.child(
                 div()
@@ -240,7 +237,8 @@ impl QiroApp {
                     .child(
                         Button::new("craft-own-retry")
                             .label(tr(keys::Q_CHAT_RETRY))
-                            .ghost()
+                            .secondary()
+                            .rounded_full()
                             .small()
                             .on_click(
                                 cx.listener(|this, _, _, cx| this.retry_craft_candidates(cx)),
@@ -261,7 +259,7 @@ impl QiroApp {
         }
         let market = &craft.market;
         body = body.child(heading(suitable_on_sale(market.total_count)));
-        let mut sale = div().flex().flex_wrap().gap_2();
+        let mut sale = collectible_grid();
         for listing in &market.listings {
             let gift = &listing.gift;
             let name = gift.name.clone();
@@ -271,20 +269,27 @@ impl QiroApp {
                 gift.full_name(),
                 price.map(|price| price.label()).unwrap_or_default()
             );
-            let tile =
-                collectible_tile(("craft-sale", gift.id as u64), gift, session, &roots, TILE)
-                    .children(price.map(|price| {
-                        div()
-                            .px_2()
-                            .py_0p5()
-                            .rounded_full()
-                            .bg(gpui_kit::black().opacity(0.25))
-                            .child(price_line(price, gpui_kit::white()))
-                    }));
+            let tile = collectible_tile(
+                self,
+                ("craft-sale", gift.id as u64),
+                gift,
+                &roots,
+                GRID_TILE,
+                cx,
+            )
+            .w_full()
+            .children(price.map(|price| {
+                div()
+                    .px_2()
+                    .py_0p5()
+                    .rounded_full()
+                    .bg(gpui_kit::black().opacity(0.25))
+                    .child(price_line(price, gpui_kit::white()))
+            }));
             sale = sale.child(
                 div()
                     .id(SharedString::from(format!("craft-sale-{name}")))
-                    .rounded_lg()
+                    .rounded(px(16.))
                     .cursor_pointer()
                     .tab_index(0)
                     .role(Role::Button)
@@ -296,12 +301,7 @@ impl QiroApp {
             );
         }
         if market.load.is_loading() && market.listings.is_empty() {
-            body = body.child(
-                div()
-                    .text_sm()
-                    .text_color(muted)
-                    .child(tr(keys::Q_MONEY_LOADING)),
-            );
+            body = body.child(collectible_grid().children(waiting_tiles(3, GRID_TILE_HEIGHT)));
         } else if market.listings.is_empty()
             && let Some(error) = market.load.error()
         {
@@ -340,12 +340,6 @@ impl QiroApp {
                     .on_click(cx.listener(|this, _, _, cx| this.more_craft_listings(cx))),
             );
         }
-        BoxView::new(tr(keys::GIFT_CRAFT_SELECT_TITLE), body)
-            .footer(div().flex().justify_end().child(self.market_back_button(
-                "craft-select-back",
-                tr(keys::Q_MONEY_BACK),
-                cx,
-            )))
-            .wide()
+        BoxView::new(tr(keys::GIFT_CRAFT_SELECT_TITLE), body).wide()
     }
 }

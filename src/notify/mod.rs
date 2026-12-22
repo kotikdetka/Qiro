@@ -25,18 +25,20 @@
 //! dispatch runs on UI-thread-spawned worker threads.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr, tr_with, trn};
 pub mod avatar;
 pub mod custom;
 pub mod dbus;
 
 use crate::ids::{ChatId, FileId, MessageId};
-use crate::lang::{keys, tr};
 use crate::telegram::envelope::{ParsedMessage, ReactionNotificationSource, effective_content};
 
 /// Generic body used when the message text is hidden (the "Show message
 /// text" setting is off) or the content has no preview text: tdesktop's
 /// `lng_notification_preview`.
-pub const GENERIC_BODY: &str = "You have a new message";
+pub fn generic_body() -> &'static str {
+    tr(keys::Q_CORE_GENERIC_BODY)
+}
 
 /// Title of a toast that hides the chat (passcode lock, or a view that
 /// hides the name): tdesktop shows its app name there.
@@ -52,9 +54,9 @@ pub enum NotifyView {
     /// Chat name, sender and message text.
     #[default]
     ShowPreview,
-    /// Chat name and picture; the body is [`GENERIC_BODY`].
+    /// Chat name and picture; the body is [`generic_body`].
     ShowName,
-    /// Neither: the toast reads "Qiro" / [`GENERIC_BODY`], with no picture.
+    /// Neither: the toast reads "Qiro" / [`generic_body`], with no picture.
     ShowNothing,
 }
 
@@ -137,7 +139,7 @@ impl OsNotification {
             message_id: self.message_id,
             topic_id: self.topic_id,
             title: APP_TITLE.to_string(),
-            body: GENERIC_BODY.to_string(),
+            body: generic_body().to_string(),
         }
     }
 
@@ -189,16 +191,16 @@ impl QueuedNotification {
             topic_id: self.topic_id,
             title: APP_TITLE.to_string(),
             body: if self.count > 1 {
-                format!("{} new messages", self.count)
+                trn(keys::Q_CORE_NEW_MESSAGES_COUNT, self.count)
             } else {
-                GENERIC_BODY.to_string()
+                generic_body().to_string()
             },
         }
     }
 
     pub fn for_display(&self) -> OsNotification {
         let body = if self.count > 1 {
-            format!("{} new messages", self.count)
+            trn(keys::Q_CORE_NEW_MESSAGES_COUNT, self.count)
         } else {
             self.body.clone()
         };
@@ -357,7 +359,7 @@ pub fn decide_notify(input: &NotifyInput) -> Option<OsNotification> {
         let content = effective_content(&message.content, message.ephemeral.as_ref());
         let preview = wallet_transfer_body(content, chat_id).unwrap_or_else(|| content.preview());
         if preview.trim().is_empty() {
-            GENERIC_BODY.to_string()
+            generic_body().to_string()
         } else {
             match input.sender_name.filter(|name| !name.trim().is_empty()) {
                 // tdesktop `lng_dialogs_text_with_from`: "{from}: {message}".
@@ -366,7 +368,7 @@ pub fn decide_notify(input: &NotifyInput) -> Option<OsNotification> {
             }
         }
     } else {
-        GENERIC_BODY.to_string()
+        generic_body().to_string()
     };
     let title = if input.view.shows_name() {
         title.to_string()
@@ -556,10 +558,14 @@ pub fn action_buttons(
 }
 
 /// Grey text in the empty inline reply field.
-pub const INLINE_REPLY_PLACEHOLDER: &str = "Type a reply";
+pub fn inline_reply_placeholder() -> &'static str {
+    tr(keys::Q_CORE_INLINE_REPLY_PLACEHOLDER)
+}
 
 /// Label of the button that sends the inline reply field.
-pub const INLINE_REPLY_SEND: &str = "Send";
+pub fn inline_reply_send() -> &'static str {
+    tr(keys::SEND_BUTTON)
+}
 
 /// A reply typed into a notification, ready for the send path.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -632,10 +638,19 @@ pub fn decide_reaction_notify(input: &ReactionNotifyInput) -> Option<OsNotificat
         return None;
     }
     let body = match (input.show_preview, input.sender_name, input.emoji) {
-        (true, Some(name), Some(emoji)) => format!("{name} reacted {emoji} to your message"),
-        (true, Some(name), None) => format!("{name} reacted to your message"),
-        (true, None, Some(emoji)) => format!("Reacted {emoji} to your message"),
-        _ => "New reaction to your message".to_string(),
+        (true, Some(name), Some(emoji)) => tr_with(
+            keys::Q_CORE_REACTED_TO_YOUR_MESSAGE,
+            &[("name", &name.to_string()), ("emoji", &emoji.to_string())],
+        ),
+        (true, Some(name), None) => tr_with(
+            keys::Q_CORE_REACTED_TO_YOUR_MESSAGE_2,
+            &[("name", &name.to_string())],
+        ),
+        (true, None, Some(emoji)) => tr_with(
+            keys::Q_CORE_REACTED_TO_YOUR_MESSAGE_3,
+            &[("emoji", &emoji.to_string())],
+        ),
+        _ => tr(keys::Q_CORE_NEW_REACTION_TO_YOUR_MESSAGE).to_string(),
     };
     Some(OsNotification {
         chat_id: input.chat_id,

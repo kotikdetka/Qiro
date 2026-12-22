@@ -3,6 +3,7 @@
 //! thread; its TDLib requests go out from the poll loop one at a time, like
 //! the chat export's.
 use super::*;
+use crate::lang::{keys, tr};
 use crate::rich_html::{PageLabels, RichHtmlExport, RichHtmlOutcome, RichHtmlRequest};
 use std::path::PathBuf;
 
@@ -21,10 +22,12 @@ impl<S: JsonSender> ConnectDriver<S> {
         base_dir: Option<PathBuf>,
     ) -> std::io::Result<()> {
         if !self.chats_path_active() {
-            return Err(std::io::Error::other("not signed in"));
+            return Err(std::io::Error::other(tr(keys::Q_CHAT_NOT_SIGNED_IN)));
         }
         if self.session.chat_has_protected_content(chat_id) {
-            return Err(std::io::Error::other("the chat's content is protected"));
+            return Err(std::io::Error::other(tr(
+                keys::Q_CORE_THE_CHATS_CONTENT_IS_PROTECTED,
+            )));
         }
         let exports = &self.session.settings.rich_html_exports;
         if exports

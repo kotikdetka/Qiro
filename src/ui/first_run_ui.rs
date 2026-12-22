@@ -371,7 +371,7 @@ impl QiroApp {
                     .text_xs()
                     .text_center()
                     .text_color(muted)
-                    .child(qiro::about::INTRO_NOTICE),
+                    .child(qiro::about::intro_notice()),
             )
     }
 

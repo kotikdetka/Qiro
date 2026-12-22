@@ -93,11 +93,11 @@ pub(super) fn gif_badge() -> Div {
 }
 
 /// A video tile's duration (time left while it autoplays, with a muted
-/// mark) in its bottom-left corner.
+/// mark) in its top-left corner, where tdesktop's `Gif::draw` puts it.
 pub(in crate::ui) fn video_badge(duration: String, muted: bool) -> Div {
     div()
         .absolute()
-        .bottom_1()
+        .top_1()
         .left_1()
         .px_1p5()
         .rounded(px(16.))

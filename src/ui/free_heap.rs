@@ -9,8 +9,11 @@
 ///   as a no-op on macOS 27, which appears to run xzone malloc
 ///   (docs/decisions/idle-heap-return.md).
 /// - Linux (glibc): `malloc_trim`.
-/// - Windows and other libcs: nothing; the Windows heap decommits large
-///   free ranges on its own.
+/// - Windows: `HeapCompact` on the process heap (every library's `malloc`
+///   is in it). Large free ranges go back on their own, but the heap keeps
+///   6 to 8 MB of freed blocks cached until asked (measured with the
+///   segment heap Qiro's manifest turns on; the call takes 0.03 ms).
+/// - Other libcs: nothing.
 pub(super) fn release() {
     #[cfg(target_os = "macos")]
     {
@@ -28,6 +31,15 @@ pub(super) fn release() {
         // SAFETY: glibc's `malloc_trim` only returns free heap memory.
         unsafe {
             libc::malloc_trim(0);
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::System::Memory::{GetProcessHeap, HeapCompact};
+        // SAFETY: the process heap lives as long as the process, and
+        // compacting it moves no live block.
+        unsafe {
+            HeapCompact(GetProcessHeap(), 0);
         }
     }
 }

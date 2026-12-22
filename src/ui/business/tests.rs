@@ -129,7 +129,6 @@ fn every_screen_renders(cx: &mut TestAppContext) {
         View::Location,
         View::Hub,
         View::StartPage,
-        View::StickerPick,
         View::Hub,
         View::ChatLinks,
         View::Hub,
@@ -356,7 +355,7 @@ fn leaving_a_screen_saves_it(cx: &mut TestAppContext) {
     back(&app, vcx);
     // Demo mode cannot send; the hub says so.
     assert_eq!(view(&app, vcx), View::Hub);
-    assert_eq!(note(&app, vcx).as_deref(), Some(QiroApp::DEMO_LINE));
+    assert_eq!(note(&app, vcx).as_deref(), Some(QiroApp::demo_line()));
     // An unchanged screen leaves quietly.
     go(&app, vcx, View::Location);
     back(&app, vcx);
@@ -493,7 +492,7 @@ fn a_screen_waits_for_the_full_info_before_it_can_be_changed(cx: &mut TestAppCon
         app.set_business_enabled(MessageKind::Greeting, false, cx)
     });
     back(&app, vcx);
-    assert_eq!(note(&app, vcx).as_deref(), Some(QiroApp::DEMO_LINE));
+    assert_eq!(note(&app, vcx).as_deref(), Some(QiroApp::demo_line()));
 }
 
 #[gpui_kit::test]
@@ -558,23 +557,19 @@ fn the_start_page_takes_a_sticker_from_the_panel(cx: &mut TestAppContext) {
         thumb_height: 0,
         premium: None,
     };
-    app.update(vcx, |app, _| {
-        let panel = &mut app.demo_session.as_mut().unwrap().stickers.stickers;
-        panel.selection.stickers.push(sticker.clone());
-    });
     open(&app, vcx);
-    // Outside the picker a click is not taken.
+    // With the panel closed a click is not taken.
     let taken = app.update(vcx, |app, cx| {
-        app.route_business_start_page_sticker(sticker.file_id, cx)
+        app.route_business_start_page_sticker(&sticker, cx)
     });
     assert!(!taken);
     go(&app, vcx, View::StartPage);
-    go(&app, vcx, View::StickerPick);
+    choose_sticker(&app, vcx);
     let taken = app.update(vcx, |app, cx| {
-        app.route_business_start_page_sticker(sticker.file_id, cx)
+        app.route_business_start_page_sticker(&sticker, cx)
     });
     assert!(taken);
-    assert_eq!(view(&app, vcx), View::StartPage);
+    assert!(!panel_open(&app, vcx), "the pick closes the panel");
     let chosen = app.read_with(vcx, |app, _| {
         app.dialogs
             .business_dialog
@@ -699,7 +694,7 @@ fn a_link_opens_in_its_editor(cx: &mut TestAppContext) {
     assert_eq!(text, "**Hi** there");
     assert_eq!(name, "Promo");
     act(&app, vcx, |app, _, cx| app.save_business_link(cx));
-    assert_eq!(error(&app, vcx).as_deref(), Some(QiroApp::DEMO_LINE));
+    assert_eq!(error(&app, vcx).as_deref(), Some(QiroApp::demo_line()));
 }
 
 #[gpui_kit::test]
@@ -794,59 +789,39 @@ fn a_found_bot_is_added_and_asked_about_on_leave(cx: &mut TestAppContext) {
     assert_eq!(view(&app, vcx), View::Chatbots);
     back(&app, vcx);
     assert_eq!(view(&app, vcx), View::Hub);
-    assert_eq!(note(&app, vcx).as_deref(), Some(QiroApp::DEMO_LINE));
+    assert_eq!(note(&app, vcx).as_deref(), Some(QiroApp::demo_line()));
 }
 
-/// With the main window choosing the start page sticker, a sticker clicked
-/// in a chat window's panel is that window's, not the start page's.
-#[gpui_kit::test]
-fn a_chat_windows_sticker_click_is_not_the_start_pages(cx: &mut TestAppContext) {
-    let (app, mut vcx) = new_app(cx);
-    let vcx = &mut vcx;
-    seed(&app, vcx, true);
-    let file_id = qiro::ids::FileId(902);
-    open(&app, vcx);
-    go(&app, vcx, View::StartPage);
-    go(&app, vcx, View::StickerPick);
-    let other = qiro::ids::ChatId(12);
-    act(&app, vcx, |app, window, cx| {
-        app.open_chat_in_new_window(other, window, cx)
+/// Clicks «Choose Sticker»: the panel rises over the page.
+fn choose_sticker(app: &Entity<QiroApp>, vcx: &mut VisualTestContext) {
+    app.update(vcx, |app, cx| {
+        app.open_media_panel(crate::ui::media_panel::PanelTab::Stickers, cx);
+        app.set_media_panel_mode(crate::ui::media_panel::PanelMode::StartPageSticker);
     });
-    let taken = app.update(vcx, |app, cx| {
-        app.in_window_scope(Some(other), cx, |app, cx| {
-            app.route_business_start_page_sticker(file_id, cx)
-        })
-    });
-    assert_eq!(taken, Some(false), "the chat window's click is its own");
-    assert_eq!(view(&app, vcx), View::StickerPick, "still choosing");
-    let taken = app.update(vcx, |app, cx| {
-        app.route_business_start_page_sticker(file_id, cx)
-    });
-    assert!(taken, "the main window's click is the start page's");
+    frames(vcx);
+    assert!(app.read_with(vcx, |app, _| app.start_page_sticker_active()));
 }
 
-/// Round 17 C finding 11: the start page's sticker pick opens the account's
-/// sticker panel; leaving the pick closes it, so the main window's Esc is
-/// not eaten by a panel nobody sees.
+fn panel_open(app: &Entity<QiroApp>, vcx: &mut VisualTestContext) -> bool {
+    app.read_with(vcx, |app, _| app.pickers.media_panel.is_open())
+}
+
+/// Leaving the page or closing the box takes its sticker panel with it, so
+/// the main window's Esc is not eaten by a panel nobody sees.
 #[gpui_kit::test]
-fn leaving_the_sticker_pick_closes_the_sticker_panel(cx: &mut TestAppContext) {
+fn leaving_the_start_page_closes_its_sticker_panel(cx: &mut TestAppContext) {
     let (app, mut vcx) = new_app(cx);
     let vcx = &mut vcx;
     seed(&app, vcx, true);
     open(&app, vcx);
     go(&app, vcx, View::StartPage);
-    go(&app, vcx, View::StickerPick);
-    app.update(vcx, |app, _| {
-        if let Some(session) = app.demo_session.as_mut() {
-            session.stickers.stickers.open = true;
-        }
-    });
+    choose_sticker(&app, vcx);
+    go(&app, vcx, View::Hub);
+    assert!(!panel_open(&app, vcx), "the page took its panel with it");
     go(&app, vcx, View::StartPage);
-    let open = app.read_with(vcx, |app, _| {
-        app.session()
-            .is_some_and(|session| session.stickers.stickers.open)
-    });
-    assert!(!open, "the pick's panel closed with it");
+    choose_sticker(&app, vcx);
+    app.update(vcx, |app, cx| app.close_business(cx));
+    assert!(!panel_open(&app, vcx), "the box took its panel with it");
 }
 
 fn status_note(app: &Entity<QiroApp>, cx: &mut VisualTestContext) -> String {
@@ -879,7 +854,7 @@ fn closing_from_a_sub_screen_saves_its_parent_and_tells_what_it_could_not_send(
     });
     frames(vcx);
     assert!(app.read_with(vcx, |app, _| app.dialogs.business_dialog.is_none()));
-    assert_eq!(status_note(&app, vcx), QiroApp::DEMO_LINE);
+    assert_eq!(status_note(&app, vcx), QiroApp::demo_line());
 }
 
 #[gpui_kit::test]

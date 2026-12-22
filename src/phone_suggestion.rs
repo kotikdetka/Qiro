@@ -10,19 +10,27 @@ pub const LEARN_MORE_URL: &str =
     "https://telegram.org/faq#q-i-have-a-new-phone-number-what-do-i-do";
 
 /// tdesktop `lng_settings_suggestion_phone_number_about`, without the link.
-pub const ABOUT: &str = "Keep your number up to date to ensure you can always log into Telegram.";
+pub fn about() -> &'static str {
+    tr(keys::Q_CHATLIST_SUGGESTION_PHONE_ABOUT)
+}
 
 /// tdesktop `lng_settings_suggestion_phone_number_change`.
-pub const CHANGE_NOTE: &str = "Please change your phone number in the official Telegram app on your phone as soon as possible.";
+pub fn change_note() -> &'static str {
+    tr(keys::Q_CORE_CHANGE_NOTE)
+}
 
 /// `lng_settings_suggestion_phone_number_title` for a formatted number.
 pub fn title(formatted_phone: &str) -> String {
-    format!(
-        "Is +{} still your number?",
-        formatted_phone.trim_start_matches('+')
+    tr_with(
+        keys::Q_CORE_IS_STILL_YOUR_NUMBER,
+        &[(
+            "trim_start_matches",
+            &formatted_phone.trim_start_matches('+').to_string(),
+        )],
     )
 }
 
+use crate::lang::{keys, tr, tr_with};
 #[cfg(test)]
 mod tests {
     use super::*;

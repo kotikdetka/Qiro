@@ -2,7 +2,7 @@
 //! `scss/partials/_button.scss` scales from .8 and fades in over 200 ms on
 //! the standard curve (`--btn-menu-transition`, `scss/base.scss`), from the
 //! corner the menu opened at (`helpers/positionMenu.ts`). Classic menus
-//! appear at once, as before.
+//! fade in with the window's other layers (`layer_fade`).
 //!
 //! The menu is drawn through a snapshot for the run
 //! (`with_snapshot_animation`, docs/decisions/snapshot-transitions.md), so

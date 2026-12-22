@@ -9,6 +9,14 @@ pub const APP: &str = match option_env!("QIRO_RELEASE_VERSION") {
     _ => env!("CARGO_PKG_VERSION"),
 };
 
+/// Whether release.yml built this binary. A build from source (`target\\fast`,
+/// `target\\debug`) neither checks for updates nor installs one, so an update
+/// never replaces a developer's own build.
+pub const RELEASE_BUILD: bool = match option_env!("QIRO_RELEASE_VERSION") {
+    Some(version) => !version.is_empty(),
+    None => false,
+};
+
 #[cfg(test)]
 mod tests {
     #[test]

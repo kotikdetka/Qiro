@@ -24,7 +24,7 @@ pub(super) fn custom_emoji_chip_glyph(
             .object_fit(ObjectFit::Contain)
             .into_any_element(),
         (None, Some(item)) if !item.emoji.is_empty() => {
-            div().child(item.emoji.clone()).into_any_element()
+            crate::ui::emoji_sprites::drawn(&item.emoji, px(size * 0.87))
         }
         _ => div()
             .size(px(size))

@@ -3,6 +3,7 @@
 //! no payment, transfer or send request is built here.
 use super::*;
 use crate::ids::RequestId;
+use crate::lang::{keys, tr};
 use crate::premium_hub::TxFilter;
 use crate::premium_hub::page_stage::{PageKind, PageStage};
 use crate::premium_limits::PremiumLimitKind;
@@ -358,7 +359,12 @@ impl<S: JsonSender> ConnectDriver<S> {
                     .hub
                     .premium_state
                     .begin_with(state_extra),
-                Err(_) => self.session.payments.hub.premium_state.fail("not sent"),
+                Err(_) => self
+                    .session
+                    .payments
+                    .hub
+                    .premium_state
+                    .fail(tr(keys::Q_CORE_NOT_SENT)),
             }
         }
         Ok(asked)

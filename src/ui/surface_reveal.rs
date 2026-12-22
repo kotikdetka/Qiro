@@ -219,8 +219,10 @@ pub(crate) struct Surfaces {
     pub(crate) edit_bar: std::cell::RefCell<Presence<qiro::composer::ComposerEdit>>,
     pub(crate) reply_bar: std::cell::RefCell<Presence<qiro::composer::ComposerReplyTo>>,
     pub(crate) forward_bar: std::cell::RefCell<Presence<()>>,
+    pub(crate) connection: std::cell::RefCell<super::connection_circle::ConnectionCircle>,
     pub(crate) pinned_bar: std::cell::RefCell<Presence<PinnedShown>>,
     pub(crate) media_panel: Presence<super::media_panel::PanelTab>,
+    pub(crate) lyrics: Presence<super::player_bar::LyricsShown>,
     /// The "@", heart and poll corner buttons, by `UnreadJumpKind`.
     pub(crate) corners: std::cell::RefCell<[Presence<i32>; 3]>,
     /// How far the corner stack sits above the jump-to-bottom button,
@@ -231,6 +233,8 @@ pub(crate) struct Surfaces {
     pub(crate) forward_bar_size: Measured,
     pub(crate) pinned_bar_size: Measured,
     pub(crate) media_panel_size: Measured,
+    /// Pages and layers giving way to each other (`layer_fade`).
+    pub(crate) layers: super::layer_fade::LayerFade,
 }
 
 impl Surfaces {
@@ -241,8 +245,12 @@ impl Surfaces {
             edit_bar: std::cell::RefCell::new(Presence::new(SLIDE, EXIT, linear, now)),
             reply_bar: std::cell::RefCell::new(Presence::new(SLIDE, EXIT, linear, now)),
             forward_bar: std::cell::RefCell::new(Presence::new(SLIDE, EXIT, linear, now)),
+            connection: std::cell::RefCell::new(super::connection_circle::ConnectionCircle::new(
+                now,
+            )),
             pinned_bar: std::cell::RefCell::new(Presence::new(SLIDE, EXIT, linear, now)),
             media_panel: Presence::new(ENTER, EXIT, ease_out_circ, now).with_exit_ease(linear),
+            lyrics: Presence::new(ENTER, EXIT, ease_out_circ, now).with_exit_ease(linear),
             corners: std::cell::RefCell::new([
                 Presence::new(CORNER, EXIT, linear, now),
                 Presence::new(CORNER, EXIT, linear, now),
@@ -254,19 +262,31 @@ impl Surfaces {
             forward_bar_size: Measured::default(),
             pinned_bar_size: Measured::default(),
             media_panel_size: Measured::default(),
+            layers: Default::default(),
         }
     }
 }
 
 /// The frame's time.
 pub(crate) fn now() -> Instant {
+    #[cfg(test)]
+    if let Some(at) = TEST_CLOCK.get() {
+        return at;
+    }
     Instant::now()
 }
 
-/// Whether surfaces may move: not with motion reduced, and never in a
-/// test, where the wall clock would make the drawn frame flaky.
+#[cfg(test)]
+thread_local! {
+    /// The clock a test steps by hand; while set, surfaces move on it.
+    pub(crate) static TEST_CLOCK: Cell<Option<Instant>> = const { Cell::new(None) };
+}
+
+/// Whether surfaces may move: not with motion reduced, and in a test only
+/// on its own clock, as the wall clock would make the drawn frame flaky.
 pub(crate) fn animate(cx: &App) -> bool {
-    if cfg!(test) {
+    #[cfg(test)]
+    if TEST_CLOCK.get().is_none() {
         return false;
     }
     !cx.reduce_motion() && !qiro::power_saving::reduce_motion_now()

@@ -4,6 +4,7 @@
 //! theme by its name.
 
 use super::file::{ThemeFile, ThemeFileError};
+use crate::lang::{keys, tr, tr_with};
 use std::path::{Path, PathBuf};
 
 pub const EXTENSION: &str = "tdesktop-theme";
@@ -25,7 +26,7 @@ pub fn clean_name(name: &str) -> String {
         .collect();
     let trimmed = kept.trim().trim_start_matches('.').trim();
     if trimmed.is_empty() {
-        "Custom theme".to_string()
+        tr(keys::Q_CORE_CUSTOM_THEME).to_string()
     } else {
         trimmed.to_string()
     }
@@ -83,7 +84,10 @@ pub enum StoreError {
 impl StoreError {
     pub fn note(&self) -> String {
         match self {
-            StoreError::Io(why) => format!("Couldn't access the theme file: {why}"),
+            StoreError::Io(why) => tr_with(
+                keys::Q_CORE_COULDNT_ACCESS_THE_THEME_FILE,
+                &[("why", &why.to_string())],
+            ),
             StoreError::File(err) => err.note(),
         }
     }

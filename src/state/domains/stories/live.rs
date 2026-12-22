@@ -2,6 +2,7 @@
 //! comments are sent as, the pending Star reaction and the comments
 //! toggle. The call itself is the story stream (`calls.story_stream`);
 //! its comments are that call's messages.
+use crate::lang::{keys, tr_with};
 use crate::live_story::{CommentsTracker, PendingLiveReaction, normalize_levels, retain_comments};
 use crate::state::fetch::Fetch;
 use crate::state::*;
@@ -571,10 +572,16 @@ impl Session {
                 ));
             }
             LiveStoryPurpose::SendComment { .. } => {
-                live.note = Some(format!("Could not send the comment: {reason}"));
+                live.note = Some(tr_with(
+                    keys::Q_CORE_COULD_NOT_SEND_THE_COMMENT,
+                    &[("reason", &reason.to_string())],
+                ));
             }
             LiveStoryPurpose::SetMessageSender { .. } => {
-                live.note = Some(format!("Could not change who you comment as: {reason}"));
+                live.note = Some(tr_with(
+                    keys::Q_CORE_COULD_NOT_CHANGE_WHO_YOU_COMMENT_AS,
+                    &[("reason", &reason.to_string())],
+                ));
             }
             LiveStoryPurpose::RemovePendingReactions { .. }
             | LiveStoryPurpose::DeleteMessages { .. } => {

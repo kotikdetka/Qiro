@@ -382,7 +382,10 @@ impl QiroApp {
         };
         let swatch = if selected {
             ColorPicker::new(&editor.picker)
-                .accessibility_label(format!("{label} color"))
+                .accessibility_label(tr_with(
+                    keys::Q_CORE_COLOR,
+                    &[("label", &label.to_string())],
+                ))
                 .into_any_element()
         } else {
             div()
@@ -493,10 +496,12 @@ impl QiroApp {
                 .flex()
                 .items_center()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("theme-editor-export")
                         .label(tr(keys::Q_MISC_EXPORT))
                         .ghost()
+                        .w_full()
                         .on_click(cx.listener(|this, _, _, cx| {
                             let Some(editor) = this.preferences.app_theme.editor.as_ref() else {
                                 return;
@@ -506,7 +511,6 @@ impl QiroApp {
                             this.export_theme_file(file, &name, cx);
                         })),
                 )
-                .child(div().flex_1())
                 .child(
                     Button::new("theme-editor-cancel")
                         .label(tr(keys::CANCEL))

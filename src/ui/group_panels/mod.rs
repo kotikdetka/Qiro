@@ -392,13 +392,12 @@ impl QiroApp {
                             .take(3)
                             .enumerate()
                             .map(|(index, gift)| {
-                                crate::ui::premium_ui::sticker_tile(
+                                self.gift_sticker(
                                     ("info-gifts-preview", index as u64),
                                     gift.gift.sticker.as_ref(),
-                                    &session.media.files,
-                                    &roots,
                                     20.,
-                                    "\u{1F381}",
+                                    &roots,
+                                    cx,
                                 )
                             })
                             .collect()
@@ -508,14 +507,22 @@ impl QiroApp {
                         })
                         .child(div().font_semibold().child(title))
                         .child(
-                            Button::new("info-panel-close")
-                                .accessibility_label(tr(keys::Q_PEOPLE_CLOSE_INFORMATION_PANEL))
-                                .icon(IconName::X)
-                                .ghost()
-                                .tooltip(tr(keys::Q_PEOPLE_CLOSE_PANEL))
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.close_info_panel(cx);
-                                })),
+                            div()
+                                .flex()
+                                .items_center()
+                                .children(self.profile_header_more(cx))
+                                .child(
+                                    Button::new("info-panel-close")
+                                        .accessibility_label(tr(
+                                            keys::Q_PEOPLE_CLOSE_INFORMATION_PANEL,
+                                        ))
+                                        .icon(IconName::X)
+                                        .ghost()
+                                        .tooltip(tr(keys::Q_PEOPLE_CLOSE_PANEL))
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.close_info_panel(cx);
+                                        })),
+                                ),
                         ),
                 )
                 // Phase B2: the content scrolls — the encryption-key
@@ -606,7 +613,7 @@ impl QiroApp {
 pub(in crate::ui) fn format_phone(raw: &str) -> String {
     // Grouping by country code, as Telegram's phone formatter does for the
     // common ones; other codes keep their digits.
-    const PATTERNS: [(&str, &[usize]); 14] = [
+    const PATTERNS: [(&str, &[usize]); 17] = [
         ("1", &[3, 3, 4]),
         ("7", &[3, 3, 2, 2]),
         ("20", &[2, 4, 4]),
@@ -619,8 +626,11 @@ pub(in crate::ui) fn format_phone(raw: &str) -> String {
         ("61", &[1, 4, 4]),
         ("86", &[3, 4, 4]),
         ("91", &[5, 5]),
+        ("375", &[2, 3, 2, 2]),
         ("380", &[2, 3, 2, 2]),
         ("972", &[2, 3, 4]),
+        ("996", &[3, 6]),
+        ("998", &[2, 3, 2, 2]),
     ];
     let digits: String = raw.chars().filter(|c| c.is_ascii_digit()).collect();
     if digits.len() < 7 || digits.len() > 15 {

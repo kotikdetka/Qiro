@@ -2,7 +2,6 @@
 
 use super::super::userpic_videos::UserpicFrame;
 use super::*;
-use gpui_kit::assets::IconName;
 use qiro::chatlist_style::ChatListRowStyle;
 use qiro::peer_badge::TitleBadge;
 use qiro::row_fx::RowFx;
@@ -51,12 +50,16 @@ pub(in crate::ui) struct ChatRowInput<'a> {
     pub(in crate::ui) height: Pixels,
     /// The chat with yourself: "Saved Messages" with a bookmark avatar.
     pub(in crate::ui) saved: bool,
+    /// Muted in effect: its own setting or its scope's default
+    /// (`Session::effective_muted`); greys the unread badge.
+    pub(in crate::ui) muted: bool,
     /// Group previews lead with the sender ("Dad: …", "You: …").
     pub(in crate::ui) preview_sender: Option<String>,
     /// Images for custom emoji in the preview.
     pub(in crate::ui) preview_emoji: super::sticker_player::PreviewEmoji,
-    /// Telegram Desktop marks groups, channels and bots before the title.
-    pub(in crate::ui) kind_icon: Option<IconName>,
+    /// Telegram Desktop marks groups, channels and bots before the title:
+    /// the asset path of its filled mark (`dialogsChatIcon` and kin).
+    pub(in crate::ui) kind_icon: Option<&'static str>,
     /// A forum row (`displayAsForum`): its topics fill the second line, the
     /// last message the third.
     pub(in crate::ui) forum: Option<topic_titles::ForumLine>,

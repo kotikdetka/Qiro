@@ -15,36 +15,32 @@ impl PickerMode {
     /// Section title in the editor (`lng_filters_include` / `_exclude`).
     pub fn section_title(self) -> &'static str {
         match self {
-            PickerMode::Include => "Included chats",
-            PickerMode::Exclude => "Excluded chats",
+            PickerMode::Include => tr(keys::Q_OPS_INCLUDED_CHATS),
+            PickerMode::Exclude => tr(keys::Q_OPS_EXCLUDED_CHATS),
         }
     }
 
     /// The line under the section title.
     pub fn about(self) -> &'static str {
         match self {
-            PickerMode::Include => {
-                "Choose chats or types of chats that will appear in this folder."
-            }
-            PickerMode::Exclude => {
-                "Choose chats or types of chats that will not appear in this folder."
-            }
+            PickerMode::Include => tr(keys::Q_CORE_CHOOSE_CHATS_OR_TYPES_OF_CHATS_THAT),
+            PickerMode::Exclude => tr(keys::Q_CORE_CHOOSE_CHATS_OR_TYPES_OF_CHATS_THAT_2),
         }
     }
 
     /// The button that opens the picker.
     pub fn add_label(self) -> &'static str {
         match self {
-            PickerMode::Include => "Add Chats",
-            PickerMode::Exclude => "Add Chats to Exclude",
+            PickerMode::Include => tr(keys::Q_CORE_ADD_CHATS),
+            PickerMode::Exclude => tr(keys::Q_CORE_ADD_CHATS_TO_EXCLUDE),
         }
     }
 
     /// Picker box title (`lng_filters_include_title` / `_exclude_title`).
     pub fn picker_title(self) -> &'static str {
         match self {
-            PickerMode::Include => "Include Chats",
-            PickerMode::Exclude => "Exclude Chats",
+            PickerMode::Include => tr(keys::Q_OPS_INCLUDE_CHATS),
+            PickerMode::Exclude => tr(keys::Q_OPS_EXCLUDE_CHATS),
         }
     }
 }
@@ -52,9 +48,9 @@ impl PickerMode {
 /// "1 chat" / "N chats" (`lng_filters_chats_count`).
 pub fn chats_count_text(count: usize) -> String {
     if count == 1 {
-        "1 chat".to_string()
+        tr(keys::Q_CORE_1_CHAT).to_string()
     } else {
-        format!("{count} chats")
+        trn(keys::FILTERS_CHATS_COUNT, count)
     }
 }
 
@@ -80,6 +76,7 @@ pub fn filter_chats(chats: &[(i64, String)], query: &str) -> Vec<(i64, String)> 
         .collect()
 }
 
+use crate::lang::{keys, tr, trn};
 #[cfg(test)]
 mod tests {
     use super::{PickerMode, chats_count_text, filter_chats, may_tick, picker_counter};

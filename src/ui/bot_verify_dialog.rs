@@ -6,7 +6,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::pressable::action_row;
+use super::pressable::{action_row, profile_row};
 use super::shell::{DialogKind, QiroShell};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
@@ -104,9 +104,9 @@ impl QiroApp {
             return None;
         }
         Some(
-            action_row(
+            profile_row(
                 "info-panel-verify-accounts",
-                Some(IconName::BadgeCheck),
+                IconName::BadgeCheck,
                 tr(keys::MANAGE_PEER_BOT_VERIFY),
                 false,
                 cx,
@@ -510,6 +510,7 @@ impl QiroApp {
                         .flex()
                         .justify_end()
                         .gap_2()
+                        .flex_wrap_reverse()
                         .child(
                             Button::new("bot-verify-back")
                                 .label(tr(keys::Q_MEDIA_BACK))

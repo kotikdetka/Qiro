@@ -7,6 +7,7 @@
 //! messages, so a new giveaway stops at the price.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr, trn};
 mod about;
 mod award;
 mod limits;
@@ -69,23 +70,19 @@ impl GiveawayFormError {
     pub fn text_for(self, limits: &GiveawayLimits) -> String {
         let (chats, countries) = (limits.chats_max, limits.countries_max);
         match self {
-            Self::NoOption => "Choose how many prizes to give away.".into(),
-            Self::TooManyChats => {
-                format!("You can add up to {chats} groups and channels.")
-            }
+            Self::NoOption => tr(keys::Q_CORE_CHOOSE_HOW_MANY_PRIZES_TO_GIVE_AWAY).into(),
+            Self::TooManyChats => trn(keys::Q_CORE_YOU_CAN_ADD_UP_TO_GROUPS_AND_COUNT, chats),
             Self::TooManyCountries => {
-                format!("You can pick up to {countries} countries.")
+                trn(keys::Q_CORE_YOU_CAN_PICK_UP_TO_COUNTRIES_COUNT, countries)
             }
-            Self::TooManyUsers => {
-                format!("You can pick up to {chats} members.")
-            }
+            Self::TooManyUsers => trn(keys::Q_CORE_YOU_CAN_PICK_UP_TO_MEMBERS_COUNT, chats),
             Self::PrizeTooLong => {
                 format!("The additional prize can be up to {PRIZE_DESCRIPTION_MAX} characters.")
             }
-            Self::DateTooSoon => "Pick a date that is at least a minute away.".into(),
-            Self::DateTooLate => format!(
-                "Winners must be picked within {} days.",
-                PERIOD_MAX_SECS / 86_400
+            Self::DateTooSoon => tr(keys::Q_CORE_PICK_A_DATE_THAT_IS_AT_LEAST).into(),
+            Self::DateTooLate => trn(
+                keys::Q_CORE_WINNERS_MUST_BE_PICKED_WITHIN_DAYS_COUNT,
+                PERIOD_MAX_SECS / 86_400,
             ),
         }
     }

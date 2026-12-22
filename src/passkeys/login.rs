@@ -11,6 +11,7 @@
 
 use super::request;
 use crate::ids::RequestId;
+use crate::lang::{keys, tr};
 use crate::state::fetch::Fetch;
 use crate::webauthn::{Assertion, RequestOptions, options::encode_base64url};
 use serde_json::json;
@@ -22,7 +23,9 @@ pub const HANDLE_INVALID: &str = "PASSKEY_HANDLE_INVALID";
 
 /// The line under the link when the server's options cannot be read
 /// (tdesktop shows nothing; the user would be left with a dead click).
-pub const UNREADABLE_OPTIONS: &str = "Could not sign in with the passkey: unreadable parameters";
+pub fn unreadable_options() -> &'static str {
+    tr(keys::Q_CORE_COULD_NOT_SIGN_IN_WITH_THE_PASSKEY)
+}
 
 /// tdesktop's `MTP::kDcShift`: data centre ids are below it.
 const DC_SHIFT: i32 = 10_000;

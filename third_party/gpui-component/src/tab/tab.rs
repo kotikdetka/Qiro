@@ -244,10 +244,14 @@ impl TabVariant {
                 ..Default::default()
             },
             TabVariant::Segmented => TabStyle {
-                fg: cx.theme().tab_active_foreground,
+                fg: if selected {
+                    cx.theme().primary_foreground
+                } else {
+                    cx.theme().tab_active_foreground
+                },
                 bg: cx.theme().transparent.into(),
                 inner_bg: if selected {
-                    cx.theme().tokens.background.into()
+                    cx.theme().tokens.primary.into()
                 } else {
                     cx.theme().transparent.into()
                 },
@@ -298,11 +302,11 @@ impl TabVariant {
                 bg: cx.theme().tokens.primary.into(),
                 ..Default::default()
             },
+            // Qiro: the picked segment is the accent pill (DESIGN.md «Вкладки»).
             TabVariant::Segmented => TabStyle {
-                fg: cx.theme().tab_active_foreground,
+                fg: cx.theme().primary_foreground,
                 bg: cx.theme().transparent.into(),
-                inner_bg: cx.theme().tokens.background.into(),
-                shadow: true,
+                inner_bg: cx.theme().tokens.primary.into(),
                 ..Default::default()
             },
             // Qiro `defaultSettingsSlider`: the selected label is accent.
@@ -367,10 +371,14 @@ impl TabVariant {
                 ..Default::default()
             },
             TabVariant::Segmented => TabStyle {
-                fg: cx.theme().muted_foreground,
-                bg: cx.theme().tokens.tab_bar.into(),
+                fg: if selected {
+                    cx.theme().primary_foreground.opacity(0.5)
+                } else {
+                    cx.theme().muted_foreground
+                },
+                bg: cx.theme().transparent.into(),
                 inner_bg: if selected {
-                    cx.theme().tokens.background.into()
+                    cx.theme().primary.opacity(0.5).into()
                 } else {
                     cx.theme().transparent.into()
                 },
@@ -398,26 +406,15 @@ impl TabVariant {
         }
     }
 
-    pub(super) fn tab_bar_radius(&self, size: Size, cx: &App) -> Pixels {
-        if *self != TabVariant::Segmented {
-            return px(0.);
-        }
-
-        match size {
-            Size::XSmall | Size::Small => cx.theme().radius,
-            Size::Large => cx.theme().radius_lg,
-            _ => cx.theme().radius_lg,
-        }
+    pub(super) fn tab_bar_radius(&self, cx: &App) -> Pixels {
+        self.radius(cx)
     }
 
-    fn radius(&self, size: Size, cx: &App) -> Pixels {
+    fn radius(&self, cx: &App) -> Pixels {
         match self {
-            TabVariant::Outline | TabVariant::Pill => cx.theme().radius_full(),
-            TabVariant::Segmented => match size {
-                Size::XSmall | Size::Small => cx.theme().radius,
-                Size::Large => cx.theme().radius_lg,
-                _ => cx.theme().radius_lg,
-            },
+            TabVariant::Outline | TabVariant::Pill | TabVariant::Segmented => {
+                cx.theme().radius_full()
+            }
             _ => px(0.),
         }
     }
@@ -528,7 +525,6 @@ struct TabStyle {
     border_color: Hsla,
     bg: Background,
     fg: Hsla,
-    shadow: bool,
     inner_bg: Background,
 }
 
@@ -539,7 +535,6 @@ impl Default for TabStyle {
             border_color: gpui::transparent_white(),
             bg: gpui::transparent_white().into(),
             fg: gpui::transparent_white(),
-            shadow: false,
             inner_bg: gpui::transparent_white().into(),
         }
     }
@@ -830,10 +825,10 @@ impl RenderOnce for Tab {
         } else {
             &normal_style
         };
-        let radius = self.variant.radius(self.size, cx);
+        let radius = self.variant.radius(cx);
         let bar_radius = self
             .bar_radius
-            .unwrap_or_else(|| self.variant.tab_bar_radius(self.size, cx));
+            .unwrap_or_else(|| self.variant.tab_bar_radius(cx));
         let inner_radius = self.variant.inner_radius(self.size, bar_radius);
         let inner_paddings = self.variant.inner_paddings(self.size);
         // QIRO (Pill with a prefix or suffix): the pill pads its whole
@@ -867,7 +862,6 @@ impl RenderOnce for Tab {
         } else {
             (tab_style.inner_bg, hover_style.inner_bg)
         };
-        let inner_shadow = tab_style.shadow && !segmented_indicator_active;
 
         // When a sliding indicator is active and ready, it alone represents the
         // selected state. Suppress the selected tab's own active background/border
@@ -955,7 +949,6 @@ impl RenderOnce for Tab {
             })
             .bg(inner_bg)
             .rounded(inner_radius)
-            .when(inner_shadow, |this| this.shadow_xs())
             .hover(|this| this.bg(hover_inner_bg).rounded(inner_radius));
 
         let inner_element = if animate_fg {
@@ -1116,8 +1109,7 @@ impl RenderOnce for Tab {
                                 .w_full()
                                 .h(inner_height)
                                 .bg(inline_inner_bg)
-                                .rounded(inner_radius)
-                                .when(tab_style.shadow, |this| this.shadow_sm()),
+                                .rounded(inner_radius),
                         ),
                 )
             })

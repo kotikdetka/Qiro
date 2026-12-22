@@ -37,6 +37,10 @@ pub const KEEP_CRASH_FILES: usize = 10;
 
 const CRASH_PREFIX: &str = "crash-";
 const CAUGHT_PREFIX: &str = "panic-caught-";
+/// A run that ended with no sign of a crash: killed (Task Manager, a
+/// forced restart, a debugger) or powered off. Kept for the log, never
+/// announced as "closed unexpectedly".
+const ENDED_PREFIX: &str = "ended-";
 const CRASH_SUFFIX: &str = ".txt";
 /// Unix seconds of the last clean quit, or of the last crash the user was
 /// told about.
@@ -60,6 +64,8 @@ const MAX_CAUGHT_SITES: usize = 32;
 pub enum ReportKind {
     Crash,
     Caught,
+    /// Left its `running` file but no panic, native fault or TDLib fatal.
+    Ended,
 }
 
 impl ReportKind {
@@ -76,6 +82,7 @@ impl ReportKind {
         match self {
             Self::Crash => CRASH_PREFIX,
             Self::Caught => CAUGHT_PREFIX,
+            Self::Ended => ENDED_PREFIX,
         }
     }
 }
@@ -202,7 +209,7 @@ fn format_report(details: &CrashDetails<'_>) -> String {
          backtrace:\n{backtrace}\n",
         version = crate::version::APP,
         outcome = match details.kind {
-            ReportKind::Crash => "",
+            ReportKind::Crash | ReportKind::Ended => "",
             ReportKind::Caught => " (caught; Qiro kept running)",
         },
         os = std::env::consts::OS,
@@ -436,7 +443,13 @@ fn report_unfinished_run(
     }
     let unix_secs = report_date(dir, started, session_start);
     let report = format_unfinished_report(previous, fatal, unix_secs);
-    write_report_file(dir, ReportKind::Crash, unix_secs, &report, KEEP_CRASH_FILES).map(|_| ())
+    // Without a fatal there is no sign of a crash: the process was ended
+    // from outside, and Qiro does not say it closed unexpectedly.
+    let kind = match fatal {
+        Some(_) => ReportKind::Crash,
+        None => ReportKind::Ended,
+    };
+    write_report_file(dir, kind, unix_secs, &report, KEEP_CRASH_FILES).map(|_| ())
 }
 
 /// Dated inside (marker, this run): pending_crash shows reports newer than
@@ -806,7 +819,7 @@ mod tests {
     }
 
     #[test]
-    fn a_leftover_running_file_becomes_a_pending_crash_once() {
+    fn a_killed_run_is_logged_but_not_announced() {
         let root = temp_root("sentinel");
         let dir = log_dir(&root);
         write_marker(&dir, 1_000).unwrap();
@@ -819,13 +832,17 @@ mod tests {
             "first run: nothing"
         );
 
-        // Run B finds it.
+        // Run B finds it, logs it and says nothing.
         begin_run_for_session(&root, 3_000, 12);
-        let crash = pending_crash_before(&root, 3_000).expect("unfinished run reported");
-        assert_eq!(crash.unix_secs, 2_000);
-        let text = std::fs::read_to_string(&crash.path).unwrap();
+        assert_eq!(
+            pending_crash_before(&root, 3_000),
+            None,
+            "a kill is no crash"
+        );
+        let ended = report_files(&dir, ReportKind::Ended);
+        assert_eq!(ended.len(), 1);
+        let text = std::fs::read_to_string(&ended[0].1).unwrap();
         assert!(text.contains("pid 11"));
-        acknowledge(&root, &crash);
 
         // Run B quits cleanly: run C sees nothing.
         mark_clean_exit_for_session(&root, 3_000, 3_500);

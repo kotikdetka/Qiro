@@ -123,12 +123,9 @@ impl QiroApp {
                 cx,
             ));
         } else if loading {
-            tab = tab.child(
-                div()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(tr(keys::Q_CHAT_LOADING_SIMILAR_CHANNELS)),
-            );
+            tab = tab.child(crate::ui::scroll_load::waiting_block(
+                "chat-loading-similar-channels",
+            ));
         } else if total == 0 {
             tab = tab.child(
                 div()
@@ -179,7 +176,12 @@ impl QiroApp {
                 .chats
                 .get(&row.chat_id.0)
                 .map(|chat| chat.title.clone())
-                .unwrap_or_else(|| format!("chat {}", row.chat_id.0));
+                .unwrap_or_else(|| {
+                    tr_with(
+                        keys::Q_CORE_CHAT,
+                        &[("chat_id", &row.chat_id.0.to_string())],
+                    )
+                });
             block = block.child(self.search_media_row(row, chat_title, cx));
         }
         Some(block.into_any_element())
@@ -288,8 +290,7 @@ impl QiroApp {
                     .flex_none()
                     .flex()
                     .justify_center()
-                    .text_lg()
-                    .child(glyph)
+                    .child(crate::ui::emoji_sprites::drawn(glyph, px(18.)))
                     .into_any_element(),
             })
             .child(
@@ -357,15 +358,7 @@ impl QiroApp {
         }
         if tabs.loading_more() {
             return Some(
-                div()
-                    .id("search-loading-more")
-                    .flex()
-                    .justify_center()
-                    .py_1()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr(keys::Q_CHAT_LOADING_2))
-                    .into_any_element(),
+                crate::ui::scroll_load::loading_row("search-loading-more", cx).into_any_element(),
             );
         }
         None

@@ -5,13 +5,17 @@
 
 use super::app::QiroApp;
 use super::gift_market_state::MarketBox;
-use super::gift_market_ui::{BoxView, collectible_tile, price_line};
+use super::gift_market_ui::{
+    BoxView, GRID_TILE, GRID_TILE_HEIGHT, collectible_grid, collectible_tile, price_line,
+};
+use super::gift_send_ui::waiting_tiles;
 use super::image_budget::{Fit, sized_media};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenu, PopupMenuItem};
 use gpui_kit::component::*;
+use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::gift_market::{
     AttributeId, AttributeKind, ResaleFilter, ResaleSort, listing_price, resale_count_label,
@@ -22,9 +26,6 @@ use qiro::premium_hub::group_digits;
 use qiro::state::Session;
 use qiro::telegram::envelope::StickerContent;
 use std::path::PathBuf;
-
-/// Grid tile width in the resale box.
-const TILE: f32 = 124.;
 
 /// One row of an attribute menu, captured for the menu builder.
 #[derive(Clone)]
@@ -238,7 +239,7 @@ impl QiroApp {
                     .child(tr(keys::GIFT_RESALE_SEARCH_NONE)),
             );
         }
-        let mut grid = div().flex().flex_wrap().gap_2();
+        let mut grid = collectible_grid();
         for listing in &search.listings {
             let gift = &listing.gift;
             let name = gift.name.clone();
@@ -251,20 +252,27 @@ impl QiroApp {
             );
             let price =
                 listing_price(gift, false).map(|price| price_line(price, gpui_kit::white()));
-            let tile =
-                collectible_tile(("resale-tile", gift.id as u64), gift, session, &roots, TILE)
-                    .children(price.map(|price| {
-                        div()
-                            .px_2()
-                            .py_0p5()
-                            .rounded_full()
-                            .bg(gpui_kit::black().opacity(0.25))
-                            .child(price)
-                    }));
+            let tile = collectible_tile(
+                self,
+                ("resale-tile", gift.id as u64),
+                gift,
+                &roots,
+                GRID_TILE,
+                cx,
+            )
+            .w_full()
+            .children(price.map(|price| {
+                div()
+                    .px_2()
+                    .py_0p5()
+                    .rounded_full()
+                    .bg(gpui_kit::black().opacity(0.25))
+                    .child(price)
+            }));
             grid = grid.child(
                 div()
                     .id(SharedString::from(format!("resale-{name}")))
-                    .rounded_lg()
+                    .rounded(px(16.))
                     .cursor_pointer()
                     .tab_index(0)
                     .role(Role::Button)
@@ -275,15 +283,12 @@ impl QiroApp {
                     .child(tile),
             );
         }
-        body = body.child(grid);
-        if search.load.is_loading() {
-            body = body.child(
-                div()
-                    .text_sm()
-                    .text_color(muted)
-                    .child(tr(keys::Q_MONEY_LOADING)),
-            );
-        } else if search.has_more() {
+        let loading = search.load.is_loading();
+        body = body.child(grid.when(loading, |grid| {
+            let blank = if search.listings.is_empty() { 12 } else { 3 };
+            grid.children(waiting_tiles(blank, GRID_TILE_HEIGHT))
+        }));
+        if !loading && search.has_more() {
             body = body.child(
                 Button::new("resale-more")
                     .label(tr(keys::Q_MONEY_SHOW_MORE))
@@ -296,6 +301,7 @@ impl QiroApp {
             .flex()
             .justify_between()
             .gap_2()
+            .flex_wrap_reverse()
             .child(
                 Button::new("resale-stars-only")
                     .label(if stars_only {
@@ -307,8 +313,7 @@ impl QiroApp {
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.edit_resale_filter(|f| f.stars_only = !stars_only, cx);
                     })),
-            )
-            .child(self.market_back_button("resale-back", tr(keys::Q_MONEY_BACK), cx));
+            );
         BoxView::new(title, body).footer(footer).wide()
     }
 

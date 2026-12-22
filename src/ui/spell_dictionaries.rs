@@ -10,6 +10,7 @@
 //! languages in the OS, as in tdesktop.
 #![deny(clippy::indexing_slicing)]
 
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -335,6 +336,7 @@ impl QiroApp {
                         this.toggle_dictionary(&toggle_code, on, cx);
                     })),
             )
+            .switch_row()
             .into_any_element()
     }
 

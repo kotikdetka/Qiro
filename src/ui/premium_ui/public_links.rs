@@ -50,7 +50,8 @@ impl QiroApp {
                             .child(
                                 Button::new("public-links-retry")
                                     .label(tr(keys::Q_CHAT_RETRY))
-                                    .ghost()
+                                    .secondary()
+                                    .rounded_full()
                                     .small()
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if let Some(live) = this.live.as_mut() {
@@ -64,12 +65,9 @@ impl QiroApp {
             }
             _ => {
                 return list
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(muted)
-                            .child(tr(keys::Q_PEOPLE_LOADING)),
-                    )
+                    .child(crate::ui::scroll_load::waiting_block(
+                        "public-links-loading",
+                    ))
                     .into_any_element();
             }
         };
@@ -162,6 +160,7 @@ impl QiroApp {
             alert
                 .description(text.clone())
                 .ok_text(tr(keys::CHANNELS_TOO_MUCH_PUBLIC_REVOKE))
+                .ok_variant(gpui_kit::component::button::ButtonVariant::Danger)
                 .cancel_text(tr(keys::CANCEL))
                 .show_cancel(true)
                 .on_ok(move |_, _, cx| {

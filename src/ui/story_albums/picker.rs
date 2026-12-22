@@ -303,12 +303,16 @@ impl QiroApp {
                 })
                 .detach();
             }));
-        if tiles.is_empty() {
+        if tiles.is_empty() && !loading {
             grid = grid.child(
                 div()
-                    .text_sm()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr(keys::Q_MEDIA_ALBUM_NO_STORIES_TO_ADD)),
+                    .w_full()
+                    .child(crate::ui::chrome::empty_state::empty_state(
+                        "story-album-picker-empty",
+                        gpui_kit::assets::IconName::Image,
+                        tr(keys::Q_MEDIA_ALBUM_NO_STORIES_TO_ADD),
+                        cx,
+                    )),
             );
         }
         for tile in tiles {
@@ -329,34 +333,14 @@ impl QiroApp {
             .flex()
             .flex_col()
             .gap_2()
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(
-                        Button::new("story-album-picker-back")
-                            .icon(gpui_kit::assets::IconName::ArrowLeft)
-                            .tooltip(tr(keys::Q_MEDIA_ALBUMS))
-                            .accessibility_label(tr(keys::Q_MEDIA_ALBUMS))
-                            .ghost()
-                            .text_color(cx.theme().foreground)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.close_album_picker(cx);
-                            })),
-                    )
-                    .child(
-                        div()
-                            .font_semibold()
-                            .text_color(cx.theme().foreground)
-                            .child(tr(keys::Q_MEDIA_ALBUM_ADD_STORIES_TITLE)),
-                    ),
-            )
             .child(grid)
             .child(
-                div().flex().justify_end().child(
+                div().flex().child(
                     Button::new("story-album-picker-confirm")
                         .primary()
+                        .rounded_full()
+                        .h(px(44.))
+                        .flex_1()
                         .label(label)
                         .disabled(disabled)
                         .on_click(cx.listener(move |this, _, _, cx| match target {
@@ -395,8 +379,8 @@ impl QiroApp {
             })
             .children(crate::ui::select_check::picked_tile(
                 mark,
-                // The tile's own `rounded_md`.
-                Corners::all(px(6.)),
+                // The tile's own radius.
+                Corners::all(px(16.)),
                 cx,
             ))
             .children(crate::ui::select_check::tile_check(mark, cx))

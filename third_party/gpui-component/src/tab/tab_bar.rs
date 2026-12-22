@@ -19,7 +19,7 @@ use crate::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenu, PopupMenuIt
 use crate::scroll::ScrollableMask;
 use crate::{
     ActiveTheme, ElementExt, Icon, InteractiveElementExt as _, Selectable, Sizable, Size,
-    StyledExt, h_flex, styled::raised_shadow,
+    StyledExt, h_flex,
 };
 
 struct TabIndicatorBounds {
@@ -159,7 +159,7 @@ impl TabBar {
     /// The bar's corner radius: its own, or the variant's for its size.
     fn corner_radius(&self, cx: &App) -> Pixels {
         self.bar_radius
-            .unwrap_or_else(|| self.variant.tab_bar_radius(self.size, cx))
+            .unwrap_or_else(|| self.variant.tab_bar_radius(cx))
     }
 
     /// Set the Tab variant to Underline, all children will inherit the variant.
@@ -362,9 +362,7 @@ impl TabBar {
                         .rounded(inner_radius)
                         .map(|pill| match selection_glass {
                             Some(lens) => pill.backdrop_glass(Some(lens)),
-                            None => pill
-                                .bg(cx.theme().tokens.background)
-                                .shadow(raised_shadow()),
+                            None => pill.bg(cx.theme().tokens.primary),
                         }),
                 ),
                 TabVariant::Pill => el.flex().items_center().child(

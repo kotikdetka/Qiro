@@ -1,6 +1,7 @@
 //! Reducer for the read-only TON wallet (`crate::ton_wallet`): the own
 //! state, history, NFTs, profile addresses and exchange rates. Answers only
 //! land when they match the request that asked for them.
+use crate::lang::{keys, tr, tr_with};
 use crate::state::*;
 use crate::ton_wallet::{
     MoneyDetail, ProfileAddress, TonWalletPayload, TonWalletPurpose, WalletTx,
@@ -187,16 +188,24 @@ impl Session {
             }
             TonWalletPurpose::Transactions => {
                 if let Some(money) = wallet.money.as_mut() {
-                    money
-                        .history
-                        .fail(request, format!("Couldn't load transactions: {reason}"));
+                    money.history.fail(
+                        request,
+                        tr_with(
+                            keys::Q_CORE_COULDNT_LOAD_TRANSACTIONS_2,
+                            &[("reason", &reason.to_string())],
+                        ),
+                    );
                 }
             }
             TonWalletPurpose::Nfts => {
                 if let Some(money) = wallet.money.as_mut() {
-                    money
-                        .nfts
-                        .fail(request, format!("Couldn't load collectibles: {reason}"));
+                    money.nfts.fail(
+                        request,
+                        tr_with(
+                            keys::Q_CORE_COULDNT_LOAD_COLLECTIBLES,
+                            &[("reason", &reason.to_string())],
+                        ),
+                    );
                 }
             }
             // The row stays off, and the next open of the profile asks
@@ -216,8 +225,10 @@ impl Session {
                 if let Some(money) = wallet.money.as_mut()
                     && money.tx_lookup_waits_for(request)
                 {
-                    money.detail =
-                        MoneyDetail::LookupFailed(format!("Couldn't load the transfer: {reason}"));
+                    money.detail = MoneyDetail::LookupFailed(tr_with(
+                        keys::Q_CORE_COULDNT_LOAD_THE_TRANSFER,
+                        &[("reason", &reason.to_string())],
+                    ));
                 }
             }
         }
@@ -237,7 +248,7 @@ impl Session {
             let wallet = &mut self.ton_wallet;
             wallet.own.failed(
                 pending.map(|p| p.id),
-                "the wallet state did not arrive",
+                tr(keys::Q_CORE_THE_WALLET_STATE_DID_NOT_ARRIVE),
                 false,
             );
         }

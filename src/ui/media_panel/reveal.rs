@@ -37,12 +37,21 @@ pub(super) fn opening(shown: f32) -> (f32, f32, f32) {
 }
 
 impl QiroApp {
+    /// Whether the panel floats over the composer: open, and neither a
+    /// selector nor hosted by the story viewer, a title box or the send box.
+    pub(in crate::ui) fn media_panel_over_composer(&self) -> bool {
+        self.pickers.media_panel.panel_mode == super::PanelMode::Compose
+            && !self.story_reply_panel_active()
+            && !(self.text_field_emoji_active() || self.send_box_shown() || self.poll_pick_active())
+    }
+
     /// The panel over the composer this frame: the open one, or the one
     /// fading out after it closed. `None` once it is gone.
     pub(in crate::ui) fn media_panel_reveal(
         &mut self,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        self.drop_lost_poll_pick(cx);
         let state = self
             .media_panel_over_composer()
             .then_some(self.pickers.media_panel.tab);

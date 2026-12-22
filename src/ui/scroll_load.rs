@@ -137,6 +137,21 @@ pub(super) fn loading_row(id: impl Into<ElementId>, cx: &App) -> impl IntoElemen
         .child(tr(keys::PROFILE_LOADING))
 }
 
+/// What holds a list's place until its first answer (DESIGN.md
+/// «Ожидание — заглушка»): blank rows, never a "Loading…" line.
+pub(super) fn waiting_block(id: impl Into<ElementId>) -> Stateful<Div> {
+    div()
+        .id(id)
+        .w_full()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .py_1()
+        .role(Role::Status)
+        .aria_label(tr(keys::PROFILE_LOADING))
+        .children(super::gift_send_ui::waiting_rows(3))
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Asked, load_due, near_end};

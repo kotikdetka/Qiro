@@ -74,14 +74,14 @@ impl QiroApp {
                 .w(px(360.))
                 .h(px(640.))
                 .aspect_ratio(px(360.) / px(640.))
-                .rounded_md()
+                .rounded(px(chrome::MEDIA_RADIUS))
                 .object_fit(ObjectFit::Contain)
                 .bg(chrome::frame_bg())
                 .with_fallback(move || {
                     div()
                         .w(px(360.))
                         .h(px(640.))
-                        .rounded_md()
+                        .rounded(px(chrome::MEDIA_RADIUS))
                         .bg(chrome::frame_bg())
                         .flex()
                         .items_center()
@@ -155,7 +155,7 @@ impl QiroApp {
                 .id(("story-viewer-loading", item.story_id as u64))
                 .w(px(360.))
                 .h(px(640.))
-                .rounded_md()
+                .rounded(px(chrome::MEDIA_RADIUS))
                 .bg(chrome::frame_bg())
                 .flex()
                 .items_center()
@@ -234,7 +234,9 @@ impl QiroApp {
             .id(("story-viewer-media", item.story_id as u64))
             .relative()
             .w(px(360.))
+            .rounded(px(chrome::MEDIA_RADIUS))
             .overflow_hidden()
+            .clip_rounded()
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| this.story_hold(true, cx)),
@@ -299,6 +301,7 @@ impl QiroApp {
             .child(
                 // click-through-ok: the story panel over it occludes.
                 div()
+                    // square: the story viewer's full-window backdrop.
                     .id("story-viewer-backdrop")
                     .occlude()
                     .absolute()
@@ -306,7 +309,7 @@ impl QiroApp {
                     .left_0()
                     .right_0()
                     .bottom_0()
-                    .bg(scrim())
+                    .bg(chrome::backdrop())
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.close_story_viewer(cx);
                     })),

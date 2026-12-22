@@ -22,8 +22,6 @@ use std::rc::Rc;
 /// The Increase Limit badge (tdesktop `CustomEmojiTextBadge(u"x50"_q)`).
 const LIMIT_BADGE: &str = "x50";
 
-const CLOSE_BUTTON_ROOM: f32 = 28.;
-
 impl QiroApp {
     fn build_ai_compose_dialog(
         app: &Entity<QiroApp>,
@@ -104,7 +102,7 @@ impl QiroApp {
     }
 
     /// "AI Editor", a sparkle while loading (tdesktop appends one to the
-    /// title), and the info button left of the kit's close button.
+    /// title), and the info button in the header's right corner.
     fn ai_compose_title(&self, cx: &mut Context<Self>) -> AnyElement {
         let loading = self
             .ai_compose
@@ -112,11 +110,9 @@ impl QiroApp {
             .as_ref()
             .is_some_and(|open| open.ai.loading());
         let primary = cx.theme().primary;
-        h_flex()
-            .w_full()
+        let title = h_flex()
             .items_center()
             .gap_1p5()
-            .pr(px(CLOSE_BUTTON_ROOM))
             .child(dialog_heading(tr(keys::AI_COMPOSE_TITLE)))
             .when(loading, |row| {
                 row.child(
@@ -124,20 +120,18 @@ impl QiroApp {
                         .size(px(14.))
                         .text_color(primary),
                 )
-            })
-            .child(div().flex_1())
-            .child(
-                Button::new("ai-compose-info")
-                    .ghost()
-                    .small()
-                    .icon(IconName::Info)
-                    .tooltip(tr(keys::SR_AI_COMPOSE_INFO))
-                    .accessibility_label(tr(keys::SR_AI_COMPOSE_INFO))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.set_ai_compose_view(AiComposeView::About, cx);
-                    })),
-            )
-            .into_any_element()
+            });
+        let info = Button::new("ai-compose-info")
+            .secondary()
+            .rounded_full()
+            .size(px(36.))
+            .icon(IconName::Info)
+            .tooltip(tr(keys::SR_AI_COMPOSE_INFO))
+            .accessibility_label(tr(keys::SR_AI_COMPOSE_INFO))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.set_ai_compose_view(AiComposeView::About, cx);
+            }));
+        crate::ui::shell::dialog_title_with_action(title, Some(info.into_any_element()), false)
     }
 
     fn ai_compose_footer(&self, cx: &mut Context<Self>) -> AnyElement {

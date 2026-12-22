@@ -10,6 +10,7 @@
 //! platform yet), so the state machine is fed key events by the UI and told
 //! the time explicitly; it never reads a clock.
 
+use crate::lang::{keys, tr_with};
 use serde::{Deserialize, Serialize};
 
 /// Default key: Space, like most voice apps.
@@ -37,7 +38,10 @@ pub fn delay_label(delay_ms: u32) -> String {
     if delay_ms < 1000 {
         format!("Release delay: {delay_ms} ms")
     } else {
-        format!("Release delay: {:.2} s", f64::from(delay_ms) / 1000.0)
+        tr_with(
+            keys::Q_CORE_RELEASE_DELAY_S,
+            &[("delay_ms", &format!("{:.2}", f64::from(delay_ms) / 1000.0))],
+        )
     }
 }
 

@@ -199,7 +199,12 @@ pub fn copy(suggestion: &Suggestion, names: &[String], phone: &str) -> (String, 
         Suggestion::Birthdays(ids) if ids.len() == 1 => (
             tr_with(
                 keys::Q_CHATLIST_BIRTHDAY_ONE,
-                &[("name", names.first().map_or("a contact", String::as_str))],
+                &[(
+                    "name",
+                    names
+                        .first()
+                        .map_or(tr(keys::Q_CORE_A_CONTACT), String::as_str),
+                )],
             ),
             tr(keys::Q_CHATLIST_SEND_GIFT).into(),
         ),

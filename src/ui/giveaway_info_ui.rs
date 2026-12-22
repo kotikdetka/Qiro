@@ -17,7 +17,7 @@ use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::giveaway::{AboutText, GiveawayTextContext, about_text};
 use qiro::ids::{ChatId, MessageId};
-use qiro::lang::{keys, tr};
+use qiro::lang::{keys, tr, tr_with};
 use qiro::local_time::{civil_local, day_label, hhmm, now_unix};
 use qiro::state::{GiveawayInfoLookup, Session};
 use qiro::telegram::envelope::{GiftCard, GiftCardKind, GiveawayInfoData, GiveawaySummary};
@@ -30,10 +30,15 @@ pub(super) fn day_text(unix: i32) -> String {
 /// "October 6 at 14:05" (tdesktop `langDateTime`).
 pub(super) fn date_time_text(unix: i32) -> String {
     let at = civil_local(i64::from(unix));
-    format!(
-        "{} at {}",
-        day_label(&at, &civil_local(now_unix())),
-        hhmm(&at)
+    tr_with(
+        keys::Q_CORE_AT_2,
+        &[
+            (
+                "now_unix",
+                &(day_label(&at, &civil_local(now_unix()))).to_string(),
+            ),
+            ("at", &hhmm(&at).to_string()),
+        ],
     )
 }
 
@@ -171,12 +176,9 @@ impl QiroApp {
         let mut body = div().flex().flex_col().gap_2();
         if lookup.is_loading() {
             return body
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(text_muted())
-                        .child(tr(keys::Q_MONEY_LOADING_THE_GIVEAWAY)),
-                )
+                .child(crate::ui::scroll_load::waiting_block(
+                    "money-loading-the-giveaway",
+                ))
                 .into_any_element();
         }
         let Some(text) = about_for(session, lookup) else {
@@ -259,6 +261,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .when_some(prize_code, |footer, code| {
                     footer.child(
                         Button::new("giveaway-view-prize")

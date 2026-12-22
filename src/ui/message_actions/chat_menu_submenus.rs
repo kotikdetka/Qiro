@@ -47,7 +47,7 @@ pub(super) fn menu_row<I: Into<ElementId>>(
         .items_center()
         .gap_3()
         .px_3()
-        .py_1p5()
+        .py_1()
         .menu_row_corners(items, cx)
         .cursor_pointer()
         .text_sm()
@@ -57,8 +57,8 @@ pub(super) fn menu_row<I: Into<ElementId>>(
         .role(gpui_kit::Role::MenuItem)
         .aria_label(label.clone())
         .child(match icon {
-            Some(icon) => Icon::new(icon).size(px(16.)).into_any_element(),
-            None => div().size(px(16.)).into_any_element(),
+            Some(icon) => crate::ui::pressable::row_icon(icon).into_any_element(),
+            None => div().size(px(24.)).into_any_element(),
         })
         .child(div().flex_1().child(label))
 }
@@ -166,7 +166,7 @@ impl QiroApp {
             &self.frame.menu.items,
             cx,
         )
-        .child(Icon::new(IconName::ChevronRight).size(px(14.)))
+        .child(Icon::new(IconName::ChevronRight).size(px(16.)))
         .menu_aim_row(row_key(MUTE_ROW_ORDER), cx)
         .on_click(cx.listener(|this, _, _, cx| {
             this.open_chat_submenu(ChatMenuSubmenu::Mute, cx);
@@ -317,7 +317,7 @@ impl QiroApp {
             &self.frame.menu.items,
             cx,
         )
-        .child(Icon::new(IconName::ChevronRight).size(px(14.)))
+        .child(Icon::new(IconName::ChevronRight).size(px(16.)))
         .menu_aim_row(row_key(FOLDERS_ROW_ORDER), cx)
         .on_click(cx.listener(|this, _, _, cx| {
             this.open_chat_submenu(ChatMenuSubmenu::Folders, cx);

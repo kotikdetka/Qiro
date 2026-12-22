@@ -1,4 +1,5 @@
 //! Failed requests for global and in-chat search, top chats and date jumps.
+use crate::lang::{keys, tr_with};
 use crate::state::*;
 
 impl Session {
@@ -13,15 +14,15 @@ impl Session {
     ) {
         match pending.map(|p| p.purpose) {
             Some(RequestPurpose::RemoveRecentlyFoundChat) => {
-                self.chats_state.chat_action_error.push(format!(
-                    "could not remove the recent search (error {})",
-                    err.code
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_REMOVE_THE_RECENT_SEARCH_ERROR,
+                    &[("code", &err.code.to_string())],
                 ));
             }
             Some(RequestPurpose::RemoveTopChat | RequestPurpose::SetTopChatsDisabled) => {
-                self.chats_state.chat_action_error.push(format!(
-                    "could not update frequent contacts (error {})",
-                    err.code
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_UPDATE_FREQUENT_CONTACTS_ERROR,
+                    &[("code", &err.code.to_string())],
                 ));
             }
             _ => {}
@@ -30,14 +31,20 @@ impl Session {
             Some(RequestPurpose::GetTopChats) => {
                 self.search.search.top_chats.failed(
                     pending.map(|p| p.id),
-                    format!("error {}", err.code),
+                    tr_with(
+                        keys::Q_OPS_ERR_ERROR_CODE,
+                        &[("code", &err.code.to_string())],
+                    ),
                     false,
                 );
             }
             Some(RequestPurpose::GetRecommendedChats) => {
                 self.search.search.tabs.recommended.failed(
                     pending.map(|p| p.id),
-                    format!("error {}", err.code),
+                    tr_with(
+                        keys::Q_OPS_ERR_ERROR_CODE,
+                        &[("code", &err.code.to_string())],
+                    ),
                     false,
                 );
             }

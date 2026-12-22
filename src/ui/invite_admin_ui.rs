@@ -10,7 +10,7 @@ use gpui_kit::component::button::*;
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::ids::ChatId;
-use qiro::lang::{keys, tr, tr_with};
+use qiro::lang::{keys, tr, tr_with, trn};
 use qiro::local_time::{civil_local, day_label, now_unix};
 use qiro::state::{InviteLinkCountsFetch, InviteLinkFetch, InviteLinkMembersState, PageStage};
 use qiro::telegram::envelope::StarSubscriptionPricing;
@@ -21,18 +21,6 @@ pub(crate) fn subscription_price_label(pricing: &StarSubscriptionPricing) -> Str
         keys::Q_OPS_STARS_MONTH,
         &[("star_count", &pricing.star_count.to_string())],
     )
-}
-
-/// The "Loading..." line of the invite-link blocks, with the kit spinner.
-pub(crate) fn loading_row(color: Hsla) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .gap_2()
-        .text_xs()
-        .text_color(color)
-        .child(gpui_kit::component::spinner::Spinner::new().xsmall())
-        .child(tr(keys::Q_OPS_LOADING))
 }
 
 /// "3 invite links" / "1 invite link", with revoked links appended
@@ -66,7 +54,10 @@ pub(crate) fn joined_label(date: i32, via_folder: bool) -> String {
     }
     let at = civil_local(i64::from(date));
     let now = civil_local(now_unix());
-    format!("joined {}", day_label(&at, &now))
+    tr_with(
+        keys::Q_CORE_JOINED,
+        &[("now", &day_label(&at, &now).to_string())],
+    )
 }
 
 impl QiroApp {
@@ -236,6 +227,7 @@ impl QiroApp {
                 .title(tr(keys::Q_OPS_DELETE_ALL_REVOKED_LINKS))
                 .description(tr(keys::GROUP_INVITE_DELETE_ALL_SURE))
                 .ok_text(tr(keys::GROUP_INVITE_CONTEXT_DELETE))
+                .ok_variant(gpui_kit::component::button::ButtonVariant::Danger)
                 .cancel_text(tr(keys::CANCEL))
                 .show_cancel(true)
                 .on_ok(move |_, _, cx| {
@@ -305,7 +297,7 @@ impl QiroApp {
             } else if state.total_count == 1 {
                 tr(keys::Q_OPS_1_JOINED).to_string()
             } else {
-                format!("{} joined", state.total_count)
+                trn(keys::Q_CORE_JOINED_COUNT, state.total_count)
             },
             cx,
         ));
@@ -330,12 +322,10 @@ impl QiroApp {
             block = block.child(div().text_xs().text_color(muted).child(error));
         }
         if state.loading() {
-            block = block.child(
-                div()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(tr(keys::Q_OPS_LOADING)),
-            );
+            block = block.child(crate::ui::scroll_load::loading_row(
+                "invite-link-members-loading",
+                cx,
+            ));
         } else if (state.members.len() as i32) < state.total_count {
             block = block.child(
                 Button::new("invite-link-members-more")
@@ -458,7 +448,9 @@ impl QiroApp {
             .cloned();
         match fetch {
             None | Some(InviteLinkFetch::Loading(_)) => {
-                block = block.child(loading_row(muted));
+                block = block.child(crate::ui::scroll_load::waiting_block(
+                    "invite-links-waiting",
+                ));
             }
             Some(InviteLinkFetch::Failed(message)) => {
                 block = block.child(div().text_xs().text_color(muted).child(message));
@@ -489,37 +481,36 @@ impl QiroApp {
                     } else {
                         link.name.clone()
                     };
-                    block = block.child(
-                        div()
-                            .id(("revoked-link-row", index as u64))
-                            .flex()
-                            .items_center()
-                            .w_full()
-                            .gap_1()
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .child(div().text_sm().truncate().child(name))
-                                    .child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(muted)
-                                            .child(format!("{} uses", link.member_count)),
-                                    ),
-                            )
-                            .child(
-                                Button::new(format!("revoked-link-delete-{index}"))
-                                    .label(tr(keys::GROUP_INVITE_CONTEXT_DELETE))
-                                    .ghost()
-                                    .small()
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.delete_revoked_link(chat_id, &delete_link, cx);
-                                    })),
-                            ),
-                    );
+                    block =
+                        block.child(
+                            div()
+                                .id(("revoked-link-row", index as u64))
+                                .flex()
+                                .items_center()
+                                .w_full()
+                                .gap_1()
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_col()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .child(div().text_sm().truncate().child(name))
+                                        .child(div().text_xs().text_color(muted).child(trn(
+                                            keys::Q_CORE_USES_COUNT,
+                                            link.member_count,
+                                        ))),
+                                )
+                                .child(
+                                    Button::new(format!("revoked-link-delete-{index}"))
+                                        .label(tr(keys::GROUP_INVITE_CONTEXT_DELETE))
+                                        .ghost()
+                                        .small()
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            this.delete_revoked_link(chat_id, &delete_link, cx);
+                                        })),
+                                ),
+                        );
                 }
             }
         }

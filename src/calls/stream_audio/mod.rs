@@ -192,7 +192,7 @@ impl StreamPlayer {
         #[cfg(not(feature = "ui"))]
         {
             let _ = (device, volume, muted);
-            Err("This build has no audio output.".into())
+            Err(crate::lang::tr(crate::lang::keys::Q_CORE_THIS_BUILD_HAS_NO_AUDIO_OUTPUT).into())
         }
     }
 

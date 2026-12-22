@@ -131,7 +131,9 @@ impl QiroApp {
             let chat = self.session().and_then(|s| s.chats.get(&id.0));
             (
                 pinned,
-                chat.is_some_and(|chat| chat.is_muted()),
+                self.session()
+                    .zip(chat)
+                    .is_some_and(|(s, chat)| s.effective_muted(chat)),
                 chat.is_some_and(|chat| chat.in_archive()),
             )
         }))

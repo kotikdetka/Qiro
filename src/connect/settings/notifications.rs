@@ -1,5 +1,6 @@
 //! Connect driver: chat, scope and reaction notification settings and sounds.
 use super::*;
+use crate::lang::{keys, tr};
 
 impl<S: JsonSender> ConnectDriver<S> {
     /// notification settings and clears `use_default_mute_for` (Unigram).
@@ -95,7 +96,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             Err(err) => {
                 self.session.requests.take(extra);
                 // The list says so with its Retry; nothing asks again by itself.
-                list.fail("could not send the request");
+                list.fail(tr(keys::Q_CORE_COULD_NOT_SEND_THE_REQUEST));
                 Err(err)
             }
         }
@@ -272,7 +273,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 self.session
                     .settings
                     .saved_sounds
-                    .fail("The saved sounds request was not sent.");
+                    .fail(tr(keys::Q_CORE_THE_SAVED_SOUNDS_REQUEST_WAS_NOT_SENT));
                 Err(err)
             }
         }

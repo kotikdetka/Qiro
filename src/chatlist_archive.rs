@@ -167,23 +167,27 @@ impl ArchiveRowSummary {
 }
 
 /// Title of the "How does it work?" box (`lng_archive_hint_title`).
-pub const ARCHIVE_HINT_TITLE: &str = "This is your Archive";
+pub fn archive_hint_title() -> &'static str {
+    tr(keys::Q_CORE_ARCHIVE_HINT_TITLE)
+}
 
 /// The three sections of the box (`lng_archive_hint_section_*`).
-pub const ARCHIVE_HINT_SECTIONS: [(&str, &str); 3] = [
-    (
-        "Archived Chats",
-        "Move any chat into your Archive and back by swiping on it.",
-    ),
-    (
-        "Hiding Archive",
-        "Hide the Archive from your Main screen by swiping on it.",
-    ),
-    (
-        "Stories",
-        "Archive Stories from your contacts separately from chats with them.",
-    ),
-];
+pub fn archive_hint_sections() -> [(&'static str, &'static str); 3] {
+    [
+        (
+            tr(keys::Q_MISC_ARCHIVED_CHATS),
+            tr(keys::Q_CORE_MOVE_ANY_CHAT_INTO_YOUR_ARCHIVE_AND),
+        ),
+        (
+            tr(keys::Q_CORE_HIDING_ARCHIVE),
+            tr(keys::Q_CORE_HIDE_THE_ARCHIVE_FROM_YOUR_MAIN_SCREEN),
+        ),
+        (
+            tr(keys::Q_MEDIA_STORIES),
+            tr(keys::Q_CORE_ARCHIVE_STORIES_FROM_YOUR_CONTACTS_SEPARATELY_FR),
+        ),
+    ]
+}
 
 /// Whether a new message pulls an unmuted archived chat back to the list.
 /// tdesktop passes `unarchiveOnNewMessageCurrent() != None`, which is the
@@ -197,12 +201,13 @@ pub fn unarchive_on_new_message(keep_unmuted_chats_archived: Option<bool>) -> bo
 /// `lng_archive_hint_about_unmuted`, without the trailing link).
 pub fn archive_hint_about(unarchive_on_new_message: bool) -> &'static str {
     if unarchive_on_new_message {
-        "When you receive a new message, muted chats will remain in the Archive, while unmuted chats will be moved to Chats."
+        tr(keys::Q_CORE_WHEN_YOU_RECEIVE_A_NEW_MESSAGE_MUTED)
     } else {
-        "Archived chats will remain in the Archive when you receive a new message."
+        tr(keys::Q_CORE_ARCHIVED_CHATS_WILL_REMAIN_IN_THE_ARCHIVE)
     }
 }
 
+use crate::lang::{keys, tr};
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -214,7 +219,7 @@ mod tests {
         assert!(!unarchive_on_new_message(Some(true)));
         assert!(archive_hint_about(true).contains("unmuted chats will be moved"));
         assert!(archive_hint_about(false).starts_with("Archived chats will remain"));
-        assert_eq!(ARCHIVE_HINT_SECTIONS.len(), 3);
+        assert_eq!(archive_hint_sections().len(), 3);
     }
 
     fn chat(title: &str, date: i32, unread: bool) -> ArchivedChat {

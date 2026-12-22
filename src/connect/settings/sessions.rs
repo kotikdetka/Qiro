@@ -1,6 +1,7 @@
 //! Connect driver: device login, active sessions, account TTL, auto-delete and connected websites.
 use super::NoteSlot;
 use super::*;
+use crate::lang::{keys, tr};
 use crate::state::{AccountWrite, DeviceLogin};
 
 impl<S: JsonSender> ConnectDriver<S> {
@@ -27,7 +28,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         if let Err(error) = self.send_noted(
             NoteSlot::Sessions,
             id,
-            "The device login request was not sent.",
+            tr(keys::Q_CORE_THE_DEVICE_LOGIN_REQUEST_WAS_NOT_SENT),
             &request,
         ) {
             self.session.settings.sessions_op.failed(Some(id));
@@ -79,7 +80,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 self.session
                     .settings
                     .sessions
-                    .fail("could not send the request");
+                    .fail(tr(keys::Q_CORE_COULD_NOT_SEND_THE_REQUEST));
                 if was_stale {
                     self.session.settings.sessions_op.mark_stale();
                 }
@@ -128,7 +129,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         match self.send_noted(
             NoteSlot::Sessions,
             extra,
-            "The terminate request was not sent.",
+            tr(keys::Q_CORE_THE_TERMINATE_REQUEST_WAS_NOT_SENT),
             &terminate_session(extra, session_id),
         ) {
             Ok(extra) => Ok(extra),
@@ -154,7 +155,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         match self.send_noted(
             NoteSlot::Sessions,
             extra,
-            "The terminate request was not sent.",
+            tr(keys::Q_CORE_THE_TERMINATE_REQUEST_WAS_NOT_SENT),
             &terminate_all_other_sessions(extra),
         ) {
             Ok(extra) => Ok(extra),
@@ -372,7 +373,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         match self.send_noted(
             NoteSlot::Sessions,
             extra,
-            "The setting was not sent.",
+            tr(keys::Q_CORE_THE_SETTING_WAS_NOT_SENT),
             &json,
         ) {
             Ok(extra) => Ok(extra),
@@ -470,7 +471,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         match self.send_noted(
             NoteSlot::Websites,
             extra,
-            "The disconnect request was not sent.",
+            tr(keys::Q_CORE_THE_DISCONNECT_REQUEST_WAS_NOT_SENT),
             &disconnect_website(extra, website_id),
         ) {
             Ok(extra) => Ok(extra),
@@ -505,7 +506,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         match self.send_noted(
             NoteSlot::Websites,
             extra,
-            "The disconnect request was not sent.",
+            tr(keys::Q_CORE_THE_DISCONNECT_REQUEST_WAS_NOT_SENT),
             &disconnect_all_websites(extra),
         ) {
             Ok(extra) => Ok(extra),

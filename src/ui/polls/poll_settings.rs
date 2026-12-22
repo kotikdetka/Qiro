@@ -8,6 +8,7 @@ use super::*;
 use crate::ui::dialogs::poll::PollDialog;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use qiro::lang::{keys, tr};
 use qiro::poll::{POLL_PERIOD_PRESETS, PollClose, poll_close_max};
 
@@ -134,6 +135,7 @@ impl QiroApp {
                         cx.notify();
                     })),
             )
+            .switch_row()
             .into_any_element()
     }
 

@@ -159,14 +159,14 @@ pub fn parse_birthday(
         .parse()
         .map_err(|_| "Enter the month as a number from 1 to 12.")?;
     if !(1..=12).contains(&month) {
-        return Err("The month must be from 1 to 12.");
+        return Err(tr(keys::Q_CORE_THE_MONTH_MUST_BE_FROM_1_TO));
     }
     let year = match year.trim() {
         "" => None,
         text => {
             let year: i32 = text.parse().map_err(|_| "Enter the year as a number.")?;
             if !(FIRST_BIRTHDAY_YEAR..=current_year).contains(&year) {
-                return Err("That year is out of range.");
+                return Err(tr(keys::Q_CORE_THAT_YEAR_IS_OUT_OF_RANGE));
             }
             Some(year)
         }
@@ -180,7 +180,7 @@ pub fn parse_birthday(
         _ => 31,
     };
     if day == 0 || day > longest {
-        return Err("That day does not exist in the month.");
+        return Err(tr(keys::Q_CORE_THAT_DAY_DOES_NOT_EXIST_IN_THE));
     }
     Ok((day, month, year))
 }

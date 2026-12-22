@@ -17,6 +17,7 @@ use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -255,7 +256,7 @@ impl QiroApp {
         } else {
             tr_with(
                 keys::Q_MONEY_YOU_REACTED_WITH_STARS,
-                &[("stars", &(group_digits(pending.stars())).to_string())],
+                &[("stars", &group_digits(pending.stars()))],
             )
         };
         let seconds = pending.seconds_left(unix_ms_now());
@@ -372,7 +373,7 @@ impl QiroApp {
                         } else {
                             tr_with(
                                 keys::Q_MONEY_STARS_4,
-                                &[("group_digits", &(group_digits(already)).to_string())],
+                                &[("group_digits", &group_digits(already))],
                             )
                         },
                     )],
@@ -383,6 +384,12 @@ impl QiroApp {
                     .flex()
                     .items_center()
                     .gap_2()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(div().text_sm().child(tr(keys::PAID_REACT_SHOW_IN_TOP))),
+                    )
                     .child(
                         Switch::new("paid-reaction-top")
                             .checked(boxed.sender == PaidSender::Regular)
@@ -398,7 +405,7 @@ impl QiroApp {
                                 cx.notify();
                             })),
                     )
-                    .child(div().text_sm().child(tr(keys::PAID_REACT_SHOW_IN_TOP))),
+                    .switch_row(),
             );
             // Channels the account manages: send the Stars as one of them.
             for (ix, channel_id) in session
@@ -489,7 +496,7 @@ impl QiroApp {
                 Button::new("paid-reaction-send")
                     .label(tr_with(
                         keys::Q_MONEY_SEND,
-                        &[("group_digits", &(group_digits(amount)).to_string())],
+                        &[("group_digits", &group_digits(amount))],
                     ))
                     .primary()
                     .disabled(refusal.is_some())

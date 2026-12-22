@@ -818,7 +818,7 @@ pub(super) fn rich_media_tile(
                 .flex()
                 .items_center()
                 .gap_2()
-                .child(div().text_sm().child(emoji.to_string()))
+                .child(crate::ui::emoji_sprites::drawn(emoji, px(14.)))
                 .child(div().text_sm().font_medium().child(label)),
         )
         .into_any_element()

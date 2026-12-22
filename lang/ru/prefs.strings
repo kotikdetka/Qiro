@@ -261,9 +261,6 @@
 "qro_prefs_link_selected_text" = "Ссылка (выделенный текст)";
 "qro_prefs_load_older_messages" = "Загрузить старые сообщения";
 "qro_prefs_loading" = "Загрузка…";
-"qro_prefs_loading_archive_settings" = "Загрузка настроек архива…";
-"qro_prefs_loading_privacy_settings" = "Загрузка настроек конфиденциальности…";
-"qro_prefs_loading_wallpapers" = "Загрузка обоев…";
 "qro_prefs_local_passcode_changed" = "Код-пароль изменён";
 "qro_prefs_local_passcode_turned_off" = "Код-пароль отключён";
 "qro_prefs_local_passcode_turned_on" = "Код-пароль включён";
@@ -324,7 +321,6 @@
 "qro_prefs_not_tested" = "{kind} · не проверено";
 "qro_prefs_note_if_you_forget_your" = "Примечание: если вы забудете код-пароль, придётся выйти из Qiro и войти снова.";
 "qro_prefs_notification_settings_reset" = "Настройки уведомлений сброшены";
-"qro_prefs_notification_sound" = "Звук уведомлений: {sound_label}";
 "qro_prefs_notification_sound_volume" = "Громкость звука уведомлений";
 "qro_prefs_notify" = "Уведомлять";
 "qro_prefs_notify_about_mentions" = "Уведомлять об упоминаниях";
@@ -406,7 +402,6 @@
 "qro_prefs_recovery_email_optional" = "Резервная почта (необязательно)";
 "qro_prefs_redo" = "Повторить";
 "qro_prefs_refresh" = "Обновить";
-"qro_prefs_refreshing" = "Обновление…";
 "qro_prefs_remove_from_installed_wallpapers" = "Убрать из установленных обоев";
 "qro_prefs_remove_wallpaper" = "Удалить обои";
 "qro_prefs_rename" = "Переименовать";
@@ -488,7 +483,6 @@
 "qro_prefs_story_poster_setting_updated" = "Настройка автора историй обновлена…";
 "qro_prefs_story_poster_setting_updated_2" = "Настройка автора историй обновлена";
 "qro_prefs_story_reactions" = "Реакции на истории";
-"qro_prefs_story_sound" = "Звук историй: {story_sound_label}";
 "qro_prefs_story_sound_updated" = "Звук историй обновлён…";
 "qro_prefs_story_sound_updated_2" = "Звук историй обновлён";
 "qro_prefs_strikethrough" = "Зачёркнутый";
@@ -686,3 +680,8 @@
 "qro_prefs_wipe_action_log_out" = "Выйти из аккаунтов";
 "qro_prefs_wipe_action_everything" = "Стереть всё";
 "qro_prefs_wipe_tries_left" = "Неверный код-пароль. До стирания осталось попыток: {n}";
+"qro_prefs_who_can_message_free" = "Кто может писать мне бесплатно";
+"qro_prefs_unpaid_exceptions" = "Добавьте пользователей или целые группы, которые смогут писать Вам бесплатно.";
+"qro_prefs_previews_on" = "вкл.";
+"qro_prefs_previews_off" = "выкл.";
+"qro_prefs_allow_sound" = "Разрешить звук";

@@ -164,7 +164,13 @@ pub(in crate::ui) fn document_chip(
     let meta = if downloading_now {
         let done = file.map(|f| f.local.downloaded_size()).unwrap_or(0);
         let mut text = match (done > 0, size_label.is_empty()) {
-            (true, false) => format!("{} of {}", format_bytes(done), size_label),
+            (true, false) => tr_with(
+                keys::Q_CORE_OF_3,
+                &[
+                    ("done", &format_bytes(done)),
+                    ("size_label", &size_label.to_string()),
+                ],
+            ),
             _ => tr(keys::Q_MISC_DOWNLOADING).to_string(),
         };
         if paused_now {
@@ -402,7 +408,10 @@ pub(in crate::ui) fn format_bytes(n: i64) -> String {
     } else if n < 1024 * 1024 {
         tr_with(keys::Q_MISC_KB, &[("n_1024", &(n / 1024).to_string())])
     } else {
-        format!("{:.1} MB", n as f64 / (1024.0 * 1024.0))
+        tr_with(
+            keys::Q_CORE_MB_3,
+            &[("n", &format!("{:.1}", n as f64 / (1024.0 * 1024.0)))],
+        )
     }
 }
 

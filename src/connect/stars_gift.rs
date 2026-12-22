@@ -2,6 +2,7 @@
 //! gift recipient list.
 use super::*;
 use crate::ids::RequestId;
+use crate::lang::{keys, tr};
 use crate::stars_gift::{GiftStage, PackLoad, StarsGiftTarget, can_gift_stars};
 use crate::state::RequestPurpose;
 use crate::telegram::requests::get_star_gift_payment_options;
@@ -64,7 +65,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             target,
             load: match &sent {
                 Ok(_) => PackLoad::Loading(extra),
-                Err(_) => PackLoad::Failed("Couldn't load Star packs".into()),
+                Err(_) => PackLoad::Failed(tr(keys::Q_CORE_COULDNT_LOAD_STAR_PACKS).into()),
             },
         };
         sent

@@ -417,7 +417,7 @@ fn pictures_sent_separately_stand_side_by_side(cx: &mut TestAppContext) {
         part(vcx, "send-box-previews"),
         part(vcx, "send-card-message-0"),
     );
-    assert_eq!(wide.size.width, px(400.));
+    assert_eq!(wide.size.width, px(super::layout::MOSAIC_WIDTH as f32));
     assert!(wide.left() >= previews.left() && wide.right() <= previews.right());
     // The options are under the previews, inside the box.
     let options = part(vcx, "send-box-options");

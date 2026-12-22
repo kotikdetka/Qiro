@@ -2,6 +2,7 @@
 //! on an empty field, later pages, the Channels tab's recommendations and
 //! the Posts tab's quota (tdesktop `Suggestions`, `PostsSearch`).
 use super::*;
+use crate::lang::{keys, tr};
 use crate::search_filters::SearchScope;
 use crate::search_tabs::SearchTab;
 use crate::telegram::requests::{
@@ -200,7 +201,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 .search
                 .tabs
                 .recommended
-                .fail("could not send");
+                .fail(tr(keys::Q_CORE_COULD_NOT_SEND));
             return Err(err);
         }
         self.session

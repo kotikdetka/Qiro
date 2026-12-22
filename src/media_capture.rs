@@ -3,6 +3,7 @@
 //! arguments that open them. Split from `media_tools`, which finds the binaries.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr, tr_with};
 use crate::media_tools::{NoConsole, command};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -43,7 +44,7 @@ fn platform_input(
         let nodes = v4l2_capture_devices();
         let camera =
             crate::capture_choice::pick_v4l2(choice.camera.as_deref(), &nodes, v4l2_card_name)
-                .ok_or("No camera found.")?;
+                .ok_or(tr(keys::Q_OPS_NO_CAMERA_FOUND))?;
         let audio = with_audio.then(|| linux_audio(choice)).transpose()?;
         Ok(v4l2_input(
             camera,
@@ -56,7 +57,7 @@ fn platform_input(
         let (camera, mic) = choose_dshow(choice, &devices, with_audio)?;
         dshow_input(&camera, mic.as_deref())
     } else {
-        Err("Recording isn't supported on this system yet.".into())
+        Err(tr(keys::Q_CORE_RECORDING_ISNT_SUPPORTED_ON_THIS_SYSTEM_YET).into())
     }
 }
 
@@ -112,9 +113,9 @@ fn dshow_input(camera: &str, mic: Option<&str>) -> Result<CaptureInput, String> 
         .flatten()
         .find(|n| n.contains(':'))
     {
-        return Err(format!(
-            "Windows names a device \"{name}\", and ffmpeg can't open a name with a colon. \
-             Rename it in Device Manager or pick another one."
+        return Err(tr_with(
+            keys::Q_CORE_WINDOWS_NAMES_A_DEVICE_AND_FFMPEG_CANT,
+            &[("name", &name.to_string())],
         ));
     }
     let mut args: Vec<String> = ["-f", "dshow", "-i"].map(String::from).to_vec();
@@ -138,13 +139,13 @@ fn choose_dshow(
     need_audio: bool,
 ) -> Result<(String, Option<String>), String> {
     let camera = crate::capture_choice::pick_device(choice.camera.as_deref(), &devices.video)
-        .ok_or("No camera found.")?
+        .ok_or(tr(keys::Q_OPS_NO_CAMERA_FOUND))?
         .clone();
     if !need_audio {
         return Ok((camera, None));
     }
     let mic = crate::capture_choice::pick_device(choice.microphone.as_deref(), &devices.audio)
-        .ok_or("No microphone found.")?
+        .ok_or(tr(keys::Q_CORE_NO_MICROPHONE_FOUND))?
         .clone();
     Ok((camera, Some(mic)))
 }
@@ -163,7 +164,7 @@ fn linux_audio(
             let mut list = command("ffmpeg");
             list.args(["-hide_banner", "-sources", "pulse"]);
             let listing = capture_within(&mut list, DEVICE_LIST_LIMIT, Stream::Stdout)
-                .ok_or(DEVICE_LIST_FAILED)?;
+                .ok_or(device_list_failed())?;
             crate::capture_choice::pick_pulse_source(
                 choice.microphone.as_deref(),
                 &crate::capture_choice::parse_pulse_sources(&listing),
@@ -175,8 +176,9 @@ fn linux_audio(
 }
 
 /// The device probe could not run or ran out of time.
-const DEVICE_LIST_FAILED: &str =
-    "Couldn't list the cameras and microphones. Try again, or pick another device.";
+fn device_list_failed() -> &'static str {
+    tr(keys::Q_CORE_COULDNT_LIST_THE_CAMERAS_AND_MICROPHONES_TRY)
+}
 
 /// How long a device-listing ffmpeg may run. Capture starts on the UI
 /// thread, so a stuck device probe must not hang the app.
@@ -289,7 +291,7 @@ fn avfoundation_inputs(
         "-i",
         "",
     ]);
-    let listing = stderr_within(&mut list, DEVICE_LIST_LIMIT).ok_or(DEVICE_LIST_FAILED)?;
+    let listing = stderr_within(&mut list, DEVICE_LIST_LIMIT).ok_or(device_list_failed())?;
     Ok(avfoundation_specifiers(
         choice,
         &crate::capture_choice::parse_avfoundation_devices(&listing),
@@ -432,7 +434,7 @@ pub fn list_dshow_devices() -> Result<DshowDevices, String> {
     ])
     .no_console();
     let stderr = stderr_within(&mut list, DEVICE_LIST_LIMIT)
-        .ok_or("Couldn't list the cameras and microphones.")?;
+        .ok_or(tr(keys::Q_CORE_COULDNT_LIST_THE_CAMERAS_AND_MICROPHONES))?;
     Ok(parse_dshow_devices(&stderr))
 }
 

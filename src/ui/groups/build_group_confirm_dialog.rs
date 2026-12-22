@@ -1,16 +1,12 @@
 //! Methods moved out of `groups.rs` to keep files under 1000 lines.
 
 use super::*;
+use crate::ui::confirm_boxes::{CONFIRM_AVATAR, box_button, confirm_body, confirm_look};
 use crate::ui::status_note::StatusNote;
 use qiro::lang::{keys, tr, tr_with};
 
 /// The width of each side of the channel bar around its action.
 const CHANNEL_BAR_SIDE: f32 = 96.;
-
-/// Qiro's confirm box (measured on its "Delete chat" box): 320 wide,
-/// a 48 avatar 12 before a 16 semibold title, 14 text.
-const CONFIRM_WIDTH: f32 = 320.;
-const CONFIRM_AVATAR: f32 = 48.;
 
 /// The checkbox a confirm box offers (tdesktop `DeleteMessagesBox`).
 pub(in crate::ui) enum ConfirmExtra {
@@ -208,7 +204,7 @@ impl QiroApp {
                     ),
                     GroupConfirmAction::BroadcastUpgrade { .. } => (
                         tr(keys::Q_PEOPLE_ARE_YOU_SURE).to_string(),
-                        qiro::admin_extras::BROADCAST_WARNING.to_string(),
+                        qiro::admin_extras::broadcast_warning().to_string(),
                         tr(keys::Q_PEOPLE_CONVERT).to_string(),
                     ),
                     GroupConfirmAction::RestartBot { .. } => (
@@ -374,24 +370,7 @@ impl QiroApp {
                     }
                     ConfirmExtra::StopBot => tr(keys::PROFILE_BLOCK_BOT).to_string(),
                 });
-            let heading = crate::ui::shell::dialog_heading(title.clone())
-                .text_size(px(16.))
-                .font_semibold()
-                .line_height(px(22.));
-            let header = div()
-                .flex()
-                .items_center()
-                .gap(px(12.))
-                .children(avatar)
-                .child(heading);
-            let body = div()
-                .flex()
-                .flex_col()
-                .gap(px(14.))
-                .text_size(px(14.))
-                .line_height(px(22.))
-                .child(header)
-                .child(div().whitespace_normal().child(message))
+            let body = confirm_body(avatar, Some(title.into()), message)
                 .when_some(extra, |body, label| {
                     body.child(
                         gpui_kit::component::checkbox::Checkbox::new("g1-confirm-extra")
@@ -406,35 +385,18 @@ impl QiroApp {
                     )
                 })
                 .into_any_element();
-            // Qiro box buttons (layers.style `defaultBoxButton`,
-            // `attentionBoxButton`): text buttons, 34 high, semibold 14,
-            // accent for Cancel and red for a destructive answer.
-            let box_button = |id: &'static str, label: String, danger: bool| {
-                Button::new(id)
-                    .label(label)
-                    .ghost()
-                    .h(px(34.))
-                    .px(px(14.))
-                    .rounded_full()
-                    .font_semibold()
-                    .text_size(px(14.))
-                    .text_color(if danger {
-                        crate::ui::chat_theme::danger()
-                    } else {
-                        crate::ui::chat_theme::accent()
-                    })
-            };
             let footer = div()
                 .flex()
                 .justify_end()
-                .gap_1()
+                .gap_2()
+                .flex_wrap_reverse()
                 .child(
-                    box_button("g1-confirm-cancel", tr(keys::CANCEL).to_string(), false).on_click(
-                        cx.listener(|this, _, window, cx| {
+                    box_button("g1-confirm-cancel", tr(keys::CANCEL), false).on_click(cx.listener(
+                        |this, _, window, cx| {
                             this.close_group_confirm(cx);
                             this.close_kit_dialog_if_done(DialogKind::GroupConfirm, window, cx);
-                        }),
-                    ),
+                        },
+                    )),
                 )
                 .child(
                     box_button("g1-confirm-submit", confirm_label, destructive).on_click(
@@ -444,13 +406,7 @@ impl QiroApp {
                         }),
                     ),
                 );
-            dialog
-                .w(px(CONFIRM_WIDTH))
-                .centered()
-                .close_button(false)
-                .content(crate::ui::shell::one_shot_dialog_content(body))
-                .footer(footer)
-                .on_close(on_close)
+            confirm_look(dialog, body, footer).on_close(on_close)
         })
     }
 
@@ -479,7 +435,7 @@ impl QiroApp {
             return None;
         }
         let status = chat.member_status();
-        let muted = chat.is_muted();
+        let muted = session.effective_muted(chat);
         let m = self.density();
         let footer = div()
             .px_3()
@@ -556,22 +512,33 @@ impl QiroApp {
             // Subscribers can't post: the bar mutes / unmutes the channel.
             // Leaving lives in the info panel (with confirmation).
             Some(ChannelMemberStatus::Member) => {
-                let discuss = session.discussion_chat_id(open).map(|discussion| {
-                    Button::new("channel-discuss")
-                        .label(tr(keys::Q_PEOPLE_DISCUSS))
-                        .ghost()
-                        .tooltip(tr(keys::Q_PEOPLE_OPEN_THE_DISCUSSION_GROUP))
-                        .accessibility_label(tr(keys::Q_PEOPLE_DISCUSS))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.select_listed_chat(ChatId(discussion), window, cx);
-                        }))
-                });
-                let mute = Button::new("channel-mute-toggle")
-                    .label(qiro::chat_bottom_bar::BottomBar::MuteUnmute { muted }.label())
+                // Telegram Desktop's bar: the gift button on its right
+                // (`historyGiftToChannel`); Discuss is in the header menu.
+                // Only where a gift can go (`CanSendStarGiftTo`).
+                let can_gift = self
+                    .profile_target(crate::ui::profile_panels::action_row::ProfilePeer::Chat(
+                        open,
+                    ))
+                    .is_some_and(|target| self.profile_can_gift(target));
+                let gift = Button::new("channel-gift")
+                    .icon(gpui_kit::assets::IconName::Gift)
                     .ghost()
-                    .when(self.look() == qiro::layout_style::Look::Lines, |b| {
-                        b.text_color(cx.theme().primary)
-                    })
+                    .rounded_full()
+                    .tooltip(tr(keys::Q_CHAT_SEND_A_GIFT))
+                    .accessibility_label(tr(keys::Q_CHAT_SEND_A_GIFT))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.open_send_gift_dialog(window, cx);
+                    }));
+                let mute = Button::new("channel-mute-toggle")
+                    // `historyComposeButton`: upper case, semibold, accent.
+                    .label(
+                        qiro::chat_bottom_bar::BottomBar::MuteUnmute { muted }
+                            .label()
+                            .to_uppercase(),
+                    )
+                    .ghost()
+                    .font_semibold()
+                    .text_color(cx.theme().primary)
                     .size_full()
                     // The hover fill follows the bar's round ends, not a square.
                     .rounded(crate::ui::chrome::bars::action_rounding(
@@ -588,7 +555,7 @@ impl QiroApp {
                             cx,
                         );
                     }));
-                Some(bar(mute.into_any_element(), discuss).into_any_element())
+                Some(bar(mute.into_any_element(), can_gift.then_some(gift)).into_any_element())
             }
             // An admin who can post and the owner get only the composer: no
             // "Posting as" bar under it, as in Telegram.

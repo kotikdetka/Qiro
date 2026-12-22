@@ -10,6 +10,7 @@
 //! Messages and the common-groups / similar tabs are not shared media.
 use super::*;
 use crate::ids::{FileId, RequestId};
+use crate::lang::{keys, tr};
 use crate::premium_hub::GiftsPage;
 use crate::state::paged::{Page, Paged};
 use crate::telegram::envelope::{ChatKind, ProfileAudio, ProfileAudiosPage};
@@ -92,7 +93,7 @@ impl SharedMediaTab {
     /// Tab label for the chat: a channel's stories are its "Posts".
     pub fn label_in(self, is_channel: bool) -> &'static str {
         if is_channel && self == SharedMediaTab::Stories {
-            "Posts"
+            tr(keys::RECENT_POSTS)
         } else {
             self.label()
         }
@@ -349,7 +350,7 @@ pub fn story_item(
     SharedMediaItem {
         message_id: MessageId(0),
         glyph: SharedMediaTab::Stories.glyph(),
-        label: caption_or(&[&caption], "Story"),
+        label: caption_or(&[&caption], tr(keys::IN_DLG_STORY)),
         message: None,
         date: story.map_or(0, |story| story.date),
         action: SharedMediaAction::Story(id),
@@ -490,13 +491,16 @@ pub fn track_name(audio: &ProfileAudio) -> String {
     let name = if !audio.performer.is_empty() || !audio.title.is_empty() {
         format!(
             "{} — {}",
-            non_empty_or(&audio.performer, "Unknown artist"),
-            non_empty_or(&audio.title, "Unknown track"),
+            non_empty_or(&audio.performer, tr(keys::Q_CORE_UNKNOWN_ARTIST)),
+            non_empty_or(&audio.title, tr(keys::Q_OPS_UNKNOWN_TRACK)),
         )
     } else {
         String::new()
     };
-    caption_or(&[&name, &audio.file_name], "Music")
+    caption_or(
+        &[&name, &audio.file_name],
+        tr(keys::Q_MEDIA_SHARED_TAB_MUSIC),
+    )
 }
 
 impl Session {

@@ -109,7 +109,7 @@ impl RenderOnce for SpeedMenu {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
         let rows = SPEED_PRESETS.iter().map(|(speed, name)| {
-            let (speed, name) = (*speed, *name);
+            let (speed, name) = (*speed, tr(*name));
             let chosen = equal_speeds(speed, self.current);
             let pick = self.on_pick.clone();
             Button::new((self.id, (speed * 10.0).round() as usize))

@@ -57,7 +57,8 @@ impl SearchMessageHit {
             sender: message.sender,
             chat_id: message.chat_id,
             message_id: message.id,
-            preview: effective_content(&message.content, message.ephemeral.as_ref()).preview(),
+            preview: effective_content(&message.content, message.ephemeral.as_ref())
+                .preview_for(message.is_outgoing),
             is_outgoing: message.is_outgoing,
             content: message.content.clone(),
             reply_to: message.reply_to.clone(),

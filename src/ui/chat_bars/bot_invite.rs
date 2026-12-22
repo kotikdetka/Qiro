@@ -95,6 +95,7 @@ impl QiroApp {
                 .title(tr(keys::REPORT_SPAM))
                 .description(text.clone())
                 .ok_text(tr(keys::REPORT_SPAM_OK))
+                .ok_variant(gpui_kit::component::button::ButtonVariant::Danger)
                 .cancel_text(tr(keys::CANCEL))
                 .show_cancel(true)
                 .on_ok(move |_, _, cx| {

@@ -27,7 +27,9 @@ use qiro::telegram::envelope::{ChatKind, StoryListView};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use super::chat_row::{chat_avatar, saved_messages_avatar};
 use super::chat_theme::danger;
+use super::chrome::person_row::{PERSON_AVATAR, person_row};
 use super::story_viewer::chrome;
 use crate::ui::stories_state::{PanelKind, ViewerPanel};
 use qiro::lang::{keys, tr, tr_with};
@@ -695,12 +697,13 @@ impl QiroApp {
                     );
                 }
                 S::Failed { reason, .. } => {
-                    column = column.child(
-                        div()
-                            .text_xs()
-                            .text_color(danger())
-                            .child(format!("{} failed: {reason}", op.kind.label())),
-                    );
+                    column = column.child(div().text_xs().text_color(danger()).child(tr_with(
+                        keys::Q_CORE_FAILED_2,
+                        &[
+                            ("kind", &op.kind.label().to_string()),
+                            ("reason", &reason.to_string()),
+                        ],
+                    )));
                 }
                 S::Succeeded { .. } => {}
             }
@@ -708,61 +711,79 @@ impl QiroApp {
         column.into_any_element()
     }
 
+    /// A card under the story, on the viewer's own dark chrome.
+    fn story_card() -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .gap_2()
+            .w(px(360.))
+            .p_3()
+            .rounded(px(22.))
+            .bg(chrome::frame_bg())
+            .text_color(chrome::fg())
+    }
+
     /// Chat picker for Share: search box and the first matches.
     fn story_share_panel(&self, cx: &mut Context<Self>) -> AnyElement {
         let query = self.stories.more_search.read(cx).value().to_string();
-        let rows: Vec<(qiro::ids::ChatId, String)> = self
+        let roots = self.media_display_roots();
+        let rows: Vec<_> = self
             .session()
             .map(|s| {
                 s.share_destinations(&query)
                     .into_iter()
                     .take(8)
-                    .map(|chat| (chat.id, chat.title.clone()))
+                    .map(|chat| {
+                        let avatar = if s.is_saved_messages(chat.id) {
+                            saved_messages_avatar(PERSON_AVATAR)
+                        } else {
+                            let photo = s
+                                .chat_photo_path(chat.id)
+                                .and_then(|path| sandboxed_display_path(path, &roots));
+                            chat_avatar(&chat.title, photo.as_deref(), PERSON_AVATAR)
+                                .into_any_element()
+                        };
+                        (chat.id, chat.title.clone(), avatar)
+                    })
                     .collect()
             })
             .unwrap_or_default();
-        let mut list = div().flex().flex_col().gap_1().max_h(px(160.));
+        let mut list = div()
+            .id("story-share-list")
+            .flex()
+            .flex_col()
+            .max_h(px(208.))
+            .overflow_y_scroll();
         if rows.is_empty() {
             list = list.child(
                 div()
+                    .py_4()
+                    .text_center()
                     .text_sm()
                     .text_color(chrome::secondary())
                     .child(tr(keys::Q_MEDIA_NO_CHATS_FOUND)),
             );
         }
-        for (chat_id, title) in rows {
+        for (chat_id, title, avatar) in rows {
             list = list.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap_2()
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(chrome::fg())
-                            .truncate()
-                            .child(title),
-                    )
-                    .child(
-                        Button::new(("story-share-send", chat_id.0 as u64))
-                            .label(tr(keys::Q_MEDIA_SEND))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.share_story_to(chat_id, cx);
-                            })),
-                    ),
+                person_row(("story-share-row", chat_id.0 as u64), avatar, title, "", cx).child(
+                    Button::new(("story-share-send", chat_id.0 as u64))
+                        .label(tr(keys::Q_MEDIA_SEND))
+                        .small()
+                        .rounded_full()
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.share_story_to(chat_id, cx);
+                        })),
+                ),
             );
         }
-        div()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .w(px(360.))
+        Self::story_card()
             .child(
                 div()
                     .text_sm()
                     .font_semibold()
-                    .text_color(chrome::fg())
                     .child(tr(keys::Q_MEDIA_SHARE_STORY_TO)),
             )
             .child(chrome::search_field(
@@ -794,20 +815,17 @@ impl QiroApp {
                         })),
                 );
             }
-            return div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(
+            return Self::story_card()
+                .child(if failed {
                     div()
                         .text_sm()
                         .text_color(chrome::secondary())
-                        .child(if failed {
-                            tr(keys::Q_MEDIA_COULD_NOT_LOAD_CLOSE_FRIENDS)
-                        } else {
-                            tr(keys::Q_MEDIA_LOADING)
-                        }),
-                )
+                        .child(tr(keys::Q_MEDIA_COULD_NOT_LOAD_CLOSE_FRIENDS))
+                        .into_any_element()
+                } else {
+                    super::scroll_load::waiting_block("story-close-friends-loading")
+                        .into_any_element()
+                })
                 .child(
                     buttons.child(
                         Button::new("story-close-friends-load-cancel")
@@ -856,11 +874,7 @@ impl QiroApp {
             );
         }
         let saving = self.stories.viewer_ui().close_friends().is_saving();
-        div()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .w(px(360.))
+        Self::story_card()
             .child(
                 div()
                     .text_sm()

@@ -17,6 +17,7 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::color_picker::{ColorPickerEvent, ColorPickerState};
 use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::theme::{ActiveTheme, Theme, ThemeMode};
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
@@ -414,10 +415,11 @@ impl QiroApp {
             .px(px(16.))
             .py(px(10.))
             .child(row)
+            .switch_row()
             .into_any_element()
     }
 
-    /// A selectable chip; the selected one gets the accent border.
+    /// A selectable chip: a soft pill, filled with the accent when selected.
     pub(crate) fn appearance_chip(
         &self,
         id: impl Into<SharedString>,
@@ -432,14 +434,15 @@ impl QiroApp {
             .id(id.into())
             .px_3()
             .py_1()
-            .rounded(px(16.))
-            .border_1()
-            .border_color(if selected {
-                theme.primary
-            } else {
-                theme.border
+            .rounded_full()
+            .map(|this| {
+                if selected {
+                    this.bg(theme.primary).text_color(theme.primary_foreground)
+                } else {
+                    this.bg(theme.secondary)
+                        .hover(|this| this.bg(theme.secondary_hover))
+                }
             })
-            .when(selected, |this| this.bg(theme.primary.opacity(0.15)))
             .role(gpui_kit::Role::Button)
             .aria_label(label.clone())
             .tab_index(0)
@@ -531,13 +534,14 @@ impl QiroApp {
             .into_any_element()
     }
 
-    /// Tray and window-close switches of the General settings. `tray_available`
-    /// is a parameter so the screenshot demo can show them without a tray.
+    /// Tray and window switches of the General settings, and apart from them
+    /// what the close button does. `tray_available` is a parameter so the
+    /// screenshot demo can show them without a tray.
     pub(in crate::ui) fn window_behavior_sections(
         &self,
         tray_available: bool,
         cx: &mut Context<Self>,
-    ) -> Vec<AnyElement> {
+    ) -> (Vec<AnyElement>, Option<AnyElement>) {
         let this = self;
         let mut body: Vec<AnyElement> = Vec::new();
         // Tray-dependent switches only exist while a tray icon does:
@@ -566,15 +570,15 @@ impl QiroApp {
                 ),
             );
         }
-        if tray.run_in_background {
-            body.push(this.setting_spot(
+        body.extend(this.native_frame_section(super::window_frame::supported(), cx));
+        let close = tray.run_in_background.then(|| {
+            this.setting_spot(
                 &["system.when_closed"],
                 this.appearance_close_behavior_section(cx),
                 cx,
-            ));
-        }
-        body.extend(this.native_frame_section(super::window_frame::supported(), cx));
-        body
+            )
+        });
+        (body, close)
     }
 
     /// tdesktop "Use system window frame" (Linux and Windows only);
@@ -627,7 +631,11 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         const MODES: [AutoNight; 3] = [AutoNight::Off, AutoNight::System, AutoNight::Scheduled];
-        const LABELS: [&str; 3] = ["Off", "System", "Scheduled"];
+        const LABELS: [Key; 3] = [
+            keys::Q_CORE_OFF_LABEL,
+            keys::Q_CORE_SYSTEM_LABEL,
+            keys::Q_CORE_SCHEDULED_LABEL,
+        ];
         let current = self.appearance.auto_night;
         // kit Phase 6 style: one kit RadioGroup (was: hand-rolled chips).
         let control = RadioGroup::horizontal("appearance-night")
@@ -635,7 +643,8 @@ impl QiroApp {
             .children(
                 LABELS
                     .iter()
-                    .map(|label| Radio::new(format!("appearance-night-{label}")).label(*label)),
+                    .enumerate()
+                    .map(|(ix, label)| Radio::new(("appearance-night", ix)).label(tr(*label))),
             )
             .on_click(cx.listener(|this, &ix, _, cx| {
                 if let Some(&mode) = MODES.get(ix) {

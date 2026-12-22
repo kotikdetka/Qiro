@@ -1,6 +1,7 @@
 //! Collectible gift quotes and explicit, price-bound Marketplace purchases.
 #![deny(clippy::indexing_slicing)]
 use crate::ids::ChatId;
+use crate::lang::{keys, tr, trn};
 use crate::telegram::envelope::MessageSender;
 use serde_json::{Value, json};
 
@@ -25,7 +26,7 @@ impl GiftPrice {
     }
     pub fn label(self) -> String {
         match self {
-            Self::Stars(n) => format!("{n} Stars"),
+            Self::Stars(n) => trn(keys::ACTION_GIFT_FOR_STARS, n),
             Self::TonCents(n) => format!("{}.{:02} TON", n / 100, n % 100),
         }
     }
@@ -70,7 +71,7 @@ impl GiftQuote {
             title: v
                 .get("title")
                 .and_then(Value::as_str)
-                .unwrap_or("Collectible gift")
+                .unwrap_or(tr(keys::Q_MONEY_TX_COLLECTIBLE_GIFT))
                 .to_string(),
             stars: (stars.valid()
                 && !resale
@@ -254,9 +255,9 @@ impl GiftPurchase {
             GiftPurchaseStage::Loading(_) => None,
             GiftPurchaseStage::Quoted { note, .. } => note.clone(),
             GiftPurchaseStage::Sending { .. } | GiftPurchaseStage::SendingClosed { .. } => {
-                Some("Sending the gift…".into())
+                Some(tr(keys::Q_CORE_SENDING_THE_GIFT).into())
             }
-            GiftPurchaseStage::Completed(_) => Some("Gift sent successfully.".into()),
+            GiftPurchaseStage::Completed(_) => Some(tr(keys::Q_CORE_GIFT_SENT_SUCCESSFULLY).into()),
             GiftPurchaseStage::Failed(note) => Some(note.clone()),
         }
     }
@@ -303,7 +304,7 @@ impl GiftPurchase {
                 }
             }
             None => GiftPurchaseStage::Failed(
-                "Could not verify the returned gift. Load the gift again.".into(),
+                tr(keys::Q_CORE_COULD_NOT_VERIFY_THE_RETURNED_GIFT_LOAD).into(),
             ),
         };
     }
@@ -331,8 +332,7 @@ impl GiftPurchase {
             // The receipt id is intentionally empty for gifts sent to others.
             GiftPurchaseResult::Sent(_) => GiftPurchaseStage::Completed(quote),
             GiftPurchaseResult::PriceIncreased(None) => GiftPurchaseStage::Failed(
-                "The price increased. Review the new amount and confirm again; nothing was purchased."
-                    .into(),
+                tr(keys::Q_CORE_THE_PRICE_INCREASED_REVIEW_THE_NEW_AMOUNT).into(),
             ),
             GiftPurchaseResult::PriceIncreased(Some(price)) => {
                 let mut quote = quote;
@@ -343,10 +343,7 @@ impl GiftPurchase {
                 GiftPurchaseStage::Quoted {
                     quote,
                     price: Some(price),
-                    note: Some(
-                        "The price increased. Review the new amount and confirm again; nothing was purchased."
-                            .into(),
-                    ),
+                    note: Some(tr(keys::Q_CORE_THE_PRICE_INCREASED_REVIEW_THE_NEW_AMOUNT).into()),
                 }
             }
         };

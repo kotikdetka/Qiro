@@ -234,7 +234,7 @@ impl QiroApp {
             .as_ref()
             .is_some_and(|s| s.auth_state.password_state_loading());
         let Some(state) = state else {
-            return body.child(muted_line(cx, tr(keys::Q_PREFS_LOADING)));
+            return body.children(crate::ui::gift_send_ui::waiting_rows(3));
         };
         let mut body = body.child(heading(tr(keys::Q_PREFS_FORGOT_PASSWORD)));
         // A reset is already counting down.

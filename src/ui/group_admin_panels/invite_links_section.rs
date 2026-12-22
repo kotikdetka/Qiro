@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::ui::lean_buttons::{ghost_icon_button, ghost_text_button};
-use qiro::lang::{keys, tr, tr_with};
+use qiro::lang::{keys, tr, tr_with, trn};
 
 impl QiroApp {
     /// Phase D3a: invite-link management section for the channel/group
@@ -169,7 +169,7 @@ impl QiroApp {
                 ],
             )
         } else {
-            format!("{} uses", link.member_count)
+            trn(keys::Q_CORE_USES_COUNT, link.member_count)
         };
         let expiry = Self::invite_link_expiry(link.expiration_date);
         let copy_link = link.invite_link.clone();
@@ -225,9 +225,9 @@ impl QiroApp {
                     .text_xs()
                     .font_semibold()
                     .text_color(cx.theme().muted_foreground)
-                    .child(format!(
-                        "{} pending requests",
-                        link.pending_join_request_count
+                    .child(trn(
+                        keys::Q_CORE_PENDING_REQUESTS_COUNT,
+                        link.pending_join_request_count,
                     )),
             );
         }
@@ -482,8 +482,8 @@ impl QiroApp {
     }
 
     /// Phase D3b: administrator management section for the channel /
-    /// supergroup info panel. Shown only when the viewer may manage
-    /// admins (`Session::chat_can_manage_admins`: owner, or admin with
+    /// supergroup info panel. Everyone who opens it sees the list; adding
+    /// one needs `Session::chat_can_manage_admins` (owner, or admin with
     /// `can_promote_members` — deny-by-default otherwise). Honest
     /// states: loading / failed-with-retry / loaded list. Each row
     /// shows the admin's name, custom title (a crown badge for the
@@ -494,13 +494,10 @@ impl QiroApp {
         &self,
         chat_id: ChatId,
         cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        if !self
+    ) -> AnyElement {
+        let can_add = self
             .session()
-            .is_some_and(|session| session.chat_can_manage_admins(chat_id))
-        {
-            return None;
-        }
+            .is_some_and(|session| session.chat_can_manage_admins(chat_id));
         let fetch = self
             .session()
             .and_then(|session| session.groups.admin_lists.get(&chat_id.0))
@@ -527,14 +524,16 @@ impl QiroApp {
                         this.refresh_administrators(chat_id, cx);
                     }),
                 ))
-                .child(ghost_icon_button(
-                    "admin-promote-open",
-                    gpui_kit::assets::IconName::Plus,
-                    tr(keys::CHANNEL_ADD_ADMIN),
-                    cx.listener(move |this, _, window, cx| {
-                        this.open_promote_picker(chat_id, window, cx);
-                    }),
-                )),
+                .children(can_add.then(|| {
+                    ghost_icon_button(
+                        "admin-promote-open",
+                        gpui_kit::assets::IconName::Plus,
+                        tr(keys::CHANNEL_ADD_ADMIN),
+                        cx.listener(move |this, _, window, cx| {
+                            this.open_promote_picker(chat_id, window, cx);
+                        }),
+                    )
+                })),
         );
         // A refused change (remove, restrict, custom title): its line sits
         // above the list, which stays as it was.
@@ -592,16 +591,8 @@ impl QiroApp {
                 );
             }
             Some(AdminListFetch::Loading(_) | AdminListFetch::Stale) => {
-                section = section.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .text_sm()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(gpui_kit::component::spinner::Spinner::new().small())
-                        .child(tr(keys::Q_PEOPLE_LOADING_ADMINISTRATORS)),
-                );
+                section =
+                    section.child(crate::ui::scroll_load::waiting_block("admin-list-loading"));
             }
             Some(AdminListFetch::Failed(message)) => {
                 section = section.child(
@@ -641,7 +632,7 @@ impl QiroApp {
                 }
             }
         }
-        Some(section.into_any_element())
+        section.into_any_element()
     }
 
     /// Phase D3b: one row of the administrators list — name, custom
@@ -669,26 +660,18 @@ impl QiroApp {
         } else {
             entry.custom_title.clone()
         };
-        let mut row = div()
-            .id(("admin-row", entry.user_id as u64))
-            .flex()
-            .items_center()
-            .w_full()
-            .gap_1()
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .gap_1()
-                    .child(div().text_sm().child(name))
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(role),
-                    ),
-            );
+        let avatar = self.user_avatar(
+            entry.user_id,
+            &name,
+            crate::ui::chrome::person_row::PERSON_AVATAR,
+        );
+        let mut row = crate::ui::chrome::person_row::person_row(
+            ("admin-row", entry.user_id as u64),
+            avatar,
+            name,
+            role,
+            cx,
+        );
         // The owner cannot be edited or demoted; non-editable admins
         // (granted by someone else) are server-rejected too.
         if entry.can_be_edited && !entry.is_owner {

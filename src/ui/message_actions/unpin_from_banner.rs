@@ -314,6 +314,9 @@ impl QiroApp {
                                 .h(lines_height)
                                 .children(segments),
                         )
+                        // A pinned photo or video shows its small preview
+                        // ahead of the lines, as Telegram's message bar.
+                        .children(self.bar_thumbnail(chat_id, message_id, cx))
                         .child(text),
                 )
                 .child(right)
@@ -400,7 +403,6 @@ impl QiroApp {
             })
             .into_any_element()
         });
-        let noun = if count == 1 { "message" } else { "messages" };
         let footer = if can_pin {
             ghost_text_button(
                 "pinned-list-unpin-all",
@@ -410,7 +412,7 @@ impl QiroApp {
                     confirm(
                         window,
                         cx,
-                        qiro::selection_pin::UNPIN_ALL_QUESTION,
+                        qiro::selection_pin::unpin_all_question(),
                         tr(keys::CONTEXT_UNPIN_FROM_TOP),
                         move |cx| {
                             let _ = app.update(cx, |this, cx| {
@@ -445,7 +447,7 @@ impl QiroApp {
                         .text_xs()
                         .font_medium()
                         .text_color(accent())
-                        .child(format!("{count} pinned {noun}")),
+                        .child(trn(keys::Q_CORE_PINNED_MESSAGES_COUNT, count)),
                 )
                 .child(
                     div()

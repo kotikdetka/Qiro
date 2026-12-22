@@ -6,13 +6,88 @@
 use super::app::QiroApp;
 use super::shell::{DialogKind, QiroShell};
 use gpui_base::Disableable;
+use gpui_kit::component::StyledExt as _;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::*;
 use qiro::lang::{keys, tr};
 
-/// tdesktop `boxWidth`.
-const BOX_WIDTH: f32 = 380.;
+/// Qiro's confirm box (DESIGN.md «Окно подтверждения», measured on mokaGram's
+/// "Delete chat" box): 320 wide, a 48 avatar 12 before a 16 semibold title.
+pub(crate) const CONFIRM_WIDTH: Pixels = px(320.);
+pub(super) const CONFIRM_AVATAR: f32 = 48.;
+
+/// The avatar beside the question's heading.
+pub(super) fn confirm_head(avatar: Option<AnyElement>, title: impl Into<SharedString>) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .children(avatar)
+        .child(
+            crate::ui::shell::dialog_heading(title)
+                .min_w_0()
+                .text_size(px(16.))
+                .font_semibold()
+                .line_height(px(22.)),
+        )
+}
+
+/// What a confirm box holds: the heading, then `text`. More rows (a
+/// checkbox, an error) go in as further children.
+pub(super) fn confirm_body(
+    avatar: Option<AnyElement>,
+    title: Option<SharedString>,
+    text: impl Into<SharedString>,
+) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(14.))
+        .text_size(px(14.))
+        .line_height(px(22.))
+        .children(title.map(|title| confirm_head(avatar, title)))
+        .child(div().whitespace_normal().child(text.into()))
+}
+
+/// A confirm box's button: a pill 34 high, semibold 14, its text accent, or
+/// red for an answer that cannot be undone.
+pub(super) fn box_button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    danger: bool,
+) -> Button {
+    Button::new(id)
+        .label(label)
+        .ghost()
+        .h(px(34.))
+        .px(px(14.))
+        .rounded_full()
+        .font_semibold()
+        .text_size(px(14.))
+        .text_color(if danger {
+            crate::ui::chat_theme::danger()
+        } else {
+            crate::ui::chat_theme::accent()
+        })
+}
+
+/// The confirm box itself: 320 wide, centred, no ✕ and no window title.
+pub(super) fn confirm_look(
+    dialog: Dialog,
+    body: impl IntoElement,
+    footer: impl IntoElement,
+) -> Dialog {
+    dialog
+        .overlay(true)
+        .w(CONFIRM_WIDTH)
+        .centered()
+        .close_button(false)
+        .content(crate::ui::shell::one_shot_dialog_content(
+            body.into_any_element(),
+        ))
+        .footer(footer)
+}
 
 pub(super) type Step = fn(&mut QiroApp, &mut Context<QiroApp>);
 
@@ -23,8 +98,8 @@ pub(super) struct Ask {
     pub(super) confirm: SharedString,
 }
 
-/// The shared shape: title, text (plus `extra`), Cancel and a red confirm
-/// button; Enter confirms, Escape and ✕ cancel. The open flag clears in
+/// The shared shape: title, text, Cancel and a red confirm button; Enter
+/// confirms, Escape cancels. The open flag clears in
 /// `confirm` or `cancel`, and the shell closes the box from it.
 pub(super) fn confirm_box(
     app: &Entity<QiroApp>,
@@ -57,43 +132,27 @@ pub(super) fn confirm_box_sending(
             .flex()
             .justify_end()
             .gap_2()
+            .flex_wrap_reverse()
             .child(
-                Button::new("confirm-box-cancel")
-                    .label(tr(keys::CANCEL))
-                    .ghost()
+                crate::ui::confirm_boxes::box_button("confirm-box-cancel", tr(keys::CANCEL), false)
                     .on_click(cx.listener(move |this, _, _, cx| cancel(this, cx))),
             )
             .child(
-                Button::new("confirm-box-ok")
-                    .label(ask.confirm)
-                    .danger()
+                crate::ui::confirm_boxes::box_button("confirm-box-ok", ask.confirm, true)
                     .loading(sending)
                     .disabled(sending)
                     .on_click(cx.listener(move |this, _, _, cx| confirm(this, cx))),
             )
     });
     let ok_app = app.clone();
-    let text = ask.text;
-    dialog
-        .overlay(true)
-        .w(px(BOX_WIDTH))
-        .title(crate::ui::shell::dialog_title(ask.title))
+    let body = confirm_body(None, Some(ask.title), ask.text);
+    confirm_look(dialog, body, footer)
         // Enter confirms; returning false leaves the closing to the shell,
         // so `on_close` (which cancels) never runs after a confirm.
         .on_ok(move |_, _, cx| {
             ok_app.update(cx, confirm);
             false
         })
-        .content(move |content, _, _| {
-            content.child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_3()
-                    .child(div().text_sm().child(text.clone())),
-            )
-        })
-        .footer(footer)
         .on_close(on_close)
 }
 

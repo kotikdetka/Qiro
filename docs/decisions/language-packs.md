@@ -113,7 +113,9 @@ script, not the build.
   with `Value::Ordinary(SharedString) | Plural { zero, one, two, few,
   many, other }`.
 - `lookup.rs`: resolution order pack → base pack → Qiro overlay
-  (`lang/<code>.strings`) → English constant. Deleted strings
+  (`lang/<code>.strings`) → English constant. The overlay may hold `lng_*`
+  keys too: `lang/ru/telegram.strings` keeps the interface Russian before the
+  pack is downloaded, and the pack goes over it. Deleted strings
   (`languagePackStringValueDeleted`) are treated as missing.
 - `format.rs`: `{tag}` substitution (`lt_count` formatted with the
   language's digit grouping through the existing number formatter;

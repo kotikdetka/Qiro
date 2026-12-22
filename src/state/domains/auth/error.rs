@@ -1,5 +1,6 @@
 //! Failed requests for sign-in, registration and the TDLib session lifecycle.
 use crate::auth::StartupFailure;
+use crate::lang::{keys, tr};
 use crate::state::requests::LOST_REQUEST_ERROR_CODE;
 use crate::state::*;
 
@@ -67,7 +68,7 @@ impl Session {
                 if let Some(request) = extra {
                     self.auth_state.change_number.fail(
                         request,
-                        sessions_error_line("send the verification code", err),
+                        sessions_error_line(tr(keys::Q_CORE_SEND_THE_VERIFICATION_CODE), err),
                     );
                 }
             }
@@ -75,7 +76,7 @@ impl Session {
                 if let Some(request) = extra {
                     self.auth_state.change_number.fail(
                         request,
-                        sessions_error_line("check the verification code", err),
+                        sessions_error_line(tr(keys::Q_CORE_CHECK_THE_VERIFICATION_CODE), err),
                     );
                 }
             }

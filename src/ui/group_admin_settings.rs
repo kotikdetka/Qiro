@@ -408,7 +408,11 @@ impl QiroApp {
                 .child({
                     let mut row = action_row(
                         id,
-                        selected.then_some(IconName::CircleCheck),
+                        Some(if selected {
+                            IconName::CircleCheck
+                        } else {
+                            IconName::Circle
+                        }),
                         label,
                         false,
                         cx,
@@ -601,13 +605,7 @@ impl QiroApp {
                         .cloned()
                     {
                         None | Some(ProfileChatsFetch::Loading(_)) => {
-                            body = body.child(
-                                div()
-                                    .px_2()
-                                    .text_sm()
-                                    .text_color(muted)
-                                    .child(tr(keys::Q_PEOPLE_LOADING)),
-                            );
+                            body = body.children(crate::ui::chrome::person_row::waiting_people(3));
                         }
                         Some(ProfileChatsFetch::Failed(_)) => {
                             body = body.child(
@@ -761,7 +759,7 @@ impl QiroApp {
             ),
             GroupSettingsView::Administrators => (
                 tr(keys::MANAGE_PEER_ADMINISTRATORS).to_string(),
-                section(self.administrators_section(chat_id, cx)),
+                self.administrators_section(chat_id, cx),
                 done,
             ),
             GroupSettingsView::RecentActions => (

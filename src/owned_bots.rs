@@ -120,8 +120,8 @@ impl UsernameProblem {
     pub fn line(self) -> &'static str {
         match self {
             Self::Empty => "",
-            Self::BadSymbols => "Username can only contain a-z, 0-9, and underscores.",
-            Self::TooShort => "Username must be at least 5 characters.",
+            Self::BadSymbols => tr(keys::Q_CORE_USERNAME_CAN_ONLY_CONTAIN_A_Z_0),
+            Self::TooShort => tr(keys::Q_CORE_USERNAME_MUST_BE_AT_LEAST_5_CHARACTERS),
         }
     }
 }
@@ -165,13 +165,13 @@ pub fn edit_changes(
     let name = name.trim();
     let about = about.trim();
     if name.is_empty() {
-        return Err("The name can't be empty.");
+        return Err(tr(keys::Q_CORE_THE_NAME_CANT_BE_EMPTY));
     }
     if name.chars().count() > NAME_MAX {
-        return Err("The name is too long.");
+        return Err(tr(keys::Q_CORE_THE_NAME_IS_TOO_LONG));
     }
     if about.chars().count() > ABOUT_MAX {
-        return Err("The about text is too long.");
+        return Err(tr(keys::Q_CORE_THE_ABOUT_TEXT_IS_TOO_LONG));
     }
     Ok(EditChanges {
         name: (name != current_name.trim()).then(|| name.to_string()),

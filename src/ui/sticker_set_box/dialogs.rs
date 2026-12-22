@@ -132,60 +132,56 @@ impl QiroApp {
                 SetKind::Stickers => tr(keys::Q_MEDIA_DELETE_STICKER),
                 SetKind::Emoji => tr(keys::Q_MEDIA_DELETE_EMOJI),
             };
-            dialog
-                .overlay(true)
-                .w(px(360.))
-                .title(shell::dialog_title(title))
-                .content(move |content, _, _| {
-                    content.child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .items_center()
-                            .gap_3()
-                            .children(
-                                still.clone().map(|path| {
-                                    img(path).size(px(96.)).object_fit(ObjectFit::Contain)
-                                }),
-                            )
-                            .child(div().text_sm().child(kind.delete_question())),
-                    )
-                })
-                .footer(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_end()
-                        .gap_2()
-                        .child(
-                            Button::new("sticker-delete-close")
-                                .label(tr(keys::CLOSE))
-                                .ghost()
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.sticker_box.confirm.close_delete_sticker();
-                                    this.close_kit_dialog_if_done(
-                                        DialogKind::StickerDelete,
-                                        window,
-                                        cx,
-                                    );
-                                    cx.notify();
-                                })),
+            let picture = still.map(|path| {
+                img(path)
+                    .size(px(crate::ui::confirm_boxes::CONFIRM_AVATAR))
+                    .flex_none()
+                    .object_fit(ObjectFit::Contain)
+                    .into_any_element()
+            });
+            crate::ui::confirm_boxes::confirm_look(
+                dialog,
+                crate::ui::confirm_boxes::confirm_body(
+                    picture,
+                    Some(title.into()),
+                    kind.delete_question(),
+                ),
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .gap_2()
+                    .child(
+                        crate::ui::confirm_boxes::box_button(
+                            "sticker-delete-close",
+                            tr(keys::CLOSE),
+                            false,
                         )
-                        .child(
-                            Button::new("sticker-delete-confirm")
-                                .label(tr(keys::BOX_DELETE))
-                                .danger()
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.confirm_delete_sticker(set_id, cx);
-                                    this.close_kit_dialog_if_done(
-                                        DialogKind::StickerDelete,
-                                        window,
-                                        cx,
-                                    );
-                                })),
-                        ),
-                )
-                .on_close(on_close)
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.sticker_box.confirm.close_delete_sticker();
+                            this.close_kit_dialog_if_done(DialogKind::StickerDelete, window, cx);
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        crate::ui::confirm_boxes::box_button(
+                            "sticker-delete-confirm",
+                            tr(keys::BOX_DELETE),
+                            true,
+                        )
+                        .on_click(cx.listener(
+                            move |this, _, window, cx| {
+                                this.confirm_delete_sticker(set_id, cx);
+                                this.close_kit_dialog_if_done(
+                                    DialogKind::StickerDelete,
+                                    window,
+                                    cx,
+                                );
+                            },
+                        )),
+                    ),
+            )
+            .on_close(on_close)
         })
     }
 
@@ -321,11 +317,10 @@ impl QiroApp {
                             .items_center()
                             .justify_center()
                             .rounded(px(16.))
-                            .text_xl()
                             .cursor_pointer()
                             .when(picked, |cell| cell.bg(cx.theme().accent))
                             .hover(|style| style.bg(cx.theme().accent))
-                            .child(emoji)
+                            .child(crate::ui::emoji_sprites::drawn(emoji, px(20.)))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.toggle_create_emoji(emoji, cx);
                             }))
@@ -551,33 +546,31 @@ fn confirm_dialog(
     confirm: impl Fn(&mut QiroApp, &mut Window, &mut Context<QiroApp>) + 'static,
     cancel: impl Fn(&mut QiroApp, &mut Window, &mut Context<QiroApp>) + 'static,
 ) -> Dialog {
-    let text: SharedString = text.into();
-    dialog
-        .overlay(true)
-        .w(px(360.))
-        .content(move |content, _, _| content.child(div().text_sm().child(text.clone())))
-        .footer(
-            div()
-                .flex()
-                .items_center()
-                .justify_end()
-                .gap_2()
-                .child(
-                    Button::new(format!("{id}-cancel"))
-                        .label(tr(keys::CANCEL))
-                        .ghost()
-                        .on_click(cx.listener(move |this, _, window, cx| cancel(this, window, cx))),
+    crate::ui::confirm_boxes::confirm_look(
+        dialog,
+        crate::ui::confirm_boxes::confirm_body(None, None, text),
+        div()
+            .flex()
+            .items_center()
+            .justify_end()
+            .gap_2()
+            .child(
+                crate::ui::confirm_boxes::box_button(
+                    format!("{id}-cancel"),
+                    tr(keys::CANCEL),
+                    false,
                 )
-                .child(
-                    Button::new(format!("{id}-confirm"))
-                        .label(confirm_label)
-                        .when(attention, |button| button.danger())
-                        .when(!attention, |button| button.primary())
-                        .on_click(
-                            cx.listener(move |this, _, window, cx| confirm(this, window, cx)),
-                        ),
-                ),
-        )
+                .on_click(cx.listener(move |this, _, window, cx| cancel(this, window, cx))),
+            )
+            .child(
+                crate::ui::confirm_boxes::box_button(
+                    format!("{id}-confirm"),
+                    confirm_label,
+                    attention,
+                )
+                .on_click(cx.listener(move |this, _, window, cx| confirm(this, window, cx))),
+            ),
+    )
 }
 
 crate::ui::shell::register_dialogs! {

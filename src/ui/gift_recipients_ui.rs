@@ -9,6 +9,7 @@
 use super::app::QiroApp;
 use super::folder_share::finish_dialog;
 use super::message_text::kit_avatar_element;
+use super::payments_state::GiftPurpose;
 use super::shell::{DialogKind, QiroShell};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
@@ -19,6 +20,7 @@ use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::gift_recipients::{Heading, People, RowStatusIcon, Section, sections};
 use qiro::lang::{keys, tr, tr_with};
+use qiro::stars_gift::can_gift_stars;
 use qiro::state::Session;
 use qiro::telegram::envelope::ChatKind;
 
@@ -29,9 +31,23 @@ const ROWS_MAX: usize = 200;
 
 impl QiroApp {
     pub(super) fn open_gift_recipients(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.payments
-            .gift_recipient_search
-            .update(cx, |input, cx| input.set_value("", window, cx));
+        self.open_gift_recipients_for(GiftPurpose::Gift, window, cx);
+    }
+
+    /// The one recipient list, for a gift or for Stars (mokaGram
+    /// `ChooseStarGiftRecipient` and the Stars gift box share it).
+    pub(super) fn open_gift_recipients_for(
+        &mut self,
+        purpose: GiftPurpose,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // The field was made at start-up: its placeholder follows the
+        // language in use now.
+        self.payments.gift_recipient_search.update(cx, |input, cx| {
+            input.set_value("", window, cx);
+            input.set_placeholder(tr(keys::GIFT_RECIPIENT_SEARCH), window, cx);
+        });
         if let Some(live) = self.live.as_mut()
             && live.driver.load_gift_recipients().is_err()
         {
@@ -39,7 +55,7 @@ impl QiroApp {
             cx.notify();
             return;
         }
-        self.payments.gift_recipients_open = true;
+        self.payments.gift_recipients = Some(purpose);
         self.open_box(DialogKind::GiftRecipients);
         cx.notify();
     }
@@ -56,14 +72,25 @@ impl QiroApp {
     }
 
     fn close_gift_recipients(&mut self, cx: &mut Context<Self>) {
-        self.payments.gift_recipients_open = false;
+        self.payments.gift_recipients = None;
         cx.notify();
     }
 
     fn gift_recipient_picked(&mut self, user_id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        let purpose = self.payments.gift_recipients;
         self.close_gift_recipients(cx);
         self.close_kit_dialog_if_done(DialogKind::GiftRecipients, window, cx);
-        self.open_send_gift_to_user(user_id, window, cx);
+        match purpose {
+            Some(GiftPurpose::Stars) => {
+                let name = self
+                    .session()
+                    .and_then(|s| s.user(user_id))
+                    .map(|u| u.display_name())
+                    .unwrap_or_default();
+                self.open_stars_gift_for(user_id, &name, cx);
+            }
+            Some(GiftPurpose::Gift) | None => self.open_send_gift_to_user(user_id, window, cx),
+        }
     }
 
     fn build_gift_recipients_dialog(
@@ -77,6 +104,7 @@ impl QiroApp {
                 this.close_gift_recipients(cx);
             });
         app.update(cx, |this, cx| {
+            let purpose = this.payments.gift_recipients.unwrap_or(GiftPurpose::Gift);
             let query = this
                 .payments
                 .gift_recipient_search
@@ -104,7 +132,8 @@ impl QiroApp {
                             .child(
                                 Button::new("gift-recipients-retry")
                                     .label(tr(keys::Q_PEOPLE_RETRY))
-                                    .ghost()
+                                    .secondary()
+                                    .rounded_full()
                                     .small()
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.retry_gift_recipients(cx);
@@ -125,7 +154,7 @@ impl QiroApp {
                     );
                 }
                 let mut shown = 0;
-                for section in recipient_sections(session, &query) {
+                for section in recipient_sections(session, &query, purpose) {
                     if let Some(heading) = section.heading {
                         body = body.child(heading_label(heading, cx));
                     }
@@ -138,20 +167,17 @@ impl QiroApp {
                     }
                 }
             }
-            let footer = div().flex().justify_end().child(
-                Button::new("gift-recipients-cancel")
-                    .label(tr(keys::CANCEL))
-                    .ghost()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.close_gift_recipients(cx);
-                        this.close_kit_dialog_if_done(DialogKind::GiftRecipients, window, cx);
-                    })),
-            );
+            // No footer Cancel: the header ✕ (or the back arrow over
+            // Settings and Stars) closes (DESIGN.md «Шапка»).
+            let title = match purpose {
+                GiftPurpose::Gift => tr(keys::GIFT_PREMIUM_OR_STARS),
+                GiftPurpose::Stars => tr(keys::GIFT_STARS_SUBTITLE),
+            };
             finish_dialog(
                 dialog,
-                tr(keys::GIFT_PREMIUM_OR_STARS).to_string(),
+                title.to_string(),
                 body.into_any_element(),
-                Some(footer.into_any_element()),
+                None,
                 on_close,
             )
         })
@@ -159,7 +185,7 @@ impl QiroApp {
 }
 
 /// The chooser's sections from what the session knows today.
-fn recipient_sections(session: &Session, query: &str) -> Vec<Section> {
+fn recipient_sections(session: &Session, query: &str, purpose: GiftPurpose) -> Vec<Section> {
     let today = qiro::local_time::civil_local(qiro::local_time::now_unix());
     let frequent: Vec<i64> = if session.search.search.top_chats_disabled {
         Vec::new()
@@ -181,8 +207,10 @@ fn recipient_sections(session: &Session, query: &str) -> Vec<Section> {
         .data()
         .map(Vec::as_slice)
         .unwrap_or_default();
+    let stars = purpose == GiftPurpose::Stars;
     let people = People {
-        me: session.my_user_id,
+        // Stars go to someone else (`can_gift_stars`): no "for yourself" row.
+        me: session.my_user_id.filter(|_| !stars),
         birthdays: &session.chat_list.suggestions.close_birthdays,
         frequent: &frequent,
         contacts,
@@ -192,7 +220,14 @@ fn recipient_sections(session: &Session, query: &str) -> Vec<Section> {
     sections(
         &people,
         query,
-        |id| session.gift_recipient_user(id).is_some(),
+        |id| {
+            session.gift_recipient_user(id).is_some()
+                && (!stars
+                    || session
+                        .users
+                        .get(&id)
+                        .is_some_and(|u| can_gift_stars(u.id, session.my_user_id, u.is_bot)))
+        },
         |id| {
             session
                 .user(id)
@@ -284,7 +319,7 @@ crate::ui::shell::register_dialogs! {
     /// "Gift Premium or Stars": pick who gets a gift.
     GiftRecipients => DialogSpec::new(
         3760,
-        |app| app.payments.gift_recipients_open,
+        |app| app.payments.gift_recipients.is_some(),
         QiroApp::build_gift_recipients_dialog,
     )
     .close(|app, _, cx| app.close_gift_recipients(cx)),

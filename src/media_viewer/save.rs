@@ -8,8 +8,12 @@ use crate::lang::{keys, tr, tr_with};
 /// Pure filesystem work — the UI resolves `src` through the existing
 /// `usable_path` machinery first.
 pub fn save_media_to_downloads(src: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
-    let dir = downloads_dir()
-        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "no downloads folder"))?;
+    let dir = downloads_dir().ok_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            tr(keys::Q_CORE_NO_DOWNLOADS_FOLDER),
+        )
+    })?;
     save_media_to_downloads_in_dir(src, &dir)
 }
 

@@ -128,6 +128,7 @@
 "lng_gift_buy_resale_pay_stars" = "Pay in Stars";
 "lng_gift_buy_resale_pay_ton" = "Pay in Grams";
 "lng_gift_buy_resale_title" = "Buy {name}";
+"lng_gift_collectible_tag" = "gift";
 "lng_gift_collection_all" = "All Gifts";
 "lng_gift_collection_delete" = "Delete Collection";
 "lng_gift_collection_delete_button" = "Delete";
@@ -174,6 +175,7 @@
 "lng_gift_send_anonymous_self" = "Hide my name and message from visitors to my profile.";
 "lng_gift_send_message" = "Enter Message";
 "lng_gift_send_title" = "Send a Gift";
+"lng_gift_stars_resale" = "resale";
 "lng_gift_stars_subtitle" = "Gift Stars";
 "lng_gift_subtitle_birthdays" = "Birthdays";
 "lng_gift_transfer_button" = "Transfer";
@@ -375,7 +377,6 @@
 "qro_money_affiliate_programs" = "Affiliate Programs";
 "qro_money_affiliate_programs_2" = "Affiliate programs";
 "qro_money_all" = "All {who}";
-"qro_money_all_gifts" = "‹ All gifts";
 "qro_money_all_transactions" = "All Transactions";
 "qro_money_allow_channel_messages" = "Allow Channel Messages";
 "qro_money_amounts_in_stars" = "Amounts in Stars";
@@ -389,7 +390,6 @@
 "qro_money_auction_gifts_can_only_be" = "Auction gifts can only be sent to people.";
 "qro_money_available_in" = "Available in {format_time_left}";
 "qro_money_back" = "Back";
-"qro_money_back_2" = "‹ Back";
 "qro_money_back_to_statistics" = "Back to statistics";
 "qro_money_balance" = "Balance";
 "qro_money_balance_grams" = "Balance {unwrap_or} Grams, {unwrap_or_2}";
@@ -445,7 +445,6 @@
 "qro_money_collections" = "Collections";
 "qro_money_commission" = "Commission";
 "qro_money_confirm" = "Confirm";
-"qro_money_contacts" = "‹ Contacts";
 "qro_money_convert" = "Convert";
 "qro_money_convert_to_stars" = "Convert to {sell_star_count} Stars";
 "qro_money_copy_address" = "Copy Address";
@@ -563,7 +562,6 @@
 "qro_money_fragment_on_for" = "{prefix}Fragment on {date} for";
 "qro_money_free" = "Free";
 "qro_money_free_paid_by_telegram" = "Free (paid by Telegram)";
-"qro_money_frequent_contacts" = "Frequent contacts";
 "qro_money_from" = "From";
 "qro_money_from_2" = "From {join}";
 "qro_money_from_all_countries" = "From all countries";
@@ -613,20 +611,8 @@
 "qro_money_list_for_sale" = "List for sale";
 "qro_money_load_more" = "Load more";
 "qro_money_loading" = "Loading…";
-"qro_money_loading_2" = "Loading…";
-"qro_money_loading_boost_status" = "Loading boost status…";
-"qro_money_loading_countries" = "Loading countries…";
-"qro_money_loading_features" = "Loading features…";
-"qro_money_loading_gifts" = "Loading gifts…";
-"qro_money_loading_members" = "Loading members…";
-"qro_money_loading_options" = "Loading options…";
-"qro_money_loading_payment_form" = "Loading payment form…";
 "qro_money_loading_prices" = "Loading prices…";
-"qro_money_loading_public_shares" = "Loading public shares…";
 "qro_money_loading_statistics" = "Loading statistics…";
-"qro_money_loading_subscriptions" = "Loading subscriptions…";
-"qro_money_loading_the_giveaway" = "Loading the giveaway…";
-"qro_money_loading_transactions" = "Loading transactions…";
 "qro_money_logged_in_on_this_device" = "• Logged in on this device more than 24 hours ago.";
 "qro_money_login_url_unavailable" = "Login URL unavailable.";
 "qro_money_maximum_level" = "Maximum level";
@@ -703,9 +689,7 @@
 "qro_money_private_shares" = "Private shares";
 "qro_money_processing" = "Processing…";
 "qro_money_programs" = "Programs";
-"qro_money_public_share" = "public share";
 "qro_money_public_shares" = "Public shares";
-"qro_money_public_shares_2" = "public shares";
 "qro_money_publish" = "Publish";
 "qro_money_publish_on" = "Publish on {date}";
 "qro_money_put_this_gift_on_the" = "Put this gift on the marketplace. Anyone can buy it for the price you set.";
@@ -800,8 +784,6 @@
 "qro_money_suggest_a_post" = "Suggest a post";
 "qro_money_suggest_a_post_below" = "Suggest a Post Below";
 "qro_money_suggest_changes" = "Suggest Changes";
-"qro_money_symbol_per_message" = "symbol per message";
-"qro_money_symbols_per_message" = "symbols per message";
 "qro_money_telegram_premium_is_not_available" = "Telegram Premium is not available for this account right now.";
 "qro_money_telegram_shares_50_of_the" = "Telegram shares 50% of the revenue from ads displayed in your bot.";
 "qro_money_telegram_shares_50_of_the_2" = "Telegram shares 50% of the revenue from ads displayed in your channel as rewards.";
@@ -866,7 +848,6 @@
 "qro_money_view_all_craftable_models" = "View all craftable models ›";
 "qro_money_view_existing_programs" = "View existing programs";
 "qro_money_view_in_explorer" = "View in Explorer";
-"qro_money_view_my_gifts" = "View my gifts";
 "qro_money_view_my_prize" = "View my prize";
 "qro_money_view_receipt" = "View receipt";
 "qro_money_view_statistics" = "View Statistics";

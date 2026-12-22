@@ -112,7 +112,10 @@ impl QiroApp {
                 qiro::composer::enter_event_from_kit(*shift, *secondary, marked),
                 self.chat_prefs.send_key_mode,
             ) {
-                if self.pick_inline_result_selection(window, cx) {
+                if self.recording_here() {
+                    // The record bar has the field's place: Enter sends it.
+                    self.send_recording(window, cx);
+                } else if self.pick_inline_result_selection(window, cx) {
                     // Enter was consumed by the inline results.
                 } else if self.pick_mention_selection(window, cx) {
                     // Enter completed the highlighted mention.

@@ -120,6 +120,7 @@ mod tests {
             detail: String::new(),
             peer: peer.map(|user_id| MessageSender::User { user_id }),
             kind: kind.into(),
+            gift_sticker: None,
         }
     }
 

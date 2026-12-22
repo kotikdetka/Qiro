@@ -45,6 +45,15 @@ fn new_app_sized(
     (app, shell, vcx)
 }
 
+/// Where `selector` starts and how wide it is.
+fn span(
+    vcx: &mut VisualTestContext,
+    selector: &'static str,
+) -> (gpui_kit::Pixels, gpui_kit::Pixels) {
+    let bounds = vcx.debug_bounds(selector).expect(selector);
+    (bounds.origin.x, bounds.size.width)
+}
+
 fn frames(vcx: &mut VisualTestContext) {
     vcx.run_until_parked();
     // Past the page slide.
@@ -114,9 +123,43 @@ fn pages_switch_and_esc_leaves_a_subpage_first(cx: &mut TestAppContext) {
     frames(vcx);
     app.read_with(vcx, |app, _| {
         assert!(app.settings.open());
-        assert_eq!(app.settings.page(), Some(Page::About));
+        assert_eq!(app.settings.page(), Some(Page::Privacy));
         assert_eq!(app.settings.sub(), None);
     });
+}
+
+/// Back walks the way the user came, not the page's place in the list; a
+/// page opened from outside Settings has no arrow and Escape closes it.
+#[gpui_kit::test]
+fn back_goes_where_the_user_came_from(cx: &mut TestAppContext) {
+    let (app, _, mut vcx) = new_app(cx, 1100.);
+    let vcx = &mut vcx;
+    app.update(vcx, |app, cx| {
+        app.open_settings(None, cx);
+        app.show_settings_sub(SubPage::Qiro, cx);
+        app.show_settings_page(Page::Privacy, cx);
+        app.show_settings_page(Page::Devices, cx);
+    });
+    frames(vcx);
+    for page in ["settings-page-privacy", "settings-page-telegram"] {
+        vcx.update(|window, cx| window.click("settings-page-back", cx));
+        frames(vcx);
+        assert!(shown(vcx, page), "{page}");
+    }
+    app.read_with(vcx, |app, _| {
+        assert_eq!(app.settings.sub(), Some(SubPage::Qiro))
+    });
+    vcx.update(|window, cx| window.click("settings-page-back", cx));
+    frames(vcx);
+    assert!(shown(vcx, "settings-sidebar"));
+    app.update(vcx, |app, cx| {
+        app.close_settings();
+        app.open_settings(Some(Page::Privacy), cx);
+    });
+    frames(vcx);
+    assert!(!shown(vcx, "settings-page-back"));
+    vcx.simulate_keystrokes("escape");
+    app.read_with(vcx, |app, _| assert!(!app.settings.open()));
 }
 
 #[gpui_kit::test]
@@ -272,9 +315,7 @@ fn esc_clears_the_search_before_leaving_settings(cx: &mut TestAppContext) {
     assert_eq!(query(&app, vcx), "");
     assert!(shown(vcx, "settings-page-calls"));
     app.read_with(vcx, |app, _| assert!(app.settings.open()));
-    // The page steps back to the list first, then Settings close.
-    vcx.simulate_keystrokes("escape");
-    frames(vcx);
+    // Opened on this page from outside: nothing is behind it.
     vcx.simulate_keystrokes("escape");
     frames(vcx);
     app.read_with(vcx, |app, _| assert!(!app.settings.open()));
@@ -465,11 +506,11 @@ fn leaving_the_calls_page_disarms_the_push_to_talk_capture(cx: &mut TestAppConte
     app.update(vcx, |app, cx| {
         app.open_settings(Some(Page::Calls), cx);
         app.preferences.keybinding.toggle_ptt_capture();
-        app.switch_settings_page(Page::Privacy, cx);
+        app.show_settings_page(Page::Privacy, cx);
     });
     assert!(!armed(&app, vcx), "another page");
     app.update(vcx, |app, cx| {
-        app.switch_settings_page(Page::Calls, cx);
+        app.show_settings_page(Page::Calls, cx);
         app.preferences.keybinding.toggle_ptt_capture();
         app.close_settings();
     });
@@ -578,4 +619,45 @@ fn qiro_settings_chats_opens_and_steps_back_to_qiro_settings(cx: &mut TestAppCon
     app.read_with(vcx, |app, _| {
         assert_eq!(app.settings.sub(), Some(SubPage::Qiro))
     });
+}
+
+#[gpui_kit::test]
+fn windows_over_settings_are_as_wide_as_the_card(cx: &mut TestAppContext) {
+    let (app, _, mut vcx) = new_app(cx, 1100.);
+    let vcx = &mut vcx;
+    app.update(vcx, |app, cx| {
+        app.open_settings(None, cx);
+        cx.notify();
+    });
+    frames(vcx);
+    let card = span(vcx, "settings-modal-card");
+    for sub in [
+        SubPage::ExtrasPrivacy,
+        SubPage::ExtrasChats,
+        SubPage::ExtrasDeleted,
+        SubPage::ExtrasCommands,
+        SubPage::ExtrasTools,
+        SubPage::ExtrasStreamer,
+        SubPage::ExtrasCustomize,
+    ] {
+        app.update(vcx, |app, cx| app.show_settings_sub(sub, cx));
+        frames(vcx);
+        let section = span(vcx, "settings-section-card");
+        let inset = px(super::BOX_INSET);
+        assert_eq!(section, (card.0 + inset, card.1 - inset * 2.));
+    }
+    app.update(vcx, |app, cx| {
+        app.privacy
+            .layer
+            .open_editor(crate::ui::privacy::PrivacyEditorTarget::Rule(
+                qiro::telegram::requests_privacy::PrivacySettingKey::ShowStatus,
+            ));
+        cx.notify();
+    });
+    frames(vcx);
+    let editor = vcx.update(|window, _| window.find("privacy-dialog-editor").bounds());
+    // A box stays inside the card by an even margin, so their edges never merge.
+    let inset = editor.origin.x - card.0;
+    assert!(inset > px(0.));
+    assert_eq!(editor.size.width, card.1 - inset * 2.);
 }

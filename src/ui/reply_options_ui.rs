@@ -134,9 +134,7 @@ impl QiroApp {
             .small()
             .tooltip(tr(keys::Q_OPS_REPLY_OPTIONS))
             .accessibility_label(tr(keys::Q_OPS_REPLY_OPTIONS))
-            .dropdown_menu(move |menu, _, _| {
-                // Body-size rows with an icon each, like the profile's More menu.
-                let mut menu = menu.large();
+            .dropdown_menu(move |mut menu, _, _| {
                 for option in &options {
                     let option = *option;
                     let owner = owner.clone();
@@ -354,7 +352,11 @@ impl QiroApp {
                             )),
                     )
                     .when(selected, |row| {
-                        row.child(Icon::new(IconName::Check).small().text_color(accent()))
+                        row.child(
+                            Icon::new(IconName::Check)
+                                .size(px(16.))
+                                .text_color(accent()),
+                        )
                     }),
             );
         }
@@ -366,9 +368,7 @@ impl QiroApp {
                 .gap_2()
                 .px_3()
                 .py_2()
-                .rounded_md()
-                .border_1()
-                .border_color(accent())
+                .rounded(px(16.))
                 .bg(bg_canvas())
                 .child(
                     div()

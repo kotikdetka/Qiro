@@ -9,7 +9,7 @@ use qiro::ids::FileId;
 use qiro::lang::{keys, tr};
 use qiro::sticker_image::{Corners, prepared_sticker_image};
 use qiro::sticker_set_box::{
-    EMOJI_REQUIRED_NOTE, MAX_EMOJIS, OPEN_FAILED_NOTE, emoji_or_default, joined_emojis,
+    MAX_EMOJIS, emoji_or_default, emoji_required_note, joined_emojis, open_failed_note,
     valid_set_name,
 };
 use qiro::telegram::envelope::StickerFormat;
@@ -235,7 +235,7 @@ impl QiroApp {
             // Sticker" this editor's Done would fill.
             Some(_) if !self.sticker_box_shows(set_id) => {}
             Some(editor) => self.viewer.photo_editor.open(editor),
-            None => self.set_note(StatusNote::error(OPEN_FAILED_NOTE)),
+            None => self.set_note(StatusNote::error(open_failed_note())),
         }
         cx.notify();
     }
@@ -308,7 +308,7 @@ impl QiroApp {
             return false;
         };
         if create.emojis.is_empty() {
-            self.set_note(StatusNote::info(EMOJI_REQUIRED_NOTE));
+            self.set_note(StatusNote::info(emoji_required_note()));
             cx.notify();
             return false;
         }
@@ -335,7 +335,9 @@ impl QiroApp {
                 .add_new_sticker_to_set(create.set_id, &path, &emojis, create.format)
                 .is_err()
             {
-                self.set_note(StatusNote::error(qiro::sticker_set_box::UPLOAD_FAILED_NOTE));
+                self.set_note(StatusNote::error(
+                    qiro::sticker_set_box::upload_failed_note(),
+                ));
                 cx.notify();
                 return false;
             }
@@ -545,7 +547,7 @@ impl QiroApp {
                 .is_err()
             {
                 self.set_note(StatusNote::error(
-                    qiro::sticker_set_box::ADD_EXISTING_FAILED_NOTE,
+                    qiro::sticker_set_box::add_existing_failed_note(),
                 ));
             }
         } else {
@@ -621,7 +623,7 @@ impl QiroApp {
                 SetChangeStage::Done(SetChange::Remove) => {
                     StatusNote::silent(tr(keys::Q_MEDIA_STICKER_SET_REMOVED))
                 }
-                SetChangeStage::Done(SetChange::Archive) => StatusNote::info(ARCHIVED_NOTE),
+                SetChangeStage::Done(SetChange::Archive) => StatusNote::info(archived_note()),
                 SetChangeStage::Failed(SetChange::Archive) => {
                     StatusNote::error(tr(keys::Q_MEDIA_COULD_NOT_ARCHIVE_THE_STICKER))
                 }

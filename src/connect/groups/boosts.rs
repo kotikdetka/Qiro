@@ -1,6 +1,7 @@
 //! Connect driver: chat boosts.
 use super::*;
 use crate::boost_box::{BoostDecision, BoostPhase, BoostWork, ReassignSummary, classify, decide};
+use crate::lang::{keys, tr};
 use crate::telegram::requests::{get_chat_boost_features, set_supergroup_unrestrict_boost_count};
 
 impl<S: JsonSender> ConnectDriver<S> {
@@ -59,7 +60,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             if let Some(fetch) = self.session.groups.chat_boost_status.get_mut(&chat_id.0) {
                 fetch.failed(
                     Some(extra),
-                    crate::state::send_failed_line("Could not load boost status"),
+                    crate::state::send_failed_line(tr(keys::Q_CORE_COULD_NOT_LOAD_BOOST_STATUS)),
                     false,
                 );
             }
@@ -207,7 +208,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             self.session.requests.take(extra);
             self.session.groups.boosts_per_gift.failed(
                 Some(extra),
-                crate::state::send_failed_line("Could not load the boost settings"),
+                crate::state::send_failed_line(tr(keys::Q_CORE_COULD_NOT_LOAD_THE_BOOST_SETTINGS)),
                 false,
             );
             return Err(err);

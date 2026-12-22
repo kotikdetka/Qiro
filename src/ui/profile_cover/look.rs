@@ -5,24 +5,112 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::super::app::QiroApp;
+use super::super::chat_theme::is_dark_palette;
+use super::super::profile_panels::action_row::ProfilePeer;
 use gpui_kit::*;
+use qiro::telegram::envelope::WornGift;
+use qiro::theme_colorize::contrast;
 use std::path::PathBuf;
 
-/// The cover's colors (`0xRRGGBB`, top and bottom) and its emoji (0: none).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// The cover's colors (`0xRRGGBB`, top and bottom) and the emoji over it
+/// (0: none).
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(in crate::ui) struct CoverLook {
     pub(in crate::ui) top: u32,
     pub(in crate::ui) bottom: u32,
-    pub(in crate::ui) emoji_id: i64,
+    emoji_id: i64,
+    ink: PatternInk,
 }
 
-/// The pattern's grid (measured on mokaGram's cover): one emoji every
-/// `STEP_X` px, rows `STEP_Y` apart, every other row shifted half a step.
-const STEP_X: f32 = 44.;
-const STEP_Y: f32 = 30.;
-const ICON: f32 = 16.;
-const COLUMNS: usize = 14;
-const ROWS: usize = 14;
+/// The one color the pattern's emoji is repainted in (mokaGram
+/// `CalculatePatternColors`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct PatternInk {
+    rgb: u32,
+    alpha: f32,
+}
+
+impl PatternInk {
+    /// Over a profile color: mokaGram fills the emoji black at 0.8.
+    const COLORED: Self = Self { rgb: 0, alpha: 0.8 };
+
+    /// Over the plain card: grey.
+    fn bare(dark: bool) -> Self {
+        Self {
+            rgb: if dark { 0x808080 } else { 0x4d4d4d },
+            alpha: 0.6,
+        }
+    }
+
+    /// Over a worn gift: its symbol color, darkened where that stands out
+    /// more from the backdrop.
+    fn gift(gift: WornGift, dark: bool) -> Self {
+        let keep = if dark { 115 } else { 95 };
+        let shade = |shift: u32| ((gift.symbol >> shift & 0xff) * keep / 255) << shift;
+        let darker = shade(16) | shade(8) | shade(0);
+        let rgb = if contrast(darker, gift.edge) > contrast(gift.symbol, gift.edge) {
+            darker
+        } else {
+            gift.symbol
+        };
+        Self { rgb, alpha: 1. }
+    }
+}
+
+/// mokaGram `GenerateAnimatedPattern`: 18 emoji in four rings around an
+/// 80 px avatar, as (dx, dy) from its centre and size. Its paddings
+/// (24, 16, 8, 12, 48, 96) are taken at 0.8, as there.
+const RINGS: [(f32, f32, f32); 18] = [
+    (0., -59.2, 20.),
+    (0., 59.2, 20.),
+    (-52.8, -26.4, 23.),
+    (52.8, -26.4, 18.),
+    (-52.8, 26.4, 24.),
+    (48.8, 26.4, 24.),
+    (-78.4, 0., 19.),
+    (78.4, 0., 19.),
+    (-39.2, -68.8, 17.),
+    (39.2, -68.8, 17.),
+    (-39.2, 68.8, 20.),
+    (39.2, 68.8, 20.),
+    (-84.8, -49.6, 20.),
+    (84.8, -49.6, 19.),
+    (-84.8, 49.6, 21.),
+    (84.8, 49.6, 18.),
+    (-116.8, 0., 19.),
+    (116.8, 0., 19.),
+];
+/// The profile panel's avatar centre: 24 px top padding plus half of 80.
+pub(in crate::ui) const PANEL_AVATAR_CENTRE_Y: f32 = 64.;
+/// How far from the avatar's centre the rings fade to the field's strength.
+const FADE: f32 = 160.;
+/// The strength of the emoji that fill the rest of the header.
+const FIELD_STRENGTH: f32 = 0.14;
+/// The field's step across and down; every other row is shifted by half.
+const FIELD_STEP: (f32, f32) = (52., 40.);
+
+/// Every emoji of the header as (dx, dy) from the avatar's centre, size and
+/// opacity: the rings, then a faint field out to the edges of a header up
+/// to 520 px wide, clipped by the card.
+fn pattern_points() -> Vec<(f32, f32, f32, f32)> {
+    let strength = |dx: f32, dy: f32| ((1. - dx.hypot(dy) / FADE) * 0.5).max(FIELD_STRENGTH);
+    let mut points: Vec<_> = RINGS
+        .iter()
+        .map(|&(dx, dy, size)| (dx, dy, size, strength(dx, dy)))
+        .collect();
+    for row in -1_i8..=6 {
+        let dy = f32::from(row) * FIELD_STEP.1;
+        let shift = if row % 2 == 0 { 0. } else { FIELD_STEP.0 / 2. };
+        for column in -5_i8..=5 {
+            let dx = f32::from(column) * FIELD_STEP.0 + shift;
+            // The rings own the middle.
+            if dx.abs() > 136. || dy.abs() > 84. {
+                points.push((dx, dy, 18., FIELD_STRENGTH));
+            }
+        }
+    }
+    points
+}
 
 impl QiroApp {
     /// The cover for profile color `color_id` (-1: none) and emoji.
@@ -36,32 +124,66 @@ impl QiroApp {
             .profile_accent_colors
             .iter()
             .find(|color| color.id == color_id)?;
-        let (top, bottom) = color.cover_rgb(super::super::chat_theme::is_dark_palette())?;
+        let (top, bottom) = color.cover_rgb(is_dark_palette())?;
         Some(CoverLook {
             top,
             bottom,
             emoji_id,
+            ink: PatternInk::COLORED,
         })
     }
 
-    /// The cover a person chose; a worn gift's backdrop wins over it.
-    pub(in crate::ui) fn user_cover_look(&self, user_id: i64) -> Option<CoverLook> {
-        let user = self.session()?.user(user_id)?;
-        if user.gift_backdrop.is_some() {
-            return None;
+    /// The cover `peer` chose; a worn gift's backdrop wins over it.
+    fn peer_cover_look(&self, peer: ProfilePeer) -> Option<CoverLook> {
+        let (gift, color_id, emoji_id) = self.peer_cover_choice(peer)?;
+        match gift {
+            Some(gift) => Some(CoverLook {
+                top: gift.center,
+                bottom: gift.edge,
+                emoji_id: gift.pattern_id,
+                ink: PatternInk::gift(gift, is_dark_palette()),
+            }),
+            None => self.cover_look(color_id, emoji_id),
         }
-        self.cover_look(
-            user.profile_accent_color_id,
-            user.profile_background_custom_emoji_id,
-        )
     }
 
-    /// The person's cover is colored: by a gift or by their profile color.
-    pub(in crate::ui) fn user_cover_tinted(&self, user_id: i64) -> bool {
-        self.session()
-            .and_then(|s| s.user(user_id))
-            .is_some_and(|u| u.gift_backdrop.is_some())
-            || self.user_cover_look(user_id).is_some()
+    /// The worn gift, the profile color and the profile emoji of `peer`.
+    fn peer_cover_choice(&self, peer: ProfilePeer) -> Option<(Option<WornGift>, i32, i64)> {
+        let session = self.session()?;
+        match peer {
+            ProfilePeer::User(id) => session.user(id).map(|user| {
+                (
+                    user.worn_gift,
+                    user.profile_accent_color_id,
+                    user.profile_background_custom_emoji_id,
+                )
+            }),
+            ProfilePeer::Chat(id) => session.chats_state.chat_looks.get(&id.0).map(|look| {
+                (
+                    look.worn_gift,
+                    look.profile_accent_color_id,
+                    look.profile_background_custom_emoji_id,
+                )
+            }),
+        }
+    }
+
+    /// The peer's cover is colored: by a gift or by their profile color.
+    pub(in crate::ui) fn cover_tinted(&self, peer: ProfilePeer) -> bool {
+        self.peer_cover_look(peer).is_some()
+    }
+
+    /// `card` painted with the cover of `peer`; without a color only the
+    /// emoji shows, grey on the plain card.
+    pub(in crate::ui) fn paint_peer_cover(&self, card: Div, peer: ProfilePeer) -> Div {
+        if let Some(look) = self.peer_cover_look(peer) {
+            return paint_cover(card, look, self.cover_pattern(look, PANEL_AVATAR_CENTRE_Y));
+        }
+        let emoji_id = self.peer_cover_choice(peer).map_or(0, |(_, _, id)| id);
+        let ink = PatternInk::bare(is_dark_palette());
+        card.relative()
+            .overflow_hidden()
+            .children(self.pattern_layer(emoji_id, ink, PANEL_AVATAR_CENTRE_Y))
     }
 
     /// The still picture of custom emoji `id`, once it has downloaded.
@@ -84,28 +206,45 @@ impl QiroApp {
         self.panel_still(&item)
     }
 
-    /// The emoji repeated over the whole cover: a layer to put first in a
-    /// `relative` box that clips its overflow.
-    pub(in crate::ui) fn cover_pattern(&self, emoji_id: i64) -> Option<AnyElement> {
+    /// The emoji over the whole header, around the avatar whose centre is
+    /// `centre_y` px from the top: a layer to put first in a `relative`
+    /// box that clips its overflow.
+    pub(in crate::ui) fn cover_pattern(
+        &self,
+        look: CoverLook,
+        centre_y: f32,
+    ) -> Option<AnyElement> {
+        self.pattern_layer(look.emoji_id, look.ink, centre_y)
+    }
+
+    fn pattern_layer(&self, emoji_id: i64, ink: PatternInk, centre_y: f32) -> Option<AnyElement> {
         if emoji_id <= 0 {
             return None;
         }
         let path = self.cover_emoji_path(emoji_id)?;
-        let mut layer = div().absolute().inset_0().opacity(0.3);
-        for row in 0..ROWS {
-            let shift = if row % 2 == 1 { STEP_X / 2. } else { 0. };
-            for column in 0..COLUMNS {
-                layer = layer.child(
-                    img(path.clone())
-                        .absolute()
-                        .left(px(column as f32 * STEP_X + shift - ICON))
-                        .top(px(row as f32 * STEP_Y))
-                        .size(px(ICON))
-                        .object_fit(ObjectFit::Contain),
-                );
-            }
-        }
-        Some(layer.into_any_element())
+        let [_, r, g, b] = ink.rgb.to_be_bytes();
+        // shortcut: every emoji is repainted; one that keeps its own colors
+        // shows as a silhouette until `needs_repainting` is parsed.
+        let glyph = super::super::reply_pattern::tinted_glyph(path, [r, g, b]);
+        // A zero-size anchor at the avatar's centre, half way across.
+        let anchor = div()
+            .absolute()
+            .left(relative(0.5))
+            .top(px(centre_y))
+            .children(
+                pattern_points()
+                    .into_iter()
+                    .map(|(dx, dy, size, strength)| {
+                        img(glyph.clone())
+                            .absolute()
+                            .left(px(dx - size / 2.))
+                            .top(px(dy - size / 2.))
+                            .size(px(size))
+                            .opacity(strength * ink.alpha)
+                            .object_fit(ObjectFit::Contain)
+                    }),
+            );
+        Some(div().absolute().inset_0().child(anchor).into_any_element())
     }
 }
 
@@ -121,4 +260,31 @@ pub(in crate::ui) fn paint_cover(card: Div, look: CoverLook, pattern: Option<Any
             linear_color_stop(rgb(look.bottom), 1.),
         ))
         .children(pattern)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FIELD_STRENGTH, PatternInk, pattern_points};
+    use qiro::telegram::envelope::WornGift;
+
+    #[test]
+    fn the_pattern_reaches_the_edges_and_fades_away_from_the_avatar() {
+        let points = pattern_points();
+        assert!(points.iter().any(|p| p.0 < -200.) && points.iter().any(|p| p.0 > 200.));
+        assert!(points.iter().any(|p| p.1 > 200.));
+        assert!(points[0].3 > 0.3, "next to the avatar");
+        assert!(points.iter().all(|p| (FIELD_STRENGTH..0.5).contains(&p.3)));
+    }
+
+    #[test]
+    fn a_gift_symbol_is_darkened_only_when_it_shows_better() {
+        let gift = |edge| WornGift {
+            center: edge,
+            edge,
+            symbol: 0x808080,
+            pattern_id: 1,
+        };
+        assert_eq!(PatternInk::gift(gift(0xffffff), true).rgb, 0x393939);
+        assert_eq!(PatternInk::gift(gift(0x000000), true).rgb, 0x808080);
+    }
 }

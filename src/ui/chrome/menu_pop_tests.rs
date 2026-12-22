@@ -134,17 +134,25 @@ fn a_floating_menu_holds_a_snapshot_only_while_it_pops(cx: &mut TestAppContext) 
         app.message_ui.menu.close_menu();
         cx.notify();
     });
+    // It fades out from the last frame, and that picture goes too.
+    vcx.executor()
+        .advance_clock(Duration::from_millis(POP_MS + 50));
     frames(vcx);
     frames(vcx);
     assert_eq!(snapshots(vcx), before);
 }
 
 #[gpui_kit::test]
-fn a_classic_menu_takes_no_snapshot(cx: &mut TestAppContext) {
+fn a_classic_menu_fades_in_and_drops_the_old_frame(cx: &mut TestAppContext) {
     let _prefs = own_appearance_prefs("qiro-menu-pop-classic");
     let (app, mut vcx) = new_app(cx, LayoutStyle::Classic);
     let vcx = &mut vcx;
     let before = snapshots(vcx);
     open_menu(&app, vcx);
+    assert_eq!(snapshots(vcx), before + 1, "the frame it opened over");
+    vcx.executor()
+        .advance_clock(Duration::from_millis(POP_MS + 50));
+    frames(vcx);
+    frames(vcx);
     assert_eq!(snapshots(vcx), before);
 }

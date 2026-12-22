@@ -39,8 +39,8 @@ pub(in crate::ui) fn register(
             photo: photo.map(Path::to_path_buf),
             text_input: inline_reply.map(|action_id| backend::TextInputAction {
                 action_id: action_id.to_string(),
-                placeholder: qiro::notify::INLINE_REPLY_PLACEHOLDER.to_string(),
-                send_label: qiro::notify::INLINE_REPLY_SEND.to_string(),
+                placeholder: qiro::notify::inline_reply_placeholder().to_string(),
+                send_label: qiro::notify::inline_reply_send().to_string(),
             }),
         },
     );

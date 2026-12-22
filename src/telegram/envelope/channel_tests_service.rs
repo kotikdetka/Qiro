@@ -213,6 +213,19 @@ fn call_entry_labels_match_telegram_x_convention() {
     );
 }
 
+/// A list row words an unanswered call by who called.
+#[test]
+fn a_call_preview_follows_its_direction() {
+    let call = MessageContent::Call {
+        is_video: false,
+        discard_reason: CallDiscardReason::Missed,
+        duration: 0,
+    };
+    assert_eq!(call.preview_for(true), "Cancelled call");
+    assert_eq!(call.preview_for(false), "Missed call");
+    assert!(crate::chatlist_style::preview_style(&call, "Missed call").label);
+}
+
 /// Phase C2i: `messageCall` parses (schema 1.8.67 :5277) — the
 /// service-row data for the Calls tab and in-chat rows.
 #[test]

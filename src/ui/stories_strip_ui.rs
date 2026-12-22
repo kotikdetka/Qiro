@@ -292,7 +292,7 @@ impl QiroApp {
         }
     }
 
-    /// The collapsed strip: up to three overlapping avatars beside the
+    /// The collapsed strip: up to two overlapping avatars beside the
     /// search field, fading in as the expanded strip scrolls away.
     /// `None` while expanded or with no stories. Width follows the
     /// opacity, so the search field gives way smoothly.
@@ -308,7 +308,11 @@ impl QiroApp {
         let shown = metrics::compact_count(tiles.len());
         let width = metrics::compact_width(shown);
         let muted = cx.theme().muted_foreground;
-        let mut stack = div().flex().flex_none().items_center().h(px(40.));
+        let mut stack = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .h(px(metrics::SMALL_HEIGHT));
         for (i, tile) in tiles.iter().take(shown).enumerate() {
             let avatar = match tile.ring {
                 Some(ring) => super::story_ring::with_story_ring(

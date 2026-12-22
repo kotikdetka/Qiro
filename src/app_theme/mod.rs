@@ -6,6 +6,7 @@
 //! are not here: TDLib has no API for them.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::tr;
 pub mod embedded;
 pub mod file;
 pub mod keys;
@@ -58,7 +59,7 @@ impl ThemeId {
         match self {
             ThemeId::Builtin(theme) => theme.name(),
             ThemeId::Custom(name) => name,
-            ThemeId::Omarchy => "Omarchy",
+            ThemeId::Omarchy => tr(crate::lang::keys::Q_SETTINGS_OMARCHY),
         }
     }
 }

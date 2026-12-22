@@ -13,6 +13,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::{ActiveTheme, Sizable};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -393,7 +394,8 @@ impl QiroApp {
                             this.set_call_pref(|prefs| prefs.push_to_talk.enabled = on, cx);
                         })),
                 ),
-            );
+            )
+            .switch_row();
         // The shortcut and delay rows show while push-to-talk is on.
         let ptt_row = self.setting_stand_in(
             !config.enabled,
@@ -588,7 +590,7 @@ impl QiroApp {
                         .when(checked, |this| {
                             this.child(
                                 Icon::new(IconName::Check)
-                                    .with_size(px(14.))
+                                    .with_size(px(16.))
                                     .text_color(white()),
                             )
                         }),

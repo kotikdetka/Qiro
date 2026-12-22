@@ -17,21 +17,21 @@ fn page_icon(page: Page) -> IconName {
     match page {
         Page::Account => IconName::CircleUser,
         Page::Notifications => IconName::Bell,
-        Page::Privacy => IconName::Lock,
+        Page::Privacy => IconName::KeyRound,
         Page::Devices => IconName::Monitor,
         Page::Chats => IconName::MessageCircle,
         Page::Appearance => IconName::Palette,
         Page::Folders => IconName::Folder,
         Page::DataStorage => IconName::ChartPie,
         Page::Connection => IconName::Zap,
-        Page::Calls => IconName::Phone,
-        Page::Power => IconName::Gauge,
-        Page::Language => IconName::Languages,
+        Page::Calls => IconName::Music,
+        Page::Power => IconName::BatteryCharging,
+        Page::Language => IconName::Speech,
         Page::Shortcuts => IconName::Keyboard,
         Page::System => IconName::Settings,
         Page::Telegram => IconName::Star,
         Page::About => IconName::Info,
-        Page::Advanced => IconName::CodeXml,
+        Page::Advanced => IconName::SlidersHorizontal,
     }
 }
 
@@ -278,14 +278,17 @@ impl QiroApp {
     /// Qiro's "Default interface scale": a switch, and a slider over
     /// the scale steps once it is off.
     fn settings_scale_card(&self, cx: &mut Context<Self>) -> AnyElement {
-        use qiro::settings::INTERFACE_SCALE_CHOICES as STEPS;
+        use qiro::settings::{INTERFACE_SCALE_DEFAULT, interface_scale_steps};
+        // mokaGram `SetupInterfaceScale`: every 5 % from 50 to 300, so
+        // 100 % sits a fifth of the way along.
+        let steps = interface_scale_steps();
         let pct = self.appearance.interface_scale_pct;
-        let at = STEPS.iter().position(|&s| s == pct).unwrap_or(0);
+        let at = steps.iter().position(|&s| s >= pct).unwrap_or(0);
         let accent = cx.theme().primary;
         let track = cx.theme().muted_foreground.opacity(0.3);
-        let last = (STEPS.len() - 1) as f32;
+        let last = steps.len().saturating_sub(1) as f32;
         let mut stops = div().absolute().inset_0().flex();
-        for (i, step) in STEPS.into_iter().enumerate() {
+        for (i, step) in steps.into_iter().enumerate() {
             stops = stops.child(
                 div()
                     .id(("settings-scale-step", i))
@@ -338,13 +341,17 @@ impl QiroApp {
             .flex()
             .flex_col()
             .gap_1()
-            .child(super::rows::switch_row(
+            // mokaGram's row carries `menuIconShowInChat` (an eye in its
+            // default icon pack).
+            .child(super::rows::switch_row_icon(
                 "settings-default-scale",
+                Some(IconName::Eye),
                 tr(keys::Q_PREFS_DEFAULT_SCALE),
                 None,
-                pct == STEPS[0],
+                pct == INTERFACE_SCALE_DEFAULT,
+                None,
                 cx.listener(move |this, &on: &bool, _, cx| {
-                    let next = if on { STEPS[0] } else { STEPS[1] };
+                    let next = if on { INTERFACE_SCALE_DEFAULT } else { 125 };
                     this.set_appearance(cx, |a| a.interface_scale_pct = next);
                 }),
                 cx,
@@ -362,7 +369,7 @@ impl QiroApp {
                             .w(px(40.))
                             .text_right()
                             .text_sm()
-                            .text_color(accent)
+                            .text_color(cx.theme().muted_foreground)
                             .child(format!("{pct}%")),
                     ),
             )
@@ -628,7 +635,7 @@ impl QiroApp {
                         .gap_1()
                         .child(
                             Button::new("settings-profile-photo")
-                                .icon(Icon::new(IconName::Camera).size(px(22.)).text_color(accent))
+                                .icon(Icon::new(IconName::Camera).size(px(20.)).text_color(accent))
                                 .ghost()
                                 .size(px(36.))
                                 .tooltip(tr(keys::Q_EXTRAS_PROFILE_SCREENSHOT))
@@ -642,7 +649,7 @@ impl QiroApp {
                         )
                         .child(
                             Button::new("settings-profile-qr")
-                                .icon(Icon::new(IconName::QrCode).size(px(22.)).text_color(accent))
+                                .icon(Icon::new(IconName::QrCode).size(px(20.)).text_color(accent))
                                 .ghost()
                                 .size(px(36.))
                                 .on_click(cx.listener(|this, _, _, cx| {

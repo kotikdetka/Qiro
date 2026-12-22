@@ -43,15 +43,16 @@ pub mod order {
     /// Qiro's "Copy with Date and Author" follows Copy Text.
     pub const COPY_WITH_META: u8 = 46;
     pub const COPY_LINK: u8 = 47;
-    /// Qiro's "Message Info" follows Copy Link (`ui/extras/message_info.rs`).
-    pub const MESSAGE_INFO: u8 = 48;
-    /// "Translate" (`ui/translate_ui.rs`).
-    pub const TRANSLATE: u8 = 49;
+    /// "Translate" (`ui/translate_ui.rs`) follows the copy rows (mokaGram).
+    pub const TRANSLATE: u8 = 48;
     /// "View in Explorer" of a TON address sits right after Translate.
-    pub const TON_EXPLORER: u8 = 50;
+    pub const TON_EXPLORER: u8 = 49;
     /// "Send Money" to a TON address follows View in Explorer.
-    pub const TON_SEND_MONEY: u8 = 51;
-    pub const COPY_POST_LINK: u8 = 52;
+    pub const TON_SEND_MONEY: u8 = 50;
+    pub const COPY_POST_LINK: u8 = 51;
+    /// Qiro's "Message Info" follows the post link (`ui/extras/message_info.rs`),
+    /// where mokaGram puts it.
+    pub const MESSAGE_INFO: u8 = 52;
     pub const FORWARD: u8 = 55;
     /// "Add Offer" follows Forward (tdesktop `AddOfferAction`).
     pub const ADD_OFFER: u8 = 56;
@@ -64,7 +65,9 @@ pub mod order {
     pub const RETRY: u8 = 63;
     pub const DELETE: u8 = 65;
     pub const REPORT: u8 = 70;
-    pub const SELECT: u8 = 75;
+    /// Select follows Report (mokaGram); "Select up to here" and "Block
+    /// sender" take the next two slots.
+    pub const SELECT: u8 = 74;
     pub const RESCHEDULE: u8 = 77;
     /// The "N Seen" / "N Reacted" row and the date line follow a separator.
     pub const AUDIENCE: u8 = 95;

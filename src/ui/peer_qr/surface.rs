@@ -62,6 +62,9 @@ pub(super) fn round_button(
         .accessibility_label(label)
 }
 
+/// DESIGN.md: a dialog's corners.
+const BOX_RADIUS: f32 = 28.;
+
 impl QiroApp {
     pub(in crate::ui) fn build_peer_qr_dialog(
         app: &Entity<QiroApp>,
@@ -83,6 +86,7 @@ impl QiroApp {
             .p_0()
             .bg(edge)
             .border_color(edge)
+            .rounded(px(BOX_RADIUS))
             .overflow_hidden()
             .content(move |content, window, cx| {
                 let body = app.update(cx, |this, cx| this.qr_surface(window, cx));
@@ -135,12 +139,14 @@ impl QiroApp {
         if fading {
             self.request_animation_tick(FPS, cx);
         }
-        let corners = Corners::all(cx.theme().radius_lg);
+        // GPUI clips children square: the backdrop rounds itself like the box.
+        let corners = Corners::all(px(BOX_RADIUS));
         div()
             .absolute()
             .top_0()
             .left_0()
             .size_full()
+            .rounded(px(BOX_RADIUS))
             .bg(hsla(view.appearance.edge))
             .children(layers.into_iter().map(move |(image, opacity)| {
                 div().absolute().size_full().opacity(opacity).child(

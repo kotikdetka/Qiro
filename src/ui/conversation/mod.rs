@@ -204,7 +204,13 @@ impl QiroApp {
         } else {
             None
         };
-        let (status_line, status_accent): (Option<String>, bool) = if typing {
+        let connection = self.connection_shown();
+        let status_indicator = status_indicator.filter(|_| connection.is_none());
+        // Not connected, the header says so in place of the status, as in
+        // mokaGram (`TopBarWidget::paintStatusWithConnection`).
+        let (status_line, status_accent): (Option<String>, bool) = if let Some(state) = connection {
+            (Some(state.label().to_string()), false)
+        } else if typing {
             (
                 Some(activity_line.map_or_else(|| tr(keys::Q_CHAT_TYPING).to_string(), |l| l.text)),
                 true,
@@ -577,6 +583,7 @@ pub(super) enum ConversationPart {
 mod composer_field_view;
 mod conversation_part1;
 mod header_view;
+pub(in crate::ui) use header_view::top_bar_button;
 mod history_message_list;
 mod history_reads;
 mod history_scroll_memory;
@@ -607,8 +614,7 @@ mod open_position_tests;
 mod thread_root_jump_tests;
 
 impl QiroApp {
-    /// A note in place of a topic's history: Classic's placeholder, or a
-    /// service bubble over cards (`chrome::history_parts::pane_note`).
+    /// A note in place of the history: a service bubble on the wallpaper.
     pub(super) fn pane_note(
         &self,
         title: &'static str,
@@ -616,18 +622,11 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let theme = cx.theme();
-        let ink = super::chrome::history_parts::MarkInk {
-            bar: super::chat_palette::service_bg(theme.secondary.opacity(0.7)),
-            pill: super::chat_palette::service_bg(theme.secondary),
-            text: theme.secondary_foreground,
-        };
-        let metrics = self.chrome_metrics();
         super::chrome::history_parts::pane_note(
-            || crate::ui::app::pane_placeholder(title, body, cx).into_any_element(),
             title.into(),
             body.into(),
-            &ink,
-            metrics,
+            super::chat_palette::service_bg(theme.secondary),
+            theme.secondary_foreground,
         )
     }
 }

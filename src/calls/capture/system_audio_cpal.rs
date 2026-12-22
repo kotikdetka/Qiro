@@ -8,6 +8,7 @@ use super::CaptureError;
 use super::system_audio::{SystemAudioCapture, SystemAudioMix};
 use crate::calls::engine::EXTERNAL_AUDIO_RATE;
 use crate::cpal_stream::{StreamErrors, downmix_into};
+use crate::lang::{keys, tr, tr_with};
 use crate::resample::Resampler;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, I24, SampleFormat, SizedSample, Stream, StreamConfig};
@@ -27,12 +28,15 @@ impl SystemAudioCapture for LoopbackCapture {
 /// Start recording what the default output device plays into `mix`.
 pub fn start_loopback(mix: Arc<SystemAudioMix>) -> Result<LoopbackCapture, CaptureError> {
     let host = cpal::default_host();
-    let device = host
-        .default_output_device()
-        .ok_or_else(|| CaptureError::Device("No speakers to share the sound of.".into()))?;
-    let supported = device
-        .default_output_config()
-        .map_err(|err| CaptureError::Device(format!("System audio: {err}")))?;
+    let device = host.default_output_device().ok_or_else(|| {
+        CaptureError::Device(tr(keys::Q_CORE_NO_SPEAKERS_TO_SHARE_THE_SOUND_OF).into())
+    })?;
+    let supported = device.default_output_config().map_err(|err| {
+        CaptureError::Device(tr_with(
+            keys::Q_CORE_SYSTEM_AUDIO,
+            &[("err", &err.to_string())],
+        ))
+    })?;
     let channels = usize::from(supported.channels()).max(1);
     let rate = supported.sample_rate();
     let config: StreamConfig = supported.config();
@@ -43,13 +47,17 @@ pub fn start_loopback(mix: Arc<SystemAudioMix>) -> Result<LoopbackCapture, Captu
         SampleFormat::I24 => build::<I24>(&device, config, channels, rate, mix),
         SampleFormat::I32 => build::<i32>(&device, config, channels, rate, mix),
         SampleFormat::U16 => build::<u16>(&device, config, channels, rate, mix),
-        other => Err(CaptureError::Unsupported(format!(
-            "Unsupported system audio format ({other:?})."
+        other => Err(CaptureError::Unsupported(tr_with(
+            keys::Q_CORE_UNSUPPORTED_SYSTEM_AUDIO_FORMAT,
+            &[("other", &format!("{other:?}"))],
         ))),
     }?;
-    stream
-        .play()
-        .map_err(|err| CaptureError::Device(format!("System audio: {err}")))?;
+    stream.play().map_err(|err| {
+        CaptureError::Device(tr_with(
+            keys::Q_CORE_SYSTEM_AUDIO,
+            &[("err", &err.to_string())],
+        ))
+    })?;
     Ok(LoopbackCapture {
         stream: Some(stream),
     })
@@ -90,11 +98,19 @@ where
             // and turns the audio share off.
             move |err| {
                 if let Some(err) = errors.check(err) {
-                    failures.fail(format!("System audio stopped: {err}"));
+                    failures.fail(tr_with(
+                        keys::Q_CORE_SYSTEM_AUDIO_STOPPED,
+                        &[("err", &err.to_string())],
+                    ));
                     crate::wake::UPDATES.poke();
                 }
             },
             None,
         )
-        .map_err(|err| CaptureError::Device(format!("System audio: {err}")))
+        .map_err(|err| {
+            CaptureError::Device(tr_with(
+                keys::Q_CORE_SYSTEM_AUDIO,
+                &[("err", &err.to_string())],
+            ))
+        })
 }

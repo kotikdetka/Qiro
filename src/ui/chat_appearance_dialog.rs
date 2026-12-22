@@ -150,7 +150,9 @@ impl QiroApp {
         .child(
             Button::new("chat-appearance-level-retry")
                 .label(tr(keys::Q_MONEY_RETRY))
-                .ghost()
+                .secondary()
+                .small()
+                .rounded_full()
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.chat_appearance_retry_level(chat_id, cx);
                 })),
@@ -199,7 +201,7 @@ impl QiroApp {
             .child(div().flex_1())
             .child(
                 Icon::new(IconName::ChevronRight)
-                    .size(px(14.))
+                    .size(px(16.))
                     .text_color(muted),
             )
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -490,10 +492,7 @@ impl QiroApp {
                 .h(px(size))
                 .object_fit(ObjectFit::Contain)
                 .into_any_element(),
-            None => div()
-                .text_size(px(size * 0.7))
-                .child(sticker.emoji.clone())
-                .into_any_element(),
+            None => crate::ui::emoji_sprites::drawn(&sticker.emoji, px(size * 0.7)),
         }
     }
 
@@ -637,7 +636,7 @@ impl QiroApp {
                     .aria_label(tr(keys::Q_MISC_PROFILE_PREVIEW))
                     .w_full()
                     .h(px(112.))
-                    .rounded_lg()
+                    .rounded(px(22.))
                     .bg(band)
                     .p_3()
                     .flex()
@@ -693,7 +692,7 @@ impl QiroApp {
                     .role(Role::Group)
                     .aria_label(tr(keys::Q_MISC_REPLY_PREVIEW))
                     .w_full()
-                    .rounded_lg()
+                    .rounded(px(22.))
                     .bg(theme.muted)
                     .p_3()
                     .flex()
@@ -860,12 +859,9 @@ impl QiroApp {
             .children(Self::chat_appearance_lock_note(icon_required, level, muted))
             .child(icon_grid)
             .when(icons_empty, |this| {
-                this.child(
-                    div()
-                        .text_size(px(13.))
-                        .text_color(muted)
-                        .child(tr(keys::Q_MISC_LOADING_ICONS)),
-                )
+                this.child(crate::ui::scroll_load::waiting_block(
+                    "chat-appearance-icons-loading",
+                ))
             })
             .child(div().text_size(px(13.)).text_color(muted).child(icon_about));
 
@@ -891,12 +887,9 @@ impl QiroApp {
             ))
             .child(status_grid)
             .when(status_empty, |this| {
-                this.child(
-                    div()
-                        .text_size(px(13.))
-                        .text_color(muted)
-                        .child(tr(keys::Q_MISC_LOADING_STATUSES)),
-                )
+                this.child(crate::ui::scroll_load::waiting_block(
+                    "chat-appearance-statuses-loading",
+                ))
             })
             .child(
                 div()

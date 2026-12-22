@@ -69,7 +69,7 @@ impl ServiceNames for SessionNames<'_> {
         match (pinned_media_phrase(content), content) {
             (Some(phrase), _) => PinTarget::Media(phrase),
             (None, MessageContent::Text(text)) => PinTarget::Text(text.text.clone()),
-            (None, other) => PinTarget::Text(other.preview()),
+            (None, other) => PinTarget::Text(other.preview_for(message.is_outgoing)),
         }
     }
 

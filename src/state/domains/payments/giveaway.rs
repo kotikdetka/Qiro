@@ -1,5 +1,6 @@
 //! Giveaways: the "About this giveaway" lookup, the payment options for a
 //! new one and the progress of starting a prepaid one.
+use crate::lang::{keys, tr, tr_with};
 use crate::state::fetch::Fetch;
 use crate::state::*;
 use crate::telegram::envelope::{
@@ -337,7 +338,7 @@ impl Session {
                     lookup.settle(
                         pending,
                         GiveawayInfoStage::Failed(
-                            "This giveaway is not available any more.".into(),
+                            tr(keys::Q_MONEY_THIS_GIVEAWAY_IS_NOT_AVAILABLE).into(),
                         ),
                     );
                 }
@@ -359,7 +360,10 @@ impl Session {
                     state.launches.set(
                         chat_id,
                         GiveawayLaunch::Failed {
-                            reason: format!("Couldn't start the giveaway: {reason}"),
+                            reason: tr_with(
+                                keys::Q_CORE_COULDNT_START_THE_GIVEAWAY,
+                                &[("reason", &reason.to_string())],
+                            ),
                         },
                     );
                 }

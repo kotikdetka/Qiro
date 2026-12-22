@@ -246,14 +246,14 @@ impl QiroApp {
                     .when(locked, |row| {
                         row.child(
                             Icon::new(gpui_kit::assets::IconName::Lock)
-                                .small()
+                                .size(px(16.))
                                 .text_color(muted),
                         )
                     })
                     .when(selected, |row| {
                         row.child(
                             Icon::new(gpui_kit::assets::IconName::Check)
-                                .small()
+                                .size(px(16.))
                                 .text_color(cx.theme().primary),
                         )
                     }),

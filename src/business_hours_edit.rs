@@ -17,15 +17,17 @@ pub const WEEK: i32 = 7 * DAY;
 /// tdesktop `kInNextDayMax`: a day may close at most 6 hours into the next.
 pub const IN_NEXT_DAY_MAX: i32 = 6 * 60;
 
-pub const WEEKDAYS: [&str; 7] = [
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-    "Sunday",
-];
+pub fn weekdays() -> [&'static str; 7] {
+    [
+        tr(keys::Q_MISC_WEEKDAY1),
+        tr(keys::Q_MISC_WEEKDAY2),
+        tr(keys::Q_MISC_WEEKDAY3),
+        tr(keys::Q_MISC_WEEKDAY4),
+        tr(keys::Q_MISC_WEEKDAY5),
+        tr(keys::Q_MISC_WEEKDAY6),
+        tr(keys::Q_MISC_WEEKDAY7),
+    ]
+}
 
 fn valid(i: Interval) -> bool {
     i.0 < i.1
@@ -182,7 +184,10 @@ pub fn is_full_open(day: &[Interval]) -> bool {
 pub fn format_day_time(minute: i32, end_as_next_day: bool) -> String {
     let wrap = |m: i32| format!("{:02}:{:02}", m / 60, m % 60);
     if minute > DAY || (end_as_next_day && minute == DAY) {
-        format!("{} (Next day)", wrap(minute - DAY))
+        tr_with(
+            keys::Q_CORE_NEXT_DAY,
+            &[("minute", &wrap(minute - DAY).to_string())],
+        )
     } else {
         wrap(if minute == DAY { 0 } else { minute })
     }
@@ -191,9 +196,9 @@ pub fn format_day_time(minute: i32, end_as_next_day: bool) -> String {
 /// The weekday row's summary: "Closed", "Open 24 hours" or the ranges.
 pub fn day_summary(day: &[Interval]) -> String {
     if !day.iter().any(|i| valid(*i)) {
-        "Closed".into()
+        tr(keys::INFO_WORK_CLOSED).into()
     } else if is_full_open(day) {
-        "Open 24 hours".into()
+        tr(keys::Q_CORE_OPEN_24_HOURS).into()
     } else {
         day.iter()
             .map(|&(s, e)| {
@@ -235,8 +240,8 @@ pub enum DayProblem {
 impl DayProblem {
     pub fn line(self) -> &'static str {
         match self {
-            Self::Overlap => "Each set of hours must start after the previous one closes.",
-            Self::TooLate => "Only the last set of hours can close after midnight, by 06:00.",
+            Self::Overlap => tr(keys::Q_CORE_EACH_SET_OF_HOURS_MUST_START_AFTER),
+            Self::TooLate => tr(keys::Q_CORE_ONLY_THE_LAST_SET_OF_HOURS_CAN),
         }
     }
 }
@@ -264,6 +269,7 @@ pub fn day_from_clock(rows: &[(i32, i32)]) -> Result<Vec<Interval>, DayProblem> 
     Ok(out)
 }
 
+use crate::lang::{keys, tr, tr_with};
 #[cfg(test)]
 #[path = "business_hours_edit_tests.rs"]
 mod tests;

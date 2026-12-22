@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::ui::stories_state::PanelKind;
-use qiro::lang::{keys, tr, tr_with};
+use qiro::lang::{keys, tr, tr_with, trn};
 
 impl QiroApp {
     /// Trigger `downloadFile` for the current story when no display
@@ -188,18 +188,13 @@ impl QiroApp {
             .justify_center()
             .gap_1()
             .max_w(px(360.))
-            .p_2()
-            .rounded_md()
-            .bg(bg_canvas())
-            .border_1()
-            .border_color(border());
+            .p_3()
+            .rounded(px(22.))
+            .bg(bg_canvas());
         if reactions.is_empty() {
-            picker = picker.child(
-                div()
-                    .text_sm()
-                    .text_color(text_muted())
-                    .child(tr(keys::Q_MEDIA_LOADING_REACTIONS)),
-            );
+            picker = picker.child(crate::ui::scroll_load::waiting_block(
+                "media-loading-reactions",
+            ));
         }
         for (index, reaction) in reactions.iter().enumerate() {
             match &reaction.kind {
@@ -216,9 +211,8 @@ impl QiroApp {
                             .tab_index(0)
                             .cursor_pointer()
                             .pressable(cx.theme())
-                            .text_2xl()
                             .p_1()
-                            .child(emoji.clone())
+                            .child(crate::ui::emoji_sprites::drawn(&emoji, px(24.)))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.pick_story_reaction(&emoji, cx);
                             })),
@@ -331,11 +325,9 @@ impl QiroApp {
             .overflow_y_scroll()
             .track_scroll(&self.stories.viewers_scroll)
             .on_scroll(cx.listener(|this, _, _, cx| this.story_viewers_scrolled(cx)))
-            .p_2()
-            .rounded_md()
-            .bg(bg_canvas())
-            .border_1()
-            .border_color(border());
+            .p_3()
+            .rounded(px(22.))
+            .bg(bg_canvas());
         let Some(state) = state else {
             return panel
                 .child(
@@ -351,11 +343,7 @@ impl QiroApp {
                 .text_sm()
                 .font_medium()
                 .text_color(text_menu())
-                .child(format!(
-                    "{} viewer{}",
-                    state.total_count,
-                    if state.total_count == 1 { "" } else { "s" }
-                )),
+                .child(trn(keys::GROUP_CALL_RTMP_VIEWERS, state.total_count)),
         );
         for viewer in &state.rows {
             let name = self.story_viewer_actor_name(&viewer.actor);
@@ -439,11 +427,9 @@ impl QiroApp {
             .flex_col()
             .gap_2()
             .max_w(px(360.))
-            .p_2()
-            .rounded_md()
-            .bg(bg_canvas())
-            .border_1()
-            .border_color(border());
+            .p_3()
+            .rounded(px(22.))
+            .bg(bg_canvas());
         let Some(flow) = flow else {
             return panel
                 .child(

@@ -40,15 +40,24 @@ fn the_clip_is_downloaded_whenever_the_premium_state_lands() {
     let mut hub = preview_of(PremiumFeature::UniqueReactions);
     assert!(preview_downloads(&hub).is_empty(), "state not known yet");
     hub.premium_state = qiro::state::fetch::Fetch::Ready(PremiumStateInfo {
-        animations: vec![PremiumAnimation {
-            feature: PromoFeature::Premium(PremiumFeature::UniqueReactions),
-            file_id: 77,
+        animations: [
+            (PremiumFeature::VoiceRecognition, 76),
+            (PremiumFeature::UniqueReactions, 77),
+        ]
+        .map(|(feature, file_id)| PremiumAnimation {
+            feature: PromoFeature::Premium(feature),
+            file_id,
             width: 1,
             height: 1,
-        }],
+        })
+        .into(),
         ..PremiumStateInfo::default()
     });
-    assert_eq!(preview_downloads(&hub), vec![(77, 32)]);
+    // The clip on show first, the rest behind it.
+    assert_eq!(preview_downloads(&hub), vec![(77, 32), (76, 8)]);
+    // The list already fetches them all, before a feature is opened.
+    hub.set_promo_page(PromoPage::Overview);
+    assert_eq!(preview_downloads(&hub), vec![(76, 8), (77, 8)]);
 }
 
 #[test]

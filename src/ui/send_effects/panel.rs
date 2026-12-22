@@ -95,7 +95,7 @@ impl QiroApp {
                     .bottom(px(4.))
                     .text_size(px(14.))
                     .line_height(px(16.))
-                    .child(super::super::reactions::emoji_presentation(&effect.emoji))
+                    .child(crate::ui::emoji_sprites::drawn(&effect.emoji, px(14.)))
                     .into_any_element()
             })
         } else if sticker {
@@ -249,7 +249,7 @@ impl QiroApp {
                                 .small()
                                 .prefix(
                                     Icon::new(gpui_kit::assets::IconName::Search)
-                                        .size(px(14.))
+                                        .size(px(16.))
                                         .text_color(muted),
                                 )
                                 .aria_label(tr(keys::Q_MISC_SEARCH_EFFECTS)),

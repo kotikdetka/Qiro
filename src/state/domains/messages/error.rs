@@ -1,4 +1,5 @@
 //! Failed requests for history, sending, editing, reactions, polls, translation and message menus.
+use crate::lang::{keys, tr, tr_with};
 use crate::state::*;
 
 impl Session {
@@ -32,7 +33,10 @@ impl Session {
         {
             fetch.failed(
                 Some(p.id),
-                format!("could not load the pinned messages (error {})", err.code),
+                tr_with(
+                    keys::Q_CORE_COULD_NOT_LOAD_THE_PINNED_MESSAGES_ERROR,
+                    &[("code", &err.code.to_string())],
+                ),
                 false,
             );
         }
@@ -105,7 +109,10 @@ impl Session {
                 .is_some_and(|load| {
                     load.failed(
                         pending.map(|p| p.id),
-                        format!("could not load the full message (error {})", err.code),
+                        tr_with(
+                            keys::Q_CORE_COULD_NOT_LOAD_THE_FULL_MESSAGE_ERROR,
+                            &[("code", &err.code.to_string())],
+                        ),
                         true,
                     )
                 });
@@ -146,7 +153,10 @@ impl Session {
                 if let Some(pending) = pending {
                     self.fail_message_report(
                         pending.id,
-                        format!("Reporting failed: {}", error_reason(err)),
+                        tr_with(
+                            keys::Q_CORE_REPORTING_FAILED,
+                            &[("err", &error_reason(err))],
+                        ),
                     );
                 }
             }
@@ -176,28 +186,29 @@ impl Session {
                 }
             }
             Some(RequestPurpose::SetChatMessageSender) => {
-                self.messages.message_action_note.push(format!(
-                    "could not change the sender: {}",
-                    error_reason(err)
+                self.messages.message_action_note.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_CHANGE_THE_SENDER,
+                    &[("err", &error_reason(err))],
                 ));
             }
             Some(RequestPurpose::DeleteChatMessagesBySender) => {
-                self.messages.message_action_note.push(format!(
-                    "could not delete the messages: {}",
-                    error_reason(err)
+                self.messages.message_action_note.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_DELETE_THE_MESSAGES,
+                    &[("err", &error_reason(err))],
                 ));
             }
             Some(RequestPurpose::ReportSupergroupSpam) => {
-                self.messages
-                    .message_action_note
-                    .push(format!("could not report the spam: {}", error_reason(err)));
+                self.messages.message_action_note.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_REPORT_THE_SPAM,
+                    &[("err", &error_reason(err))],
+                ));
             }
             Some(RequestPurpose::Messages(MessagesPurpose::DeleteMessageReactionsFromSender {
                 ..
             })) => {
-                self.messages.message_action_note.push(format!(
-                    "could not delete the reaction: {}",
-                    error_reason(err)
+                self.messages.message_action_note.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_DELETE_THE_REACTION,
+                    &[("err", &error_reason(err))],
                 ));
             }
             // A failed `searchChatMembers` for the `@` menu drops its search
@@ -235,7 +246,7 @@ impl Session {
                 {
                     *slot = PollStatsFetch::Failed(call_request_error_line(
                         err,
-                        "Could not load poll stats",
+                        tr(keys::Q_CORE_COULD_NOT_LOAD_POLL_STATS),
                     ));
                 }
             }
@@ -244,28 +255,34 @@ impl Session {
             // `lng_polls_add_option_error`).
             Some(RequestPurpose::AddPollOption) => {
                 self.messages.message_action_note.push(if err.code == 400 {
-                    "Could not add the option. Please try again.".to_string()
+                    tr(keys::POLLS_ADD_OPTION_ERROR).to_string()
                 } else {
-                    call_request_error_line(err, "Could not add the option")
+                    call_request_error_line(err, tr(keys::Q_CORE_COULD_NOT_ADD_THE_OPTION))
                 });
             }
             Some(RequestPurpose::DeletePollOption) => {
                 self.messages
                     .message_action_note
-                    .push(call_request_error_line(err, "Could not delete the item"));
+                    .push(call_request_error_line(
+                        err,
+                        tr(keys::Q_CORE_COULD_NOT_DELETE_THE_ITEM),
+                    ));
             }
             Some(RequestPurpose::MarkChecklistTasks) => {
                 self.messages
                     .message_action_note
                     .push(call_request_error_line(
                         err,
-                        "Could not update the checklist",
+                        tr(keys::Q_CORE_COULD_NOT_UPDATE_THE_CHECKLIST),
                     ));
             }
             Some(RequestPurpose::AddChecklistTasks) => {
                 self.messages
                     .message_action_note
-                    .push(call_request_error_line(err, "Could not add the tasks"));
+                    .push(call_request_error_line(
+                        err,
+                        tr(keys::Q_CORE_COULD_NOT_ADD_THE_TASKS),
+                    ));
             }
             // B4: a failed `getPollVoters` first page lands in the
             // fetch state so the dialog shows an honest error; a
@@ -287,7 +304,7 @@ impl Session {
                             key,
                             PollVotersFetch::Failed(call_request_error_line(
                                 err,
-                                "Could not load voters",
+                                tr(keys::Q_CORE_COULD_NOT_LOAD_VOTERS),
                             )),
                         );
                     }
@@ -334,18 +351,19 @@ impl Session {
                 ..
             })) => {
                 let action = if scheduling == ComposerScheduling::None {
-                    "Could not send the message now"
+                    tr(keys::Q_CORE_COULD_NOT_SEND_THE_MESSAGE_NOW)
                 } else {
-                    "Could not reschedule the message"
+                    tr(keys::Q_CORE_COULD_NOT_RESCHEDULE_THE_MESSAGE)
                 };
                 self.messages
                     .resend_error
                     .push(call_request_error_line(err, action));
             }
             Some(RequestPurpose::ResendMessages) => {
-                self.messages
-                    .resend_error
-                    .push(call_request_error_line(err, "Could not retry the send"));
+                self.messages.resend_error.push(call_request_error_line(
+                    err,
+                    tr(keys::Q_CORE_COULD_NOT_RETRY_THE_SEND),
+                ));
             }
             // M1 fix-up: a failed "Share link" surfaces in the
             // status note instead of silently doing nothing.
@@ -355,7 +373,10 @@ impl Session {
             ) => {
                 self.messages
                     .message_link_error
-                    .push(call_request_error_line(err, "Could not get message link"));
+                    .push(call_request_error_line(
+                        err,
+                        tr(keys::Q_CORE_COULD_NOT_GET_MESSAGE_LINK),
+                    ));
             }
             // MED2 fix-up: a refused `recognizeSpeech` surfaces in
             // the status note instead of vanishing into `_ => {}` —
@@ -366,7 +387,7 @@ impl Session {
                     .recognize_speech_error
                     .push(call_request_error_line(
                         err,
-                        "Could not transcribe this message",
+                        tr(keys::Q_CORE_COULD_NOT_TRANSCRIBE_THIS_MESSAGE),
                     ));
             }
             // Slice msg-richtext-ai-tools: a failed AI request surfaces
@@ -393,10 +414,9 @@ impl Session {
                 }
                 self.messages.ai_error.push(match err.class {
                     ErrorClass::AiComposeFloodPremium => {
-                        "AI limit reached — Telegram Premium is required for more requests"
-                            .to_string()
+                        tr(keys::Q_CORE_AI_LIMIT_REACHED_TELEGRAM_PREMIUM_IS_REQUIRED).to_string()
                     }
-                    _ => format!("AI tools failed: {}", error_reason(err)),
+                    _ => tr_with(keys::Q_CORE_AI_TOOLS_FAILED, &[("err", &error_reason(err))]),
                 });
             }
             _ => {}

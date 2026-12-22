@@ -69,7 +69,7 @@ fn the_folder_box_keeps_its_chat_when_another_opens(cx: &mut TestAppContext) {
         app.open_folder_menu(first, cx);
     });
     frames(vcx);
-    assert!(vcx.update(|window, _| window.try_find("folder-menu-add-main").is_some()));
+    assert!(vcx.debug_bounds("folder-menu-add-main").is_some());
     app.update_in(vcx, |app, window, cx| {
         app.select_listed_chat(second, window, cx)
     });
@@ -79,7 +79,7 @@ fn the_folder_box_keeps_its_chat_when_another_opens(cx: &mut TestAppContext) {
         Some(second)
     );
     assert!(
-        vcx.update(|window, _| window.try_find("folder-menu-add-main").is_some()),
+        vcx.debug_bounds("folder-menu-add-main").is_some(),
         "the box lists the chat it was opened for"
     );
 }

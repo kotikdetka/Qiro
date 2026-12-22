@@ -1,8 +1,8 @@
 //! Collectibles on resale and the filters of the resale box (tdesktop
 //! `boxes/star_gift_resale_box.cpp`, `ResaleGiftsFilter`).
 
-use super::{array, int32, plural, text};
-use crate::lang::{keys, tr};
+use super::{array, int32, text};
+use crate::lang::{keys, tr, trn_decimal};
 use crate::premium_hub::upgraded::{Collectible, GiftAttribute, GiftBackdrop, parse_collectible};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -65,15 +65,15 @@ impl AttributeKind {
     /// "Model" with nothing picked, "{n} Models" otherwise
     /// (`lng_gift_resale_model`, `lng_gift_resale_models`).
     pub fn tab_label(self, selected: usize) -> String {
-        let (single, one, other) = match self {
-            Self::Model => ("Model", "Model", "Models"),
-            Self::Backdrop => ("Backdrop", "Backdrop", "Backdrops"),
-            Self::Symbol => ("Symbol", "Symbol", "Symbols"),
+        let (single, counted) = match self {
+            Self::Model => (keys::GIFT_RESALE_MODEL, keys::Q_CORE_RESALE_MODELS),
+            Self::Backdrop => (keys::GIFT_RESALE_BACKDROP, keys::Q_CORE_RESALE_BACKDROPS),
+            Self::Symbol => (keys::GIFT_RESALE_SYMBOL, keys::Q_CORE_RESALE_SYMBOLS),
         };
         if selected == 0 {
-            single.to_string()
+            tr(single).to_string()
         } else {
-            plural(selected as i64, one, other)
+            trn_decimal(counted, selected as i64)
         }
     }
 }
@@ -268,9 +268,9 @@ pub fn parse_resale_page(value: &Value) -> ResalePage {
 /// "{n} gifts in resale" / "No listings" (`lng_gift_resale_count`).
 pub fn resale_count_label(count: i32) -> String {
     if count <= 0 {
-        "No listings".into()
+        tr(keys::Q_CORE_NO_LISTINGS).into()
     } else {
-        plural(i64::from(count), "gift in resale", "gifts in resale")
+        trn_decimal(keys::Q_CORE_GIFTS_IN_RESALE, i64::from(count))
     }
 }
 

@@ -12,6 +12,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use crate::business_settings::{BusinessChats, BusinessRecipients, ChatTypes};
+use crate::lang::{Key, keys, tr};
 use serde_json::{Value, json};
 
 /// tdesktop `kMaxSearchBots`.
@@ -58,39 +59,51 @@ pub enum BotRight {
 
 /// One group of the permissions list: its title (none for the last) and
 /// its rights with their labels.
-pub type RightGroup = (Option<&'static str>, &'static [(BotRight, &'static str)]);
+pub type RightGroup = (Option<Key>, &'static [(BotRight, Key)]);
 
 /// tdesktop's groups (`ChatbotsPermissionsLabels`).
 pub const RIGHT_GROUPS: [RightGroup; 4] = [
     (
-        Some("Manage Messages"),
+        Some(keys::Q_CORE_BOT_RIGHTS_MESSAGES),
         &[
-            (BotRight::Reply, "Reply to Messages"),
-            (BotRight::MarkAsRead, "Mark Messages as Read"),
-            (BotRight::DeleteSent, "Delete Sent Messages"),
-            (BotRight::DeleteReceived, "Delete Received Messages"),
+            (BotRight::Reply, keys::Q_CORE_BOT_RIGHT_REPLY),
+            (BotRight::MarkAsRead, keys::Q_CORE_BOT_RIGHT_READ),
+            (BotRight::DeleteSent, keys::Q_CORE_BOT_RIGHT_DELETE_SENT),
+            (
+                BotRight::DeleteReceived,
+                keys::Q_CORE_BOT_RIGHT_DELETE_RECEIVED,
+            ),
         ],
     ),
     (
-        Some("Manage Profile"),
+        Some(keys::Q_CORE_BOT_RIGHTS_PROFILE),
         &[
-            (BotRight::EditName, "Edit Name"),
-            (BotRight::EditBio, "Edit Bio"),
-            (BotRight::EditPhoto, "Edit Profile Picture"),
-            (BotRight::EditUsername, "Edit Username"),
+            (BotRight::EditName, keys::Q_PEOPLE_EDIT_NAME),
+            (BotRight::EditBio, keys::Q_CORE_BOT_RIGHT_BIO),
+            (BotRight::EditPhoto, keys::Q_CORE_BOT_RIGHT_PHOTO),
+            (BotRight::EditUsername, keys::Q_CORE_BOT_RIGHT_USERNAME),
         ],
     ),
     (
-        Some("Manage Gifts and Stars"),
+        Some(keys::Q_CORE_BOT_RIGHTS_GIFTS),
         &[
-            (BotRight::ViewGifts, "View Gifts"),
-            (BotRight::SellGifts, "Sell Gifts"),
-            (BotRight::GiftSettings, "Change Gift Settings"),
-            (BotRight::TransferGifts, "Transfer and Upgrade Gifts"),
-            (BotRight::TransferStars, "Transfer Stars"),
+            (BotRight::ViewGifts, keys::Q_CORE_BOT_RIGHT_VIEW_GIFTS),
+            (BotRight::SellGifts, keys::Q_CORE_BOT_RIGHT_SELL_GIFTS),
+            (BotRight::GiftSettings, keys::Q_CORE_BOT_RIGHT_GIFT_SETTINGS),
+            (
+                BotRight::TransferGifts,
+                keys::Q_CORE_BOT_RIGHT_TRANSFER_GIFTS,
+            ),
+            (
+                BotRight::TransferStars,
+                keys::Q_CORE_BOT_RIGHT_TRANSFER_STARS,
+            ),
         ],
     ),
-    (None, &[(BotRight::ManageStories, "Manage Stories")]),
+    (
+        None,
+        &[(BotRight::ManageStories, keys::Q_CORE_BOT_RIGHT_STORIES)],
+    ),
 ];
 
 impl BotRights {
@@ -168,19 +181,13 @@ impl BotRights {
         let gifts = enabled(BotRight::TransferGifts) || enabled(BotRight::SellGifts);
         let stars = enabled(BotRight::TransferStars);
         if gifts && stars {
-            Some(
-                "The bot {bot} will be able to manage your gifts and stars, including giving them away to other users.",
-            )
+            Some(tr(keys::Q_CORE_BOT_WARNING_GIFTS_STARS))
         } else if gifts {
-            Some(
-                "The bot {bot} will be able to manage your gifts, including giving them away to other users.",
-            )
+            Some(tr(keys::Q_CORE_BOT_WARNING_GIFTS))
         } else if stars {
-            Some("The bot {bot} will be able to transfer your stars.")
+            Some(tr(keys::Q_CORE_BOT_WARNING_STARS))
         } else if enabled(BotRight::EditUsername) {
-            Some(
-                "The bot {bot} will be able to set and remove usernames for your account, which may result in the loss of your current username.",
-            )
+            Some(tr(keys::Q_CORE_BOT_WARNING_USERNAME))
         } else {
             None
         }

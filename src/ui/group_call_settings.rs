@@ -13,6 +13,7 @@ use super::group_call_state::CallBox;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::*;
 use qiro::lang::{keys, tr};
 
@@ -73,6 +74,7 @@ impl QiroApp {
         Some(
             div()
                 .id("group-call-settings")
+                .occlude()
                 .absolute()
                 .inset_0()
                 .bg(cx.theme().overlay)
@@ -82,9 +84,7 @@ impl QiroApp {
                 .child(
                     div()
                         .w(px(320.))
-                        .rounded(cx.theme().radius_lg)
-                        .border_1()
-                        .border_color(cx.theme().border)
+                        .rounded(px(28.))
                         .bg(cx.theme().background)
                         .text_color(cx.theme().foreground)
                         .p_4()
@@ -131,6 +131,7 @@ impl QiroApp {
             .items_center()
             .gap_2()
             .py_1()
+            .child(div().flex_1().min_w_0().child(div().text_sm().child(label)))
             .child(
                 Switch::new("group-call-noise-suppression-switch")
                     .checked(on)
@@ -139,7 +140,7 @@ impl QiroApp {
                         this.set_call_noise_suppression(on, cx);
                     })),
             )
-            .child(div().text_sm().child(label))
+            .switch_row()
             .into_any_element()
     }
 

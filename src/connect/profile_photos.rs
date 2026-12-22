@@ -3,6 +3,7 @@
 //! `SharedMediaType::ChatPhoto`).
 use super::*;
 use crate::ids::{ChatId, MessageId, RequestId};
+use crate::lang::{keys, tr};
 use crate::state::{
     ChatPhotosFetch, PhotoDelete, PhotoOwner, PhotoPage, ProfilePhotosFetch, RequestPurpose,
 };
@@ -163,7 +164,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                         .user_profile_photos
                         .get_mut(&user_id)
                 {
-                    *next_page = PhotoPage::Failed("send failed".to_owned());
+                    *next_page = PhotoPage::Failed(tr(keys::Q_CORE_SEND_FAILED).to_owned());
                 }
                 sent.map(Some)
             }
@@ -202,7 +203,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                         .chat_photo_history
                         .get_mut(&chat_id.0)
                 {
-                    *next_page = PhotoPage::Failed("send failed".to_owned());
+                    *next_page = PhotoPage::Failed(tr(keys::Q_CORE_SEND_FAILED).to_owned());
                 }
                 sent.map(Some)
             }

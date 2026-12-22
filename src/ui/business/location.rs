@@ -7,6 +7,7 @@ use super::{Leave, LocationDraft};
 use crate::ui::app::QiroApp;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -117,7 +118,8 @@ impl QiroApp {
                                 }
                                 cx.notify();
                             })),
-                    ),
+                    )
+                    .switch_row(),
             );
         }
         body.when(point.is_none(), |this| {

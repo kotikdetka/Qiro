@@ -224,7 +224,7 @@ impl QiroApp {
                     .items_center()
                     .gap_3()
                     .w_full()
-                    .child(Icon::new(source_icon(source)).size_4().text_color(muted))
+                    .child(crate::ui::pressable::row_icon(source_icon(source)).text_color(muted))
                     .child(div().flex_1().min_w_0().text_sm().truncate().child(title))
                     .child(Icon::new(IconName::ChevronRight).size_4().text_color(muted)),
             )
@@ -237,7 +237,7 @@ impl QiroApp {
             .child(open)
             .child(div().w(px(1.)).h(px(24.)).bg(cx.theme().border))
             .child(
-                div().px_3().child(
+                div().pl_3().pr(px(18.)).child(
                     Switch::new(format!("auto-download-switch-{slug}"))
                         .checked(on && !paused)
                         .disabled(paused)

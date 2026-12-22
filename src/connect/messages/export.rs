@@ -2,6 +2,7 @@
 use super::*;
 use crate::export::handle::WorkerLink;
 use crate::json_access::JsonExt;
+use crate::lang::{keys, tr};
 use crate::state::Session;
 
 impl<S: JsonSender> ConnectDriver<S> {
@@ -13,12 +14,14 @@ impl<S: JsonSender> ConnectDriver<S> {
         settings: crate::export::AccountSettings,
     ) -> std::io::Result<()> {
         if !self.chats_path_active() || self.session.settings.account_export.is_some() {
-            return Err(std::io::Error::other(
-                "An export of your data is already running",
-            ));
+            return Err(std::io::Error::other(tr(
+                keys::Q_CORE_AN_EXPORT_OF_YOUR_DATA_IS_ALREADY,
+            )));
         }
         if !settings.can_start() {
-            return Err(std::io::Error::other("Choose something to export"));
+            return Err(std::io::Error::other(tr(
+                keys::Q_CORE_CHOOSE_SOMETHING_TO_EXPORT,
+            )));
         }
         self.session.settings.account_export = Some(crate::export::AccountExport::start(
             settings,
@@ -49,9 +52,9 @@ impl<S: JsonSender> ConnectDriver<S> {
         settings: crate::export::ExportSettings,
     ) -> std::io::Result<()> {
         if !self.chats_path_active() || self.session.settings.chat_export.is_some() {
-            return Err(std::io::Error::other(
-                "Another chat export is already running",
-            ));
+            return Err(std::io::Error::other(tr(
+                keys::Q_CORE_ANOTHER_CHAT_EXPORT_IS_ALREADY_RUNNING,
+            )));
         }
         // Protected chats can't be saved or forwarded, so they can't be
         // exported either (tdesktop `PeerData::canExportChatHistory`
@@ -60,9 +63,9 @@ impl<S: JsonSender> ConnectDriver<S> {
             .session
             .chat_has_protected_content(ChatId(settings.chat_id))
         {
-            return Err(std::io::Error::other(
-                "This chat's content is protected and can't be exported",
-            ));
+            return Err(std::io::Error::other(tr(
+                keys::Q_CORE_THIS_CHATS_CONTENT_IS_PROTECTED_AND_CANT,
+            )));
         }
         self.session.settings.chat_export = Some(crate::export::ChatExport::start(
             settings,

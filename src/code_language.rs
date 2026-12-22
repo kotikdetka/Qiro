@@ -10,6 +10,7 @@
 //! the dialog.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr};
 use std::ops::Range;
 
 /// tdesktop `kCodeLanguageLimit`.
@@ -45,9 +46,9 @@ pub enum LanguageError {
 impl LanguageError {
     pub fn note(self) -> &'static str {
         match self {
-            Self::TooLong => "A language name has at most 32 characters.",
-            Self::BadCharacter => "Use letters, digits, + or - in a language name.",
-            Self::Stale => "The code block changed. Try again.",
+            Self::TooLong => tr(keys::Q_CORE_A_LANGUAGE_NAME_HAS_AT_MOST_32),
+            Self::BadCharacter => tr(keys::Q_CORE_USE_LETTERS_DIGITS_OR_IN_A_LANGUAGE),
+            Self::Stale => tr(keys::Q_CORE_THE_CODE_BLOCK_CHANGED_TRY_AGAIN),
         }
     }
 }

@@ -11,11 +11,12 @@ use crate::ui::appearance::AccentSelect;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::theme::ActiveTheme;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::app_theme::{BuiltinTheme, ThemeId, store};
-use qiro::lang::{keys, tr};
+use qiro::lang::{keys, tr, tr_with};
 use qiro::settings::ThemeChoice;
 use qiro::theme_colorize::Colorizer;
 
@@ -263,7 +264,11 @@ impl QiroApp {
                     })
                     .role(gpui_kit::Role::Button)
                     .aria_label(format!(
-                        "Accent #{color:06x}{}",
+                        "{}{}",
+                        tr_with(
+                            keys::Q_CORE_ACCENT_COLOR_NAMED,
+                            &[("color", &format!("{color:06x}"))]
+                        ),
                         if selected {
                             tr(keys::Q_MISC_SELECTED)
                         } else {
@@ -280,7 +285,10 @@ impl QiroApp {
         }
         row = row.child(AccentSelect::new(
             &self.preferences.accent_picker,
-            self.appearance.accent_for(theme),
+            // The field shows the accent on screen, the theme's own when
+            // none was picked (an empty field fell back to the last swatch
+            // previewed, #FF5F57).
+            Some(self.appearance.accent_for(theme).unwrap_or(theme.accent())),
             theme
                 .accent_choices()
                 .iter()
@@ -297,6 +305,13 @@ impl QiroApp {
                         .items_center()
                         .gap_2()
                         .child(
+                            div().flex_1().min_w_0().child(
+                                div()
+                                    .text_sm()
+                                    .child(tr(keys::SETTINGS_THEME_SYSTEM_ACCENT_COLOR)),
+                            ),
+                        )
+                        .child(
                             Switch::new("app-accent-system")
                                 .checked(system.is_some())
                                 .accessibility_label(tr(keys::SETTINGS_THEME_SYSTEM_ACCENT_COLOR))
@@ -304,11 +319,7 @@ impl QiroApp {
                                     this.set_appearance(cx, |a| a.system_accent = on)
                                 })),
                         )
-                        .child(
-                            div()
-                                .text_sm()
-                                .child(tr(keys::SETTINGS_THEME_SYSTEM_ACCENT_COLOR)),
-                        ),
+                        .switch_row(),
                     cx,
                 ),
             );

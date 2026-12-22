@@ -253,6 +253,16 @@ impl QiroApp {
             div()
                 .flex()
                 .gap_2()
+                .flex_wrap_reverse()
+                .child(
+                    Button::new("invite-to-bot-cancel")
+                        .label(tr(keys::CANCEL))
+                        .ghost()
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.close_invite_to_bot(cx);
+                            this.close_kit_dialog_if_done(DialogKind::InviteToBot, window, cx);
+                        })),
+                )
                 .child(
                     Button::new("invite-to-bot-send")
                         .label(tr(keys::BOT_INVITE_BUTTON))
@@ -261,15 +271,6 @@ impl QiroApp {
                         .loading(busy)
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.send_bot_invite(window, cx);
-                        })),
-                )
-                .child(
-                    Button::new("invite-to-bot-cancel")
-                        .label(tr(keys::CANCEL))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.close_invite_to_bot(cx);
-                            this.close_kit_dialog_if_done(DialogKind::InviteToBot, window, cx);
                         })),
                 )
         });

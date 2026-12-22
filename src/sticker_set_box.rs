@@ -2,7 +2,7 @@
 //! link, its wording and which entries the three-dot menu offers. Kept
 //! pure so it is unit tested.
 #![deny(clippy::indexing_slicing)]
-use crate::lang::{keys, tr};
+use crate::lang::{keys, tr, tr_with};
 
 /// Public host for `addstickers` / `addemoji` links.
 const LINK_BASE: &str = "https://t.me/";
@@ -42,16 +42,16 @@ pub fn set_link(name: &str, kind: SetKind) -> Option<String> {
 /// The menu's share entry (`lng_stickers_share_pack` / `_emoji`).
 pub fn share_label(kind: SetKind) -> &'static str {
     match kind {
-        SetKind::Stickers => "Share Stickers",
-        SetKind::Emoji => "Share Emoji",
+        SetKind::Stickers => tr(keys::Q_CORE_SHARE_STICKERS),
+        SetKind::Emoji => tr(keys::Q_CORE_SHARE_EMOJI),
     }
 }
 
 /// The toast after Copy Link (`lng_stickers_copied` / `_emoji`).
 pub fn copied_note(kind: SetKind) -> &'static str {
     match kind {
-        SetKind::Stickers => "Link copied to clipboard.",
-        SetKind::Emoji => "Emoji pack link copied to clipboard.",
+        SetKind::Stickers => tr(keys::CREATE_CHANNEL_LINK_COPIED),
+        SetKind::Emoji => tr(keys::Q_CORE_EMOJI_PACK_LINK_COPIED_TO_CLIPBOARD),
     }
 }
 
@@ -62,7 +62,9 @@ pub fn can_archive(installed: bool, kind: SetKind) -> bool {
 }
 
 /// The note after archiving (`lng_stickers_has_been_archived`).
-pub const ARCHIVED_NOTE: &str = "Sticker set has been archived.";
+pub fn archived_note() -> &'static str {
+    tr(keys::Q_CORE_ARCHIVED_NOTE)
+}
 
 /// Most stickers an owned set may hold (tdesktop `kStickersInOwnedSetMax`;
 /// TDLib documents the same 120 on `addStickerToSet`).
@@ -84,14 +86,26 @@ pub const STICKERS_BOT_LINK: &str = "https://t.me/stickers";
 
 /// Toasts after an edit (`lng_stickers_create_added`, `lng_emoji_added`,
 /// `lng_stickers_create_upload_failed`, `lng_attach_failed`).
-pub const ADDED_NOTE: &str = "Sticker added.";
-pub const EMOJI_ADDED_NOTE: &str = "Emoji added.";
-pub const UPLOAD_FAILED_NOTE: &str = "Sticker upload failed. Please try again.";
-pub const ADD_EXISTING_FAILED_NOTE: &str = "Failed";
+pub fn added_note() -> &'static str {
+    tr(keys::Q_CORE_ADDED_NOTE)
+}
+pub fn emoji_added_note() -> &'static str {
+    tr(keys::Q_CORE_EMOJI_ADDED_NOTE)
+}
+pub fn upload_failed_note() -> &'static str {
+    tr(keys::Q_CORE_UPLOAD_FAILED_NOTE)
+}
+pub fn add_existing_failed_note() -> &'static str {
+    tr(keys::SR_CHAT_FAILED)
+}
 /// `lng_stickers_create_emoji_required`.
-pub const EMOJI_REQUIRED_NOTE: &str = "Please choose an emoji.";
+pub fn emoji_required_note() -> &'static str {
+    tr(keys::Q_CORE_EMOJI_REQUIRED_NOTE)
+}
 /// `lng_stickers_create_open_failed`.
-pub const OPEN_FAILED_NOTE: &str = "Could not load image.";
+pub fn open_failed_note() -> &'static str {
+    tr(keys::Q_CORE_OPEN_FAILED_NOTE)
+}
 
 impl SetKind {
     /// How many stickers an owned set of this kind may hold.
@@ -114,8 +128,8 @@ impl SetKind {
     /// `lng_custom_emoji_edit_pack_button`).
     pub fn edit_label(self) -> &'static str {
         match self {
-            Self::Stickers => "Edit Stickers",
-            Self::Emoji => "Edit Emoji",
+            Self::Stickers => tr(keys::Q_CORE_EDIT_STICKERS),
+            Self::Emoji => tr(keys::Q_CORE_EDIT_EMOJI),
         }
     }
 
@@ -134,32 +148,32 @@ impl SetKind {
     /// Title of the box a new image is tagged in (`lng_stickers_create_image_title`).
     pub fn create_title(self) -> &'static str {
         match self {
-            Self::Stickers => "New Sticker",
-            Self::Emoji => "New Emoji",
+            Self::Stickers => tr(keys::Q_MEDIA_NEW_STICKER),
+            Self::Emoji => tr(keys::Q_CORE_NEW_EMOJI),
         }
     }
 
     /// The emoji picker's caption (`lng_stickers_create_emoji_about`).
     pub fn emoji_about(self) -> &'static str {
         match self {
-            Self::Stickers => "Choose emojis that match your sticker",
-            Self::Emoji => "Choose emojis that match your emoji",
+            Self::Stickers => tr(keys::Q_CORE_CHOOSE_EMOJIS_THAT_MATCH_YOUR_STICKER),
+            Self::Emoji => tr(keys::Q_CORE_CHOOSE_EMOJIS_THAT_MATCH_YOUR_EMOJI),
         }
     }
 
     /// "Delete sticker" / "Delete emoji" (`lng_stickers_context_delete`).
     pub fn delete_label(self) -> &'static str {
         match self {
-            Self::Stickers => "Delete sticker",
-            Self::Emoji => "Delete emoji",
+            Self::Stickers => tr(keys::Q_MEDIA_DELETE_STICKER),
+            Self::Emoji => tr(keys::Q_MEDIA_DELETE_EMOJI),
         }
     }
 
     /// The delete box's question (`lng_stickers_context_delete_sure`).
     pub fn delete_question(self) -> &'static str {
         match self {
-            Self::Stickers => "Are you sure you want to delete the sticker from your sticker set?",
-            Self::Emoji => "Are you sure you want to delete this emoji from your set?",
+            Self::Stickers => tr(keys::Q_CORE_ARE_YOU_SURE_YOU_WANT_TO_DELETE),
+            Self::Emoji => tr(keys::Q_CORE_ARE_YOU_SURE_YOU_WANT_TO_DELETE_2),
         }
     }
 
@@ -186,11 +200,11 @@ pub enum AddEntry {
 impl AddEntry {
     pub fn label(self, kind: SetKind) -> &'static str {
         match (self, kind) {
-            (Self::CreateNew, SetKind::Stickers) => "Create a New Sticker",
-            (Self::CreateNew, SetKind::Emoji) => "Create a New Emoji",
-            (Self::AddExisting, SetKind::Stickers) => "Add an Existing Sticker",
-            (Self::AddExisting, SetKind::Emoji) => "Add an Existing Emoji",
-            (Self::AdaptSticker, _) => "Adapt from a Sticker",
+            (Self::CreateNew, SetKind::Stickers) => tr(keys::Q_CORE_CREATE_A_NEW_STICKER),
+            (Self::CreateNew, SetKind::Emoji) => tr(keys::Q_CORE_CREATE_A_NEW_EMOJI),
+            (Self::AddExisting, SetKind::Stickers) => tr(keys::STICKERS_ADD_EXISTING),
+            (Self::AddExisting, SetKind::Emoji) => tr(keys::EMOJI_ADD_EXISTING),
+            (Self::AdaptSticker, _) => tr(keys::EMOJI_ADAPT_STICKER),
         }
     }
 }
@@ -246,7 +260,10 @@ pub fn joined_emojis(chosen: &[String]) -> String {
 /// The label under a tapped custom emoji
 /// (`lng_context_animated_emoji_preview`).
 pub fn custom_emoji_preview_label(title: &str) -> String {
-    format!("This emoji is from the {title} pack.")
+    tr_with(
+        keys::Q_CORE_THIS_EMOJI_IS_FROM_THE_PACK,
+        &[("title", &title.to_string())],
+    )
 }
 
 #[cfg(test)]

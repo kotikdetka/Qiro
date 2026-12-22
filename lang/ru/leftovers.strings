@@ -58,7 +58,6 @@
 "qro_leftovers_sent_received" = "Отправлено {sent} · получено {received}";
 "qro_leftovers_share_contact_with" = "Поделиться контактом {name} с чатом «{chat}»?";
 "qro_leftovers_stars_balance_is" = "Ваш баланс: ★{amount}.";
-"qro_leftovers_stickers" = "Стикеры";
 "qro_leftovers_terms_delete_warning" = "Внимание: это безвозвратно удалит ваш аккаунт Telegram и все данные, которые вы храните в облаке Telegram.\n\nВажно: вы можете нажать «Отмена» и сначала экспортировать данные, чтобы не потерять их. (Для этого откройте «Настройки › Данные и память › Экспорт данных Telegram».)";
 "qro_leftovers_thinking" = "Думаю…";
 "qro_leftovers_timer_set" = "Таймер {time}";

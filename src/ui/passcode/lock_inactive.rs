@@ -3,6 +3,7 @@
 //! window has been active for the chosen delay. Off by default.
 
 use super::*;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use qiro::lang::{keys, tr};
 
 /// How often the check runs while it is on: a switch to another app is
@@ -190,7 +191,11 @@ impl QiroApp {
             .children(screen)
     }
 
-    fn lock_with_screen_row(&mut self, busy: bool, cx: &mut Context<Self>) -> Div {
+    fn lock_with_screen_row(
+        &mut self,
+        busy: bool,
+        cx: &mut Context<Self>,
+    ) -> gpui_kit::component::switch_row::SwitchRow {
         let label = tr(keys::Q_PREFS_LOCK_WITH_SCREEN);
         div()
             .pt_2()
@@ -219,6 +224,7 @@ impl QiroApp {
                     .accessibility_label(label)
                     .on_click(cx.listener(|this, &on, _, cx| this.set_lock_with_screen(on, cx))),
             )
+            .switch_row()
     }
 }
 

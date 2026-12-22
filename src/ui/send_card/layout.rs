@@ -6,8 +6,8 @@
 use qiro::album::{ALBUM_MIN_WIDTH, AlbumRect, layout_bounds, layout_media_group, scale_layout};
 use qiro::composer::{AttachmentKind, ComposerAttachment};
 
-/// The widest a mosaic grows: the room inside the box.
-pub(super) const MOSAIC_WIDTH: i32 = 400;
+/// The widest a mosaic grows: mokaGram `sendMediaPreviewSize`.
+pub(super) const MOSAIC_WIDTH: i32 = 308;
 /// The gap between the tiles of a mosaic.
 pub(super) const MOSAIC_GAP: i32 = 2;
 /// The tallest a preview stands: one message gets the room, several lone
@@ -327,12 +327,12 @@ mod tests {
             vec![AlbumRect {
                 x: 0,
                 y: 0,
-                width: 356,
-                height: 200
+                width: 308,
+                height: 173
             }]
         );
         let panorama = message_tiles(&[(5000, 500)], 200, MOSAIC_WIDTH);
-        assert_eq!(panorama.first().map(|tile| tile.width), Some(400));
+        assert_eq!(panorama.first().map(|tile| tile.width), Some(MOSAIC_WIDTH));
         let tall = message_tiles(&[(500, 5000)], 200, MOSAIC_WIDTH);
         assert_eq!(tall.first().map(|tile| tile.width), Some(100));
     }

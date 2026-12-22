@@ -561,8 +561,6 @@ impl QiroApp {
             .px_3()
             .py_2()
             .rounded(px(16.))
-            .border_1()
-            .border_color(danger())
             .bg(danger_bg())
             .child(
                 div()

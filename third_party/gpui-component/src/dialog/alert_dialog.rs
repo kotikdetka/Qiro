@@ -83,6 +83,8 @@ impl AlertDialog {
             base: Dialog::new(cx)
                 .with_base_alert_dialog(gpui_base::AlertDialog::new(cx))
                 .close_button(false)
+                // qiro: every question is 320 wide (DESIGN.md).
+                .width(gpui::px(320.))
                 // Alerts sit in the middle of the window, like Telegram's boxes.
                 .centered(),
             trigger: None,
@@ -241,7 +243,7 @@ impl AlertDialog {
         self
     }
 
-    /// Sets the width of the alert dialog, defaults to 420px.
+    /// Sets the width of the alert dialog, defaults to 320px.
     pub fn width(mut self, width: impl Into<Pixels>) -> Self {
         self.base = self.base.width(width);
         self

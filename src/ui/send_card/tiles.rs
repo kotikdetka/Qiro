@@ -239,7 +239,7 @@ impl QiroApp {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(Icon::new(icon).size(px(24.)).text_color(muted_fg)),
+                        .child(crate::ui::pressable::row_icon(icon).text_color(muted_fg)),
                 ),
             })
             .when(attachment.spoiler, |this| {

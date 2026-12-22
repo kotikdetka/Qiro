@@ -137,14 +137,14 @@ impl QiroApp {
                 div()
                     .id("local-storage-freed")
                     .role(Role::Label)
-                    .aria_label(format!(
-                        "{} freed on your device",
-                        format_storage_bytes(freed)
+                    .aria_label(tr_with(
+                        keys::Q_CORE_FREED_ON_YOUR_DEVICE,
+                        &[("freed", &format_storage_bytes(freed).to_string())],
                     ))
                     .text_sm()
-                    .child(format!(
-                        "{} freed on your device!",
-                        format_storage_bytes(freed)
+                    .child(tr_with(
+                        keys::Q_CORE_FREED_ON_YOUR_DEVICE_2,
+                        &[("freed", &format_storage_bytes(freed).to_string())],
                     )),
             );
         }
@@ -171,10 +171,12 @@ impl QiroApp {
                 .flex()
                 .flex_wrap()
                 .gap_2()
+                .pt_2()
                 .child(
                     Button::new("local-storage-clear-selected")
                         .label(tr(keys::LOCAL_STORAGE_CLEAR_SELECTED))
-                        .outline()
+                        .secondary()
+                        .rounded_full()
                         .disabled(selected.is_empty() || clearing)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.settings.storage_confirm = Some(StorageClear::Selected);
@@ -184,7 +186,8 @@ impl QiroApp {
                 .child(
                     Button::new("local-storage-clear-all")
                         .label(tr(keys::LOCAL_STORAGE_CLEAR))
-                        .outline()
+                        .secondary()
+                        .rounded_full()
                         .disabled(clearing)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.settings.storage_confirm = Some(StorageClear::All);
@@ -554,7 +557,7 @@ fn storage_type_label(file_type: Option<&str>) -> &'static str {
         Some("fileTypeVoiceNote") => keys::RIGHTS_CHAT_VOICE_MESSAGES,
         Some("fileTypeVideoNote") => keys::RIGHTS_CHAT_VIDEO_MESSAGES,
         Some("fileTypeDocument") => keys::MEDIA_TYPE_FILES,
-        Some("fileTypeAudio") => keys::RIGHTS_CHAT_MUSIC,
+        Some("fileTypeAudio") => keys::Q_MEDIA_SHARED_TAB_MUSIC,
         Some("fileTypeAnimation") => keys::MEDIA_ANIMATION_TITLE,
         Some("fileTypeSecret") => keys::Q_OPS_STORAGE_TYPE_SECRET,
         Some("fileTypeThumbnail") => keys::Q_OPS_STORAGE_TYPE_THUMBS,

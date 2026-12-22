@@ -221,12 +221,10 @@ fn pick_view(
     );
     let people = cached_candidates(app, session, &query);
     let roots = app.media_display_roots();
-    if people.is_empty() {
-        let empty = if session.contacts_settled() {
-            tr(keys::CONTACTS_NOT_FOUND)
-        } else {
-            tr(keys::CONTACTS_LOADING)
-        };
+    if people.is_empty() && !session.contacts_settled() {
+        body = body.children(crate::ui::chrome::person_row::waiting_people(4));
+    } else if people.is_empty() {
+        let empty = tr(keys::CONTACTS_NOT_FOUND);
         body = body.child(div().py_2().text_sm().text_color(muted).child(empty));
     }
     let mut list = v_flex();
@@ -372,11 +370,12 @@ fn confirm_peer_view(
     let mut pair = h_flex().justify_center().items_center().gap_4();
     if let Some(c) = collectible {
         pair = pair.child(collectible_tile(
+            app,
             ("gift-transfer-cover", 0),
             c,
-            session,
             &roots,
             64.,
+            cx,
         ));
     }
     pair = pair

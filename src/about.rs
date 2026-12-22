@@ -2,20 +2,20 @@
 //! (docs/decisions/codex-legal-compliance.md).
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr};
 use std::path::{Path, PathBuf};
 
 /// One line for the sign-in screen. Telegram's API terms (section 2.2) ask
 /// third-party apps to tell users in the in-app intro that the app uses the
 /// Telegram API.
-pub const INTRO_NOTICE: &str =
-    "Qiro is an unofficial app that uses the Telegram API. It is not affiliated with Telegram.";
+pub fn intro_notice() -> &'static str {
+    tr(keys::Q_CORE_QIRO_IS_AN_UNOFFICIAL_APP_THAT_USES)
+}
 
 /// The short disclaimer shown in Settings next to the version.
-pub const DISCLAIMER: &str = "Qiro is an independent, unofficial Telegram client. It is not \
-affiliated with, endorsed by, or sponsored by Telegram. \"Telegram\" is a trademark of its \
-owner and is used here only to describe compatibility. Qiro is early, experimental \
-software provided without warranty of any kind. Keep an official \
-Telegram app installed and back up anything important.";
+pub fn disclaimer() -> &'static str {
+    tr(keys::Q_CORE_DISCLAIMER)
+}
 
 /// The notices index shipped next to the executable by the package scripts
 /// (scripts/stage-licenses.sh, scripts/windows-package.ps1).
@@ -30,6 +30,12 @@ pub const WEBSITE_URL: &str = "https://kotikdetka.github.io/Qiro/";
 
 /// Qiro's source repository.
 pub const SOURCE_URL: &str = "https://github.com/kotikdetka/Qiro";
+
+/// mokaGram's author and repository: MOKAGRAM_NOTICE.md (GPLv3 7(b))
+/// asks for a visible "based on mokaGram" line in the About window.
+pub const MOKAGRAM_AUTHOR: &str = "@ecronx (https://t.me/ecronx)";
+pub const MOKAGRAM_AUTHOR_URL: &str = "https://t.me/ecronx";
+pub const MOKAGRAM_URL: &str = "https://github.com/mokagram/mokagram";
 
 /// Places a package keeps `THIRD_PARTY.md` for an executable at `exe`:
 /// beside it (Linux and Windows packages) and in `Contents/Resources`

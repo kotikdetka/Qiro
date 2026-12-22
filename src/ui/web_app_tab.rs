@@ -136,19 +136,24 @@ impl QiroApp {
         } else {
             let note = if grossing.error().is_some() {
                 tr(keys::Q_MEDIA_COULD_NOT_LOAD_APPS).to_string()
-            } else if grossing.data().is_none() || grossing.is_loading() {
-                tr(keys::Q_MEDIA_LOADING_APPS).to_string()
             } else if query.trim().is_empty() {
                 tr(keys::Q_MEDIA_NO_APPS_TO_SHOW_RIGHT).to_string()
             } else {
                 tr_with(keys::Q_MEDIA_NO_APPS_MATCH, &[("trim", (query.trim()))])
             };
-            block = block.child(div().text_xs().text_color(muted).child(note));
+            block = if grossing.error().is_none()
+                && (grossing.data().is_none() || grossing.is_loading())
+            {
+                block.child(crate::ui::scroll_load::waiting_block("search-apps-loading"))
+            } else {
+                block.child(div().text_xs().text_color(muted).child(note))
+            };
             if grossing.error().is_some() {
                 block = block.child(
                     Button::new("search-apps-retry")
                         .label(tr(keys::Q_MEDIA_RETRY))
-                        .ghost()
+                        .secondary()
+                        .rounded_full()
                         .small()
                         .on_click(cx.listener(|this, _, _, cx| this.retry_grossing_apps(cx))),
                 );

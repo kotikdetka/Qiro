@@ -6,11 +6,13 @@
 use super::app::QiroApp;
 use gpui_base::Disableable;
 use gpui_kit::component::ActiveTheme;
-use gpui_kit::component::button::Button;
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::*;
 use qiro::call_device_prefs::{
-    ACCEPT_CALLS_TITLE, current_session_accepts_calls, system_sound_target,
+    accept_calls_title, current_session_accepts_calls, system_sound_target,
 };
 use qiro::lang::{keys, tr};
 
@@ -38,17 +40,23 @@ impl QiroApp {
                         .items_center()
                         .gap_2()
                         .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .child(div().text_sm().child(accept_calls_title())),
+                        )
+                        .child(
                             Switch::new("call-accept-here-switch")
                                 .checked(on)
                                 .disabled(mutating)
-                                .accessibility_label(ACCEPT_CALLS_TITLE)
+                                .accessibility_label(accept_calls_title())
                                 .on_click(cx.listener(move |this, &requested, _, cx| {
                                     if requested != on {
                                         this.toggle_session_calls(session_id, cx);
                                     }
                                 })),
                         )
-                        .child(div().text_sm().child(ACCEPT_CALLS_TITLE)),
+                        .switch_row(),
                     cx,
                 ),
             );
@@ -67,7 +75,9 @@ impl QiroApp {
                             .label(qiro::lang::tr(
                                 qiro::lang::keys::Q_SETTINGS_CALLS_SYSTEM_SOUND_PREFS,
                             ))
-                            .outline()
+                            .secondary()
+                            .small()
+                            .rounded_full()
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 let failure = tr(keys::Q_OPS_COULDNT_OPEN_THE_SYSTEM_SOUND);
                                 this.open_system_settings(target, failure, cx);

@@ -657,3 +657,99 @@ fn a_page_landing_mid_glide_keeps_the_glide(cx: &mut TestAppContext) {
     let landed = sim.row(watched).expect("on screen").top() - start;
     assert!((landed - notch).abs() < px(1.), "landed {landed:?} away");
 }
+
+/// tdesktop `HistoryWidget::updateControlsGeometry`: a reply bar opening
+/// over the composer keeps the newest message in sight, on every frame of
+/// its slide, not only once it settles.
+#[gpui_kit::test]
+fn a_reply_bar_opening_keeps_the_latest_in_sight(cx: &mut TestAppContext) {
+    let mut sim = Sim::new(cx, 700., 1_100, 1_100);
+    let request = sim.open().expect("first page asked");
+    sim.answer(request, 1_051..=1_100);
+    assert!(sim.following(), "opened at the bottom");
+    sim.app.update_in(&mut sim.vcx, |app, window, cx| {
+        app.begin_reply_from_message(A, MessageId(1_090), window, cx);
+    });
+    for frame in 0..12 {
+        sim.vcx.run_until_parked();
+        sim.vcx.update(|window, cx| window.render_frame(cx));
+        let readable = sim.app.update(&mut sim.vcx, |app, _| {
+            app.history.viewport.get().map(|view| view.readable)
+        });
+        let readable = readable.expect("history painted");
+        let last = sim.row(1_100).expect("newest row painted");
+        assert!(
+            last.bottom() <= readable.bottom() + px(1.),
+            "frame {frame}: newest row ends at {:?}, below the readable bottom {:?}",
+            last.bottom(),
+            readable.bottom()
+        );
+    }
+    assert!(sim.following(), "still following the end");
+}
+
+/// tdesktop / mokaGram: the composer grows smoothly and the newest message
+/// rides on its top on every frame of the reply bar's slide, open and shut:
+/// never under the composer, never a jump.
+#[gpui_kit::test]
+fn the_newest_row_rides_the_reply_bar_frame_by_frame(cx: &mut TestAppContext) {
+    let mut sim = Sim::new(cx, 700., 1_100, 1_100);
+    let request = sim.open().expect("first page asked");
+    sim.answer(request, 1_051..=1_100);
+    sim.frames();
+    let clock = &crate::ui::surface_reveal::TEST_CLOCK;
+    let start = std::time::Instant::now();
+    clock.set(Some(start));
+    let mut elapsed = std::time::Duration::ZERO;
+    let mut track = |sim: &mut Sim, what: &str| {
+        let mut log = Vec::new();
+        for _ in 0..24 {
+            elapsed += std::time::Duration::from_millis(16);
+            clock.set(Some(start + elapsed));
+            sim.vcx
+                .executor()
+                .advance_clock(std::time::Duration::from_millis(16));
+            sim.vcx.run_until_parked();
+            sim.vcx.update(|window, cx| {
+                window.simulate_next_frame(cx);
+                window.render_frame(cx);
+            });
+            let last = sim.row(1_100).expect("newest row painted");
+            let top = sim
+                .vcx
+                .debug_bounds("composer-content")
+                .expect("composer painted")
+                .top();
+            log.push((f32::from(last.bottom()), f32::from(top)));
+        }
+        for (frame, (bottom, top)) in log.iter().enumerate() {
+            assert!(
+                bottom <= &(top + 1.),
+                "{what} frame {frame}: row under the composer: {log:?}"
+            );
+        }
+        let steps: Vec<f32> = log.windows(2).map(|p| (p[1].0 - p[0].0).abs()).collect();
+        assert!(
+            steps.iter().all(|s| *s <= 16.),
+            "{what}: the row jumps: {log:?}"
+        );
+        // The rows clear the height measured on the frame before, so each
+        // frame's row is set against the composer's last top.
+        let gaps: Vec<f32> = log.windows(2).map(|p| p[0].1 - p[1].0).collect();
+        let spread = gaps.iter().cloned().fold(f32::MIN, f32::max)
+            - gaps.iter().cloned().fold(f32::MAX, f32::min);
+        assert!(
+            spread <= 2.,
+            "{what}: the gap to the composer wobbles: {log:?}"
+        );
+    };
+    sim.app.update_in(&mut sim.vcx, |app, window, cx| {
+        app.begin_reply_from_message(A, MessageId(1_090), window, cx);
+    });
+    track(&mut sim, "open");
+    sim.app.update_in(&mut sim.vcx, |app, _, cx| {
+        app.clear_reply(cx);
+    });
+    track(&mut sim, "close");
+    clock.set(None);
+}

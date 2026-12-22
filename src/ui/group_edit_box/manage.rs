@@ -362,7 +362,7 @@ pub(super) fn management_toggle_row(
         .aria_selected(on)
         .child(div().flex_1())
         .when(locked, |row| {
-            row.child(Icon::new(I::Lock).size(px(14.)).text_color(muted))
+            row.child(Icon::new(I::Lock).size(px(16.)).text_color(muted))
         })
         .child(
             gpui_kit::component::switch::Switch::new((id, 1u64))

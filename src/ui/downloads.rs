@@ -427,7 +427,13 @@ impl QiroApp {
         let done = file.map_or(0, |f| f.local.downloaded_size());
         let meta = if active {
             let amount = if done > 0 && !size_label.is_empty() {
-                format!("{} of {}", format_bytes(done), size_label)
+                tr_with(
+                    keys::Q_CORE_OF_3,
+                    &[
+                        ("done", &format_bytes(done)),
+                        ("size_label", &size_label.to_string()),
+                    ],
+                )
             } else {
                 size_label.clone()
             };

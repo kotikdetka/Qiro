@@ -90,8 +90,10 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     div()
+                        .flex_grow(1.)
                         .debug_selector(|| "wallet-notice-ok".to_string())
                         .child(
                             Button::new("wallet-notice-ok")
@@ -109,6 +111,7 @@ impl QiroApp {
                 )
                 .child(
                     div()
+                        .flex_grow(1.)
                         .debug_selector(|| "wallet-notice-open".to_string())
                         .child(
                             Button::new("wallet-notice-open")

@@ -10,10 +10,12 @@
 //! - `ready-gift-on-chain`: on-chain gift service messages (an incoming
 //!   on-chain offer, the user's own accepted one, a gift bought on-chain),
 //!   text only.
+//! - `ready-gift-card`: received gifts as cards, with the sender's comment as
+//!   their message, and the confetti.
 #![deny(clippy::indexing_slicing)]
 
 use crate::ui::app::QiroApp;
-use crate::ui::demo::seed_ready_chats_session;
+use crate::ui::demo::{demo_file_json, demo_media_allowlist, seed_ready_chats_session};
 use crate::ui::screenshot_demo::{DemoSpec, register_demos};
 use gpui_kit::*;
 use qiro::diagnostics::{DiagnosticSink, MemorySink};
@@ -45,6 +47,11 @@ register_demos![
         "ready-gift-on-chain",
         seed_gift_on_chain,
         "screenshot demo — on-chain gift offers and origins (TDLib 1.8.71)"
+    ),
+    DemoSpec::ready(
+        "ready-gift-card",
+        seed_gift_card,
+        "screenshot demo — received gift cards with a comment and confetti"
     ),
 ];
 
@@ -179,6 +186,34 @@ fn seed_gift_on_chain(sink: Arc<MemorySink>) -> Session {
     jsons.push(message(911, 43, true, 1, &mine));
     jsons.push(message(912, 43, true, 1, &accepted));
     jsons.push(message(913, 43, false, 43, &declined));
+    apply_all(&mut session, sink, &jsons);
+    session.open_chat(ChatId(43));
+    session
+}
+
+fn seed_gift_card(sink: Arc<MemorySink>) -> Session {
+    let mut session = seed_ready_chats_session(sink.clone());
+    let me = *session.my_user_id.get_or_insert(777);
+    let mut jsons = people();
+    // Animated stickers, as real gifts have.
+    let sticker = |id: i32, name: &str| {
+        let path = demo_media_allowlist().join(name);
+        let file = demo_file_json(id, &path.to_string_lossy(), true);
+        format!(
+            r#"{{"@type":"sticker","id":"{id}","set_id":"77","width":512,"height":512,"emoji":"🎁","format":{{"@type":"stickerFormatTgs"}},"full_type":{{"@type":"stickerFullTypeRegular","premium_animation":null}},"thumbnail":null,"sticker":{file}}}"#
+        )
+    };
+    let plain = sticker(9201, "demo-sticker.tgs");
+    let model = sticker(9202, "demo-gift-model.tgs");
+    let symbol = sticker(9203, "demo-gift-symbol.tgs");
+    let regular = format!(
+        r#"{{"@type":"messageGift","gift":{{"@type":"gift","id":"5","star_count":50,"sticker":{plain}}},"sender_id":{{"@type":"messageSenderUser","user_id":43}},"receiver_id":{{"@type":"messageSenderUser","user_id":{me}}},"received_gift_id":"rg1","text":{{"@type":"formattedText","text":"","entities":[]}}}}"#
+    );
+    let unique = format!(
+        r#"{{"@type":"messageUpgradedGift","gift":{{"@type":"upgradedGift","id":"77","regular_gift_id":"5","title":"Desk Calendar","name":"DeskCalendar-49442","number":49442,"model":{{"@type":"upgradedGiftModel","name":"Paper","sticker":{model}}},"symbol":{{"@type":"upgradedGiftSymbol","name":"Moon","sticker":{symbol}}},"backdrop":{{"@type":"upgradedGiftBackdrop","id":1,"name":"Onyx","colors":{{"@type":"upgradedGiftBackdropColors","center_color":3553080,"edge_color":1052688,"symbol_color":9211020,"text_color":16777215}}}}}},"sender_id":{{"@type":"messageSenderUser","user_id":43}},"receiver_id":{{"@type":"messageSenderUser","user_id":{me}}},"origin":{{"@type":"upgradedGiftOriginTransfer"}},"received_gift_id":"rg2","text":{{"@type":"formattedText","text":"Happy birthday!","entities":[]}}}}"#
+    );
+    jsons.push(message(920, 43, false, 43, &regular));
+    jsons.push(message(921, 43, false, 43, &unique));
     apply_all(&mut session, sink, &jsons);
     session.open_chat(ChatId(43));
     session

@@ -12,6 +12,7 @@ use super::chat_theme::success;
 use super::message_text::format_unix_date_time;
 use super::shell::{DialogKind, QiroShell};
 use super::wallet_notice::notice_button;
+use crate::ui::settings_window::rows::link_row_tinted;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
@@ -177,22 +178,15 @@ impl QiroApp {
             .own()
             .filter(|own| own.gram_amount > 10_000_000)
             .map(|own| settings_balance(own.gram_amount));
-        Some(
-            Button::new("settings-Money")
-                .label(tr(keys::Q_MONEY_MONEY))
-                .ghost()
-                .when_some(balance, |button, balance| {
-                    button.child(
-                        div()
-                            .ml_auto()
-                            .text_sm()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(balance),
-                    )
-                })
-                .on_click(move |_, window, cx| on_open(window, cx))
-                .into_any_element(),
-        )
+        Some(link_row_tinted(
+            "settings-Money",
+            Some(gpui_kit::assets::IconName::Banknote),
+            Some(rgb(0x2f9e6e).into()),
+            tr(keys::Q_MONEY_MONEY),
+            balance.map(Into::into),
+            move |_, window, cx| on_open(window, cx),
+            cx,
+        ))
     }
 
     pub(super) fn build_money_dialog(
@@ -214,6 +208,7 @@ impl QiroApp {
             };
             let money = session.ton_wallet.money_page();
             use qiro::ton_wallet::MoneyDetail;
+            let in_detail = !matches!(money.detail, MoneyDetail::Overview);
             let body = match &money.detail {
                 MoneyDetail::Tx { hint: true, .. } => {
                     super::ton_wallet_details::first_grams_hint(&session.ton_wallet, cx)
@@ -232,6 +227,9 @@ impl QiroApp {
             };
             dialog
                 .content(crate::ui::shell::one_shot_dialog_content(body))
+                .when(in_detail, |dialog| {
+                    dialog.on_back(cx.listener(|this, _, _, cx| this.money_back(cx)))
+                })
                 .on_close(on_close)
         })
     }
@@ -361,12 +359,7 @@ fn overview(
             );
         }
         None => {
-            body = body.child(
-                div()
-                    .text_sm()
-                    .text_color(muted)
-                    .child(tr(keys::Q_MONEY_LOADING)),
-            );
+            body = body.child(crate::ui::scroll_load::waiting_block("ton-wallet-loading"));
         }
     }
     body = body.child(currency_row(wallet, cx));
@@ -382,7 +375,7 @@ fn overview(
     let tabs = [MoneyTab::Transactions, MoneyTab::Collectibles];
     let owner = cx.entity().downgrade();
     let tabs = TabBar::new("money-tabs")
-        .underline()
+        .segmented()
         .children(tabs.iter().map(|tab| {
             Tab::new().label(match tab {
                 MoneyTab::Transactions => tr(keys::Q_MONEY_TRANSACTIONS),
@@ -421,18 +414,15 @@ fn overview(
             body = body.child(
                 Button::new("money-retry")
                     .label(tr(keys::Q_MONEY_RETRY))
-                    .ghost()
+                    .secondary()
+                    .small()
+                    .rounded_full()
                     .on_click(cx.listener(move |this, _, _, cx| this.retry_money(tab, cx))),
             );
         }
     }
     if loading && empty {
-        body = body.child(
-            div()
-                .text_sm()
-                .text_color(muted)
-                .child(tr(keys::Q_MONEY_LOADING)),
-        );
+        body = body.child(crate::ui::scroll_load::waiting_block("ton-money-loading"));
     } else if loaded && empty {
         body = body.child(div().text_sm().text_color(muted).child(match money.tab {
             MoneyTab::Transactions => tr(keys::Q_MONEY_NO_TRANSACTIONS_YET),

@@ -310,6 +310,7 @@ impl QiroApp {
                 // click-through-ok: the media and every control over it
                 // occlude (chrome.rs), with the backdrop's own scroll/pinch.
                 div()
+                    // square: the viewer's full-window backdrop.
                     .id("media-viewer-backdrop")
                     .occlude()
                     .absolute()

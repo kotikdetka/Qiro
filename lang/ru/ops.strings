@@ -136,7 +136,6 @@
 "qro_ops_collectible_gift_name" = "Название коллекционного подарка";
 "qro_ops_comment" = "Комментарий";
 "qro_ops_comment_and_sender_receiver_only" = "Комментарий и отправитель: видит только получатель";
-"qro_ops_comment_and_sender_visible_to" = "Комментарий и отправитель: видят все";
 "qro_ops_comment_limit_unavailable_reload_the" = "Лимит комментария недоступен. Перезагрузите подарок, прежде чем отправлять комментарий.";
 "qro_ops_communities" = "Сообщества";
 "qro_ops_community_not_found" = "Сообщество не найдено";
@@ -417,11 +416,7 @@
 "qro_ops_load_the_newly_entered_gift" = "Загрузите только что введённый подарок перед покупкой.";
 "qro_ops_loading" = "Загрузка…";
 "qro_ops_location" = "геопозиция";
-"qro_ops_loading_2" = "Загрузка {to_lowercase}…";
-"qro_ops_loading_calls" = "Загружаем звонки…";
-"qro_ops_loading_recent_actions" = "Загружаем недавние действия…";
-"qro_ops_loading_secret_chat" = "🔒 Загрузка секретного чата…";
-"qro_ops_loading_the_gift" = "Загружаем подарок…";
+"qro_ops_loading_secret_chat" = "Открываем секретный чат…";
 "qro_ops_log_out" = "Выйти";
 "qro_ops_make_paid" = "Сделать платным";
 "qro_ops_marketplace_collectible_gift" = "Коллекционный подарок с маркетплейса";

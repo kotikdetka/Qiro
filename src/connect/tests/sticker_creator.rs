@@ -4,7 +4,7 @@ use crate::diagnostics::{DiagnosticSink, MemorySink};
 use crate::ids::{FileId, RequestId};
 use crate::platform::MemorySecretStore;
 use crate::state::StickerSetViewStage;
-use crate::sticker_set_box::{ADDED_NOTE, UPLOAD_FAILED_NOTE};
+use crate::sticker_set_box::{added_note, upload_failed_note};
 use crate::telegram::client::copy_and_parse;
 use crate::telegram::envelope::StickerFormat;
 use serde_json::{Value, json};
@@ -141,7 +141,7 @@ fn adding_a_new_sticker_uploads_it_and_refreshes_the_set() {
     assert!(edits(&driver).refresh_needed());
     assert_eq!(
         driver.session.take_sticker_set_edit_note().as_deref(),
-        Some(ADDED_NOTE)
+        Some(added_note())
     );
     assert_eq!(
         driver.session.take_sticker_set_edit_note(),
@@ -233,7 +233,7 @@ fn a_failed_upload_shows_tdesktops_wording() {
     assert!(!edits(&driver).refresh_needed());
     assert_eq!(
         driver.session.take_sticker_set_edit_note().as_deref(),
-        Some(UPLOAD_FAILED_NOTE)
+        Some(upload_failed_note())
     );
     drop(dir);
 }
@@ -403,7 +403,7 @@ fn an_emoji_set_toasts_emoji_added_even_without_a_box() {
     feed(&mut driver, &seq, &sink, ok(extra));
     assert_eq!(
         driver.session.take_sticker_set_edit_note().as_deref(),
-        Some(crate::sticker_set_box::EMOJI_ADDED_NOTE)
+        Some(crate::sticker_set_box::emoji_added_note())
     );
     // Menus and the panel badge follow the server: both installed lists
     // are fetched again on the next sync, once.

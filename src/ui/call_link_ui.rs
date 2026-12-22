@@ -10,7 +10,7 @@ use crate::ui::user_error::user_error_for;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::*;
-use qiro::call_link::{BAD_LINK_NOTE, CallLinkStep, OfferMode, step_note};
+use qiro::call_link::{CallLinkStep, OfferMode, bad_link_note, step_note};
 use qiro::connect::ConnectSendError;
 use qiro::ids::ChatId;
 use qiro::lang::{keys, tr};
@@ -61,7 +61,7 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) {
         let failed = |err: Option<&ConnectSendError>| match (mode, err) {
-            (OfferMode::OpenScreen, _) => StatusNote::info(BAD_LINK_NOTE),
+            (OfferMode::OpenScreen, _) => StatusNote::info(bad_link_note()),
             (OfferMode::Join, Some(err)) => {
                 StatusNote::error(user_error_for(keys::Q_NOTES_SOMETHING_WENT_WRONG, err))
             }
@@ -152,6 +152,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("call-link-leave-cancel")
                         .label(tr(keys::CALL_CANCEL))

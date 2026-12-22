@@ -66,14 +66,14 @@ impl QiroApp {
         div()
             .flex()
             .flex_col()
-            .items_start()
             .gap_1()
             .child(
                 div().debug_selector(move || row.id.to_string()).child(
                     Button::new(row.id)
                         .label(tr(row.label))
-                        .ghost()
-                        .small()
+                        .secondary()
+                        .w_full()
+                        .rounded_full()
                         .when_some(row.icon, |button, icon| button.icon(icon))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.open_premium_from(premium_ref, cx);
@@ -181,6 +181,7 @@ impl QiroApp {
                 .items_center()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("lastseen-warning-cancel")
                         .label(tr(keys::CANCEL))

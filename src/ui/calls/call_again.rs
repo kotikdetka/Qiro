@@ -157,7 +157,9 @@ impl QiroApp {
                 .child(
                     Button::new("calls-retry")
                         .label(tr(keys::Q_OPS_RETRY))
-                        .ghost()
+                        .secondary()
+                        .small()
+                        .rounded_full()
                         .on_click(cx.listener(|this, _, _, cx| {
                             if let Some(live) = this.live.as_mut()
                                 && let Err(err) = live.driver.fetch_call_history()
@@ -171,19 +173,14 @@ impl QiroApp {
                         })),
                 );
         } else if loading && entries.is_empty() {
-            list = list.child(
-                div()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr(keys::Q_OPS_LOADING_CALLS)),
-            );
+            list = list.child(crate::ui::scroll_load::waiting_block("calls-loading"));
         } else if entries.is_empty() {
-            list = list.child(
-                div()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr(keys::Q_OPS_NO_RECENT_CALLS)),
-            );
+            list = list.child(crate::ui::chrome::empty_state::empty_state(
+                "calls-empty",
+                IconName::Phone,
+                tr(keys::Q_OPS_NO_RECENT_CALLS),
+                cx,
+            ));
         } else {
             let now = qiro::local_time::civil_local(qiro::local_time::now_unix());
             let keys: Vec<_> = entries
@@ -211,7 +208,9 @@ impl QiroApp {
                     .child(
                         Button::new("calls-retry-more")
                             .label(tr(keys::Q_OPS_RETRY))
-                            .ghost()
+                            .secondary()
+                            .small()
+                            .rounded_full()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if let Some(live) = this.live.as_mut()
                                     && let Err(err) = live.driver.fetch_more_call_history()

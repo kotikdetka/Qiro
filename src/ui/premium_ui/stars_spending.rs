@@ -6,7 +6,6 @@ use crate::ui::app::QiroApp;
 use crate::ui::earn::stars_label;
 use crate::ui::settings_window::rows::{group, link_row_tinted};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::*;
 use gpui_kit::component::*;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -99,13 +98,6 @@ pub(super) fn spending_body(session: &Session, cx: &mut Context<QiroApp>) -> Any
         .flex_col()
         .gap_3()
         .child(
-            Button::new("stars-spending-back")
-                .label(tr(keys::Q_MONEY_BACK_2))
-                .ghost()
-                .small()
-                .on_click(cx.listener(|this, _, _, cx| this.show_stars_spending(false, cx))),
-        )
-        .child(
             div()
                 .text_center()
                 .text_size(px(15.))
@@ -126,7 +118,7 @@ pub(super) fn spending_body(session: &Session, cx: &mut Context<QiroApp>) -> Any
 }
 
 impl QiroApp {
-    fn show_stars_spending(&mut self, on: bool, cx: &mut Context<Self>) {
+    pub(super) fn show_stars_spending(&mut self, on: bool, cx: &mut Context<Self>) {
         if let Some(hub) = self.hub_mut() {
             hub.stars.show_spending(on);
         }

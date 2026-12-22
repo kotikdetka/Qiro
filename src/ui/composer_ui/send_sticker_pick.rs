@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::ui::status_note::StatusNote;
-use qiro::lang::{keys, tr, tr_with};
+use qiro::lang::{Key, keys, tr, tr_with};
 
 impl QiroApp {
     /// Send a picked sticker. True when it went to the open chat.
@@ -16,9 +16,6 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) -> bool {
         if self.route_story_reply_sticker(file_id, &emoji, (width, height), thumb, cx) {
-            return false;
-        }
-        if self.route_business_start_page_sticker(file_id, cx) {
             return false;
         }
         if self.route_poll_option_sticker(file_id, &emoji, (width, height), cx) {
@@ -287,7 +284,7 @@ impl QiroApp {
         urls: Vec<String>,
         chosen: usize,
         choice: LinkPreviewChoice,
-        size_toggle: Option<(bool, &'static str)>,
+        size_toggle: Option<(bool, Key)>,
     ) -> gpui_kit::component::menu::PopupMenu {
         fn apply(
             owner: &WeakEntity<QiroApp>,
@@ -350,27 +347,17 @@ impl QiroApp {
                     );
                 }),
             );
-            if let Some((large, noun)) = size_toggle {
+            if let Some((large, label)) = size_toggle {
                 let resize = owner.clone();
-                menu = menu.item(
-                    PopupMenuItem::new(format!(
-                        "{} {noun}",
-                        if large {
-                            tr(keys::Q_CHAT_SHRINK)
+                menu = menu.item(PopupMenuItem::new(tr(label)).on_click(move |_, _, cx| {
+                    apply(&resize, cx, None, |c| {
+                        c.media = if large {
+                            PreviewMediaSize::ForceSmall
                         } else {
-                            tr(keys::Q_CHAT_ENLARGE)
-                        }
-                    ))
-                    .on_click(move |_, _, cx| {
-                        apply(&resize, cx, None, |c| {
-                            c.media = if large {
-                                PreviewMediaSize::ForceSmall
-                            } else {
-                                PreviewMediaSize::ForceLarge
-                            };
-                        });
-                    }),
-                );
+                            PreviewMediaSize::ForceLarge
+                        };
+                    });
+                }));
             }
         }
         let off = owner;
@@ -468,15 +455,17 @@ impl QiroApp {
             .map(|p| {
                 // The toggle flips relative to the *current* effective size.
                 let large = choice.media.effective_large(p.show_large_media);
-                let noun = if matches!(
+                let video = matches!(
                     p.kind,
                     qiro::telegram::envelope::LinkPreviewKind::EmbeddedPlayer { .. }
-                ) {
-                    tr(keys::Q_CHAT_VIDEO)
-                } else {
-                    tr(keys::Q_CHAT_PHOTO)
+                );
+                let label = match (large, video) {
+                    (true, true) => keys::Q_CORE_SHRINK_VIDEO,
+                    (false, true) => keys::Q_CORE_ENLARGE_VIDEO,
+                    (true, false) => keys::Q_CORE_SHRINK_PHOTO,
+                    (false, false) => keys::Q_CORE_ENLARGE_PHOTO,
                 };
-                (large, noun)
+                (large, label)
             });
         let owner = cx.entity().downgrade();
         let mut row = div()
@@ -749,7 +738,7 @@ impl QiroApp {
             (Some(quote), _) => {
                 let emoji = self.custom_emoji_images(
                     &quote.entities,
-                    super::sticker_player::EmojiSide(14.),
+                    super::chatlist_style::PREVIEW_EMOJI,
                     super::sticker_player::Part::Chrome,
                     cx,
                 );
@@ -767,7 +756,7 @@ impl QiroApp {
             (None, Some(qiro::telegram::envelope::MessageContent::Text(text))) => {
                 let emoji = self.custom_emoji_images(
                     &text.entities,
-                    super::sticker_player::EmojiSide(14.),
+                    super::chatlist_style::PREVIEW_EMOJI,
                     super::sticker_player::Part::Chrome,
                     cx,
                 );

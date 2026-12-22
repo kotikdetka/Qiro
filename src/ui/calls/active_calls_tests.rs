@@ -11,7 +11,7 @@ use crate::ui::shell::QiroShell;
 use gpui_kit::component::Root;
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
 use gpui_kit::{AppContext, Entity, TestAppContext, VisualTestContext, px, size};
-use qiro::call_link::{BAD_LINK_NOTE, CallLinkStep, OfferMode};
+use qiro::call_link::{CallLinkStep, OfferMode, bad_link_note};
 use qiro::connect::ConnectSendError;
 use qiro::diagnostics::DiagnosticSink;
 use qiro::ids::ChatId;
@@ -201,7 +201,7 @@ fn a_listed_offer_joins_and_its_failures_say_something_went_wrong(cx: &mut TestA
     app.update_in(&mut vcx, |app, _, cx| {
         app.show_call_offer(Ok(CallLinkStep::NoCall), false, OfferMode::OpenScreen, cx);
     });
-    assert_eq!(note(&app, &vcx), BAD_LINK_NOTE);
+    assert_eq!(note(&app, &vcx), bad_link_note());
     app.update_in(&mut vcx, |app, _, cx| {
         app.show_call_offer(
             Ok(CallLinkStep::Offer { group_call_id: 62 }),

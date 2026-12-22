@@ -3,12 +3,12 @@
 //! sorted "Programs" list, with the rows the programs box reuses.
 
 use super::*;
+use crate::ui::chrome::person_row::waiting_people;
 use crate::ui::scroll_load::scrolled_within;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::menu::{ContextMenuExt, DropdownMenu, PopupMenuItem};
-use gpui_kit::component::spinner::Spinner;
 use qiro::earn::*;
 use qiro::lang::{keys, tr, tr_with};
 
@@ -52,13 +52,18 @@ impl ProgramRow {
 /// The commission badge before the duration (tdesktop `Row::refreshStatus`).
 fn commission_badge(permille: i32, cx: &App) -> Div {
     div()
-        .px_1()
-        .rounded_sm()
+        .px_1p5()
+        .rounded_full()
         .bg(cx.theme().primary)
         .text_xs()
         .font_semibold()
         .text_color(cx.theme().primary_foreground)
         .child(format_commission(permille))
+}
+
+/// A card of rows: they keep their own inner padding.
+fn list_card(cx: &App) -> Div {
+    card(cx).p(px(4.)).gap_0()
 }
 
 impl QiroApp {
@@ -85,7 +90,7 @@ impl QiroApp {
                     .rounded_full()
                     .bg(cx.theme().primary)
                     .border_2()
-                    .border_color(cx.theme().background)
+                    .border_color(cx.theme().tokens.group_box)
                     .flex()
                     .items_center()
                     .justify_center()
@@ -116,7 +121,7 @@ impl QiroApp {
             .role(gpui_kit::Role::Button)
             .aria_label(name.clone())
             .tab_index(0)
-            .hover(|s| s.bg(cx.theme().secondary))
+            .hover(|s| s.bg(crate::ui::pressable::hover_fill(cx.theme())))
             .on_click(click)
             .child(avatar)
             .child(
@@ -234,7 +239,7 @@ impl QiroApp {
         let mut page = div()
             .flex()
             .flex_col()
-            .gap_3()
+            .gap(px(CARD_GAP))
             .child(
                 div()
                     .flex()
@@ -256,33 +261,29 @@ impl QiroApp {
                                     .text_color(cx.theme().primary_foreground),
                             ),
                     )
-                    .child(
-                        div()
-                            .text_lg()
-                            .font_semibold()
-                            .child(tr(keys::Q_MONEY_AFFILIATE_PROGRAMS)),
-                    )
                     .child(about(tr(keys::STAR_REF_LIST_ABOUT_CHANNEL)).text_center()),
             )
-            .child(info_point(
-                IconName::ShieldCheck,
-                tr(keys::Q_MONEY_RELIABLE),
-                tr(keys::STAR_REF_RELIABLE_ABOUT),
-                cx,
-            ))
-            .child(info_point(
-                IconName::Eye,
-                tr(keys::Q_MONEY_TRANSPARENT),
-                tr(keys::STAR_REF_TRANSPARENT_ABOUT),
-                cx,
-            ))
-            .child(info_point(
-                IconName::ThumbsUp,
-                tr(keys::Q_MONEY_SIMPLE),
-                tr(keys::STAR_REF_SIMPLE_ABOUT),
-                cx,
-            ))
-            .child(divider(cx));
+            .child(
+                card(cx)
+                    .child(info_point(
+                        IconName::ShieldCheck,
+                        tr(keys::Q_MONEY_RELIABLE),
+                        tr(keys::STAR_REF_RELIABLE_ABOUT),
+                        cx,
+                    ))
+                    .child(info_point(
+                        IconName::Eye,
+                        tr(keys::Q_MONEY_TRANSPARENT),
+                        tr(keys::STAR_REF_TRANSPARENT_ABOUT),
+                        cx,
+                    ))
+                    .child(info_point(
+                        IconName::ThumbsUp,
+                        tr(keys::Q_MONEY_SIMPLE),
+                        tr(keys::STAR_REF_SIMPLE_ABOUT),
+                        cx,
+                    )),
+            );
         let Some(join) = session
             .payments
             .earn
@@ -290,16 +291,14 @@ impl QiroApp {
             .as_ref()
             .filter(|j| j.peer == peer)
         else {
-            let waiting = div().flex().justify_center().py_4().child(Spinner::new());
+            let waiting = card(cx).children(waiting_people(4));
             return page
                 .child(self.earn_unloaded(EarnPanel::Join { peer }, waiting.into_any_element(), cx))
                 .into_any_element();
         };
         if !join.mine.programs.is_empty() {
-            let mut mine = div()
-                .flex()
-                .flex_col()
-                .child(header(tr(keys::Q_MONEY_MY_PROGRAMS), cx));
+            let mut mine =
+                list_card(cx).child(header(tr(keys::Q_MONEY_MY_PROGRAMS), cx).px(px(10.)).pt_2());
             for (index, program) in join.mine.programs.iter().enumerate() {
                 mine = mine.child(self.program_row(
                     session,
@@ -309,11 +308,13 @@ impl QiroApp {
                     cx,
                 ));
             }
-            page = page.child(mine).child(divider(cx));
+            page = page.child(mine);
         }
         if !join.found.programs.is_empty() {
-            let mut found = div().flex().flex_col().child(
+            let mut found = list_card(cx).child(
                 div()
+                    .px(px(10.))
+                    .pt_2()
                     .flex()
                     .items_center()
                     .justify_between()
@@ -332,7 +333,7 @@ impl QiroApp {
             page = page.child(found);
         }
         if join.mine.load.is_loading() || join.found.load.is_loading() {
-            page = page.child(div().flex().justify_center().py_2().child(Spinner::new()));
+            page = page.child(card(cx).children(waiting_people(2)));
         } else if join.mine.load.is_failed() || join.found.load.is_failed() {
             page = page.child(self.programs_retry_row(
                 "earn-join-retry",
@@ -368,8 +369,9 @@ impl QiroApp {
             .child(
                 Button::new(id)
                     .label(tr(keys::Q_CHAT_RETRY))
-                    .ghost()
+                    .secondary()
                     .small()
+                    .rounded_full()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.earn_call(tr(keys::Q_MONEY_COULDNT_LOAD_THE_PROGRAMS), cx, |driver| {
                             driver.retry_starref_programs(mine, for_box)
@@ -386,6 +388,7 @@ impl QiroApp {
             .label(tr_with(keys::Q_MONEY_SORT_BY, &[("label", (sort.label()))]))
             .ghost()
             .xsmall()
+            .rounded_full()
             .dropdown_menu(move |mut menu, _, _| {
                 for order in ProgramSort::ALL {
                     let owner = owner.clone();

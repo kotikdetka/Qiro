@@ -1,5 +1,6 @@
 //! Forum view mode and Saved Messages sublists / tags: the reducer side.
 use super::*;
+use crate::lang::{keys, tr};
 use crate::telegram::envelope::{
     ReactionType, SavedMessagesTag, SavedMessagesTopic, SavedTopicKind,
 };
@@ -143,10 +144,10 @@ impl Session {
     /// "Author Hidden" (tdesktop `TopBarNameText`).
     pub fn saved_topic_title(&self, topic: &SavedMessagesTopic) -> String {
         match topic.kind {
-            SavedTopicKind::MyNotes => "My Notes".to_owned(),
+            SavedTopicKind::MyNotes => tr(keys::Q_CORE_MY_NOTES).to_owned(),
             SavedTopicKind::AuthorHidden => {
                 if topic.hidden_sender_name.is_empty() {
-                    "Author Hidden".to_owned()
+                    tr(keys::Q_CORE_AUTHOR_HIDDEN).to_owned()
                 } else {
                     topic.hidden_sender_name.clone()
                 }

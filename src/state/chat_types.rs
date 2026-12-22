@@ -1,5 +1,6 @@
 //! Chat state types: summaries, video-chat info, message helpers.
 use super::*;
+use crate::lang::{keys, tr, tr_with, trn};
 
 /// Outgoing read-receipt mark, derived on every draw from `last_read_outbox_message_id`.
 /// Schema supports this; `0` means nothing outgoing has been read yet.
@@ -75,11 +76,11 @@ pub fn parse_bot_start_link(link: &str) -> Option<(String, String)> {
 
 pub fn outgoing_status_label(pending: bool, receipt: OutboxReceiptView) -> &'static str {
     if pending {
-        "You (sending)"
+        tr(keys::Q_CORE_YOU_SENDING)
     } else {
         match receipt {
-            OutboxReceiptView::Read => "You · read",
-            OutboxReceiptView::Sent | OutboxReceiptView::None => "You · sent",
+            OutboxReceiptView::Read => tr(keys::Q_CORE_YOU_READ),
+            OutboxReceiptView::Sent | OutboxReceiptView::None => tr(keys::Q_CORE_YOU_SENT),
         }
     }
 }
@@ -779,9 +780,9 @@ impl ChatSummary {
         }
         let label = crate::telegram::envelope::format_ttl_setting(self.message_auto_delete_time);
         let noun = if matches!(self.kind, ChatKind::Secret { .. }) {
-            "Self-destruct"
+            tr(keys::Q_CHAT_SELF_DESTRUCT)
         } else {
-            "Auto-delete"
+            tr(keys::MANAGE_MESSAGES_TTL_MENU)
         };
         Some(format!("{noun}: {label}"))
     }
@@ -853,19 +854,23 @@ impl ChatSummary {
         SidebarLine::Text(if !self.last_preview().is_empty() {
             self.last_preview().to_string()
         } else if self.unread_count > 0 {
-            format!("{} unread", self.unread_count)
+            trn(keys::Q_CORE_UNREAD_COUNT, self.unread_count)
         } else if matches!(self.kind, ChatKind::Secret { .. }) {
-            "Secret chat".into()
+            tr(keys::Q_PEOPLE_SECRET_CHAT).into()
         } else {
-            "No messages yet".into()
+            tr(keys::Q_CORE_NO_MESSAGES_YET).into()
         })
     }
 
     pub fn sidebar_preview(&self) -> String {
         match self.sidebar_line() {
             SidebarLine::Text(text) => text,
-            SidebarLine::Draft(draft) if draft.text.is_empty() => "Draft:".into(),
-            SidebarLine::Draft(draft) => format!("Draft: {}", draft.text),
+            SidebarLine::Draft(draft) if draft.text.is_empty() => {
+                tr(keys::Q_CHATLIST_DRAFT_2).into()
+            }
+            SidebarLine::Draft(draft) => {
+                tr_with(keys::Q_CORE_DRAFT, &[("draft", &draft.text.to_string())])
+            }
         }
     }
 

@@ -9,12 +9,14 @@ use super::*;
 use crate::ui::premium_preview_state::ClipSlot;
 use crate::ui::video_player::{PlayState, Purpose, VideoPlayer, video_frame};
 use gpui_kit::assets::IconName;
+use gpui_kit::component::skeleton::Skeleton;
 use qiro::lang::{keys, tr};
 use qiro::local_path::sandboxed_display_path;
 use qiro::premium_hub::promo::{
     PreviewOpen, PromoFeature, PromoPage, animation_for, preview_order, step_preview,
 };
 use qiro::premium_hub::{BusinessFeature, PremiumFeature};
+use qiro::state::fetch::Fetch;
 
 /// Stickers shown in the stickers preview.
 pub(super) const STICKER_TILES: usize = 6;
@@ -32,6 +34,8 @@ fn unlock_label(feature: PromoFeature) -> &'static str {
 }
 
 /// What a gift can become (tdesktop `AddGiftsInfoRows`).
+/// mokaGram: the box's bottom button, a pill across the box.
+const BOTTOM_BUTTON: f32 = 44.;
 const GIFT_ROWS: [(IconName, qiro::lang::Key, qiro::lang::Key); 3] = [
     (
         IconName::Sparkles,
@@ -137,6 +141,25 @@ impl QiroApp {
             clip.as_ref()
                 .and_then(|c| self.preview_player(c.file_id, cx))
         };
+        // A clip on its way: its own size, not a star that then jumps.
+        let unplayable = self
+            .premium_preview
+            .slot
+            .try_borrow()
+            .is_ok_and(|slot| !matches!(*slot, ClipSlot::Idle));
+        let coming = match clip.as_ref() {
+            Some(clip) => {
+                let media = &session.media;
+                !unplayable
+                    && !media
+                        .downloads
+                        .ended_without_file(clip.file_id, &media.files)
+            }
+            None => matches!(hub.premium_state, Fetch::Loading { .. }),
+        };
+        if picture.is_none() && !stickers && coming {
+            return div().child(Skeleton::new().w(side).h(height).rounded(px(12.)));
+        }
         // Rounded as the clip over it is (`corner_radii` below).
         let stage = div()
             .w(side)
@@ -193,7 +216,9 @@ impl QiroApp {
                             .size(px(96.))
                             .object_fit(ObjectFit::Contain),
                         ),
-                        None => tile.text_size(px(40.)).child(sticker.emoji.clone()),
+                        None => {
+                            tile.child(crate::ui::emoji_sprites::drawn(&sticker.emoji, px(40.)))
+                        }
                     });
                 }
                 stage.child(grid)
@@ -361,6 +386,8 @@ impl QiroApp {
                     .label(tr(keys::AUCTION_ABOUT_UNDERSTOOD))
                     .primary()
                     .w_full()
+                    .h(px(BOTTOM_BUTTON))
+                    .rounded_full()
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.close_premium_dialog(window, cx);
                     })),
@@ -373,6 +400,8 @@ impl QiroApp {
                     .label(unlock_label(feature))
                     .primary()
                     .w_full()
+                    .h(px(BOTTOM_BUTTON))
+                    .rounded_full()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(open) = this.hub_mut().and_then(|hub| hub.premium_box.as_mut())
                         {
@@ -384,22 +413,19 @@ impl QiroApp {
             PreviewOpen::ToBuy if subscribed => body.child(
                 Button::new("premium-preview-close")
                     .label(tr(keys::CLOSE))
-                    .ghost()
+                    .primary()
+                    .w_full()
+                    .h(px(BOTTOM_BUTTON))
+                    .rounded_full()
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.close_premium_dialog(window, cx);
                     })),
             ),
             PreviewOpen::ToBuy => body.child(self.promo_subscribe(cx)),
-            PreviewOpen::Overview => body
-                .when(!subscribed, |body| body.child(self.promo_subscribe(cx)))
-                .child(
-                    Button::new("premium-preview-back")
-                        .label(tr(keys::Q_MONEY_BACK))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.set_promo_page(PromoPage::Overview, cx);
-                        })),
-                ),
+            // The header's arrow returns to the overview.
+            PreviewOpen::Overview => {
+                body.when(!subscribed, |body| body.child(self.promo_subscribe(cx)))
+            }
         }
     }
 }

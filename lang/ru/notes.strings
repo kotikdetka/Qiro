@@ -35,6 +35,7 @@
 "qro_notes_stories_skipped#other" = "Пропущено {count} истории, которые нельзя добавить в альбом.";
 "qro_notes_couldnt_do" = "Не удалось {what}.";
 "qro_notes_failed_log_out" = "Не удалось выйти из аккаунта.";
+"qro_notes_account_already_added" = "Этот аккаунт Telegram уже есть в Qiro. Второй вход закрыт.";
 "qro_notes_failed_delete_account" = "Не удалось удалить аккаунт.";
 "qro_notes_failed_set_account_ttl" = "Не удалось изменить таймер самоуничтожения.";
 "qro_notes_failed_set_auto_delete" = "Не удалось изменить таймер автоудаления.";

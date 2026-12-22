@@ -12,14 +12,12 @@ use super::message_payments::button_is_pressable;
 use super::pressable::action_row;
 use super::shell::DialogKind;
 use crate::ui::status_note::StatusNote;
-use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::switch::Switch;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
-use qiro::bot_invite::{BotFacts, ChatFacts, Invite, Plan, choices, invite_about, invite_label};
+use qiro::bot_invite::{BotFacts, ChatFacts, Invite, Plan, choices};
 use qiro::ids::ChatId;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::telegram::envelope::{ChatAdminRights, ChatKind, ReplyMarkup};
@@ -105,7 +103,7 @@ impl QiroApp {
     }
 
     /// What the bot accepts, once its `userFullInfo` has arrived.
-    fn bot_invite_facts(&self, bot_id: i64) -> Option<BotFacts> {
+    pub(super) fn bot_invite_facts(&self, bot_id: i64) -> Option<BotFacts> {
         let session = self.session()?;
         let user = session.user(bot_id).filter(|user| user.is_bot)?;
         let info = session.bots.bot_info.get(&bot_id)?.as_ref();
@@ -114,143 +112,6 @@ impl QiroApp {
             group_rights: info.and_then(|info| info.group_admin_rights),
             channel_rights: info.and_then(|info| info.channel_admin_rights),
         })
-    }
-
-    /// Profile actions of a bot: add to a group or channel, and fast
-    /// buttons mode. `None` for people.
-    pub(super) fn bot_profile_actions(
-        &self,
-        user_id: i64,
-        cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        let session = self.session()?;
-        if !session.user(user_id).is_some_and(|user| user.is_bot) {
-            return None;
-        }
-        let muted = cx.theme().muted_foreground;
-        let mut column = div().flex().flex_col().w_full().gap_0p5();
-        // Mini apps: tdesktop's "Open App" for a bot with a main app.
-        if session
-            .user(user_id)
-            .is_some_and(|user| user.has_main_web_app)
-        {
-            // mokaGram: a full-width accent button with the terms under it.
-            column = column
-                .child(
-                    Button::new("info-panel-open-app")
-                        .primary()
-                        .w_full()
-                        .label(tr(keys::Q_MEDIA_OPEN_APP))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.open_main_web_app(user_id, "", cx);
-                        })),
-                )
-                .child(
-                    div()
-                        .px_2()
-                        .pt_1()
-                        .pb_2()
-                        .text_xs()
-                        .text_color(muted)
-                        .child(tr(keys::Q_MEDIA_OPEN_APP_AGREE))
-                        .child(" ")
-                        .child(
-                            div()
-                                .id("info-panel-open-app-terms")
-                                .cursor_pointer()
-                                .text_color(crate::ui::chat_theme::accent())
-                                .child(tr(keys::PROFILE_OPEN_APP_TERMS))
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.open_link(qiro::web_app::MINI_APP_TERMS_URL, cx);
-                                })),
-                        ),
-                );
-        }
-        if let Some(section) = self.bot_permissions_section(user_id, cx) {
-            column = column.child(section);
-        }
-        column = column.children(self.bot_earn_rows(user_id, cx));
-        if let Some(facts) = self.bot_invite_facts(user_id)
-            && let Some(label) = invite_label(&facts)
-        {
-            column = column.child(
-                action_row(
-                    "info-panel-add-bot",
-                    Some(IconName::UserPlus),
-                    tr(label),
-                    false,
-                    cx,
-                )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.open_add_bot_dialog(user_id, Invite::default(), cx);
-                })),
-            );
-            if let Some(about) = invite_about(&facts) {
-                column = column.child(div().px_2().text_xs().text_color(muted).child(tr(about)));
-            }
-        }
-        // tdesktop `makeInviteToBot`: the owner invites people to the bot.
-        if session.user(user_id).is_some_and(|user| user.can_be_edited) {
-            column = column.child(
-                action_row(
-                    "info-panel-invite-to-bot",
-                    Some(IconName::UserPlus),
-                    tr(keys::PROFILE_INVITE_TO_BOT),
-                    false,
-                    cx,
-                )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.open_invite_to_bot(user_id, cx);
-                })),
-            );
-        }
-        // The owner of a verifying bot: "Verify accounts" (tdesktop's
-        // bot edit screen, shown when `verifierSettings` is set).
-        if let Some(row) = self.bot_verify_accounts_row(user_id, cx) {
-            column = column.child(row);
-        }
-        if let Some(row) = self.bot_edit_row(user_id, cx) {
-            column = column.child(row);
-        }
-        let on = qiro::fast_buttons::is_enabled(user_id);
-        column = column.child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap_3()
-                .px_2()
-                .py_1p5()
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .min_w_0()
-                        .child(div().text_sm().child(tr(keys::Q_MEDIA_FAST_BUTTONS_MODE)))
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(muted)
-                                .child(tr(keys::Q_MEDIA_KEYS_1_TO_9_PRESS)),
-                        ),
-                )
-                .child(
-                    Switch::new("info-panel-fast-buttons")
-                        .checked(on)
-                        .accessibility_label(tr(keys::Q_MEDIA_FAST_BUTTONS_MODE))
-                        .on_click(cx.listener(move |this, &next: &bool, _, cx| {
-                            // The bot switch is shown always, so turning it on also turns on
-                            // the experimental option it hides behind; otherwise it snaps back.
-                            if next && !qiro::advanced::experimental::fast_buttons_mode() {
-                                qiro::advanced::experimental::set_fast_buttons_mode(true);
-                            }
-                            qiro::fast_buttons::set_enabled(user_id, next);
-                            this.rebuild_rows_in_every_window(cx);
-                            cx.notify();
-                        })),
-                ),
-        );
-        Some(column.into_any_element())
     }
 
     pub(super) fn open_add_bot_dialog(
@@ -421,6 +282,7 @@ impl QiroApp {
             let footer = div()
                 .flex()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("add-bot-cancel")
                         .label(tr(keys::CANCEL))
@@ -444,15 +306,15 @@ impl QiroApp {
                     keys::Q_MEDIA_ADD_TO_A_CHAT,
                     &[("bot_name", &bot_name.to_string())],
                 ),
-                div()
-                    .text_sm()
-                    .text_color(muted)
-                    .child(if loading {
-                        tr(keys::Q_MEDIA_LOADING)
-                    } else {
-                        tr(keys::Q_MEDIA_COULDNT_LOAD_THE_BOT_INFO)
-                    })
-                    .into_any_element(),
+                if loading {
+                    crate::ui::scroll_load::waiting_block("add-bot-loading").into_any_element()
+                } else {
+                    div()
+                        .text_sm()
+                        .text_color(muted)
+                        .child(tr(keys::Q_MEDIA_COULDNT_LOAD_THE_BOT_INFO))
+                        .into_any_element()
+                },
                 footer.into_any_element(),
             ));
         };
@@ -524,6 +386,28 @@ impl QiroApp {
             let footer = div()
                 .flex()
                 .gap_2()
+                .flex_wrap_reverse()
+                .child(
+                    Button::new("add-bot-back")
+                        .label(tr(keys::Q_MEDIA_BACK))
+                        .ghost()
+                        // Back would drop the send's follow-up (the start
+                        // payload goes after the promotion is answered).
+                        .disabled(sending)
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            if this.box_sending() {
+                                return;
+                            }
+                            // box-host: a step of the open box; it stays where it shows
+                            this.dialogs.profile_dialog = Some(ProfileDialog::AddBot {
+                                bot_id,
+                                invite: back_invite.clone(),
+                                step: AddBotStep::Pick,
+                            });
+                            window.refresh();
+                            cx.notify();
+                        })),
+                )
                 .child(
                     Button::new("add-bot-confirm")
                         .label(confirm_label)
@@ -548,27 +432,6 @@ impl QiroApp {
                                 this.select_listed_chat(ChatId(chat_id), window, cx);
                             }
                             this.close_kit_dialog_if_done(DialogKind::ProfilePanel, window, cx);
-                        })),
-                )
-                .child(
-                    Button::new("add-bot-back")
-                        .label(tr(keys::Q_MEDIA_BACK))
-                        .ghost()
-                        // Back would drop the send's follow-up (the start
-                        // payload goes after the promotion is answered).
-                        .disabled(sending)
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            if this.box_sending() {
-                                return;
-                            }
-                            // box-host: a step of the open box; it stays where it shows
-                            this.dialogs.profile_dialog = Some(ProfileDialog::AddBot {
-                                bot_id,
-                                invite: back_invite.clone(),
-                                step: AddBotStep::Pick,
-                            });
-                            window.refresh();
-                            cx.notify();
                         })),
                 );
             return Some((
@@ -640,10 +503,11 @@ impl QiroApp {
                 })),
             );
         }
-        let footer = div()
-            .flex()
-            .gap_2()
-            .child(cancel("add-bot-cancel", tr(keys::CANCEL), cx));
+        let footer = div().flex().gap_2().flex_wrap_reverse().child(cancel(
+            "add-bot-cancel",
+            tr(keys::CANCEL),
+            cx,
+        ));
         Some((
             tr_with(
                 keys::Q_MEDIA_ADD_TO_A_CHAT,
@@ -786,6 +650,22 @@ impl QiroApp {
             let footer = div()
                 .flex()
                 .gap_2()
+                .flex_wrap_reverse()
+                .child(
+                    Button::new("share-game-back")
+                        .label(tr(keys::Q_MEDIA_BACK))
+                        .ghost()
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            // box-host: a step of the open box; it stays where it shows
+                            this.dialogs.profile_dialog = Some(ProfileDialog::ShareGame {
+                                bot_id,
+                                game_short_name: back_name.clone(),
+                                step: ChatStep::Pick,
+                            });
+                            window.refresh();
+                            cx.notify();
+                        })),
+                )
                 .child(
                     Button::new("share-game-send")
                         .label(tr(keys::Q_MEDIA_SEND))
@@ -802,21 +682,6 @@ impl QiroApp {
                                 this.select_listed_chat(ChatId(chat_id), window, cx);
                             }
                             this.close_kit_dialog_if_done(DialogKind::ProfilePanel, window, cx);
-                        })),
-                )
-                .child(
-                    Button::new("share-game-back")
-                        .label(tr(keys::Q_MEDIA_BACK))
-                        .ghost()
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            // box-host: a step of the open box; it stays where it shows
-                            this.dialogs.profile_dialog = Some(ProfileDialog::ShareGame {
-                                bot_id,
-                                game_short_name: back_name.clone(),
-                                step: ChatStep::Pick,
-                            });
-                            window.refresh();
-                            cx.notify();
                         })),
                 );
             return Some((
@@ -862,10 +727,11 @@ impl QiroApp {
                 })),
             );
         }
-        let footer = div()
-            .flex()
-            .gap_2()
-            .child(cancel("share-game-cancel", tr(keys::CANCEL), cx));
+        let footer = div().flex().gap_2().flex_wrap_reverse().child(cancel(
+            "share-game-cancel",
+            tr(keys::CANCEL),
+            cx,
+        ));
         Some((
             tr(keys::Q_MEDIA_SHARE_GAME).into(),
             body.into_any_element(),

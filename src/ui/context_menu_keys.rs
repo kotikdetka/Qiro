@@ -393,13 +393,13 @@ pub(super) fn context_menu_item(
         .items_center()
         .gap_3()
         .px_3()
-        .py_1p5()
+        .py_1()
         .menu_row_corners(items, cx)
         .text_sm()
         .text_color(color)
         .role(Role::MenuItem)
         .aria_label(label)
-        .child(Icon::new(icon).size(px(16.)).text_color(color))
+        .child(crate::ui::pressable::row_icon(icon).text_color(color))
         .child(label);
     if enabled {
         let position = items.claimed();

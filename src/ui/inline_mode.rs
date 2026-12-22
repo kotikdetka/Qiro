@@ -99,7 +99,10 @@ pub(super) fn inline_view(app: &QiroApp, cx: &Context<QiroApp>) -> Option<Inline
         Some(InlineBotResolve::Resolved {
             is_inline: Some(false),
             ..
-        }) => InlineView::Status(format!("@{username} doesn't support inline mode")),
+        }) => InlineView::Status(tr_with(
+            keys::Q_MEDIA_INLINE_UNSUPPORTED,
+            &[("username", username)],
+        )),
         // `is_inline` is `Some(true)` (cache-verified) or `None`
         // (`searchPublicChat` answer without a user object — the query
         // attempt itself is the capability check).
@@ -278,7 +281,7 @@ impl QiroApp {
                     .bots
                     .set_inline_bot(InlineBotResolve::Failed {
                         username: username.to_string(),
-                        reason: format!("@{username} is not a bot"),
+                        reason: tr_with(keys::Q_MEDIA_INLINE_NOT_BOT, &[("username", username)]),
                     });
             }
             Some((user_id, true, is_inline)) => {

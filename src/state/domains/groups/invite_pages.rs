@@ -4,6 +4,7 @@
 //! chat replaces the whole value, and the box drops it when it closes or
 //! moves to another chat (`QiroApp::set_group_settings_dialog`), so no
 //! page of one chat can show, or be acted on, in another chat's box.
+use crate::lang::{keys, tr};
 use crate::state::{AdminLinksState, InviteLinkMembersState, LinkRequestsState};
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -166,7 +167,9 @@ impl crate::state::GroupsState {
         {
             *slot = match rights {
                 Some(rights) => crate::state::AdminRightsFetch::Loaded(rights),
-                None => crate::state::AdminRightsFetch::Failed("not an administrator".to_string()),
+                None => crate::state::AdminRightsFetch::Failed(
+                    tr(keys::Q_CORE_NOT_AN_ADMINISTRATOR).to_string(),
+                ),
             };
         }
     }

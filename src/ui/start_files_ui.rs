@@ -202,15 +202,20 @@ impl QiroApp {
                 )
                 .child(list)
                 .into_any_element();
-            let footer = div().flex().justify_end().gap_2().child(
-                Button::new("start-files-cancel")
-                    .label(tr(keys::CANCEL))
-                    .ghost()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.close_start_files(window, cx);
-                        this.close_kit_dialog_if_done(DialogKind::StartFiles, window, cx);
-                    })),
-            );
+            let footer = div()
+                .flex()
+                .justify_end()
+                .gap_2()
+                .flex_wrap_reverse()
+                .child(
+                    Button::new("start-files-cancel")
+                        .label(tr(keys::CANCEL))
+                        .ghost()
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.close_start_files(window, cx);
+                            this.close_kit_dialog_if_done(DialogKind::StartFiles, window, cx);
+                        })),
+                );
             dialog
                 .overlay(true)
                 .title(crate::ui::shell::dialog_title(tr(keys::Q_MISC_FORWARD_TO)))

@@ -140,10 +140,7 @@ impl QiroApp {
                         .size(px(GLYPH))
                         .object_fit(ObjectFit::Contain)
                         .into_any_element(),
-                    None => div()
-                        .text_size(px(GLYPH * 0.7))
-                        .child(item.emoji.clone())
-                        .into_any_element(),
+                    None => crate::ui::emoji_sprites::drawn(&item.emoji, px(GLYPH * 0.7)),
                 };
                 Some(
                     div()

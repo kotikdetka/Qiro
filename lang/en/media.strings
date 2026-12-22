@@ -201,7 +201,6 @@
 "qro_media_attach" = "Attach";
 "qro_media_attach_a_picture_sticker_or" = "Attach a picture, sticker or link";
 "qro_media_back" = "Back";
-"qro_media_back_to_results" = "Back to results";
 "qro_media_bot" = "Bot";
 "qro_media_bot_2" = "Bot {id}";
 "qro_media_bot_3" = "Bot {user_id}";
@@ -236,13 +235,10 @@
 "qro_media_choose_image" = "Choose Image";
 "qro_media_choose_photo" = "Choose Photo";
 "qro_media_choose_where_to_send_the" = "Choose where to send the game.";
-"qro_media_clear_recent_stickers" = "Clear recent stickers";
-"qro_media_clearing_recent_stickers" = "Clearing recent stickers…";
 "qro_media_close_anyway" = "Close anyway";
 "qro_media_close_friends" = "Close friends…";
 "qro_media_close_friends_selected" = "Close friends · {count} selected";
 "qro_media_close_friends_updated" = "Close friends updated";
-"qro_media_close_stickers" = "Close stickers";
 "qro_media_close_story_composer" = "Close story composer";
 "qro_media_close_story_viewer" = "Close story viewer";
 "qro_media_close_the_mini_app" = "Close the mini app?";
@@ -258,7 +254,6 @@
 "qro_media_could_not_change_the_sticker" = "Couldn't change the sticker set";
 "qro_media_could_not_change_the_stories" = "Could not change the stories list";
 "qro_media_could_not_check_posting_eligibility" = "Could not check posting eligibility";
-"qro_media_could_not_clear_recent_stickers" = "Couldn't clear recent stickers";
 "qro_media_could_not_delete_story" = "Couldn't delete story";
 "qro_media_could_not_enable_stealth_mode" = "Couldn't enable stealth mode";
 "qro_media_could_not_install_emoji_pack" = "Couldn't install emoji pack";
@@ -271,7 +266,6 @@
 "qro_media_could_not_load_members" = "Couldn't load members";
 "qro_media_could_not_load_more_media" = "Could not load more media";
 "qro_media_could_not_load_more_emoji" = "Couldn't load more emoji packs";
-"qro_media_could_not_load_more_stickers" = "Couldn't load more stickers";
 "qro_media_could_not_load_more_trending" = "Couldn't load more trending stickers";
 "qro_media_could_not_load_more_voters" = "Couldn't load more voters";
 "qro_media_could_not_load_poll_stats" = "Couldn't load poll stats";
@@ -299,7 +293,6 @@
 "qro_media_could_not_save" = "Could not save: {err}";
 "qro_media_could_not_save_close_friends" = "Could not save close friends";
 "qro_media_could_not_search_emoji_packs" = "Couldn't search emoji packs";
-"qro_media_could_not_search_stickers" = "Couldn't search stickers";
 "qro_media_could_not_search_stories" = "Couldn't search stories";
 "qro_media_could_not_send_poll" = "Couldn't send poll";
 "qro_media_could_not_send_story_reply" = "Couldn't send story reply";
@@ -320,7 +313,6 @@
 "qro_media_could_not_stop_the_bot" = "Couldn't stop the bot reply";
 "qro_media_could_not_stop_the_reply" = "Could not stop the reply. Try again.";
 "qro_media_could_not_update_emoji_packs" = "Could not update emoji packs. Retry the action.";
-"qro_media_could_not_update_favorite_sticker" = "Couldn't update favorite sticker";
 "qro_media_could_not_update_the_checklist" = "Couldn't update the checklist";
 "qro_media_could_not_vote" = "Couldn't vote";
 "qro_media_couldnt_add_the_bot_to" = "Couldn't add the bot to the menu.";
@@ -409,7 +401,6 @@
 "qro_media_fact_check" = "Fact Check";
 "qro_media_failed" = "{label} — failed: {reason}";
 "qro_media_fast_buttons_mode" = "Fast buttons mode";
-"qro_media_favorites" = "Favorites";
 "qro_media_file_moved_choose_again" = "The file was moved or deleted. Choose it again.";
 "qro_media_game_data_missing_cant_launch" = "Game data missing; can't launch.";
 "qro_media_game_sent" = "Game sent";
@@ -424,7 +415,6 @@
 "qro_media_installed" = "Installed";
 "qro_media_installed_and_recommended" = "Installed and recommended";
 "qro_media_installed_only" = "Installed only";
-"qro_media_installing" = "Installing…";
 "qro_media_installing_emoji_pack" = "Installing emoji pack…";
 "qro_media_installing_sticker_set" = "Installing sticker set…";
 "qro_media_interactions" = "Interactions";
@@ -444,17 +434,9 @@
 "qro_media_load_archived_stories" = "load archived stories";
 "qro_media_load_chat_page_stories" = "load chat page stories";
 "qro_media_loading" = "Loading…";
-"qro_media_loading_apps" = "Loading apps…";
-"qro_media_loading_emoji_packs" = "Loading emoji packs…";
-"qro_media_loading_members" = "Loading members…";
-"qro_media_loading_more_stickers" = "Loading more stickers…";
-"qro_media_loading_more_trending_stickers" = "Loading more trending stickers…";
-"qro_media_loading_reactions" = "Loading reactions…";
 "qro_media_loading_results" = "Loading results…";
 "qro_media_loading_similar_bots" = "Loading similar bots…";
-"qro_media_loading_statistics" = "Loading statistics…";
 "qro_media_loading_stats" = "Loading stats…";
-"qro_media_loading_stickers" = "Loading stickers…";
 "qro_media_loading_viewers" = "Loading viewers…";
 "qro_media_loading_voters" = "Loading voters…";
 "qro_media_mark_as_done" = "Mark \"{text}\" as done";
@@ -469,8 +451,6 @@
 "qro_media_mini_apps_need_webkitgtk_libwebkit2gtk" = "Mini apps need WebKitGTK (libwebkit2gtk-4.1) installed.";
 "qro_media_mini_apps_open_in_their" = "Mini apps open in their own window. Payments inside them aren't supported yet.";
 "qro_media_more" = "More";
-"qro_media_more_stickers" = "More stickers";
-"qro_media_more_trending_sets" = "More trending sets";
 "qro_media_name" = "Name";
 "qro_media_new_album" = "New album";
 "qro_media_new_checklist" = "New Checklist";
@@ -495,7 +475,6 @@
 "qro_media_no_public_stories_found" = "No public stories found";
 "qro_media_no_results" = "No results";
 "qro_media_no_sticker_sets_yet" = "No sticker sets yet.";
-"qro_media_no_stickers_found" = "No stickers found.";
 "qro_media_no_stickers_here_yet" = "No stickers here yet.";
 "qro_media_no_trending_sticker_sets" = "No trending sticker sets.";
 "qro_media_no_viewers_yet" = "No viewers yet";
@@ -572,7 +551,6 @@
 "qro_media_reacted_3" = "Reacted ✨";
 "qro_media_reaction_removed" = "Reaction removed";
 "qro_media_reactions" = "Reactions";
-"qro_media_recent" = "Recent";
 "qro_media_record_a_video_message" = "Record a video message";
 "qro_media_record_a_voice_message" = "Record a voice message";
 "qro_media_recording_video_reply" = "recording video reply";
@@ -610,14 +588,11 @@
 "qro_media_result" = "Result";
 "qro_media_resume" = "Resume";
 "qro_media_retry" = "Retry";
-"qro_media_right_click_a_sticker_to" = "Right-click a sticker to add it to favorites.";
 "qro_media_save_story" = "Save story";
 "qro_media_saved" = "Saved.";
 "qro_media_saved_to" = "Saved to {display}";
 "qro_media_saving" = "Saving…";
 "qro_media_saving_is_not_allowed_for" = "Saving is not allowed for this story";
-"qro_media_search" = "Search";
-"qro_media_search_by_emoji_title_or" = "Search by emoji, title or keyword.";
 "qro_media_search_chats" = "Search chats";
 "qro_media_search_contacts" = "Search contacts";
 "qro_media_search_emoji" = "Search emoji";
@@ -627,7 +602,6 @@
 "qro_media_search_stickers" = "Search stickers";
 "qro_media_search_story_privacy_exceptions" = "Search story privacy exceptions";
 "qro_media_searching" = "Searching…";
-"qro_media_searching_stickers" = "Searching stickers…";
 "qro_media_searching_stories" = "Searching stories…";
 "qro_media_select_a_chat_to_send" = "Select a chat to send";
 "qro_media_select_an_option_to_see" = "Select an option to see its voters.";
@@ -659,9 +633,7 @@
 "qro_media_sticker_set_added" = "Sticker set added";
 "qro_media_sticker_set_removed" = "Sticker set removed";
 "qro_media_sticker_set_update_already_in" = "Sticker set update already in progress";
-"qro_media_stickers" = "{title} · {size} stickers";
 "qro_media_stickers_2" = "Stickers";
-"qro_media_stickers_you_send_appear_here" = "Stickers you send appear here.";
 "qro_media_stop_generating" = "Stop generating";
 "qro_media_stop_quiz" = "Stop quiz";
 "qro_media_stop_this_poll" = "Stop this poll?";
@@ -721,7 +693,6 @@
 "qro_media_unblocking_user" = "Unblocking user…";
 "qro_media_unpin" = "Unpin";
 "qro_media_updating_checklist" = "Updating checklist…";
-"qro_media_updating_favorite_stickers" = "Updating favorite stickers…";
 "qro_media_user" = "User {user_id}";
 "qro_media_verification_description" = "Verification description";
 "qro_media_verified" = "{name} (verified)";
@@ -887,4 +858,7 @@
 "qro_media_story_keep_in_profile" = "Keep in profile";
 "qro_media_story_protect" = "Disallow forwarding and screenshots";
 "qro_media_story_publish" = "Publish";
-"qro_media_open_app_agree" = "By launching this mini app, you agree to the";
+"qro_media_open_app_agree" = "By launching this mini app, you agree to the {terms}.";
+"qro_media_inline_not_bot" = "@{username} is not a bot";
+"qro_media_inline_unsupported" = "@{username} doesn't support inline mode";
+"qro_media_play_sound" = "Play";

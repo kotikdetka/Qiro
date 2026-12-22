@@ -7,6 +7,7 @@
 //! "schedule".
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr};
 use crate::local_time::{CivilTime, civil_at};
 
 /// `kMinimalSchedule` in `choose_date_time.cpp`.
@@ -32,18 +33,18 @@ pub struct RepeatChoice {
 pub fn repeat_choices(test_dc: bool) -> Vec<RepeatChoice> {
     let choice = |period, label| RepeatChoice { period, label };
     let mut choices = vec![
-        choice(0, "Never"),
-        choice(DAY, "Daily"),
-        choice(7 * DAY, "Weekly"),
-        choice(14 * DAY, "Biweekly"),
-        choice(30 * DAY, "Monthly"),
-        choice(91 * DAY, "Every 3 month"),
-        choice(182 * DAY, "Every 6 month"),
-        choice(365 * DAY, "Yearly"),
+        choice(0, tr(keys::LOCAL_STORAGE_LIMIT_NEVER)),
+        choice(DAY, tr(keys::Q_CORE_DAILY)),
+        choice(7 * DAY, tr(keys::Q_CORE_WEEKLY)),
+        choice(14 * DAY, tr(keys::Q_CORE_BIWEEKLY)),
+        choice(30 * DAY, tr(keys::Q_CORE_MONTHLY_2)),
+        choice(91 * DAY, tr(keys::Q_CORE_EVERY_3_MONTH)),
+        choice(182 * DAY, tr(keys::Q_CORE_EVERY_6_MONTH)),
+        choice(365 * DAY, tr(keys::Q_CORE_YEARLY)),
     ];
     if test_dc {
-        choices.insert(1, choice(300, "Every 5 minutes"));
-        choices.insert(1, choice(60, "Every minute"));
+        choices.insert(1, choice(300, tr(keys::Q_CORE_EVERY_5_MINUTES)));
+        choices.insert(1, choice(60, tr(keys::Q_CORE_EVERY_MINUTE)));
     }
     choices
 }
@@ -59,7 +60,7 @@ pub fn repeat_choice_for(period: i32, test_dc: bool) -> RepeatChoice {
         .or(last)
         .unwrap_or(RepeatChoice {
             period: 0,
-            label: "Never",
+            label: tr(keys::LOCAL_STORAGE_LIMIT_NEVER),
         })
 }
 
@@ -100,9 +101,9 @@ pub enum ScheduleError {
 impl ScheduleError {
     pub fn message(self) -> &'static str {
         match self {
-            ScheduleError::Invalid => "Pick a date and a time.",
-            ScheduleError::TooSoon => "Pick a time in the future.",
-            ScheduleError::TooFar => "Pick a time within the next year.",
+            ScheduleError::Invalid => tr(keys::Q_CORE_PICK_A_DATE_AND_A_TIME),
+            ScheduleError::TooSoon => tr(keys::Q_CORE_PICK_A_TIME_IN_THE_FUTURE),
+            ScheduleError::TooFar => tr(keys::Q_CORE_PICK_A_TIME_WITHIN_THE_NEXT_YEAR_2),
         }
     }
 }
@@ -212,26 +213,26 @@ impl ScheduleKind {
     /// Send-menu entry (`lng_reminder_message` / `lng_schedule_message`).
     pub fn menu_label(self, already_set: bool) -> &'static str {
         match (self, already_set) {
-            (ScheduleKind::Reminder, false) => "Set a reminder",
-            (ScheduleKind::Reminder, true) => "Change reminder\u{2026}",
-            (ScheduleKind::Schedule, false) => "Schedule message\u{2026}",
-            (ScheduleKind::Schedule, true) => "Change schedule\u{2026}",
+            (ScheduleKind::Reminder, false) => tr(keys::Q_CORE_SET_A_REMINDER),
+            (ScheduleKind::Reminder, true) => tr(keys::Q_CORE_CHANGE_REMINDER),
+            (ScheduleKind::Schedule, false) => tr(keys::Q_CORE_SCHEDULE_MESSAGE),
+            (ScheduleKind::Schedule, true) => tr(keys::Q_CORE_CHANGE_SCHEDULE),
         }
     }
 
     /// Picker title (`lng_remind_title` / `lng_schedule_title`).
     pub fn picker_title(self) -> &'static str {
         match self {
-            ScheduleKind::Reminder => "Remind me on\u{2026}",
-            ScheduleKind::Schedule => "Send this message on\u{2026}",
+            ScheduleKind::Reminder => tr(keys::Q_CORE_REMIND_ME_ON),
+            ScheduleKind::Schedule => tr(keys::Q_CORE_SEND_THIS_MESSAGE_ON),
         }
     }
 
     /// Picker confirm button.
     pub fn submit_label(self) -> &'static str {
         match self {
-            ScheduleKind::Reminder => "Remind",
-            ScheduleKind::Schedule => "Schedule",
+            ScheduleKind::Reminder => tr(keys::Q_CORE_REMIND),
+            ScheduleKind::Schedule => tr(keys::SCHEDULE_BUTTON),
         }
     }
 
@@ -239,15 +240,15 @@ impl ScheduleKind {
     /// `lng_reminder_messages`).
     pub fn list_title(self) -> &'static str {
         match self {
-            ScheduleKind::Reminder => "Reminders",
-            ScheduleKind::Schedule => "Scheduled messages",
+            ScheduleKind::Reminder => tr(keys::Q_OPS_REMINDERS),
+            ScheduleKind::Schedule => tr(keys::Q_PREFS_SCHEDULED_MESSAGES),
         }
     }
 
     pub fn empty_list(self) -> &'static str {
         match self {
-            ScheduleKind::Reminder => "No reminders here yet.",
-            ScheduleKind::Schedule => "No scheduled messages here yet.",
+            ScheduleKind::Reminder => tr(keys::Q_CORE_NO_REMINDERS_HERE_YET),
+            ScheduleKind::Schedule => tr(keys::Q_CORE_NO_SCHEDULED_MESSAGES_HERE_YET),
         }
     }
 }

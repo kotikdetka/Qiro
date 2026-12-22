@@ -1,4 +1,5 @@
 use super::*;
+use crate::lang::{keys, tr};
 use serde_json::Value;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,10 +93,10 @@ impl TdError {
     pub fn send_permission_notice(&self) -> Option<&'static str> {
         match self.class {
             ErrorClass::StickersForbidden => {
-                Some("You don't have permission to send stickers in this chat.")
+                Some(tr(keys::Q_CORE_YOU_DONT_HAVE_PERMISSION_TO_SEND_STICKERS))
             }
             ErrorClass::GifsForbidden => {
-                Some("You don't have permission to send GIFs in this chat.")
+                Some(tr(keys::Q_CORE_YOU_DONT_HAVE_PERMISSION_TO_SEND_GIFS))
             }
             _ => None,
         }

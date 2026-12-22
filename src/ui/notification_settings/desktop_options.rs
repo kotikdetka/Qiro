@@ -7,6 +7,7 @@
 //! `ui::notify_windows`.
 
 use super::*;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::tab::{Tab, TabBar};
 use qiro::lang::{keys, tr};
 use qiro::notify::custom::{self, NotifyPlatform, ScreenCorner};
@@ -272,17 +273,18 @@ fn switch_row(
     label: &'static str,
     checked: bool,
     on_click: impl Fn(&bool, &mut Window, &mut App) + 'static,
-) -> Div {
+) -> gpui_kit::component::switch_row::SwitchRow {
     div()
         .flex()
         .items_center()
         .justify_between()
         .gap_2()
-        .child(div().text_sm().child(label))
+        .child(div().flex_1().min_w_0().text_sm().child(label))
         .child(
             Switch::new(id)
                 .checked(checked)
                 .accessibility_label(label)
                 .on_click(on_click),
         )
+        .switch_row()
 }

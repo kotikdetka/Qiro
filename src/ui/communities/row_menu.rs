@@ -171,7 +171,7 @@ impl QiroApp {
         )
         .relative()
         .child(div().flex_1())
-        .child(Icon::new(IconName::ChevronRight).size(px(14.)))
+        .child(Icon::new(IconName::ChevronRight).size(px(16.)))
         .menu_aim_row(row_key(MUTE_ROW_ORDER), cx)
         .on_click(cx.listener(|this, _, _, cx| {
             this.open_community_submenu(ChatMenuSubmenu::Mute, cx);
@@ -191,7 +191,7 @@ impl QiroApp {
                 .items_center()
                 .gap_3()
                 .px_3()
-                .py_1p5()
+                .py_1()
                 .menu_row_corners(items, cx)
                 .cursor_pointer()
                 .text_sm()
@@ -200,7 +200,7 @@ impl QiroApp {
                 .menu_key_target(submenu_key(MUTE_ROW_ORDER, index), items, cx)
                 .role(Role::MenuItem)
                 .aria_label(label.clone())
-                .child(Icon::new(icon).size(px(16.)))
+                .child(crate::ui::pressable::row_icon(icon))
                 .child(label)
         };
         let mut rows: Vec<AnyElement> = vec![

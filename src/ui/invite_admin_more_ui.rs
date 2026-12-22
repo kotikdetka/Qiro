@@ -10,7 +10,7 @@ use gpui_kit::component::button::*;
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::ids::ChatId;
-use qiro::lang::{keys, tr, tr_with};
+use qiro::lang::{keys, tr, tr_with, trn};
 use qiro::local_time::{civil_local, day_label, now_unix};
 use qiro::state::{InviteLinkFetch, InviteLinkList};
 
@@ -104,6 +104,7 @@ impl QiroApp {
                 ))
                 .description(tr(keys::Q_OPS_THIS_CANT_BE_UNDONE))
                 .ok_text(tr(keys::GROUP_INVITE_CONTEXT_DELETE))
+                .ok_variant(gpui_kit::component::button::ButtonVariant::Danger)
                 .cancel_text(tr(keys::CANCEL))
                 .show_cancel(true)
                 .on_ok(move |_, _, cx| {
@@ -234,7 +235,9 @@ impl QiroApp {
                 ),
         );
         block = match &state.active {
-            InviteLinkFetch::Loading(_) => block.child(super::invite_admin_ui::loading_row(muted)),
+            InviteLinkFetch::Loading(_) => {
+                block.child(crate::ui::scroll_load::waiting_block("invite-link-waiting"))
+            }
             InviteLinkFetch::Failed(message) => {
                 block.child(div().text_xs().text_color(muted).child(message.clone()))
             }
@@ -357,12 +360,7 @@ impl QiroApp {
         if state.requests.is_empty() && state.loading() {
             return Some(
                 block
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(muted)
-                            .child(tr(keys::Q_OPS_LOADING)),
-                    )
+                    .children(crate::ui::chrome::person_row::waiting_people(3))
                     .into_any_element(),
             );
         }
@@ -392,7 +390,7 @@ impl QiroApp {
                         .text_xs()
                         .font_semibold()
                         .text_color(muted)
-                        .child(format!("{} pending", state.total_count)),
+                        .child(trn(keys::Q_CORE_PENDING_COUNT, state.total_count)),
                 )
                 .child(
                     Button::new("link-requests-approve-all")
@@ -465,12 +463,10 @@ impl QiroApp {
             block = block.child(div().text_xs().text_color(muted).child(error));
         }
         if state.loading() {
-            block = block.child(
-                div()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(tr(keys::Q_OPS_LOADING)),
-            );
+            block = block.child(crate::ui::scroll_load::loading_row(
+                "link-requests-loading",
+                cx,
+            ));
         } else if (state.requests.len() as i32) < state.total_count {
             block = block.child(
                 Button::new("link-requests-more")

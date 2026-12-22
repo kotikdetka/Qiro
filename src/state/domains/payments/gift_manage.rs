@@ -6,7 +6,7 @@ use crate::gift_manage::{
     ExportError, ExportSend, GiftEvent, GiftListFetch, GiftManagePayload, GiftManageState,
     ProbeOutcome, SendStage, SendStep, TransferStage,
 };
-use crate::lang::{keys, tr_with};
+use crate::lang::{keys, tr, tr_with};
 use crate::state::*;
 use crate::telegram::envelope::ParsedFile;
 
@@ -76,9 +76,15 @@ impl Session {
                 hub.stars.page.invalidate();
                 let manage = &mut self.payments.gifts_manage;
                 manage.note = Some(if summary.title.is_empty() {
-                    "Gift upgraded.".to_string()
+                    tr(keys::Q_CORE_GIFT_UPGRADED).to_string()
                 } else {
-                    format!("Upgraded to {} #{}.", summary.title, summary.number)
+                    tr_with(
+                        keys::Q_CORE_UPGRADED_TO,
+                        &[
+                            ("title", &summary.title.to_string()),
+                            ("number", &summary.number.to_string()),
+                        ],
+                    )
                 });
             }
             (GiftManagePayload::Available(gifts), PaymentsPurpose::GetAvailableGifts) => {
@@ -121,7 +127,7 @@ impl Session {
             PaymentsPurpose::SetPinnedGifts => {
                 hub.received.op.changed(pending.map(|p| p.id));
                 hub.received.notice = None;
-                manage.note = Some("Pinned gifts updated.".into());
+                manage.note = Some(tr(keys::Q_CORE_PINNED_GIFTS_UPDATED).into());
             }
             PaymentsPurpose::TransferGift => {
                 hub.received.op.changed(pending.map(|p| p.id));
@@ -142,7 +148,7 @@ impl Session {
                     manage.flow = None;
                     hub.received.view.close_if_selected(Some(gift_id.as_str()));
                 }
-                manage.note = Some("Gift transferred.".into());
+                manage.note = Some(tr(keys::Q_CORE_GIFT_TRANSFERRED).into());
             }
             PaymentsPurpose::SetGiftResalePrice => {
                 hub.received.op.changed(pending.map(|p| p.id));
@@ -150,7 +156,7 @@ impl Session {
                 hub.received
                     .view
                     .close_form_answered_by(pending.map(|p| p.id));
-                manage.note = Some("Resale price updated.".into());
+                manage.note = Some(tr(keys::Q_CORE_RESALE_PRICE_UPDATED).into());
             }
             PaymentsPurpose::DeleteGiftCollection => {
                 hub.received.op.changed(pending.map(|p| p.id));
@@ -158,7 +164,7 @@ impl Session {
                 manage.close_flow_answered_by(pending.map(|p| p.id));
                 manage.active_collection = 0;
                 manage.collections_fetch.mark_stale();
-                manage.note = Some("Collection deleted.".into());
+                manage.note = Some(tr(keys::Q_CORE_COLLECTION_DELETED).into());
             }
             PaymentsPurpose::DeleteGift => self.finish_gift_delete(
                 pending.and_then(|p| p.subject_id().map(str::to_owned)),
@@ -365,21 +371,28 @@ impl Session {
             PaymentsPurpose::GetAvailableGifts if !manage.send.asked_gifts(pending) => {}
             PaymentsPurpose::GetPremiumGiftOptions if !manage.send.asked_premium(pending) => {}
             PaymentsPurpose::GetAvailableGifts => {
-                manage.send.set_gifts_fetch(GiftListFetch::Failed(format!(
-                    "Couldn't load the gifts: {reason}"
+                manage.send.set_gifts_fetch(GiftListFetch::Failed(tr_with(
+                    keys::Q_CORE_COULDNT_LOAD_THE_GIFTS,
+                    &[("reason", &reason.to_string())],
                 )));
             }
             PaymentsPurpose::GetPremiumGiftOptions => {
-                manage.send.set_premium_fetch(GiftListFetch::Failed(format!(
-                    "Couldn't load the Premium options: {reason}"
+                manage.send.set_premium_fetch(GiftListFetch::Failed(tr_with(
+                    keys::Q_CORE_COULDNT_LOAD_THE_PREMIUM_OPTIONS,
+                    &[("reason", &reason.to_string())],
                 )));
             }
             PaymentsPurpose::TransferGift => {
                 if let (Some(picker), Some(request)) =
                     (manage.transfer_mut(), pending.map(|p| p.id))
                 {
-                    picker
-                        .transfer_failed(request, format!("Couldn't transfer the gift: {reason}"));
+                    picker.transfer_failed(
+                        request,
+                        tr_with(
+                            keys::Q_CORE_COULDNT_TRANSFER_THE_GIFT,
+                            &[("reason", &reason.to_string())],
+                        ),
+                    );
                 }
                 self.payments.hub.received.op.failed(pending.map(|p| p.id));
             }
@@ -402,7 +415,10 @@ impl Session {
                 if ours && !shown {
                     manage.send.stage = SendStage::Closed;
                 }
-                let text = format!("Couldn't send the gift: {reason}. The gift may be sold out.");
+                let text = tr_with(
+                    keys::Q_CORE_COULDNT_SEND_THE_GIFT_THE_GIFT_MAY,
+                    &[("reason", &reason.to_string())],
+                );
                 if shown {
                     manage.send.set_step(SendStep::Failed(text));
                 } else {
@@ -413,8 +429,10 @@ impl Session {
             }
             _ => {
                 self.payments.hub.received.op.failed(pending.map(|p| p.id));
-                self.payments.hub.received.notice =
-                    Some(format!("Couldn't update the gift: {reason}"));
+                self.payments.hub.received.notice = Some(tr_with(
+                    keys::Q_CORE_COULDNT_UPDATE_THE_GIFT_2,
+                    &[("reason", &reason.to_string())],
+                ));
             }
         }
     }

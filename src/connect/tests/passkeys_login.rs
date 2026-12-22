@@ -244,7 +244,7 @@ mod with_webauthn {
         ));
         assert_eq!(
             login.error(),
-            Some(crate::passkeys::login::UNREADABLE_OPTIONS)
+            Some(crate::passkeys::login::unreadable_options())
         );
         p.driver.begin_login().unwrap();
         answer(

@@ -266,15 +266,15 @@ impl LinkTarget {
     /// (`lng_context_copy_link` / `_mention` / `_hashtag` / `_email`).
     pub fn copy_label(&self) -> Option<&'static str> {
         match self {
-            Self::Url { .. } => Some("Copy Link"),
-            Self::Mention(_) => Some("Copy Username"),
-            Self::Hashtag(_) | Self::Cashtag(_) => Some("Copy Hashtag"),
-            Self::Email(_) => Some("Copy Email Address"),
-            Self::Phone(_) => Some("Copy Phone Number"),
-            Self::BankCard(_) => Some("Copy Card Number"),
+            Self::Url { .. } => Some(tr(keys::CONTEXT_COPY_LINK)),
+            Self::Mention(_) => Some(tr(keys::Q_PEOPLE_COPY_USERNAME)),
+            Self::Hashtag(_) | Self::Cashtag(_) => Some(tr(keys::Q_CORE_COPY_HASHTAG)),
+            Self::Email(_) => Some(tr(keys::Q_CORE_COPY_EMAIL_ADDRESS)),
+            Self::Phone(_) => Some(tr(keys::PROFILE_COPY_PHONE)),
+            Self::BankCard(_) => Some(tr(keys::Q_CORE_COPY_CARD_NUMBER)),
             // iOS `Wallet.CopyAddress`.
-            Self::TonAddress(_) => Some("Copy Address"),
-            Self::BotCommand(_) => Some("Copy Command"),
+            Self::TonAddress(_) => Some(tr(keys::Q_CORE_COPY_ADDRESS)),
+            Self::BotCommand(_) => Some(tr(keys::Q_CORE_COPY_COMMAND)),
             Self::MentionName { .. } | Self::MediaTimestamp { .. } | Self::DateTime { .. } => None,
         }
     }
@@ -587,6 +587,7 @@ pub fn last_line_is_rtl(text: &str) -> bool {
     text.trim_end().lines().next_back().is_some_and(is_rtl_text)
 }
 
+use crate::lang::{keys, tr};
 pub mod about;
 pub mod date_time_format;
 pub mod quote;

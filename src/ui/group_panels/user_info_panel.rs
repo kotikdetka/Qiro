@@ -61,27 +61,7 @@ impl QiroApp {
                     ),
                     _ => None,
                 };
-                // Qiro: the cover's status and star are bigger than a row's.
-                match (badge, glyph) {
-                    (qiro::peer_badge::TitleBadge::EmojiStatus(_), Some(glyph)) => {
-                        crate::ui::status_emoji::status_element(
-                            glyph,
-                            crate::ui::status_emoji::PROFILE_STATUS_SIZE,
-                        )
-                    }
-                    (
-                        qiro::peer_badge::TitleBadge::EmojiStatus(_)
-                        | qiro::peer_badge::TitleBadge::PremiumStar,
-                        _,
-                    ) => div()
-                        .flex_none()
-                        .text_size(px(18.))
-                        .line_height(px(crate::ui::status_emoji::PROFILE_STATUS_SIZE))
-                        .text_color(cx.theme().primary)
-                        .child("\u{2605}")
-                        .into_any_element(),
-                    (badge, glyph) => crate::ui::chat_row::title_badge_element(badge, glyph, cx),
-                }
+                crate::ui::chat_row::title_badge_element(badge, glyph, cx)
             })
             .collect()
     }
@@ -152,8 +132,6 @@ impl QiroApp {
             })
             .unwrap_or_default();
         let badges = self.info_header_badges(badges, user_id, cx);
-        // Qiro: a worn gift's backdrop fills the cover behind the avatar.
-        let backdrop = user.as_ref().and_then(|u| u.gift_backdrop);
         let header = div()
             .flex()
             .flex_col()
@@ -203,22 +181,11 @@ impl QiroApp {
         // Qiro: the cover, the buttons and the pills sit straight on
         // the box; a worn gift's backdrop fills all of it, edge to edge.
         // Qiro: else the person's profile color and emoji (mokaGram).
-        let look = self.user_cover_look(user_id);
-        let pattern = look.and_then(|look| self.cover_pattern(look.emoji_id));
-        let mut top = crate::ui::profile_panels::profile_top_card(cx)
-            .when_some(look, |this, look| {
-                crate::ui::profile_cover::paint_cover(this, look, pattern)
-            })
-            .when_some(backdrop, |this, (center, edge)| {
-                this.text_color(gpui_kit::white()).bg(linear_gradient(
-                    180.,
-                    linear_color_stop(rgb(center), 0.),
-                    linear_color_stop(rgb(edge), 1.),
-                ))
-            })
+        let peer = ProfilePeer::User(user_id);
+        let mut top = self
+            .paint_peer_cover(crate::ui::profile_panels::profile_top_card(cx), peer)
             .child(header);
-        let pill_fill =
-            crate::ui::profile_panels::profile_tile_fill(backdrop.is_some() || look.is_some(), cx);
+        let pill_fill = crate::ui::profile_panels::profile_tile_fill(self.cover_tinted(peer), cx);
         // Primary actions as a row of labeled icon tiles
         // (`profile_panels::action_row`).
         if let Some(tiles) = self.profile_action_row(ProfilePeer::User(user_id), cx) {
@@ -307,10 +274,7 @@ impl QiroApp {
             body =
                 body.child(self.bot_verification_row(text, verification.icon_custom_emoji_id, cx));
         }
-        if let Some(actions) = self.bot_profile_actions(user_id, cx) {
-            // Qiro: the bot's actions sit in a card like every other block.
-            body = body.child(crate::ui::pressable::panel_card(cx).child(actions));
-        }
+        body = body.children(self.bot_profile_blocks(user_id, cx));
         if let Some(rows) = self.bot_command_rows(user_id, cx) {
             body = body.child(rows);
         }
@@ -548,24 +512,33 @@ impl QiroApp {
         // A channel the viewer has not joined has nothing to manage, so the
         // section (an empty header) is left out.
         let not_joined = join_row.is_some();
-        if !not_joined {
-            body = body.children(self.group_management_section(chat_id, is_channel, false, cx));
-        }
-        // Qiro `fillChannelActions`: Join and Report share one card.
+        // Qiro `fillChannelActions`: Join and Report share one card; a
+        // subscriber's Leave and Report do too (mokaGram's red card).
         let report_row = if is_channel {
             self.channel_report_row(chat_id, cx)
         } else {
             None
         };
-        if join_row.is_some() || report_row.is_some() {
+        if !not_joined {
+            body = body.children(
+                self.group_management_section(chat_id, is_channel, false, report_row, cx),
+            );
+        } else {
             body = body.child(
                 crate::ui::pressable::panel_card(cx)
                     .children(join_row)
                     .children(report_row),
             );
         }
+        // A channel's subscriber list is for its admins (`canViewMembers`).
+        let sees_members = !is_channel
+            || self
+                .session()
+                .is_some_and(|s| s.chat_owner_or_admin(chat_id));
         body = body.children(
-            self.inline_members_block(InfoPanelTarget::Supergroup(supergroup_id), cx)
+            sees_members
+                .then(|| self.inline_members_block(InfoPanelTarget::Supergroup(supergroup_id), cx))
+                .flatten()
                 .map(|block| crate::ui::pressable::panel_card(cx).p_2().child(block)),
         );
         crate::ui::profile_panels::profile_stack(top, body)
@@ -610,7 +583,9 @@ impl QiroApp {
             })
             .unwrap_or_default();
         let badges = self.info_header_badges(badges, chat_id.0, cx);
-        crate::ui::profile_panels::profile_top_card(cx)
+        let peer = ProfilePeer::Chat(chat_id);
+        let tinted = self.cover_tinted(peer);
+        self.paint_peer_cover(crate::ui::profile_panels::profile_top_card(cx), peer)
             .child(self.chat_photo_avatar(chat_id, &title, photo.as_deref(), cx))
             .child(
                 div()
@@ -643,8 +618,13 @@ impl QiroApp {
                     )
                     .child(
                         div()
-                            .text_sm()
-                            .text_color(cx.theme().muted_foreground)
+                            .text_size(px(13.))
+                            .line_height(px(18.))
+                            .text_color(if tinted {
+                                gpui_kit::white().opacity(0.75)
+                            } else {
+                                cx.theme().muted_foreground
+                            })
                             .when(members > 0, |this| {
                                 this.child(qiro::inline_members::member_status_line(
                                     members, is_channel, online,
@@ -717,7 +697,8 @@ impl QiroApp {
                     )
                     .child(
                         div()
-                            .text_sm()
+                            .text_size(px(13.))
+                            .line_height(px(18.))
                             .text_color(cx.theme().muted_foreground)
                             .when_some(member_count, |this, count| {
                                 this.child(qiro::inline_members::member_status_line(
@@ -749,7 +730,7 @@ impl QiroApp {
         if let Some(section) = self.media_counts_section(0, 0, cx) {
             body = body.child(section);
         }
-        body = body.children(self.group_management_section(chat_id, false, true, cx));
+        body = body.children(self.group_management_section(chat_id, false, true, None, cx));
         body = body.children(
             self.inline_members_block(InfoPanelTarget::BasicGroup(basic_group_id), cx)
                 .map(|block| crate::ui::pressable::panel_card(cx).p_2().child(block)),

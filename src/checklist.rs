@@ -8,6 +8,7 @@
 //! private chat).
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr, tr_with};
 use crate::state::ChatSummary;
 use crate::telegram::envelope::{ChatKind, Checklist};
 
@@ -41,9 +42,15 @@ pub fn can_create_checklist(chat: &ChatSummary, is_premium: bool) -> bool {
 /// (`lng_todo_completed`, `lng_todo_completed_none`).
 pub fn completed_label(done: usize, total: usize) -> String {
     if done == 0 {
-        format!("None of {total} completed")
+        tr_with(
+            keys::Q_CORE_NONE_OF_COMPLETED,
+            &[("total", &total.to_string())],
+        )
     } else {
-        format!("{done} of {total} completed")
+        tr_with(
+            keys::Q_CORE_OF_COMPLETED,
+            &[("done", &done.to_string()), ("total", &total.to_string())],
+        )
     }
 }
 
@@ -51,9 +58,9 @@ pub fn completed_label(done: usize, total: usize) -> String {
 /// change it (`lng_todo_title`, `lng_todo_title_group`).
 pub fn checklist_kind_label(list: &Checklist) -> &'static str {
     if list.others_can_mark_tasks_as_done || list.others_can_add_tasks {
-        "Group Checklist"
+        tr(keys::Q_CORE_GROUP_CHECKLIST)
     } else {
-        "Checklist"
+        tr(keys::Q_CHAT_ATTACH_TODO)
     }
 }
 
@@ -105,16 +112,16 @@ pub fn validate_added_tasks(
         .filter(|text| !text.is_empty())
         .collect();
     if tasks.is_empty() {
-        return Err("Please enter at least one task.");
+        return Err(tr(keys::Q_CORE_PLEASE_ENTER_AT_LEAST_ONE_TASK));
     }
     if tasks.len() > tasks_left(list) {
-        return Err("You have added the maximum number of tasks.");
+        return Err(tr(keys::TODO_CREATE_MAXIMUM));
     }
     if tasks
         .iter()
         .any(|task| task.chars().count() > CHECKLIST_TASK_MAX_CHARS || task.contains('\n'))
     {
-        return Err("A task is too long (64 characters max).");
+        return Err(tr(keys::Q_CORE_A_TASK_IS_TOO_LONG_64_CHARACTERS));
     }
     Ok(tasks)
 }
@@ -145,23 +152,23 @@ impl ChecklistDraft {
     pub fn validate(&self) -> Option<&'static str> {
         let title = self.title.trim();
         if title.is_empty() {
-            return Some("Please enter a title.");
+            return Some(tr(keys::Q_CORE_PLEASE_ENTER_A_TITLE));
         }
         if title.chars().count() > CHECKLIST_TITLE_MAX_CHARS {
-            return Some("The title is too long (32 characters max).");
+            return Some(tr(keys::Q_CORE_THE_TITLE_IS_TOO_LONG_32_CHARACTERS));
         }
         let tasks = self.usable_tasks();
         if tasks.is_empty() {
-            return Some("Please enter at least one task.");
+            return Some(tr(keys::Q_CORE_PLEASE_ENTER_AT_LEAST_ONE_TASK));
         }
         if tasks.len() > CHECKLIST_TASKS_MAX {
-            return Some("You have added the maximum number of tasks.");
+            return Some(tr(keys::TODO_CREATE_MAXIMUM));
         }
         if tasks
             .iter()
             .any(|task| task.chars().count() > CHECKLIST_TASK_MAX_CHARS || task.contains('\n'))
         {
-            return Some("A task is too long (64 characters max).");
+            return Some(tr(keys::Q_CORE_A_TASK_IS_TOO_LONG_64_CHARACTERS));
         }
         None
     }

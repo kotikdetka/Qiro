@@ -3,6 +3,7 @@
 use super::*;
 use crate::ui::danger_dark;
 use crate::ui::dialogs::{ChatStep, ContactNote, ContactSave};
+use crate::ui::pressable::action_row;
 use crate::ui::status_note::StatusNote;
 use qiro::lang::{keys, tr, tr_with};
 
@@ -440,18 +441,26 @@ impl QiroApp {
                                     cx.notify();
                                 })),
                         )
-                        .child(div().text_sm().text_color(muted).child(format!(
-                            "{} will be able to see your phone number.",
-                            if name.is_empty() {
-                                tr(keys::Q_PEOPLE_THE_CONTACT)
-                            } else {
-                                &name
-                            }
-                        )));
+                        .child(
+                            div().text_sm().text_color(muted).child(tr_with(
+                                keys::Q_CORE_WILL_BE_ABLE_TO_SEE_YOUR_PHONE,
+                                &[(
+                                    "name",
+                                    &(if name.is_empty() {
+                                        tr(keys::Q_PEOPLE_THE_CONTACT)
+                                    } else {
+                                        &name
+                                    })
+                                    .to_string(),
+                                )],
+                            )),
+                        );
                 }
                 let footer = div()
                     .flex()
                     .gap_2()
+                    .flex_wrap_reverse()
+                    .child(cancel("edit-contact-cancel", tr(keys::CANCEL), cx))
                     .child(
                         Button::new("edit-contact-save")
                             .label(tr(keys::SETTINGS_SAVE))
@@ -463,8 +472,7 @@ impl QiroApp {
                                 }
                                 this.close_kit_dialog_if_done(DialogKind::ProfilePanel, window, cx);
                             })),
-                    )
-                    .child(cancel("edit-contact-cancel", tr(keys::CANCEL), cx));
+                    );
                 let body = if saving {
                     super::profile_saving::block_while_saving(body.into_any_element())
                 } else {
@@ -520,11 +528,13 @@ impl QiroApp {
                     .w_full()
                     .flex()
                     .gap_2()
+                    .flex_wrap_reverse()
                     .when(has_birthday, |this| {
                         this.child(
                             Button::new("birthday-remove")
                                 .label(tr(keys::Q_PEOPLE_REMOVE_BIRTHDAY))
                                 .ghost()
+                                .w_full()
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     if this.submit_birthday(true, cx) {
                                         this.close_profile_dialog(cx);
@@ -537,7 +547,6 @@ impl QiroApp {
                                 })),
                         )
                     })
-                    .child(div().flex_1())
                     .child(cancel("birthday-cancel", tr(keys::CANCEL), cx))
                     .child(
                         Button::new("birthday-save")
@@ -575,12 +584,9 @@ impl QiroApp {
                 );
                 match fetch {
                     None | Some(ProfileChatsFetch::Loading(_)) => {
-                        body = body.child(
-                            div()
-                                .text_sm()
-                                .text_color(muted)
-                                .child(tr(keys::PROFILE_LOADING)),
-                        );
+                        body = body.child(crate::ui::scroll_load::waiting_block(
+                            "personal-channel-loading",
+                        ));
                     }
                     Some(ProfileChatsFetch::Failed(_)) => {
                         body = body.child(
@@ -609,57 +615,14 @@ impl QiroApp {
                         );
                     }
                     Some(ProfileChatsFetch::Loaded { ids, .. }) => {
-                        let roots = self.media_display_roots();
-                        let accent = cx.theme().primary;
                         for id in ids {
                             let Some(title) = session.chats.get(&id).map(|c| c.title.clone())
                             else {
                                 continue;
                             };
-                            let selected = id == current;
-                            let photo =
-                                session
-                                    .chat_photo_path(qiro::ids::ChatId(id))
-                                    .and_then(|path| {
-                                        qiro::local_path::sandboxed_display_path(path, &roots)
-                                    });
-                            // A chat-list row: the channel's photo, its
-                            // name, and a check on the current one.
+                            let row = ("personal-channel-choice", id.unsigned_abs());
                             body = body.child(
-                                div()
-                                    .id(("personal-channel-choice", id.unsigned_abs()))
-                                    .flex()
-                                    .items_center()
-                                    .gap_3()
-                                    .w_full()
-                                    .px_2()
-                                    .py(px(6.))
-                                    .rounded(px(12.))
-                                    .cursor_pointer()
-                                    .hover(|s| s.bg(cx.theme().foreground.opacity(0.06)))
-                                    .active(|s| s.bg(cx.theme().foreground.opacity(0.10)))
-                                    .child(crate::ui::chat_row::chat_avatar(
-                                        &title,
-                                        photo.as_deref(),
-                                        40.,
-                                    ))
-                                    .child(
-                                        div()
-                                            .flex_1()
-                                            .min_w_0()
-                                            .truncate()
-                                            .text_size(px(15.))
-                                            .font_medium()
-                                            .text_color(cx.theme().foreground)
-                                            .child(title),
-                                    )
-                                    .when(selected, |row| {
-                                        row.child(
-                                            Icon::new(IconName::CircleCheck)
-                                                .size(px(22.))
-                                                .text_color(accent),
-                                        )
-                                    })
+                                self.pick_chat_row(row, id, title, id == current, cx)
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         if this.choose_personal_channel(id, cx) {
                                             this.close_profile_dialog(cx);
@@ -722,20 +685,7 @@ impl QiroApp {
                     let footer = div()
                         .flex()
                         .gap_2()
-                        .child(
-                            Button::new("share-contact-send")
-                                .label(tr(keys::Q_PEOPLE_SEND))
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    if this.send_shared_contact(user_id, chat_id, cx) {
-                                        this.close_profile_dialog(cx);
-                                    }
-                                    this.close_kit_dialog_if_done(
-                                        DialogKind::ProfilePanel,
-                                        window,
-                                        cx,
-                                    );
-                                })),
-                        )
+                        .flex_wrap_reverse()
                         .child(
                             Button::new("share-contact-back")
                                 .label(tr(keys::CREATE_GROUP_BACK))
@@ -749,6 +699,20 @@ impl QiroApp {
                                         });
                                     window.refresh();
                                     cx.notify();
+                                })),
+                        )
+                        .child(
+                            Button::new("share-contact-send")
+                                .label(tr(keys::Q_PEOPLE_SEND))
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    if this.send_shared_contact(user_id, chat_id, cx) {
+                                        this.close_profile_dialog(cx);
+                                    }
+                                    this.close_kit_dialog_if_done(
+                                        DialogKind::ProfilePanel,
+                                        window,
+                                        cx,
+                                    );
                                 })),
                         );
                     return Some((
@@ -780,9 +744,9 @@ impl QiroApp {
                 }
                 for (id, title) in chats {
                     body = body.child(
-                        action_row(
+                        self.pick_chat_row(
                             ("share-contact-chat", id.unsigned_abs()),
-                            None,
+                            id,
                             title,
                             false,
                             cx,
@@ -800,7 +764,7 @@ impl QiroApp {
                         )),
                     );
                 }
-                let footer = div().flex().gap_2().child(cancel(
+                let footer = div().flex().gap_2().flex_wrap_reverse().child(cancel(
                     "share-contact-cancel",
                     tr(keys::CANCEL),
                     cx,
@@ -826,6 +790,8 @@ impl QiroApp {
                 let footer = div()
                     .flex()
                     .gap_2()
+                    .flex_wrap_reverse()
+                    .child(cancel("personal-photo-cancel", tr(keys::CANCEL), cx))
                     .child(
                         Button::new("personal-photo-confirm")
                             .label(mode.button())
@@ -835,8 +801,7 @@ impl QiroApp {
                                 }
                                 this.close_kit_dialog_if_done(DialogKind::ProfilePanel, window, cx);
                             })),
-                    )
-                    .child(cancel("personal-photo-cancel", tr(keys::CANCEL), cx));
+                    );
                 Some((
                     mode.title().into(),
                     body.into_any_element(),
@@ -882,6 +847,56 @@ impl QiroApp {
                 ))
             }
         }
+    }
+
+    /// A chat to pick, drawn as a chat-list row: its photo, its name, and a
+    /// check on the current one.
+    fn pick_chat_row(
+        &self,
+        row: impl Into<ElementId>,
+        id: i64,
+        title: String,
+        selected: bool,
+        cx: &App,
+    ) -> Stateful<Div> {
+        let theme = cx.theme();
+        let (fg, accent) = (theme.foreground, theme.primary);
+        let photo = self
+            .session()
+            .and_then(|session| session.chat_photo_path(qiro::ids::ChatId(id)))
+            .and_then(|path| {
+                qiro::local_path::sandboxed_display_path(path, &self.media_display_roots())
+            });
+        div()
+            .id(row)
+            .flex()
+            .items_center()
+            .gap_3()
+            .w_full()
+            .px_2()
+            .py(px(6.))
+            .rounded(px(12.))
+            .cursor_pointer()
+            .hover(|s| s.bg(fg.opacity(0.06)))
+            .active(|s| s.bg(fg.opacity(0.10)))
+            .child(crate::ui::chat_row::chat_avatar(
+                &title,
+                photo.as_deref(),
+                40.,
+            ))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(15.))
+                    .font_medium()
+                    .text_color(fg)
+                    .child(title),
+            )
+            .when(selected, |row| {
+                row.child(crate::ui::pressable::row_icon(IconName::CircleCheck).text_color(accent))
+            })
     }
 
     /// The kit `Dialog` host for every profile panel dialog.

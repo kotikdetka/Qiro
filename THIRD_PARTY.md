@@ -35,6 +35,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
 
 The full text is in `licenses/qiro-earlier-code-MIT.txt`.
 
+## mokaGram
+
+Основано на mokaGram, автор @ecronx (https://t.me/ecronx). https://github.com/mokagram/mokagram
+
+mokaGram is licensed under the GNU GPL, version 3 (`licenses/GPL-3.0.txt`);
+its additional terms under section 7(b) are in `MOKAGRAM_NOTICE.md`.
+
 ## Telegram Desktop
 
 Parts of Qiro are carried over from Telegram Desktop
@@ -48,7 +55,10 @@ Desktop Authors, licensed under the GNU GPL, version 3 or later
 | `src/ui/premium_ui/star_model.rs` | `ui/effects/premium_3d_mesh.cpp`, `premium_star_renderer.cpp`, `shaders/premium_star.{vert,frag}` | Rewritten in Rust; the shaders run in software instead of on the GPU. |
 | `src/ui/premium_ui/star_motion.rs` | `ui/effects/premium_star.cpp`, `premium_star_particles.cpp` | Rewritten in Rust. |
 | `src/ui/premium_ui/stars_cover.rs` | `ui/effects/premium_top_bar.cpp` (3D star colours and sizes) | Rewritten in Rust for GPUI. |
-| `assets/icons/moka/*.svg`, `src/moka_icons.rs` | `Telegram/Resources/icons/**` and `Telegram/lib_ui/icons/**` (the stock masks mokaGram's default icon theme uses), chosen by mokaGram's `icon-themes/map.tsv` | Each @3x mask turned into a white PNG with the mask as its alpha, inside an SVG; canvases bigger than 24 px cut to 24 around the glyph. Served in place of the Lucide icon of the same name, only where the mask means the same thing (56 icons; the rest stay Lucide). |
+| `src/ui/gift_confetti.rs` | `ui/effects/fireworks_animation.cpp` | Rewritten in Rust with fixed 16 ms steps; plays when a received gift comes on screen. |
+| `lang/ru/telegram.strings` | The official Russian language pack (translations.telegram.org) | Only the keys Qiro uses. |
+| `assets/icons/moka/*.svg`, `src/moka_icons.rs` | `Telegram/Resources/icons/**` and `Telegram/lib_ui/icons/**` (the stock masks mokaGram's default icon theme uses), chosen by mokaGram's `icon-themes/map.tsv` | Each @3x mask turned into a white PNG with the mask as its alpha, inside an SVG; each canvas cut to its middle 20 px (the filled profile icons too). Served in place of the Lucide icon of the same name, only where the mask means the same thing (131 icons; the rest stay Lucide). |
+| `assets/animations/profile_muting.tgs`, `profile_unmuting.tgs` | `Telegram/Resources/animations/profile/` of mokaGram / Telegram Desktop | Unchanged; the bell on a profile's Mute tile (`src/ui/profile_panels/mute_bell.rs`). |
 
 ## Rust crates (compiled into the `qiro` binary)
 
@@ -118,7 +128,7 @@ the exact commits and a written offer in `LGPL-SOURCES.txt`
 | English spellcheck word list `assets/spellcheck/en.txt` (compiled in) | CC BY-SA 4.0 (`licenses/spellcheck-wordlist.txt`) | Adapted from FrequencyWords by Hermit Dave (`content/2018/en/en_50k.txt`). The adapted list is also CC BY-SA 4.0; this applies to the word list only. |
 | Emoji set previews `assets/emoji/sets/emoji-set-noto-preview.png` (compiled in) and the downloadable Noto pack | Apache-2.0 (Noto Emoji, googlefonts/noto-emoji); flags from region-flags, public domain | Four faces per set for Settings → "Choose emoji set". The full pack is not shipped; it is downloaded on request from the `emoji-sets-v1` release and built by `qiro-tools/emoji-sets` (`docs/decisions/emoji-set-style.md`). The pack's `LICENSE.txt` has the full Apache-2.0 text, the region-flags notice and what Qiro changed. |
 | Emoji set preview `assets/emoji/sets/emoji-set-twemoji-preview.png` (compiled in) and the downloadable Twemoji pack | CC-BY 4.0 (Twemoji by Twitter, Inc. and contributors, jdecked/twemoji) | Attributed in the "Choose emoji set" box and in the pack's `LICENSE.txt`, which has the full CC-BY 4.0 text and says the art was resized and packed into sprite sheets. Downloaded on request like the Noto pack. |
-| Website reaction emoji `site/emoji/*.png` (heart, star, fire, smile, thumbs up) | MIT (Fluent Emoji 3D by Microsoft, microsoft/fluentui-emoji; `site/emoji/LICENSE.txt`) | Resized to 96 px. Used on the product page only, not in the app. |
+| three.js 0.170.0 (website only, loaded from jsDelivr by `site/mascot.js`) | MIT (mrdoob/three.js) | Draws the 3D mascot on the product page. Not used in the app. |
 | Built-in US keyboard map `third_party/gpui-pre-linux/src/linux/wayland/default_keymap.xkb` (compiled in, Linux) | xkeyboard-config's MIT/X11-style notices (`licenses/xkeyboard-config-COPYING.txt`, the 2.41 `COPYING`) | Compiled by libxkbcommon from xkeyboard-config 2.41 (https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config). Used on Wayland only when the compositor sends no usable keymap and the system has none. |
 | App and tray icons (`assets/icons/`) | Qiro project | Qiro's own design, a "Q" with a qiro feather (`docs/decisions/codex-app-icon.md`). It is not the Telegram logo. |
 | Call tones | Qiro project | Synthesized in code (`src/ui/call_tones.rs`); no audio files and none of Telegram's GPL sounds. |

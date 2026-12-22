@@ -12,6 +12,7 @@
 //! link to a video chat in a public chat".
 
 use crate::ids::RequestId;
+use crate::lang::{keys, tr};
 
 /// One of the two links: not asked for, being fetched, or answered.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -156,9 +157,9 @@ impl VideoChatShareLinks {
 /// The share box's copy button (tdesktop `copyLinkText`).
 pub fn copy_label(links: &VideoChatShareLinks, speaker_checked: bool) -> &'static str {
     if speaker_checked && links.speaker_link().is_some() {
-        "Copy Speaker Link"
+        tr(keys::Q_CORE_COPY_SPEAKER_LINK)
     } else {
-        "Copy Listener Link"
+        tr(keys::Q_CORE_COPY_LISTENER_LINK)
     }
 }
 

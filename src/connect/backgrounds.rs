@@ -1,6 +1,7 @@
 //! Connect driver: installed chat backgrounds (Telegram wallpapers).
 use super::*;
 use crate::ids::{ChatId, FileId, RequestId};
+use crate::lang::{keys, tr};
 use crate::state::{ChatsPurpose, RequestPurpose};
 use crate::telegram::envelope::{Background, BackgroundType};
 use crate::telegram::requests::{
@@ -38,7 +39,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 .chats_state
                 .installed_backgrounds
                 .theme_mut(for_dark_theme)
-                .fail("not sent");
+                .fail(tr(keys::Q_CORE_NOT_SENT));
             return Err(ConnectSendError::InvalidRequest);
         }
         let extra = self.session.request(
@@ -60,7 +61,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 .chats_state
                 .installed_backgrounds
                 .theme_mut(for_dark_theme)
-                .fail("not sent");
+                .fail(tr(keys::Q_CORE_NOT_SENT));
             return Err(err);
         }
         Ok(Some(extra))

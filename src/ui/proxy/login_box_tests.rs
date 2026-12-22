@@ -44,9 +44,8 @@ fn the_strip_link_opens_the_proxy_list_over_sign_in(cx: &mut TestAppContext) {
         assert!(!app.settings.open(), "no Settings window while signed out");
     });
     assert!(vcx.update(|window, cx| window.has_active_dialog(cx)));
-    assert!(vcx.update(|window, _| window.try_find("proxy-add").is_some()));
-
-    vcx.update(|window, cx| window.click("proxy-add", cx));
+    let add = vcx.debug_bounds("proxy-add").expect("the add row");
+    vcx.simulate_click(add.center(), gpui_kit::Modifiers::default());
     vcx.run_until_parked();
     app.read_with(&vcx, |app, _| {
         assert!(app.settings.proxy.editor.is_some(), "the edit box opens");

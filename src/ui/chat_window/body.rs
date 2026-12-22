@@ -161,6 +161,7 @@ impl QiroApp {
             })
             // A call pressed here that failed to start, or its rating.
             .when_some(self.call_overlay(cx), |this, overlay| this.child(overlay))
+            .children(self.leaving_layers(cx))
             .into_any_element()
     }
 }

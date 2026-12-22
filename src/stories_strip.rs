@@ -31,13 +31,14 @@ pub const FULL_NAME_FONT: f32 = 11.0;
 /// `dialogsStoriesFull.left`: leading skip before the first cell.
 pub const FULL_LEFT: f32 = 4.0;
 /// `dialogsStories.photo`: collapsed avatar size.
-pub const SMALL_PHOTO: f32 = 28.0;
+pub const SMALL_PHOTO: f32 = 21.0;
 /// `dialogsStories.shift`: distance between collapsed avatars.
-pub const SMALL_SHIFT: f32 = 20.0;
+pub const SMALL_SHIFT: f32 = 16.0;
 /// `dialogsStories.height`: the collapsed stack's row height.
 pub const SMALL_HEIGHT: f32 = 35.0;
-/// `kSmallThumbsShown` (dialogs_stories_list.cpp:34).
-pub const SMALL_THUMBS: usize = 3;
+/// Two, as the owner's mokaGram shows beside the search text
+/// (`kSmallThumbsShown` is 3 upstream).
+pub const SMALL_THUMBS: usize = 2;
 /// `dialogsStoriesList.readOpacity` (dialogs.style:790).
 pub const READ_OPACITY: f32 = 0.6;
 /// `kExpandAfterRatio` / `kCollapseAfterRatio` (dialogs_stories_list.cpp:36).
@@ -235,10 +236,10 @@ mod tests {
     fn compact_stack_geometry() {
         assert_eq!(compact_count(0), 0);
         assert_eq!(compact_count(2), 2);
-        assert_eq!(compact_count(40), 3);
+        assert_eq!(compact_count(40), 2);
         assert_eq!(compact_width(0), 0.0);
         assert_eq!(compact_width(1), SMALL_PHOTO);
-        assert_eq!(compact_width(3), SMALL_PHOTO + 2.0 * SMALL_SHIFT);
+        assert_eq!(compact_width(2), SMALL_PHOTO + SMALL_SHIFT);
     }
 
     #[test]

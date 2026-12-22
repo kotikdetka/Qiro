@@ -7,6 +7,7 @@
 //! happens here. A failed request marks the playlist stale, and the driver
 //! loads it again, which puts the server order back.
 use super::*;
+use crate::lang::{keys, tr_with};
 use crate::telegram::envelope::ProfileAudio;
 
 impl Session {
@@ -168,9 +169,9 @@ impl Session {
             Some(RequestPurpose::Media(MediaPurpose::AddProfileAudio { file_id })) => {
                 self.local_remove_profile_audio(FileId(file_id));
                 self.playlist_change_unsent(file_id);
-                self.messages.message_action_note.push(format!(
-                    "could not save to your profile: {}",
-                    error_reason(err)
+                self.messages.message_action_note.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_SAVE_TO_YOUR_PROFILE,
+                    &[("err", &error_reason(err))],
                 ));
             }
             Some(RequestPurpose::Media(
@@ -179,9 +180,9 @@ impl Session {
             )) => {
                 self.media.profile_audio_ids.remove(&file_id);
                 self.playlist_change_unsent(file_id);
-                self.messages.message_action_note.push(format!(
-                    "could not change your playlist: {}",
-                    error_reason(err)
+                self.messages.message_action_note.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_CHANGE_YOUR_PLAYLIST,
+                    &[("err", &error_reason(err))],
                 ));
             }
             _ => {}

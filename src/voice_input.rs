@@ -66,7 +66,12 @@ fn open_stream(out: Sender<Vec<f32>>, error: Arc<Mutex<Option<String>>>) -> Resu
                 return;
             };
             if let Ok(mut slot) = error.lock() {
-                slot.get_or_insert_with(|| format!("Microphone stopped: {err}"));
+                slot.get_or_insert_with(|| {
+                    tr_with(
+                        keys::Q_CORE_MICROPHONE_STOPPED,
+                        &[("err", &err.to_string())],
+                    )
+                });
             }
         }
     };
@@ -77,7 +82,10 @@ fn open_stream(out: Sender<Vec<f32>>, error: Arc<Mutex<Option<String>>>) -> Resu
         SampleFormat::U16 => build::<u16>(&device, config, channels, rate, out, on_error),
         SampleFormat::I24 => build::<I24>(&device, config, channels, rate, out, on_error),
         SampleFormat::I32 => build::<i32>(&device, config, channels, rate, out, on_error),
-        other => Err(format!("Unsupported microphone format ({other:?}).")),
+        other => Err(tr_with(
+            keys::Q_CORE_UNSUPPORTED_MICROPHONE_FORMAT,
+            &[("other", &format!("{other:?}"))],
+        )),
     }?;
     stream.play().map_err(|err| friendly_error(&err))?;
     Ok(stream)

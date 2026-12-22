@@ -1,5 +1,6 @@
 //! Connect driver: administrators, the admin event log and admin rights.
 use super::*;
+use crate::lang::{keys, tr};
 use crate::state::send_failed_line;
 
 impl<S: JsonSender> ConnectDriver<S> {
@@ -18,7 +19,9 @@ impl<S: JsonSender> ConnectDriver<S> {
             if self.session.groups.admin_list_is_stale(chat_id.0) {
                 self.session.groups.admin_lists.insert(
                     chat_id.0,
-                    AdminListFetch::Failed(send_failed_line("Could not load administrators")),
+                    AdminListFetch::Failed(send_failed_line(tr(
+                        keys::Q_CORE_COULD_NOT_LOAD_ADMINISTRATORS,
+                    ))),
                 );
             }
             return Err(ConnectSendError::InvalidRequest);
@@ -57,7 +60,9 @@ impl<S: JsonSender> ConnectDriver<S> {
             self.session.requests.take(extra);
             self.session.groups.admin_lists.insert(
                 chat_id.0,
-                AdminListFetch::Failed(send_failed_line("Could not load administrators")),
+                AdminListFetch::Failed(send_failed_line(tr(
+                    keys::Q_CORE_COULD_NOT_LOAD_ADMINISTRATORS,
+                ))),
             );
             return Err(err);
         }
@@ -284,12 +289,14 @@ impl<S: JsonSender> ConnectDriver<S> {
             self.session.groups.reset_event_log_fetch(chat_id.0);
             self.session.groups.set_event_log_fetch(
                 chat_id.0,
-                ChatEventLogFetch::Failed(send_failed_line("Could not load recent actions")),
+                ChatEventLogFetch::Failed(send_failed_line(tr(
+                    keys::Q_CORE_COULD_NOT_LOAD_RECENT_ACTIONS,
+                ))),
             );
         } else if !polling {
             self.session.fail_older_events(
                 chat_id.0,
-                send_failed_line("Could not load earlier actions"),
+                send_failed_line(tr(keys::Q_CORE_COULD_NOT_LOAD_EARLIER_ACTIONS)),
             );
         }
     }

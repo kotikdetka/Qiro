@@ -7,6 +7,7 @@
 //! secret chat) follow.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr};
 use crate::telegram::envelope::ChatKind;
 
 /// One header-menu entry. The UI maps each to a label and a handler.
@@ -130,9 +131,9 @@ pub fn header_entries(facts: &HeaderFacts<'_>) -> Vec<HeaderEntry> {
         && !facts.is_direct_messages
     {
         out.push(HeaderEntry::Boost(if *is_channel {
-            "Boost channel"
+            tr(keys::BOOST_CHANNEL_BUTTON)
         } else {
-            "Boost group"
+            tr(keys::BOOST_GROUP_BUTTON)
         }));
     }
     if can_create_poll(facts) {
@@ -313,8 +314,8 @@ mod tests {
     fn boost_label_follows_the_supergroup_kind() {
         let channel = supergroup(true);
         let group = supergroup(false);
-        assert!(header_entries(&facts(&channel)).contains(&E::Boost("Boost channel")));
-        assert!(header_entries(&facts(&group)).contains(&E::Boost("Boost group")));
+        assert!(header_entries(&facts(&channel)).contains(&E::Boost("Boost Channel")));
+        assert!(header_entries(&facts(&group)).contains(&E::Boost("Boost Group")));
     }
 
     #[test]
@@ -366,7 +367,7 @@ mod tests {
                 E::ToStart,
                 E::ViewAsTopics,
                 E::Manage,
-                E::Boost("Boost group"),
+                E::Boost("Boost Group"),
                 E::CreatePoll,
                 E::ViewDiscussion,
                 E::Export,

@@ -16,6 +16,7 @@ use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::slider::Slider;
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -93,7 +94,7 @@ impl QiroApp {
             .child(div().text_sm().text_color(muted).child(summary))
             .child(
                 Icon::new(IconName::ChevronRight)
-                    .size(px(14.))
+                    .size(px(16.))
                     .text_color(muted),
             )
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -290,6 +291,13 @@ impl QiroApp {
                     .items_center()
                     .gap_2()
                     .child(
+                        div().flex_1().min_w_0().child(
+                            div()
+                                .text_sm()
+                                .child(tr(keys::Q_MONEY_ALLOW_CHANNEL_MESSAGES)),
+                        ),
+                    )
+                    .child(
                         Switch::new("direct-messages-enabled")
                             .checked(boxed.enabled)
                             .accessibility_label(tr(keys::Q_MONEY_ALLOW_CHANNEL_MESSAGES))
@@ -300,11 +308,7 @@ impl QiroApp {
                                 cx.notify();
                             })),
                     )
-                    .child(
-                        div()
-                            .text_sm()
-                            .child(tr(keys::Q_MONEY_ALLOW_CHANNEL_MESSAGES)),
-                    ),
+                    .switch_row(),
             );
             if boxed.enabled && can_charge {
                 body = body
@@ -386,7 +390,7 @@ impl QiroApp {
             if boxed.enabled && price > 0 && can_charge {
                 body = body.child(div().text_xs().text_color(muted).child(tr_with(
                     keys::Q_MONEY_EACH_MESSAGE_COSTS_SENDERS,
-                    &[("stars_text", &(stars_text(price)).to_string())],
+                    &[("stars_text", &stars_text(price))],
                 )));
             }
             let body = body.into_any_element();
@@ -394,6 +398,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("direct-messages-cancel")
                         .label(tr(keys::CANCEL))

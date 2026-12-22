@@ -1,4 +1,5 @@
 use super::storage::{STORAGE_CATEGORY_ORDER, StorageStats, storage_category_label};
+use crate::lang::{keys, tr};
 
 /// Batch 6: one selectable row of the local storage list. `file_type` is
 /// the `FileType` constructor `optimizeStorage` takes; "Other" folds
@@ -41,7 +42,7 @@ pub fn storage_category_entries(stats: &StorageStats) -> Vec<StorageCategory> {
     if size > 0 || count > 0 {
         rows.push(StorageCategory {
             file_type: None,
-            label: "Other",
+            label: tr(keys::REPORT_REASON_OTHER),
             size,
             count,
         });

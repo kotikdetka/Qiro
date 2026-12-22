@@ -1,5 +1,6 @@
 //! Chat capability queries: what the user may do in a chat.
 use super::*;
+use crate::lang::{keys, tr};
 use crate::telegram::envelope::MessageSchedulingState;
 
 impl Session {
@@ -553,7 +554,7 @@ impl Session {
         match scheduling {
             ComposerScheduling::None => {
                 self.messages.scheduled_messages.rows.retain(|m| !is_it(m));
-                self.messages.note_action("message sent");
+                self.messages.note_action(tr(keys::Q_CORE_MESSAGE_SENT));
             }
             ComposerScheduling::SendAtDate {
                 date: send_date, ..
@@ -571,7 +572,8 @@ impl Session {
                         repeat_period: 0,
                     });
                 }
-                self.messages.note_action("message rescheduled");
+                self.messages
+                    .note_action(tr(keys::Q_CORE_MESSAGE_RESCHEDULED));
             }
             ComposerScheduling::SendWhenOnline => {
                 if let Some(message) = self
@@ -583,7 +585,8 @@ impl Session {
                 {
                     message.scheduling_state = Some(MessageSchedulingState::SendWhenOnline);
                 }
-                self.messages.note_action("message rescheduled");
+                self.messages
+                    .note_action(tr(keys::Q_CORE_MESSAGE_RESCHEDULED));
             }
         }
     }

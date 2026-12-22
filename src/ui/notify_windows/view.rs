@@ -29,6 +29,9 @@ const MEDIA_RIGHT: f32 = 28.0;
 const TEXT_RIGHT: f32 = 28.0;
 const TEXT_RIGHT_WITH_MEDIA: f32 = MEDIA_RIGHT + MEDIA_SIZE + 8.0;
 
+/// The card's corners (DESIGN.md: popups r16).
+const CARD_RADIUS: f32 = 16.0;
+
 /// The Qiro logo for a notification that hides its sender (tdesktop
 /// `hiddenUserpicPlaceholder`, the app logo).
 static LOGO_PNG: &[u8] = include_bytes!("../../../assets/icons/hicolor/128x128/apps/qiro.png");
@@ -359,6 +362,9 @@ impl Render for NotifyView {
             .flex()
             .flex_col()
             .overflow_hidden()
+            // mokaGram's notification: a rounded card on the transparent
+            // pop-up window (DESIGN.md «Всплывающее уведомление»).
+            .rounded(px(CARD_RADIUS))
             .bg(theme.background)
             .border_1()
             .border_color(theme.border)
@@ -400,6 +406,7 @@ impl Render for NotifyView {
                     .into_any_element()
             }
             Content::HideAll => root
+                // square: rounded on `root` above (CARD_RADIUS).
                 .cursor_pointer()
                 .items_center()
                 .justify_center()

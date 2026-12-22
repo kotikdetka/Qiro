@@ -18,10 +18,7 @@ use qiro::premium_hub::group_digits;
 use qiro::state::Session;
 
 pub(super) fn stars(n: i64) -> String {
-    tr_with(
-        keys::Q_MONEY_STARS_4,
-        &[("group_digits", &(group_digits(n)).to_string())],
-    )
+    tr_with(keys::Q_MONEY_STARS_4, &[("group_digits", &group_digits(n))])
 }
 
 pub(super) fn panel(cx: &App) -> Div {

@@ -1,5 +1,6 @@
 //! Connect driver: chat welcome messages.
 use super::*;
+use crate::lang::{keys, tr};
 
 impl<S: JsonSender> ConnectDriver<S> {
     /// Slice G2: `loadChatWelcomeMessages` (schema 1.8.67, line 12630).
@@ -61,9 +62,9 @@ impl<S: JsonSender> ConnectDriver<S> {
             .welcome_messages
             .entry(chat_id.0)
             .or_default()
-            .fail(crate::state::send_failed_line(
-                "Could not load welcome messages",
-            ));
+            .fail(crate::state::send_failed_line(tr(
+                keys::Q_CORE_COULD_NOT_LOAD_WELCOME_MESSAGES,
+            )));
     }
 
     /// Slice G2: shared gate for welcome-message mutations — requires

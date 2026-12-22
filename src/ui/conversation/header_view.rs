@@ -4,9 +4,13 @@
 //! in a debug build (docs/decisions/main-thread-stack.md).
 
 use super::*;
+use qiro::lang::{keys, tr};
 
 /// Qiro `topBarHeight`.
 pub(super) const HEADER_HEIGHT: f32 = 54.;
+/// Whether the header leads with the chat's photo. Off, as in mokaGram,
+/// whose top bar shows only the name and the status line.
+const HEADER_SHOWS_PHOTO: bool = false;
 /// Qiro's top bar photo (`topBarInfoButton` 52 × 54 around it).
 const HEADER_PHOTO: f32 = 42.;
 
@@ -105,7 +109,10 @@ impl QiroApp {
             // name 8 after it.
             .gap_2()
             .min_w_0()
-            .children(avatar.map(|photo| div().flex_none().ml(px(2.)).child(photo)))
+            // mokaGram's top bar has no photo: the name leads it.
+            .when(HEADER_SHOWS_PHOTO, |this| {
+                this.children(avatar.map(|photo| div().flex_none().ml(px(2.)).child(photo)))
+            })
             .child(
                 div()
                     .flex()
@@ -245,9 +252,7 @@ fn thread_view_in_chat_button(cx: &mut Context<QiroApp>) -> AnyElement {
 
 #[inline(never)]
 fn chat_call_button(user_id: i64, cx: &mut Context<QiroApp>) -> AnyElement {
-    Button::new("chat-call")
-        .icon(IconName::Phone)
-        .ghost()
+    top_bar_button(Button::new("chat-call").icon(IconName::Phone))
         .tooltip(tr(keys::Q_CHAT_CALL))
         .accessibility_label(tr(keys::Q_CHAT_CALL))
         .on_click(cx.listener(move |this, _, _, cx| {
@@ -258,9 +263,7 @@ fn chat_call_button(user_id: i64, cx: &mut Context<QiroApp>) -> AnyElement {
 
 #[inline(never)]
 fn chat_find_button(open: bool, cx: &mut Context<QiroApp>) -> AnyElement {
-    Button::new("chat-find")
-        .icon(if open { IconName::X } else { IconName::Search })
-        .ghost()
+    top_bar_button(Button::new("chat-find").icon(if open { IconName::X } else { IconName::Search }))
         .tooltip(if open {
             tr(keys::Q_CHAT_CLOSE_SEARCH)
         } else {
@@ -279,10 +282,9 @@ fn chat_find_button(open: bool, cx: &mut Context<QiroApp>) -> AnyElement {
 
 #[inline(never)]
 fn chat_info_toggle(target: InfoPanelTarget, open: bool, cx: &mut Context<QiroApp>) -> AnyElement {
-    Button::new("chat-info-toggle")
-        .icon(IconName::PanelRight)
-        .ghost()
-        .selected(open)
+    top_bar_button(Button::new("chat-info-toggle").icon(IconName::PanelRight))
+        // tdesktop `topBarInfoActive`: the open column tints the icon only.
+        .when(open, |button| button.text_color(cx.theme().primary))
         .tooltip(if open {
             tr(keys::Q_CHAT_HIDE_INFO)
         } else {
@@ -299,4 +301,14 @@ fn chat_info_toggle(target: InfoPanelTarget, open: bool, cx: &mut Context<QiroAp
             }
         }))
         .into_any_element()
+}
+
+/// A chat top bar icon button the size of tdesktop's (`topBarSearch`:
+/// a 40 px round ripple), with a 20 px icon.
+pub(in crate::ui) fn top_bar_button(button: Button) -> Button {
+    button
+        .ghost()
+        .with_size(px(40.))
+        .icon_size(px(20.))
+        .rounded_full()
 }

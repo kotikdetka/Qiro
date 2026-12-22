@@ -7,7 +7,7 @@
 //! Nothing here buys anything: the subscribe button opens @PremiumBot.
 
 use super::{BusinessFeature, PremiumFeature, PremiumInfo, flag, int, text_of};
-use crate::lang::{keys, tr, tr_with};
+use crate::lang::{keys, tr, tr_with, trn};
 use crate::premium_limits::{LimitPair, PremiumLimitKind};
 use crate::telegram::envelope::format_payment_price;
 use serde_json::Value;
@@ -238,11 +238,11 @@ impl PremiumPlan {
     /// Name of the plan (tdesktop `lng_premium_subscribe_months_*`).
     pub fn name(&self) -> String {
         match self.months {
-            1 => "Monthly".into(),
-            6 => "Semiannual".into(),
-            12 => "Annual".into(),
-            24 => "2-Year".into(),
-            n => format!("{n} months"),
+            1 => tr(keys::Q_CORE_MONTHLY).into(),
+            6 => tr(keys::Q_CORE_SEMIANNUAL).into(),
+            12 => tr(keys::Q_CORE_ANNUAL).into(),
+            24 => tr(keys::Q_CORE_TWO_YEARS).into(),
+            n => trn(keys::MONTHS, n),
         }
     }
 
@@ -256,9 +256,12 @@ impl PremiumPlan {
     pub fn total_text(&self) -> String {
         let total = format_payment_price(&self.currency, self.amount);
         match self.months {
-            1 => format!("{total} per month"),
-            12 => format!("{total} per year"),
-            n => format!("{total} per {n} months"),
+            1 => tr_with(keys::Q_CORE_PER_MONTH, &[("total", &total.to_string())]),
+            12 => tr_with(keys::Q_CORE_PER_YEAR, &[("total", &total.to_string())]),
+            n => tr_with(
+                keys::Q_CORE_PER_MONTHS,
+                &[("total", &total.to_string()), ("n", &n.to_string())],
+            ),
         }
     }
 }

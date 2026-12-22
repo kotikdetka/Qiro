@@ -5,6 +5,7 @@
 //! `qiro::main_menu`; this file draws them from `MainMenuUi`.
 #![deny(clippy::indexing_slicing)]
 
+use super::accounts::AccountRowEdit;
 use super::app::QiroApp;
 use super::navigation::NavigationAction;
 use super::pressable::{PressableDiv, hover_fill};
@@ -12,13 +13,16 @@ use crate::ui::glass::GlassRole;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::theme::Theme;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::lang::{keys, tr};
 use qiro::main_menu::{Entry, Step, entries, matches_filter, secondary, step};
+use qiro::settings::AccountRecord;
 
 /// One entry per row: the menu is a list (Qiro's drawer).
 const COLUMNS: usize = 1;
@@ -32,6 +36,10 @@ pub(super) enum MenuStage {
 }
 
 impl MenuStage {
+    pub(super) fn is_open(self) -> bool {
+        matches!(self, Self::Open { .. })
+    }
+
     fn highlight(self) -> Option<usize> {
         match self {
             Self::Open { highlight } => highlight,
@@ -49,8 +57,8 @@ const DRAWER_RADIUS: f32 = 28.;
 /// round a 13 px line, a pill when lit.
 const ROW_MARGIN_X: f32 = 10.;
 const ROW_HEIGHT: f32 = 44.;
-const ROW_ICON_LEFT: f32 = 25.;
-const ROW_ICON: f32 = 20.;
+const ROW_ICON_LEFT: f32 = 23.;
+const ROW_ICON: f32 = 24.;
 const ROW_TEXT_LEFT: f32 = 67.;
 /// The footer's left edge (`mainMenuFooterLeft`).
 const FOOTER_LEFT: f32 = 25.;
@@ -193,7 +201,7 @@ impl QiroApp {
             Entry::MarkRead => tr(keys::CONTEXT_MARK_READ_ALL),
             Entry::Accounts => tr(keys::Q_NAVIGATION_ACCOUNTS),
             Entry::Plugins => tr(keys::Q_EXTRAS_PLUGINS),
-            Entry::Music => tr(keys::RIGHTS_CHAT_MUSIC),
+            Entry::Music => tr(keys::Q_MEDIA_SHARED_TAB_MUSIC),
             Entry::Feed => tr(keys::Q_EXTRAS_FEED),
             Entry::Settings => tr(keys::MENU_SETTINGS),
         }
@@ -212,7 +220,12 @@ impl QiroApp {
             .collect()
     }
 
-    fn set_main_menu_open(&mut self, open: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn set_main_menu_open(
+        &mut self,
+        open: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if matches!(self.main_menu.stage, MenuStage::Open { .. }) == open {
             return;
         }
@@ -379,22 +392,6 @@ impl QiroApp {
                                     .pb_4()
                                     .text_size(px(13.))
                                     .text_color(muted)
-                                    // mokaGram's «Канал – Форум» line; Qiro has a channel only.
-                                    .child(
-                                        div()
-                                            .id("main-menu-channel")
-                                            .mb_1()
-                                            .cursor_pointer()
-                                            .hover(|s| s.underline())
-                                            .child(tr(keys::Q_MISC_MENU_CHANNEL))
-                                            .on_click(cx.listener(|this, _, window, cx| {
-                                                this.set_main_menu_open(false, window, cx);
-                                                this.open_link(
-                                                    qiro::settings_account::QIRO_CHANNEL_URL,
-                                                    cx,
-                                                );
-                                            })),
-                                    )
                                     .child(
                                         div()
                                             .font_semibold()
@@ -439,7 +436,10 @@ impl QiroApp {
             );
         Some(
             div()
+                // square: the scrim over the window.
                 .id("main-menu-scrim")
+                // No press, hover or scroll reaches the chats behind.
+                .occlude()
                 .absolute()
                 .top(below_title)
                 .bottom_0()
@@ -614,6 +614,8 @@ impl QiroApp {
             let is_active = active.as_ref().is_some_and(|a| a == &record.key);
             let photo = is_active.then(|| my_photo.clone()).flatten();
             let name = record.display_name.clone();
+            let owner = cx.entity();
+            let account = record.clone();
             let avatar = crate::ui::chat_row::chat_avatar(&name, photo.as_deref(), 28.);
             list = list.child(
                 row(("main-menu-account", ix).into())
@@ -632,6 +634,10 @@ impl QiroApp {
                             this.set_main_menu_open(false, window, cx);
                             this.switch_account(&key, &name, window, cx);
                         }))
+                    })
+                    // tdesktop `MakeAccountButton`: the account's own menu.
+                    .context_menu(move |menu, _, _| {
+                        account_menu(menu, &owner, &account, is_active)
                     }),
             );
         }
@@ -676,6 +682,7 @@ impl QiroApp {
         let over = hover_fill(theme);
         let glass = super::glass::lens(GlassRole::Highlight, cx);
         menu_row(("main-menu-tile", entry as usize).into())
+            // square: menu_row is rounded_full.
             .cursor_pointer()
             .role(gpui_kit::Role::Button)
             .aria_label(label)
@@ -727,11 +734,11 @@ impl QiroApp {
                 MouseButton::Right,
                 cx.listener(|this, _: &MouseDownEvent, window, cx| {
                     this.set_main_menu_open(false, window, cx);
-                    this.open_settings(None, cx);
                     this.show_settings_sub(super::settings_window::SubPage::Qiro, cx);
                     cx.stop_propagation();
                 }),
             )
+            .switch_row()
             .into_any_element()
     }
 
@@ -751,8 +758,58 @@ impl QiroApp {
                         this.navigate(NavigationAction::NightMode, window, cx);
                     })),
             )
+            .switch_row()
             .into_any_element()
     }
+}
+
+/// What a right-click on an account in the drawer offers: switch to it,
+/// rename it, take it off this computer (asked again in the Accounts box).
+fn account_menu(
+    menu: PopupMenu,
+    owner: &Entity<QiroApp>,
+    account: &AccountRecord,
+    is_active: bool,
+) -> PopupMenu {
+    let item = |icon, label: &'static str| PopupMenuItem::new(label).icon(icon);
+    let (to_switch, to_rename, to_remove) = (owner.clone(), owner.clone(), owner.clone());
+    let (switch, rename, remove) = (account.clone(), account.clone(), account.key.clone());
+    menu.when(!is_active, |menu| {
+        menu.item(item(IconName::CircleUser, tr(keys::Q_OPS_SWITCH)).on_click(
+            move |_, window, cx| {
+                to_switch.update(cx, |this, cx| {
+                    this.set_main_menu_open(false, window, cx);
+                    this.switch_account(&switch.key, &switch.display_name, window, cx);
+                });
+            },
+        ))
+    })
+    .item(
+        item(IconName::Pencil, tr(keys::Q_PREFS_RENAME)).on_click(move |_, window, cx| {
+            to_rename.update(cx, |this, cx| {
+                this.set_main_menu_open(false, window, cx);
+                this.open_accounts(cx);
+                this.start_account_rename(&rename, window, cx);
+            });
+        }),
+    )
+    .when(!is_active, |menu| {
+        menu.item(
+            item(IconName::Trash, tr(keys::BOX_REMOVE))
+                .danger()
+                .on_click(move |_, window, cx| {
+                    to_remove.update(cx, |this, cx| {
+                        this.set_main_menu_open(false, window, cx);
+                        this.open_accounts(cx);
+                        this.account
+                            .accounts
+                            .dialog
+                            .ask(AccountRowEdit::ConfirmRemove(remove.clone()));
+                        cx.notify();
+                    });
+                }),
+        )
+    })
 }
 
 crate::ui::screenshot_demo::register_demos![

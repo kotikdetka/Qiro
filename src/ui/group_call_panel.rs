@@ -244,7 +244,7 @@ impl QiroApp {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(Icon::new(IconName::UserPlus).with_size(px(20.))),
+                        .child(crate::ui::pressable::row_icon(IconName::UserPlus)),
                 )
                 .child(div().text_size(px(14.)).child(tr(keys::GROUP_CALL_INVITE)))
         });
@@ -397,22 +397,16 @@ impl QiroApp {
         let link_open = call.conference.as_ref().is_some_and(|c| c.link_open());
         let invite = ((self.invite_open() || link_open) && !self.account.passcode.is_locked())
             .then(|| {
-                div()
-                    .absolute()
-                    .inset_0()
-                    .bg(call_chrome::scrim())
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(
-                        div()
-                            .w(px(340.))
-                            .max_h(relative(0.85))
-                            .rounded(px(12.))
-                            .bg(cx.theme().background)
-                            .p(px(12.))
-                            .child(self.group_call_invite_panel(&call, cx)),
-                    )
+                crate::ui::group_call_ui::call_box(
+                    "group-call-invite-overlay",
+                    self.group_call_invite_panel(&call, cx).into_any_element(),
+                    cx.listener(|this, _, _, cx| {
+                        this.close_call_box();
+                        this.close_conference_link();
+                        cx.notify();
+                    }),
+                    cx,
+                )
             });
 
         // Rename (`setVideoChatTitle`).
@@ -515,53 +509,42 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let dialog = self.title_dialog()?;
-        Some(
+        Some(crate::ui::group_call_ui::call_box(
+            "group-call-title-overlay",
             div()
-                .absolute()
-                .inset_0()
-                .bg(call_chrome::scrim())
                 .flex()
-                .items_center()
-                .justify_center()
+                .flex_col()
+                .gap(px(12.))
+                .child(div().font_weight(FontWeight::SEMIBOLD).child(heading))
+                .child(gpui_kit::component::input::Textarea::new(
+                    &dialog.title_input,
+                ))
                 .child(
                     div()
-                        .w(px(320.))
-                        .rounded(px(12.))
-                        .bg(cx.theme().background)
-                        .text_color(cx.theme().foreground)
-                        .p(px(16.))
                         .flex()
-                        .flex_col()
-                        .gap(px(12.))
-                        .child(div().font_weight(FontWeight::SEMIBOLD).child(heading))
-                        .child(gpui_kit::component::input::Textarea::new(
-                            &dialog.title_input,
-                        ))
+                        .justify_end()
+                        .gap(px(8.))
                         .child(
-                            div()
-                                .flex()
-                                .justify_end()
-                                .gap(px(8.))
-                                .child(
-                                    Button::new("group-call-title-cancel")
-                                        .label(tr(keys::CALL_CANCEL))
-                                        .ghost()
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.close_group_call_title_dialog(cx)
-                                        })),
-                                )
-                                .child(
-                                    Button::new("group-call-title-save")
-                                        .label(tr(keys::SETTINGS_SAVE))
-                                        .primary()
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.save_group_call_title(cx)
-                                        })),
+                            Button::new("group-call-title-cancel")
+                                .label(tr(keys::CALL_CANCEL))
+                                .ghost()
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.close_group_call_title_dialog(cx)
+                                })),
+                        )
+                        .child(
+                            Button::new("group-call-title-save")
+                                .label(tr(keys::SETTINGS_SAVE))
+                                .primary()
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| this.save_group_call_title(cx)),
                                 ),
                         ),
                 )
                 .into_any_element(),
-        )
+            cx.listener(|this, _, _, cx| this.close_group_call_title_dialog(cx)),
+            cx,
+        ))
     }
 
     /// Video · the big mute button · Leave.

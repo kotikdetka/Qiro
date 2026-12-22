@@ -2,6 +2,7 @@
 //! device never leaves its thread, so it need not be `Send`.
 
 use super::CaptureError;
+use crate::lang::{keys, tr};
 use crate::thread_guard::spawn_guarded;
 use crate::wake::Signal;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
@@ -128,9 +129,9 @@ impl DeviceThread {
             Opened::Waiting(answer) => match answer.try_recv() {
                 Ok(answer) => answer,
                 Err(TryRecvError::Empty) => return None,
-                Err(TryRecvError::Disconnected) => {
-                    Err(CaptureError::Device("The capture thread stopped.".into()))
-                }
+                Err(TryRecvError::Disconnected) => Err(CaptureError::Device(
+                    tr(keys::Q_CORE_THE_CAPTURE_THREAD_STOPPED).into(),
+                )),
             },
         };
         *opened = Opened::Answered(answer.clone());
@@ -145,7 +146,9 @@ impl DeviceThread {
         let answer = match &*opened {
             Opened::Answered(answer) => return answer.clone(),
             Opened::Waiting(answer) => answer.recv().unwrap_or_else(|_| {
-                Err(CaptureError::Device("The capture thread stopped.".into()))
+                Err(CaptureError::Device(
+                    tr(keys::Q_CORE_THE_CAPTURE_THREAD_STOPPED).into(),
+                ))
             }),
         };
         *opened = Opened::Answered(answer.clone());

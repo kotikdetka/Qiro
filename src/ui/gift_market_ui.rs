@@ -9,7 +9,6 @@
 use super::app::QiroApp;
 use super::chat_theme::fill_muted;
 use super::gift_market_state::{MarketBox, OpeningFrom};
-use super::premium_ui::sticker_tile;
 use super::shell::{DialogKind, QiroShell};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
@@ -28,7 +27,6 @@ use qiro::local_time::now_unix;
 use qiro::marketplace::GiftPrice;
 use qiro::premium_hub::group_digits;
 use qiro::premium_hub::upgraded::Collectible;
-use qiro::state::Session;
 use qiro::state::fetch::Fetch;
 use qiro::telegram::envelope::{MessageSender, StickerContent};
 use std::cell::Cell;
@@ -451,27 +449,32 @@ impl QiroApp {
                 MarketBox::CraftResult => this.craft_result_box(cx),
                 MarketBox::Notice { title, text } => this.notice_box(title, text, cx),
             };
+            // A box over another one steps back with the header's arrow.
+            let has_back = this.gift_market.stack.len() > 1
+                || matches!(this.gift_market.top(), Some(MarketBox::Buy))
+                    && this.buy_past_first_step();
             let body = Rc::new(Cell::new(Some(view.body)));
             let mut dialog = dialog
                 .overlay(true)
-                .title(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap_2()
-                        .child(crate::ui::shell::dialog_heading(view.title))
-                        // Clear of the kit's close button in the corner.
-                        .when_some(view.title_action, |row, action| {
-                            row.child(div().mr_6().child(action))
-                        }),
-                )
+                .title(crate::ui::shell::dialog_title_with_action(
+                    crate::ui::shell::dialog_heading(view.title),
+                    view.title_action,
+                    has_back,
+                ))
                 .content(crate::ui::shell::scrollable_dialog_content(
                     move |content, _, _| {
                         let body = body.take().unwrap_or_else(|| div().into_any_element());
                         content.child(body)
                     },
                 ))
+                .when(has_back, |dialog| {
+                    dialog.on_back(cx.listener(|this, _, _, cx| {
+                        let buying = matches!(this.gift_market.top(), Some(MarketBox::Buy));
+                        if !(buying && this.buy_step_back(cx)) {
+                            this.market_back(cx);
+                        }
+                    }))
+                })
                 .on_close(on_close);
             if view.wide {
                 dialog = dialog.w(px(WIDE));
@@ -484,13 +487,23 @@ impl QiroApp {
     }
 }
 
+/// A list of collectibles, three to a row (mokaGram's resale box).
+pub(super) fn collectible_grid() -> Div {
+    div().grid().grid_cols(3).gap(px(8.))
+}
+
+/// A tile's side in [`collectible_grid`], and its height with a price.
+pub(super) const GRID_TILE: f32 = 114.;
+pub(super) const GRID_TILE_HEIGHT: f32 = 118.;
+
 /// A collectible on its backdrop: the model sticker and the number.
 pub(super) fn collectible_tile(
+    app: &QiroApp,
     id: (&'static str, u64),
     gift: &Collectible,
-    session: &Session,
     roots: &[PathBuf],
     side: f32,
+    cx: &mut Context<QiroApp>,
 ) -> Div {
     let backdrop = &gift.backdrop;
     let tile = if backdrop.center == 0 && backdrop.edge == 0 {
@@ -504,7 +517,7 @@ pub(super) fn collectible_tile(
     };
     tile.relative()
         .w(px(side))
-        .rounded_lg()
+        .rounded(px(16.))
         .overflow_hidden()
         .flex()
         .flex_col()
@@ -512,14 +525,7 @@ pub(super) fn collectible_tile(
         .pt_3()
         .pb_2()
         .gap_1()
-        .child(sticker_tile(
-            id,
-            gift.model.sticker.as_ref(),
-            &session.media.files,
-            roots,
-            side * 0.6,
-            "\u{1F381}",
-        ))
+        .child(app.gift_sticker(id, gift.model.sticker.as_ref(), side * 0.6, roots, cx))
         .child(
             div()
                 .absolute()
@@ -547,7 +553,7 @@ pub(super) fn feature_row(
             div()
                 .pt_0p5()
                 .text_color(cx.theme().primary)
-                .child(Icon::new(icon).with_size(px(16.))),
+                .child(crate::ui::pressable::row_icon(icon)),
         )
         .child(
             div()

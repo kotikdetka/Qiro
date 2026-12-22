@@ -25,8 +25,6 @@ pub(crate) enum View {
     /// The include / exclude chats picker of a recipients list.
     Picker,
     StartPage,
-    /// The sticker panel choosing the start page sticker.
-    StickerPick,
     ChatLinks,
     /// The new / edit link box.
     LinkEdit,
@@ -49,10 +47,7 @@ impl View {
                     Area::Save(Kind::OpeningHours)
                 )
                 | (View::Location, Area::Save(Kind::Location))
-                | (
-                    View::StartPage | View::StickerPick,
-                    Area::Save(Kind::StartPage)
-                )
+                | (View::StartPage, Area::Save(Kind::StartPage))
                 | (View::ChatLinks | View::LinkEdit, Area::ChatLinks)
                 | (View::Chatbots, Area::Chatbot)
                 | (View::Picker, Area::Save(Kind::Greeting | Kind::Away))

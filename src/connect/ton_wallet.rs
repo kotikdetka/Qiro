@@ -3,7 +3,9 @@
 //! price, and, only while `can_use_ton_wallet` is on, the wallet getters
 //! in `crate::ton_wallet::READ_ONLY_METHODS`. Nothing it sends needs a key
 //! or moves value.
+
 use super::*;
+use crate::lang::{keys, tr};
 use crate::state::{PaymentsPurpose, RequestPurpose, SettingsPurpose};
 use crate::telegram::requests::{
     get_currency_exchange_rates, get_ton_wallet_nfts, get_ton_wallet_transaction,
@@ -16,7 +18,9 @@ use crate::ton_wallet::{
 };
 
 /// The line a list shows when its page request could not be sent.
-const WALLET_SEND_FAILED: &str = "The request could not be sent.";
+fn wallet_send_failed() -> &'static str {
+    tr(keys::Q_CORE_WALLET_SEND_FAILED)
+}
 
 impl<S: JsonSender> ConnectDriver<S> {
     /// Ask `getApplicationConfig` once per session for
@@ -137,7 +141,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             Ok(sent) => sent,
             Err(err) => {
                 if let Some(money) = self.session.ton_wallet.money.as_mut() {
-                    money.history.send_failed(WALLET_SEND_FAILED.into());
+                    money.history.send_failed(wallet_send_failed().into());
                 }
                 return Err(err);
             }
@@ -171,7 +175,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             Ok(sent) => sent,
             Err(err) => {
                 if let Some(money) = self.session.ton_wallet.money.as_mut() {
-                    money.nfts.send_failed(WALLET_SEND_FAILED.into());
+                    money.nfts.send_failed(wallet_send_failed().into());
                 }
                 return Err(err);
             }

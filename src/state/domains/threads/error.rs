@@ -1,5 +1,5 @@
 //! Failed requests for forum topics, comment threads and Saved Messages.
-use crate::lang::{keys, tr};
+use crate::lang::{keys, tr, tr_with};
 use crate::premium_limits::PremiumLimitKind;
 use crate::state::*;
 
@@ -48,34 +48,50 @@ impl Session {
                     // the connection is back or Saved Messages opens again.
                     self.chats_state
                         .chat_action_error
-                        .push(call_request_error_line(err, "Could not load saved chats"));
+                        .push(call_request_error_line(
+                            err,
+                            tr(keys::Q_CORE_COULD_NOT_LOAD_SAVED_CHATS),
+                        ));
                 }
             }
             // The picker ends in "no icons" and the next open asks again.
             Some(RequestPurpose::GetForumTopicDefaultIcons) => {
                 self.threads.forum_topic_icons.failed(
                     pending.map(|p| p.id),
-                    format!("error {}", err.code),
+                    tr_with(
+                        keys::Q_OPS_ERR_ERROR_CODE,
+                        &[("code", &err.code.to_string())],
+                    ),
                     false,
                 );
             }
             Some(RequestPurpose::GetSavedMessagesTags { topic_id }) if topic_id != 0 => {
                 // The sublist keeps the tags it had; only its own ask fails.
                 if let Some(tags) = self.threads.saved.topic_tags.get_mut(&topic_id) {
-                    tags.failed(pending.map(|p| p.id), format!("error {}", err.code), false);
+                    tags.failed(
+                        pending.map(|p| p.id),
+                        tr_with(
+                            keys::Q_OPS_ERR_ERROR_CODE,
+                            &[("code", &err.code.to_string())],
+                        ),
+                        false,
+                    );
                 }
             }
             Some(RequestPurpose::GetSavedMessagesTags { topic_id: 0 }) => {
                 self.threads.saved.tags.failed(
                     pending.map(|p| p.id),
-                    format!("error {}", err.code),
+                    tr_with(
+                        keys::Q_OPS_ERR_ERROR_CODE,
+                        &[("code", &err.code.to_string())],
+                    ),
                     false,
                 );
                 self.chats_state
                     .chat_action_error
                     .push(call_request_error_line(
                         err,
-                        "Could not complete that action",
+                        tr(keys::Q_CORE_COULD_NOT_COMPLETE_THAT_ACTION),
                     ));
             }
             Some(RequestPurpose::LoadDirectMessagesChatTopics) => {
@@ -90,7 +106,10 @@ impl Session {
                     } else {
                         self.chats_state
                             .chat_action_error
-                            .push(call_request_error_line(err, "Could not load chats"));
+                            .push(call_request_error_line(
+                                err,
+                                tr(keys::Q_CORE_COULD_NOT_LOAD_CHATS),
+                            ));
                     }
                 }
             }
@@ -104,7 +123,7 @@ impl Session {
                     .chat_action_error
                     .push(call_request_error_line(
                         err,
-                        "Could not complete that action",
+                        tr(keys::Q_CORE_COULD_NOT_COMPLETE_THAT_ACTION),
                     ));
             }
             // The rows show "No chats" and do not ask again.
@@ -120,7 +139,10 @@ impl Session {
             Some(RequestPurpose::GetForumTopicLink) => {
                 self.messages
                     .message_link_error
-                    .push(call_request_error_line(err, "Could not get the topic link"));
+                    .push(call_request_error_line(
+                        err,
+                        tr(keys::Q_CORE_COULD_NOT_GET_TOPIC_ERROR),
+                    ));
             }
             Some(
                 RequestPurpose::ToggleChatViewAsTopics
@@ -146,7 +168,7 @@ impl Session {
                     .chat_action_error
                     .push(call_request_error_line(
                         err,
-                        "Could not complete that action",
+                        tr(keys::Q_CORE_COULD_NOT_COMPLETE_THAT_ACTION),
                     ));
             }
             _ => {}
@@ -166,7 +188,7 @@ impl Session {
         // A failed thread request marks the open thread view.
         self.fail_thread(
             pending,
-            call_request_error_line(err, "Could not load comments"),
+            call_request_error_line(err, tr(keys::Q_CORE_COULD_NOT_LOAD_COMMENTS)),
         );
     }
 }

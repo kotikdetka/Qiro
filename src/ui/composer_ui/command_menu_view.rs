@@ -42,6 +42,8 @@ impl QiroApp {
         let with_username = commands_with_username(&items, &prefix);
         let mut list = div()
             .id("command-menu")
+            // The history below would take the wheel first.
+            .occlude()
             .track_scroll(&self.composer_ui.command_scroll)
             .flex()
             .flex_col()
@@ -193,7 +195,7 @@ impl QiroApp {
             if item.is_ephemeral {
                 row = row.child(
                     Icon::new(IconName::EyeOff)
-                        .small()
+                        .size(px(16.))
                         .text_color(cx.theme().muted_foreground),
                 );
             }

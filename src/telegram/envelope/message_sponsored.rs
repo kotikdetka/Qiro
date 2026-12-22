@@ -1,5 +1,6 @@
 use super::*;
 use crate::ids::FileId;
+use crate::lang::{keys, tr};
 use serde_json::Value;
 
 /// `advertisementSponsor` (TDLib 1.8.67): who backs a sponsored message.
@@ -31,9 +32,9 @@ impl SponsoredMessage {
     /// "Recommended" when `is_recommended`, otherwise "Sponsored" (schema).
     pub fn kind_label(&self) -> &'static str {
         if self.is_recommended {
-            "Recommended"
+            tr(keys::Q_CORE_RECOMMENDED)
         } else {
-            "Sponsored"
+            tr(keys::Q_CORE_SPONSORED)
         }
     }
 
@@ -41,9 +42,9 @@ impl SponsoredMessage {
     /// or "Recommended" when TDLib flags the message so.
     pub fn badge_label(&self) -> &'static str {
         if self.is_recommended {
-            "Recommended"
+            tr(keys::Q_CORE_RECOMMENDED)
         } else {
-            "Ad"
+            tr(keys::Q_CORE_AD)
         }
     }
 
@@ -192,12 +193,12 @@ impl ReportSponsoredResult {
     /// Short user-facing note (no TDLib text is echoed).
     pub fn user_message(&self) -> &'static str {
         match self {
-            ReportSponsoredResult::Ok => "Report sent",
-            ReportSponsoredResult::Failed => "Could not report this message",
-            ReportSponsoredResult::OptionRequired { .. } => "Choose a report reason",
-            ReportSponsoredResult::AdsHidden => "Sponsored messages hidden",
+            ReportSponsoredResult::Ok => tr(keys::Q_PEOPLE_REPORT_SENT),
+            ReportSponsoredResult::Failed => tr(keys::Q_CORE_COULD_NOT_REPORT_THIS_MESSAGE),
+            ReportSponsoredResult::OptionRequired { .. } => tr(keys::Q_CORE_CHOOSE_A_REPORT_REASON),
+            ReportSponsoredResult::AdsHidden => tr(keys::Q_CORE_SPONSORED_MESSAGES_HIDDEN),
             ReportSponsoredResult::PremiumRequired => {
-                "Hiding sponsored messages needs Telegram Premium"
+                tr(keys::Q_CORE_HIDING_SPONSORED_MESSAGES_NEEDS_TELEGRAM_PREMIUM)
             }
         }
     }

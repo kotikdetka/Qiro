@@ -4,6 +4,7 @@ use crate::gift_market::{
     AuctionFetch, AuctionFollow, CraftGift, CraftResult, CraftRun, GiftMarketPayload,
     GiftMarketPurpose, MarketEvent, PageLoad, bid_done_toast, error_note,
 };
+use crate::lang::{keys, tr, tr_with};
 use crate::marketplace::GiftPurchaseResult;
 use crate::state::*;
 
@@ -207,12 +208,18 @@ impl Session {
                 } else if recipient.is_self {
                     market.events.push(MarketEvent::Toast {
                         title: String::new(),
-                        text: format!("{} is now yours.", listing.gift.full_name()),
+                        text: tr_with(
+                            keys::Q_CORE_IS_NOW_YOURS,
+                            &[("full_name", &listing.gift.full_name().to_string())],
+                        ),
                     });
                 } else {
                     market.events.push(MarketEvent::Toast {
-                        title: "Gift Sent!".into(),
-                        text: format!("{} has been notified about your gift.", recipient.name),
+                        title: tr(keys::Q_CORE_GIFT_SENT).into(),
+                        text: tr_with(
+                            keys::Q_CORE_HAS_BEEN_NOTIFIED_ABOUT_YOUR_GIFT,
+                            &[("name", &recipient.name.to_string())],
+                        ),
                     });
                 }
                 market.buy = None;

@@ -110,7 +110,7 @@ impl QiroApp {
             self.set_note(StatusNote::error(tr_with(
                 keys::Q_LEFTOVERS_WITHDRAW_MINIMUM,
                 &[
-                    ("amount", &(group_digits(min)).to_string()),
+                    ("amount", &group_digits(min)),
                     ("currency", (if min == 1 { "star" } else { "stars" })),
                 ],
             )));
@@ -153,7 +153,7 @@ impl QiroApp {
         } else {
             tr_with(
                 keys::Q_MONEY_WITHDRAW,
-                &[("group_digits", &(group_digits(typed)).to_string())],
+                &[("group_digits", &group_digits(typed))],
             )
         };
         let mut block = div()
@@ -242,7 +242,8 @@ impl QiroApp {
                     .child(
                         Button::new("earn-buy-ads-retry")
                             .label(tr(keys::Q_CHAT_RETRY))
-                            .ghost()
+                            .secondary()
+                            .rounded_full()
                             .small()
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.earn_call(
@@ -472,6 +473,7 @@ impl QiroApp {
                         .flex()
                         .justify_end()
                         .gap_2()
+                        .flex_wrap_reverse()
                         .child(
                             Button::new("earn-password-cancel")
                                 .label(tr(keys::CANCEL))

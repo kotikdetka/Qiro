@@ -1,5 +1,6 @@
 //! Reply, forward and poll helpers.
 use super::*;
+use crate::lang::{keys, tr, tr_with};
 
 impl Session {
     /// Compact quote label: chosen `textQuote`, else the loaded original,
@@ -125,7 +126,12 @@ impl Session {
                 .find(
                     |chat| matches!(chat.kind, ChatKind::Private { user_id: id } if id == *user_id),
                 )
-                .map(|chat| format!("Forwarded from {}", chat.title))
+                .map(|chat| {
+                    tr_with(
+                        keys::Q_CORE_FORWARDED_FROM,
+                        &[("title", &chat.title.to_string())],
+                    )
+                })
                 .unwrap_or_else(|| "Forwarded message".into()),
             MessageOrigin::Chat {
                 chat_id,
@@ -138,17 +144,20 @@ impl Session {
             } => {
                 if let Some(chat) = self.chats.get(&chat_id.0) {
                     if author_signature.is_empty() {
-                        format!("Forwarded from {}", chat.title)
+                        tr_with(
+                            keys::Q_CORE_FORWARDED_FROM,
+                            &[("title", &chat.title.to_string())],
+                        )
                     } else {
                         format!("Forwarded from {} ({author_signature})", chat.title)
                     }
                 } else if !author_signature.is_empty() {
                     format!("Forwarded from {author_signature}")
                 } else {
-                    "Forwarded message".into()
+                    tr(keys::Q_MISC_FORWARDED_MESSAGE).into()
                 }
             }
-            _ => "Forwarded message".into(),
+            _ => tr(keys::Q_MISC_FORWARDED_MESSAGE).into(),
         }
     }
 
@@ -177,7 +186,12 @@ impl Session {
             .chats
             .get(&dest_chat_id.0)
             .map(|chat| chat.title.clone())
-            .unwrap_or_else(|| format!("chat {}", dest_chat_id.0));
+            .unwrap_or_else(|| {
+                tr_with(
+                    keys::Q_CORE_CHAT_2,
+                    &[("dest_chat_id", &dest_chat_id.0.to_string())],
+                )
+            });
         self.messages.forwards.push_result(ForwardResult {
             dest_chat_id,
             dest_title,

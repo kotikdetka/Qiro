@@ -129,7 +129,7 @@ fn name_only_view_shows_generic_body() {
     ctx.view = NotifyView::ShowName;
     let notification = decide_notify(&ctx).expect("notify");
     assert_eq!(notification.title, "Ada");
-    assert_eq!(notification.body, GENERIC_BODY);
+    assert_eq!(notification.body, generic_body());
 }
 
 #[test]
@@ -140,7 +140,7 @@ fn nothing_view_hides_chat_and_text() {
     ctx.sender_name = Some("Grace");
     let notification = decide_notify(&ctx).expect("notify");
     assert_eq!(notification.title, APP_TITLE);
-    assert_eq!(notification.body, GENERIC_BODY);
+    assert_eq!(notification.body, generic_body());
 }
 
 #[test]
@@ -198,7 +198,7 @@ fn old_prefs_with_hidden_previews_load_showing_previews() {
 fn empty_preview_falls_back_to_generic_body() {
     let message = test_message(7, 42, false, "   ");
     let notification = decide_notify(&input(&message, false, None)).expect("notify");
-    assert_eq!(notification.body, GENERIC_BODY);
+    assert_eq!(notification.body, generic_body());
 }
 
 #[test]

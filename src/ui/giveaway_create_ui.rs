@@ -25,7 +25,7 @@ use qiro::giveaway::{
     settle_gift_code_months, settle_premium, settle_stars,
 };
 use qiro::ids::ChatId;
-use qiro::lang::{keys, tr, tr_with, trn};
+use qiro::lang::{keys, tr, tr_with, trn, trn_decimal, trn_with};
 use qiro::local_time::now_unix;
 use qiro::premium_hub::group_digits;
 use qiro::state::{GiveawayOptions, Session};
@@ -41,19 +41,21 @@ fn title() -> &'static str {
 /// "5 Telegram Premium subscriptions for 3 months", or the Stars prize.
 pub(super) fn prepaid_summary(prize: GiveawayPrize, winners: i32) -> String {
     match prize {
-        GiveawayPrize::Premium { month_count } => format!(
-            "{winners} Telegram Premium {} for {}",
-            if winners == 1 {
-                "subscription"
-            } else {
-                "subscriptions"
-            },
-            qiro::deep_link_types::gift_duration(i64::from(month_count), 0)
+        GiveawayPrize::Premium { month_count } => trn_with(
+            keys::Q_CORE_PREPAID_PREMIUM,
+            winners,
+            &[(
+                "duration",
+                &qiro::deep_link_types::gift_duration(i64::from(month_count), 0),
+            )],
         ),
-        GiveawayPrize::Stars { star_count } => format!(
-            "{} Stars among {winners} {}",
-            group_digits(star_count),
-            if winners == 1 { "winner" } else { "winners" }
+        GiveawayPrize::Stars { star_count } => trn_with(
+            keys::Q_CORE_PREPAID_STARS,
+            winners,
+            &[(
+                "stars",
+                &trn_decimal(keys::ACTION_GIFT_FOR_STARS, star_count),
+            )],
         ),
     }
 }
@@ -419,8 +421,8 @@ impl QiroApp {
                 choice(
                     ("giveaway-stars", index as u64),
                     format!(
-                        "{} Stars · {} · {}",
-                        group_digits(option.star_count),
+                        "{} · {} · {}",
+                        trn_decimal(keys::ACTION_GIFT_FOR_STARS, option.star_count),
                         format_payment_price(&option.currency, option.amount),
                         boosts_text(option.yearly_boost_count)
                     ),
@@ -760,15 +762,13 @@ impl QiroApp {
 }
 
 fn price_of_premium(option: &PremiumGiveawayOption) -> String {
-    format!(
-        "{} for {} Premium {}",
-        format_payment_price(&option.currency, option.amount),
+    trn_with(
+        keys::Q_CORE_PRICE_PREMIUM_SUBS,
         option.winner_count,
-        if option.winner_count == 1 {
-            "subscription"
-        } else {
-            "subscriptions"
-        }
+        &[(
+            "price",
+            &format_payment_price(&option.currency, option.amount),
+        )],
     )
 }
 
@@ -778,9 +778,9 @@ fn price_of_stars(option: &StarGiveawayOption) -> String {
         &[
             (
                 "amount",
-                &(format_payment_price(&option.currency, option.amount)).to_string(),
+                &format_payment_price(&option.currency, option.amount),
             ),
-            ("star_count", &(group_digits(option.star_count)).to_string()),
+            ("star_count", &group_digits(option.star_count)),
         ],
     )
 }

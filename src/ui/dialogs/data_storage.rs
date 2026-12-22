@@ -22,9 +22,18 @@ pub(crate) fn format_storage_bytes(n: i64) -> String {
     } else if n < 1024 * 1024 {
         tr_with(keys::Q_OPS_KB, &[("n_1024", &(n / 1024).to_string())])
     } else if n < 1024 * 1024 * 1024 {
-        format!("{:.1} MB", n as f64 / (1024.0 * 1024.0))
+        tr_with(
+            keys::Q_CORE_MB_3,
+            &[("n", &format!("{:.1}", n as f64 / (1024.0 * 1024.0)))],
+        )
     } else {
-        format!("{:.1} GB", n as f64 / (1024.0 * 1024.0 * 1024.0))
+        tr_with(
+            keys::Q_CORE_GB_2,
+            &[(
+                "n",
+                &format!("{:.1}", n as f64 / (1024.0 * 1024.0 * 1024.0)),
+            )],
+        )
     }
 }
 
@@ -97,11 +106,12 @@ impl QiroApp {
             .gap_3()
             .child(self.data_storage_body(cx))
             .child(
-                div().flex().child(
+                div().flex().justify_center().child(
                     Button::new("storage-refresh")
                         .label(tr(keys::Q_OPS_REFRESH))
-                        .outline()
+                        .secondary()
                         .small()
+                        .rounded_full()
                         .on_click(cx.listener(|this, _, _, cx| this.refresh_storage_usage(cx))),
                 ),
             )
@@ -192,7 +202,7 @@ impl QiroApp {
         let stats_error = session
             .and_then(|s| s.settings.storage_stats.error())
             .map(str::to_owned);
-        let mut usage = div().flex().flex_col().gap_2().px_3().py_2();
+        let mut usage = div().flex().flex_col().gap_2().px(px(18.)).py_2();
         let has_stats = stats.is_some();
         usage = match stats {
             None if stats_error.is_some() => usage
@@ -208,15 +218,14 @@ impl QiroApp {
                         .small()
                         .on_click(cx.listener(|this, _, _, cx| this.refresh_storage_usage(cx))),
                 ),
+            None if loading => usage.child(crate::ui::scroll_load::waiting_block(
+                "storage-usage-loading",
+            )),
             None => usage.child(
                 div()
                     .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
-                    .child(if loading {
-                        tr(keys::Q_OPS_LOADING)
-                    } else {
-                        tr(keys::Q_OPS_NO_STORAGE_DATA_YET)
-                    }),
+                    .child(tr(keys::Q_OPS_NO_STORAGE_DATA_YET)),
             ),
             Some(stats) => usage.child(self.local_storage_section(cx, &stats)),
         };

@@ -9,6 +9,7 @@
 //! The footer offers the plain `t.me/username` and `t.me/+phone` links.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr, trn};
 use serde_json::{Value, json};
 
 /// tdesktop's `business_chat_links_limit` default; TDLib reports the
@@ -45,9 +46,9 @@ impl ChatLink {
     /// tdesktop `ComputeClicks`.
     pub fn clicks_label(&self) -> String {
         match self.view_count {
-            n if n <= 0 => "no clicks".to_string(),
-            1 => "1 click".to_string(),
-            n => format!("{n} clicks"),
+            n if n <= 0 => tr(keys::Q_CORE_NO_CLICKS).to_string(),
+            1 => tr(keys::Q_CORE_1_CLICK).to_string(),
+            n => trn(keys::Q_CORE_CLICKS_COUNT, n),
         }
     }
 }

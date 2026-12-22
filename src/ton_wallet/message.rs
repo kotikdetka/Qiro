@@ -3,6 +3,7 @@
 
 use super::SERVICE_NOTIFICATIONS_CHAT_ID;
 use super::amount::format_grams;
+use crate::lang::{keys, tr, tr_with};
 use serde_json::Value;
 
 /// `messageTonWalletTransfer` (td_api.tl:5870): a transfer with the
@@ -65,9 +66,12 @@ impl TonWalletTransfer {
         let diamond = if with_diamond { "\u{1F48E}" } else { "" };
         let amount = format!("{diamond}{}", format_grams(self.amount));
         Some(if chat_id == SERVICE_NOTIFICATIONS_CHAT_ID {
-            format!("Someone sent you {amount}")
+            tr_with(
+                keys::Q_CORE_SOMEONE_SENT_YOU,
+                &[("amount", &amount.to_string())],
+            )
         } else {
-            format!("sent you {amount}")
+            tr_with(keys::Q_CORE_SENT_YOU, &[("amount", &amount.to_string())])
         })
     }
 }
@@ -120,14 +124,21 @@ impl TonConnectRequest {
     pub fn service_line(&self) -> String {
         let name = self.dapp_name.trim();
         let base = if name.is_empty() {
-            "Wallet request".to_string()
+            tr(keys::Q_CORE_WALLET_REQUEST).to_string()
         } else {
-            format!("Wallet request from {name}")
+            tr_with(
+                keys::Q_CORE_WALLET_REQUEST_FROM,
+                &[("name", &name.to_string())],
+            )
         };
         match self.state {
             TonConnectRequestState::Unanswered { .. } => base,
-            TonConnectRequestState::Accepted => format!("{base} accepted"),
-            TonConnectRequestState::Rejected => format!("{base} declined"),
+            TonConnectRequestState::Accepted => {
+                tr_with(keys::Q_CORE_ACCEPTED, &[("base", &base.to_string())])
+            }
+            TonConnectRequestState::Rejected => {
+                tr_with(keys::Q_CORE_DECLINED_2, &[("base", &base.to_string())])
+            }
         }
     }
 }

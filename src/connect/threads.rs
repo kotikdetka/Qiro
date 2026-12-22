@@ -1,6 +1,7 @@
 //! Connect driver: channel comments and group reply threads.
 use super::*;
 use crate::ids::{ChatId, MessageId, RequestId};
+use crate::lang::{keys, tr};
 use crate::state::{OlderEnd, RequestPurpose, ThreadAsker, ThreadStatus, ThreadsPurpose};
 use crate::telegram::requests::{
     get_message_thread, get_message_thread_history, route_into_thread,
@@ -111,7 +112,9 @@ impl<S: JsonSender> ConnectDriver<S> {
         };
         if !self.session.chats.contains_key(&chat_id.0) {
             if let Some(thread) = self.session.threads.thread.as_mut() {
-                thread.status = ThreadStatus::Failed("The discussion group is unavailable.".into());
+                thread.status = ThreadStatus::Failed(
+                    tr(keys::Q_CORE_THE_DISCUSSION_GROUP_IS_UNAVAILABLE).into(),
+                );
             }
             return Ok(None);
         }
@@ -177,7 +180,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 Some(_) => ThreadStatus::LoadingHistory,
                 None => ThreadStatus::Ready,
             },
-            Err(_) => ThreadStatus::Failed("Could not open the thread.".into()),
+            Err(_) => ThreadStatus::Failed(tr(keys::Q_CORE_COULD_NOT_OPEN_THE_THREAD).into()),
         };
         if let Some(thread) = self.session.threads.thread.as_mut() {
             thread.status = next;

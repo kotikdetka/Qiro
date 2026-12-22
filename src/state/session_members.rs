@@ -1,5 +1,6 @@
 //! Chat-member and secret-chat acceptors.
 use super::*;
+use crate::lang::{keys, tr};
 
 impl Session {
     /// Whether the current user has Telegram Premium (`user.is_premium`,
@@ -67,7 +68,7 @@ impl Session {
     /// sender isn't known yet.
     fn preview_sender(&self, is_outgoing: bool, sender: Option<MessageSender>) -> Option<String> {
         if is_outgoing {
-            return Some("You".to_string());
+            return Some(tr(keys::FROM_YOU).to_string());
         }
         match sender? {
             MessageSender::User { user_id } => self.users.get(&user_id).map(|user| {

@@ -1,5 +1,6 @@
 use super::*;
 use crate::ids::FileId;
+use crate::lang::{keys, tr, tr_with};
 use crate::telegram::story_areas::StoryAreaView;
 use crate::telegram::story_areas::parse_story_areas;
 use crate::text::TextEntity;
@@ -52,26 +53,26 @@ impl CanPostStoryResult {
     /// Honest one-line reason shown in the composer.
     pub fn user_message(&self) -> String {
         match self {
-            CanPostStoryResult::Ok { .. } => "Eligible to post".to_string(),
+            CanPostStoryResult::Ok { .. } => tr(keys::Q_CORE_ELIGIBLE_TO_POST).to_string(),
             CanPostStoryResult::PremiumNeeded => {
-                "Telegram Premium is required to post stories".to_string()
+                tr(keys::Q_CORE_TELEGRAM_PREMIUM_IS_REQUIRED_TO_POST_STORIES).to_string()
             }
             CanPostStoryResult::BoostNeeded => {
-                "The chat needs more boosts before stories can be posted".to_string()
+                tr(keys::Q_CORE_THE_CHAT_NEEDS_MORE_BOOSTS_BEFORE_STORIES).to_string()
             }
             CanPostStoryResult::ActiveStoryLimitExceeded => {
-                "Too many active stories — delete one or wait for the oldest to expire".to_string()
+                tr(keys::Q_CORE_TOO_MANY_ACTIVE_STORIES_DELETE_ONE_OR).to_string()
             }
-            CanPostStoryResult::WeeklyLimitExceeded { retry_after } => format!(
-                "Weekly story limit exceeded — try again in {}",
-                format_retry_after(*retry_after)
+            CanPostStoryResult::WeeklyLimitExceeded { retry_after } => tr_with(
+                keys::Q_CORE_WEEKLY_STORY_LIMIT_EXCEEDED_TRY_AGAIN_IN,
+                &[("retry_after", &format_retry_after(*retry_after).to_string())],
             ),
-            CanPostStoryResult::MonthlyLimitExceeded { retry_after } => format!(
-                "Monthly story limit exceeded — try again in {}",
-                format_retry_after(*retry_after)
+            CanPostStoryResult::MonthlyLimitExceeded { retry_after } => tr_with(
+                keys::Q_CORE_MONTHLY_STORY_LIMIT_EXCEEDED_TRY_AGAIN_IN,
+                &[("retry_after", &format_retry_after(*retry_after).to_string())],
             ),
             CanPostStoryResult::LiveStoryIsActive { .. } => {
-                "A live story is active — delete it first".to_string()
+                tr(keys::Q_CORE_A_LIVE_STORY_IS_ACTIVE_DELETE_IT).to_string()
             }
         }
     }

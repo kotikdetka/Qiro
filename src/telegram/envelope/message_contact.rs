@@ -1,4 +1,5 @@
 use super::*;
+use crate::lang::{keys, tr, tr_with};
 use serde_json::Value;
 
 /// `contact` (TDLib 1.8.67, `schema/td_api.tl:640`). `vcard` (raw vCard
@@ -89,10 +90,10 @@ pub enum SlotSymbol {
 impl SlotSymbol {
     pub fn name(self) -> &'static str {
         match self {
-            Self::Bar => "Bar",
-            Self::Grapes => "Grapes",
-            Self::Lemon => "Lemon",
-            Self::Seven => "Seven",
+            Self::Bar => tr(keys::Q_CORE_BAR),
+            Self::Grapes => tr(keys::Q_CORE_GRAPES),
+            Self::Lemon => tr(keys::Q_CORE_LEMON),
+            Self::Seven => tr(keys::Q_CORE_SEVEN),
         }
     }
 }
@@ -181,11 +182,11 @@ impl DiceContent {
         {
             let reels = symbols.map(SlotSymbol::name).join(" · ");
             if symbols == [SlotSymbol::Seven; 3] {
-                return format!("{reels}, jackpot!");
+                return tr_with(keys::Q_CORE_JACKPOT, &[("reels", &reels.to_string())]);
             }
             return reels;
         }
-        format!("Rolled {value}")
+        tr_with(keys::Q_CORE_ROLLED, &[("value", &value.to_string())])
     }
 
     /// Short line for chat-list previews and the composer reply target,

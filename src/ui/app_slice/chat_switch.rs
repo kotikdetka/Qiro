@@ -1,6 +1,6 @@
 //! Floating's chat switch (Web K's W11): the new chat arrives 200 px from
 //! the right and fades in over the old one, which fades out where it was,
-//! 200 ms on the standard curve. Classic cuts, as before.
+//! 200 ms on the standard curve. Classic: `layer_fade`.
 //!
 //! While the bars float, only the history crosses: the header and composer
 //! pills stay where they are and show the new chat at once, as Web K's

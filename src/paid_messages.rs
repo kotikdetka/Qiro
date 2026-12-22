@@ -17,7 +17,7 @@
 //! The state sits in [`PaidMessages`] (`Session::payments.paid_messages`).
 #![deny(clippy::indexing_slicing)]
 
-use crate::premium_hub::group_digits;
+use crate::lang::{keys, tr, tr_with, trn, trn_decimal};
 use crate::privacy::NewChatPrivacy;
 use crate::telegram::envelope::OptionValue;
 use serde_json::Value;
@@ -144,34 +144,30 @@ pub fn earnings_percent(per_mille: i64) -> String {
 
 /// "1 Star" or "1,200 Stars".
 pub fn stars_text(count: i64) -> String {
-    if count == 1 {
-        "1 Star".into()
-    } else {
-        format!("{} Stars", group_digits(count))
-    }
+    trn_decimal(keys::ACTION_GIFT_FOR_STARS, count)
 }
 
 /// The line under the price slider (`lng_messages_privacy_price_about`
 /// without the dollar estimate: TDLib has no Stars rate option).
 pub fn price_about(per_mille: i64) -> String {
-    format!(
-        "You will receive {} of the selected fee for each incoming message.",
-        earnings_percent(per_mille)
+    tr_with(
+        keys::Q_CORE_YOU_WILL_RECEIVE_OF_THE_SELECTED_FEE,
+        &[("per_mille", &earnings_percent(per_mille).to_string())],
     )
 }
 
 /// The same line for a channel's direct messages
 /// (`lng_manage_monoforum_price_about`).
 pub fn channel_price_about(per_mille: i64) -> String {
-    format!(
-        "Your channel will receive {} of the selected fee for each incoming message.",
-        earnings_percent(per_mille)
+    tr_with(
+        keys::Q_CORE_YOUR_CHANNEL_WILL_RECEIVE_OF_THE_SELECTED,
+        &[("per_mille", &earnings_percent(per_mille).to_string())],
     )
 }
 
 /// What the Messages row says about a price.
 pub fn price_value_label(stars: i64) -> String {
-    format!("{} per message", stars_text(stars))
+    tr_with(keys::Q_CORE_PER_MESSAGE, &[("stars", &stars_text(stars))])
 }
 
 /// `canSendMessageToUserResult*` (schema 1.8.68).
@@ -256,12 +252,13 @@ impl SendGate {
     pub fn sentence(self, name: &str) -> Option<String> {
         match self {
             Self::Free => None,
-            Self::PremiumRequired => Some(format!(
-                "{name} only accepts messages from contacts and Premium users."
+            Self::PremiumRequired => Some(tr_with(
+                keys::Q_CORE_ONLY_ACCEPTS_MESSAGES_FROM_CONTACTS_AND_PREMIUM,
+                &[("name", &name.to_string())],
             )),
-            Self::Charges { stars } => Some(format!(
-                "{name} charges {} for each message.",
-                stars_text(stars)
+            Self::Charges { stars } => Some(tr_with(
+                keys::Q_CORE_CHARGES_FOR_EACH_MESSAGE,
+                &[("name", &name.to_string()), ("stars", &stars_text(stars))],
             )),
         }
     }
@@ -337,28 +334,26 @@ impl PaidConfirm {
     }
 
     pub fn title(&self) -> &'static str {
-        "Confirm payment"
+        tr(keys::Q_CORE_CONFIRM_PAYMENT)
     }
 
     pub fn body(&self) -> String {
-        format!(
-            "{} charges {} per message. Would you like to pay {} to send {}?",
-            self.name,
-            stars_text(self.per_message),
-            stars_text(self.total()),
-            if self.messages == 1 {
-                "1 message".to_string()
-            } else {
-                format!("{} messages", self.messages)
-            }
+        tr_with(
+            keys::Q_CORE_CHARGES_PER_MESSAGE_WOULD_YOU_LIKE_TO,
+            &[
+                ("name", &self.name),
+                ("per_message", &stars_text(self.per_message)),
+                ("total", &stars_text(self.total())),
+                ("messages", &trn(keys::FORUM_MESSAGES, self.messages)),
+            ],
         )
     }
 
     pub fn button(&self) -> String {
         if self.messages == 1 {
-            "Pay for 1 Message".into()
+            tr(keys::Q_CORE_PAY_FOR_1_MESSAGE).into()
         } else {
-            format!("Pay for {} Messages", self.messages)
+            trn(keys::Q_CORE_PAY_FOR_MESSAGES_COUNT, self.messages)
         }
     }
 }
@@ -371,20 +366,28 @@ pub fn needs_confirmation(trust: &PaidTrust, chat_id: i64, per_message: i64) -> 
 
 /// `lng_payment_refund_text`.
 pub fn remove_fee_text(name: &str) -> String {
-    format!("Are you sure you want to allow {name} to message you for free?")
+    tr_with(
+        keys::Q_CORE_ARE_YOU_SURE_YOU_WANT_TO_ALLOW,
+        &[("name", &name.to_string())],
+    )
 }
 
 /// `lng_payment_refund_also`: the refund checkbox, only offered when the
 /// user paid something already.
 pub fn refund_label(paid: i64) -> Option<String> {
-    (paid > 0).then(|| format!("Refund already paid {}", stars_text(paid)))
+    (paid > 0).then(|| {
+        tr_with(
+            keys::Q_CORE_REFUND_ALREADY_PAID,
+            &[("paid", &stars_text(paid))],
+        )
+    })
 }
 
 /// `lng_payment_bar_text`: the bar over a chat whose other side pays.
 pub fn pays_bar_text(name: &str, stars: i64) -> String {
-    format!(
-        "{name} must pay {} for each message to you.",
-        stars_text(stars)
+    tr_with(
+        keys::Q_CORE_MUST_PAY_FOR_EACH_MESSAGE_TO_YOU,
+        &[("name", &name.to_string()), ("stars", &stars_text(stars))],
     )
 }
 
@@ -412,8 +415,8 @@ impl DirectMessagesChoice {
     /// "Off", "Free" or "N Stars" (the channel edit row).
     pub fn summary(self) -> String {
         match (self.enabled, self.stars) {
-            (false, _) => "Off".into(),
-            (true, 0) => "Free".into(),
+            (false, _) => tr(keys::Q_CHAT_OFF).into(),
+            (true, 0) => tr(keys::PREMIUM_FREE).into(),
             (true, stars) => stars_text(stars),
         }
     }

@@ -4,6 +4,7 @@
 //! `phone_banned_box.cpp` and `Main::Domain::maxAccounts`.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr, tr_with, trn};
 use crate::state::AuthRequestError;
 use crate::telegram::envelope::{CodeDelivery, CodeKind, EmailResetState, ErrorClass};
 
@@ -25,11 +26,11 @@ pub fn auth_error_line(err: &AuthRequestError, elapsed: i64) -> String {
         return err.user_message();
     }
     match flood_remaining(err, elapsed) {
-        None => "Too many tries. Please try again later.".to_string(),
-        Some(0) => "You can try again now.".to_string(),
-        Some(left) => format!(
-            "Too many tries. Please try again in {}.",
-            format_countdown(left)
+        None => tr(keys::FLOOD_ERROR).to_string(),
+        Some(0) => tr(keys::Q_CORE_YOU_CAN_TRY_AGAIN_NOW).to_string(),
+        Some(left) => tr_with(
+            keys::Q_CORE_TOO_MANY_TRIES_PLEASE_TRY_AGAIN_IN,
+            &[("left", &format_countdown(left))],
         ),
     }
 }
@@ -54,40 +55,49 @@ pub fn remaining_secs(total: i64, elapsed: i64) -> i64 {
 pub fn delivery_description(delivery: &CodeDelivery, phone: &str) -> String {
     let detail = &delivery.detail;
     match delivery.kind {
-        CodeKind::TelegramMessage => {
-            "A code was sent via Telegram to your other devices, if you have any connected.".into()
-        }
+        CodeKind::TelegramMessage => tr(keys::Q_CORE_A_CODE_WAS_SENT_VIA_TELEGRAM_TO).into(),
         CodeKind::Sms | CodeKind::Other => {
-            "We've sent an activation code to your phone. Please enter it below.".into()
+            tr(keys::Q_CORE_WEVE_SENT_AN_ACTIVATION_CODE_TO_YOUR).into()
         }
-        CodeKind::Call => "Telegram will call you and read the code out loud.".into(),
+        CodeKind::Call => tr(keys::Q_CORE_TELEGRAM_WILL_CALL_YOU_AND_READ_THE).into(),
         CodeKind::FlashCall => match detail.call_number.as_str() {
-            "" => "Telegram will call you and hang up right away. Don't answer. The code is the number that called.".into(),
-            pattern => format!(
-                "Telegram will call you from a number like {pattern} and hang up right away. Don't answer. The code is the full number that called."
+            "" => tr(keys::Q_CORE_TELEGRAM_WILL_CALL_YOU_AND_HANG_UP).into(),
+            pattern => tr_with(
+                keys::Q_CORE_TELEGRAM_WILL_CALL_YOU_FROM_A_NUMBER,
+                &[("pattern", &pattern.to_string())],
             ),
         },
         CodeKind::MissedCall => {
             let digits = match detail.missed_digits {
-                Some(n) => format!("the last {n} digit{} of", if n == 1 { "" } else { "s" }),
-                None => "the last digits of".to_string(),
+                Some(n) => trn(keys::Q_CORE_LAST_DIGITS_OF, n),
+                None => tr(keys::Q_CORE_THE_LAST_DIGITS_OF).to_string(),
             };
             match detail.call_number.as_str() {
-                "" => format!("Telegram will call you and hang up right away. Don't answer. The code is {digits} the number that called."),
-                prefix => format!(
-                    "Telegram will call you from a number starting with {prefix} and hang up right away. Don't answer. The code is {digits} that number."
+                "" => tr_with(
+                    keys::Q_CORE_TELEGRAM_WILL_CALL_YOU_AND_HANG_UP_2,
+                    &[("digits", &digits.to_string())],
+                ),
+                prefix => tr_with(
+                    keys::Q_CORE_TELEGRAM_WILL_CALL_YOU_FROM_A_NUMBER_2,
+                    &[
+                        ("prefix", &prefix.to_string()),
+                        ("digits", &digits.to_string()),
+                    ],
                 ),
             }
         }
         // tdesktop `lng_intro_fragment_about`.
         CodeKind::Fragment => {
             if phone.is_empty() {
-                "Get the code in the Anonymous Numbers section on Fragment.".into()
+                tr(keys::Q_CORE_GET_THE_CODE_IN_THE_ANONYMOUS_NUMBERS).into()
             } else {
-                format!("Get the code for {phone} in the Anonymous Numbers section on Fragment.")
+                tr_with(
+                    keys::Q_CORE_GET_THE_CODE_FOR_IN_THE_ANONYMOUS,
+                    &[("phone", &phone.to_string())],
+                )
             }
         }
-        CodeKind::Firebase => "Telegram wants to verify this device before it sends the code, and only the official Android and iOS apps can do that. Ask for the code another way below, or sign in with a QR code.".into(),
+        CodeKind::Firebase => tr(keys::Q_CORE_TELEGRAM_WANTS_TO_VERIFY_THIS_DEVICE_BEFORE).into(),
     }
 }
 
@@ -96,7 +106,10 @@ pub fn code_step_body(delivery: &CodeDelivery, code_length: Option<i32>, phone: 
     let mut body = String::new();
     // Fragment names the number itself.
     if !phone.is_empty() && delivery.kind != CodeKind::Fragment {
-        body.push_str(&format!("Code for {phone}. "));
+        body.push_str(&tr_with(
+            keys::Q_CORE_CODE_FOR,
+            &[("phone", &phone.to_string())],
+        ));
     }
     body.push_str(&delivery_description(delivery, phone));
     // A missed call already says how many digits to type.
@@ -105,7 +118,10 @@ pub fn code_step_body(delivery: &CodeDelivery, code_length: Option<i32>, phone: 
         CodeKind::TelegramMessage | CodeKind::Sms | CodeKind::Call | CodeKind::Other
     );
     if let (true, Some(len)) = (counts, code_length) {
-        body.push_str(&format!(" It has {len} digits."));
+        body.push_str(&tr_with(
+            keys::Q_CORE_IT_HAS_DIGITS,
+            &[("len", &len.to_string())],
+        ));
     }
     body
 }
@@ -113,8 +129,8 @@ pub fn code_step_body(delivery: &CodeDelivery, code_length: Option<i32>, phone: 
 /// Title of the code step; Fragment gets tdesktop's `lng_intro_fragment_title`.
 pub fn code_step_title(kind: CodeKind) -> &'static str {
     match kind {
-        CodeKind::Fragment => "Enter code",
-        _ => "Enter the code",
+        CodeKind::Fragment => tr(keys::Q_CORE_ENTER_CODE),
+        _ => tr(keys::Q_CORE_ENTER_THE_CODE),
     }
 }
 
@@ -128,15 +144,19 @@ pub fn fragment_url(delivery: &CodeDelivery) -> Option<&str> {
 /// the purchase, so this only says what Telegram asks and where to go.
 pub fn premium_explainer(premium_day_count: i32) -> String {
     let grant = if premium_day_count > 0 {
-        format!(
-            " The purchase includes {}.",
-            format_wait_period(i64::from(premium_day_count) * 86_400)
+        tr_with(
+            keys::Q_CORE_THE_PURCHASE_INCLUDES,
+            &[(
+                "400",
+                &format_wait_period(i64::from(premium_day_count) * 86_400),
+            )],
         )
     } else {
         String::new()
     };
-    format!(
-        "Telegram asks for a Premium subscription before this phone number can sign in.{grant} Qiro can't take store payments. Sign in with a QR code from a phone where you're already signed in, or buy Premium in the official Telegram app for your phone."
+    tr_with(
+        keys::Q_CORE_TELEGRAM_ASKS_FOR_A_PREMIUM_SUBSCRIPTION_BEFORE,
+        &[("grant", &grant.to_string())],
     )
 }
 
@@ -177,25 +197,31 @@ pub fn resend_option(delivery: &CodeDelivery, elapsed: i64) -> Option<ResendOpti
     let remaining = remaining_secs(i64::from(delivery.timeout_secs), elapsed);
     let ready = remaining == 0;
     let label = match (next, ready) {
-        (CodeKind::Call, true) => "Call me".to_string(),
-        (CodeKind::Call, false) => {
-            format!("Telegram will call you in {}", format_countdown(remaining))
-        }
-        (CodeKind::Sms, true) => "Send code via SMS".to_string(),
-        (CodeKind::Sms, false) => format!("Send code via SMS in {}", format_countdown(remaining)),
-        (CodeKind::FlashCall | CodeKind::MissedCall, true) => "Call me".to_string(),
-        (CodeKind::FlashCall | CodeKind::MissedCall, false) => {
-            format!("Telegram will call you in {}", format_countdown(remaining))
-        }
-        (CodeKind::Fragment, true) => "Get the code from Fragment".to_string(),
-        (CodeKind::Fragment, false) => {
-            format!(
-                "Get the code from Fragment in {}",
-                format_countdown(remaining)
-            )
-        }
-        (_, true) => "Send the code again".to_string(),
-        (_, false) => format!("Send the code again in {}", format_countdown(remaining)),
+        (CodeKind::Call, true) => tr(keys::Q_CORE_CALL_ME).to_string(),
+        (CodeKind::Call, false) => tr_with(
+            keys::Q_CORE_TELEGRAM_WILL_CALL_YOU_IN,
+            &[("remaining", &format_countdown(remaining))],
+        ),
+        (CodeKind::Sms, true) => tr(keys::Q_CORE_SEND_CODE_VIA_SMS).to_string(),
+        (CodeKind::Sms, false) => tr_with(
+            keys::Q_CORE_SEND_CODE_VIA_SMS_IN,
+            &[("remaining", &format_countdown(remaining))],
+        ),
+        (CodeKind::FlashCall | CodeKind::MissedCall, true) => tr(keys::Q_CORE_CALL_ME).to_string(),
+        (CodeKind::FlashCall | CodeKind::MissedCall, false) => tr_with(
+            keys::Q_CORE_TELEGRAM_WILL_CALL_YOU_IN,
+            &[("remaining", &format_countdown(remaining))],
+        ),
+        (CodeKind::Fragment, true) => tr(keys::Q_CORE_GET_THE_CODE_FROM_FRAGMENT).to_string(),
+        (CodeKind::Fragment, false) => tr_with(
+            keys::Q_CORE_GET_THE_CODE_FROM_FRAGMENT_IN,
+            &[("remaining", &format_countdown(remaining))],
+        ),
+        (_, true) => tr(keys::Q_OPS_SEND_THE_CODE_AGAIN).to_string(),
+        (_, false) => tr_with(
+            keys::Q_CORE_SEND_THE_CODE_AGAIN_IN,
+            &[("remaining", &format_countdown(remaining))],
+        ),
     };
     Some(ResendOption {
         label,
@@ -210,29 +236,31 @@ pub fn email_reset_label(state: EmailResetState, elapsed: i64) -> Option<String>
     match state {
         EmailResetState::Unavailable => None,
         EmailResetState::Available { wait_period } => Some(if wait_period <= 0 {
-            "Can't access this email? Reset it".to_string()
+            tr(keys::Q_CORE_CANT_ACCESS_THIS_EMAIL_RESET_IT).to_string()
         } else {
-            format!(
-                "Can't access this email? Reset it ({} wait)",
-                format_wait_period(i64::from(wait_period))
+            tr_with(
+                keys::Q_CORE_CANT_ACCESS_THIS_EMAIL_RESET_IT_WAIT,
+                &[("wait_period", &format_wait_period(i64::from(wait_period)))],
             )
         }),
-        EmailResetState::Pending { reset_in } => Some(format!(
-            "Email reset requested. It will complete in {}.",
-            format_wait_period(remaining_secs(i64::from(reset_in), elapsed))
+        EmailResetState::Pending { reset_in } => Some(tr_with(
+            keys::Q_CORE_EMAIL_RESET_REQUESTED_IT_WILL_COMPLETE_IN,
+            &[(
+                "elapsed",
+                &format_wait_period(remaining_secs(i64::from(reset_in), elapsed)),
+            )],
         )),
     }
 }
 
 /// "3 days", "5 hours", "12 minutes", "40 seconds": the largest whole unit.
 pub fn format_wait_period(secs: i64) -> String {
-    let (n, unit) = match secs.max(0) {
-        s if s >= 86_400 => (s / 86_400, "day"),
-        s if s >= 3600 => (s / 3600, "hour"),
-        s if s >= 60 => (s / 60, "minute"),
-        s => (s, "second"),
-    };
-    format!("{n} {unit}{}", if n == 1 { "" } else { "s" })
+    match secs.max(0) {
+        s if s >= 86_400 => trn(keys::DAYS, s / 86_400),
+        s if s >= 3600 => trn(keys::HOURS, s / 3600),
+        s if s >= 60 => trn(keys::MINUTES, s / 60),
+        s => trn(keys::SECONDS, s),
+    }
 }
 
 /// Telegram's address for banned-number appeals (tdesktop `SendToBannedHelp`).
@@ -281,10 +309,14 @@ pub fn add_account_blocker(existing: usize, premium_accounts: usize) -> Option<S
         return None;
     }
     Some(if max >= MAX_ACCOUNTS_PREMIUM {
-        format!("You can have up to {max} accounts. Remove one to add another.")
+        trn(keys::Q_CORE_YOU_CAN_HAVE_UP_TO_ACCOUNTS_REMOVE_COUNT, max)
     } else {
-        format!(
-            "You can have up to {max} accounts. Remove one, or use Telegram Premium to add more (up to {MAX_ACCOUNTS_PREMIUM})."
+        tr_with(
+            keys::Q_CORE_MAX_ACCOUNTS_PREMIUM,
+            &[
+                ("max", &max.to_string()),
+                ("premium", &MAX_ACCOUNTS_PREMIUM.to_string()),
+            ],
         )
     })
 }

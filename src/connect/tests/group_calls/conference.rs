@@ -404,7 +404,7 @@ fn the_other_side_of_an_upgraded_call_joins_by_its_link() {
         .as_ref()
         .expect("end screen");
     assert_eq!(summary.call_id, 5);
-    assert_eq!(summary.end_line, crate::state::CONFERENCE_FOLLOW_FAILED);
+    assert_eq!(summary.end_line, crate::state::conference_follow_failed());
     assert!(harness.1.session.calls.pending_conference.is_none());
     let _ = std::fs::remove_dir_all(&harness.0);
 }

@@ -167,10 +167,10 @@ impl StoryExpiry {
 
     pub fn label(&self) -> &'static str {
         match self {
-            StoryExpiry::SixHours => "6 hours (Premium)",
-            StoryExpiry::TwelveHours => "12 hours (Premium)",
-            StoryExpiry::Day => "24 hours",
-            StoryExpiry::TwoDays => "48 hours (Premium)",
+            StoryExpiry::SixHours => tr(keys::Q_CORE_6_HOURS_PREMIUM),
+            StoryExpiry::TwelveHours => tr(keys::Q_CORE_12_HOURS_PREMIUM),
+            StoryExpiry::Day => tr(keys::Q_CORE_24_HOURS),
+            StoryExpiry::TwoDays => tr(keys::Q_CORE_48_HOURS_PREMIUM),
         }
     }
 }
@@ -517,7 +517,7 @@ impl StoryComposer {
         if url.starts_with("http://") || url.starts_with("https://") || url.starts_with("tg://") {
             None
         } else {
-            Some("Link sticker URL must start with http://, https:// or tg://")
+            Some(tr(keys::Q_CORE_LINK_STICKER_URL_MUST_START_WITH_HTTP))
         }
     }
 }

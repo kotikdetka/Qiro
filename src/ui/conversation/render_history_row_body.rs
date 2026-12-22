@@ -216,7 +216,12 @@ impl QiroApp {
                             self.history_sticker(message, sticker, mirror, side, cx)
                         }
                         MessageContent::Text(_) => self.lone_emoji_view(message, cx),
-                        _ => None,
+                        content => crate::ui::premium_ui::gift_card_of(content)
+                            .and_then(|(_, card)| card.sticker.as_ref())
+                            .and_then(|sticker| {
+                                let side = crate::ui::premium_ui::CARD_STICKER;
+                                self.history_sticker(message, sticker, false, side, cx)
+                            }),
                     },
                     match &message.content {
                         MessageContent::Dice(dice) => dice
@@ -234,6 +239,7 @@ impl QiroApp {
                             .unwrap_or_default(),
                         _ => Vec::new(),
                     },
+                    self.gift_symbol(&message.content, cx),
                     self.message_custom_emoji_frames(message, cx),
                     inline,
                     widget,
@@ -271,6 +277,12 @@ impl QiroApp {
                     .child(super::vanish::row_tracker(qiro::ids::ChatMessage::new(
                         row_chat, row_msg,
                     )))
+                    .children(self.gift_confetti_trigger(
+                        qiro::ids::ChatMessage::new(row_chat, row_msg),
+                        message.is_outgoing,
+                        &message.content,
+                        cx,
+                    ))
                     .when(inputs.run_start, |this| {
                         this.pt(px(self.density().sender_gap))
                     })
@@ -357,8 +369,10 @@ impl QiroApp {
                                     .when(right, |this| this.right(px(56.)))
                                     .when(!right, |this| this.left(px(64.)))
                                     .opacity(frame.alpha)
-                                    .text_size(px(26. * frame.scale))
-                                    .child(glyph),
+                                    .child(crate::ui::emoji_sprites::drawn(
+                                        &glyph,
+                                        px(26. * frame.scale),
+                                    )),
                             )
                         },
                     )
@@ -525,7 +539,9 @@ impl QiroApp {
             .child(
                 Button::new("topic-retry")
                     .label(tr(keys::Q_CHAT_RETRY))
-                    .ghost()
+                    .secondary()
+                    .small()
+                    .rounded_full()
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.retry_topic_load(cx);
                     })),

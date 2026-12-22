@@ -14,6 +14,7 @@ use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -346,6 +347,12 @@ impl QiroApp {
             .items_center()
             .gap_2()
             .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().text_sm().child(tr(keys::EXPORT_OPTION_ONLY_MY))),
+            )
+            .child(
                 Switch::new("chat-export-only-mine")
                     .checked(settings.only_mine)
                     .accessibility_label(tr(keys::EXPORT_OPTION_ONLY_MY))
@@ -356,7 +363,7 @@ impl QiroApp {
                         cx.notify();
                     })),
             )
-            .child(div().text_sm().child(tr(keys::EXPORT_OPTION_ONLY_MY)));
+            .switch_row();
         let folder = div()
             .flex()
             .items_center()
@@ -421,6 +428,7 @@ impl QiroApp {
             .flex()
             .justify_end()
             .gap_2()
+            .flex_wrap_reverse()
             .child(
                 Button::new("chat-export-cancel")
                     .label(tr(keys::CANCEL))

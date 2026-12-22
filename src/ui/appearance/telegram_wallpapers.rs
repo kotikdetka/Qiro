@@ -59,12 +59,9 @@ impl QiroApp {
                 );
             }
             None => {
-                grid = grid.child(
-                    div()
-                        .text_xs()
-                        .text_color(muted)
-                        .child(tr(keys::Q_PREFS_LOADING_WALLPAPERS)),
-                );
+                grid = grid.child(crate::ui::scroll_load::waiting_block(
+                    "telegram-wallpapers-loading",
+                ));
             }
             Some(list) if list.is_empty() => {
                 grid = grid.child(

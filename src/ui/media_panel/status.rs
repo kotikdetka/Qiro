@@ -203,11 +203,7 @@ impl QiroApp {
                 }
             })
             .on_click(cx.listener(|this, _, _, cx| this.choose_panel_status(None, 0, cx)))
-            .child(
-                Icon::new(IconName::Star)
-                    .size(px(24.))
-                    .text_color(cx.theme().primary),
-            )
+            .child(crate::ui::pressable::row_icon(IconName::Star).text_color(cx.theme().primary))
             .into_any_element()
     }
 

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="28" viewBox="0 0 840 28" role="img" aria-label=""><title></title><style>.pop{transform-box:fill-box;transform-origin:center;animation:pop .5s cubic-bezier(.2,.9,.3,1.2) both}
+.up{animation:up .6s cubic-bezier(.2,.8,.2,1) both}
+.spin{transform-box:fill-box;transform-origin:center;animation:spin 48s linear infinite}
+.back{animation-direction:reverse}
+.wave{animation:wave 3s linear infinite}
+.say{opacity:0;animation:say 12s ease infinite}.say.first{opacity:1}
+@keyframes pop{from{opacity:0;transform:scale(.7)}}
+@keyframes up{from{opacity:0;transform:translateY(12px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes wave{to{transform:translateX(-48px)}}
+@keyframes say{0%{opacity:0;transform:translateY(8px)}4%,30%{opacity:1;transform:none}34%,100%{opacity:0;transform:translateY(-8px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style><path class="wave" d="M0 14q12-10 24 0t24 0q12-10 24 0t24 0q12-10 24 0t24 0q12-10 24 0t24 0q12-10 24 0t24 0q12-10 24 0t24 0q12-10 24 0t24 0q12-10 24 0t24 0q12-10 24 0t24 0q12-10 24 0t24 0q12-10 24 0t24 0q12-10 24 0t24 0q12-10 24 0t24 0q12-10 24 0t24 0q12-10 24 0t24 0q12-10 24 0t24 0q12-10 24 0t24 0q12-10 24 0t24 0q12-10 24 0t24 0" fill="none" stroke="#5c5c60" stroke-width="4" stroke-linecap="round"/></svg>

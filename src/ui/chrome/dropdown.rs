@@ -15,7 +15,7 @@ const DROPDOWN_RADIUS: f32 = 20.;
 /// The panel's corners; over cards its content is clipped to them.
 pub(in crate::ui) fn corners<E: Styled>(this: E, metrics: &ChromeMetrics) -> E {
     match metrics.look {
-        Look::Lines => this.rounded_lg(),
+        Look::Lines => this.rounded(px(26.)).clip_rounded(),
         Look::Cards => this.rounded(px(DROPDOWN_RADIUS)).clip_rounded(),
     }
 }

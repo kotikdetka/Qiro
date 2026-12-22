@@ -117,6 +117,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .w_full()
                 .child(
                     Button::new("sharing-request-cancel")

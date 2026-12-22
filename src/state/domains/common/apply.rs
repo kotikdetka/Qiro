@@ -1,4 +1,5 @@
 //! Applies TDLib updates and answers for options, connection state and scalar answers shared by many requests.
+use crate::lang::{keys, tr};
 use crate::state::*;
 use crate::telegram::envelope::CommonPayload;
 
@@ -267,9 +268,11 @@ impl Session {
                     if iso.len() == 2 && iso.chars().all(|c| c.is_ascii_alphabetic()) {
                         self.auth_state.guessed_country.answered(id, iso);
                     } else {
-                        self.auth_state
-                            .guessed_country
-                            .failed(id, "not a country code", false);
+                        self.auth_state.guessed_country.failed(
+                            id,
+                            tr(keys::Q_CORE_NOT_A_COUNTRY_CODE),
+                            false,
+                        );
                     }
                 }
                 Some(RequestPurpose::Settings(SettingsPurpose::Passkeys(

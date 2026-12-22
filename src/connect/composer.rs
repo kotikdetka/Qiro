@@ -4,6 +4,7 @@ use crate::composer::{
     DraftContent, DraftSaveClock, DraftSaveStep, DraftTopic, schedule_draft_save,
 };
 use crate::ids::{ChatId, MessageId, RequestId};
+use crate::lang::{keys, tr};
 use crate::state::RequestPurpose;
 use crate::suggested_posts::SuggestTerms;
 use crate::telegram::envelope::ChatDraft;
@@ -582,9 +583,9 @@ impl<S: JsonSender> ConnectDriver<S> {
 /// one label — only create actually created the draft.
 pub(super) fn ai_rich_draft_note(purpose: RequestPurpose) -> &'static str {
     match purpose {
-        RequestPurpose::FixRichMessageWithAi => "AI fixed the draft",
-        RequestPurpose::ComposeRichMessageWithAi => "AI rewrote the draft",
-        RequestPurpose::CreateRichMessageWithAi => "AI created the draft",
-        _ => "AI updated the draft",
+        RequestPurpose::FixRichMessageWithAi => tr(keys::Q_CORE_AI_FIXED_THE_DRAFT),
+        RequestPurpose::ComposeRichMessageWithAi => tr(keys::Q_CORE_AI_REWROTE_THE_DRAFT),
+        RequestPurpose::CreateRichMessageWithAi => tr(keys::Q_CORE_AI_CREATED_THE_DRAFT),
+        _ => tr(keys::Q_REST_AI_UPDATED_THE_DRAFT),
     }
 }

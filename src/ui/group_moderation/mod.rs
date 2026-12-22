@@ -9,14 +9,13 @@ use super::groups::{
 use super::scheduled::picked_unix;
 use super::shell::{DialogKind, QiroShell};
 use super::*;
+use crate::ui::settings_window::rows;
 use crate::ui::status_note::StatusNote;
 use crate::ui::wall_clock::WallClock;
 use gpui_kit::component::button::*;
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::date_picker::DatePicker;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::{Textarea, TextareaState};
-use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::*;
 use gpui_kit::*;
@@ -595,12 +594,10 @@ impl QiroApp {
             let mut body = div().flex().flex_col().gap_2();
             if !dialog_state.ban {
                 body = body
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(tr(keys::Q_PEOPLE_ALLOWED_WHILE_RESTRICTED)),
-                    )
+                    .child(rows::section_heading(
+                        tr(keys::Q_PEOPLE_ALLOWED_WHILE_RESTRICTED),
+                        cx,
+                    ))
                     .child(this.restrict_permission_checkboxes(&dialog_state.permissions, cx));
             }
             let until = dialog_state.until;
@@ -618,16 +615,14 @@ impl QiroApp {
             }
             until_bar = until_bar.child(Tab::new().label(RestrictUntil::Custom(0).label()));
             body = body
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(if dialog_state.ban {
-                            tr(keys::Q_PEOPLE_BANNED_UNTIL)
-                        } else {
-                            tr(keys::Q_PEOPLE_RESTRICTED_UNTIL)
-                        }),
-                )
+                .child(rows::section_heading(
+                    if dialog_state.ban {
+                        tr(keys::Q_PEOPLE_BANNED_UNTIL)
+                    } else {
+                        tr(keys::Q_PEOPLE_RESTRICTED_UNTIL)
+                    },
+                    cx,
+                ))
                 .child(
                     until_bar
                         .selected_index(selected_until)
@@ -692,6 +687,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("g1-restrict-cancel")
                         .label(tr(keys::CANCEL))
@@ -726,39 +722,38 @@ impl QiroApp {
         })
     }
 
-    /// Slice G1: permission checkboxes for the restrict dialog (same
+    /// Slice G1: permission switches for the restrict dialog (same
     /// labels, separate toggle handler).
     pub(super) fn restrict_permission_checkboxes(
         &self,
         permissions: &ChatPermissions,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let mut list = div().flex().flex_col().gap_1();
-        let mut row = div().flex().gap_2();
-        for (index, label) in CHAT_PERMISSION_LABELS.iter().enumerate() {
-            let enabled = chat_permission_get(permissions, index);
-            row = row.child(
-                div().flex_1().child(
-                    // Phase 6: kit Checkbox (was: ghost button with ☑/☐ label).
-                    Checkbox::new(format!("g1-restrict-permission-{index}"))
-                        .checked(enabled)
-                        .label(tr(*label))
-                        .on_click(cx.listener(move |this, &on, _, cx| {
-                            if on != enabled {
-                                this.toggle_restrict_permission(index, cx);
-                            }
-                        })),
-                ),
-            );
-            if index % 2 == 1 {
-                list = list.child(row);
-                row = div().flex().gap_2();
-            }
-        }
-        list.into_any_element()
+        rows::card(cx)
+            .children(
+                CHAT_PERMISSION_LABELS
+                    .iter()
+                    .enumerate()
+                    .map(|(index, label)| {
+                        let enabled = chat_permission_get(permissions, index);
+                        rows::switch_row(
+                            format!("g1-restrict-permission-{index}"),
+                            tr(*label),
+                            None,
+                            enabled,
+                            cx.listener(move |this, &on: &bool, _, cx| {
+                                if on != enabled {
+                                    this.toggle_restrict_permission(index, cx);
+                                }
+                            }),
+                            cx,
+                        )
+                    }),
+            )
+            .into_any_element()
     }
 
-    /// Phase D3b: 18 rights checkboxes for a dialog's staged rights, bound
+    /// Phase D3b: 18 rights switches for a dialog's staged rights, bound
     /// to a toggle handler. `id_prefix` namespaces the button IDs
     /// (`{id_prefix}-{index}`).
     pub(super) fn rights_checkboxes(
@@ -767,30 +762,24 @@ impl QiroApp {
         id_prefix: &str,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let mut list = div().flex().flex_col().gap_1();
-        let mut row = div().flex().gap_2();
-        for (index, label) in ADMIN_RIGHT_LABELS.iter().enumerate() {
-            let enabled = admin_right_get(rights, index);
-            let prefix = id_prefix.to_string();
-            row = row.child(
-                div().flex_1().child(
-                    // Phase 6: kit Checkbox (was: ghost button with ☑/☐ label).
-                    Checkbox::new(format!("{prefix}-{index}"))
-                        .checked(enabled)
-                        .label(tr(*label))
-                        .on_click(cx.listener(move |this, &on, _, cx| {
-                            if on != enabled {
-                                this.toggle_admin_right(prefix.as_str(), index, cx);
-                            }
-                        })),
-                ),
-            );
-            if index % 2 == 1 {
-                list = list.child(row);
-                row = div().flex().gap_2();
-            }
-        }
-        list.into_any_element()
+        rows::card(cx)
+            .children(ADMIN_RIGHT_LABELS.iter().enumerate().map(|(index, label)| {
+                let enabled = admin_right_get(rights, index);
+                let prefix = id_prefix.to_string();
+                rows::switch_row(
+                    format!("{prefix}-{index}"),
+                    tr(*label),
+                    None,
+                    enabled,
+                    cx.listener(move |this, &on: &bool, _, cx| {
+                        if on != enabled {
+                            this.toggle_admin_right(prefix.as_str(), index, cx);
+                        }
+                    }),
+                    cx,
+                )
+            }))
+            .into_any_element()
     }
 
     /// Phase D3b: flip one rights checkbox on the open admin dialog. The

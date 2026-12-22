@@ -4,6 +4,7 @@
 //! sound). The editor itself is the send-media one (`ui::video_editor`).
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr};
 use crate::video_edit::{VideoEdits, VideoSource, turn_filters, turned_size};
 use serde_json::Value;
 
@@ -29,8 +30,8 @@ pub enum VideoAvatarError {
 impl VideoAvatarError {
     pub fn message(self) -> &'static str {
         match self {
-            Self::TooShort => "The video must be at least 1 second long.",
-            Self::BadShape => "This video's shape can't be cropped to a square.",
+            Self::TooShort => tr(keys::Q_CORE_THE_VIDEO_MUST_BE_AT_LEAST_1),
+            Self::BadShape => tr(keys::Q_CORE_THIS_VIDEOS_SHAPE_CANT_BE_CROPPED_TO),
         }
     }
 }

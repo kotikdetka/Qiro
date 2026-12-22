@@ -4,6 +4,7 @@
 //! (`data/data_media_types.cpp`) resolves the story through
 //! `Data::Stories::resolve` and marks it expired when it is gone.
 use super::*;
+use crate::lang::{keys, tr, tr_with, trn};
 use crate::telegram::envelope::ServiceAction;
 
 /// What a story card shows.
@@ -177,7 +178,7 @@ impl Session {
         let chat = self
             .chats
             .get(&chat_id.0)
-            .map_or("the chat", |chat| chat.title.as_str());
+            .map_or(tr(keys::Q_CORE_THE_CHAT), |chat| chat.title.as_str());
         self.payments.unlocked_notice = Some(media_unlocked_note(star_count, chat));
     }
 }
@@ -196,9 +197,12 @@ fn is_paid_media_content(content: &MessageContent) -> bool {
 /// `lng_credits_media_done_title` and `_text`, on one line.
 pub fn media_unlocked_note(stars: i64, chat: &str) -> String {
     let count = if stars == 1 {
-        "1 Star".to_string()
+        tr(keys::Q_MONEY_1_STAR).to_string()
     } else {
-        format!("{stars} Stars")
+        trn(keys::ACTION_GIFT_FOR_STARS, stars)
     };
-    format!("Media Unlocked. {count} transferred to {chat}.")
+    tr_with(
+        keys::Q_CORE_MEDIA_UNLOCKED_TRANSFERRED_TO,
+        &[("count", &count.to_string()), ("chat", &chat.to_string())],
+    )
 }

@@ -112,8 +112,7 @@ fn empty_picture() -> AnyElement {
         .items_center()
         .justify_center()
         .child(
-            Icon::new(gpui_kit::assets::IconName::Image)
-                .size(px(24.))
+            crate::ui::pressable::row_icon(gpui_kit::assets::IconName::Image)
                 .text_color(text_bright()),
         )
         .into_any_element()
@@ -229,10 +228,9 @@ pub(in crate::ui) fn style_emoji(
             .size(side)
             .object_fit(ObjectFit::Contain)
             .into_any_element(),
-        (None, Some(sticker)) if !sticker.emoji.is_empty() => div()
-            .text_size(side * 0.6)
-            .child(sticker.emoji.clone())
-            .into_any_element(),
+        (None, Some(sticker)) if !sticker.emoji.is_empty() => {
+            crate::ui::emoji_sprites::drawn(&sticker.emoji, side * 0.6)
+        }
         _ => Icon::new(gpui_kit::assets::IconName::Sparkles)
             .size(side * 0.5)
             .text_color(accent())

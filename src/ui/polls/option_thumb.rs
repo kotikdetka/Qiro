@@ -201,9 +201,8 @@ pub(in crate::ui) fn option_thumb(
         ),
         None => square.child(
             div()
-                .text_size(px(18.))
                 .text_color(text_muted())
-                .child(thumb.glyph.clone()),
+                .child(crate::ui::emoji_sprites::drawn(&thumb.glyph, px(18.))),
         ),
     };
     if thumb.kind == ThumbKind::Place && thumb.path.is_some() {

@@ -6,8 +6,11 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use super::pressable::panel_card;
+use super::profile_panels::bot_blocks::switch_line;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::ids::OfAccount;
@@ -37,35 +40,19 @@ impl QiroApp {
         if !allowed && !shown {
             return None;
         }
-        let muted = cx.theme().muted_foreground;
         Some(
-            div()
+            panel_card(cx)
                 .id("info-panel-bot-permissions")
-                .flex()
-                .flex_col()
-                .w_full()
-                .gap_0p5()
                 .child(
                     div()
-                        .px_2()
-                        .pt_1()
+                        .px_4()
+                        .pt_2()
                         .text_xs()
-                        .text_color(muted)
+                        .text_color(cx.theme().muted_foreground)
                         .child(tr(keys::MANAGE_PEER_PERMISSIONS)),
                 )
                 .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap_3()
-                        .px_2()
-                        .py_1p5()
-                        .child(
-                            div()
-                                .text_sm()
-                                .child(tr(keys::PROFILE_BOT_EMOJI_STATUS_ACCESS)),
-                        )
+                    switch_line(tr(keys::PROFILE_BOT_EMOJI_STATUS_ACCESS))
                         .child(
                             Switch::new("info-panel-bot-emoji-status")
                                 .checked(allowed)
@@ -73,7 +60,8 @@ impl QiroApp {
                                 .on_click(cx.listener(move |this, &next: &bool, _, cx| {
                                     this.set_bot_emoji_status_access(user_id, next, cx);
                                 })),
-                        ),
+                        )
+                        .switch_row(),
                 )
                 .into_any_element(),
         )

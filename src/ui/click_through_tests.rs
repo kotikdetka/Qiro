@@ -49,9 +49,9 @@ fn frames(vcx: &mut VisualTestContext) {
     }
 }
 
-/// A click just inside the top-left corner of `id` (its padding).
+/// A click near the top edge of `id`, 40 in from its left (its padding).
 fn click_inside(vcx: &mut VisualTestContext, id: &'static str) {
-    vcx.update(|window, cx| window.click_at(id, point(px(6.), px(6.)), cx));
+    vcx.update(|window, cx| window.click_at(id, point(px(40.), px(6.)), cx));
     frames(vcx);
 }
 

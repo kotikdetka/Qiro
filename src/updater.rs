@@ -1,5 +1,6 @@
 //! Bounded GitHub release checks and explicit installation states.
 #![deny(clippy::indexing_slicing)]
+use crate::lang::{keys, tr, tr_with};
 use semver::Version;
 use serde::{Deserialize, Serialize};
 
@@ -159,7 +160,13 @@ pub fn progress_text(ready: u64, total: u64) -> String {
         let tenths = bytes.saturating_mul(10) / MB;
         format!("{}.{}", tenths / 10, tenths % 10)
     };
-    format!("{} / {} MB", tenths(ready.min(total)), tenths(total))
+    tr_with(
+        keys::Q_CORE_MB_4,
+        &[
+            ("total", &(tenths(ready.min(total))).to_string()),
+            ("total2", &tenths(total).to_string()),
+        ],
+    )
 }
 
 /// Whether the "Updated to Qiro X" banner is still drawn.
@@ -231,8 +238,11 @@ impl UpdateState {
     pub fn label(&self) -> String {
         match self {
             Self::Idle => format!("Qiro {}", crate::version::APP),
-            Self::Checking(_) => "Checking for updates…".into(),
-            Self::Available(release) => format!("Qiro {} is available", release.version),
+            Self::Checking(_) => tr(keys::Q_CORE_CHECKING_FOR_UPDATES).into(),
+            Self::Available(release) => tr_with(
+                keys::Q_CORE_QIRO_IS_AVAILABLE,
+                &[("version", &release.version.to_string())],
+            ),
             Self::Downloading(release, progress, _) => crate::lang::tr_with(
                 crate::lang::keys::Q_OPS_DOWNLOADING_UPDATE,
                 &[(
@@ -240,15 +250,18 @@ impl UpdateState {
                     progress_text(progress.bytes(), release_size(release)).as_str(),
                 )],
             ),
-            Self::Installing(..) => "Installing update and restarting…".into(),
+            Self::Installing(..) => tr(keys::Q_CORE_INSTALLING_UPDATE_AND_RESTARTING).into(),
             Self::DownloadFailed(_, message) | Self::InstallFailed(_, message) => (*message).into(),
-            Self::Installed(release, _) => format!("Updated to Qiro {}", release.version),
+            Self::Installed(release, _) => tr_with(
+                keys::Q_CORE_UPDATED_TO_QIRO,
+                &[("version", &release.version.to_string())],
+            ),
             Self::Staged(release, _) => crate::lang::tr_with(
                 crate::lang::keys::Q_OPS_UPDATE_READY_RESTART,
                 &[("release_version", release.version.as_str())],
             ),
-            Self::UpToDate => "Qiro is up to date.".into(),
-            Self::NoRelease => "No published Qiro release is available yet.".into(),
+            Self::UpToDate => tr(keys::Q_CORE_QIRO_IS_UP_TO_DATE).into(),
+            Self::NoRelease => tr(keys::Q_CORE_NO_PUBLISHED_QIRO_RELEASE_IS_AVAILABLE_YET).into(),
             Self::Failed(message) => (*message).into(),
         }
     }
@@ -287,22 +300,26 @@ pub fn interpret_release(status: u16, body: &[u8], current: &str) -> UpdateState
         return UpdateState::NoRelease;
     }
     if status != 200 {
-        return UpdateState::Failed("Release server unavailable. Retry the check.");
+        return UpdateState::Failed(tr(keys::Q_CORE_RELEASE_SERVER_UNAVAILABLE_RETRY_THE_CHECK));
     }
     if body.len() as u64 > MAX_RESPONSE_BYTES {
-        return UpdateState::Failed("Release information is too large. Retry the check.");
+        return UpdateState::Failed(tr(keys::Q_CORE_RELEASE_INFORMATION_IS_TOO_LARGE_RETRY_THE));
     }
     let Ok(release) = serde_json::from_slice::<GithubRelease>(body) else {
-        return UpdateState::Failed("Invalid release information. Retry the check.");
+        return UpdateState::Failed(tr(keys::Q_CORE_INVALID_RELEASE_INFORMATION_RETRY_THE_CHECK));
     };
     let Some(version) = release_version(&release.tag_name) else {
-        return UpdateState::Failed("Unrecognized release version. Retry the check.");
+        return UpdateState::Failed(tr(
+            keys::Q_CORE_UNRECOGNIZED_RELEASE_VERSION_RETRY_THE_CHECK,
+        ));
     };
     let Ok(current) = Version::parse(current) else {
-        return UpdateState::Failed("Unrecognized installed version.");
+        return UpdateState::Failed(tr(keys::Q_CORE_UNRECOGNIZED_INSTALLED_VERSION));
     };
     if release.draft || release.prerelease || !version.pre.is_empty() {
-        return UpdateState::Failed("No stable release information. Retry the check.");
+        return UpdateState::Failed(tr(
+            keys::Q_CORE_NO_STABLE_RELEASE_INFORMATION_RETRY_THE_CHECK,
+        ));
     }
     release_state(release, version, &current)
 }
@@ -320,7 +337,7 @@ fn release_state(release: GithubRelease, version: Version, current: &Version) ->
         .html_url
         .starts_with(&format!("{RELEASES_URL}/tag/"))
     {
-        return UpdateState::Failed("Invalid release link. Retry the check.");
+        return UpdateState::Failed(tr(keys::Q_CORE_INVALID_RELEASE_LINK_RETRY_THE_CHECK));
     }
     let asset = release.assets.into_iter().find_map(|a| {
         if a.name != update_asset_name() {
@@ -395,14 +412,18 @@ pub fn check_latest_release() -> UpdateState {
     if let Some(message) = FORCED_FAILURE.lock().ok().and_then(|forced| *forced) {
         return UpdateState::Failed(message);
     }
+    // A build from source offers no update (`version::RELEASE_BUILD`).
+    if !crate::version::RELEASE_BUILD {
+        return UpdateState::Idle;
+    }
     match fetch_release_json(false) {
         Ok((status, body)) => interpret_release(status, &body, crate::version::APP),
-        Err(Fetch::Unreachable) => UpdateState::Failed(
-            "Could not reach the release server. Check your connection and retry.",
-        ),
-        Err(Fetch::Unreadable) => {
-            UpdateState::Failed("Could not read release information. Retry the check.")
+        Err(Fetch::Unreachable) => {
+            UpdateState::Failed(tr(keys::Q_CORE_COULD_NOT_REACH_THE_RELEASE_SERVER_CHECK))
         }
+        Err(Fetch::Unreadable) => UpdateState::Failed(tr(
+            keys::Q_CORE_COULD_NOT_READ_RELEASE_INFORMATION_RETRY_THE,
+        )),
     }
 }
 

@@ -1,4 +1,5 @@
 #![deny(clippy::indexing_slicing)]
+use qiro::lang::{keys, tr, tr_with};
 /// Phase 9.5: current Unix timestamp (seconds) — stealth active /
 /// cooldown predicates and relative viewer times compare against this.
 pub(crate) fn now_unix_secs() -> i64 {
@@ -17,13 +18,22 @@ pub(crate) fn format_starts_in(start_date: i64) -> String {
         .unwrap_or(0);
     let mut secs = (start_date - now).max(0);
     if secs < 3600 {
-        return format!("in {}m", (secs / 60).max(1));
+        return tr_with(
+            keys::Q_CORE_IN_M,
+            &[("secs", &((secs / 60).max(1)).to_string())],
+        );
     }
     secs /= 3600;
     if secs < 48 {
-        format!("in {}h", secs)
+        tr_with(keys::Q_CORE_IN_H, &[("secs", &secs.to_string())])
     } else {
-        format!("in {}d {}h", secs / 24, secs % 24)
+        tr_with(
+            keys::Q_CORE_IN_D_H,
+            &[
+                ("secs", &(secs / 24).to_string()),
+                ("secs2", &(secs % 24).to_string()),
+            ],
+        )
     }
 }
 
@@ -47,12 +57,18 @@ pub(crate) fn format_session_last_active(last_active_date: i32) -> String {
         .unwrap_or(0);
     let secs = (now - last_active_date as i64).max(0);
     if secs < 60 {
-        "just now".to_string()
+        tr(keys::MEDIAVIEW_JUST_NOW).to_string()
     } else if secs < 3600 {
-        format!("{}m ago", secs / 60)
+        tr_with(keys::Q_CORE_M_AGO_2, &[("secs", &(secs / 60).to_string())])
     } else if secs < 86400 {
-        format!("{}h ago", secs / 3600)
+        tr_with(
+            keys::Q_CORE_H_AGO_2,
+            &[("secs", &(secs / 3600).to_string())],
+        )
     } else {
-        format!("{}d ago", secs / 86400)
+        tr_with(
+            keys::Q_CORE_D_AGO_2,
+            &[("secs", &(secs / 86400).to_string())],
+        )
     }
 }

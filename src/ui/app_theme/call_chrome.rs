@@ -66,11 +66,6 @@ pub(crate) fn menu_surface() -> Hsla {
     hc_or(rgb(0x2a2f35).into(), black_a(1.))
 }
 
-/// The menu's outline.
-pub(crate) fn border() -> Hsla {
-    hc_or(white_a(0.12), white_a(0.9))
-}
-
 /// The outline of a glass button over video.
 pub(crate) fn glass_border() -> Hsla {
     hc_or(white_a(0.25), white_a(0.9))
@@ -191,7 +186,7 @@ pub(crate) fn answer_ring() -> Hsla {
 #[cfg(test)]
 mod tests {
     use super::{
-        GROUP_MUTED, MUTED, SURFACE, border, caption, chip, danger_fill, group_muted, group_raised,
+        GROUP_MUTED, MUTED, SURFACE, caption, chip, danger_fill, group_muted, group_raised,
         group_raised_over, group_surface, high_contrast, menu_surface, muted, surface, text,
     };
     use crate::ui::chat_theme::set_high_contrast;
@@ -256,17 +251,20 @@ mod tests {
     #[test]
     fn high_contrast_never_lowers_the_contrast() {
         set_high_contrast(false);
-        let normal = (ratio(text(), surface()), ratio(border(), menu_surface()));
+        let normal = (
+            ratio(text(), surface()),
+            ratio(super::glass_border(), menu_surface()),
+        );
         set_high_contrast(true);
         assert!(ratio(text(), surface()) >= normal.0);
-        assert!(ratio(border(), menu_surface()) >= normal.1);
+        assert!(ratio(super::glass_border(), menu_surface()) >= normal.1);
         set_high_contrast(false);
     }
 
     #[test]
     fn normal_themes_keep_the_old_literals() {
         set_high_contrast(false);
-        let pairs: [(Hsla, Hsla); 22] = [
+        let pairs: [(Hsla, Hsla); 21] = [
             (surface(), rgb(0x1b1f23).into()),
             (group_surface(), rgb(0x1a2026).into()),
             (group_raised(), rgb(0x2c333d).into()),
@@ -274,7 +272,6 @@ mod tests {
             (menu_surface(), rgb(0x2a2f35).into()),
             (muted(), rgb(0xaaabac).into()),
             (group_muted(), rgb(0xa3a9b0).into()),
-            (border(), hsla(0., 0., 1., 0.12)),
             (super::glass_border(), hsla(0., 0., 1., 0.25)),
             (text(), hsla(0., 0., 1., 1.)),
             (super::glass(), hsla(0., 0., 0., 0.55)),

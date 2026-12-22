@@ -311,13 +311,15 @@ impl QiroApp {
 
 /// The menu itself; Add to folder opens a submenu of folders.
 pub(in crate::ui) fn fill_profile_menu(
-    mut menu: PopupMenu,
+    menu: PopupMenu,
     model: &ProfileMenuModel,
     owner: &WeakEntity<QiroApp>,
     window: &mut Window,
     cx: &mut Context<PopupMenu>,
 ) -> PopupMenu {
     let target = model.target;
+    // mokaGram's `menuWithIcons`: as wide as its longest row, 156 to 300.
+    let mut menu = menu.min_w(px(156.)).max_w(px(300.));
     for &entry in &model.entries {
         let (label, icon) = entry_label(entry);
         if entry == ProfileMenuEntry::AddToFolder {
@@ -371,19 +373,19 @@ pub(in crate::ui) fn fill_profile_menu(
     menu
 }
 
-/// Qiro's profile menu row: 40 high, a 20 outline icon, 15 text; the
-/// kit's large row is 34 with 16 text.
+/// A row of the profile menu: the kit's 32 high row with a red variant.
 fn extras_row(icon: IconName, label: &'static str, danger: bool, cx: &App) -> Div {
     let theme = cx.theme();
     div()
         .flex()
         .items_center()
         .gap(px(12.))
-        .h(px(40.))
-        .text_size(px(15.))
+        .h(px(32.))
+        .min_w_0()
+        .text_sm()
         .when(danger, |row| row.text_color(theme.danger))
-        .child(Icon::new(icon).size(px(20.)))
-        .child(label)
+        .child(crate::ui::pressable::row_icon(icon))
+        .child(div().min_w_0().truncate().child(label))
 }
 
 fn entry_label(entry: ProfileMenuEntry) -> (&'static str, IconName) {
@@ -398,7 +400,7 @@ fn entry_label(entry: ProfileMenuEntry) -> (&'static str, IconName) {
         E::AddMembers { channel: false } => (tr(keys::CHANNEL_ADD_MEMBERS), IconName::UserPlus),
         E::AddMembers { channel: true } => (tr(keys::CHANNEL_ADD_USERS), IconName::UserPlus),
         E::SendGift => (tr(keys::PROFILE_GIFT_PREMIUM), IconName::Gift),
-        E::Statistics => (tr(keys::STATS_TITLE), IconName::ChartBar),
+        E::Statistics => (tr(keys::STATS_TITLE), IconName::ChartColumn),
         E::Boosts => (tr(keys::BOOSTS_TITLE), IconName::Zap),
         E::BoostChat { group: false } => (tr(keys::BOOST_CHANNEL_BUTTON), IconName::Zap),
         E::BoostChat { group: true } => (tr(keys::BOOST_GROUP_BUTTON), IconName::Zap),
@@ -428,8 +430,8 @@ fn entry_label(entry: ProfileMenuEntry) -> (&'static str, IconName) {
 fn block_label(bot: bool, blocked: bool) -> (&'static str, IconName) {
     match (bot, blocked) {
         (true, true) => (tr(keys::PROFILE_RESTART_BOT), IconName::RotateCcw),
-        (true, false) => (tr(keys::PROFILE_BLOCK_BOT), IconName::Ban),
+        (true, false) => (tr(keys::PROFILE_BLOCK_BOT), IconName::Hand),
         (false, true) => (tr(keys::PROFILE_UNBLOCK_USER), IconName::UserCheck),
-        (false, false) => (tr(keys::PROFILE_BLOCK_USER), IconName::Ban),
+        (false, false) => (tr(keys::PROFILE_BLOCK_USER), IconName::Hand),
     }
 }

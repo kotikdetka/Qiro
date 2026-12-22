@@ -100,9 +100,8 @@ pub(in crate::ui) fn sticker_attachment(
         })
         .child(
             div()
-                .text_size(px(56.))
                 .opacity(if downloading_now { 0.35 } else { 0.6 })
-                .child(glyph),
+                .child(crate::ui::emoji_sprites::drawn(&glyph, px(56.))),
         )
         .into_any_element()
 }

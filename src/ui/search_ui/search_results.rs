@@ -47,7 +47,12 @@ impl QiroApp {
                             .chats
                             .get(&hit.chat_id.0)
                             .map(|c| c.title.clone())
-                            .unwrap_or_else(|| format!("chat {}", hit.chat_id.0));
+                            .unwrap_or_else(|| {
+                                tr_with(
+                                    keys::Q_CORE_CHAT,
+                                    &[("chat_id", &hit.chat_id.0.to_string())],
+                                )
+                            });
                         (
                             hit.chat_id,
                             hit.message_id,
@@ -67,7 +72,13 @@ impl QiroApp {
                         s.chats
                             .get(&id.0)
                             .map(|chat| (chat.id, chat.title.clone(), chat.sidebar_preview()))
-                            .unwrap_or_else(|| (id, format!("chat {}", id.0), String::new()))
+                            .unwrap_or_else(|| {
+                                (
+                                    id,
+                                    tr_with(keys::Q_CORE_CHAT_3, &[("id", &id.0.to_string())]),
+                                    String::new(),
+                                )
+                            })
                     })
                     .collect()
             })
@@ -85,7 +96,13 @@ impl QiroApp {
                         s.chats
                             .get(&id.0)
                             .map(|chat| (chat.id, chat.title.clone(), chat.sidebar_preview()))
-                            .unwrap_or_else(|| (*id, format!("chat {}", id.0), String::new()))
+                            .unwrap_or_else(|| {
+                                (
+                                    *id,
+                                    tr_with(keys::Q_CORE_CHAT_3, &[("id", &id.0.to_string())]),
+                                    String::new(),
+                                )
+                            })
                     })
                     .collect()
             })
@@ -107,6 +124,7 @@ impl QiroApp {
         let has_results = !chats.is_empty() || !public_chats.is_empty() || !messages.is_empty();
         // Only states the results don't already show: still loading with
         // nothing yet, nothing found, failure.
+        let mut waiting = false;
         let hint = match status {
             _ if apps_scope || channels_idle || tab == SearchTab::Downloads => String::new(),
             _ if tab == SearchTab::Posts && query.trim().is_empty() => tab.idle_hint().to_string(),
@@ -119,10 +137,10 @@ impl QiroApp {
                 tr_with(keys::Q_CHAT_SEARCHING_3, &[("query", &query.to_string())])
             }
             SearchStateView::Searching if has_results => String::new(),
-            SearchStateView::Searching if recents => {
-                tr(keys::Q_CHAT_LOADING_RECENT_CHATS).to_string()
+            SearchStateView::Searching if recents || browsing_media => {
+                waiting = true;
+                String::new()
             }
-            SearchStateView::Searching if browsing_media => tr(keys::Q_CHAT_LOADING_2).to_string(),
             SearchStateView::Searching => {
                 tr_with(keys::Q_CHAT_SEARCHING_3, &[("query", &query.to_string())])
             }
@@ -221,6 +239,9 @@ impl QiroApp {
             })
             .when_some(self.search_community_filter_chips(cx), |this, chips| {
                 this.child(chips)
+            })
+            .when(waiting, |this| {
+                this.child(crate::ui::scroll_load::waiting_block("search-waiting"))
             })
             .when(!hint.is_empty(), |this| {
                 // Centred with air around it, so a long query wraps as a

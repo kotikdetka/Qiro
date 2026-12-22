@@ -7,9 +7,10 @@
 //! `deleteStickerSet`); every success refreshes the open set
 //! (`getStickerSet`) the way tdesktop re-applies the answered set.
 use crate::ids::FileId;
+use crate::lang::{keys, tr};
 use crate::state::*;
 use crate::sticker_set_box::{
-    ADD_EXISTING_FAILED_NOTE, ADDED_NOTE, EMOJI_ADDED_NOTE, UPLOAD_FAILED_NOTE,
+    add_existing_failed_note, added_note, emoji_added_note, upload_failed_note,
 };
 
 /// Edits of an owned set; wrapped as
@@ -372,7 +373,11 @@ impl Session {
         match purpose {
             StickerCreatorPurpose::AddNewSticker { emoji, .. }
             | StickerCreatorPurpose::AddExistingSticker { emoji, .. } => {
-                let note = if emoji { EMOJI_ADDED_NOTE } else { ADDED_NOTE };
+                let note = if emoji {
+                    emoji_added_note()
+                } else {
+                    added_note()
+                };
                 self.finish_sticker_set_edit(set_id, request, Some(note.into()), true);
             }
             StickerCreatorPurpose::RemoveSticker { file_id, .. } => {
@@ -424,21 +429,21 @@ impl Session {
             return;
         };
         let note = match purpose {
-            StickerCreatorPurpose::AddNewSticker { .. } => UPLOAD_FAILED_NOTE.to_string(),
+            StickerCreatorPurpose::AddNewSticker { .. } => upload_failed_note().to_string(),
             StickerCreatorPurpose::AddExistingSticker { .. } => {
-                ADD_EXISTING_FAILED_NOTE.to_string()
+                add_existing_failed_note().to_string()
             }
             StickerCreatorPurpose::RemoveSticker { .. } => {
-                call_request_error_line(err, "Couldn't delete the sticker")
+                call_request_error_line(err, tr(keys::Q_CORE_COULDNT_DELETE_THE_STICKER))
             }
             StickerCreatorPurpose::MoveSticker { .. } => {
-                call_request_error_line(err, "Couldn't move the sticker")
+                call_request_error_line(err, tr(keys::Q_CORE_COULDNT_MOVE_THE_STICKER))
             }
             StickerCreatorPurpose::RenameSet { .. } => {
-                call_request_error_line(err, "Couldn't rename the set")
+                call_request_error_line(err, tr(keys::Q_CORE_COULDNT_RENAME_THE_SET))
             }
             StickerCreatorPurpose::DeleteSet { .. } => {
-                call_request_error_line(err, "Couldn't delete the set")
+                call_request_error_line(err, tr(keys::Q_CORE_COULDNT_DELETE_THE_SET))
             }
         };
         // A failed move or remove left the box out of step with the

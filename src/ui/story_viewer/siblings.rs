@@ -118,8 +118,9 @@ impl QiroApp {
                 .flex_none()
                 .w(px(width))
                 .h(px(height))
-                .rounded_md()
+                .rounded(px(chrome::MEDIA_RADIUS))
                 .overflow_hidden()
+                .clip_rounded()
                 .role(gpui_kit::Role::Button)
                 .aria_label(tr_with(
                     keys::Q_MEDIA_OPEN_STORIES_FOR,

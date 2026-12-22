@@ -4,6 +4,7 @@
 //! `userFullInfo.business_info` (TDLib sends `updateUserFullInfo` after a
 //! successful `setBusiness*`).
 use crate::business_settings::{BusinessSettingKind, TimeZone, save_error_line};
+use crate::lang::{keys, tr_with};
 use crate::state::*;
 
 /// The part of the Business screens a refusal belongs to: a screen draws
@@ -134,7 +135,10 @@ impl Session {
                 // it from there ([`BusinessSettingsState::refusal`]).
                 state.time_zones.failed(
                     pending_id,
-                    format!("Couldn't load the time zones: {}", error_reason(err)),
+                    tr_with(
+                        keys::Q_CORE_COULDNT_LOAD_THE_TIME_ZONES,
+                        &[("err", &error_reason(err))],
+                    ),
                     false,
                 );
             }

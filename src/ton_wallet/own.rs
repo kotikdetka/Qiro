@@ -4,6 +4,7 @@
 //! here holds a key: an encrypted comment is kept only as a flag, never
 //! as its bytes.
 
+use crate::lang::{keys, tr, tr_with};
 use crate::telegram::envelope::ParsedFile;
 use crate::telegram::envelope::parse_file;
 use serde_json::Value;
@@ -106,7 +107,7 @@ impl WalletNft {
     /// `Wallet.Transaction.Collectible`).
     pub fn title(&self) -> &str {
         if self.name.trim().is_empty() {
-            "Collectible"
+            tr(keys::Q_CORE_COLLECTIBLE)
         } else {
             self.name.as_str()
         }
@@ -275,19 +276,21 @@ impl WalletTx {
     /// provider for a top-up, "Failed" when it failed.
     pub fn subtitle(&self) -> String {
         if self.failed() {
-            return "Failed".into();
+            return tr(keys::SR_CHAT_FAILED).into();
         }
         let from_user = self.peer_user_id != 0;
         match &self.kind {
-            TxKind::KeyChange => "Key Update".into(),
+            TxKind::KeyChange => tr(keys::Q_CORE_KEY_UPDATE).into(),
             TxKind::OnRampDeposit { provider, .. } if !provider.is_empty() => provider.clone(),
-            TxKind::NftTransfer { .. } if self.is_incoming() => "Incoming collectible".into(),
-            TxKind::NftTransfer { .. } => "Outgoing collectible".into(),
-            _ if self.is_incoming() && from_user => "Incoming transfer".into(),
-            _ if self.is_incoming() => "Deposit".into(),
+            TxKind::NftTransfer { .. } if self.is_incoming() => {
+                tr(keys::Q_CORE_INCOMING_COLLECTIBLE).into()
+            }
+            TxKind::NftTransfer { .. } => tr(keys::Q_CORE_OUTGOING_COLLECTIBLE).into(),
+            _ if self.is_incoming() && from_user => tr(keys::Q_CORE_INCOMING_TRANSFER).into(),
+            _ if self.is_incoming() => tr(keys::Q_CORE_DEPOSIT).into(),
             TxKind::Unknown => String::new(),
-            _ if from_user => "Outgoing transfer".into(),
-            _ => "Withdrawal".into(),
+            _ if from_user => tr(keys::Q_CORE_OUTGOING_TRANSFER).into(),
+            _ => tr(keys::Q_CORE_WITHDRAWAL).into(),
         }
     }
 
@@ -304,12 +307,13 @@ impl WalletTx {
         match &self.kind {
             TxKind::Transfer { amount, .. } => signed(*amount, 3),
             TxKind::OnRampDeposit { amount, .. } => signed(amount.saturating_abs(), 3),
-            TxKind::NftTransfer { .. } => {
-                format!(
-                    "{}1 item",
-                    if self.is_incoming() { '+' } else { '\u{2013}' }
-                )
-            }
+            TxKind::NftTransfer { .. } => tr_with(
+                keys::Q_CORE_1_ITEM,
+                &[(
+                    "u",
+                    &(if self.is_incoming() { '+' } else { '\u{2013}' }).to_string(),
+                )],
+            ),
             TxKind::KeyChange => signed(-self.fee_amount.saturating_abs(), 5),
             TxKind::Unknown => String::new(),
         }
@@ -359,7 +363,7 @@ pub fn counterparty(peer_address: &str, peer_domain: &str) -> String {
     }
     let chars: Vec<char> = peer_address.chars().collect();
     if chars.is_empty() {
-        return "Unknown Address".into();
+        return tr(keys::Q_CORE_UNKNOWN_ADDRESS).into();
     }
     const EDGE: usize = 4;
     if chars.len() <= EDGE * 2 {

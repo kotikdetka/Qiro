@@ -702,6 +702,7 @@ impl QiroApp {
                 [self.setting_spot(
                     &["language.interface_language"],
                     div()
+                        // square: a hairline divider; the rows round their own hover.
                         .id("language-rows")
                         .flex()
                         .flex_col()

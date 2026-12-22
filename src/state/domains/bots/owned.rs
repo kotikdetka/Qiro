@@ -1,5 +1,6 @@
 //! Editing a bot the viewer owns and creating a managed one (see
 //! `crate::owned_bots` for what tdesktop does).
+use crate::lang::{keys, tr, tr_with};
 use crate::state::*;
 
 /// One of the bot's two texts as the server holds it. Each stage names the
@@ -381,14 +382,17 @@ impl Session {
             | BotsPurpose::SetBotAbout { .. }
             | BotsPurpose::SetBotPhoto { .. } => {
                 let what = match purpose {
-                    BotsPurpose::SetBotName { .. } => "the name",
-                    BotsPurpose::SetBotAbout { .. } => "the about text",
-                    _ => "the photo",
+                    BotsPurpose::SetBotName { .. } => tr(keys::Q_CORE_THE_NAME),
+                    BotsPurpose::SetBotAbout { .. } => tr(keys::Q_CORE_THE_ABOUT_TEXT),
+                    _ => tr(keys::Q_CORE_THE_PHOTO),
                 };
                 if let Some(edit) = self.bots.owned.edit.as_mut()
                     && let Some(save) = edit.save_of(purpose, pending)
                 {
-                    *save = BotSave::Failed(format!("Could not save {what} (error {}).", err.code));
+                    *save = BotSave::Failed(tr_with(
+                        keys::Q_CORE_COULD_NOT_SAVE_ERROR,
+                        &[("what", &what.to_string()), ("code", &err.code.to_string())],
+                    ));
                 }
             }
             BotsPurpose::CheckBotUsername => {
@@ -418,10 +422,12 @@ impl Session {
                         return true;
                     }
                     create.stage = CreateStage::Failed(err.flood_notice().unwrap_or_else(|| {
-                        format!(
-                            "Could not create the bot (error {}). {}",
-                            err.code,
-                            crate::owned_bots::CREATE_FAILED_HINT
+                        tr_with(
+                            keys::Q_CORE_COULD_NOT_CREATE_THE_BOT_ERROR,
+                            &[
+                                ("code", &err.code.to_string()),
+                                ("", &(crate::owned_bots::CREATE_FAILED_HINT).to_string()),
+                            ],
                         )
                     }));
                 }

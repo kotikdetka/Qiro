@@ -13,6 +13,7 @@ use crate::calls::engine::EXTERNAL_AUDIO_RATE;
 use crate::cpal_stream::{
     RequestedInput, StreamErrors, device_name_matches, downmix_into, requested_input,
 };
+use crate::lang::{keys, tr_with};
 use crate::locks::LockExt;
 use crate::resample::Resampler;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -125,7 +126,10 @@ impl MicCapture for CpalMic {
                 let Some(err) = errors.check(err) else {
                     return;
                 };
-                let text = format!("Microphone stopped: {err}");
+                let text = tr_with(
+                    keys::Q_CORE_MICROPHONE_STOPPED,
+                    &[("err", &err.to_string())],
+                );
                 health.failed(&text);
                 let failure = if crate::voice_input::is_permission_error(&err) {
                     CaptureError::Permission(crate::voice_input::friendly_error(&err))
@@ -142,8 +146,9 @@ impl MicCapture for CpalMic {
             SampleFormat::U16 => build::<u16>(&device, config, ctx, on_error),
             SampleFormat::I24 => build::<I24>(&device, config, ctx, on_error),
             SampleFormat::I32 => build::<i32>(&device, config, ctx, on_error),
-            other => Err(CaptureError::Unsupported(format!(
-                "Unsupported microphone format ({other:?})."
+            other => Err(CaptureError::Unsupported(tr_with(
+                keys::Q_CORE_UNSUPPORTED_MICROPHONE_FORMAT,
+                &[("other", &format!("{other:?}"))],
             ))),
         }?;
         stream.play().map_err(|err| classify(&err))?;

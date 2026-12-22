@@ -5,6 +5,8 @@
 //! untouched via `PrivacyRuleDetail::extra_rules`.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, trn};
+
 pub mod prefs;
 
 use crate::ids::RequestId;
@@ -521,15 +523,10 @@ pub const SESSION_TTL_DAYS: [i32; 5] = [7, 30, 90, 180, 365];
 /// B13: tdesktop `SelfDestructionBox::DaysLabel` — whole months above 25
 /// days, else whole weeks.
 pub fn session_ttl_label(days: i32) -> String {
-    let (count, unit) = if days > 25 {
-        ((days / 30).max(1), "month")
+    if days > 25 {
+        trn(keys::MONTHS, (days / 30).max(1))
     } else {
-        ((days / 7).max(1), "week")
-    };
-    if count == 1 {
-        format!("1 {unit}")
-    } else {
-        format!("{count} {unit}s")
+        trn(keys::WEEKS, (days / 7).max(1))
     }
 }
 

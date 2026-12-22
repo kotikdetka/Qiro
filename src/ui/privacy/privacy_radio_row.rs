@@ -114,7 +114,7 @@ impl QiroApp {
             .child(
                 div()
                     .text_size(px(13.))
-                    .text_color(cx.theme().muted_foreground)
+                    .text_color(cx.theme().primary)
                     .child(if count == 0 {
                         tr(keys::SETTINGS_NO_BLOCKED_USERS).to_string()
                     } else {
@@ -419,6 +419,7 @@ impl QiroApp {
                         this.edit_exception_flag(target, kind, flag, on, cx);
                     })),
             )
+            .switch_row()
             .into_any_element()
     }
 
@@ -446,12 +447,13 @@ impl QiroApp {
                     Button::new("privacy-contacts-retry")
                         .small()
                         .label(tr(keys::Q_PEOPLE_RETRY))
-                        .ghost()
+                        .secondary()
+                        .rounded_full()
                         .on_click(cx.listener(|this, _, _, cx| this.retry_contacts(cx))),
                 )
                 .into_any_element()
         } else if loading {
-            line(tr(keys::Q_PEOPLE_LOADING_CONTACTS)).into_any_element()
+            crate::ui::scroll_load::waiting_block("privacy-contacts-loading").into_any_element()
         } else {
             line(tr(keys::Q_PREFS_NO_MORE_CONTACTS)).into_any_element()
         }

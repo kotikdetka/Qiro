@@ -148,7 +148,24 @@ impl DialogButtonProps {
             .unwrap_or_else(|| Rc::new(|_, _, _| {}))
     }
 
-    pub(crate) fn render_ok(&self, _: &mut Window, _: &mut App) -> AnyElement {
+    /// qiro: an alert's button, a pill 34 high whose text alone is coloured
+    /// (red for a dangerous answer), as in the app's own confirm boxes.
+    fn alert_button(button: Button, variant: ButtonVariant, cx: &App) -> Button {
+        button
+            .with_variant(ButtonVariant::Ghost)
+            .h(gpui::px(34.))
+            .px(gpui::px(14.))
+            .rounded_full()
+            .font_semibold()
+            .text_size(gpui::px(14.))
+            .text_color(if matches!(variant, ButtonVariant::Danger) {
+                cx.theme().danger
+            } else {
+                cx.theme().primary
+            })
+    }
+
+    pub(crate) fn render_ok(&self, _: &mut Window, cx: &mut App) -> AnyElement {
         let ok_text = self
             .ok_text
             .clone()
@@ -156,15 +173,17 @@ impl DialogButtonProps {
 
         DialogButton {
             anchor_key: "dialog-ok-anchor",
-            button: Button::new("ok")
-                .label(ok_text)
-                .with_variant(self.ok_variant.unwrap_or(ButtonVariant::Primary)),
+            button: Self::alert_button(
+                Button::new("ok").label(ok_text),
+                self.ok_variant.unwrap_or(ButtonVariant::Primary),
+                cx,
+            ),
             action: Rc::new(Confirm { secondary: false }),
         }
         .into_any_element()
     }
 
-    pub(crate) fn render_cancel(&self, _: &mut Window, _: &mut App) -> AnyElement {
+    pub(crate) fn render_cancel(&self, _: &mut Window, cx: &mut App) -> AnyElement {
         let cancel_text = self
             .cancel_text
             .clone()
@@ -172,9 +191,11 @@ impl DialogButtonProps {
 
         DialogButton {
             anchor_key: "dialog-cancel-anchor",
-            button: Button::new("cancel")
-                .label(cancel_text)
-                .with_variant(self.cancel_variant.unwrap_or_default()),
+            button: Self::alert_button(
+                Button::new("cancel").label(cancel_text),
+                self.cancel_variant.unwrap_or_default(),
+                cx,
+            ),
             action: Rc::new(Cancel),
         }
         .into_any_element()
@@ -208,6 +229,8 @@ pub(crate) struct DialogProps {
     max_width: Option<Pixels>,
     margin_top: Option<Pixels>,
     centered: bool,
+    /// Qiro: edge to edge over the whole window, no margin and no corners.
+    full_window: bool,
     close_button: bool,
     back_button: bool,
     /// What the back arrow does instead of closing the dialog.
@@ -216,6 +239,7 @@ pub(crate) struct DialogProps {
 
     overlay: bool,
     overlay_closable: bool,
+    on_backdrop_press: Option<BackdropPress>,
     pub(crate) overlay_visible: bool,
     keyboard: bool,
     entrance: DialogEntrance,
@@ -227,6 +251,7 @@ impl Default for DialogProps {
             margin_top: None,
             // DESIGN.md: a dialog sits in the middle of the window.
             centered: true,
+            full_window: false,
             width: px(448.),
             max_width: None,
             overlay: true,
@@ -237,10 +262,14 @@ impl Default for DialogProps {
             on_back: None,
             title_size: None,
             overlay_closable: true,
+            on_backdrop_press: None,
             entrance: DialogEntrance::default(),
         }
     }
 }
+
+/// What a press on the backdrop runs, before the dialog closes.
+type BackdropPress = Rc<dyn Fn(&mut Window, &mut App)>;
 
 enum BaseDialogRoot {
     Dialog(gpui_base::Dialog),
@@ -309,6 +338,19 @@ impl BaseDialogRoot {
     }
     fn request_close(self, handler: impl Fn(bool, &mut Window, &mut App) + 'static) -> Self {
         map_base_root!(self, request_close(handler))
+    }
+    fn on_backdrop_press(self, handler: BackdropPress) -> Self {
+        match self {
+            Self::Dialog(root) => {
+                Self::Dialog(root.on_open_change(move |_, reason, window, cx| {
+                    if reason == gpui_base::DialogChangeReason::BackdropPress {
+                        handler(window, cx);
+                    }
+                }))
+            }
+            // An alert never closes from its backdrop.
+            Self::AlertDialog(root) => Self::AlertDialog(root),
+        }
     }
 }
 
@@ -564,6 +606,11 @@ impl Dialog {
         self
     }
 
+    /// Whether this is a bare question: no ✕ and exactly `width` wide.
+    pub fn is_bare(&self, width: Pixels) -> bool {
+        !self.props.close_button && self.props.width == width
+    }
+
     pub fn close_button(mut self, close_button: bool) -> Self {
         self.props.close_button = close_button;
         self
@@ -581,6 +628,13 @@ impl Dialog {
     /// place of the [`Self::margin_top`] offset.
     pub fn centered(mut self) -> Self {
         self.props.centered = true;
+        self
+    }
+
+    /// Qiro: the dialog covers the whole window, edge to edge (the photo and
+    /// video editors), in place of any width and top offset.
+    pub fn full_window(mut self) -> Self {
+        self.props.full_window = true;
         self
     }
 
@@ -619,6 +673,13 @@ impl Dialog {
     /// When the overlay is clicked, the dialog will be closed.
     pub fn overlay_closable(mut self, overlay_closable: bool) -> Self {
         self.props.overlay_closable = overlay_closable;
+        self
+    }
+
+    /// Called when a press on the backdrop closes the dialog, before it does:
+    /// `on_close` alone does not tell that press from the close button.
+    pub fn on_backdrop_press(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.props.on_backdrop_press = Some(Rc::new(handler));
         self
     }
 
@@ -751,9 +812,18 @@ impl RenderOnce for Dialog {
         // the window. A dialog that fits keeps `margin_top` (a tenth of the
         // viewport by default); an overflowing one is snapped up to this edge
         // margin so that the preferred offset does not waste usable height.
-        let margin = cx.theme().spacing_tokens().lg;
-        let layer_offset = px(self.stack_depth as f32 * 16.);
-        let (anchor, y) = if self.props.centered {
+        let full_window = self.props.full_window;
+        let (margin, layer_offset) = if full_window {
+            (px(0.), px(0.))
+        } else {
+            (
+                cx.theme().spacing_tokens().lg,
+                px(self.stack_depth as f32 * 16.),
+            )
+        };
+        let (anchor, y) = if full_window {
+            (Anchor::TopLeft, px(0.))
+        } else if self.props.centered {
             (Anchor::LeftCenter, view_size.height / 2.)
         } else {
             let y = self.props.margin_top.unwrap_or(view_size.height / 10.);
@@ -764,22 +834,22 @@ impl RenderOnce for Dialog {
         let motion = cx.theme().motion_tokens();
         let closing = self.motion.is_some_and(|motion| motion.closing);
         let close_space = self.props.close_button;
-        // Only a titled box with its ✕ gets the arrow: a bare confirmation
-        // has neither, and the arrow would sit on its text.
+        // A box with its ✕ gets the arrow, titled or not (Stars draws its
+        // title in the body); a bare confirmation has no ✕ and no arrow.
         let back_space =
-            (self.props.back_button || self.props.on_back.is_some())
-                && self.props.close_button
-                && self.title.is_some();
+            (self.props.back_button || self.props.on_back.is_some()) && self.props.close_button;
         let title_size = self.props.title_size;
         let visibility = self
             .motion
             .map_or(1.0, |motion| motion.visibility.clamp(0., 1.));
         let fade_overlay = closing && self.props.overlay_visible;
         let travel = motion.distance_short.to_pixels(window.rem_size());
-        let width = self
-            .props
-            .width
-            .min((view_size.width - margin * 2.).max(px(0.)));
+        let preferred_width = if full_window {
+            view_size.width
+        } else {
+            self.props.width
+        };
+        let width = preferred_width.min((view_size.width - margin * 2.).max(px(0.)));
         let x = (view_size.width - width) / 2.;
         let max_height = (view_size.height - margin * 2. - layer_offset).max(px(0.));
 
@@ -810,8 +880,12 @@ impl RenderOnce for Dialog {
         // QIRO: the app's popover shape may give dialogs another radius.
         // Qiro (Qiro boxes): with the app's shape the box has no edge.
         let shape = crate::popover_shape::popover_shape(window, cx);
-        let dialog_edge = shape.is_none();
-        let dialog_radius = shape.map_or(cx.theme().radius_lg, |shape| shape.dialog_radius);
+        let dialog_edge = shape.is_none() && !full_window;
+        let dialog_radius = if full_window {
+            px(0.)
+        } else {
+            shape.map_or(cx.theme().radius_lg, |shape| shape.dialog_radius)
+        };
         let surface_wrap = self.surface_wrap.take();
         let wrap_surface = move |surface: AnyElement| match surface_wrap {
             Some(wrap) => wrap(surface),
@@ -850,6 +924,9 @@ impl RenderOnce for Dialog {
                             .accessibility_description(self.accessible_description.clone())
                             .close_on_escape(self.props.keyboard && !closing)
                             .close_on_backdrop_press(self.props.overlay_closable && !closing)
+                            .when_some(self.props.on_backdrop_press.clone(), |this, handler| {
+                                this.on_backdrop_press(handler)
+                            })
                             .dismiss_below_y(cx.theme().title_bar_height)
                             .when(self.props.overlay && !closing, |this| {
                                 this.backdrop(
@@ -903,7 +980,11 @@ impl RenderOnce for Dialog {
                                         .px_0()
                                         .occlude()
                                         .w(width)
-                                        .when_some(self.props.max_width, |this, w| this.max_w(w))
+                                        .when(full_window, |this| this.h(max_height))
+                                        .when_some(
+                                            self.props.max_width.filter(|_| !full_window),
+                                            |this, w| this.max_w(w),
+                                        )
                                         .max_h(max_height)
                                         .child(
                                             // Both this and the body clip their content. The
@@ -940,6 +1021,11 @@ impl RenderOnce for Dialog {
                                                                 paddings.right + px(44.)
                                                             } else {
                                                                 paddings.right
+                                                            })
+                                                            // qiro: the body starts 56 down, under
+                                                            // the round buttons, not beside them.
+                                                            .when(back_space || close_space, |t| {
+                                                                t.pb(px(10.))
                                                             })
                                                             .when_some(title_size, |t, size| {
                                                                 t.text_size(size)
@@ -981,7 +1067,7 @@ impl RenderOnce for Dialog {
                                                 div()
                                                     .pl(paddings.left)
                                                     .pr(paddings.right)
-                                                    .child(footer),
+                                                    .child(super::footer_pills::FooterPills(footer)),
                                             )
                                         })
                                         .children(back_space.then(|| {
@@ -1000,18 +1086,22 @@ impl RenderOnce for Dialog {
                                                             .size(px(36.))
                                                             .bg(back_bg)
                                                             .icon(IconName::ArrowLeft)
-                                                            .accessibility_label("Back")
+                                                            .accessibility_label(t!("Dialog.back").to_string())
                                                             .on_click(move |event, window, cx| {
                                                                 on_back(event, window, cx)
                                                             }),
                                                     )
                                                     .into_any_element();
                                             }
-                                            gpui_base::DialogClose::new()
+                                            // qiro: its own id scope. Both controls are a
+                                            // `DialogClose`, and with one id between them the
+                                            // ✕ fell out of the accessibility tree.
+                                            div()
+                                                .id("dialog-back")
                                                 .absolute()
                                                 .top(top)
                                                 .left(left)
-                                                .trigger(|button| {
+                                                .child(gpui_base::DialogClose::new().trigger(|button| {
                                                     Button::new("back")
                                                         .with_base(button)
                                                         .ghost()
@@ -1019,8 +1109,8 @@ impl RenderOnce for Dialog {
                                                         .size(px(36.))
                                                         .bg(back_bg)
                                                         .icon(IconName::ArrowLeft)
-                                                        .accessibility_label("Back")
-                                                })
+                                                        .accessibility_label(t!("Dialog.back").to_string())
+                                                }))
                                                 .into_any_element()
                                         }))
                                         .children(self.props.close_button.then(|| {
@@ -1052,7 +1142,7 @@ impl RenderOnce for Dialog {
                                                         .size(px(36.))
                                                         .bg(close_bg)
                                                         .icon(IconName::Close)
-                                                        .accessibility_label("Close")
+                                                        .accessibility_label(t!("Dialog.close").to_string())
                                                 })
                                         }))
                                         .when(closing, |surface| {
@@ -1213,6 +1303,27 @@ pub(crate) mod tests {
         dialogs
     }
 
+    /// The back arrow and the ✕ are both a `DialogClose`: each stays its own
+    /// control for a screen reader and the keyboard.
+    #[cfg(feature = "test-support")]
+    #[gpui::test]
+    fn the_back_arrow_and_the_close_button_are_both_accessible(cx: &mut TestAppContext) {
+        let cx = window(cx, size(px(900.), px(600.)));
+        open(cx, |dialog, _, _| dialog.title("Page").back_button(true).child("body"));
+        cx.update(|window, _| {
+            let buttons = gpui_base::test_support::snapshots(window)
+                .into_iter()
+                .filter(|node| node.role() == Some(gpui::Role::Button))
+                .count();
+            assert_eq!(buttons, 2);
+        });
+        for _ in 0..2 {
+            cx.simulate_keystrokes("tab");
+        }
+        cx.simulate_keystrokes("enter");
+        cx.update(|window, cx| assert!(!window.has_active_dialog(cx)));
+    }
+
     /// A screen reader announces a dialog by its title, and an alert dialog
     /// with its description too, also when the alert is stacked on a dialog
     /// (#3595).
@@ -1318,6 +1429,19 @@ pub(crate) mod tests {
             footer.bottom() <= bounds.bottom(),
             "the footer was clipped below the dialog: footer {footer:?}, dialog {bounds:?}"
         );
+    }
+
+    /// A full-window dialog covers the window exactly, at any stack depth.
+    #[gpui::test]
+    fn a_full_window_dialog_leaves_no_edge(cx: &mut TestAppContext) {
+        let viewport = size(px(400.), px(300.));
+        let cx = window(cx, viewport);
+        open(cx, |dialog, _, _| dialog.title("Under").child("body"));
+        open(cx, |dialog, _, _| dialog.full_window().child("body"));
+
+        let bounds = surface(cx, 1);
+        assert_eq!(bounds.origin, point(px(0.), px(0.)));
+        assert_eq!(bounds.size, viewport);
     }
 
     /// `Dialog::button_props` overrides only the fields it sets.
@@ -1892,6 +2016,48 @@ pub(crate) mod tests {
         cx.update(|window, cx| assert!(input.focus_handle(cx).is_focused(window)));
         cx.simulate_input("draft");
         assert_eq!(input.read_with(cx, |input, _| input.value()), "draft");
+    }
+
+    /// qiro: two footer buttons are 44 high pills that fill the row; the
+    /// same buttons in the body keep their own size.
+    #[gpui::test]
+    fn footer_buttons_are_pills_sharing_the_row(cx: &mut TestAppContext) {
+        let cx = window(cx, size(px(1000.), px(800.)));
+        let pair = |name: &'static str| {
+            div()
+                .flex()
+                .gap_2()
+                .debug_selector(move || name.into())
+                .child(
+                    Button::new("cancel")
+                        .label("Cancel")
+                        .ghost()
+                        .debug_selector(move || format!("{name}-cancel")),
+                )
+                .child(
+                    Button::new("save")
+                        .label("Save")
+                        .primary()
+                        .debug_selector(move || format!("{name}-save")),
+                )
+        };
+        open(cx, move |dialog, _, _| {
+            dialog
+                .title("Rename")
+                .child(div().id("body").child(pair("body")))
+                .footer(div().id("footer").child(pair("footer")))
+        });
+        cx.background_executor
+            .advance_clock(*ANIMATION_DURATION + Duration::from_millis(1));
+        frame(cx);
+        let row = cx.debug_bounds("footer").unwrap();
+        let cancel = cx.debug_bounds("footer-cancel").unwrap();
+        let save = cx.debug_bounds("footer-save").unwrap();
+        assert_eq!(cancel.size.height, px(44.));
+        assert_eq!(save.size.height, px(44.));
+        assert!((cancel.left() - row.left()).abs() < px(1.));
+        assert!((save.right() - row.right()).abs() < px(1.));
+        assert!(cx.debug_bounds("body-save").unwrap().size.height < px(44.));
     }
 
     /// The focused input's ring is painted outside its border; the dialog's

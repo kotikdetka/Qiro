@@ -152,11 +152,6 @@ impl QiroApp {
             })
             .unwrap_or_default();
         let empty = sets.is_empty();
-        let empty_note = if loaded {
-            keys::Q_MISC_YOU_HAVE_NO_EMOJI_PACKS
-        } else {
-            keys::Q_MISC_LOADING_YOUR_EMOJI_PACKS
-        };
         let mut choices = div()
             .id("chat-appearance-packs")
             .flex()
@@ -191,7 +186,18 @@ impl QiroApp {
             ))
             .child(choices)
             .when(empty, |this| {
-                this.child(div().text_xs().text_color(muted).child(tr(empty_note)))
+                if loaded {
+                    this.child(
+                        div()
+                            .text_xs()
+                            .text_color(muted)
+                            .child(tr(keys::Q_MISC_YOU_HAVE_NO_EMOJI_PACKS)),
+                    )
+                } else {
+                    this.child(crate::ui::scroll_load::waiting_block(
+                        "chat-appearance-packs-loading",
+                    ))
+                }
             })
             .child(
                 div()

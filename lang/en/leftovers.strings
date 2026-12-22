@@ -127,7 +127,6 @@
 "qro_leftovers_sent_received" = "Sent {sent} · received {received}";
 "qro_leftovers_share_contact_with" = "Share {name}'s contact with {chat}?";
 "qro_leftovers_stars_balance_is" = "Your balance is ★{amount}.";
-"qro_leftovers_stickers" = "Stickers";
 "qro_leftovers_terms_delete_warning" = "Warning, this will irreversibly delete your Telegram account and all the data you store in the Telegram cloud.\n\nImportant: You can Cancel now and export your data first instead of losing it. (To do this, open Settings › Data & Storage › Export Telegram data.)";
 "qro_leftovers_thinking" = "Thinking…";
 "qro_leftovers_timer_set" = "timer {time}";

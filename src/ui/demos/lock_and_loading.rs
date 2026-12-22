@@ -55,8 +55,13 @@ impl QiroApp {
                 message_count: 1,
             }));
         }
+        // QIRO_DEMO_BUSINESS_VIEW=hours: Settings → Business → «Opening hours».
+        let hours = std::env::var("QIRO_DEMO_BUSINESS_VIEW").is_ok_and(|v| v == "hours");
+        if hours {
+            self.open_settings(None, cx);
+        }
         self.open_business(window, cx);
-        self.business_go(View::Greeting, window, cx);
+        self.business_go(if hours { View::Hours } else { View::Greeting }, window, cx);
         if info == "failed"
             && let Some(session) = self.demo_session.as_mut()
         {

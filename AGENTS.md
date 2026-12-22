@@ -29,6 +29,15 @@ Rules every person and coding agent follows in this repository.
   hex in a screen. Anything DESIGN.md does not cover: decide in its
   spirit and add the rule to DESIGN.md in the same change. If code and
   DESIGN.md disagree, bring them back in line in the same change.
+- **Rounded fills.** Everything that is highlighted or filled (hover,
+  selection, press, card, block, plate, button, slider, chart, tooltip)
+  is rounded per DESIGN.md. No square fills. CI
+  (`scripts/check-square-fills.py`) rejects a new hover/press fill or a
+  clickable `.bg(` with no `rounded*`.
+- **Motion.** Every appearance, disappearance, resize or page change is
+  animated (150–250 ms, DESIGN.md «Движение»). No jumps.
+- **Nested windows.** A window opened from another window opens over its
+  parent or as its next page, and closing it returns to the parent.
 - **Verify UI changes in the real app** with the offline screenshot demos
   (.claude/skills/verify).
 - **Delete branches after merge.** GitHub deletes a PR's head branch
@@ -47,5 +56,6 @@ python3 scripts/check-refcell-borrows.py
 python3 scripts/check-screen-state.py
 python3 scripts/check-window-scope.py
 python3 scripts/check-layout-style.py
+python3 scripts/check-square-fills.py
 bash scripts/check-file-size.sh
 ```

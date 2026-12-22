@@ -15,7 +15,7 @@ mod join;
 mod layer;
 mod revenue;
 mod setup;
-mod starref_boxes;
+pub(in crate::ui) mod starref_boxes;
 #[cfg(test)]
 #[cfg(feature = "demo-capture")]
 mod tests;
@@ -23,6 +23,7 @@ mod withdraw;
 
 pub(in crate::ui) use icons::*;
 pub(crate) use layer::EarnLayer;
+pub(in crate::ui) use layer::layer_top;
 
 use super::app::QiroApp;
 use super::chat_theme::text_muted;
@@ -34,7 +35,9 @@ use qiro::lang::{keys, tr};
 use qiro::state::{InfoPanelTarget, Session};
 
 /// tdesktop's "Learn more ›" link text.
-pub(super) const LEARN_MORE: &str = "Learn more \u{203A}";
+pub(super) fn learn_more() -> &'static str {
+    tr(keys::Q_MONEY_LEARN_MORE)
+}
 
 /// A section header (tdesktop `AddHeader` / `AddSubsectionTitle`).
 pub(super) fn header(text: impl Into<SharedString>, cx: &App) -> Div {
@@ -42,7 +45,7 @@ pub(super) fn header(text: impl Into<SharedString>, cx: &App) -> Div {
         .pt_1()
         .text_sm()
         .font_semibold()
-        .text_color(cx.theme().primary)
+        .text_color(cx.theme().foreground)
         .child(text.into())
 }
 
@@ -85,45 +88,30 @@ pub(super) fn about_link(
     )
 }
 
-/// The page's side padding inside the layer; the bands below reach
-/// past it to the layer's edges.
-const PAGE_INSET: f32 = 16.;
+/// The page's side padding inside the layer (mokaGram: cards 14 from
+/// the window's edge).
+const PAGE_INSET: f32 = 14.;
+/// mokaGram: the space between two cards.
+pub(in crate::ui) const CARD_GAP: f32 = 8.;
+/// mokaGram: a card's corner and its inner padding.
+const CARD_RADIUS: f32 = 22.;
+const CARD_PADDING: f32 = 14.;
 
-/// The band between blocks (tdesktop `AddDivider`), edge to edge.
-pub(super) fn divider(cx: &App) -> Div {
+/// One block of a page (mokaGram): a filled card on the layer. The
+/// statistics page uses it too.
+pub(in crate::ui) fn card(cx: &App) -> Div {
     div()
-        .mx(px(-PAGE_INSET))
-        .h(px(8.))
-        .flex_none()
-        .bg(cx.theme().muted)
-        .border_y_1()
-        .border_color(cx.theme().border)
+        .flex()
+        .flex_col()
+        .gap_3()
+        .p(px(CARD_PADDING))
+        .rounded(px(CARD_RADIUS))
+        .bg(cx.theme().tokens.group_box)
 }
 
-/// Gray text on the divider band (tdesktop `DividerLabel` and
-/// `AddDividerText`), edge to edge; the text keeps WCAG AA on the band.
-pub(super) fn divider_label(content: Div, cx: &App) -> Div {
-    div()
-        .mx(px(-PAGE_INSET))
-        .px(px(PAGE_INSET))
-        .py_2p5()
-        .bg(cx.theme().muted)
-        .border_y_1()
-        .border_color(cx.theme().border)
-        .child(content.text_color(readable_on(text_muted().into(), cx.theme().muted)))
-}
-
-/// `fg` held to WCAG AA on `bg`.
-pub(super) fn readable_on(fg: Hsla, bg: Hsla) -> Hsla {
-    let pack = |color: Hsla| {
-        let rgba = color.to_rgb();
-        let channel = |v: f32| (v.clamp(0., 1.) * 255.).round() as u32;
-        (channel(rgba.r) << 16) | (channel(rgba.g) << 8) | channel(rgba.b)
-    };
-    let out = qiro::theme_colorize::readable(pack(fg), pack(bg), qiro::theme_colorize::WCAG_AA);
-    let mut color: Hsla = rgb(out).into();
-    color.a = fg.a;
-    color
+/// Gray text under a card, on the layer (mokaGram's footnote).
+pub(super) fn footnote(text: impl Into<SharedString>) -> Div {
+    about(text).px(px(CARD_PADDING)).mt(px(-2.))
 }
 
 /// A title and its about line with an icon on the left (tdesktop's
@@ -137,7 +125,7 @@ pub(super) fn info_point(
     div()
         .flex()
         .gap_3()
-        .child(Icon::new(icon).size(px(20.)).text_color(cx.theme().primary))
+        .child(crate::ui::pressable::row_icon(icon).text_color(cx.theme().primary))
         .child(
             div()
                 .flex()
@@ -308,7 +296,9 @@ impl QiroApp {
             .child(
                 Button::new("earn-refused-retry")
                     .label(tr(keys::Q_CHAT_RETRY))
-                    .ghost()
+                    .secondary()
+                    .small()
+                    .rounded_full()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.earn.layer.retry();
                         this.load_earn_panel(panel, super::chat_theme::is_dark_palette());
@@ -433,8 +423,8 @@ impl QiroApp {
             .flex()
             .flex_col()
             .gap_3()
-            .px_4()
-            .pb_4()
+            .px(px(PAGE_INSET))
+            .pb(px(PAGE_INSET))
             .child(body);
         let mut parts = vec![column.into_any_element()];
         if let EarnPanel::Setup { bot_user_id } = panel {

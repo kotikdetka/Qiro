@@ -253,6 +253,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("debug-mode-cancel")
                         .label(tr(keys::CANCEL))

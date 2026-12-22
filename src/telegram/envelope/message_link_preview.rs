@@ -1,4 +1,5 @@
 use super::*;
+use crate::lang::{keys, tr};
 use serde_json::Value;
 
 mod docs;
@@ -148,44 +149,46 @@ pub(crate) fn view_button_label(preview_type: &Value) -> Option<&'static str> {
                 .and_then(Value::as_str)
                 == Some("inviteLinkChatTypeChannel");
             if flag("creates_join_request") {
-                "Request to Join"
+                tr(keys::Q_CORE_REQUEST_TO_JOIN)
             } else if is_channel {
-                "View channel"
+                tr(keys::Q_CORE_VIEW_CHANNEL)
             } else {
-                "View group"
+                tr(keys::Q_CORE_VIEW_GROUP)
             }
         }
         "linkPreviewTypeUser" => {
             if flag("is_bot") {
-                "View bot"
+                tr(keys::Q_CORE_VIEW_BOT)
             } else {
-                "Send message"
+                tr(keys::CONTEXT_SEND_MESSAGE)
             }
         }
-        "linkPreviewTypeMessage" => "View message",
-        "linkPreviewTypeStory" => "View story",
-        "linkPreviewTypeStoryAlbum" => "View Album",
-        "linkPreviewTypeTheme" => "View theme",
-        "linkPreviewTypeBackground" => "View wallpaper",
-        "linkPreviewTypeChannelBoost" | "linkPreviewTypeSupergroupBoost" => "Boost",
-        "linkPreviewTypePremiumGiftCode" => "Open",
+        "linkPreviewTypeMessage" => tr(keys::Q_CORE_VIEW_MESSAGE),
+        "linkPreviewTypeStory" => tr(keys::VIEW_BUTTON_STORY),
+        "linkPreviewTypeStoryAlbum" => tr(keys::Q_CORE_VIEW_ALBUM),
+        "linkPreviewTypeTheme" => tr(keys::Q_CORE_VIEW_THEME),
+        "linkPreviewTypeBackground" => tr(keys::Q_CORE_VIEW_WALLPAPER),
+        "linkPreviewTypeChannelBoost" | "linkPreviewTypeSupergroupBoost" => {
+            tr(keys::VIEW_BUTTON_BOOST)
+        }
+        "linkPreviewTypePremiumGiftCode" => tr(keys::RICH_PASTE_TOAST_OPEN),
         "linkPreviewTypeVideoChat" => {
             if flag("is_live_stream") {
-                "Live stream"
+                tr(keys::VIEW_BUTTON_VOICE_CHAT_CHANNEL)
             } else {
-                "Video chat"
+                tr(keys::MENU_START_GROUP_CALL_OPTIONS)
             }
         }
-        "linkPreviewTypeGroupCall" => "Join call",
-        "linkPreviewTypeWebApp" => "Launch",
-        "linkPreviewTypeStickerSet" => "View stickers",
-        "linkPreviewTypeTextCompositionStyle" => "View Style",
-        "linkPreviewTypeUpgradedGift" => "View collectible",
-        "linkPreviewTypeGiftCollection" => "View Collection",
+        "linkPreviewTypeGroupCall" => tr(keys::VIEW_BUTTON_CALL),
+        "linkPreviewTypeWebApp" => tr(keys::Q_CORE_LAUNCH),
+        "linkPreviewTypeStickerSet" => tr(keys::Q_CORE_VIEW_STICKERS),
+        "linkPreviewTypeTextCompositionStyle" => tr(keys::Q_CORE_VIEW_STYLE),
+        "linkPreviewTypeUpgradedGift" => tr(keys::Q_CORE_VIEW_COLLECTIBLE),
+        "linkPreviewTypeGiftCollection" => tr(keys::Q_CORE_VIEW_COLLECTION),
         // TDLib 1.8.71 (tdesktop `lng_view_button_botinvite`).
-        "linkPreviewTypeBotInvite" => "Invite to Bot",
+        "linkPreviewTypeBotInvite" => tr(keys::BOT_INVITE_TITLE),
         // The label follows the clock; see `LinkPreview::button_label`.
-        "linkPreviewTypeGiftAuction" => "Join",
+        "linkPreviewTypeGiftAuction" => tr(keys::Q_CORE_JOIN),
         _ => return None,
     })
 }

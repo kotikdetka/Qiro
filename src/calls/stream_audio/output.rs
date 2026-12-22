@@ -4,6 +4,7 @@ use super::gain::scaled;
 use super::ring::Playout;
 use super::{SOURCE_RATE, StreamAudio};
 use crate::cpal_stream::{RequestedInput, StreamErrors, device_name_matches, requested_input};
+use crate::lang::{keys, tr, tr_with};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{
     FromSample, I24, Sample, SampleFormat, SizedSample, Stream, StreamConfig, SupportedStreamConfig,
@@ -25,7 +26,7 @@ impl Output {
         muted: bool,
     ) -> Result<(Self, Arc<StreamAudio>), String> {
         let host = cpal::default_host();
-        let device = find_output(&host, device).ok_or("No audio output found.")?;
+        let device = find_output(&host, device).ok_or(tr(keys::Q_CORE_NO_AUDIO_OUTPUT_FOUND))?;
         let supported = output_config(&device)?;
         let device_channels = supported.channels();
         let audio = Arc::new(StreamAudio::new(supported.sample_rate(), volume, muted));
@@ -50,7 +51,10 @@ impl Output {
             SampleFormat::U16 => build::<u16>(&device, config, ctx, on_error),
             SampleFormat::I24 => build::<I24>(&device, config, ctx, on_error),
             SampleFormat::I32 => build::<i32>(&device, config, ctx, on_error),
-            other => Err(format!("Unsupported output format ({other:?}).")),
+            other => Err(tr_with(
+                keys::Q_CORE_UNSUPPORTED_OUTPUT_FORMAT,
+                &[("other", &format!("{other:?}"))],
+            )),
         }?;
         stream.play().map_err(|err| err.to_string())?;
         Ok((Self { _stream: stream }, audio))

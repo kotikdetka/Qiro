@@ -68,8 +68,8 @@ impl BackgroundStatus {
     pub fn label(&self) -> Option<&str> {
         match self {
             Self::Connecting { .. } | Self::Ready => None,
-            Self::NeedsSignIn => Some("Not signed in"),
-            Self::SignedOut => Some("Signed out"),
+            Self::NeedsSignIn => Some(tr(keys::Q_CHAT_NOT_SIGNED_IN)),
+            Self::SignedOut => Some(tr(keys::Q_CORE_SIGNED_OUT)),
             Self::Failed(message) => Some(message),
         }
     }
@@ -242,6 +242,9 @@ pub struct NotifyDrain {
     pub sound_plays: Vec<PathBuf>,
     /// Flash the taskbar / bounce the Dock icon for a new message.
     pub attention: bool,
+    /// The Telegram user the account is signed in as: two accounts of one
+    /// user queue the same message, which is announced once.
+    pub owner: Option<i64>,
 }
 
 /// Take what the session of the account on screen queued for the OS. A
@@ -255,6 +258,7 @@ pub fn drain_on_screen(session: &mut Session) -> NotifyDrain {
         attention: settings
             .take_alerts()
             .contains(&crate::state::OsAlert::Attention),
+        owner: session.my_user_id,
     }
 }
 

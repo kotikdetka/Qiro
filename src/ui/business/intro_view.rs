@@ -5,6 +5,7 @@
 //! the start page settings, or Premium without it.
 
 use super::View;
+use super::start_page::{INTRO_STICKER, intro_bubble};
 use crate::ui::app::QiroApp;
 use gpui_kit::component::button::*;
 use gpui_kit::component::*;
@@ -38,14 +39,13 @@ impl QiroApp {
             .map(|u| u.display_name())
             .unwrap_or_default();
         let muted = cx.theme().muted_foreground;
-        let mut card = self.business_intro_texts(&page, cx);
         // The sticker (or a random hello sticker) sends itself when
         // clicked, like the plain greeting.
         let sticker = page
             .sticker
             .clone()
             .or_else(|| self.business_random_greeting(user_id));
-        if let Some(sticker) = sticker {
+        let sticker = sticker.map(|sticker| {
             if let Some(file) = sticker.display_file_id()
                 && let Some(live) = self.live.as_mut()
             {
@@ -57,8 +57,9 @@ impl QiroApp {
                 crate::ui::sticker_player::Part::Chat,
                 ("start-page", user_id, sticker.file_id.0),
             );
-            card = card.child(self.sticker_cell(&sticker, "start-page", head, cx));
-        }
+            self.sticker_cell(&sticker, "start-page", head, INTRO_STICKER, cx)
+        });
+        let card = intro_bubble(page.shown_title(), page.shown_message(), sticker, cx);
         Some(
             div()
                 .id("business-start-page")

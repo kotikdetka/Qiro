@@ -360,12 +360,15 @@ impl QiroApp {
             (Some(AddPeopleEmpty::NoResults), _) => Some(keys::BLOCKED_LIST_NOT_FOUND),
             (None, ContactsView::Ready) => None,
         };
+        let loading = status == Some(keys::CONTACTS_LOADING);
         if let Some(message) = status.map(tr) {
             let retry = (view.contacts == ContactsView::Failed).then(|| {
                 Button::new("call-add-people-retry")
                     .debug_selector(|| "call-add-people-retry".into())
                     .label(tr(keys::Q_MONEY_RETRY))
-                    .ghost()
+                    .secondary()
+                    .small()
+                    .rounded_full()
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.retry_call_add_people_contacts(cx);
                     }))
@@ -377,18 +380,23 @@ impl QiroApp {
                     .py_2()
                     .flex()
                     .flex_col()
-                    .items_start()
-                    .gap_1()
+                    .items_center()
+                    .gap_2()
                     .text_sm()
                     .text_color(muted)
-                    .child(message)
+                    .child(if loading {
+                        crate::ui::scroll_load::waiting_block("call-add-people-loading")
+                            .into_any_element()
+                    } else {
+                        div().child(message).into_any_element()
+                    })
                     .children(retry),
             );
         }
         let field = Input::new(&search)
             .small()
             .cleanable(true)
-            .prefix(Icon::new(IconName::Search).size(px(14.)).text_color(muted))
+            .prefix(Icon::new(IconName::Search).size(px(16.)).text_color(muted))
             .aria_label(tr(keys::PARTICIPANT_FILTER));
         // tdesktop hides the list's above-widget while searching.
         let link = (!view.searching).then(|| {
@@ -404,6 +412,7 @@ impl QiroApp {
             div()
                 .id("call-add-people")
                 .debug_selector(|| "call-add-people".into())
+                .occlude()
                 .absolute()
                 .inset_0()
                 .bg(cx.theme().overlay)
@@ -413,9 +422,7 @@ impl QiroApp {
                 .child(
                     div()
                         .w(px(340.))
-                        .rounded(cx.theme().radius_lg)
-                        .border_1()
-                        .border_color(cx.theme().border)
+                        .rounded(px(28.))
                         .bg(cx.theme().background)
                         .text_color(cx.theme().foreground)
                         .p_4()

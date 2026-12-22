@@ -1,20 +1,20 @@
 //! The lyrics panel: Qiro's column of timed lyrics beside the chat
 //! (`qiro/music/qiro_lyrics_ui.cpp`, `LyricsPanel`): 340 wide, a
 //! 56-high head with the title, the artist and a close button, then the
-//! lines in bold 24/32. The line being sung is full white; the others fade
+//! lines in bold 24/32. Surface and text are the theme's, as in mokaGram's
+//! side panel. The line being sung is at full strength; the others fade
 //! with distance (past 0.34, upcoming 0.44, 0.04 less a line, 0.22 at
 //! least). A click on a timed line seeks there. The text comes from LRCLIB
 //! (`qiro::lyrics`).
 #![deny(clippy::indexing_slicing)]
 
 use super::*;
+use crate::ui::surface_reveal;
 use qiro::ids::ChatMessage;
 use qiro::lyrics::Lyrics;
 use std::rc::Rc;
 use std::time::Duration;
 
-/// Qiro's compact lyrics surface (`CompactLyricsSurface`, 0x141415).
-const LYRICS_SURFACE: u32 = 0x141415;
 const PANEL_W: f32 = 340.;
 const HEAD_H: f32 = 56.;
 /// Lines shown before the one being sung.
@@ -43,8 +43,21 @@ pub(in crate::ui) enum LyricsFetch {
     Failed,
 }
 
-fn white_a(alpha: f32) -> Hsla {
-    hsla(0., 0., 1., alpha)
+/// What the panel draws, kept while it slides away.
+#[derive(Clone, PartialEq)]
+pub(in crate::ui) struct LyricsShown {
+    track: ChatMessage,
+    title: String,
+    subtitle: String,
+    text: LyricsText,
+}
+
+#[derive(Clone, PartialEq)]
+enum LyricsText {
+    Loading,
+    Ready(Rc<Lyrics>),
+    Missing,
+    Failed,
 }
 
 impl QiroApp {
@@ -101,9 +114,9 @@ impl QiroApp {
         };
     }
 
-    /// The panel over the history's right side, while it is open and music
-    /// plays; a new track asks for its own text, no track closes it.
-    pub(in crate::ui) fn lyrics_panel(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// What the open panel shows; a new track asks for its own text, no
+    /// track closes it.
+    fn lyrics_shown(&mut self, cx: &mut Context<Self>) -> Option<LyricsShown> {
         let LyricsPanel::Open { track, .. } = &self.playback.player.lyrics else {
             return None;
         };
@@ -126,17 +139,77 @@ impl QiroApp {
             .track()
             .and_then(|t| t.meta.clone())
             .unwrap_or_else(|| self.track_meta_for(track.chat, track.message, PlaybackKind::Audio));
+        let LyricsPanel::Open { fetch, .. } = &self.playback.player.lyrics else {
+            return None;
+        };
+        Some(LyricsShown {
+            track,
+            title: meta.title,
+            subtitle: meta.subtitle,
+            text: match fetch {
+                LyricsFetch::Loading { .. } => LyricsText::Loading,
+                LyricsFetch::Ready(lyrics) => LyricsText::Ready(lyrics.clone()),
+                LyricsFetch::Missing => LyricsText::Missing,
+                LyricsFetch::Failed => LyricsText::Failed,
+            },
+        })
+    }
+
+    /// The panel over the history's right side, while it is open and music
+    /// plays. It slides in from the edge and back out.
+    pub(in crate::ui) fn lyrics_panel(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let state = self.lyrics_shown(cx);
+        let now = surface_reveal::now();
+        let animate = surface_reveal::animate(cx);
+        let presence = &mut self.frame.surfaces.lyrics;
+        let drawn = presence.follow(state, 0, animate, now);
+        if presence.moving(now) {
+            self.request_animation_tick(60, cx);
+        }
+        let surface_reveal::Drawn { value, shown, .. } = drawn?;
+        let LyricsShown {
+            track,
+            title,
+            subtitle,
+            text,
+        } = value;
         let pos_ms = (self.active_position_secs().unwrap_or(0.).max(0.) * 1000.) as u64;
         let insets = self.conversation_frame().insets();
-        let muted: Hsla = rgb(super::island::ISLAND_MUTED).into();
+        let theme = cx.theme();
+        let ink = theme.foreground;
+        let muted = theme.muted_foreground;
+        let surface = theme.popover;
+        let button = theme.secondary;
+        let button_hover = theme.secondary_hover;
+        let shadow = crate::ui::chrome::frames::card_shadow(theme);
 
         let head = div()
             .h(px(HEAD_H))
             .flex_none()
             .flex()
             .items_center()
-            .gap(px(8.))
-            .px(px(16.))
+            .gap(px(12.))
+            .px(px(10.))
+            .child(
+                div()
+                    .id("lyrics-close")
+                    .size(px(36.))
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_full()
+                    .cursor_pointer()
+                    .role(Role::Button)
+                    .aria_label(tr(keys::CLOSE))
+                    .bg(button)
+                    .hover(move |s| s.bg(button_hover))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.playback.player.lyrics = LyricsPanel::Closed;
+                        cx.notify();
+                    }))
+                    .child(Icon::new(IconName::X).size(px(16.)).text_color(ink)),
+            )
             .child(
                 div()
                     .flex_1()
@@ -148,55 +221,25 @@ impl QiroApp {
                             .truncate()
                             .text_size(px(14.))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child(super::super::bidi_line::name_line(meta.title)),
+                            .child(super::super::bidi_line::name_line(title)),
                     )
-                    .when(!meta.subtitle.is_empty(), |this| {
+                    .when(!subtitle.is_empty(), |this| {
                         this.child(
                             div()
                                 .truncate()
                                 .text_size(px(13.))
                                 .text_color(muted)
-                                .child(super::super::bidi_line::one_line_plain(meta.subtitle)),
+                                .child(super::super::bidi_line::one_line_plain(subtitle)),
                         )
                     }),
-            )
-            .child(
-                div()
-                    .id("lyrics-close")
-                    .size(px(28.))
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded_full()
-                    .cursor_pointer()
-                    .role(Role::Button)
-                    .aria_label(tr(keys::Q_AV_CLOSE_PLAYER))
-                    .hover(|s| s.bg(white_a(0.12)))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.playback.player.lyrics = LyricsPanel::Closed;
-                        cx.notify();
-                    }))
-                    .child(
-                        Icon::new(IconName::X)
-                            .size(px(16.))
-                            .text_color(white_a(0.8)),
-                    ),
             );
 
-        let body = match &self.playback.player.lyrics {
-            LyricsPanel::Open {
-                fetch: LyricsFetch::Ready(lyrics),
-                ..
-            } if lyrics.synced => synced_lines(lyrics.clone(), pos_ms, cx),
-            LyricsPanel::Open {
-                fetch: LyricsFetch::Ready(lyrics),
-                ..
-            } => plain_lines(lyrics),
-            LyricsPanel::Open {
-                fetch: LyricsFetch::Failed,
-                ..
-            } => status_line(tr(keys::Q_AV_LYRICS_FAILED), muted)
+        let body = match &text {
+            LyricsText::Ready(lyrics) if lyrics.synced => {
+                synced_lines(lyrics.clone(), pos_ms, ink, cx)
+            }
+            LyricsText::Ready(lyrics) => plain_lines(lyrics, ink),
+            LyricsText::Failed => status_line(tr(keys::Q_AV_LYRICS_FAILED), muted)
                 .id("lyrics-retry")
                 .cursor_pointer()
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -204,11 +247,12 @@ impl QiroApp {
                     cx.notify();
                 }))
                 .into_any_element(),
-            LyricsPanel::Open {
-                fetch: LyricsFetch::Missing,
-                ..
-            } => status_line(tr(keys::Q_AV_LYRICS_MISSING), muted).into_any_element(),
-            _ => status_line(tr(keys::Q_AV_LYRICS_LOADING), muted).into_any_element(),
+            LyricsText::Missing => {
+                status_line(tr(keys::Q_AV_LYRICS_MISSING), muted).into_any_element()
+            }
+            LyricsText::Loading => {
+                status_line(tr(keys::Q_AV_LYRICS_LOADING), muted).into_any_element()
+            }
         };
 
         Some(
@@ -216,8 +260,9 @@ impl QiroApp {
                 .absolute()
                 .top(insets.top + px(8.))
                 .bottom(insets.bottom + px(8.))
-                .right(px(8.))
+                .right(px(8. - 24. * (1. - shown)))
                 .w(px(PANEL_W))
+                .opacity(shown)
                 .child(
                     div()
                         .id("lyrics-panel")
@@ -227,8 +272,9 @@ impl QiroApp {
                         .flex_col()
                         .overflow_hidden()
                         .rounded(px(22.))
-                        .bg(rgb(LYRICS_SURFACE))
-                        .text_color(gpui_kit::white())
+                        .bg(surface)
+                        .shadow(shadow)
+                        .text_color(ink)
                         .role(Role::Group)
                         .aria_label(tr(keys::Q_AV_LYRICS))
                         .child(head)
@@ -254,7 +300,12 @@ fn status_line(text: &'static str, color: Hsla) -> Div {
 
 /// The timed lines around the one being sung, which slides up into place
 /// when it changes.
-fn synced_lines(lyrics: Rc<Lyrics>, pos_ms: u64, cx: &mut Context<QiroApp>) -> AnyElement {
+fn synced_lines(
+    lyrics: Rc<Lyrics>,
+    pos_ms: u64,
+    ink: Hsla,
+    cx: &mut Context<QiroApp>,
+) -> AnyElement {
     let current = lyrics.current(pos_ms);
     let anchor = current.unwrap_or(0);
     let first = anchor.saturating_sub(LINES_BEFORE);
@@ -279,7 +330,7 @@ fn synced_lines(lyrics: Rc<Lyrics>, pos_ms: u64, cx: &mut Context<QiroApp>) -> A
                 .text_size(px(24.))
                 .line_height(px(32.))
                 .font_weight(FontWeight::BOLD)
-                .text_color(white_a(alpha))
+                .text_color(ink.opacity(alpha))
                 .cursor_pointer()
                 .on_click(cx.listener(move |this, _, _, cx| this.seek_active_to(at, cx)))
                 .child(if line.text.is_empty() {
@@ -320,7 +371,7 @@ fn synced_lines(lyrics: Rc<Lyrics>, pos_ms: u64, cx: &mut Context<QiroApp>) -> A
 }
 
 /// Untimed text: every line at the same weight, scrolled by hand.
-fn plain_lines(lyrics: &Lyrics) -> AnyElement {
+fn plain_lines(lyrics: &Lyrics, ink: Hsla) -> AnyElement {
     div()
         .id("lyrics-plain")
         .flex_1()
@@ -336,7 +387,7 @@ fn plain_lines(lyrics: &Lyrics) -> AnyElement {
                 .text_size(px(20.))
                 .line_height(px(28.))
                 .font_weight(FontWeight::BOLD)
-                .text_color(white_a(0.84))
+                .text_color(ink.opacity(0.84))
                 .child(line.text.clone())
         }))
         .into_any_element()

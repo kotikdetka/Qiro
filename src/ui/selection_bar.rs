@@ -114,7 +114,7 @@ fn selection_copy_button(rounded: ButtonRounded, cx: &mut Context<QiroApp>) -> A
     Button::new("selection-copy")
         .rounded(rounded)
         .label(tr(keys::Q_CHAT_COPY_AS_TEXT))
-        .ghost()
+        .secondary()
         .tooltip(tr(keys::CONTEXT_COPY_SELECTED_ITEMS))
         .on_click(cx.listener(|this, _, _, cx| {
             this.copy_selection_text(cx);
@@ -127,7 +127,7 @@ fn selection_download_button(rounded: ButtonRounded, cx: &mut Context<QiroApp>) 
     Button::new("selection-download")
         .rounded(rounded)
         .label(tr(keys::Q_CHAT_DOWNLOAD))
-        .ghost()
+        .secondary()
         .tooltip(tr(keys::Q_CHAT_DOWNLOAD_SELECTED))
         .on_click(cx.listener(|this, _, _, cx| {
             this.download_selection(cx);
@@ -140,7 +140,7 @@ fn selection_save_button(rounded: ButtonRounded, cx: &mut Context<QiroApp>) -> A
     Button::new("selection-save")
         .rounded(rounded)
         .label(tr(keys::SETTINGS_SAVE))
-        .ghost()
+        .secondary()
         .tooltip(tr(keys::Q_CHAT_SAVE_SELECTED))
         .on_click(cx.listener(|this, _, _, cx| {
             this.save_selection(cx);
@@ -153,7 +153,7 @@ fn selection_unpin_button(rounded: ButtonRounded, cx: &mut Context<QiroApp>) -> 
     Button::new("selection-unpin")
         .rounded(rounded)
         .label(tr(keys::CONTEXT_UNPIN_FROM_TOP))
-        .ghost()
+        .secondary()
         .tooltip(tr(keys::Q_CHAT_UNPIN_SELECTED))
         .on_click(cx.listener(move |this, _, window, cx| {
             if let Some(draft) = this.forward_draft() {
@@ -181,7 +181,7 @@ fn selection_report_button(
             keys::Q_CHAT_REPORT_2,
             &[("count", &count.to_string())],
         ))
-        .ghost()
+        .secondary()
         .on_click(cx.listener(|this, _, window, cx| {
             this.report_selection(window, cx);
         }))
@@ -193,7 +193,7 @@ fn selection_cancel_button(rounded: ButtonRounded, cx: &mut Context<QiroApp>) ->
     Button::new("selection-cancel")
         .rounded(rounded)
         .label(tr(keys::CANCEL))
-        .ghost()
+        .secondary()
         .on_click(cx.listener(|this, _, window, cx| {
             this.end_selection(window, cx);
         }))

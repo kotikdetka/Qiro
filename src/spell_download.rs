@@ -6,6 +6,7 @@
 //! (tdesktop: switching a downloading dictionary off destroys the loader).
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
@@ -168,7 +169,7 @@ fn fetch(url: &str, progress: &Progress) -> Result<Vec<u8>, DownloadError> {
     use std::io::Read;
 
     if !is_allowed_url(url) {
-        return Err("Unexpected dictionary address.".into());
+        return Err(tr(keys::Q_CORE_UNEXPECTED_DICTIONARY_ADDRESS).into());
     }
     let agent = ureq::Agent::config_builder()
         .https_only(true)
@@ -181,9 +182,9 @@ fn fetch(url: &str, progress: &Progress) -> Result<Vec<u8>, DownloadError> {
         .header("User-Agent", format!("Qiro/{}", crate::version::APP))
         .call()
         .map_err(|_| {
-            DownloadError::from(
-                "Couldn't reach the dictionary server. Check your connection and retry.",
-            )
+            DownloadError::from(tr(
+                keys::Q_CORE_COULDNT_REACH_THE_DICTIONARY_SERVER_CHECK_YOUR,
+            ))
         })?;
     let limit = crate::spell_catalog::MAX_FILE_BYTES;
     let mut reader = response.body_mut().as_reader().take(limit + 1);
@@ -193,9 +194,9 @@ fn fetch(url: &str, progress: &Progress) -> Result<Vec<u8>, DownloadError> {
         if progress.is_cancelled() {
             return Err(DownloadError::Cancelled);
         }
-        let n = reader
-            .read(&mut chunk)
-            .map_err(|_| DownloadError::from("The download was interrupted. Retry."))?;
+        let n = reader.read(&mut chunk).map_err(|_| {
+            DownloadError::from(tr(keys::Q_CORE_THE_DOWNLOAD_WAS_INTERRUPTED_RETRY))
+        })?;
         if n == 0 {
             break;
         }
@@ -203,7 +204,7 @@ fn fetch(url: &str, progress: &Progress) -> Result<Vec<u8>, DownloadError> {
         progress.received.fetch_add(n as u64, Ordering::Relaxed);
         progress.changed.poke();
         if out.len() as u64 > limit {
-            return Err("The dictionary is larger than expected.".into());
+            return Err(tr(keys::Q_CORE_THE_DICTIONARY_IS_LARGER_THAN_EXPECTED).into());
         }
     }
     Ok(out)
@@ -217,7 +218,7 @@ pub fn download_dictionary(
     code: &str,
     progress: &Progress,
 ) -> Result<(), DownloadError> {
-    let entry = crate::spell_catalog::entry(code).ok_or("Unknown dictionary.")?;
+    let entry = crate::spell_catalog::entry(code).ok_or(tr(keys::Q_CORE_UNKNOWN_DICTIONARY))?;
     let aff = fetch(&crate::spell_catalog::download_url(entry, "aff"), progress)?;
     let dic = fetch(&crate::spell_catalog::download_url(entry, "dic"), progress)?;
     if progress.is_cancelled() {
@@ -228,7 +229,9 @@ pub fn download_dictionary(
 }
 
 /// The text a row shows when its worker panicked.
-pub const WORKER_PANICKED: &str = "The download stopped unexpectedly.";
+pub fn worker_panicked() -> &'static str {
+    tr(keys::Q_CORE_WORKER_PANICKED)
+}
 
 /// Runs the download job on the worker. A panic in it comes back as an
 /// `Err` (the row shows it) instead of unwinding into whoever awaits the
@@ -239,7 +242,7 @@ pub fn run_guarded(
 ) -> Result<(), DownloadError> {
     let _done = worker;
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(job))
-        .unwrap_or_else(|_| Err(DownloadError::Message(WORKER_PANICKED.to_string())))
+        .unwrap_or_else(|_| Err(DownloadError::Message(worker_panicked().to_string())))
 }
 
 #[cfg(test)]
@@ -306,7 +309,7 @@ mod tests {
         });
         assert_eq!(
             outcome,
-            Err(DownloadError::Message(WORKER_PANICKED.to_string()))
+            Err(DownloadError::Message(worker_panicked().to_string()))
         );
         assert!(p.is_finished());
     }

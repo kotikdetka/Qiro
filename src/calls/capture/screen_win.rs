@@ -25,6 +25,7 @@ use super::screen::{
 };
 use super::screen_bgra::{FramePacer, bgra_thumbnail, bgra_to_i420};
 use super::{CaptureError, CaptureEvent, FrameSink, VideoFrame};
+use crate::lang::{keys, tr, tr_with};
 use crate::locks::LockExt;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::mpsc;
@@ -132,8 +133,9 @@ impl ScreenBackend for WinScreen {
     ) -> Result<Box<dyn ScreenCapture>, CaptureError> {
         ensure_supported()?;
         let gpu = Gpu::new().map_err(|err| device_error(&err))?;
-        let item = capture_item(source)
-            .map_err(|_| CaptureError::Device("The shared window or screen is gone.".into()))?;
+        let item = capture_item(source).map_err(|_| {
+            CaptureError::Device(tr(keys::Q_CORE_THE_SHARED_WINDOW_OR_SCREEN_IS_GONE).into())
+        })?;
         let size = item.Size().map_err(|err| device_error(&err))?;
         let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(
             &gpu.winrt,
@@ -214,7 +216,10 @@ fn ensure_supported() -> Result<(), CaptureError> {
 }
 
 fn device_error(err: &windows::core::Error) -> CaptureError {
-    CaptureError::Device(format!("Screen capture failed: {}", err.message()))
+    CaptureError::Device(tr_with(
+        keys::Q_CORE_SCREEN_CAPTURE_FAILED,
+        &[("message", &err.message().to_string())],
+    ))
 }
 
 /// The D3D11 device frames are read with, and its WinRT face for the

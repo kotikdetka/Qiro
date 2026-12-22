@@ -6,7 +6,9 @@
 
 use super::super::QiroApp;
 use super::super::settings_window::rows::{card, card_note};
+use crate::ui::chrome::empty_state::empty_state;
 use crate::ui::shell::{DialogKind, QiroShell};
+use gpui_kit::assets::IconName;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
@@ -54,8 +56,7 @@ impl QiroApp {
     pub(in crate::ui) fn open_extras_music(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.close_settings();
         self.open_search_ui(window, cx);
-        let filters = qiro::search_tabs::SearchTab::Music.apply(Default::default());
-        self.set_search_filters(filters, cx);
+        self.pick_search_tab(qiro::search_tabs::SearchTab::Music, cx);
     }
 
     fn feed_posts(&self) -> Vec<FeedPost> {
@@ -82,21 +83,23 @@ impl QiroApp {
         posts
     }
 
-    fn extras_plugins_body(cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn extras_plugins_body(cx: &mut Context<Self>) -> AnyElement {
         div()
             .flex()
             .flex_col()
-            .gap_2()
+            .items_center()
+            .child(empty_state(
+                "extras-plugins-empty",
+                IconName::LayoutDashboard,
+                tr(keys::Q_EXTRAS_PLUGINS_EMPTY),
+                cx,
+            ))
             .child(
-                card(cx)
-                    .px_4()
-                    .py_6()
-                    .items_center()
-                    .text_sm()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr(keys::Q_EXTRAS_PLUGINS_EMPTY)),
+                card_note(tr(keys::Q_EXTRAS_PLUGINS_NOTE), cx)
+                    .max_w(px(320.))
+                    .pb(px(48.))
+                    .text_center(),
             )
-            .child(card_note(tr(keys::Q_EXTRAS_PLUGINS_NOTE), cx))
             .into_any_element()
     }
 
@@ -104,14 +107,14 @@ impl QiroApp {
         let posts = self.feed_posts();
         let muted = cx.theme().muted_foreground;
         if posts.is_empty() {
-            return card(cx)
-                .px_4()
-                .py_6()
-                .items_center()
-                .text_sm()
-                .text_color(muted)
-                .child(tr(keys::Q_EXTRAS_FEED_EMPTY))
-                .into_any_element();
+            return empty_state(
+                "extras-feed-empty",
+                IconName::List,
+                tr(keys::Q_EXTRAS_FEED_EMPTY),
+                cx,
+            )
+            .pb(px(72.))
+            .into_any_element();
         }
         // Qiro feed card: radius 22, 20 inside, the channel's 40 px
         // userpic with its name, the date on the right, the post, then the
@@ -147,7 +150,7 @@ impl QiroApp {
                                 .child(qiro::extras::feed_date(post.date)),
                         ),
                 )
-                .child(div().text_sm().line_clamp(12).child(post.text))
+                .child(div().text_sm().line_clamp(8).child(post.text))
                 .child(
                     div()
                         .id(SharedString::from(format!(

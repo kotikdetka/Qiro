@@ -20,6 +20,7 @@ use crate::ui::status_note::StatusNote;
 use crate::ui::user_error::user_error;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
+use gpui_kit::component::skeleton::Skeleton;
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
 use gpui_kit::component::theme::ActiveTheme;
 use gpui_kit::component::*;
@@ -145,6 +146,11 @@ pub(super) fn is_wallpaper_image(path: &Path) -> bool {
         .and_then(|e| e.to_str())
         .map(str::to_ascii_lowercase)
         .is_some_and(|e| matches!(e.as_str(), "jpg" | "jpeg" | "png" | "webp"))
+}
+
+/// Tiles on their way: as large and as round as the ones that come.
+fn waiting_tiles(size: f32) -> impl Iterator<Item = Skeleton> {
+    (0..4).map(move |_| Skeleton::new().size(px(size)).rounded(px(16.)))
 }
 
 impl QiroApp {
@@ -428,10 +434,9 @@ impl QiroApp {
                 .relative()
                 .w_full()
                 .h(px(168.))
-                .rounded_lg()
+                .rounded(px(22.))
                 .overflow_hidden()
-                .border_1()
-                .border_color(cx.theme().border)
+                .clip_rounded()
                 .bg(cx.theme().background)
                 .aria_label(tr(keys::Q_MISC_CHAT_PREVIEW)),
             wallpaper,
@@ -477,12 +482,13 @@ impl QiroApp {
                 .id("chat-look-theme-none")
                 .w(px(52.))
                 .h(px(52.))
-                .rounded_lg()
+                .rounded(px(16.))
+                .bg(cx.theme().secondary)
                 .border_2()
                 .border_color(if none_selected {
                     cx.theme().primary
                 } else {
-                    cx.theme().border
+                    gpui_kit::transparent_black()
                 })
                 .flex()
                 .items_center()
@@ -503,18 +509,7 @@ impl QiroApp {
                 .child(tr(keys::Q_MISC_NONE)),
         );
         if session.chats_state.emoji_chat_themes.is_empty() {
-            return div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(row)
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(muted)
-                        .child(tr(keys::Q_MISC_CHAT_THEMES_LOAD_FROM_TELEGRAM)),
-                )
-                .into_any_element();
+            return row.children(waiting_tiles(52.)).into_any_element();
         }
         for (index, theme) in session.chats_state.emoji_chat_themes.iter().enumerate() {
             let selected = dialog.theme.as_deref() == Some(theme.name.as_str());
@@ -525,12 +520,12 @@ impl QiroApp {
                     .id(("chat-look-theme", index as u64))
                     .w(px(52.))
                     .h(px(52.))
-                    .rounded_lg()
+                    .rounded(px(16.))
                     .border_2()
                     .border_color(if selected {
                         cx.theme().primary
                     } else {
-                        cx.theme().border
+                        gpui_kit::transparent_black()
                     })
                     .bg(rgb(OutgoingFill::from_theme(settings, dark).solid()).opacity(0.22))
                     .flex()
@@ -587,7 +582,9 @@ impl QiroApp {
                     .child(
                         Button::new("chat-look-wallpaper-retry")
                             .label(tr(keys::Q_MONEY_RETRY))
+                            .secondary()
                             .small()
+                            .rounded_full()
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 if let Some(live) = this.live.as_mut() {
                                     let _ = live.driver.retry_installed_backgrounds(dark);
@@ -598,9 +595,9 @@ impl QiroApp {
                     .into_any_element();
             }
             return div()
-                .text_xs()
-                .text_color(muted)
-                .child(tr(keys::Q_MISC_LOADING_WALLPAPERS))
+                .flex()
+                .gap_2()
+                .children(waiting_tiles(56.))
                 .into_any_element();
         };
         if list.is_empty() {

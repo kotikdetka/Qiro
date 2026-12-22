@@ -320,6 +320,7 @@ pub(crate) fn parse_chats_payload(
             ChatsPayload::UpdateChatEmojiStatus {
                 chat_id: int53(value.get("chat_id"))?,
                 emoji_status_id: parse_chat_emoji_status(value.get("emoji_status")),
+                worn_gift: WornGift::parse(value.get("emoji_status")),
             },
         )),
         "chatBoostLinkInfo" => Ok(EnvelopePayload::Chats(ChatsPayload::ChatBoostLinkInfo {

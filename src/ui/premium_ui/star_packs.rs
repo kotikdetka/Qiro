@@ -30,12 +30,7 @@ pub(super) fn star_packs_section(session: &Session, cx: &mut Context<QiroApp>) -
         return section.into_any_element();
     }
     if packs.options.is_loading() {
-        section = section.child(
-            div()
-                .text_sm()
-                .text_color(muted)
-                .child(tr(keys::Q_MONEY_LOADING_OPTIONS)),
-        );
+        section = section.children(crate::ui::gift_send_ui::waiting_rows(8));
     } else if let Some(error) = packs.options.error() {
         section = section.child(div().text_sm().child(error.to_string()));
     } else if packs.options.items().is_empty() && !packs.options.is_idle() {
@@ -64,11 +59,8 @@ pub(super) fn star_packs_section(session: &Session, cx: &mut Context<QiroApp>) -
                 .aria_label(tr_with(
                     keys::Q_MONEY_BUY_STARS_FOR,
                     &[
-                        ("star_count", &(group_digits(pack.star_count)).to_string()),
-                        (
-                            "amount",
-                            &(format_payment_price(&pack.currency, pack.amount)).to_string(),
-                        ),
+                        ("star_count", &group_digits(pack.star_count)),
+                        ("amount", &format_payment_price(&pack.currency, pack.amount)),
                     ],
                 ))
                 .on_click(cx.listener(move |this, _, window, cx| {

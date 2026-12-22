@@ -1,5 +1,6 @@
 //! Connect driver: member lists, adding, restricting, banning and removing members.
 use super::*;
+use crate::lang::{keys, tr};
 use crate::state::send_failed_line;
 
 impl<S: JsonSender> ConnectDriver<S> {
@@ -36,7 +37,9 @@ impl<S: JsonSender> ConnectDriver<S> {
         if !self.chats_path_active() {
             self.session.groups.set_member_fetch(
                 key,
-                SupergroupMembersFetch::NotSent(send_failed_line("Could not load members")),
+                SupergroupMembersFetch::NotSent(send_failed_line(tr(
+                    keys::Q_CORE_COULD_NOT_LOAD_MEMBERS,
+                ))),
             );
             return Err(ConnectSendError::InvalidRequest);
         }
@@ -136,7 +139,9 @@ impl<S: JsonSender> ConnectDriver<S> {
         if !self.chats_path_active() {
             self.session.groups.basic_group_members.insert(
                 chat_id.0,
-                SupergroupMembersFetch::NotSent(send_failed_line("Could not load members")),
+                SupergroupMembersFetch::NotSent(send_failed_line(tr(
+                    keys::Q_CORE_COULD_NOT_LOAD_MEMBERS,
+                ))),
             );
             return Err(ConnectSendError::InvalidRequest);
         }
@@ -180,7 +185,9 @@ impl<S: JsonSender> ConnectDriver<S> {
             self.session.requests.take(extra);
             self.session.groups.basic_group_members.insert(
                 chat_id.0,
-                SupergroupMembersFetch::NotSent(send_failed_line("Could not load members")),
+                SupergroupMembersFetch::NotSent(send_failed_line(tr(
+                    keys::Q_CORE_COULD_NOT_LOAD_MEMBERS,
+                ))),
             );
             return Err(err);
         }

@@ -9,6 +9,7 @@ use super::{AudioFrame, CaptureError, CaptureEvent, VideoFrame};
 use crate::calls::engine::{
     ExternalDevice, ExternalFrameMeta, ExternalFrameSender, external_frame_valid,
 };
+use crate::lang::{keys, tr_with};
 use crate::locks::LockExt;
 use crate::wake::Signal;
 use std::collections::VecDeque;
@@ -434,8 +435,9 @@ impl Forwarder {
                 let text = err.to_string();
                 self.failed_run = self.failed_run.saturating_add(1);
                 if self.failed_run == FAILED_RUN {
-                    sink.push_event(CaptureEvent::Failed(CaptureError::Refused(format!(
-                        "The call refused the captured frames ({text})."
+                    sink.push_event(CaptureEvent::Failed(CaptureError::Refused(tr_with(
+                        keys::Q_CORE_THE_CALL_REFUSED_THE_CAPTURED_FRAMES,
+                        &[("text", &text.to_string())],
                     ))));
                 }
                 if self

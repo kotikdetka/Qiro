@@ -375,6 +375,7 @@ impl QiroApp {
         let preview = effective_preview(root);
         Some(
             div()
+                // square: a full-width bar; bar_frame rounds it in the Cards look.
                 .id("thread-root-bar")
                 .flex()
                 .items_center()

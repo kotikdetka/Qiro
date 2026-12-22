@@ -197,6 +197,7 @@ impl Session {
                         p.purpose
                     && self.payments.hub.stars.page.waits_for(p.id)
                 {
+                    self.remember_files(&page.files);
                     self.payments.hub.apply_transactions(page, append);
                 }
             }

@@ -1,10 +1,10 @@
-use std::rc::Rc;
+use std::{rc::Rc, time::Duration};
 
 use gpui::{
-    Anchor, AnyElement, App, Context, DismissEvent, ElementId, EventEmitter, FocusHandle,
-    Focusable, InteractiveElement as _, IntoElement, KeyBinding, MouseButton, ParentElement as _,
-    Render, RenderOnce, Role, StatefulInteractiveElement as _, StyleRefinement, Styled,
-    Subscription, Window, div, prelude::FluentBuilder as _,
+    Anchor, AnyElement, App, Context, DismissEvent, DispatchPhase, ElementId, EventEmitter,
+    FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyBinding, MouseButton,
+    MouseMoveEvent, ParentElement as _, Render, RenderOnce, Role, StatefulInteractiveElement as _,
+    StyleRefinement, Styled, Subscription, Task, Window, canvas, div, prelude::FluentBuilder as _,
 };
 
 use crate::{
@@ -14,6 +14,10 @@ use crate::{
 
 const CONTEXT: &str = "Popover";
 const CONTENT_CONTEXT: &str = "PopoverContent";
+/// How long a hover-opened popover stays after the pointer leaves the
+/// trigger and the content, so it can cross the gap (Telegram
+/// `InnerDropdown` `_hideTimer.callOnce(300)`).
+const HOVER_HIDE_DELAY: Duration = Duration::from_millis(300);
 
 pub(crate) fn init(cx: &mut App) {
     cx.bind_keys([
@@ -46,6 +50,18 @@ pub struct PopoverState {
     /// Held while open, so that a state collected without being closed — this
     /// lives in element state — takes its registration with it.
     deferred_context: Option<DeferredPopover>,
+    /// The pending close of a hover-opened popover the pointer left;
+    /// dropped (cancelled) when the pointer comes back.
+    hover_hide: Option<Task<()>>,
+    /// The part of a hover-opened popover the pointer is on.
+    hover_part: Option<HoverPart>,
+}
+
+/// A part of a hover-opened popover that keeps it open.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HoverPart {
+    Trigger,
+    Content,
 }
 
 impl PopoverState {
@@ -58,7 +74,46 @@ impl PopoverState {
             on_open_change: None,
             dismiss_subscription: None,
             deferred_context: None,
+            hover_hide: None,
+            hover_part: None,
         }
+    }
+
+    /// The pointer entered (`true`) or left the trigger or the content of
+    /// a hover-opened popover: entering opens it and keeps it, leaving
+    /// closes it after `HOVER_HIDE_DELAY`. One move from one part to the
+    /// other reports both in either order, so leaving a part counts only
+    /// while the pointer is still on that part.
+    fn hover_changed(
+        &mut self,
+        part: HoverPart,
+        hovered: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if hovered {
+            if self.hover_part.replace(part) != Some(part) || self.hover_hide.is_some() {
+                self.hover_hide = None;
+                self.show(window, cx);
+            }
+            return;
+        }
+        if self.hover_part != Some(part) {
+            return;
+        }
+        self.hover_part = None;
+        if !self.open {
+            return;
+        }
+        self.hover_hide = Some(cx.spawn_in(window, async move |state, cx| {
+            cx.background_executor().timer(HOVER_HIDE_DELAY).await;
+            let _ = state.update_in(cx, |state, window, cx| {
+                state.hover_hide = None;
+                if !state.has_nested_popup(cx) {
+                    state.dismiss(window, cx);
+                }
+            });
+        }));
     }
 
     pub fn is_open(&self) -> bool {
@@ -157,6 +212,9 @@ impl PopoverState {
                 .then_some(previous)
         };
         if announce {
+            if !opening {
+                crate::PopupsClosed::note(window, cx);
+            }
             self.move_focus(self.open, restore, window, cx);
         } else {
             // A controlled popover syncs `open` while it renders, and that can
@@ -423,8 +481,13 @@ impl RenderOnce for Popover {
                 move |_, window, cx| {
                     cx.stop_propagation();
                     state.update(cx, |state, cx| {
-                        // A hover-opened menu stays open under the click.
-                        if state.is_open() == open && !(hover && open) {
+                        if hover {
+                            // The menu is the hover's; a press closes it and
+                            // the trigger's own click acts (the paperclip
+                            // picks files, Telegram `chooseAttach`).
+                            state.hover_hide = None;
+                            state.dismiss(window, cx);
+                        } else if state.is_open() == open {
                             state.toggle_open(window, cx);
                         }
                     });
@@ -434,10 +497,10 @@ impl RenderOnce for Popover {
             .when(self.open_on_hover, |this| {
                 let state = state.clone();
                 this.on_hover(move |hovered, window, cx| {
-                    if *hovered && !state.read(cx).is_open() {
-                        state.update(cx, |state, cx| state.toggle_open(window, cx));
-                        cx.notify(parent_view_id);
-                    }
+                    state.update(cx, |state, cx| {
+                        state.hover_changed(HoverPart::Trigger, *hovered, window, cx)
+                    });
+                    cx.notify(parent_view_id);
                 })
             });
         if !open {
@@ -455,6 +518,36 @@ impl RenderOnce for Popover {
             .track_focus(&focus_handle)
             .key_context(CONTENT_CONTEXT)
             .on_action(window.listener_for(&state, PopoverState::on_action_cancel))
+            .when(self.open_on_hover, |this| {
+                // By place, not `on_hover`: a surface inside that occludes
+                // takes the hover from this wrapper.
+                let state = state.clone();
+                this.child(
+                    canvas(
+                        |_, _, _| {},
+                        move |bounds, _, window, _| {
+                            window.on_mouse_event(
+                                move |event: &MouseMoveEvent, phase, window, cx| {
+                                    if phase == DispatchPhase::Capture {
+                                        let inside = bounds.contains(&event.position);
+                                        state.update(cx, |state, cx| {
+                                            state.hover_changed(
+                                                HoverPart::Content,
+                                                inside,
+                                                window,
+                                                cx,
+                                            )
+                                        });
+                                    }
+                                },
+                            );
+                        },
+                    )
+                    .absolute()
+                    .inset_0()
+                    .size_full(),
+                )
+            })
             .when_some(self.content, |this, content| {
                 this.child(state.update(cx, |state, cx| (content)(state, window, cx)))
             })
@@ -762,6 +855,56 @@ mod tests {
             !calls.iter().any(|(name, _)| *name == "selected"),
             "opening must not touch the trigger's own selection, got {calls:?}"
         );
+    }
+
+    struct HoverPopoverHarness;
+
+    impl Render for HoverPopoverHarness {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            // Away from the origin, where a test's pointer starts.
+            div().p(px(20.)).child(
+                Popover::new("hover-popover")
+                    .open_on_hover(true)
+                    .overlay_closable(false)
+                    .trigger_with(|_, _, _| div().size(px(40.)).into_any_element())
+                    .content(|_, _, _| {
+                        // The kit's surface occludes, as menus do.
+                        div()
+                            .occlude()
+                            .debug_selector(|| "hover-popover-content".into())
+                            .size(px(200.))
+                    }),
+            )
+        }
+    }
+
+    #[gpui::test]
+    fn a_hover_opened_popover_stays_while_the_pointer_is_inside(cx: &mut gpui::TestAppContext) {
+        cx.update(crate::init);
+        let (_, cx) = cx.add_window_view(|_, _| HoverPopoverHarness);
+        let shown = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+            cx.debug_bounds("hover-popover-content")
+        };
+        let go = |cx: &mut gpui::VisualTestContext, at| {
+            cx.simulate_mouse_move(at, None, Default::default());
+            cx.run_until_parked();
+        };
+        assert!(shown(cx).is_none());
+        go(cx, point(px(40.), px(40.)));
+        let content = shown(cx).expect("the pointer on the trigger opens it");
+
+        go(cx, content.center());
+        assert!(shown(cx).is_some());
+        cx.executor().advance_clock(HOVER_HIDE_DELAY * 2);
+        cx.run_until_parked();
+        assert!(shown(cx).is_some(), "kept while the pointer is inside");
+
+        go(cx, content.bottom_right() + point(px(50.), px(50.)));
+        assert!(shown(cx).is_some(), "leaving waits first");
+        cx.executor().advance_clock(HOVER_HIDE_DELAY * 2);
+        cx.run_until_parked();
+        assert!(shown(cx).is_none(), "leaving closes it");
     }
 
     #[gpui::test]

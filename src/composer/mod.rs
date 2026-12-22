@@ -50,13 +50,12 @@ pub use deferred_caption::{DeferredCaption, has_editable_caption, set_caption};
 pub use draft_content::DraftContent;
 pub use draft_topic::{DraftKey, DraftTopic};
 pub use edit::{
-    ComposerEdit, ComposerEditKind, EDIT_MEDIA_ALBUM_ERROR, EDIT_MEDIA_INVALID_FILE, EditMediaKind,
-    EditMediaReplacement, EditRender, EditableMedia, LinkPreviewChoice, MediaEdit,
-    ReplacementProbe, begin_edit_draft, begin_edit_keeping_reply, cancel_edit_draft,
-    cancel_edit_keeping_reply,
+    ComposerEdit, ComposerEditKind, EditMediaKind, EditMediaReplacement, EditRender, EditableMedia,
+    LinkPreviewChoice, MediaEdit, ReplacementProbe, begin_edit_draft, begin_edit_keeping_reply,
+    cancel_edit_draft, cancel_edit_keeping_reply, edit_media_album_error, edit_media_invalid_file,
 };
 pub use edit_media_tools::{
-    CLEAR_COVER_LABEL, EditImageFetch, EditMediaTool, ExistingVideo, cover_peer_allows,
+    EditImageFetch, EditMediaTool, ExistingVideo, clear_cover_label, cover_peer_allows,
     cover_send_path, session_allows_cover,
 };
 pub use markup::{

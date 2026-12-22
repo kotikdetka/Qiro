@@ -1,5 +1,6 @@
 //! The recent-calls list (`searchCallMessages` pages and
 //! `deleteAllCallMessages`) as one value.
+use crate::lang::{keys, tr};
 use crate::state::paged::{Page, Paged};
 use crate::state::*;
 
@@ -99,7 +100,7 @@ impl RecentCalls {
     /// The page could not be sent: the list shows the failure.
     pub fn page_not_sent(&mut self) {
         if let Self::List(list) = self {
-            list.send_failed("could not send");
+            list.send_failed(tr(keys::Q_CORE_COULD_NOT_SEND));
         }
     }
 
@@ -115,7 +116,7 @@ impl RecentCalls {
     /// `request` failed: only the page the list waits for fails it.
     pub fn page_failed(&mut self, request: RequestId) -> bool {
         match self {
-            Self::List(list) => list.fail(Some(request), "could not load the calls"),
+            Self::List(list) => list.fail(Some(request), tr(keys::Q_CORE_COULD_NOT_LOAD_THE_CALLS)),
             Self::Clearing { .. } => false,
         }
     }

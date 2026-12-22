@@ -39,6 +39,7 @@ use crate::calls::capture::{
 use crate::calls::engine::{
     CaptureTarget, ExternalFrameSender, TransportState, external_screen_capture_enabled,
 };
+use crate::lang::{keys, tr, tr_with};
 use crate::state::{CallsPurpose, RequestPurpose};
 use crate::telegram::envelope::MessageSender;
 use crate::telegram::requests::toggle_group_call_screen_sharing_is_paused;
@@ -377,7 +378,7 @@ impl CallScreen {
                     (Some(opener), _) => opener(&source, options, sink, preview),
                     (None, Some(backend)) => backend.start(&source, options, sink, preview),
                     (None, None) => Err(CaptureError::Unsupported(
-                        "Screen capture isn't available in this build.".into(),
+                        tr(keys::Q_CORE_SCREEN_CAPTURE_ISNT_AVAILABLE_IN_THIS_BUILD).into(),
                     )),
                 }
             },
@@ -421,8 +422,12 @@ impl CallScreen {
             .opened()?
             .map_err(|err| err.to_string())
             .and_then(|()| {
-                CaptureFeeder::start(active.sink.clone(), active.sender.clone())
-                    .map_err(|err| format!("Couldn't start screen sharing: {err}"))
+                CaptureFeeder::start(active.sink.clone(), active.sender.clone()).map_err(|err| {
+                    tr_with(
+                        keys::Q_CORE_COULDNT_START_SCREEN_SHARING,
+                        &[("err", &err.to_string())],
+                    )
+                })
             });
         Some(match started {
             Ok(feeder) => {
@@ -445,7 +450,7 @@ fn open_loopback(mix: Arc<SystemAudioMix>) -> Result<Box<dyn SystemAudioCapture>
 #[cfg(not(all(feature = "ui", windows)))]
 fn open_loopback(_mix: Arc<SystemAudioMix>) -> Result<Box<dyn SystemAudioCapture>, CaptureError> {
     Err(CaptureError::Unsupported(
-        "System audio can't be shared in this build.".into(),
+        tr(keys::Q_CORE_SYSTEM_AUDIO_CANT_BE_SHARED_IN_THIS).into(),
     ))
 }
 

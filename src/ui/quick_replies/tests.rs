@@ -8,7 +8,7 @@ use crate::ui::shell::QiroShell;
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext, Entity, Focusable, TestAppContext, VisualTestContext, px, size};
-use qiro::quick_replies::{NAME_TAKEN_LINE, QuickRepliesUpdate, QuickReplyShortcut};
+use qiro::quick_replies::{QuickRepliesUpdate, QuickReplyShortcut, name_taken_line};
 
 fn new_app(cx: &mut TestAppContext) -> (Entity<QiroApp>, VisualTestContext) {
     cx.update(gpui_kit::init);
@@ -184,7 +184,7 @@ fn an_existing_name_opens_that_shortcut_and_a_rename_cannot_take_it(cx: &mut Tes
     go(&app, vcx, View::Name { rename_of: Some(1) });
     type_name(&app, vcx, "hello");
     submit_name(&app, vcx);
-    assert_eq!(error(&app, vcx).as_deref(), Some(NAME_TAKEN_LINE));
+    assert_eq!(error(&app, vcx).as_deref(), Some(name_taken_line()));
 }
 
 #[gpui_kit::test]

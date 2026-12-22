@@ -64,7 +64,7 @@ pub(super) fn swipe_indicator(
             SwipeDir::Previous => circle.pl(px(CIRCLE / 2.0)),
             SwipeDir::Next => circle.pr(px(CIRCLE / 2.0)),
         })
-        .child(Icon::new(icon).size(px(24.)).text_color(gpui_kit::white()));
+        .child(Icon::new(icon).size(px(20.)).text_color(gpui_kit::white()));
     if !reached {
         return circle.into_any_element();
     }

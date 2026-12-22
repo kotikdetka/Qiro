@@ -5,7 +5,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::pressable::action_row;
+use super::pressable::profile_row;
 use super::shell::{DialogKind, QiroShell};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
@@ -82,9 +82,9 @@ impl QiroApp {
             return None;
         }
         Some(
-            action_row(
+            profile_row(
                 "info-panel-edit-bot",
-                Some(IconName::Pencil),
+                IconName::Pencil,
                 tr(keys::EDIT_BOT_TITLE),
                 false,
                 cx,
@@ -397,9 +397,9 @@ impl QiroApp {
                         ),
                 )
                 .child(
-                    action_row(
+                    profile_row(
                         "bot-edit-photo",
-                        Some(IconName::Image),
+                        IconName::Image,
                         tr(keys::Q_MEDIA_CHANGE_PROFILE_PHOTO),
                         false,
                         cx,
@@ -421,13 +421,13 @@ impl QiroApp {
                 let mut rows = div().flex().flex_col().gap_0p5();
                 for screen in ManagerScreen::ALL {
                     rows = rows.child(
-                        action_row(
+                        profile_row(
                             ("bot-edit-manager", screen as u32 as u64),
-                            Some(if screen == ManagerScreen::Settings {
+                            if screen == ManagerScreen::Settings {
                                 IconName::Settings
                             } else {
                                 IconName::Pencil
-                            }),
+                            },
                             screen.label(),
                             false,
                             cx,

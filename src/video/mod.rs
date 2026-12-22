@@ -704,7 +704,9 @@ impl VideoNoteCapture {
     /// Start recording. Fails when there is no camera or ffmpeg is missing.
     pub fn start(hq: bool, choice: &crate::capture_choice::CaptureChoice) -> Result<Self, String> {
         if !crate::media_tools::is_installed("ffmpeg") {
-            return Err(crate::media_tools::ffmpeg_missing_message("Video messages"));
+            return Err(crate::media_tools::ffmpeg_missing_message(crate::lang::tr(
+                crate::lang::keys::Q_CORE_VIDEO_MESSAGES,
+            )));
         }
         let input = crate::media_tools::capture_input(choice)?;
         let path = crate::voice::capture_path("video-note", "mp4");

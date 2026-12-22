@@ -281,6 +281,7 @@ impl QiroApp {
                         })),
                 ),
             )
+            .switch_row()
             .into_any_element()
     }
 
@@ -588,7 +589,8 @@ impl QiroApp {
                         this.set_chat_prefs(cx, |c| c.spellcheck_enabled = on);
                         this.sync_spellcheck_everywhere(cx);
                     })),
-            );
+            )
+            .switch_row();
         let languages_shown = checked && !self.spell.info.available.is_empty();
         let dictionaries_shown = checked && self.dictionary_manager_available();
         let row = self.setting_stand_in(
@@ -688,6 +690,7 @@ impl QiroApp {
                         this.set_chat_prefs(cx, |c| c.system_text_replace = on);
                     })),
             )
+            .switch_row()
             .into_any_element()
     }
 
@@ -728,7 +731,8 @@ impl QiroApp {
                         this.set_chat_prefs(cx, |c| c.suggest_emoji = on);
                         this.sync_suggest_menu(false, cx);
                     })),
-            );
+            )
+            .switch_row();
         // Qiro's own: soft highlights on words that have an emoji
         // (`emoji_words`), part of the suggestions so it follows them.
         let highlight = div()
@@ -763,7 +767,8 @@ impl QiroApp {
                     .on_click(cx.listener(|this, &on, _, cx| {
                         this.set_chat_prefs(cx, |c| c.highlight_emoji_words = on);
                     })),
-            );
+            )
+            .switch_row();
         // tdesktop "Replace emoji automatically" (`replaceEmoji`).
         let replace = div()
             .flex()
@@ -795,7 +800,8 @@ impl QiroApp {
                     .on_click(cx.listener(|this, &on, _, cx| {
                         this.set_chat_prefs(cx, |c| c.replace_emoji = on);
                     })),
-            );
+            )
+            .switch_row();
         let set_row = self.emoji_set_settings_row(cx);
         let control = div()
             .flex()
@@ -839,7 +845,8 @@ impl QiroApp {
                     .on_click(cx.listener(|this, &on, _, cx| {
                         this.set_media_pref(|prefs| prefs.big_emoji = on, cx)
                     })),
-            );
+            )
+            .switch_row();
         let large = self.setting_spot(&["chats.large_emoji"], large, cx);
         let control = div().flex().flex_col().gap_2().child(large).child(control);
         self.appearance_section(cx, tr(keys::Q_PREFS_EMOJI), "", control.into_any_element())

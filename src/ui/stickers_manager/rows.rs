@@ -81,7 +81,12 @@ impl QiroApp {
                         .object_fit(ObjectFit::Contain),
                 )
                 .into_any_element(),
-            (None, Some(cover)) => cell.child(cover.emoji.clone()).into_any_element(),
+            (None, Some(cover)) => cell
+                .child(crate::ui::emoji_sprites::drawn(
+                    &cover.emoji,
+                    px(THUMB_SIZE * 0.7),
+                ))
+                .into_any_element(),
             (None, None) => cell.into_any_element(),
         }
     }

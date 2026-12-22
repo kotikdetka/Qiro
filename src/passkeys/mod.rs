@@ -12,6 +12,7 @@
 //! [`webauthn_supported`] says whether this build has one.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr, tr_with};
 pub mod login;
 #[cfg(test)]
 mod tests;
@@ -27,7 +28,9 @@ use std::time::{Duration, Instant};
 pub const LIST_FRESH_FOR: Duration = Duration::from_secs(5);
 
 /// The name a passkey without one shows (`lng_settings_passkey_unknown`).
-pub const UNNAMED: &str = "Passkey";
+pub fn unnamed() -> &'static str {
+    tr(keys::Q_CORE_UNNAMED)
+}
 
 /// The most passkeys an account may have when the app config does not say
 /// (tdesktop `passkeysAccountPasskeysMax`, default 10).
@@ -84,7 +87,7 @@ impl Passkey {
     /// The row title: the name, or "Passkey" when it has none.
     pub fn title(&self) -> &str {
         if self.name.is_empty() {
-            UNNAMED
+            unnamed()
         } else {
             &self.name
         }
@@ -97,12 +100,24 @@ impl Passkey {
     pub fn date_line(&self, civil: impl Fn(i64) -> CivilTime, now: &CivilTime) -> String {
         let stamp = |unix: i64| {
             let date = civil(unix);
-            format!("{} at {}", day_label(&date, now), hhmm(&date))
+            tr_with(
+                keys::Q_CORE_AT,
+                &[
+                    ("now", &day_label(&date, now).to_string()),
+                    ("date", &hhmm(&date).to_string()),
+                ],
+            )
         };
         if self.last_usage_date > 0 {
-            format!("Last used {}", stamp(self.last_usage_date))
+            tr_with(
+                keys::Q_CORE_LAST_USED,
+                &[("last_usage_date", &stamp(self.last_usage_date).to_string())],
+            )
         } else {
-            format!("Created {}", stamp(self.addition_date))
+            tr_with(
+                keys::Q_CORE_CREATED,
+                &[("addition_date", &stamp(self.addition_date).to_string())],
+            )
         }
     }
 }
@@ -616,8 +631,9 @@ impl PasskeysState {
             return true;
         }
         let Some(options) = CreationOptions::parse(json) else {
-            self.add =
-                PasskeyAdd::Failed("Could not add the passkey: unreadable parameters".into());
+            self.add = PasskeyAdd::Failed(
+                tr(keys::Q_CORE_COULD_NOT_ADD_THE_PASSKEY_UNREADABLE_PARAMETERS).into(),
+            );
             return false;
         };
         self.add = PasskeyAdd::Starting(PendingRegistration {
@@ -728,10 +744,10 @@ pub enum RowLabel {
 impl RowLabel {
     pub fn text(&self) -> String {
         match self {
-            Self::Loading => "Loading...".into(),
+            Self::Loading => tr(keys::Q_CORE_LOADING).into(),
             Self::Name(name) => name.clone(),
             Self::Count(count) => count.to_string(),
-            Self::Off => "Off".into(),
+            Self::Off => tr(keys::Q_CHAT_OFF).into(),
         }
     }
 }
@@ -750,18 +766,21 @@ pub enum RowTarget {
 /// (`lng_settings_passkeys_delete_sure_*`). The name is bold in the box,
 /// so it is returned apart: `(before, name, after)`.
 pub fn delete_question(name: &str) -> (&'static str, Option<String>, String) {
-    const ABOUT2: &str = "Don't forget to remove it from your password manager too.";
+    let about = tr(keys::Q_CORE_ABOUT2);
     if name.is_empty() {
         (
             "",
             None,
-            format!("Once deleted, this passkey can't be used to log in.\n\n{ABOUT2}"),
+            tr_with(
+                keys::Q_CORE_ONCE_DELETED_THIS_PASSKEY_CANT_BE_USED,
+                &[("about", about)],
+            ),
         )
     } else {
         (
-            "Once deleted, ",
+            tr(keys::Q_CORE_ONCE_DELETED),
             Some(name.to_string()),
-            format!(" can't be used to log in.\n\n{ABOUT2}"),
+            tr_with(keys::Q_CORE_CANT_BE_USED_TO_LOG_IN, &[("about", about)]),
         )
     }
 }

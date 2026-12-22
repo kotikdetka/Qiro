@@ -10,6 +10,7 @@
 //! the caller keeps a handle alive, that is, while a group call is joined with
 //! push-to-talk on. Key events are never logged.
 
+use crate::lang::{keys, tr};
 use std::sync::Arc;
 
 #[cfg(target_os = "macos")]
@@ -28,10 +29,12 @@ mod platform {
     pub struct Handle;
     impl super::HookLife for Handle {}
     pub fn start(_key: &str, _sink: Sink) -> Result<Handle, StartError> {
-        Err(StartError::Unsupported("No system-wide keys here.".into()))
+        Err(StartError::Unsupported(
+            tr(crate::lang::keys::Q_CORE_NO_SYSTEM_WIDE_KEYS_HERE).into(),
+        ))
     }
     pub fn static_limit() -> Option<String> {
-        Some("System-wide shortcuts are not available on this system.".into())
+        Some(tr(crate::lang::keys::Q_CORE_SYSTEM_WIDE_SHORTCUTS_ARE_NOT_AVAILABLE_ON).into())
     }
     pub fn permission_granted() -> bool {
         true
@@ -484,13 +487,15 @@ pub fn permission_settings_pane() -> Option<&'static str> {
 
 /// One line for Settings under the shortcut row.
 pub fn status_note(state: &HookState, limit: Option<&str>) -> String {
-    const FALLBACK: &str = "Push-to-talk works while the voice chat window is in front.";
+    fn fallback() -> &'static str {
+        tr(keys::Q_CORE_FALLBACK_PTT)
+    }
     match state {
-        HookState::NeedsPermission => "Qiro does not have access to system wide keyboard input required for Push to Talk. Allow Input Monitoring for Qiro in Privacy Settings, then check again. You may need to restart the app.".into(),
-        HookState::Unsupported(why) | HookState::Failed(why) => format!("{why} {FALLBACK}"),
+        HookState::NeedsPermission => tr(keys::Q_CORE_PTT_NEEDS_INPUT_MONITORING).into(),
+        HookState::Unsupported(why) | HookState::Failed(why) => format!("{why} {}", fallback()),
         HookState::Active | HookState::Off => match limit {
-            Some(limit) => format!("{limit} {FALLBACK}"),
-            None => "Works system-wide while you are in a voice chat.".into(),
+            Some(limit) => format!("{limit} {}", fallback()),
+            None => tr(crate::lang::keys::Q_CORE_WORKS_SYSTEM_WIDE_WHILE_YOU_ARE_IN).into(),
         },
     }
 }

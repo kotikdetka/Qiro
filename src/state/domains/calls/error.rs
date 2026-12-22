@@ -1,4 +1,5 @@
 //! Failed requests for one-to-one calls, group calls and video chats.
+use crate::lang::{keys, tr};
 use crate::state::*;
 
 impl Session {
@@ -43,7 +44,10 @@ impl Session {
                 // from elsewhere and must survive. The driver
                 // also refuses a second `createCall` while one
                 // is active.
-                self.calls.error = Some(call_request_error_line(err, "Could not start the call"));
+                self.calls.error = Some(call_request_error_line(
+                    err,
+                    tr(keys::Q_CORE_COULD_NOT_START_THE_CALL),
+                ));
             }
             Some(RequestPurpose::Calls(CallsPurpose::AcceptCall { call_id })) => {
                 // The call was never answered and keeps ringing, so a
@@ -54,8 +58,10 @@ impl Session {
                 // An answer that fails after its call went must not land on
                 // the next one (tdesktop drops the request with its call).
                 if self.calls.active_call.as_ref().map(|call| call.id) == Some(call_id) {
-                    self.calls.error =
-                        Some(call_request_error_line(err, "Could not answer the call"));
+                    self.calls.error = Some(call_request_error_line(
+                        err,
+                        tr(keys::Q_CORE_COULD_NOT_ANSWER_THE_CALL),
+                    ));
                 }
             }
             Some(RequestPurpose::DiscardCall) => {
@@ -65,8 +71,10 @@ impl Session {
                     self.calls.second_call.back_to_prompt();
                     // The call stays up, so no link waits for it to end.
                     self.calls.call_link_stage.drop_waiting_for(hang_up.request);
-                    self.calls.error =
-                        Some(call_request_error_line(err, "Could not hang up the call"));
+                    self.calls.error = Some(call_request_error_line(
+                        err,
+                        tr(keys::Q_CORE_COULD_NOT_HANG_UP_THE_CALL),
+                    ));
                 }
             }
             // The card comes back with the error; an answer for a rating
@@ -78,7 +86,10 @@ impl Session {
                         std::mem::replace(&mut summary.rating, CallRating::Rated)
                 {
                     summary.rating = CallRating::Failed {
-                        error: call_request_error_line(err, "Could not send the rating"),
+                        error: call_request_error_line(
+                            err,
+                            tr(keys::Q_CORE_COULD_NOT_SEND_THE_RATING),
+                        ),
                         draft,
                     };
                 }
@@ -91,7 +102,7 @@ impl Session {
                 {
                     summary.debug_information = CallUpload::Failed(call_request_error_line(
                         err,
-                        "Could not upload diagnostics",
+                        tr(keys::Q_CORE_COULD_NOT_UPLOAD_DIAGNOSTICS),
                     ));
                 }
             }
@@ -117,7 +128,7 @@ impl Session {
                 {
                     summary.log = CallUpload::Failed(call_request_error_line(
                         err,
-                        "Could not upload the call log",
+                        tr(keys::Q_CORE_COULD_NOT_UPLOAD_THE_CALL_LOG),
                     ));
                 }
             }
@@ -150,8 +161,10 @@ impl Session {
                     match pending.follows {
                         Some(ended) => self.conference_follow_failed(ended),
                         None => {
-                            self.calls.group_call_error =
-                                Some(call_request_error_line(err, "Could not join the call"));
+                            self.calls.group_call_error = Some(call_request_error_line(
+                                err,
+                                tr(keys::Q_CORE_COULD_NOT_JOIN_THE_CALL_2),
+                            ));
                         }
                     }
                 } else if let Some(call) = self.calls.active_group_call.as_mut()
@@ -159,7 +172,8 @@ impl Session {
                     && extra.is_some_and(|request| call.rejoin.attempt_failed(request))
                     && call.rejoin == crate::state::GroupCallRejoin::GaveUp
                 {
-                    self.calls.group_call_error = Some("Reconnect attempts exhausted.".to_string());
+                    self.calls.group_call_error =
+                        Some(tr(keys::Q_CORE_RECONNECT_ATTEMPTS_EXHAUSTED).to_string());
                 }
             }
             Some(RequestPurpose::Calls(CallsPurpose::JoinVideoChat { group_call_id })) => {
@@ -180,17 +194,17 @@ impl Session {
                     let exhausted = call.rejoin == crate::state::GroupCallRejoin::GaveUp;
                     if current && exhausted {
                         self.calls.group_call_error =
-                            Some("Reconnect attempts exhausted.".to_string());
+                            Some(tr(keys::Q_CORE_RECONNECT_ATTEMPTS_EXHAUSTED).to_string());
                     }
                 } else if current {
                     self.calls.group_call_error = Some(call_request_error_line(
                         err,
-                        "Could not join the voice chat",
+                        tr(keys::Q_CORE_COULD_NOT_JOIN_THE_VOICE_CHAT),
                     ));
                 } else {
                     call.transport.fail(call_request_error_line(
                         err,
-                        "Could not join the live story",
+                        tr(keys::Q_CORE_COULD_NOT_JOIN_LIVE_TITLE),
                     ));
                 }
             }
@@ -212,7 +226,7 @@ impl Session {
                 }
                 self.calls.group_call_error = Some(call_request_error_line(
                     err,
-                    "Could not start screen sharing",
+                    tr(keys::Q_CORE_COULD_NOT_START_SCREEN_SHARING),
                 ));
             }
             Some(RequestPurpose::Calls(CallsPurpose::EndGroupCallScreenSharing {
@@ -225,7 +239,7 @@ impl Session {
                 }
                 self.calls.group_call_error = Some(call_request_error_line(
                     err,
-                    "Could not stop screen sharing",
+                    tr(keys::Q_CORE_COULD_NOT_STOP_SCREEN_SHARING),
                 ));
             }
             // The server never got the pause edge: your own tile shows what
@@ -267,15 +281,17 @@ impl Session {
                 | RequestPurpose::Calls(CallsPurpose::BanGroupCallParticipants { .. })
                 | RequestPurpose::Calls(CallsPurpose::SetGroupCallParticipantVolumeLevel { .. }),
             ) => {
-                self.calls.group_call_error =
-                    Some(call_request_error_line(err, "Voice chat request failed"));
+                self.calls.group_call_error = Some(call_request_error_line(
+                    err,
+                    tr(keys::Q_CORE_VOICE_CHAT_REQUEST_FAILED),
+                ));
             }
             // The next participants were refused: the button asks again.
             Some(RequestPurpose::Calls(CallsPurpose::LoadGroupCallParticipants { .. })) => {
                 self.settle_group_paging(pending, true);
                 self.calls.group_call_error = Some(call_request_error_line(
                     err,
-                    "Could not load more participants",
+                    tr(keys::Q_CORE_COULD_NOT_LOAD_MORE_PARTICIPANTS),
                 ));
             }
             // A failed speaker link is left out of the share box (tdesktop's
@@ -295,8 +311,10 @@ impl Session {
                         .is_some_and(|tracked| tracked.share_links.failed(pending.id))
                 });
                 if listener_failed {
-                    self.calls.group_call_error =
-                        Some(call_request_error_line(err, "Couldn't get the invite link"));
+                    self.calls.group_call_error = Some(call_request_error_line(
+                        err,
+                        tr(keys::Q_CORE_COULDNT_GET_THE_INVITE_LINK),
+                    ));
                 }
             }
             // A declined invitation has left the screen, and a decline sent
@@ -311,8 +329,10 @@ impl Session {
                 if let Some(pending) = pending {
                     self.group_call_fetch_ended(pending.id, false);
                 }
-                self.calls.group_call_error =
-                    Some(call_request_error_line(err, "Voice chat request failed"));
+                self.calls.group_call_error = Some(call_request_error_line(
+                    err,
+                    tr(keys::Q_CORE_VOICE_CHAT_REQUEST_FAILED),
+                ));
             }
             // The "join as" list is optional: a failure just leaves the
             // picker out and the join goes ahead as yourself.
@@ -321,7 +341,7 @@ impl Session {
             })) => self.fail_group_call_join_as_options(
                 group_call_id,
                 pending.map(|p| p.id),
-                &call_request_error_line(err, "Couldn't load who you can join as"),
+                &call_request_error_line(err, tr(keys::Q_CORE_COULDNT_LOAD_WHO_YOU_CAN_JOIN_AS)),
             ),
             // A failed "Add People" search ends it with what the other
             // half found (tdesktop's `fail` handler refreshes the rows).

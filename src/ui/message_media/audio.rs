@@ -161,42 +161,6 @@ fn transcribe_button(
         .into_any_element()
 }
 
-/// Voice waveform bars at a fixed pitch (the record bar); the first
-/// `played` fraction is drawn solid, the rest faded. Bubbles use
-/// [`waveform_canvas`], which fills its row.
-pub(in crate::ui) fn waveform_row(
-    row_key: u64,
-    bars: &[u8],
-    color: Hsla,
-    played: f32,
-) -> impl IntoElement {
-    let mut row = div()
-        .id(("waveform", row_key))
-        .flex()
-        .items_center()
-        .gap(px(2.))
-        .h(px(24.));
-    let shown: Vec<u8> = if bars.is_empty() {
-        vec![6, 10, 14, 8, 12]
-    } else {
-        bars.iter().copied().take(48).collect()
-    };
-    let count = shown.len().max(1) as f32;
-    for (index, bar) in shown.into_iter().enumerate() {
-        let h = 3.0 + f32::from(bar.min(31)) * 0.65;
-        let lit = (index as f32 + 0.5) / count <= played;
-        row = row.child(
-            div()
-                .id(("wave-bar", row_key * 64 + index as u64))
-                .w(px(2.))
-                .h(px(h))
-                .rounded_full()
-                .bg(if lit { color } else { color.opacity(0.35) }),
-        );
-    }
-    row
-}
-
 pub(in crate::ui) fn voice_note_row(
     chat_id: ChatId,
     message_id: MessageId,

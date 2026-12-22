@@ -239,7 +239,11 @@ fn paint_line(
 /// A voice note's waveform outside the active row: the same paint as the
 /// scrubber's face, without the slider. `progress` (0..=1) is the played
 /// part.
-pub(super) fn waveform_canvas(bars: Vec<u8>, color: Hsla, progress: f32) -> impl IntoElement {
+pub(in crate::ui) fn waveform_canvas(
+    bars: Vec<u8>,
+    color: Hsla,
+    progress: f32,
+) -> impl IntoElement {
     canvas(
         |_, _, _| {},
         move |bounds, _, window, _| paint_waveform(&bars, bounds, color, progress, None, window),

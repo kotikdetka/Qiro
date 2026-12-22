@@ -342,7 +342,8 @@ impl QiroApp {
                     .id("qiro-updates-heading")
                     .role(Role::Heading)
                     .aria_label(tr(keys::Q_OPS_QIRO_UPDATES))
-                    .text_color(cx.theme().muted_foreground)
+                    .text_sm()
+                    .font_semibold()
                     .child(tr(keys::Q_OPS_QIRO_UPDATES)),
             )
             .child(
@@ -523,14 +524,15 @@ impl QiroApp {
                 div()
                     .id("about-qiro-disclaimer")
                     .role(Role::Label)
-                    .aria_label(qiro::about::DISCLAIMER)
+                    .aria_label(qiro::about::disclaimer())
                     .max_w(px(460.))
                     .mt_2()
                     .text_xs()
                     .text_center()
                     .text_color(muted)
-                    .child(qiro::about::DISCLAIMER),
-            );
+                    .child(qiro::about::disclaimer()),
+            )
+            .child(self.about_mokagram_credit(cx));
         let hero = self.setting_spot(&["about.version", "about.about_qiro"], hero, cx);
         let rows = [
             self.setting_spot(
@@ -596,6 +598,57 @@ impl QiroApp {
             .gap_4()
             .child(hero)
             .child(group(None, rows))
+            .into_any_element()
+    }
+
+    /// «Based on mokaGram, by @ecronx (https://t.me/ecronx).
+    /// https://github.com/mokagram/mokagram», both links clickable
+    /// (MOKAGRAM_NOTICE.md, GPLv3 7(b)).
+    fn about_mokagram_credit(&self, cx: &mut Context<Self>) -> AnyElement {
+        let muted = cx.theme().muted_foreground;
+        let accent = cx.theme().primary;
+        let based = tr(keys::Q_SETTINGS_ABOUT_BASED_ON);
+        let link =
+            |id: &'static str, text: &'static str, url: &'static str, cx: &mut Context<Self>| {
+                div()
+                    .id(id)
+                    .role(Role::Link)
+                    .aria_label(text)
+                    .text_color(accent)
+                    .cursor_pointer()
+                    .hover(|s| s.underline())
+                    .on_click(cx.listener(move |this, _, _, cx| this.open_link(url, cx)))
+                    .child(text)
+            };
+        div()
+            .id("about-mokagram-credit")
+            .role(Role::Group)
+            .aria_label(format!(
+                "{based} {} {}",
+                qiro::about::MOKAGRAM_AUTHOR,
+                qiro::about::MOKAGRAM_URL
+            ))
+            .max_w(px(460.))
+            .mt_1()
+            .flex()
+            .flex_wrap()
+            .justify_center()
+            .gap_x_1()
+            .text_xs()
+            .text_color(muted)
+            .child(based)
+            .child(link(
+                "about-mokagram-author",
+                qiro::about::MOKAGRAM_AUTHOR,
+                qiro::about::MOKAGRAM_AUTHOR_URL,
+                cx,
+            ))
+            .child(link(
+                "about-mokagram-repo",
+                qiro::about::MOKAGRAM_URL,
+                qiro::about::MOKAGRAM_URL,
+                cx,
+            ))
             .into_any_element()
     }
 

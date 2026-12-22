@@ -152,6 +152,18 @@ impl QiroApp {
         cx.notify();
     }
 
+    /// The «/» button: a `/` in the empty field, with the list it opens
+    /// (tdesktop `startBotCommand`).
+    pub(in crate::ui) fn start_bot_command(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_composer_markup("/", window, cx);
+        self.composer.update(cx, |input, cx| {
+            input.focus(window, cx);
+            let end = input.value().len();
+            input.set_selected_range(end..end, cx);
+        });
+        self.sync_command_menu(cx);
+    }
+
     /// An edit of the field closes the Menu button's list, as tdesktop's
     /// autocomplete re-filters from the field text on every change.
     pub(in crate::ui) fn end_button_command_menu(&mut self, cx: &mut Context<Self>) {

@@ -1,4 +1,5 @@
 //! Failed requests for payments, Premium, Stars and gifts.
+use crate::lang::{keys, tr_with};
 use crate::state::*;
 
 impl Session {
@@ -63,15 +64,22 @@ impl Session {
                 // A receipt the user already dismissed has nobody to tell.
                 if self.payments.receipt.waits_for(extra) {
                     self.payments.receipt = ReceiptStage::Closed;
-                    self.payments.receipt_error =
-                        Some(format!("Receipt failed: {}", error_reason(err)));
+                    self.payments.receipt_error = Some(tr_with(
+                        keys::Q_CORE_RECEIPT_FAILED,
+                        &[("err", &error_reason(err))],
+                    ));
                 }
             }
             Some(RequestPurpose::GetMarketplaceGift | RequestPurpose::SendMarketplaceGift) => {
                 if let Some(gift) = self.payments.marketplace_gift.as_mut()
                     && let Some(p) = pending
-                    && let Some(answer) =
-                        gift.fail(p.id, format!("Gift request failed: {}", error_reason(err)))
+                    && let Some(answer) = gift.fail(
+                        p.id,
+                        tr_with(
+                            keys::Q_CORE_GIFT_REQUEST_FAILED,
+                            &[("err", &error_reason(err))],
+                        ),
+                    )
                 {
                     self.payments.notices.push(boxless_notice(answer));
                 }
@@ -121,13 +129,19 @@ impl Session {
             Some(RequestPurpose::GetStarGiftOptions) => {
                 self.payments.stars_gift.fail(
                     extra,
-                    format!("Couldn't load Star packs: {}", error_reason(err)),
+                    tr_with(
+                        keys::Q_CORE_COULDNT_LOAD_STAR_PACKS_2,
+                        &[("err", &error_reason(err))],
+                    ),
                 );
             }
             Some(RequestPurpose::GetStarPackOptions) => {
                 self.payments.star_packs.options.failed(
                     extra,
-                    format!("Couldn't load Star packs: {}", error_reason(err)),
+                    tr_with(
+                        keys::Q_CORE_COULDNT_LOAD_STAR_PACKS_2,
+                        &[("err", &error_reason(err))],
+                    ),
                     true,
                 );
             }
@@ -137,7 +151,10 @@ impl Session {
                 }
                 self.payments.notify(
                     NoticeKind::Error,
-                    format!("Couldn't send Stars: {}", error_reason(err)),
+                    tr_with(
+                        keys::Q_CORE_COULDNT_SEND_STARS,
+                        &[("err", &error_reason(err))],
+                    ),
                 );
             }
             Some(RequestPurpose::Payments(PaymentsPurpose::CommitPaidReaction { .. })) => {
@@ -162,7 +179,10 @@ impl Session {
                 }
                 self.payments.notify(
                     NoticeKind::Error,
-                    format!("Couldn't undo the Stars: {}", error_reason(err)),
+                    tr_with(
+                        keys::Q_CORE_COULDNT_UNDO_THE_STARS,
+                        &[("err", &error_reason(err))],
+                    ),
                 );
             }
             // The limit is a server option, also pushed by `updateOption`:
@@ -179,7 +199,10 @@ impl Session {
                 if let Some(pending) = pending {
                     self.payments.hub.stars.page.fail(
                         pending.id,
-                        format!("Couldn't load transactions: {}", error_reason(err)),
+                        tr_with(
+                            keys::Q_CORE_COULDNT_LOAD_TRANSACTIONS,
+                            &[("err", &error_reason(err))],
+                        ),
                     );
                 }
             }
@@ -219,8 +242,10 @@ impl Session {
                         .view
                         .abandon_confirmation(pending.and_then(|p| p.subject_id()));
                 }
-                self.payments.hub.received.notice =
-                    Some(format!("Couldn't update the gift: {}", error_reason(err)));
+                self.payments.hub.received.notice = Some(tr_with(
+                    keys::Q_CORE_COULDNT_UPDATE_THE_GIFT,
+                    &[("err", &error_reason(err))],
+                ));
             }
             // The Business screen keeps tdesktop's fallback order.
             Some(RequestPurpose::GetBusinessFeatures) => {
@@ -232,14 +257,20 @@ impl Session {
             Some(RequestPurpose::GetPremiumState) => {
                 self.payments.hub.premium_state.failed(
                     extra,
-                    format!("Couldn't load Premium plans: {}", error_reason(err)),
+                    tr_with(
+                        keys::Q_CORE_COULDNT_LOAD_PREMIUM_PLANS,
+                        &[("err", &error_reason(err))],
+                    ),
                     false,
                 );
             }
             Some(RequestPurpose::GetPremiumFeatures) => {
                 self.payments.hub.premium.failed(
                     extra,
-                    format!("Couldn't load Premium features: {}", error_reason(err)),
+                    tr_with(
+                        keys::Q_CORE_COULDNT_LOAD_PREMIUM_FEATURES,
+                        &[("err", &error_reason(err))],
+                    ),
                     false,
                 );
             }
@@ -249,7 +280,10 @@ impl Session {
                 if let Some(request) = extra {
                     self.payments.star_subscriptions.page_failed(
                         request,
-                        format!("Couldn't load subscriptions: {}", error_reason(err)),
+                        tr_with(
+                            keys::Q_CORE_COULDNT_LOAD_SUBSCRIPTIONS,
+                            &[("err", &error_reason(err))],
+                        ),
                     );
                 }
             }
@@ -257,7 +291,10 @@ impl Session {
                 if let Some(pending) = pending {
                     self.payments.star_subscriptions.edit_failed(
                         pending.id,
-                        format!("Couldn't update the subscription: {}", error_reason(err)),
+                        tr_with(
+                            keys::Q_CORE_COULDNT_UPDATE_THE_SUBSCRIPTION,
+                            &[("err", &error_reason(err))],
+                        ),
                     );
                 }
             }
@@ -266,9 +303,9 @@ impl Session {
             // UI drains `chat_action_error`); the optimistic state was
             // never changed, so nothing to roll back.
             Some(RequestPurpose::DeleteSavedOrderInfo | RequestPurpose::DeleteSavedCredentials) => {
-                self.chats_state.chat_action_error.push(format!(
-                    "could not clear saved payment info (error {})",
-                    err.code
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_CLEAR_SAVED_PAYMENT_INFO_ERROR,
+                    &[("code", &err.code.to_string())],
                 ));
             }
             Some(RequestPurpose::Payments(purpose)) if purpose.is_gift_manage() => {

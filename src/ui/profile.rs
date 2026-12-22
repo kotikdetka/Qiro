@@ -4,12 +4,15 @@
 use super::app::QiroApp;
 use super::shell::{DialogKind, QiroShell};
 use super::*;
+use crate::ui::settings_window::rows;
 use crate::ui::status_note::StatusNote;
 use crate::ui::user_error::user_error_for;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::form::{field, v_form};
 use gpui_kit::component::input::Textarea;
+use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -110,6 +113,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 // The photo box has only its panel's own buttons.
                 .when(focus == Some(ProfileField::Photo), |footer| footer.hidden())
                 .child(
@@ -484,6 +488,83 @@ impl QiroApp {
         cx.notify();
     }
 
+    /// A username of the account: its state under it, the arrows that move
+    /// an active one, and the switch that shows or hides it. The editable one
+    /// can't be hidden (schema 1.8.67, line 14835).
+    fn profile_username_row(
+        &self,
+        (i, active): (usize, usize),
+        name: &str,
+        is_active: bool,
+        editable: bool,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let muted = cx.theme().muted_foreground;
+        let arrow = |up: bool, cx: &mut Context<Self>| {
+            let name = name.to_string();
+            let (id, icon, label) = if up {
+                ("up", IconName::ChevronUp, keys::Q_PEOPLE_USERNAME_MOVE_UP)
+            } else {
+                (
+                    "down",
+                    IconName::ChevronDown,
+                    keys::Q_PEOPLE_USERNAME_MOVE_DOWN,
+                )
+            };
+            Button::new(format!("edit-profile-{id}-{i}"))
+                .icon(icon)
+                .ghost()
+                .rounded_full()
+                .size(px(32.))
+                .accessibility_label(tr(label))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.move_profile_username(&name, up, cx);
+                }))
+        };
+        let toggled = name.to_string();
+        div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .min_h(px(48.))
+            .pl(px(14.))
+            .pr(px(10.))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .truncate()
+                            .text_sm()
+                            .when(!is_active, |this| this.text_color(muted))
+                            .child(format!("@{name}")),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(muted)
+                            .child(tr(qiro::group_type::username_row_status(false, is_active))),
+                    ),
+            )
+            .when(is_active && i > 0, |this| this.child(arrow(true, cx)))
+            .when(is_active && i + 1 < active, |this| {
+                this.child(arrow(false, cx))
+            })
+            .child(
+                Switch::new(format!("edit-profile-username-{i}"))
+                    .checked(is_active)
+                    .disabled(editable)
+                    .accessibility_label(format!("@{name}"))
+                    .on_click(cx.listener(move |this, &on, _, cx| {
+                        this.toggle_profile_username(&toggled, on, cx);
+                    })),
+            )
+            .switch_row()
+    }
+
     /// A5: `deleteProfilePhoto` for the current photo (`chatPhoto.id`
     /// from the cached user full info).
     pub(super) fn remove_profile_photo(&mut self, cx: &mut Context<Self>) {
@@ -625,79 +706,23 @@ impl QiroApp {
             div()
                 .text_sm()
                 .text_color(cx.theme().muted_foreground)
-                .child(tr(keys::Q_PEOPLE_PRESS_CHECK_TO_VALIDATE_THE))
+                .child(tr(keys::CREATE_CHANNEL_LINK_ABOUT))
                 .into_any_element()
         };
-        let mut usernames_body = div().flex().flex_col().gap_1();
-        for (i, name) in active.iter().enumerate() {
-            let name_up = name.clone();
-            let name_down = name.clone();
-            let name_toggle = name.clone();
-            let mut row = div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap_2()
-                .child(div().text_sm().child(format!("@{name}")));
-            let mut actions = div().flex().gap_1();
-            if i > 0 {
-                actions = actions.child(
-                    Button::new(format!("edit-profile-up-{i}"))
-                        .label("↑")
-                        .ghost()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.move_profile_username(&name_up, true, cx);
-                        })),
-                );
-            }
-            if i + 1 < active.len() {
-                actions = actions.child(
-                    Button::new(format!("edit-profile-down-{i}"))
-                        .label("↓")
-                        .ghost()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.move_profile_username(&name_down, false, cx);
-                        })),
-                );
-            }
-            // The editable username can't be disabled (schema 1.8.67,
-            // line 14835).
-            if *name != editable {
-                actions = actions.child(
-                    Button::new(format!("edit-profile-deactivate-{i}"))
-                        .label(tr(keys::Q_PEOPLE_DEACTIVATE))
-                        .ghost()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.toggle_profile_username(&name_toggle, false, cx);
-                        })),
-                );
-            }
-            row = row.child(actions);
-            usernames_body = usernames_body.child(row);
-        }
-        for (i, name) in disabled.iter().enumerate() {
-            let name_toggle = name.clone();
-            usernames_body = usernames_body.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap_2()
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(format!("@{name} (disabled)")),
-                    )
-                    .child(
-                        Button::new(format!("edit-profile-activate-{i}"))
-                            .label(tr(keys::Q_PEOPLE_ACTIVATE))
-                            .ghost()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.toggle_profile_username(&name_toggle, true, cx);
-                            })),
-                    ),
-            );
+        let mut usernames_body = rows::card(cx).p_1();
+        for (i, (name, is_active)) in active
+            .iter()
+            .map(|name| (name, true))
+            .chain(disabled.iter().map(|name| (name, false)))
+            .enumerate()
+        {
+            usernames_body = usernames_body.child(self.profile_username_row(
+                (i, active.len()),
+                name,
+                is_active,
+                *name == editable,
+                cx,
+            ));
         }
         if let Some(focus) = dialog.focus {
             let error = error.or(match &dialog.save {

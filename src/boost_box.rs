@@ -402,12 +402,32 @@ pub fn reassign_text(name: &str, receive: i32) -> String {
     }
 }
 
-/// "You currently boost A. Do you want to boost B instead?"
-pub fn replace_question(from: &str, to: &str) -> String {
-    tr_with(
+/// "You currently boost A. Do you want to boost B instead?" and where
+/// the two names stand in it (tdesktop draws them bold). The names go in
+/// after the text is split, so a chat named like a part of the sentence
+/// is not mistaken for one.
+pub fn replace_question(from: &str, to: &str) -> (String, Vec<std::ops::Range<usize>>) {
+    const FROM: char = '\u{1}';
+    const TO: char = '\u{2}';
+    let template = tr_with(
         keys::Q_MONEY_BOOST_REPLACE_QUESTION,
-        &[("from", from), ("to", to)],
-    )
+        &[("from", "\u{1}"), ("to", "\u{2}")],
+    );
+    let (mut text, mut names) = (String::new(), Vec::new());
+    for c in template.chars() {
+        let name = match c {
+            FROM => from,
+            TO => to,
+            other => {
+                text.push(other);
+                continue;
+            }
+        };
+        let start = text.len();
+        text.push_str(name);
+        names.push(start..text.len());
+    }
+    (text, names)
 }
 
 /// How many distinct groups and channels the picked slots come from.
@@ -978,8 +998,11 @@ mod tests {
             "2 boosts are reassigned from 2 groups and channels."
         );
         assert_eq!(
-            replace_question("A", "B"),
-            "You currently boost A. Do you want to boost B instead?"
+            replace_question("Do", "you"),
+            (
+                "You currently boost Do. Do you want to boost you instead?".to_string(),
+                vec![20..22, 45..48]
+            )
         );
     }
 }

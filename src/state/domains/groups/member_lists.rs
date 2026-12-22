@@ -2,6 +2,7 @@
 //! next page and the lists a membership change made out of date. One
 //! `MemberList` value holds how a list was asked, the request it waits for
 //! and its next page, so no answer lands on a list that did not ask for it.
+use crate::lang::{keys, tr};
 use crate::state::*;
 
 type Key = (i64, MemberListFilter);
@@ -125,7 +126,9 @@ impl GroupsState {
             key,
             MemberList::of(
                 query,
-                SupergroupMembersFetch::NotSent(send_failed_line("Could not load members")),
+                SupergroupMembersFetch::NotSent(send_failed_line(tr(
+                    keys::Q_CORE_COULD_NOT_LOAD_MEMBERS,
+                ))),
             ),
         );
     }

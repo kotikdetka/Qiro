@@ -3,6 +3,7 @@
 //! `HistoryMessageVia`; `history/history_item_components.cpp`).
 use super::*;
 use crate::ids::UserId;
+use crate::lang::{keys, tr, tr_with};
 
 /// The replied-to message of a loaded row when it is not in the loaded
 /// history window, fetched with `getRepliedMessage` (tdesktop
@@ -127,9 +128,9 @@ impl ForwardHeader {
     /// `lng_forwarded_imported`).
     pub fn tooltip(&self) -> Option<&'static str> {
         match self.link {
-            ForwardLink::Hidden => Some("The account was hidden by the user."),
+            ForwardLink::Hidden => Some(tr(keys::Q_CORE_THE_ACCOUNT_WAS_HIDDEN_BY_THE_USER)),
             ForwardLink::Imported => {
-                Some("This message was imported from another app. It may not be real.")
+                Some(tr(keys::Q_CORE_THIS_MESSAGE_WAS_IMPORTED_FROM_ANOTHER_APP))
             }
             _ => None,
         }
@@ -311,7 +312,7 @@ impl Session {
             state: ReplyTargetView::Ready,
             name,
             accent,
-            text: "Story".to_string(),
+            text: tr(keys::IN_DLG_STORY).to_string(),
             entities: Vec::new(),
             is_quote: false,
             external_chat: None,
@@ -397,8 +398,8 @@ impl Session {
         let text = match (state, quote) {
             (_, Some(quote)) => quote.to_string(),
             (ReplyTargetView::Ready, None) => preview.unwrap_or_default(),
-            (ReplyTargetView::Loading, None) => "Loading…".to_string(),
-            (ReplyTargetView::Deleted, None) => "Deleted message".to_string(),
+            (ReplyTargetView::Loading, None) => tr(keys::PROFILE_LOADING).to_string(),
+            (ReplyTargetView::Deleted, None) => tr(keys::Q_CORE_DELETED_MESSAGE).to_string(),
         };
         let thumb = if quote.is_some() {
             Vec::new()
@@ -882,9 +883,12 @@ pub fn footer_tooltip(
     }
     let mut text = format_date(i64::from(message.date));
     if message.extras.edit_date > 0 {
-        text.push_str(&format!(
-            "\nEdited: {}",
-            format_date(i64::from(message.extras.edit_date))
+        text.push_str(&tr_with(
+            keys::Q_CORE_EDITED,
+            &[(
+                "edit_date",
+                &(format_date(i64::from(message.extras.edit_date))).to_string(),
+            )],
         ));
     }
     let original = message
@@ -894,10 +898,16 @@ pub fn footer_tooltip(
         .or(message.extras.import_info.as_ref().map(|info| info.date))
         .filter(|date| *date > 0);
     if let Some(original) = original {
-        text.push_str(&format!("\nOriginal: {}", format_date(i64::from(original))));
+        text.push_str(&tr_with(
+            keys::Q_CORE_ORIGINAL,
+            &[("original", &(format_date(i64::from(original))).to_string())],
+        ));
     }
     if message.extras.import_info.is_some() {
-        text = format!("This message was imported from another app. It may not be real.\n\n{text}");
+        text = tr_with(
+            keys::Q_CORE_THIS_MESSAGE_WAS_IMPORTED_FROM_ANOTHER_APP_2,
+            &[("text", &text.to_string())],
+        );
     }
     Some(text)
 }

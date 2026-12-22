@@ -5,6 +5,7 @@
 //! tdesktop reference: `settings/sections/settings_advanced.cpp`
 //! (`connectionType`) and `boxes/connection_box.cpp` (`ShareProxy`).
 #![deny(clippy::indexing_slicing)]
+use crate::lang::{keys, tr, tr_with};
 use crate::proxy::{ProxyEntry, ProxyState};
 
 /// The value shown on the "Connection type" row. tdesktop shows
@@ -12,15 +13,17 @@ use crate::proxy::{ProxyEntry, ProxyState};
 /// transport, so Qiro shows the mode and, with a proxy, the endpoint.
 pub fn connection_type_label(state: &ProxyState, connected: bool) -> String {
     match state.enabled() {
-        None if connected => "Default".into(),
-        None => "Default (connecting…)".into(),
-        Some(entry) if connected => format!(
-            "{} proxy {}:{}",
-            entry.proxy.kind_label(),
-            entry.proxy.server,
-            entry.proxy.port
+        None if connected => tr(keys::SETTINGS_CALL_DEVICE_DEFAULT).into(),
+        None => tr(keys::Q_CORE_DEFAULT_CONNECTING).into(),
+        Some(entry) if connected => tr_with(
+            keys::Q_CORE_PROXY,
+            &[
+                ("kind_label", &entry.proxy.kind_label().to_string()),
+                ("server", &entry.proxy.server.to_string()),
+                ("port", &entry.proxy.port.to_string()),
+            ],
         ),
-        Some(_) => "Connecting through proxy…".into(),
+        Some(_) => tr(keys::CONNECTION_PROXY_CONNECTING).into(),
     }
 }
 

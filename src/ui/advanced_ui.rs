@@ -4,12 +4,10 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use crate::ui::settings_window::rows::{group, link_row, switch_row};
+use crate::ui::settings_window::rows::{self, group, link_row, switch_row};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
-use gpui_kit::component::switch::Switch;
 use gpui_kit::component::*;
-use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::advanced::experimental::{self, Category, Imported, OptionSpec, Values};
 use qiro::advanced::hardware_video;
@@ -125,36 +123,16 @@ impl QiroApp {
 
     fn experimental_row(&self, spec: OptionSpec, on: bool, cx: &mut Context<Self>) -> AnyElement {
         let id = spec.id;
-        let row = div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .gap_3()
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_w_0()
-                    .child(div().text_sm().child(spec.name))
-                    .when(!spec.description.is_empty(), |column| {
-                        column.child(
-                            div()
-                                .text_xs()
-                                .text_color(cx.theme().muted_foreground)
-                                .child(spec.description),
-                        )
-                    }),
-            )
-            .child(
-                Switch::new(SharedString::from(format!("experimental-{id}")))
-                    .checked(on)
-                    .accessibility_label(spec.name)
-                    .on_click(cx.listener(move |this, &next: &bool, _, cx| {
-                        this.set_experimental_option(id, next, cx)
-                    })),
-            )
-            .into_any_element();
+        let row = rows::switch_row(
+            SharedString::from(format!("experimental-{id}")),
+            spec.name,
+            Some(spec.description).filter(|text| !text.is_empty()),
+            on,
+            cx.listener(move |this, &next: &bool, _, cx| {
+                this.set_experimental_option(id, next, cx)
+            }),
+            cx,
+        );
         match id {
             experimental::SPLIT_MEDIA_ID => {
                 self.setting_spot(&["advanced.split_profile_media"], row, cx)
@@ -170,26 +148,26 @@ impl QiroApp {
         values: Values,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let mut column = div().flex().flex_col().gap_3().child(
-            div()
-                .id(SharedString::from(format!(
-                    "experimental-{}",
-                    category.title
-                )))
-                .role(Role::Heading)
-                .aria_label(category.title)
-                .text_sm()
-                .text_color(cx.theme().muted_foreground)
-                .child(category.title),
-        );
+        let mut card = rows::card(cx).p_1();
         for spec in category.options {
-            column = column.child(self.experimental_row(
-                *spec,
-                values.get(spec.id).unwrap_or(false),
-                cx,
-            ));
+            card =
+                card.child(self.experimental_row(*spec, values.get(spec.id).unwrap_or(false), cx));
         }
-        column.into_any_element()
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(
+                rows::section_heading(category.title, cx)
+                    .id(SharedString::from(format!(
+                        "experimental-{}",
+                        category.title
+                    )))
+                    .role(Role::Heading)
+                    .aria_label(category.title),
+            )
+            .child(card)
+            .into_any_element()
     }
 
     /// The Experimental settings page: the warning, "Restore default values"
@@ -199,6 +177,7 @@ impl QiroApp {
         let values = self.experimental_values();
         let about = div()
             .id("experimental-about")
+            .px_4()
             .text_sm()
             .text_color(cx.theme().muted_foreground)
             .child(experimental::ABOUT)
@@ -218,7 +197,9 @@ impl QiroApp {
                     &["advanced.restore_defaults"],
                     Button::new("experimental-restore")
                         .label(experimental::RESTORE_LABEL)
-                        .ghost()
+                        .secondary()
+                        .small()
+                        .rounded_full()
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.apply_experimental_values(Values::default(), cx)
                         }))
@@ -243,7 +224,9 @@ impl QiroApp {
                     &["advanced.export_settings"],
                     Button::new("experimental-export")
                         .label(tr(keys::Q_PREFS_EXPORT))
-                        .ghost()
+                        .secondary()
+                        .small()
+                        .rounded_full()
                         .on_click(cx.listener(|this, _, _, cx| {
                             let code = experimental::encode_export(this.experimental_values());
                             cx.write_to_clipboard(ClipboardItem::new_string(code));
@@ -270,7 +253,9 @@ impl QiroApp {
                         &["advanced.import_settings"],
                         Button::new("experimental-import")
                             .label(tr(keys::Q_PREFS_IMPORT))
-                            .ghost()
+                            .secondary()
+                            .small()
+                            .rounded_full()
                             .on_click(cx.listener(|this, _, _, cx| this.import_experimental(cx)))
                             .into_any_element(),
                         cx,

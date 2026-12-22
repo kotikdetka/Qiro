@@ -528,8 +528,17 @@ impl QiroApp {
                 .session()
                 .and_then(|s| s.chats.get(&flow.chat_id.0))
                 .is_some_and(|chat| chat.kind.is_channel());
+            let start_title = if channel {
+                tr(keys::MENU_START_GROUP_CALL_CHANNEL)
+            } else {
+                tr(keys::MENU_START_GROUP_CALL)
+            };
             let (title, body, confirm) = match &flow.step {
-                CreateStep::Leave(text) => (None, leave_body(*text, cx), leave_button(*text, cx)),
+                CreateStep::Leave(text) => (
+                    Some(start_title),
+                    leave_body(*text, cx),
+                    leave_button(*text, cx),
+                ),
                 // Not shown (`is_open`); a placeholder until the answer.
                 CreateStep::Waiting(_) => {
                     (None, div().into_any_element(), div().into_any_element())
@@ -558,7 +567,7 @@ impl QiroApp {
                     ),
                 ),
                 CreateStep::Confirm { .. } => (
-                    None,
+                    Some(start_title),
                     create_body(flow.chat_id, channel, cx),
                     footer_button(
                         "group-call-create-confirm",
@@ -596,8 +605,10 @@ impl QiroApp {
                 .w_full()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     div()
+                        .flex_grow(1.)
                         .debug_selector(|| "group-call-create-cancel".into())
                         .child(
                             Button::new("group-call-create-cancel")
@@ -652,6 +663,7 @@ fn footer_button(
     action: StepAction,
 ) -> AnyElement {
     div()
+        .flex_grow(1.)
         .debug_selector(move || id.into())
         .child(Button::new(id).label(label).primary().on_click(cx.listener(
             move |this, _, window, cx| {

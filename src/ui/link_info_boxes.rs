@@ -323,6 +323,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("gift-code-close")
                         .label(if lookup.applied() {
@@ -454,6 +455,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("language-link-close")
                         .label(if can_apply {

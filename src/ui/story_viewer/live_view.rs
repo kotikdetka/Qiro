@@ -365,8 +365,7 @@ impl QiroApp {
                 .bg(hsla(0., 0., 0., 0.7))
                 .text_color(chrome::fg())
                 .child(
-                    Icon::new(IconName::StarFill)
-                        .with_size(px(24.))
+                    crate::ui::pressable::row_icon(IconName::StarFill)
                         .text_color(chrome::stars_gold()),
                 )
                 .child(

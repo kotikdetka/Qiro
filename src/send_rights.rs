@@ -15,7 +15,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use crate::composer::AttachmentKind;
-use crate::lang::{keys, tr_with};
+use crate::lang::{keys, tr, tr_with};
 use crate::state::{ChatSummary, Session};
 use crate::telegram::envelope::{
     ChannelMemberStatus, ChatKind, ChatPermissions, MemberRestriction,
@@ -267,88 +267,83 @@ impl SendRights {
 /// `lng_restricted_send_*_all`: everyone is restricted.
 fn everyone_sentence(kind: SendKind) -> &'static str {
     match kind {
-        SendKind::Message => "Sending messages is not allowed in this group.",
-        SendKind::Photos => "Sending photos isn't allowed in this group.",
-        SendKind::Videos => "Sending videos isn't allowed in this group.",
-        SendKind::Music => "Sending music isn't allowed in this group.",
-        SendKind::Files => "Sending files isn't allowed in this group.",
-        SendKind::VoiceMessages => "Sending voice messages isn't allowed in this group.",
-        SendKind::VideoMessages => "Sending video messages isn't allowed in this group.",
-        SendKind::Stickers => "Stickers aren\u{2019}t allowed in this group.",
-        SendKind::Gifs => "Sending GIFs isn't allowed in this group.",
-        SendKind::Inline => "Sending inline content isn't allowed in this group.",
-        SendKind::Polls => "Sorry, sending polls is not allowed in this group.",
+        SendKind::Message => tr(keys::Q_CORE_SENDING_MESSAGES_IS_NOT_ALLOWED_IN_THIS),
+        SendKind::Photos => tr(keys::Q_CORE_SENDING_PHOTOS_ISNT_ALLOWED_IN_THIS_GROUP),
+        SendKind::Videos => tr(keys::Q_CORE_SENDING_VIDEOS_ISNT_ALLOWED_IN_THIS_GROUP),
+        SendKind::Music => tr(keys::Q_CORE_SENDING_MUSIC_ISNT_ALLOWED_IN_THIS_GROUP),
+        SendKind::Files => tr(keys::Q_CORE_SENDING_FILES_ISNT_ALLOWED_IN_THIS_GROUP),
+        SendKind::VoiceMessages => tr(keys::Q_CORE_SENDING_VOICE_MESSAGES_ISNT_ALLOWED_IN_THIS),
+        SendKind::VideoMessages => tr(keys::Q_CORE_SENDING_VIDEO_MESSAGES_ISNT_ALLOWED_IN_THIS),
+        SendKind::Stickers => tr(keys::Q_CORE_STICKERS_ARENT_ALLOWED_IN_THIS_GROUP),
+        SendKind::Gifs => tr(keys::Q_CORE_SENDING_GIFS_ISNT_ALLOWED_IN_THIS_GROUP),
+        SendKind::Inline => tr(keys::Q_CORE_SENDING_INLINE_CONTENT_ISNT_ALLOWED_IN_THIS),
+        SendKind::Polls => tr(keys::Q_CORE_SORRY_SENDING_POLLS_IS_NOT_ALLOWED_IN),
     }
 }
 
 /// `lng_restricted_send_*`: only this member is restricted.
 fn personal_sentence(kind: SendKind) -> &'static str {
     match kind {
-        SendKind::Message => {
-            "The admins of this group have restricted your ability to send messages."
-        }
-        SendKind::Photos => "The admins of this group restricted you from sending photos here.",
-        SendKind::Videos => "The admins of this group restricted you from sending videos here.",
-        SendKind::Music => "The admins of this group restricted you from sending music here.",
-        SendKind::Files => "The admins of this group restricted you from sending files here.",
-        SendKind::VoiceMessages => {
-            "The admins of this group restricted you from sending voice messages here."
-        }
-        SendKind::VideoMessages => {
-            "The admins of this group restricted you from sending video messages here."
-        }
-        SendKind::Stickers => {
-            "The admins of this group have restricted your ability to send stickers."
-        }
-        SendKind::Gifs => "The admins of this group have restricted your ability to send GIFs.",
-        SendKind::Inline => {
-            "The admins of this group have restricted your ability to send inline content."
-        }
-        SendKind::Polls => "The admins of this group have restricted your ability to send polls.",
+        SendKind::Message => tr(keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_HAVE_RESTRICTED),
+        SendKind::Photos => tr(keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_RESTRICTED_YOU),
+        SendKind::Videos => tr(keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_RESTRICTED_YOU_2),
+        SendKind::Music => tr(keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_RESTRICTED_YOU_3),
+        SendKind::Files => tr(keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_RESTRICTED_YOU_4),
+        SendKind::VoiceMessages => tr(keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_RESTRICTED_YOU_5),
+        SendKind::VideoMessages => tr(keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_RESTRICTED_YOU_6),
+        SendKind::Stickers => tr(keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_HAVE_RESTRICTED_2),
+        SendKind::Gifs => tr(keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_HAVE_RESTRICTED_3),
+        SendKind::Inline => tr(keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_HAVE_RESTRICTED_4),
+        SendKind::Polls => tr(keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_HAVE_RESTRICTED_5),
     }
 }
 
 /// `lng_restricted_send_*_until`: restricted until `when`.
 fn until_sentence(kind: SendKind, when: &str) -> String {
     match kind {
-        SendKind::Message => {
-            format!(
-                "The admins of this group have restricted you from sending messages until {when}."
-            )
-        }
-        SendKind::Photos => {
-            format!(
-                "The admins of this group restricted you from sending photos here until {when}."
-            )
-        }
-        SendKind::Videos => {
-            format!(
-                "The admins of this group restricted you from sending videos here until {when}."
-            )
-        }
-        SendKind::Music => {
-            format!("The admins of this group restricted you from sending music here until {when}.")
-        }
-        SendKind::Files => {
-            format!("The admins of this group restricted you from sending files here until {when}.")
-        }
-        SendKind::VoiceMessages => format!(
-            "The admins of this group restricted you from sending voice messages here until {when}."
+        SendKind::Message => tr_with(
+            keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_HAVE_RESTRICTED_6,
+            &[("when", &when.to_string())],
         ),
-        SendKind::VideoMessages => format!(
-            "The admins of this group restricted you from sending video messages here until {when}."
+        SendKind::Photos => tr_with(
+            keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_RESTRICTED_YOU_7,
+            &[("when", &when.to_string())],
         ),
-        SendKind::Stickers => format!(
-            "The admins of this group have restricted your ability to send stickers until {when}."
+        SendKind::Videos => tr_with(
+            keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_RESTRICTED_YOU_8,
+            &[("when", &when.to_string())],
         ),
-        SendKind::Gifs => format!(
-            "The admins of this group have restricted your ability to send GIFs until {when}."
+        SendKind::Music => tr_with(
+            keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_RESTRICTED_YOU_9,
+            &[("when", &when.to_string())],
         ),
-        SendKind::Inline => format!(
-            "The admins of this group have restricted your ability to send inline content until {when}."
+        SendKind::Files => tr_with(
+            keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_RESTRICTED_YOU_10,
+            &[("when", &when.to_string())],
         ),
-        SendKind::Polls => format!(
-            "The admins of this group have restricted your ability to send polls until {when}."
+        SendKind::VoiceMessages => tr_with(
+            keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_RESTRICTED_YOU_11,
+            &[("when", &when.to_string())],
+        ),
+        SendKind::VideoMessages => tr_with(
+            keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_RESTRICTED_YOU_12,
+            &[("when", &when.to_string())],
+        ),
+        SendKind::Stickers => tr_with(
+            keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_HAVE_RESTRICTED_7,
+            &[("when", &when.to_string())],
+        ),
+        SendKind::Gifs => tr_with(
+            keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_HAVE_RESTRICTED_8,
+            &[("when", &when.to_string())],
+        ),
+        SendKind::Inline => tr_with(
+            keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_HAVE_RESTRICTED_9,
+            &[("when", &when.to_string())],
+        ),
+        SendKind::Polls => tr_with(
+            keys::Q_CORE_THE_ADMINS_OF_THIS_GROUP_HAVE_RESTRICTED_10,
+            &[("when", &when.to_string())],
         ),
     }
 }

@@ -8,9 +8,12 @@
 
 use super::notice::WalletSurface;
 use crate::deep_link_types::InternalLink;
+use crate::lang::{keys, tr};
 
 /// iOS `Wallet.Unavailable`.
-pub const UNAVAILABLE: &str = "Wallet is currently unavailable.";
+pub fn unavailable() -> &'static str {
+    tr(keys::Q_CORE_UNAVAILABLE_WALLET)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 /// What a wallet link does.

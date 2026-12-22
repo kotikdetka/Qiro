@@ -270,7 +270,8 @@ impl RenderOnce for WindowControl {
             .id(icon.id())
             .test_support()
             .flex()
-            .w(TITLE_BAR_HEIGHT)
+            // 36 wide whatever the bar's height (tdesktop `windowTitleButton`).
+            .w(if is_windows { px(36.) } else { TITLE_BAR_HEIGHT })
             .h_full()
             .flex_shrink_0()
             .justify_center()

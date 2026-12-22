@@ -1,0 +1,2 @@
+# Square fills (scripts/check-square-fills.py).
+# <file> <count>. Only remove lines or lower counts.

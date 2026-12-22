@@ -9,6 +9,7 @@
 //! empty chats. How?".
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr, tr_with};
 use crate::telegram::envelope::{StickerItem, parse_sticker_value};
 use serde_json::{Value, json};
 
@@ -20,9 +21,13 @@ pub const TITLE_MAX: usize = 32;
 pub const MESSAGE_MAX: usize = 70;
 
 /// tdesktop `lng_chat_intro_default_title`.
-pub const DEFAULT_TITLE: &str = "No messages here yet...";
+pub fn default_title() -> &'static str {
+    tr(keys::Q_CORE_DEFAULT_TITLE)
+}
 /// tdesktop `lng_chat_intro_default_message`.
-pub const DEFAULT_MESSAGE: &str = "Send a message or click on the greeting below";
+pub fn default_message() -> &'static str {
+    tr(keys::CHAT_INTRO_DEFAULT_MESSAGE)
+}
 
 /// `businessStartPage`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -40,7 +45,7 @@ impl StartPage {
 
     pub fn shown_title(&self) -> &str {
         if self.title.is_empty() {
-            DEFAULT_TITLE
+            default_title()
         } else {
             &self.title
         }
@@ -48,7 +53,7 @@ impl StartPage {
 
     pub fn shown_message(&self) -> &str {
         if self.message.is_empty() {
-            DEFAULT_MESSAGE
+            default_message()
         } else {
             &self.message
         }
@@ -105,7 +110,10 @@ pub fn set_start_page_request(
 /// "{name} added the message below for all empty chats." (tdesktop
 /// `lng_action_set_chat_intro`, without its "How?" link).
 pub fn added_line(name: &str) -> String {
-    format!("{name} added the message below for all empty chats.")
+    tr_with(
+        keys::Q_CORE_ADDED_THE_MESSAGE_BELOW_FOR_ALL_EMPTY,
+        &[("name", &name.to_string())],
+    )
 }
 
 #[cfg(test)]
@@ -128,8 +136,8 @@ mod tests {
         assert!(parse_start_page(Some(&value)).is_none());
         assert!(parse_start_page(Some(&Value::Null)).is_none());
         let page = StartPage::default();
-        assert_eq!(page.shown_title(), DEFAULT_TITLE);
-        assert_eq!(page.shown_message(), DEFAULT_MESSAGE);
+        assert_eq!(page.shown_title(), default_title());
+        assert_eq!(page.shown_message(), default_message());
     }
 
     #[test]

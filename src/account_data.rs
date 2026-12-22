@@ -264,6 +264,21 @@ pub fn claim(app_root: &Path, key: &AccountKey, user_id: i64, origin: SignInOrig
     }
 }
 
+/// Another account in the list already signed in as `user_id`: one user
+/// is one account (tdesktop refuses to add an account twice).
+pub fn signed_in_elsewhere(app_root: &Path, key: &AccountKey, user_id: i64) -> Option<AccountKey> {
+    crate::settings::list_accounts(app_root)
+        .into_iter()
+        .map(|record| record.key)
+        .filter(|other| other != key)
+        .find(|other| {
+            let file = AccountPaths::for_root(app_root, other)
+                .root
+                .join(OWNER_FILE);
+            matches!(read_owner(&file), Previous::Known(owner) if owner == user_id)
+        })
+}
+
 /// Save `user_id` as the folder's owner. Only the write: a retry after a
 /// failed save must not run [`claim`] again, which would take the new
 /// owner's own files for leftovers of someone else.

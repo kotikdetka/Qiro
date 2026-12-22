@@ -10,7 +10,6 @@ use super::app::QiroApp;
 use super::earn::stars_label;
 use super::gift_manage_ui::stars;
 use super::payments_state::SendGiftInputs;
-use super::premium_ui::sticker_tile;
 use super::settings_window::rows::{card, card_note, section_heading, switch_row};
 use super::shell::{DialogKind, QiroShell};
 use crate::ui::gift_market_state::OpeningFrom;
@@ -19,6 +18,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::Textarea;
+use gpui_kit::component::skeleton::Skeleton;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -39,8 +39,19 @@ const TILE_H: f32 = 164.0;
 const TILE_STICKER: f32 = 80.0;
 
 /// Three tiles a row, as Qiro's gift box.
-fn tile_grid() -> Div {
+pub(super) fn tile_grid() -> Div {
     div().grid().grid_cols(3).gap(px(TILE_GAP))
+}
+
+/// Blank tiles that hold a grid's place until its list answers, so the
+/// window opens at its full size (DESIGN.md «Окно сразу в полный размер»).
+pub(super) fn waiting_tiles(count: usize, height: f32) -> impl Iterator<Item = Skeleton> {
+    (0..count).map(move |_| Skeleton::new().h(px(height)).rounded(px(TILE_RADIUS)))
+}
+
+/// The same for a list of price rows.
+pub(super) fn waiting_rows(count: usize) -> impl Iterator<Item = Skeleton> {
+    (0..count).map(|_| Skeleton::new().h(px(28.)).rounded(px(TILE_RADIUS)))
 }
 
 /// A gift tile's card: filled like a settings card, a hover step lighter.
@@ -298,6 +309,7 @@ impl QiroApp {
             let dialog = dialog
                 .overlay(true)
                 .title(crate::ui::shell::dialog_title(title));
+            let picked = send.selected_gift().is_some();
             let muted = cx.theme().muted_foreground;
             let mut body = div().flex().flex_col().gap_3();
             if let Some(done) = send.done_line() {
@@ -320,7 +332,8 @@ impl QiroApp {
                     row = row.child(
                         Button::new("gift-lists-retry")
                             .label(tr(keys::Q_CHAT_RETRY))
-                            .ghost()
+                            .secondary()
+                            .rounded_full()
                             .small()
                             .on_click(cx.listener(|this, _, _, cx| this.retry_send_gift_lists(cx))),
                     );
@@ -330,7 +343,7 @@ impl QiroApp {
             if let Some(selected) = send.selected_gift() {
                 body = body.child(selected_gift_panel(this, session, selected, &roots, cx));
             } else {
-                if !send.premium_options().is_empty() {
+                if send.premium_loading() || !send.premium_options().is_empty() {
                     body = body.child(premium_section(this, session, cx));
                 }
                 // Qiro: a heading over the grid, the balance at its right.
@@ -352,14 +365,7 @@ impl QiroApp {
                             )
                         })),
                 );
-                if send.gifts_loading() {
-                    body = body.child(
-                        div()
-                            .text_sm()
-                            .text_color(muted)
-                            .child(tr(keys::Q_MONEY_LOADING_GIFTS)),
-                    );
-                } else if send.gifts_answered_empty() {
+                if send.gifts_answered_empty() {
                     body = body.child(
                         div()
                             .text_sm()
@@ -371,8 +377,11 @@ impl QiroApp {
                     send.gifts()
                         .iter()
                         .enumerate()
-                        .map(|(ix, gift)| gift_tile(session, ix, gift, &roots, cx)),
+                        .map(|(ix, gift)| gift_tile(this, session, ix, gift, &roots, cx)),
                 );
+                let grid = grid.when(send.gifts_loading() && send.gifts().is_empty(), |grid| {
+                    grid.children(waiting_tiles(12, TILE_H))
+                });
                 body = body.child(grid).child(
                     Button::new("gift-by-name")
                         .label(tr(keys::Q_MONEY_BUY_A_COLLECTIBLE_BY_NAME))
@@ -394,6 +403,12 @@ impl QiroApp {
                         content.child(body)
                     }
                 }))
+                // A picked gift is the list's next page: the arrow returns.
+                .when(picked, |dialog| {
+                    dialog.on_back(
+                        cx.listener(|this, _, window, cx| this.pick_send_gift(None, window, cx)),
+                    )
+                })
                 .on_close(on_close)
         })
     }
@@ -421,6 +436,7 @@ enum TileMarket {
 }
 
 fn gift_tile(
+    app: &QiroApp,
     session: &Session,
     ix: usize,
     gift: &AvailableGift,
@@ -463,7 +479,10 @@ fn gift_tile(
             String::new(),
         ),
         TileMarket::Resale(price) => (
-            Some(("resale", super::chat_theme::success().into())),
+            Some((
+                tr(keys::GIFT_STARS_RESALE),
+                super::chat_theme::success().into(),
+            )),
             price_pill(gold, stars_label(14., price.clone())),
             String::new(),
         ),
@@ -500,13 +519,12 @@ fn gift_tile(
         .id(("send-gift-tile", ix as u64))
         .role(gpui_kit::Role::Button)
         .aria_label(label)
-        .child(sticker_tile(
+        .child(app.gift_sticker(
             ("send-gift-sticker", ix as u64),
             gift.sticker.as_ref(),
-            &session.media.files,
-            roots,
             TILE_STICKER,
-            "\u{1F381}",
+            roots,
+            cx,
         ))
         .child(price)
         .when(!line.is_empty(), |tile| {
@@ -563,18 +581,6 @@ fn selected_gift_panel(
         .flex()
         .flex_col()
         .gap_3()
-        .child(
-            div().child(
-                Button::new("send-gift-back")
-                    .label(tr(keys::Q_MONEY_ALL_GIFTS))
-                    .icon(IconName::ArrowLeft)
-                    .ghost()
-                    .small()
-                    .on_click(
-                        cx.listener(|this, _, window, cx| this.pick_send_gift(None, window, cx)),
-                    ),
-            ),
-        )
         // Qiro's preview: the sticker and its price on a card.
         .child(
             card(cx)
@@ -582,13 +588,12 @@ fn selected_gift_panel(
                 .gap(px(8.))
                 .pt(px(16.))
                 .pb(px(14.))
-                .child(sticker_tile(
+                .child(this.gift_sticker(
                     ("send-gift-detail", 0),
                     gift.sticker.as_ref(),
-                    &session.media.files,
-                    roots,
                     112.,
-                    "\u{1F381}",
+                    roots,
+                    cx,
                 ))
                 .child(price_pill(
                     gold,
@@ -717,7 +722,9 @@ fn premium_section(this: &QiroApp, session: &Session, cx: &mut Context<QiroApp>)
     }
     let accent: Hsla = super::chat_theme::accent().into();
     let gold: Hsla = rgb(super::earn::STAR_GOLD).into();
-    let mut grid = tile_grid();
+    let mut grid = tile_grid().when(send.premium_options().is_empty(), |grid| {
+        grid.children(waiting_tiles(3, TILE_H))
+    });
     for (ix, option) in send.premium_options().iter().enumerate() {
         let paid_in_stars = by_stars && option.star_count > 0;
         let price = if paid_in_stars {

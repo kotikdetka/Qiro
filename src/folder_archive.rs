@@ -11,6 +11,7 @@
 //! written size can be checked against the upload limit as it grows.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr, tr_with};
 use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
@@ -49,10 +50,13 @@ impl ArchiveError {
     /// The line shown to the person who dropped the files.
     pub fn note(&self) -> String {
         match self {
-            Self::Empty => "There are no files to put in an archive.".into(),
-            Self::Io(reason) => format!("Could not make the archive: {reason}"),
-            Self::TooLarge => "The archive is too big to send (the limit is 2 GB).".into(),
-            Self::TooManyEntries => "That folder has too many files for one archive.".into(),
+            Self::Empty => tr(keys::Q_CORE_THERE_ARE_NO_FILES_TO_PUT_IN).into(),
+            Self::Io(reason) => tr_with(
+                keys::Q_CORE_COULD_NOT_MAKE_THE_ARCHIVE,
+                &[("reason", &reason.to_string())],
+            ),
+            Self::TooLarge => tr(keys::Q_CORE_THE_ARCHIVE_IS_TOO_BIG_TO_SEND).into(),
+            Self::TooManyEntries => tr(keys::Q_CORE_THAT_FOLDER_HAS_TOO_MANY_FILES_FOR).into(),
         }
     }
 }

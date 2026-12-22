@@ -513,10 +513,10 @@ impl QiroApp {
         if !empty && start_param.is_none() {
             return None;
         }
-        // The empty chat's intro card already shows the description, and
-        // Telegram Desktop shows nothing else there: block, restart and
-        // the rest live in the profile and the chat menu.
-        if empty && start_param.is_none() && super::bot_about::bot_about_text(&info).is_some() {
+        // An empty bot chat shows only the intro card (when the bot has a
+        // description) and the Start bar, as in Telegram Desktop/mokaGram:
+        // block, restart and the rest live in the profile and the chat menu.
+        if empty && start_param.is_none() {
             return None;
         }
         let blocked = session.chats.get(&open.0).is_some_and(|chat| chat.blocked);

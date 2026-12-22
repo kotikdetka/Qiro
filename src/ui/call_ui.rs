@@ -249,7 +249,14 @@ impl QiroApp {
                             .text_color(cx.theme().muted_foreground)
                             .child(tr(keys::Q_OPS_END_TO_END_VERIFICATION)),
                     )
-                    .child(div().text_2xl().child(ready.emojis.join(" "))),
+                    .child(
+                        div().flex().items_center().gap_2().children(
+                            ready
+                                .emojis
+                                .iter()
+                                .map(|emoji| crate::ui::emoji_sprites::drawn(emoji, px(24.))),
+                        ),
+                    ),
             );
         }
         // Honest no-transport note: the call can be "Connected" at the

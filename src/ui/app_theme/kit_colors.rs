@@ -120,6 +120,8 @@ pub(crate) fn apply(colors: &mut ThemeColor, palette: &Palette) {
     // Pressing goes darker on day themes and lighter at night.
     let pressed = |color: Hsla| lighter(color, if dark { 0.06 } else { -0.06 });
 
+    // The dim under a dialog (DESIGN.md `scrim`): 60 % at night, 40 % by day.
+    colors.overlay = gpui_kit::black().opacity(if dark { 0.6 } else { 0.4 });
     colors.background = bg;
     colors.foreground = fg;
     colors.caret = fg;
@@ -154,9 +156,11 @@ pub(crate) fn apply(colors: &mut ThemeColor, palette: &Palette) {
     colors.button_hover = fg.opacity(0.12);
     colors.button_active = fg.opacity(0.16);
     colors.button_foreground = fg;
-    colors.button_secondary = over;
-    colors.button_secondary_hover = ripple;
-    colors.button_secondary_active = pressed(ripple);
+    // The same tonal fill: a secondary button sits on cards and bubbles,
+    // whose own fill is the solid `over`, and would vanish there.
+    colors.button_secondary = colors.button;
+    colors.button_secondary_hover = colors.button_hover;
+    colors.button_secondary_active = colors.button_active;
     colors.button_secondary_foreground = fg;
 
     colors.link = link;
@@ -199,7 +203,7 @@ pub(crate) fn apply(colors: &mut ThemeColor, palette: &Palette) {
 
     colors.tab = bg;
     colors.tab_bar = bg;
-    colors.tab_bar_segmented = panel;
+    colors.tab_bar_segmented = over;
     colors.tab_active = over;
     colors.tab_foreground = sub;
     colors.tab_active_foreground = fg;
@@ -264,6 +268,8 @@ mod tests {
         let button = hsla_to_rgb(colors.button_danger);
         let label = palette.rgba(PaletteKey::WindowFgActive) >> 8;
         assert!(qiro::theme_colorize::contrast(button, label) >= 4.5);
+        // A secondary button is a tint, so it shows on any surface.
+        assert!(colors.button_secondary.a < 1.);
         // Qiro paints no scroll bars.
         assert_eq!(colors.scrollbar_thumb.a, 0.);
     }
@@ -330,12 +336,5 @@ pub(crate) fn apply_qiro_controls(colors: &mut ThemeColor, palette: &Palette) {
     let c = |key: K| hsla(palette.rgba(key));
     let step3 = c(K::MsgInBg);
     colors.input = step3;
-    // Buttons are Qiro's light pill: a tonal fill, so one stays visible
-    // on a setting group, which is step 3 as well.
-    let fg = c(K::WindowFg);
-    colors.button = fg.opacity(0.08);
-    colors.button_hover = fg.opacity(0.12);
-    colors.button_active = fg.opacity(0.16);
-    colors.button_secondary = step3;
     colors.group_box = step3;
 }

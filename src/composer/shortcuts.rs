@@ -1,6 +1,7 @@
 //! Formatting shortcuts (tdesktop chords) and link editing.
 
 use super::*;
+use crate::lang::{Key, keys};
 
 /// What a composer formatting shortcut does (Telegram Desktop's
 /// `InputField::setupMarkdownShortcuts`, lib_ui/ui/widgets/fields/
@@ -28,7 +29,7 @@ pub enum ComposerShortcut {
 pub struct ComposerShortcutSpec {
     pub shortcut: ComposerShortcut,
     /// Menu label.
-    pub label: &'static str,
+    pub label: Key,
     /// Whether Shift is part of the chord.
     pub shift: bool,
     /// The key, lower case (`"b"`, `"."`).
@@ -42,26 +43,56 @@ pub struct ComposerShortcutSpec {
 /// `kEditLinkSequence` ctrl+k and `kEditDateSequence` ctrl+shift+d
 /// (input_field.h:40).
 pub const COMPOSER_SHORTCUTS: &[ComposerShortcutSpec] = &[
-    spec(ComposerShortcut::Bold, "Bold", false, "b"),
-    spec(ComposerShortcut::Italic, "Italic", false, "i"),
-    spec(ComposerShortcut::Underline, "Underline", false, "u"),
-    spec(ComposerShortcut::Strikethrough, "Strikethrough", true, "x"),
-    spec(ComposerShortcut::BlockQuote, "Quote", true, "."),
-    spec(ComposerShortcut::Monospace, "Monospace", true, "m"),
-    spec(ComposerShortcut::Spoiler, "Spoiler", true, "p"),
+    spec(ComposerShortcut::Bold, keys::Q_CHAT_BOLD, false, "b"),
+    spec(ComposerShortcut::Italic, keys::Q_CHAT_ITALIC, false, "i"),
+    spec(
+        ComposerShortcut::Underline,
+        keys::Q_CHAT_UNDERLINE,
+        false,
+        "u",
+    ),
+    spec(
+        ComposerShortcut::Strikethrough,
+        keys::Q_CHAT_STRIKETHROUGH,
+        true,
+        "x",
+    ),
+    spec(ComposerShortcut::BlockQuote, keys::Q_MISC_QUOTE, true, "."),
+    spec(
+        ComposerShortcut::Monospace,
+        keys::Q_CHAT_MONOSPACE,
+        true,
+        "m",
+    ),
+    spec(
+        ComposerShortcut::Spoiler,
+        keys::MENU_FORMATTING_SPOILER,
+        true,
+        "p",
+    ),
     spec(
         ComposerShortcut::ClearFormatting,
-        "Clear formatting",
+        keys::Q_CHAT_CLEAR_FORMATTING,
         true,
         "n",
     ),
-    spec(ComposerShortcut::EditLink, "Link", false, "k"),
-    spec(ComposerShortcut::EditDate, "Date", true, "d"),
+    spec(
+        ComposerShortcut::EditLink,
+        keys::INFO_LINK_LABEL,
+        false,
+        "k",
+    ),
+    spec(
+        ComposerShortcut::EditDate,
+        keys::GIFT_RESALE_DATE,
+        true,
+        "d",
+    ),
 ];
 
 const fn spec(
     shortcut: ComposerShortcut,
-    label: &'static str,
+    label: Key,
     shift: bool,
     key: &'static str,
 ) -> ComposerShortcutSpec {

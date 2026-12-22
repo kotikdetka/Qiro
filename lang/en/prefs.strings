@@ -518,9 +518,6 @@
 "qro_prefs_link_selected_text" = "Link (selected text)";
 "qro_prefs_load_older_messages" = "Load older messages";
 "qro_prefs_loading" = "Loading…";
-"qro_prefs_loading_archive_settings" = "Loading archive settings…";
-"qro_prefs_loading_privacy_settings" = "Loading privacy settings…";
-"qro_prefs_loading_wallpapers" = "Loading wallpapers…";
 "qro_prefs_local_passcode_changed" = "Local passcode changed";
 "qro_prefs_local_passcode_turned_off" = "Local passcode turned off";
 "qro_prefs_local_passcode_turned_on" = "Local passcode turned on";
@@ -581,7 +578,6 @@
 "qro_prefs_not_tested" = "{kind} · not tested";
 "qro_prefs_note_if_you_forget_your" = "Note: if you forget your passcode, you'll need to log out of Qiro and log in again.";
 "qro_prefs_notification_settings_reset" = "Notification settings reset";
-"qro_prefs_notification_sound" = "Notification sound: {sound_label}";
 "qro_prefs_notification_sound_volume" = "Notification sound volume";
 "qro_prefs_notify" = "Notify";
 "qro_prefs_notify_about_mentions" = "Notify about mentions";
@@ -663,7 +659,6 @@
 "qro_prefs_recovery_email_optional" = "Recovery email (optional)";
 "qro_prefs_redo" = "Redo";
 "qro_prefs_refresh" = "Refresh";
-"qro_prefs_refreshing" = "Refreshing…";
 "qro_prefs_remove_from_installed_wallpapers" = "Remove from installed wallpapers";
 "qro_prefs_remove_wallpaper" = "Remove wallpaper";
 "qro_prefs_rename" = "Rename";
@@ -745,7 +740,6 @@
 "qro_prefs_story_poster_setting_updated" = "Story poster setting updated…";
 "qro_prefs_story_poster_setting_updated_2" = "Story poster setting updated";
 "qro_prefs_story_reactions" = "Story reactions";
-"qro_prefs_story_sound" = "Story sound: {story_sound_label}";
 "qro_prefs_story_sound_updated" = "Story sound updated…";
 "qro_prefs_story_sound_updated_2" = "Story sound updated";
 "qro_prefs_strikethrough" = "Strikethrough";
@@ -916,3 +910,16 @@
 "qro_prefs_wipe_action_log_out" = "Log out of accounts";
 "qro_prefs_wipe_action_everything" = "Wipe everything";
 "qro_prefs_wipe_tries_left" = "Wrong passcode. Tries left before the wipe: {n}";
+"lng_edit_privacy_about_exceptions" = "These users will or will not be able to see your profile bio regardless of the settings above.";
+"lng_edit_privacy_birthday_exceptions" = "These users will or will not be able to see your date of birth regardless of the settings above.";
+"lng_edit_privacy_calls_exceptions" = "These users will or will not be able to call you regardless of the settings above.";
+"lng_edit_privacy_calls_p2p_exceptions" = "Peer-to-peer in calls will or will not be used with these users regardless of the settings above.";
+"lng_edit_privacy_gifts_exceptions" = "Choose whether gifts from specific senders need your approval before they're visible to others on your profile.";
+"lng_edit_privacy_phone_number_exceptions" = "Add users or groups to override the settings above.";
+"lng_edit_privacy_saved_music_exceptions" = "These users will or will not be able to see your saved music regardless of the settings above.";
+"lng_edit_privacy_voices_exceptions" = "These users will or will not be able to send voice and video messages to you regardless of the settings above.";
+"qro_prefs_who_can_message_free" = "Who can message me for free";
+"qro_prefs_unpaid_exceptions" = "Add users or entire groups who won't be charged for sending messages to you.";
+"qro_prefs_previews_on" = "on";
+"qro_prefs_previews_off" = "off";
+"qro_prefs_allow_sound" = "Allow sound";

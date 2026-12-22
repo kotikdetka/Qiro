@@ -6,9 +6,9 @@
 /// `lng_context_seen_reactions_count`: "1 Reaction" / "N Reactions".
 pub fn count_label(total: i32) -> String {
     if total == 1 {
-        "1 Reaction".to_string()
+        tr(keys::Q_CORE_1_REACTION).to_string()
     } else {
-        format!("{total} Reactions")
+        trn(keys::Q_CORE_REACTIONS_COUNT, total)
     }
 }
 
@@ -48,6 +48,7 @@ pub fn chip_opens_list(can_get_added_reactions: bool, are_tags: bool) -> bool {
     can_get_added_reactions && !are_tags
 }
 
+use crate::lang::{keys, tr, trn};
 #[cfg(test)]
 mod tests {
     use super::{chip_opens_list, count_label, tooltip_text};

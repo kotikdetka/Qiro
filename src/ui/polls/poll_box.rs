@@ -7,15 +7,12 @@
 
 use super::super::app::QiroApp;
 use super::super::shell::{DialogKind, QiroShell};
-use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::*;
 use qiro::lang::{keys, tr};
 
 /// tdesktop `boxWideWidth`.
 const WIDE_WIDTH: f32 = 420.;
-/// tdesktop `boxWidth`.
-const BOX_WIDTH: f32 = 380.;
 
 impl QiroApp {
     fn poll_box_title(&self) -> &'static str {
@@ -34,7 +31,9 @@ impl QiroApp {
     /// Escape inside the box: a country or deadline step goes back to the
     /// poll, the poll itself asks before it drops what was typed.
     fn poll_box_escape(&mut self, cx: &mut Context<Self>) {
-        if self.country_box_open() {
+        if self.poll_pick_active() {
+            self.close_media_panel(cx);
+        } else if self.country_box_open() {
             self.close_open_country_boxes(cx);
         } else if self.poll_deadline_box_open() {
             self.close_poll_deadline_box(cx);
@@ -106,32 +105,35 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
-                    Button::new("poll-discard-no")
-                        .label(tr(keys::Q_MEDIA_KEEP_EDITING))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            keep_editing(this, window, cx);
-                            this.close_kit_dialog_if_done(DialogKind::PollDiscard, window, cx);
-                        })),
+                    crate::ui::confirm_boxes::box_button(
+                        "poll-discard-no",
+                        tr(keys::Q_MEDIA_KEEP_EDITING),
+                        false,
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        keep_editing(this, window, cx);
+                        this.close_kit_dialog_if_done(DialogKind::PollDiscard, window, cx);
+                    })),
                 )
                 .child(
-                    Button::new("poll-discard-yes")
-                        .label(tr(keys::Q_MEDIA_DISCARD))
-                        .danger()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.close_poll_dialog(cx);
-                            this.close_kit_dialog_if_done(DialogKind::PollDiscard, window, cx);
-                        })),
+                    crate::ui::confirm_boxes::box_button(
+                        "poll-discard-yes",
+                        tr(keys::Q_MEDIA_DISCARD),
+                        true,
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.close_poll_dialog(cx);
+                        this.close_kit_dialog_if_done(DialogKind::PollDiscard, window, cx);
+                    })),
                 );
-            dialog
-                .overlay(true)
-                .w(px(BOX_WIDTH))
-                .content(|content, _, _| {
-                    content.child(div().text_sm().child(tr(keys::Q_MEDIA_DISCARD_THIS_POLL)))
-                })
-                .footer(footer)
-                .on_close(on_close)
+            let body = crate::ui::confirm_boxes::confirm_body(
+                None,
+                None,
+                tr(keys::Q_MEDIA_DISCARD_THIS_POLL),
+            );
+            crate::ui::confirm_boxes::confirm_look(dialog, body, footer).on_close(on_close)
         })
     }
 }

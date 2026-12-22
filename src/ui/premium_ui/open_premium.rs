@@ -6,6 +6,20 @@ use super::*;
 use crate::ui::status_note::StatusNote;
 use qiro::premium_hub::promo::{PreviewOpen, PromoFeature, PromoPage};
 
+/// The pages the overview leads to have an arrow back to it.
+fn promo_page_has_back(app: &QiroApp) -> bool {
+    app.session().is_some_and(|session| {
+        matches!(
+            session.payments.hub.promo_page(),
+            PromoPage::Limits
+                | PromoPage::Preview {
+                    opened: PreviewOpen::Overview,
+                    ..
+                }
+        )
+    })
+}
+
 impl QiroApp {
     /// The Premium page (tdesktop `Settings::ShowPremium` with no ref).
     pub(in crate::ui) fn open_premium(&mut self, cx: &mut Context<Self>) {
@@ -128,6 +142,11 @@ impl QiroApp {
                         content.child(body)
                     }
                 }))
+                .when(promo_page_has_back(this), |dialog| {
+                    dialog.on_back(cx.listener(|this, _, _, cx| {
+                        this.set_promo_page(PromoPage::Overview, cx);
+                    }))
+                })
                 .on_close(on_close)
         })
     }

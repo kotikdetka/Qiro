@@ -12,6 +12,7 @@ use super::super::json_helpers::{int53_or_zero, json_field_str};
 use super::super::message_media::{ParsedFile, parse_file};
 use super::LinkPreviewKind;
 use crate::ids::FileId;
+use crate::lang::{keys, tr_with};
 use serde_json::Value;
 
 /// The wallpaper behind a `bg/` link, for the card's picture.
@@ -83,10 +84,22 @@ pub fn format_size_text(size: i64) -> String {
     const MB: i64 = 1024 * 1024;
     if size >= MB {
         let tenths = size * 10 / MB;
-        format!("{}.{} MB", tenths / 10, tenths % 10)
+        tr_with(
+            keys::Q_CORE_MB_2,
+            &[
+                ("tenths", &(tenths / 10).to_string()),
+                ("tenths2", &(tenths % 10).to_string()),
+            ],
+        )
     } else if size >= KB {
         let tenths = size * 10 / KB;
-        format!("{}.{} KB", tenths / 10, tenths % 10)
+        tr_with(
+            keys::Q_CORE_KB,
+            &[
+                ("tenths", &(tenths / 10).to_string()),
+                ("tenths2", &(tenths % 10).to_string()),
+            ],
+        )
     } else {
         format!("{size} B")
     }

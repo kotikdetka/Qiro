@@ -1,5 +1,6 @@
 //! Join requests: one request handled, refused, or the pages of the
 //! chat-wide list dropped after a bulk action.
+use crate::lang::{keys, tr};
 use crate::state::*;
 
 /// Server errors that say the request is not there to process any more:
@@ -57,7 +58,7 @@ impl Session {
         }
         self.groups.invite_link_error.push(call_request_error_line(
             err,
-            "Could not process join request",
+            tr(keys::Q_CORE_COULD_NOT_PROCESS_JOIN_REQUEST),
         ));
     }
 }

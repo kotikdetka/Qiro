@@ -200,7 +200,9 @@ impl QiroApp {
                 }
             }))
             .on_click(cx.listener(move |this, _, _, cx| {
-                if this.route_story_editor_sticker(&picked, cx) {
+                if this.route_story_editor_sticker(&picked, cx)
+                    || this.route_business_start_page_sticker(&picked, cx)
+                {
                     return;
                 }
                 crate::ui::send_fly::note_source(file_id, fly_image.clone(), (width, height));
@@ -404,6 +406,8 @@ impl QiroApp {
         let emoji_only = (self.live_story_shown().is_some() && self.story_reply_panel_active())
             || self.text_field_emoji_active()
             || self.send_box_shown();
+        // The business start page takes a sticker (`Mode::ChatIntro`).
+        let sticker_only = self.start_page_sticker_active();
         // One rounded track across the panel, three equal segments; the
         // shown tab filled with the accent.
         let tabs = super::segment_track(cx.theme())
@@ -417,6 +421,7 @@ impl QiroApp {
                 ]
                 .into_iter()
                 .filter(|(value, _)| !emoji_only || *value == PanelTab::Emoji)
+                .filter(|(value, _)| !sticker_only || *value == PanelTab::Stickers)
                 .map(|(value, label)| {
                     super::segment_pill(
                         SharedString::from(format!("panel-tab-{label}")),

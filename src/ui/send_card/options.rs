@@ -176,17 +176,13 @@ impl QiroApp {
         // Qiro: one checkbox card; HD and the caption's place live in
         // the box's ⋮ menu (`top_menu.rs`).
         if let Some((current, _)) = choices.quality {
-            let theme = cx.theme();
-            let surface: Hsla = theme.tokens.group_box.into();
             rows.push(
                 div()
                     .id("send-card-as-file")
                     .debug_selector(|| "send-card-as-file".to_string())
                     .w_full()
                     .px_4()
-                    .py_3()
-                    .rounded(px(22.))
-                    .bg(surface)
+                    .py(px(14.))
                     .cursor_pointer()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.set_send_card_quality(
@@ -288,11 +284,10 @@ impl QiroApp {
 fn option_row(
     name: &'static str,
     control: impl IntoElement,
-    cx: &mut Context<QiroApp>,
+    _cx: &mut Context<QiroApp>,
 ) -> AnyElement {
-    // Qiro: each choice is its own card (22), the name in full on the
-    // left and the control at the right edge.
-    let surface: Hsla = cx.theme().tokens.group_box.into();
+    // A row of the options card (`send_box_body`): the name in full on
+    // the left and the control at the right edge.
     div()
         .w_full()
         .min_h(px(44.))
@@ -301,8 +296,6 @@ fn option_row(
         .gap_2()
         .px_4()
         .py_1()
-        .rounded(px(22.))
-        .bg(surface)
         .child(div().flex_1().min_w_0().text_sm().truncate().child(name))
         .child(div().flex_none().child(control))
         .into_any_element()

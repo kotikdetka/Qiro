@@ -118,7 +118,7 @@ fn confirm_hide_pinned(
     confirm(
         window,
         cx,
-        qiro::selection_pin::HIDE_PINNED_QUESTION,
+        qiro::selection_pin::hide_pinned_question(),
         tr(keys::Q_CHAT_HIDE),
         move |cx| {
             let _ = app.update(cx, |this, cx| {

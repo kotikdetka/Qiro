@@ -208,12 +208,12 @@ impl QiroApp {
         let error = if amount < least && amount != state.my_stars() {
             Some(tr_with(
                 keys::Q_MONEY_THE_MINIMUM_BID_IS,
-                &[("stars_text", &(stars_text(least)).to_string())],
+                &[("stars_text", &stars_text(least))],
             ))
         } else if amount > MAX_CUSTOM_BID {
             Some(tr_with(
                 keys::Q_MONEY_THE_MAXIMUM_BID_IS,
-                &[("stars_text", &(stars_text(MAX_CUSTOM_BID)).to_string())],
+                &[("stars_text", &stars_text(MAX_CUSTOM_BID))],
             ))
         } else {
             None
@@ -372,7 +372,7 @@ impl QiroApp {
             .aria_label(tr_with(
                 keys::Q_MONEY_BID,
                 &[
-                    ("stars_text", &(stars_text(chosen)).to_string()),
+                    ("stars_text", &stars_text(chosen)),
                     ("subtext", &subtext.to_string()),
                 ],
             ))
@@ -512,7 +512,7 @@ impl QiroApp {
                         .role(Role::Button)
                         .aria_label(tr_with(
                             keys::Q_MONEY_MINIMUM_BID_2,
-                            &[("stars_text", &(stars_text(least)).to_string())],
+                            &[("stars_text", &stars_text(least))],
                         ))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.set_bid_amount(gift_id, least, window, cx);
@@ -583,7 +583,7 @@ impl QiroApp {
         if let Some(balance) = session.payments.hub.balance {
             body = body.child(div().text_xs().text_color(muted).child(tr_with(
                 keys::Q_MONEY_YOUR_BALANCE_IS,
-                &[("stars", &(stars_text(balance.stars)).to_string())],
+                &[("stars", &stars_text(balance.stars))],
             )));
         }
         let bidding = session

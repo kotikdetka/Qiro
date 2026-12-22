@@ -1,3 +1,4 @@
+use rust_i18n::t;
 use gpui_base::TestSupportExt as _;
 use std::{rc::Rc, time::Duration};
 
@@ -226,7 +227,7 @@ impl RenderOnce for Sheet {
                             .small()
                             .ghost()
                             .icon(IconName::Close)
-                            .accessibility_label("Close")
+                            .accessibility_label(t!("Dialog.close").to_string())
                             .on_click(|_, window, cx| {
                                 window.dispatch_action(Box::new(Cancel), cx);
                             }),

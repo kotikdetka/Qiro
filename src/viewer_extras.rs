@@ -8,6 +8,7 @@
 //! (`showSaveMsgToast`) and `media/system_media_controls_manager.cpp`.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{Key, keys, tr, tr_with};
 use crate::media_session::{Command, NowPlaying};
 use std::path::{Path, PathBuf};
 
@@ -21,13 +22,13 @@ const STICKY_SPEEDS: [f64; 7] = [0.8, 1.0, 1.2, 1.5, 1.7, 2.0, 2.2];
 const STICKY_RANGE: f64 = 0.05;
 
 /// The preset list under the slider (`FillSpeedMenu`).
-pub const SPEED_PRESETS: [(f64, &str); 6] = [
-    (0.5, "Slow"),
-    (1.0, "Normal"),
-    (1.2, "Medium"),
-    (1.5, "Fast"),
-    (1.7, "Very fast"),
-    (2.0, "Super fast"),
+pub const SPEED_PRESETS: [(f64, Key); 6] = [
+    (0.5, keys::Q_CORE_SPEED_SLOW),
+    (1.0, keys::Q_CORE_SPEED_NORMAL),
+    (1.2, keys::Q_CORE_SPEED_MEDIUM),
+    (1.5, keys::Q_CORE_SPEED_FAST),
+    (1.7, keys::Q_CORE_SPEED_VERY_FAST),
+    (2.0, keys::Q_CORE_SPEED_SUPER_FAST),
 ];
 
 /// Whether two speeds are the same setting (`EqualSpeeds`).
@@ -79,7 +80,7 @@ pub fn preset_name(speed: f64) -> Option<&'static str> {
     SPEED_PRESETS
         .iter()
         .find(|(preset, _)| equal_speeds(*preset, speed))
-        .map(|(_, name)| *name)
+        .map(|(_, name)| tr(*name))
 }
 
 /// What the "saved" toast says: text, a folder link, then text.
@@ -96,22 +97,23 @@ pub struct SavedToastText {
 pub fn saved_toast_text(dest: &Path, downloads: Option<&Path>, video: bool) -> SavedToastText {
     let parent = dest.parent();
     let folder = if parent.is_some() && parent == downloads {
-        "Downloads".to_string()
+        tr(keys::ALL_DOWNLOADS).to_string()
     } else {
         parent
             .and_then(Path::file_name)
             .and_then(|name| name.to_str())
-            .unwrap_or("Downloads")
+            .unwrap_or(tr(keys::ALL_DOWNLOADS))
             .to_string()
     };
     SavedToastText {
-        before: if video {
-            "Video file was saved to your ".into()
+        before: tr(if video {
+            keys::Q_CORE_VIDEO_SAVED_TO
         } else {
-            "Image was saved to your ".into()
-        },
+            keys::Q_CORE_IMAGE_SAVED_TO
+        })
+        .into(),
         folder,
-        after: " folder".into(),
+        after: tr(keys::Q_CORE_SAVED_TO_FOLDER).into(),
     }
 }
 
@@ -164,9 +166,12 @@ pub fn viewer_now_playing(
     rate: f64,
 ) -> NowPlaying {
     let title = if sender.trim().is_empty() {
-        "Video".to_string()
+        tr(keys::MEDIA_VIDEO).to_string()
     } else {
-        format!("Video from {}", sender.trim())
+        tr_with(
+            keys::Q_CORE_VIDEO_FROM,
+            &[("trim", &sender.trim().to_string())],
+        )
     };
     NowPlaying {
         title,

@@ -2,6 +2,7 @@
 use super::*;
 use crate::giveaway::GiveawayDraft;
 use crate::ids::RequestId;
+use crate::lang::{keys, tr};
 use crate::state::send_failed_line;
 use crate::state::{GiveawayInfoLookup, GiveawayLaunch, RequestPurpose};
 use crate::telegram::envelope::GiveawaySummary;
@@ -68,7 +69,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 .giveaway
                 .options
                 .premium
-                .fail_dropping_data(send_failed_line("Could not load the prices"));
+                .fail_dropping_data(send_failed_line(tr(keys::Q_CORE_COULD_NOT_LOAD_THE_PRICES)));
         }
         let extra = self
             .session
@@ -82,7 +83,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 .giveaway
                 .options
                 .stars
-                .fail_dropping_data(send_failed_line("Could not load the prices"));
+                .fail_dropping_data(send_failed_line(tr(keys::Q_CORE_COULD_NOT_LOAD_THE_PRICES)));
         }
         premium.and(stars).map(|_| ())
     }
@@ -92,10 +93,10 @@ impl<S: JsonSender> ConnectDriver<S> {
         let options = &mut self.session.payments.giveaway.options;
         options
             .premium
-            .fail_dropping_data(send_failed_line("Could not load the prices"));
+            .fail_dropping_data(send_failed_line(tr(keys::Q_CORE_COULD_NOT_LOAD_THE_PRICES)));
         options
             .stars
-            .fail_dropping_data(send_failed_line("Could not load the prices"));
+            .fail_dropping_data(send_failed_line(tr(keys::Q_CORE_COULD_NOT_LOAD_THE_PRICES)));
     }
 
     /// `launchPrepaidGiveaway` for a giveaway that is already paid for.

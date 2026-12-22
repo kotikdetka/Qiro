@@ -589,7 +589,7 @@ impl QiroApp {
     /// with its layer painting the animated content just above it.
     /// Floating: the column owns its gutter on the left, top and bottom,
     /// and the list sits in a card inside it.
-    pub(super) fn sidebar_slot(&self, cx: &App) -> AnyElement {
+    pub(super) fn sidebar_slot(&self, cx: &mut Context<Self>) -> AnyElement {
         let chrome = self.chrome();
         let gutter = px(chrome.metrics.gutter);
         let column = div()
@@ -618,6 +618,11 @@ impl QiroApp {
                         card.child(parts.slice.clone().cached(full()))
                             .child(parts.painter.clone().live()),
                     )
+                    .children(self.connection_circle(
+                        gutter + px(self.folder_rail_width()),
+                        gutter,
+                        cx,
+                    ))
                     .into_any_element()
             }
             None => column.child(card).into_any_element(),
@@ -876,6 +881,7 @@ impl QiroApp {
                         height: self.slices.window.composer_height.clone(),
                         redraw,
                         child: div()
+                            .debug_selector(|| "composer-content".into())
                             .flex_none()
                             .flex()
                             .flex_col()

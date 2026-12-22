@@ -4,7 +4,7 @@
 //! Pure state and copy; the UI reads it and the reducer feeds it.
 use super::*;
 use crate::ids::{ChatId, MessageId};
-use crate::lang::{keys, tr, tr_with};
+use crate::lang::{keys, tr, tr_with, trn, trn_with};
 use crate::local_time::{civil_at, day_label};
 use crate::telegram::envelope::{
     ActiveLiveShare, AgeVerificationParams, FreezeStateUpdate, ParsedFileDownload,
@@ -101,17 +101,17 @@ impl UpdatesSync {
     /// "3 files · 12.4 of 40.0 MB" style summary for the panel header.
     pub fn download_summary(&self, format_bytes: impl Fn(i64) -> String) -> Option<String> {
         let totals = self.download_totals?;
-        let noun = if totals.total_count == 1 {
-            "file"
-        } else {
-            "files"
-        };
-        let mut text = format!("{} {noun}", totals.total_count);
+        let mut text = trn(keys::Q_CORE_FILES_COUNT, totals.total_count);
         if totals.total_size > 0 {
-            text.push_str(&format!(
-                " \u{b7} {} of {}",
-                format_bytes(totals.downloaded_size.min(totals.total_size)),
-                format_bytes(totals.total_size)
+            text.push_str(&tr_with(
+                keys::Q_CORE_OF_2,
+                &[
+                    (
+                        "total_size",
+                        &format_bytes(totals.downloaded_size.min(totals.total_size)),
+                    ),
+                    ("total_size2", &format_bytes(totals.total_size)),
+                ],
             ));
         }
         Some(text)
@@ -214,23 +214,32 @@ pub fn age_gate_blocks(turning_on: bool, verification_needed: bool, started: boo
 pub fn live_strip_label(count: usize) -> String {
     match count {
         0 => String::new(),
-        1 => "Sharing your live location".to_string(),
-        n => format!("Sharing your live location in {n} chats"),
+        1 => tr(keys::Q_CORE_SHARING_YOUR_LIVE_LOCATION).to_string(),
+        n => trn(keys::Q_CORE_SHARING_YOUR_LIVE_LOCATION_IN_CHATS_COUNT, n),
     }
 }
 
 /// Time left of a share as "42 min left" / "1 h 05 min left" / "No time limit".
 pub fn live_left_label(expires_at: i64, now: i64) -> String {
     if expires_at == i64::MAX {
-        return "No time limit".into();
+        return tr(keys::Q_CORE_NO_TIME_LIMIT).into();
     }
     let left = (expires_at - now).max(0);
     if left >= 3600 {
-        format!("{} h {:02} min left", left / 3600, (left % 3600) / 60)
+        tr_with(
+            keys::Q_CORE_H_MIN_LEFT,
+            &[
+                ("left", &(left / 3600).to_string()),
+                ("left2", &format!("{:02}", (left % 3600) / 60)),
+            ],
+        )
     } else if left >= 60 {
-        format!("{} min left", (left + 59) / 60)
+        tr_with(
+            keys::Q_CORE_MIN_LEFT,
+            &[("left", &((left + 59) / 60).to_string())],
+        )
     } else {
-        format!("{left} s left")
+        tr_with(keys::Q_CORE_S_LEFT, &[("left", &left.to_string())])
     }
 }
 
@@ -254,14 +263,10 @@ pub fn speech_trial_toast(
 pub fn speech_trial_hint(trial: &SpeechTrialUpdate, now: i64) -> String {
     let date = speech_trial_reset_label(trial, now);
     if trial.left_count > 0 {
-        let noun = if trial.left_count == 1 {
-            "transcription"
-        } else {
-            "transcriptions"
-        };
-        format!(
-            "You have {} free {noun} left until {date}.",
-            trial.left_count
+        trn_with(
+            keys::Q_CORE_TRANSCRIPTIONS_LEFT,
+            trial.left_count,
+            &[("date", &date)],
         )
     } else {
         tr_with(
@@ -302,12 +307,12 @@ pub fn freeze_deadline_label(info: &FreezeInfo, now: i64) -> String {
 /// "You must be 18 or over" copy for the age verification dialog.
 pub fn age_verification_about(params: &AgeVerificationParams) -> String {
     if params.min_age > 0 {
-        format!(
-            "To view this content you need to confirm you are {} or older.",
-            params.min_age
+        tr_with(
+            keys::Q_CORE_TO_VIEW_THIS_CONTENT_YOU_NEED_TO,
+            &[("min_age", &params.min_age.to_string())],
         )
     } else {
-        "To view this content you need to confirm your age.".to_string()
+        tr(keys::Q_CORE_TO_VIEW_THIS_CONTENT_YOU_NEED_TO_2).to_string()
     }
 }
 

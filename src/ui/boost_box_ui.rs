@@ -7,6 +7,7 @@
 //! click on Reassign or Replace moves a boost from another chat.
 #![deny(clippy::indexing_slicing)]
 use super::app::QiroApp;
+use super::earn::starref_boxes::Transfer;
 use super::link_info_boxes::finish;
 use super::shell::{DialogKind, QiroShell};
 use super::*;
@@ -17,6 +18,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::dialog::Dialog;
+use gpui_kit::component::skeleton::Skeleton;
 use gpui_kit::component::theme::ActiveTheme;
 use gpui_kit::component::{Icon, Sizable};
 use gpui_kit::prelude::FluentBuilder;
@@ -24,6 +26,7 @@ use gpui_kit::*;
 use qiro::boost_box::{
     BoostBoxState, BoostCounters, BoostPhase, reassign_text, replace_question, row_status,
 };
+use qiro::earn::EarnPeer;
 use qiro::ids::ChatId;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::state::Session;
@@ -211,7 +214,7 @@ impl QiroApp {
                     .relative()
                     .w_full()
                     .h(px(30.))
-                    .rounded(px(5.))
+                    .rounded_full()
                     .overflow_hidden()
                     .bg(theme.muted)
                     .text_sm()
@@ -223,7 +226,7 @@ impl QiroApp {
                             .left_0()
                             .h_full()
                             .w(relative(ratio))
-                            .rounded(px(5.))
+                            .rounded_full()
                             .bg(linear_gradient(
                                 90.,
                                 linear_color_stop(rgb(0x6b93ff), 0.),
@@ -309,8 +312,7 @@ impl QiroApp {
                         .pl_3()
                         .text_sm()
                         .child(
-                            Icon::new(IconName::Zap)
-                                .with_size(px(18.))
+                            crate::ui::pressable::row_icon(IconName::Zap)
                                 .text_color(crate::ui::chat_theme::accent()),
                         )
                         .child(div().flex_1().min_w_0().child(line)),
@@ -365,12 +367,11 @@ impl QiroApp {
                 .boost_status_fetch(chat_id.0)
                 .is_some_and(|fetch| fetch.shows_loading()) =>
             {
-                body = body.child(
-                    div()
-                        .text_sm()
-                        .text_color(text_muted())
-                        .child(tr(keys::Q_MONEY_LOADING_BOOST_STATUS)),
-                );
+                // The level line, the title and the text it will hold.
+                body = body
+                    .child(Skeleton::new().h(px(64.)).rounded(px(16.)))
+                    .child(Skeleton::new().h(px(22.)).rounded_full())
+                    .child(Skeleton::new().h(px(40.)).rounded(px(16.)));
             }
             None => {
                 body = body.child(
@@ -388,7 +389,9 @@ impl QiroApp {
                         .child(
                             Button::new("boost-box-retry")
                                 .label(tr(keys::Q_MONEY_RETRY))
-                                .ghost()
+                                .secondary()
+                                .small()
+                                .rounded_full()
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.boost_box_retry(chat_id, cx)
                                 })),
@@ -400,6 +403,20 @@ impl QiroApp {
             body = body.child(div().id("boost-box-note").text_sm().child(note));
         }
         body.into_any_element()
+    }
+
+    /// The photos over a reassign box (mokaGram
+    /// `boostReplaceUserpicsPadding`): 18 over them, 20 under.
+    fn boost_transfer(&self, session: &Session, from: Option<i64>, to: i64, cx: &App) -> Div {
+        self.transfer_userpics(
+            session,
+            from.map(EarnPeer::Chat),
+            EarnPeer::Chat(to),
+            Transfer::Boost,
+            cx,
+        )
+        .pt(px(18.))
+        .pb(px(20.))
     }
 
     fn boost_reassign_body(
@@ -415,22 +432,41 @@ impl QiroApp {
         if let [only] = slots
             && !qiro::boost_box::is_waiting(only, now)
         {
+            let (text, names) = replace_question(&chat_title(session, only.chat_id), &name);
+            let bold = HighlightStyle {
+                font_weight: Some(FontWeight::SEMIBOLD),
+                ..Default::default()
+            };
             return div()
                 .id("boost-box-replace")
-                .text_sm()
-                .child(replace_question(&chat_title(session, only.chat_id), &name))
+                .flex()
+                .flex_col()
+                .child(self.boost_transfer(session, Some(only.chat_id), state.chat_id, cx))
+                .child(div().text_sm().child(
+                    StyledText::new(text).with_highlights(names.into_iter().map(|r| (r, bold))),
+                ))
                 .into_any_element();
         }
-        let mut list = div().flex().flex_col().gap_2().child(
-            div()
-                .id("boost-box-reassign-text")
-                .text_sm()
-                .text_color(text_muted())
-                .child(reassign_text(
-                    &name,
-                    session.groups.boosts_per_gift.data().copied().unwrap_or(0),
-                )),
-        );
+        // The first ticked chat stands for the ones the boosts leave.
+        let from = slots
+            .iter()
+            .find(|slot| selected.contains(&slot.slot_id))
+            .map(|slot| slot.chat_id);
+        let mut list = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(self.boost_transfer(session, from, state.chat_id, cx))
+            .child(
+                div()
+                    .id("boost-box-reassign-text")
+                    .text_sm()
+                    .text_color(text_muted())
+                    .child(reassign_text(
+                        &name,
+                        session.groups.boosts_per_gift.data().copied().unwrap_or(0),
+                    )),
+            );
         for slot in slots {
             let slot_id = slot.slot_id;
             let waiting = qiro::boost_box::is_waiting(slot, now);

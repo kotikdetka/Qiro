@@ -570,6 +570,7 @@ impl QiroApp {
                     .justify_end()
                     .child(
                         Button::new("story-cover-cancel")
+                            .rounded_full()
                             .label(tr(keys::CANCEL))
                             .custom(chrome::ghost(cx))
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -581,6 +582,8 @@ impl QiroApp {
                     )
                     .child(
                         Button::new("story-cover-set")
+                            .primary()
+                            .rounded_full()
                             .label(if self.cover_call_busy() {
                                 tr(keys::Q_MEDIA_SAVING)
                             } else {

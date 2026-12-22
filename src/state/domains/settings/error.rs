@@ -1,4 +1,5 @@
 //! Failed requests for settings: privacy, notifications, sessions, storage, proxy and the account.
+use crate::lang::{keys, tr, tr_with};
 use crate::state::*;
 
 impl Session {
@@ -29,22 +30,28 @@ impl Session {
             Some(RequestPurpose::Settings(SettingsPurpose::SetAutoDownloadSettings { .. })) => {
                 self.settings.data_storage_save.fail(
                     StorageSaveKind::AutoDownload,
-                    format!(
-                        "Couldn't save auto-download settings: {}",
-                        error_reason(err)
+                    tr_with(
+                        keys::Q_CORE_COULDNT_SAVE_AUTO_DOWNLOAD_SETTINGS_2,
+                        &[("err", &error_reason(err))],
                     ),
                 );
             }
             Some(RequestPurpose::OptimizeStorage) => {
                 self.settings.storage_clear.failed_by(
                     extra,
-                    format!("Couldn't clear the cache: {}", error_reason(err)),
+                    tr_with(
+                        keys::Q_CORE_COULDNT_CLEAR_THE_CACHE_2,
+                        &[("err", &error_reason(err))],
+                    ),
                 );
             }
             Some(RequestPurpose::SetStorageOption) => {
                 self.settings.data_storage_save.fail(
                     StorageSaveKind::Limits,
-                    format!("Couldn't save the storage limits: {}", error_reason(err)),
+                    tr_with(
+                        keys::Q_CORE_COULDNT_SAVE_THE_STORAGE_LIMITS_2,
+                        &[("err", &error_reason(err))],
+                    ),
                 );
             }
             // Batch 4: `setOption("online")` is fire-and-forget; the next
@@ -55,7 +62,10 @@ impl Session {
             })) => {
                 self.finish_login_review(
                     pending.map(|p| p.id),
-                    Some(sessions_error_line("review the new login", err)),
+                    Some(sessions_error_line(
+                        tr(keys::Q_CORE_REVIEW_THE_NEW_LOGIN),
+                        err,
+                    )),
                 );
             }
             Some(RequestPurpose::AcceptTermsOfService) => {
@@ -64,7 +74,7 @@ impl Session {
                 let asked = pending.and_then(|p| p.subject_id());
                 self.settings.notices.terms.fail_accept_of(
                     asked,
-                    &sessions_error_line("accept the terms of service", err),
+                    &sessions_error_line(tr(keys::Q_CORE_ACCEPT_THE_TERMS_OF_SERVICE), err),
                 );
             }
             Some(RequestPurpose::GetAutoDownloadSettingsPresets) => {
@@ -76,9 +86,9 @@ impl Session {
                     .waits_for(pending.map(|p| p.id))
                 {
                     self.settings.data_storage.seeded =
-                        crate::data_settings::PresetsSeed::Failed(format!(
-                            "Couldn't load auto-download settings: {}",
-                            error_reason(err)
+                        crate::data_settings::PresetsSeed::Failed(tr_with(
+                            keys::Q_CORE_COULDNT_LOAD_AUTO_DOWNLOAD_SETTINGS_2,
+                            &[("err", &error_reason(err))],
                         ));
                 }
             }
@@ -93,7 +103,7 @@ impl Session {
             // A refused save puts back what the server kept and says why in
             // the editor.
             Some(RequestPurpose::Settings(SettingsPurpose::SetPrivacyRules { key })) => {
-                let error = sessions_error_line("save the privacy setting", err);
+                let error = sessions_error_line(tr(keys::Q_CORE_SAVE_THE_PRIVACY_SETTING), err);
                 self.settings
                     .fail_privacy_save(key, pending.map(|p| p.id), error);
             }
@@ -114,7 +124,7 @@ impl Session {
                 // says nothing about the list.
                 self.settings.blocked_senders.failed(
                     pending.map(|p| p.id),
-                    sessions_error_line("load the blocked users", err),
+                    sessions_error_line(tr(keys::Q_CORE_LOAD_THE_BLOCKED_USERS), err),
                     false,
                 );
             }
@@ -126,7 +136,7 @@ impl Session {
                     pending.map(|p| p.id),
                     user_id,
                     block,
-                    sessions_error_line("change the block list", err),
+                    sessions_error_line(tr(keys::Q_CORE_CHANGE_THE_BLOCK_LIST), err),
                 );
             }
             // Phase S2: a failed `getStorageStatistics` clears the
@@ -135,7 +145,10 @@ impl Session {
             Some(RequestPurpose::GetStorageStatistics) => {
                 self.settings.storage_stats.failed(
                     extra,
-                    format!("Couldn't load storage usage: {}", error_reason(err)),
+                    tr_with(
+                        keys::Q_CORE_COULDNT_LOAD_STORAGE_USAGE_2,
+                        &[("err", &error_reason(err))],
+                    ),
                     false,
                 );
             }
@@ -156,7 +169,7 @@ impl Session {
                 self.settings.sessions_op.failed(pending.map(|p| p.id));
                 self.settings.sessions_note.refused(
                     pending.map(|p| p.id),
-                    sessions_error_line("link the device", err),
+                    sessions_error_line(tr(keys::Q_CORE_LINK_THE_DEVICE), err),
                 );
             }
             Some(
@@ -191,7 +204,7 @@ impl Session {
                 self.settings.sessions_op.refetched();
                 self.settings.sessions.failed(
                     extra,
-                    sessions_error_line("load the sessions list", err),
+                    sessions_error_line(tr(keys::Q_CORE_LOAD_THE_SESSIONS_LIST), err),
                     false,
                 );
             }
@@ -202,7 +215,7 @@ impl Session {
                 self.settings.sessions_op.failed(pending.map(|p| p.id));
                 self.settings.sessions_note.refused(
                     pending.map(|p| p.id),
-                    sessions_error_line("terminate the session", err),
+                    sessions_error_line(tr(keys::Q_CORE_TERMINATE_THE_SESSION), err),
                 );
             }
             // Slice A4: a refused session toggle surfaces an honest
@@ -215,7 +228,7 @@ impl Session {
                 self.settings.sessions_op.failed(pending.map(|p| p.id));
                 self.settings.sessions_note.refused(
                     pending.map(|p| p.id),
-                    sessions_error_line("change the session setting", err),
+                    sessions_error_line(tr(keys::Q_CORE_CHANGE_THE_SESSION_SETTING), err),
                 );
             }
             // Slice A7: a refused account-lifecycle op (TTL fetch
@@ -227,47 +240,49 @@ impl Session {
             Some(RequestPurpose::GetDefaultAutoDelete) => {
                 self.settings.default_auto_delete.failed(
                     extra,
-                    sessions_error_line("load the default auto-delete timer", err),
+                    sessions_error_line(tr(keys::Q_CORE_LOAD_THE_DEFAULT_AUTO_DELETE_TIMER), err),
                     false,
                 );
             }
             Some(RequestPurpose::Settings(SettingsPurpose::SetDefaultAutoDelete { .. })) => {
                 self.settings.default_auto_delete.failed(
                     extra,
-                    sessions_error_line("change the default auto-delete timer", err),
+                    sessions_error_line(tr(keys::Q_CORE_CHANGE_THE_DEFAULT_AUTO_DELETE_TIMER), err),
                     false,
                 );
             }
             Some(RequestPurpose::GetAccountTtl) => {
                 self.settings.account_ttl.failed(
                     extra,
-                    sessions_error_line("load the account inactivity timer", err),
+                    sessions_error_line(tr(keys::Q_CORE_LOAD_THE_ACCOUNT_INACTIVITY_TIMER), err),
                     false,
                 );
             }
             Some(RequestPurpose::Settings(SettingsPurpose::SetAccountTtl { .. })) => {
-                self.settings
-                    .account_write
-                    .refused(extra, sessions_error_line("update the account", err));
+                self.settings.account_write.refused(
+                    extra,
+                    sessions_error_line(tr(keys::Q_CORE_UPDATE_THE_ACCOUNT), err),
+                );
             }
             Some(RequestPurpose::GetSupportUser) => {
                 self.settings.support_user.failed(
                     extra,
-                    sessions_error_line("reach support", err),
+                    sessions_error_line(tr(keys::Q_CORE_REACH_SUPPORT), err),
                     false,
                 );
             }
             Some(RequestPurpose::DeleteAccount) => {
-                self.settings
-                    .account_write
-                    .refused(extra, sessions_error_line("update the account", err));
+                self.settings.account_write.refused(
+                    extra,
+                    sessions_error_line(tr(keys::Q_CORE_UPDATE_THE_ACCOUNT), err),
+                );
             }
             // A refused saved-sound list is not asked for again by itself;
             // the next change of the list does.
             Some(RequestPurpose::GetSavedNotificationSounds) => {
                 self.settings.saved_sounds.failed(
                     extra,
-                    sessions_error_line("load the saved sounds", err),
+                    sessions_error_line(tr(keys::Q_CORE_LOAD_THE_SAVED_SOUNDS), err),
                     false,
                 );
             }
@@ -283,7 +298,7 @@ impl Session {
                 self.settings.websites_op.refetched();
                 self.settings.connected_websites.failed(
                     extra,
-                    sessions_error_line("load the websites list", err),
+                    sessions_error_line(tr(keys::Q_CORE_LOAD_THE_WEBSITES_LIST), err),
                     false,
                 );
             }
@@ -294,7 +309,7 @@ impl Session {
                 self.settings.websites_op.failed(pending.map(|p| p.id));
                 self.settings.websites_note.refused(
                     pending.map(|p| p.id),
-                    sessions_error_line("disconnect the website", err),
+                    sessions_error_line(tr(keys::Q_CORE_DISCONNECT_THE_WEBSITE), err),
                 );
             }
             _ => {}

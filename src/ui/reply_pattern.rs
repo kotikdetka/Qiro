@@ -127,6 +127,11 @@ fn copy_source(key: Key, size: usize) -> ImageSource {
     }))
 }
 
+/// The largest copy alone, for the profile header's pattern.
+pub(super) fn tinted_glyph(path: PathBuf, rgb: [u8; 3]) -> ImageSource {
+    copy_source((path, rgb), SIZES.len() - 1)
+}
+
 /// The pattern of the emoji at `path` tinted `rgb`, as a layer filling its
 /// (clipping, relative) parent.
 pub(super) fn layer(path: PathBuf, rgb: [u8; 3], quote: bool) -> AnyElement {

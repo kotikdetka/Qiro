@@ -1,5 +1,6 @@
 //! Share box and "send as" state.
 use super::*;
+use crate::lang::{keys, tr};
 
 /// One half of the share box search: its request in flight, or its answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -195,7 +196,7 @@ impl Session {
             };
             let name = match &message.forward_info {
                 Some(info) => self.origin_name_and_accent(&info.origin).0,
-                None if message.is_outgoing => Some("You".to_string()),
+                None if message.is_outgoing => Some(tr(keys::FROM_YOU).to_string()),
                 None => self
                     .sender_name_and_accent(message.sender)
                     .0
@@ -334,12 +335,14 @@ impl Session {
         entry: &AvailableMessageSender,
     ) -> &'static str {
         if entry.needs_premium {
-            "Telegram Premium required"
+            tr(keys::Q_CORE_TELEGRAM_PREMIUM_REQUIRED)
         } else {
             match entry.sender {
-                MessageSender::Chat { chat_id } if chat_id == open_chat.0 => "Anonymous admin",
-                MessageSender::Chat { .. } => "Channel",
-                MessageSender::User { .. } => "Personal account",
+                MessageSender::Chat { chat_id } if chat_id == open_chat.0 => {
+                    tr(keys::Q_CORE_ANONYMOUS_ADMIN)
+                }
+                MessageSender::Chat { .. } => tr(keys::INFO_PERSONAL_CHANNEL_LABEL),
+                MessageSender::User { .. } => tr(keys::Q_CORE_PERSONAL_ACCOUNT_TITLE),
             }
         }
     }

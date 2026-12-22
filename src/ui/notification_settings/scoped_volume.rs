@@ -243,13 +243,7 @@ fn volume_row(
                 .items_center()
                 .justify_between()
                 .gap_2()
-                .child(
-                    div()
-                        .text_size(px(13.))
-                        .font_semibold()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(title.to_string()),
-                )
+                .child(div().text_sm().child(title.to_string()))
                 .child(
                     div()
                         .text_size(px(13.))

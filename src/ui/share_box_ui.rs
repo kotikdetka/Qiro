@@ -120,7 +120,9 @@ impl QiroApp {
             .map(|dest| {
                 self.session()
                     .and_then(|s| s.chats.get(&dest.0).map(|chat| chat.title.clone()))
-                    .unwrap_or_else(|| format!("chat {}", dest.0))
+                    .unwrap_or_else(|| {
+                        tr_with(keys::Q_CORE_CHAT_4, &[("dest", &dest.0.to_string())])
+                    })
             })
             .collect();
         // The destinations the send did not finish, each at the stage it

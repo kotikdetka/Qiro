@@ -182,7 +182,7 @@ impl QiroApp {
         let period = Button::new("sessions-ttl")
             .label(match current {
                 Some(days) => session_ttl_label(days),
-                None => tr(keys::Q_PREFS_LOADING).to_string(),
+                None => "…".to_string(),
             })
             .small()
             .ghost()
@@ -320,7 +320,7 @@ impl QiroApp {
                     .flex()
                     .items_center()
                     .gap_3()
-                    .child(Icon::new(icon).size_4().text_color(muted))
+                    .child(crate::ui::pressable::row_icon(icon).text_color(muted))
                     .child(
                         div()
                             .flex()
@@ -399,7 +399,12 @@ impl QiroApp {
     fn session_box_footer(&self, s: &ParsedSession, mutating: bool, cx: &mut Context<Self>) -> Div {
         let session_id = s.id;
         let incomplete = s.is_password_pending();
-        let footer = div().flex().items_center().gap_2().w_full();
+        let footer = div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .flex_wrap_reverse()
+            .w_full();
         if s.is_current() && self.privacy.devices.renaming() {
             return footer
                 .justify_end()

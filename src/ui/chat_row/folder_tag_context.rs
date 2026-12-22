@@ -212,23 +212,24 @@ impl QiroApp {
                         ),
                         height: pill,
                         saved,
+                        muted: self.session().is_some_and(|s| s.effective_muted(chat)),
                         preview_sender: self.session().and_then(|s| s.chat_preview_sender(chat)),
                         preview_emoji: self.preview_emoji_images(chat, cx),
                         kind_icon: match chat.kind {
                             ChatKind::BasicGroup { .. }
                             | ChatKind::Supergroup {
                                 is_channel: false, ..
-                            } => Some(IconName::Users),
+                            } => Some("icons/dialogs-chat.svg"),
                             ChatKind::Supergroup {
                                 is_channel: true, ..
-                            } => Some(IconName::Megaphone),
+                            } => Some("icons/dialogs-channel.svg"),
                             ChatKind::Private { user_id }
                                 if self
                                     .session()
                                     .and_then(|s| s.user(user_id.0))
                                     .is_some_and(|u| u.is_bot) =>
                             {
-                                Some(IconName::Bot)
+                                Some("icons/dialogs-bot.svg")
                             }
                             _ => None,
                         },

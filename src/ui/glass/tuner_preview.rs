@@ -17,10 +17,10 @@ use crate::ui::chat_theme::{
 use crate::ui::menu_surface::MenuSurface as _;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::ElementExt as _;
+use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::theme::ActiveTheme;
-use gpui_kit::component::{Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use qiro::lang::{Key, keys, tr};
@@ -212,11 +212,11 @@ impl QiroApp {
                         .items_center()
                         .gap_3()
                         .px_3()
-                        .py_1p5()
+                        .py_1()
                         .rounded_md()
                         .text_sm()
                         .text_color(if danger { danger_bright() } else { text_menu() })
-                        .child(Icon::new(icon).size(px(16.)))
+                        .child(crate::ui::pressable::row_icon(icon))
                         .child(tr(label))
                 };
                 div()
@@ -249,8 +249,7 @@ impl QiroApp {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .text_size(px(20.))
-                        .child(*emoji)
+                        .child(crate::ui::emoji_sprites::drawn(emoji, px(20.)))
                 }))
                 .into_any_element(),
             PreviewPiece::Jump => super::glass_button(

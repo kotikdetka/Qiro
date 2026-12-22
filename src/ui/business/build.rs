@@ -9,6 +9,7 @@ use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::link::Link;
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -109,7 +110,7 @@ fn title_of(view: View, include: bool, link_edit_is_new: bool) -> String {
         View::Greeting => tr(keys::Q_OPS_GREETING_MESSAGE).into(),
         View::Away => tr(keys::Q_OPS_AWAY_MESSAGE).into(),
         View::Hours => tr(keys::Q_OPS_BUSINESS_HOURS).into(),
-        View::Day(day) => qiro::business_hours_edit::WEEKDAYS
+        View::Day(day) => qiro::business_hours_edit::weekdays()
             .get(day.min(6))
             .copied()
             .unwrap_or_default()
@@ -119,7 +120,6 @@ fn title_of(view: View, include: bool, link_edit_is_new: bool) -> String {
         View::Picker if include => tr(keys::Q_OPS_INCLUDE_CHATS).into(),
         View::Picker => tr(keys::Q_OPS_EXCLUDE_CHATS).into(),
         View::StartPage => tr(keys::Q_OPS_START_PAGE).into(),
-        View::StickerPick => tr(keys::Q_OPS_CHOOSE_STICKER).into(),
         View::ChatLinks => tr(keys::BUSINESS_SUBTITLE_CHAT_LINKS).into(),
         View::LinkEdit if link_edit_is_new => tr(keys::Q_OPS_NEW_LINK).into(),
         View::LinkEdit => tr(keys::Q_OPS_EDIT_LINK).into(),
@@ -153,7 +153,14 @@ impl QiroApp {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(div().text_sm().child(tr(keys::BUSINESS_BUTTON_SPONSORED)))
+                    .gap_3()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_sm()
+                            .child(tr(keys::BUSINESS_BUTTON_SPONSORED)),
+                    )
                     .child(
                         Switch::new("business-ads")
                             .checked(on)
@@ -163,11 +170,12 @@ impl QiroApp {
                                     Some(live) => {
                                         let _ = live.driver.set_sponsored_enabled(next);
                                     }
-                                    None => this.business_error(Self::DEMO_LINE, cx),
+                                    None => this.business_error(Self::demo_line(), cx),
                                 }
                                 cx.notify();
                             })),
-                    ),
+                    )
+                    .switch_row(),
             )
             .child(
                 div()
@@ -366,9 +374,10 @@ impl QiroApp {
                                 })),
                         ),
                     None => div()
-                        .text_sm()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(tr(keys::Q_MEDIA_LOADING)),
+                        .flex()
+                        .flex_col()
+                        .gap_2()
+                        .children(crate::ui::gift_send_ui::waiting_rows(5)),
                 },
                 View::Hub => this.business_hub_body(cx),
                 View::Greeting => this.business_greeting_body(cx),
@@ -379,7 +388,6 @@ impl QiroApp {
                 View::Location => this.business_location_body(cx),
                 View::Picker => this.business_picker_body(cx),
                 View::StartPage => this.business_start_page_body(cx),
-                View::StickerPick => this.business_sticker_pick_body(cx),
                 View::ChatLinks => this.business_chat_links_body(cx),
                 View::LinkEdit => this.business_link_edit_body(cx),
                 View::Chatbots => this.business_chatbots_body(cx),

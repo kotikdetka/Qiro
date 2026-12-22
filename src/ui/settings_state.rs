@@ -13,6 +13,8 @@ pub(crate) struct SettingsUi {
     /// Whether the settings window covers the chat list and the chat, and
     /// on which page or subpage.
     pub(super) nav: super::settings_window::SettingsNav,
+    /// Where Back goes: the places Settings came through.
+    pub(super) trail: super::settings_window::SettingsTrail,
     /// The box the settings window has open, if any: one value, since
     /// kit dialogs never stack.
     pub(super) boxes: SettingsBox,
@@ -21,10 +23,7 @@ pub(crate) struct SettingsUi {
     /// The setting search just landed on.
     pub(super) arrival: Option<super::settings_window::Arrival>,
     /// Pages and subpages sliding in and out (`settings_window/mod.rs`).
-    pub(super) slide: super::page_cross::PageStage<(
-        Option<qiro::settings_catalog::Page>,
-        Option<super::settings_window::SubPage>,
-    )>,
+    pub(super) slide: super::page_cross::PageStage<(super::settings_window::SettingsNav, usize)>,
     /// Scrolls the list of pages, kept while a page covers it.
     pub(super) list_scroll: ScrollHandle,
     /// Scrolls every page without a handle of its own.
@@ -143,6 +142,7 @@ impl SettingsUi {
     pub(super) fn new(cx: &mut Context<QiroApp>) -> Self {
         Self {
             nav: Default::default(),
+            trail: Default::default(),
             boxes: SettingsBox::None,
             search: Default::default(),
             arrival: None,

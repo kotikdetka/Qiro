@@ -3,6 +3,7 @@
 //! (`ChoosePeerBoxController` filters and `MakeConfirmBox`).
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr, tr_with};
 use crate::telegram::envelope::{RequestChatSpec, RequestUsersSpec};
 
 /// What a candidate chat is, for the filters.
@@ -47,18 +48,21 @@ pub fn chat_candidate(spec: &RequestChatSpec, peer: PeerFacts) -> bool {
 
 /// `lng_request_peer_confirm`: "Are you sure you want to send {chat} to {bot}?"
 pub fn confirm_text(names: &[String], bot: &str) -> String {
-    format!(
-        "Are you sure you want to send {} to {bot}?",
-        names.join(", ")
+    tr_with(
+        keys::Q_CORE_ARE_YOU_SURE_YOU_WANT_TO_SEND,
+        &[
+            ("join", &names.join(", ").to_string()),
+            ("bot", &bot.to_string()),
+        ],
     )
 }
 
 /// What the picker says when nothing qualifies.
 pub fn empty_text(users: bool) -> &'static str {
     if users {
-        "No chats match what the bot asks for."
+        tr(keys::Q_CORE_NO_CHATS_MATCH_WHAT_THE_BOT_ASKS)
     } else {
-        "None of your chats match what the bot asks for."
+        tr(keys::Q_CORE_NONE_OF_YOUR_CHATS_MATCH_WHAT_THE)
     }
 }
 

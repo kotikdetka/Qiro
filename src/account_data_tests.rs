@@ -513,3 +513,18 @@ fn a_failing_owner_write_does_not_wipe_twice() {
     std::fs::remove_dir_all(&owner).unwrap();
     forget(&root, &key);
 }
+
+/// A user signed in on one account is found from another account's
+/// sign-in, and never from that account itself.
+#[test]
+fn a_user_already_signed_in_is_found_on_the_other_account() {
+    let _turn = turn();
+    let dir = crate::scratch::process_dir("signed-in-elsewhere");
+    let _ = std::fs::remove_dir_all(&dir);
+    let first = crate::settings::add_account(&dir, "One").expect("first account");
+    let second = crate::settings::add_account(&dir, "Two").expect("second account");
+    write_owner(&dir, &first, 77).expect("owner");
+    assert_eq!(signed_in_elsewhere(&dir, &second, 77), Some(first.clone()));
+    assert_eq!(signed_in_elsewhere(&dir, &second, 78), None);
+    assert_eq!(signed_in_elsewhere(&dir, &first, 77), None);
+}

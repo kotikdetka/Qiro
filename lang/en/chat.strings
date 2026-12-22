@@ -121,7 +121,7 @@
 "lng_unread_bar_some" = "Unread messages";
 "lng_view_button_voice_chat_channel" = "Live stream";
 "qro_chat_active_now" = "Active now";
-"qro_chat_add_a_caption" = "Add a caption…";
+"qro_chat_add_a_caption" = "Caption";
 "qro_chat_add_a_comment_to_send" = "Add a comment to send the report";
 "qro_chat_add_all" = "Add all";
 "qro_chat_add_comment" = "Add Comment";
@@ -205,7 +205,6 @@
 "qro_chat_could_not_load_scheduled_messages" = "Couldn't load scheduled messages";
 "qro_chat_could_not_open_chat" = "Couldn't open chat";
 "qro_chat_could_not_open_link" = "could not open link";
-"qro_chat_could_not_open_sticker_set" = "Couldn't open sticker set";
 "qro_chat_could_not_paste_image" = "Couldn't paste image";
 "qro_chat_could_not_process_join_requests" = "Couldn't process join requests";
 "qro_chat_could_not_read_video_duration" = "could not read video duration or size";
@@ -229,7 +228,7 @@
 "qro_chat_could_not_unarchive_the_chat" = "Couldn't unarchive the chat";
 "qro_chat_could_not_unpin" = "Couldn't unpin";
 "qro_chat_could_not_unpin_all" = "Couldn't unpin all";
-"qro_chat_couldn_t_load_messages" = "Couldn’t load messages ·";
+"qro_chat_couldn_t_load_messages" = "Couldn’t load messages";
 "qro_chat_couldn_t_start_a_new_thread" = "Couldn’t start a new thread";
 "qro_chat_couldnt_copy_this_image" = "couldn't copy this image";
 "qro_chat_couldnt_load_link_preview" = "Couldn't load link preview";
@@ -290,7 +289,6 @@
 "qro_chat_emoji_words_off" = "Turn Off Emoji Suggestions";
 "qro_chat_emoji_words_off_note" = "Emoji suggestions for words are off. You can turn them on again in Settings > Chats.";
 "qro_chat_emoji_word_none" = "No emoji for this word";
-"qro_chat_enlarge" = "Enlarge";
 "qro_chat_enter_a_link" = "Enter a link";
 "qro_chat_enter_a_valid_link" = "Enter a valid link";
 "qro_chat_failed_to_send_right_click" = "⚠ Failed to send — right-click → Retry send";
@@ -352,14 +350,9 @@
 "qro_chat_link_preview_will_appear_below" = "Link preview will appear below the text";
 "qro_chat_list" = "• List";
 "qro_chat_loading" = "Loading…";
-"qro_chat_loading_2" = "Loading…";
 "qro_chat_loading_instant_view" = "Loading Instant View…";
 "qro_chat_loading_join_requests" = "Loading join requests…";
-"qro_chat_loading_members" = "Loading members…";
 "qro_chat_loading_message" = "Loading message…";
-"qro_chat_loading_recent_chats" = "Loading recent chats…";
-"qro_chat_loading_scheduled_messages" = "Loading scheduled messages…";
-"qro_chat_loading_similar_channels" = "Loading similar channels…";
 "qro_chat_loading_topic" = "Loading topic…";
 "qro_chat_mark_as_unread" = "Mark as unread";
 "qro_chat_member" = "Member";
@@ -390,7 +383,7 @@
 "qro_chat_no_matching_join_requests" = "No matching join requests.";
 "qro_chat_no_members_found" = "No members found.";
 "qro_chat_no_messages_in_this_topic" = "No messages in this topic yet";
-"qro_chat_no_messages_in_this_topic_2" = "No messages in this topic yet.";
+"qro_chat_no_messages_in_this_topic_2" = "Be the first to write here.";
 "qro_chat_no_messages_match" = "No messages match {subject}.";
 "qro_chat_no_messages_yet_2" = "No messages yet.";
 "qro_chat_no_preview_for_this_link" = "No preview for this link";
@@ -554,7 +547,6 @@
 "qro_chat_show_preview" = "Show Preview";
 "qro_chat_show_sidebar" = "Show Sidebar";
 "qro_chat_show_the_post_in_the" = "Show the post in the discussion group";
-"qro_chat_shrink" = "Shrink";
 "qro_chat_sign_in_before_sending" = "Sign in before sending";
 "qro_chat_sign_in_to_see_your" = "Sign in to see your chats and messages.";
 "qro_chat_sign_in_to_send_messages" = "Sign in to send messages.";
@@ -566,7 +558,6 @@
 "qro_chat_start_voice_chat" = "Start voice chat";
 "qro_chat_statistics" = "Statistics";
 "qro_chat_sticker_sent" = "Sticker sent";
-"qro_chat_sticker_set" = "Sticker set";
 "qro_chat_stickers" = "Stickers";
 "qro_chat_stickers_closed" = "Stickers closed";
 "qro_chat_stop_poll" = "Stop Poll";
@@ -609,7 +600,6 @@
 "qro_chat_unsupported_chat" = "Unsupported chat";
 "qro_chat_upload_canceled" = "Upload canceled";
 "qro_chat_v" = "⇧⌘V";
-"qro_chat_video" = "Video";
 "qro_chat_video_note_must_be_a" = "video note must be a square clip (max 60s, 640px)";
 "qro_chat_view_as_chats" = "View as Chats";
 "qro_chat_view_as_messages" = "View as Messages";
@@ -648,6 +638,8 @@
 "qro_chat_bottom_restart" = "Restart";
 "qro_chat_bottom_unblock" = "Unblock";
 "qro_chat_bottom_join_channel" = "Join channel";
+"qro_chat_bottom_channel_unmute" = "Unmute";
+"qro_chat_bottom_channel_mute" = "Mute";
 "qro_chat_bottom_join_group" = "Join group";
 "qro_chat_bottom_apply_join_group" = "Apply to join group";
 "qro_chat_bottom_start" = "Start";

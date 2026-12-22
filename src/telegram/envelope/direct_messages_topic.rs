@@ -75,7 +75,7 @@ pub(crate) fn parse_direct_messages_topic(value: &Value) -> Option<DirectMessage
         last_message_date: last_message.as_ref().map_or(0, |m| m.date),
         last_message_outgoing: last_message.as_ref().is_some_and(|m| m.is_outgoing),
         last_message_preview: last_message
-            .map(|m| effective_content(&m.content, m.ephemeral.as_ref()).preview())
+            .map(|m| effective_content(&m.content, m.ephemeral.as_ref()).preview_for(m.is_outgoing))
             .unwrap_or_default(),
         draft: parse_chat_draft(value.get("draft_message")),
     })

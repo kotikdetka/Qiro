@@ -14,6 +14,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::super::app::QiroApp;
+use super::super::settings_window::rows;
 use super::super::shell::{DialogKind, QiroShell};
 use super::super::status_note::StatusNote;
 use super::group_call_create::server_error_toast;
@@ -114,7 +115,7 @@ type RowAction = fn(&mut QiroApp, &mut Context<QiroApp>);
 /// `reveal` runs on a click on the hidden key, `revoke` on the menu's
 /// Revoke item.
 pub(crate) fn rtmp_info_rows(
-    rows: RtmpRows,
+    pair: RtmpRows,
     cx: &mut Context<QiroApp>,
     reveal: RowAction,
     revoke: RowAction,
@@ -125,46 +126,51 @@ pub(crate) fn rtmp_info_rows(
         key,
         key_shown: shown,
         revoke_label,
-    } = rows;
+    } = pair;
     let copy = |id: String, label: &'static str, value: String, toast: &'static str| {
-        Button::new(id)
-            .label(label)
-            .outline()
-            .w_full()
-            .on_click(cx.listener(move |_, _, window, cx| {
+        crate::ui::pressable::action_row(id, Some(IconName::Copy), label, false, cx).on_click(
+            cx.listener(move |_, _, window, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(value.clone()));
                 window.push_notification(Notification::new().message(toast), cx);
-            }))
+            }),
+        )
     };
-    let subtitle = |text: &'static str| {
+    // The caption and the value over a copy row, one card for each pair.
+    let caption = |text: &'static str| {
         div()
-            .pt(px(8.))
-            .text_sm()
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(cx.theme().primary)
+            .text_xs()
+            .text_color(cx.theme().muted_foreground)
             .child(text)
     };
+    let card = || rows::card(cx).p(px(8.)).gap_1();
     let masked = "\u{2022}".repeat(key.chars().count().clamp(8, 32));
     let owner = cx.entity().downgrade();
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(6.))
-        .border_t_1()
-        .border_b_1()
-        .border_color(cx.theme().border)
-        .py(px(6.))
+    let url_card = card()
         .child(
             div()
                 .flex()
                 .items_center()
                 .justify_between()
-                .child(subtitle(tr(keys::GROUP_CALL_RTMP_URL_SUBTITLE)))
+                .gap_2()
+                .pl_2()
+                .child(
+                    div()
+                        .min_w_0()
+                        .child(caption(tr(keys::GROUP_CALL_RTMP_URL_SUBTITLE)))
+                        .child(
+                            div()
+                                .id(SharedString::from(format!("{prefix}-url")))
+                                .debug_selector(move || format!("{prefix}-url"))
+                                .text_sm()
+                                .child(url.clone()),
+                        ),
+                )
                 .child(
                     Button::new(format!("{prefix}-rtmp-menu"))
                         .icon(IconName::EllipsisVertical)
                         .ghost()
                         .small()
+                        .rounded_full()
                         .accessibility_label(revoke_label)
                         .dropdown_menu(move |menu, _, _| {
                             let owner = owner.clone();
@@ -174,37 +180,41 @@ pub(crate) fn rtmp_info_rows(
                         }),
                 ),
         )
-        .child(
-            div()
-                .id(SharedString::from(format!("{prefix}-url")))
-                .debug_selector(move || format!("{prefix}-url"))
-                .text_sm()
-                .child(url.clone()),
-        )
         .child(copy(
             format!("{prefix}-copy-url"),
             tr(keys::GROUP_CALL_RTMP_URL_COPY),
             url,
             tr(keys::GROUP_CALL_RTMP_URL_COPIED),
-        ))
-        .child(subtitle(tr(keys::GROUP_CALL_RTMP_KEY_SUBTITLE)))
+        ));
+    let key_card = card()
         .child(
             div()
-                .id(SharedString::from(format!("{prefix}-key")))
-                .debug_selector(move || format!("{prefix}-key"))
-                .text_sm()
-                .cursor_pointer()
-                .child(if shown { key.clone() } else { masked })
-                .when(!shown, |this| {
-                    this.on_click(cx.listener(move |this, _, _, cx| reveal(this, cx)))
-                }),
+                .px_2()
+                .child(caption(tr(keys::GROUP_CALL_RTMP_KEY_SUBTITLE)))
+                .child(
+                    div()
+                        .id(SharedString::from(format!("{prefix}-key")))
+                        .debug_selector(move || format!("{prefix}-key"))
+                        .text_sm()
+                        .cursor_pointer()
+                        .child(if shown { key.clone() } else { masked })
+                        .when(!shown, |this| {
+                            this.on_click(cx.listener(move |this, _, _, cx| reveal(this, cx)))
+                        }),
+                ),
         )
         .child(copy(
             format!("{prefix}-copy-key"),
             tr(keys::GROUP_CALL_RTMP_KEY_COPY),
             key,
             tr(keys::GROUP_CALL_RTMP_KEY_COPIED),
-        ))
+        ));
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(rows::CARD_GAP))
+        .child(url_card)
+        .child(key_card)
         .into_any_element()
 }
 
@@ -241,12 +251,12 @@ impl QiroApp {
         let facts = self.rtmp_start_facts(chat_id);
         let entries = start_entries(facts);
         let label = voice_chat_button_label(call);
-        let button = Button::new("chat-voice-chat")
-            .icon(IconName::AudioLines)
-            .ghost()
-            .when(call == ChatCall::Live, |button| button.selected(true))
-            .tooltip(label)
-            .accessibility_label(label);
+        let button = crate::ui::conversation::top_bar_button(
+            Button::new("chat-voice-chat").icon(IconName::AudioLines),
+        )
+        .when(call == ChatCall::Live, |button| button.selected(true))
+        .tooltip(label)
+        .accessibility_label(label);
         if entries.is_empty() {
             return button
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -554,6 +564,7 @@ impl QiroApp {
                     .w_full()
                     .justify_end()
                     .gap_2()
+                    .flex_wrap_reverse()
                     .child(
                         Button::new("rtmp-start-cancel")
                             .label(tr(keys::CANCEL))
@@ -564,19 +575,23 @@ impl QiroApp {
                             })),
                     )
                     .child(
-                        div().debug_selector(|| "rtmp-start-go".into()).child(
-                            Button::new("rtmp-start-go")
-                                .label(tr(keys::GROUP_CALL_RTMP_START))
-                                .primary()
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.confirm_rtmp_start(window, cx);
-                                    this.close_kit_dialog_if_done(
-                                        DialogKind::RtmpStart,
-                                        window,
-                                        cx,
-                                    );
-                                })),
-                        ),
+                        div()
+                            .flex()
+                            .flex_1()
+                            .debug_selector(|| "rtmp-start-go".into())
+                            .child(
+                                Button::new("rtmp-start-go")
+                                    .label(tr(keys::GROUP_CALL_RTMP_START))
+                                    .primary()
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.confirm_rtmp_start(window, cx);
+                                        this.close_kit_dialog_if_done(
+                                            DialogKind::RtmpStart,
+                                            window,
+                                            cx,
+                                        );
+                                    })),
+                            ),
                     )
             });
             dialog
@@ -629,34 +644,43 @@ fn confirm_view(which: RtmpConfirm, cx: &mut Context<QiroApp>) -> AnyElement {
         .child(
             div()
                 .flex()
-                .justify_end()
                 .gap(px(8.))
                 .child(
                     Button::new("rtmp-start-confirm-cancel")
                         .label(tr(keys::CANCEL))
-                        .ghost()
+                        .secondary()
+                        .rounded_full()
+                        .h(px(44.))
+                        .flex_1()
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.group_call_boxes.rtmp_start.view.cancel();
                             cx.notify();
                         })),
                 )
                 .child(
-                    div().debug_selector(|| "rtmp-start-confirm".into()).child(
-                        Button::new("rtmp-start-confirm")
-                            .label(confirm_label)
-                            // tdesktop `attentionBoxButton` for the key
-                            // warning, the default style for Revoke.
-                            .when(which == RtmpConfirm::KeyWarning, |button| button.danger())
-                            .when(which == RtmpConfirm::Revoke, |button| button.primary())
-                            .on_click(cx.listener(move |this, _, window, cx| match which {
-                                RtmpConfirm::Revoke => this.revoke_rtmp_start_key(window, cx),
-                                RtmpConfirm::KeyWarning => {
-                                    this.group_call_boxes.rtmp_start.view =
-                                        RtmpBoxView::Rows(KeyRow::Shown);
-                                    cx.notify();
-                                }
-                            })),
-                    ),
+                    div()
+                        .flex()
+                        .flex_1()
+                        .debug_selector(|| "rtmp-start-confirm".into())
+                        .child(
+                            Button::new("rtmp-start-confirm")
+                                .label(confirm_label)
+                                .rounded_full()
+                                .h(px(44.))
+                                .flex_1()
+                                // tdesktop `attentionBoxButton` for the key
+                                // warning, the default style for Revoke.
+                                .when(which == RtmpConfirm::KeyWarning, |button| button.danger())
+                                .when(which == RtmpConfirm::Revoke, |button| button.primary())
+                                .on_click(cx.listener(move |this, _, window, cx| match which {
+                                    RtmpConfirm::Revoke => this.revoke_rtmp_start_key(window, cx),
+                                    RtmpConfirm::KeyWarning => {
+                                        this.group_call_boxes.rtmp_start.view =
+                                            RtmpBoxView::Rows(KeyRow::Shown);
+                                        cx.notify();
+                                    }
+                                })),
+                        ),
                 ),
         )
         .into_any_element()

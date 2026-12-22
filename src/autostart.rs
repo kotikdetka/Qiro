@@ -23,6 +23,7 @@
 #![deny(clippy::indexing_slicing)]
 // Windows uses the registry; the file-based helpers below are for XDG/macOS.
 #![cfg_attr(windows, allow(dead_code))]
+use crate::lang::{keys, tr, tr_with};
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -38,9 +39,12 @@ impl std::fmt::Display for AutostartError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             AutostartError::Unsupported => {
-                write!(f, "autostart is not supported on this platform yet")
+                f.write_str(tr(keys::Q_CORE_AUTOSTART_IS_NOT_SUPPORTED_ON_THIS_PLATFORM))
             }
-            AutostartError::Io(detail) => write!(f, "could not update autostart: {detail}"),
+            AutostartError::Io(detail) => f.write_str(&tr_with(
+                keys::Q_CORE_AUTOSTART_FAILED,
+                &[("detail", detail)],
+            )),
         }
     }
 }

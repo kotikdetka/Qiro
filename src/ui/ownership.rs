@@ -358,7 +358,9 @@ impl QiroApp {
                             div().flex().child(
                                 Button::new("own-lookup-retry")
                                     .label(tr(keys::Q_PEOPLE_RETRY))
-                                    .ghost()
+                                    .secondary()
+                                    .small()
+                                    .rounded_full()
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         if let Some(live) = this.live.as_mut() {
                                             let _ =
@@ -453,7 +455,9 @@ impl QiroApp {
                                     .child(
                                         Button::new("own-candidates-retry")
                                             .label(tr(keys::Q_PEOPLE_RETRY))
-                                            .ghost()
+                                            .secondary()
+                                            .small()
+                                            .rounded_full()
                                             .on_click(cx.listener(move |this, _, _, cx| {
                                                 if let Some(live) = this.live.as_mut() {
                                                     live.driver
@@ -555,7 +559,9 @@ impl QiroApp {
                                 div().flex().child(
                                     Button::new("own-check-retry")
                                         .label(tr(keys::Q_PEOPLE_RETRY))
-                                        .ghost()
+                                        .secondary()
+                                        .small()
+                                        .rounded_full()
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             if let Some(live) = this.live.as_mut() {
                                                 let _ = live.driver.check_can_transfer_ownership();

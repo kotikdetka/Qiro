@@ -1,6 +1,7 @@
 //! Connect driver: story statistics, public forwards and public story search.
 use super::*;
 use crate::ids::{ChatId, RequestId};
+use crate::lang::{keys, tr};
 use crate::state::{ForwardsPage, PageFetch, RequestPurpose, StorySearchQuery, StoryStatsFetch};
 use crate::telegram::requests_story_insights::{
     get_story_public_forwards, get_story_statistics, search_public_stories_by_location,
@@ -123,7 +124,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 self.session.story_forwards_unsent(
                     chat_id.0,
                     story_id,
-                    "Could not load statistics.".to_string(),
+                    tr(keys::Q_CORE_COULD_NOT_LOAD_STATISTICS).to_string(),
                 );
                 Err(err)
             }
@@ -214,8 +215,9 @@ impl<S: JsonSender> ConnectDriver<S> {
             Ok(()) => Ok(Some(extra)),
             Err(err) => {
                 self.session.requests.take(extra);
-                self.session
-                    .story_search_send_failed("Could not search stories".to_string());
+                self.session.story_search_send_failed(
+                    tr(keys::Q_CORE_COULD_NOT_SEARCH_STORIES).to_string(),
+                );
                 Err(err)
             }
         }

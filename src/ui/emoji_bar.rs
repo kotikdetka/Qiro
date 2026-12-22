@@ -295,10 +295,10 @@ impl QiroApp {
                         .size(px(CUSTOM_SIDE))
                         .object_fit(ObjectFit::Contain)
                         .into_any_element(),
-                    None => div().child(item.glyph.clone()).into_any_element(),
+                    None => crate::ui::emoji_sprites::drawn(&item.glyph, px(22.)),
                 }
             }
-            None => div().child(item.glyph.clone()).into_any_element(),
+            None => crate::ui::emoji_sprites::drawn(&item.glyph, px(22.)),
         };
         div()
             .id((spec.id, index as u64))
@@ -366,7 +366,7 @@ impl QiroApp {
                 } else {
                     IconName::ChevronUp
                 })
-                .small()
+                .size(px(16.))
                 .text_color(cx.theme().muted_foreground),
             )
             .into_any_element()

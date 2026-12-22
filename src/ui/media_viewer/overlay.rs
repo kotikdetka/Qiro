@@ -408,7 +408,7 @@ impl QiroApp {
                     // The media itself never closes the viewer.
                     .occlude()
                     // Right-click menu (tdesktop's viewer context menu).
-                    .context_menu(move |menu, _, _| {
+                    .context_menu(move |mut menu, _, _| {
                         let item = |label: &'static str,
                                     icon: gpui_kit::assets::IconName,
                                     run: fn(&mut QiroApp, &mut Window, &mut Context<QiroApp>)| {
@@ -417,9 +417,6 @@ impl QiroApp {
                                 let _ = view.update(cx, |this, cx| run(this, window, cx));
                             })
                         };
-                        // Body-size rows with an icon each, like the reply
-                        // and profile menus.
-                        let mut menu = menu.large();
                         if menu_set_main {
                             menu = menu.item(item(
                                 tr(keys::MEDIAVIEW_SET_USERPIC),
@@ -568,6 +565,7 @@ impl QiroApp {
                 // click-through-ok: the media and every control over it
                 // occlude (chrome.rs), with the backdrop's own scroll/pinch.
                 div()
+                    // square: the viewer's full-window backdrop.
                     .id("media-viewer-backdrop")
                     .occlude()
                     .absolute()

@@ -3,6 +3,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use crate::ids::MessageId;
+use crate::lang::{keys, tr, trn};
 use crate::telegram::envelope::ChatKind;
 
 /// The extra checkbox of the pin box.
@@ -56,20 +57,20 @@ impl PinChoice {
 /// The pin box question (`lng_pinned_pin_*`).
 pub fn pin_question(kind: &ChatKind, pinning_old: bool) -> &'static str {
     if pinning_old {
-        "Do you want to pin an older message while leaving a more recent one pinned?"
+        tr(keys::Q_CORE_DO_YOU_WANT_TO_PIN_AN_OLDER)
     } else if is_group(kind) {
-        "Pin this message in the group?"
+        tr(keys::Q_CORE_PIN_THIS_MESSAGE_IN_THE_GROUP)
     } else {
-        "Would you like to pin this message?"
+        tr(keys::Q_CORE_WOULD_YOU_LIKE_TO_PIN_THIS_MESSAGE)
     }
 }
 
 /// The unpin box question (`lng_pinned_unpin_sure` / `_many_sure`).
 pub fn unpin_question(count: usize) -> String {
     if count > 1 {
-        format!("Would you like to unpin {count} messages?")
+        trn(keys::Q_CORE_WOULD_YOU_LIKE_TO_UNPIN_MESSAGES_COUNT, count)
     } else {
-        "Would you like to unpin this message?".to_string()
+        tr(keys::PINNED_UNPIN_SURE).to_string()
     }
 }
 
@@ -89,10 +90,14 @@ pub fn range_between(ids: &[MessageId], anchor: MessageId, target: MessageId) ->
 }
 
 /// "Unpin all" question (`lng_pinned_unpin_all_sure`).
-pub const UNPIN_ALL_QUESTION: &str = "Do you want to unpin all messages?";
+pub fn unpin_all_question() -> &'static str {
+    tr(keys::Q_CORE_UNPIN_ALL_QUESTION)
+}
 
 /// Hide-the-bar question (`lng_pinned_hide_all_sure`).
-pub const HIDE_PINNED_QUESTION: &str = "Do you want to hide the pinned message bar? It will stay hidden until a new message is pinned.";
+pub fn hide_pinned_question() -> &'static str {
+    tr(keys::Q_CORE_HIDE_PINNED_QUESTION)
+}
 
 /// Toggle `id` in a selection kept as a list (the scheduled-messages
 /// dialog); returns whether it is selected afterwards.
@@ -115,17 +120,17 @@ pub fn prune_selected(selected: &mut Vec<MessageId>, existing: &[MessageId]) {
 /// "Send N messages now?" (`lng_scheduled_send_now` / `_many`).
 pub fn send_now_question(count: usize) -> String {
     if count == 1 {
-        "Send message now?".to_string()
+        tr(keys::Q_CORE_SEND_MESSAGE_NOW).to_string()
     } else {
-        format!("Send {count} messages now?")
+        trn(keys::Q_CORE_SEND_MESSAGES_NOW_COUNT, count)
     }
 }
 
 /// "Do you want to delete N messages?" (`lng_selected_delete_sure*`).
 pub fn delete_question(count: usize) -> String {
     match count {
-        1 => "Do you want to delete this message?".to_string(),
-        n => format!("Do you want to delete {n} messages?"),
+        1 => tr(keys::SELECTED_DELETE_SURE_THIS).to_string(),
+        n => trn(keys::Q_CORE_DO_YOU_WANT_TO_DELETE_MESSAGES_COUNT, n),
     }
 }
 
@@ -307,9 +312,9 @@ mod tests {
         assert!(pin_question(&group(), true).contains("older message"));
         assert_eq!(unpin_question(1), "Would you like to unpin this message?");
         assert_eq!(unpin_question(3), "Would you like to unpin 3 messages?");
-        assert!(super::HIDE_PINNED_QUESTION.ends_with("until a new message is pinned."));
+        assert!(super::hide_pinned_question().ends_with("until a new message is pinned."));
         assert_eq!(
-            super::UNPIN_ALL_QUESTION,
+            super::unpin_all_question(),
             "Do you want to unpin all messages?"
         );
     }

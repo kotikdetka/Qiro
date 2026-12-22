@@ -8,6 +8,7 @@ use super::sections::{about, heading};
 use super::{GroupTypeBox, TypeBoxFacts};
 use crate::ui::app::QiroApp;
 use crate::ui::pressable::action_row;
+use crate::ui::settings_window::rows;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::*;
@@ -57,12 +58,14 @@ impl QiroApp {
         let mut list = div()
             .flex()
             .flex_col()
-            .gap_1()
+            .gap_2()
             .child(heading(tr(keys::CHANNEL_USERNAMES_SUBTITLE), cx));
+        let mut names = rows::card(cx).p_1();
         for (name, is_active) in rows {
             let editable = name == facts.editable;
-            list = list.child(self.username_row(chat_id, name, editable, is_active, cx));
+            names = names.child(self.username_row(chat_id, name, editable, is_active, cx));
         }
+        list = list.child(names);
         if let Some(error) = self.username_toggle_error(chat_id) {
             list = list.child(
                 div()

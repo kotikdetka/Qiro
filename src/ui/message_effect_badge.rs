@@ -275,13 +275,7 @@ pub(super) fn picture(icon: &BadgeIcon) -> Option<AnyElement> {
             .with_fallback(|| div().size(px(IMAGE)).into_any_element())
             .into_any_element(),
         ),
-        BadgeIcon::Emoji(emoji) => Some(
-            div()
-                .text_size(px(IMAGE - 1.0))
-                .line_height(px(IMAGE))
-                .child(emoji.clone())
-                .into_any_element(),
-        ),
+        BadgeIcon::Emoji(emoji) => Some(crate::ui::emoji_sprites::drawn(emoji, px(IMAGE - 1.0))),
         BadgeIcon::Waiting => None,
     }
 }

@@ -388,7 +388,7 @@ impl QiroApp {
         let permanent = matches!(open.state.free.mode, FreeMode::Permanent { .. });
         let items = open.state.free.menu_items(view.env.temporary_only);
         let theme = cx.theme();
-        let (popover, border, muted) = (theme.popover, theme.border, theme.muted_foreground);
+        let (popover, muted) = (theme.popover, theme.muted_foreground);
         let entries = items.into_iter().map(|item| {
             let (id, icon, text, about) = match item {
                 FreeMenuItem::Reset => (
@@ -463,12 +463,10 @@ impl QiroApp {
             .id("peer-qr-menu")
             .debug_selector(|| "peer-qr-menu".into())
             .min_w(px(220.))
-            .p_1()
+            .p_2()
             .flex()
             .flex_col()
-            .rounded_lg()
-            .border_1()
-            .border_color(border)
+            .rounded(px(26.))
             .bg(popover)
             .shadow_lg()
             .occlude()

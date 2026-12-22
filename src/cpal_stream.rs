@@ -17,6 +17,7 @@
 #![cfg(feature = "ui")]
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr};
 use std::sync::mpsc::{Sender, channel};
 use std::time::{Duration, Instant};
 
@@ -60,7 +61,7 @@ impl<C: Send + 'static> MicThread<C> {
         .map_err(|err| err.to_string())?;
         opened
             .recv()
-            .unwrap_or_else(|_| Err("The microphone thread stopped.".into()))?;
+            .unwrap_or_else(|_| Err(tr(keys::Q_CORE_THE_MICROPHONE_THREAD_STOPPED).into()))?;
         Ok(Self { commands })
     }
 

@@ -337,6 +337,8 @@ fn send_button(effect_id: i64, cx: &mut Context<QiroApp>) -> AnyElement {
         .text_sm()
         .font_semibold()
         .text_color(accent())
+        // The card's bottom corners (`rounded_lg`).
+        .rounded_b_lg()
         .hover(move |style| style.bg(hover_bg))
         .role(Role::Button)
         .child(tr(keys::EFFECT_SEND))

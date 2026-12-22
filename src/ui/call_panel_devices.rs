@@ -183,7 +183,7 @@ pub(super) fn with_corner<V: 'static>(
                     } else {
                         IconName::ChevronUp
                     })
-                    .with_size(px(12.))
+                    .with_size(px(16.))
                     .text_color(white()),
                 ),
         )
@@ -206,10 +206,8 @@ pub(super) fn menu_overlay<V: 'static>(
         .max_h(px(320.))
         .overflow_y_scroll()
         .py(px(6.))
-        .rounded(px(10.))
+        .rounded(px(26.))
         .bg(call_chrome::menu_surface())
-        .border_1()
-        .border_color(call_chrome::border())
         .shadow_lg()
         .flex()
         .flex_col()
@@ -263,7 +261,7 @@ pub(super) fn menu_overlay<V: 'static>(
                         pick(this, kind, id.clone(), window, cx);
                     }))
                     .child(div().size(px(14.)).when(item.selected, |this| {
-                        this.child(Icon::new(IconName::Check).with_size(px(14.)))
+                        this.child(Icon::new(IconName::Check).with_size(px(16.)))
                     }))
                     .child(
                         div()

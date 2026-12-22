@@ -15,6 +15,7 @@ use crate::ui::user_error::user_error_for;
 use gpui_kit::TestSupportExt;
 use gpui_kit::component::button::*;
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::diagnostics::{DiagnosticSink, MemorySink};
@@ -129,7 +130,7 @@ impl QiroApp {
     }
 
     /// Slice S3: shared dialog shell for the privacy overlays (mirrors
-    /// `storage_usage_overlay`): dim backdrop + centered card.
+    /// `storage_usage_overlay`): dim backdrop + a card over the settings one.
     pub(super) fn privacy_shell(
         &self,
         cx: &mut Context<Self>,
@@ -137,19 +138,33 @@ impl QiroApp {
         title: &'static str,
         body: AnyElement,
     ) -> AnyElement {
+        let title_bar = cx.theme().title_bar_height;
         DismissLayer::new(
             format!("privacy-overlay-{id}"),
-            cx.listener(|this, _, _, cx| this.close_privacy_top(cx)),
+            cx.listener(|this, _, _, cx| this.close_layers(cx)),
         )
         .layer(|layer| {
             layer
                 .flex()
+                .flex_col()
                 .items_center()
-                .justify_center()
+                .px(px(24.))
                 .bg(gpui_kit::black().opacity(0.45))
+                // `window_place` in layout terms (no window here), then the
+                // step in from the settings card's top.
+                .child(div().flex_none().h(title_bar))
+                .child(
+                    div()
+                        .flex_none()
+                        .h(relative(1. / 24.))
+                        .min_h(px(20.))
+                        .max_h(px(40.)),
+                )
+                .child(div().flex_none().h(px(super::settings_window::BOX_INSET)))
         })
         .content(
-            // DESIGN.md boxes: radius 28, no border, 448 wide, 36 round close.
+            // DESIGN.md boxes: radius 28, no border, as wide as the
+            // settings card, 36 round close.
             div()
                 .id(format!("privacy-dialog-{id}"))
                 .test_support()
@@ -160,10 +175,13 @@ impl QiroApp {
                 .py_4()
                 .rounded(px(28.))
                 .bg(cx.theme().background)
-                .w(px(448.))
-                .max_w(relative(0.9))
-                .max_h(relative(0.85))
+                .w(px(
+                    super::settings_window::MODAL_WIDTH - 2. * super::settings_window::BOX_INSET
+                ))
+                .max_w_full()
+                .max_h(relative(0.8))
                 .overflow_y_scroll()
+                .clip_rounded()
                 .child(
                     div()
                         .flex()
@@ -256,6 +274,8 @@ impl QiroApp {
                         .px_2()
                         .child(
                             div()
+                                .flex_1()
+                                .min_w_0()
                                 .text_sm()
                                 .child(tr(keys::Q_PREFS_SUGGEST_FREQUENT_CONTACTS)),
                         )
@@ -266,7 +286,8 @@ impl QiroApp {
                                 .on_click(cx.listener(|this, &on: &bool, _, cx| {
                                     this.set_top_chats_disabled(!on, cx);
                                 })),
-                        ),
+                        )
+                        .switch_row(),
                     cx,
                 ),
             )
@@ -365,13 +386,7 @@ impl QiroApp {
                     .child(tr(keys::Q_PREFS_COULDNT_LOAD_BLOCKED_USERS)),
             );
         } else if loading && list.is_empty() {
-            section = section.child(
-                div()
-                    .text_size(px(13.))
-                    .text_color(cx.theme().muted_foreground)
-                    .px_2()
-                    .child(tr(keys::Q_PREFS_LOADING)),
-            );
+            section = section.children(crate::ui::chrome::person_row::waiting_people(3));
         } else if list.is_empty() {
             section = section.child(
                 div()
@@ -652,9 +667,11 @@ impl QiroApp {
                 PrivacyWho::Nobody,
             ],
         };
-        for &who in options {
-            body = body.child(self.privacy_radio_row(cx, target, who, current));
-        }
+        let choices: Vec<AnyElement> = options
+            .iter()
+            .map(|&who| self.privacy_radio_row(cx, target, who, current))
+            .collect();
+        body = body.child(privacy_card(choices, cx));
         if let PrivacyEditorTarget::Rule(key) = target {
             // tdesktop `PhoneNumberPrivacyController::setupMiddleWidget`:
             // the find-by-number choice shows while the number is hidden
@@ -671,18 +688,11 @@ impl QiroApp {
                     .and_then(|st| st.detail().cloned())
                     .unwrap_or_default();
                 let (always, never) = detail.exception_counts();
-                body = body.child(self.privacy_exception_row(
-                    cx,
-                    target,
-                    PrivacyExceptionKind::Always,
-                    always,
-                ));
-                body = body.child(self.privacy_exception_row(
-                    cx,
-                    target,
-                    PrivacyExceptionKind::Never,
-                    never,
-                ));
+                let exceptions = vec![
+                    self.privacy_exception_row(cx, target, PrivacyExceptionKind::Always, always),
+                    self.privacy_exception_row(cx, target, PrivacyExceptionKind::Never, never),
+                ];
+                body = body.child(privacy_card(exceptions, cx));
                 body = body.child(
                     div()
                         .text_size(px(13.))
@@ -698,7 +708,8 @@ impl QiroApp {
                 if key == PrivacySettingKey::ShowStatus
                     && (current != Some(PrivacyWho::Everybody) || !detail.never.is_empty())
                 {
-                    body = body.child(self.read_date_toggle_row(cx));
+                    let toggle = self.read_date_toggle_row(cx);
+                    body = body.child(privacy_card(vec![toggle], cx));
                     if !self.privacy_premium() {
                         body = body.child(
                             self.privacy_subscribe_row(premium_rows::LAST_SEEN_SUBSCRIBE, cx),
@@ -712,6 +723,13 @@ impl QiroApp {
         }
         Some(self.privacy_shell(cx, "editor", target.label(), body.into_any_element()))
     }
+}
+
+/// The editor's rows in one filled card, hovering as pills inside it.
+fn privacy_card(rows: Vec<AnyElement>, cx: &App) -> Div {
+    crate::ui::settings_window::rows::card(cx)
+        .p(px(6.))
+        .children(rows)
 }
 
 /// B13: the non-peer rows of an exception list.
@@ -890,7 +908,8 @@ pub(crate) fn privacy_key_value(session: &Session, key: PrivacySettingKey) -> St
     let Some(detail) = state.and_then(PrivacyKeyState::detail) else {
         return match state {
             Some(PrivacyKeyState::Failed { .. }) => tr(keys::Q_PREFS_COULDNT_LOAD).to_string(),
-            _ => tr(keys::Q_PREFS_LOADING).to_string(),
+            // tdesktop leaves the value blank until the rule arrives.
+            _ => String::new(),
         };
     };
     let mut value = detail
@@ -911,7 +930,7 @@ pub(crate) fn new_chat_privacy_value(session: &Session) -> String {
         return if matches!(state, Some(qiro::privacy::NewChatPrivacyState::Failed)) {
             tr(keys::Q_PREFS_COULDNT_LOAD).to_string()
         } else {
-            tr(keys::Q_PREFS_LOADING).to_string()
+            String::new()
         };
     };
     if settings.incoming_paid_message_star_count > 0 {

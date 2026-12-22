@@ -14,7 +14,7 @@ use gpui_kit::*;
 use qiro::lang::{keys, tr};
 use qiro::state::{HistoryMessage, Session};
 use qiro::suggested_posts::{
-    BLOCK_CHECK_BELOW, Changes, SuggestionButtons, block_labels, block_time_label, block_title,
+    Changes, SuggestionButtons, block_check_below, block_labels, block_time_label, block_title,
     price_label,
 };
 
@@ -103,7 +103,7 @@ pub(in crate::ui) fn suggested_post_block(
                     .child(row(price_title, price_label(info.price)))
                     .child(row(time_title, time))
                     .when(changes.is_some_and(|c| c.message), |this| {
-                        this.child(div().pt_1().text_center().child(BLOCK_CHECK_BELOW))
+                        this.child(div().pt_1().text_center().child(block_check_below()))
                     }),
             )
             .into_any_element(),

@@ -28,6 +28,8 @@ pub(in crate::ui) fn session_history_row(
     // A dice's animated layers, bottom first (`DiceStickers::layers`;
     // empty for other rows).
     dice_layers: Vec<Option<super::super::sticker_player::StickerView>>,
+    // The symbol over a collectible gift card's backdrop.
+    gift_symbol: Option<std::sync::Arc<RenderImage>>,
     // Decoded animations of the message's custom emoji (by custom emoji id).
     animated_emoji: HashMap<i64, super::super::sticker_player::StickerView>,
     // The row's clip playing inline (muted autoplay), if any.
@@ -82,6 +84,8 @@ pub(in crate::ui) fn session_history_row(
                 session,
                 files,
                 media_roots,
+                sticker_frame,
+                gift_symbol,
                 cx,
             ),
         );
@@ -135,6 +139,17 @@ pub(in crate::ui) fn session_history_row(
     let chat_id = message.chat_id;
     let message_id = message.id;
     let mut actions_span = Pixels::default();
+    // The channel's share button stands beside the post at all times
+    // (Telegram Desktop `displayFastShare`), not only under the pointer.
+    let corner = if corner != CornerActions::Shown
+        && super::fast_share::facts(message, session)
+            .and_then(qiro::corner_buttons::fast_share)
+            .is_some()
+    {
+        CornerActions::Shown
+    } else {
+        corner
+    };
     let mut more_btn = corner.mount(|| {
         let (buttons, span) = message_corner_actions(chat_id, message_id, message, session, cx);
         actions_span = span;

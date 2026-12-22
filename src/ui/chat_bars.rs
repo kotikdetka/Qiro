@@ -18,7 +18,7 @@ use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::ids::ChatId;
-use qiro::lang::{keys, tr, tr_with, trn};
+use qiro::lang::{keys, tr, tr_with};
 use qiro::local_time::{civil_local, day_label, hhmm, now_unix};
 use qiro::state::ChatCall;
 use qiro::state::JoinRequestFetch;
@@ -427,6 +427,7 @@ impl QiroApp {
                 .title(tr(keys::Q_CHAT_REPORT_SPAM))
                 .description(text)
                 .ok_text(tr(keys::Q_CHAT_REPORT))
+                .ok_variant(gpui_kit::component::button::ButtonVariant::Danger)
                 .cancel_text(tr(keys::CANCEL))
                 .show_cancel(true)
                 .on_ok(move |_, _, cx| {
@@ -513,66 +514,65 @@ impl QiroApp {
             };
             let name = this.contact_display_name(state.user_id);
             let (report, delete_chat) = (state.report, state.delete_chat);
-            let body = div()
-                .flex()
-                .flex_col()
-                .gap_3()
-                .child(div().text_sm().child(tr_with(
+            let user_id = state.user_id;
+            let avatar = this.user_avatar(user_id, &name, crate::ui::confirm_boxes::CONFIRM_AVATAR);
+            let body = crate::ui::confirm_boxes::confirm_body(
+                Some(avatar),
+                Some(tr_with(keys::Q_CHAT_BLOCK_2, &[("name", &name.to_string())]).into()),
+                tr_with(
                     keys::BLOCKED_LIST_CONFIRM_TEXT,
                     &[("name", &name.to_string())],
-                )))
-                .children(report.map(|report| {
-                    Checkbox::new("block-bar-report")
-                        .label(tr(keys::Q_CHAT_REPORT_SPAM))
-                        .checked(report)
-                        .on_click(cx.listener(|this, &on, _, cx| {
-                            if let Some(d) = this.dialogs.block_bar_dialog.as_mut() {
-                                d.report = Some(on);
-                            }
-                            cx.notify();
-                        }))
-                }))
-                .child(
-                    Checkbox::new("block-bar-delete")
-                        .label(tr(keys::Q_CHAT_DELETE_THIS_CHAT))
-                        .checked(delete_chat)
-                        .on_click(cx.listener(|this, &on, _, cx| {
-                            if let Some(d) = this.dialogs.block_bar_dialog.as_mut() {
-                                d.delete_chat = on;
-                            }
-                            cx.notify();
-                        })),
-                )
-                .into_any_element();
+                ),
+            )
+            .children(report.map(|report| {
+                Checkbox::new("block-bar-report")
+                    .label(tr(keys::Q_CHAT_REPORT_SPAM))
+                    .checked(report)
+                    .on_click(cx.listener(|this, &on, _, cx| {
+                        if let Some(d) = this.dialogs.block_bar_dialog.as_mut() {
+                            d.report = Some(on);
+                        }
+                        cx.notify();
+                    }))
+            }))
+            .child(
+                Checkbox::new("block-bar-delete")
+                    .label(tr(keys::Q_CHAT_DELETE_THIS_CHAT))
+                    .checked(delete_chat)
+                    .on_click(cx.listener(|this, &on, _, cx| {
+                        if let Some(d) = this.dialogs.block_bar_dialog.as_mut() {
+                            d.delete_chat = on;
+                        }
+                        cx.notify();
+                    })),
+            );
             let footer = div()
                 .flex()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
-                    Button::new("block-bar-submit")
-                        .label(tr(keys::Q_CHAT_BLOCK))
-                        .danger()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.submit_block_bar_dialog(cx);
-                            this.close_kit_dialog_if_done(DialogKind::BlockBar, window, cx);
-                        })),
+                    crate::ui::confirm_boxes::box_button(
+                        "block-bar-cancel",
+                        tr(keys::CANCEL),
+                        false,
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.close_block_bar_dialog(cx);
+                        this.close_kit_dialog_if_done(DialogKind::BlockBar, window, cx);
+                    })),
                 )
                 .child(
-                    Button::new("block-bar-cancel")
-                        .label(tr(keys::CANCEL))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.close_block_bar_dialog(cx);
-                            this.close_kit_dialog_if_done(DialogKind::BlockBar, window, cx);
-                        })),
+                    crate::ui::confirm_boxes::box_button(
+                        "block-bar-submit",
+                        tr(keys::Q_CHAT_BLOCK),
+                        true,
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.submit_block_bar_dialog(cx);
+                        this.close_kit_dialog_if_done(DialogKind::BlockBar, window, cx);
+                    })),
                 );
-            dialog
-                .title(crate::ui::shell::dialog_title(tr_with(
-                    keys::Q_CHAT_BLOCK_2,
-                    &[("name", &name.to_string())],
-                )))
-                .content(crate::ui::shell::one_shot_dialog_content(body))
-                .footer(footer)
-                .on_close(on_close)
+            crate::ui::confirm_boxes::confirm_look(dialog, body, footer).on_close(on_close)
         })
     }
 
@@ -619,8 +619,7 @@ impl QiroApp {
         Some(
             self.bar_shell("voice-chat-bar", cx)
                 .child(
-                    Icon::new(gpui_kit::assets::IconName::Mic)
-                        .with_size(px(18.))
+                    crate::ui::pressable::row_icon(gpui_kit::assets::IconName::Mic)
                         .text_color(accent()),
                 )
                 .child(

@@ -19,6 +19,8 @@ impl QiroApp {
         window: Option<&mut Window>,
         cx: &mut Context<Self>,
     ) {
+        // Before its first notification: a second sign-in of one user.
+        self.refuse_duplicate_sign_in(cx);
         let picker_open = self.notify.sound_picker_open();
         if let Some(drain) = self.live.as_mut().map(|live| {
             if !picker_open {
@@ -63,7 +65,7 @@ impl QiroApp {
             // A group message another signed-in account already announced.
             if !self
                 .delivery
-                .first_announcement(queued.chat_id, queued.message_id)
+                .first_announcement(drain.owner, queued.chat_id, queued.message_id)
             {
                 continue;
             }

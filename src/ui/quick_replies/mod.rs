@@ -16,7 +16,7 @@ use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::*;
 use qiro::ids::ChatId;
 use qiro::lang::{keys, tr};
-use qiro::quick_replies::{self as qr, NAME_TAKEN_LINE};
+use qiro::quick_replies::{self as qr, name_taken_line};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -435,7 +435,7 @@ impl QiroApp {
                 self.quick_replies_go(View::Shortcut { name, id: None }, window, cx);
             }
             (Some(id), Some((other, _))) if other != id => {
-                self.quick_replies_error(NAME_TAKEN_LINE, cx);
+                self.quick_replies_error(name_taken_line(), cx);
             }
             (Some(id), _) => {
                 if !self.quick_replies_live(cx) {

@@ -896,18 +896,18 @@ impl QiroApp {
                 )
             })
             .when(empty, |panel| {
-                panel.child(
-                    div()
-                        .px_6()
-                        .py_6()
-                        .text_sm()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(if playlist.is_some() {
-                            tr(keys::MEDIA_SONG_EMPTY)
-                        } else {
-                            tr(keys::PROFILE_LOADING)
-                        }),
-                )
+                panel.child(if playlist.is_some() {
+                    crate::ui::chrome::empty_state::empty_state(
+                        "profile-music-empty",
+                        IconName::Music,
+                        tr(keys::MEDIA_SONG_EMPTY),
+                        cx,
+                    )
+                    .into_any_element()
+                } else {
+                    crate::ui::scroll_load::waiting_block("profile-music-loading")
+                        .into_any_element()
+                })
             })
             .into_any_element()
     }

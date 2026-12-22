@@ -1,10 +1,11 @@
 //! A section of Qiro Settings as a window over the hub, as mokaGram opens
 //! them (`mokagram_settings_box.cpp`): close on the left, the title in the
 //! middle, a search button on the right that swaps the title for a field;
-//! the rows below scroll. A press on the dimmed hub closes it.
+//! the rows below scroll. A press on the empty space closes Settings whole.
 #![deny(clippy::indexing_slicing)]
 
-use super::{QiroApp, pages, rows, settings_card_size};
+use super::super::layer_fade::Layer;
+use super::{BOX_INSET, QiroApp, pages, rows, settings_card_size, window_place};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -13,10 +14,12 @@ use gpui_kit::*;
 use qiro::lang::{keys, tr};
 
 /// mokaGram's box: radius 28 (`BoxParts` window), 36 px round header
-/// buttons, the box 24 px in from the settings card on each side.
+/// buttons. It stands `BOX_INSET` in from the hub's top and sides.
 const RADIUS: f32 = 28.;
 const ROUND_BUTTON: f32 = 36.;
-const INSET: f32 = 24.;
+/// The hub under it is this high; a short section still covers it to the
+/// inset instead of leaving hub rows below.
+const HUB_HEIGHT: f32 = 580.;
 
 /// The section window's search: closed, or open with its field.
 #[derive(Default)]
@@ -37,9 +40,7 @@ impl SectionSearch {
 
 impl QiroApp {
     fn close_extras_section(&mut self, cx: &mut Context<Self>) {
-        self.settings.section_search = SectionSearch::Closed;
-        self.settings.nav = self.settings.nav.without_sub();
-        cx.notify();
+        self.settings_back(cx);
     }
 
     /// The lupa: opens the field in the title's place, or closes it and
@@ -139,16 +140,21 @@ impl QiroApp {
                     cx.listener(|this, _, window, cx| this.toggle_section_search(window, cx)),
                 ),
             );
-        let (w, h) = settings_card_size(window);
+        let (w, h) = settings_card_size(window, cx);
+        let (top, _) = window_place(window, cx);
         let card = div()
             .id("settings-section-card")
             .debug_selector(|| "settings-section-card".into())
-            .w(w - px(2. * INSET))
-            .max_h(h - px(2. * INSET))
+            .relative()
+            .top(self.layer_rise(Layer::Section, cx))
+            .w(w - px(2. * BOX_INSET))
+            .min_h(h.min(px(HUB_HEIGHT)) - px(2. * BOX_INSET))
+            .max_h(h - px(2. * BOX_INSET))
             .flex()
             .flex_col()
             .rounded(px(RADIUS))
             .overflow_hidden()
+            .clip_rounded()
             .bg(cx.theme().background)
             .shadow_lg()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -168,19 +174,21 @@ impl QiroApp {
         Some(
             // click-through-ok: it occludes, and the card stops its own presses.
             div()
+                // square: the dim behind the section box.
                 .id("settings-section-window")
                 .absolute()
                 .inset_0()
                 .occlude()
                 .flex()
-                .items_center()
+                .items_start()
                 .justify_center()
+                .pt(top + px(BOX_INSET))
                 .bg(gpui_kit::black().opacity(0.3))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, _, _, cx| {
                         cx.stop_propagation();
-                        this.close_extras_section(cx);
+                        this.close_layers(cx);
                     }),
                 )
                 .child(card)

@@ -5,8 +5,9 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::super::app::QiroApp;
+use super::super::chrome::person_row::{PERSON_AVATAR, person_row, waiting_people};
 use super::super::dialogs::{AddSpecialDialog, SpecialStage};
-use super::super::pressable::action_row;
+use super::super::pressable::PressableDiv;
 use super::super::shell::{DialogKind, QiroShell};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
@@ -253,7 +254,6 @@ impl QiroApp {
             .id("add-special-list")
             .flex()
             .flex_col()
-            .gap_0p5()
             .max_h(px(320.))
             .overflow_y_scroll()
             .track_scroll(&state.scroll)
@@ -264,7 +264,7 @@ impl QiroApp {
             None
             | Some(SupergroupMembersFetch::Loading { .. } | SupergroupMembersFetch::Stale { .. }) =>
             {
-                list = list.child(message(tr(keys::CONTACTS_LOADING)));
+                list = list.children(waiting_people(5));
             }
             Some(
                 SupergroupMembersFetch::Failed(error) | SupergroupMembersFetch::NotSent(error),
@@ -279,7 +279,9 @@ impl QiroApp {
                         .child(
                             Button::new("add-special-retry")
                                 .label(tr(keys::Q_PEOPLE_RETRY))
-                                .ghost()
+                                .secondary()
+                                .small()
+                                .rounded_full()
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.retry_add_special(cx);
                                 })),
@@ -315,23 +317,26 @@ impl QiroApp {
         let MessageSender::User { user_id } = member.member_id else {
             return div().into_any_element();
         };
-        let muted = cx.theme().muted_foreground;
         let status = match member.restriction() {
             Some(restriction) => {
                 super::super::restricted_exceptions::restricted_row_status(restriction)
             }
             None => Self::member_status_label(member.status()).to_string(),
         };
-        action_row(
+        let name = self.special_member_name(user_id);
+        person_row(
             SharedString::from(format!("add-special-{user_id}")),
-            None,
-            self.special_member_name(user_id),
-            false,
+            self.user_avatar(user_id, &name, PERSON_AVATAR),
+            name.clone(),
+            status,
             cx,
         )
         .debug_selector(move || format!("add-special-{user_id}"))
-        .child(div().flex_1())
-        .child(div().text_xs().text_color(muted).child(status))
+        .cursor_pointer()
+        .role(Role::Button)
+        .aria_label(name)
+        .tab_index(0)
+        .pressable(cx.theme())
         .on_click(cx.listener(move |this, _, window, cx| {
             this.add_special_pick(&member, window, cx);
         }))
@@ -390,13 +395,18 @@ impl QiroApp {
                     .flex()
                     .justify_end()
                     .gap_2()
+                    .flex_wrap_reverse()
                     .child(
-                        div().debug_selector(|| "add-special-back".into()).child(
-                            Button::new("add-special-back")
-                                .label(tr(keys::CANCEL))
-                                .ghost()
-                                .on_click(back),
-                        ),
+                        div()
+                            .flex()
+                            .flex_1()
+                            .debug_selector(|| "add-special-back".into())
+                            .child(
+                                Button::new("add-special-back")
+                                    .label(tr(keys::CANCEL))
+                                    .ghost()
+                                    .on_click(back),
+                            ),
                     )
                     .child(button.on_click(cx.listener(|this, _, window, cx| {
                         this.add_special_confirmed(window, cx);

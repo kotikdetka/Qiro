@@ -169,11 +169,7 @@ impl QiroApp {
             .unwrap_or_default();
         let (title, about) = copy(&suggestion, &names, &phone);
         let theme = cx.theme();
-        let (muted, border, fill) = (
-            theme.muted_foreground,
-            theme.border,
-            theme.accent.opacity(0.1),
-        );
+        let (muted, fill) = (theme.muted_foreground, theme.accent.opacity(0.1));
         let phone_check = matches!(suggestion, Suggestion::CheckPhone);
         let tap = suggestion.clone();
         let dismiss = suggestion.clone();
@@ -219,7 +215,7 @@ impl QiroApp {
                                 .ghost()
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.set_note(StatusNote::silent(
-                                        qiro::phone_suggestion::CHANGE_NOTE,
+                                        qiro::phone_suggestion::change_note(),
                                     ));
                                     cx.notify();
                                 })),
@@ -235,8 +231,6 @@ impl QiroApp {
                 .px_3()
                 .py_2()
                 .rounded(px(16.))
-                .border_1()
-                .border_color(border)
                 .bg(fill)
                 .child(body)
                 .child(

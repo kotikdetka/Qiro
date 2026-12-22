@@ -16,8 +16,10 @@ use qiro::state::Session;
 /// The receipt's body: the amount and title on top, the facts in a
 /// bordered table (tdesktop `giveawayGiftCodeTable`), the copy link under it.
 pub(in crate::ui) fn star_tx_facts(
+    app: &QiroApp,
     session: &Session,
     tx: &StarTx,
+    roots: &[std::path::PathBuf],
     cx: &mut Context<QiroApp>,
 ) -> AnyElement {
     let id = tx.id.clone();
@@ -26,12 +28,19 @@ pub(in crate::ui) fn star_tx_facts(
     } else {
         cx.theme().danger
     };
+    // A gift's receipt leads with the gift (tdesktop
+    // `creditsHistoryEntryStarGiftSize`).
+    let gift = tx
+        .gift_sticker
+        .as_ref()
+        .map(|sticker| app.gift_sticker(("stars-receipt-gift", 0), Some(sticker), 120., roots, cx));
     let head = div()
         .flex()
         .flex_col()
         .items_center()
         .gap_1()
         .pt_2()
+        .children(gift)
         .child(
             div()
                 .text_lg()
@@ -90,7 +99,8 @@ pub(in crate::ui) fn star_tx_facts(
             // mokaGram giveawayGiftCodeTable radius 22, LabelMargin 13/10.
             .radius(px(22.))
             .cell_padding(px(13.), px(10.))
-            .label_width(px(104.)),
+            // Wide enough for "Подробности" on one line.
+            .label_width(px(124.)),
         |list, (label, value)| list.item(label, value, 1),
     );
     div()
@@ -126,7 +136,7 @@ impl QiroApp {
     pub(super) fn star_tx_card(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let session = self.session()?;
         let tx = session.payments.hub.selected_tx()?.clone();
-        let body = star_tx_facts(session, &tx, cx);
+        let body = star_tx_facts(self, session, &tx, &self.media_display_roots(), cx);
         let ok = Button::new("stars-receipt-ok")
             .label(tr(keys::BOX_OK))
             .primary()
@@ -141,7 +151,6 @@ impl QiroApp {
                 .flex_col()
                 .gap_4()
                 .p_4()
-                .bg(cx.theme().popover)
                 .text_color(cx.theme().popover_foreground)
                 // A click on the card stays in it; one on the dim closes.
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -168,9 +177,11 @@ pub(super) fn star_tx_layer(
     let size = window.viewport_size();
     let radius = gpui_kit::component::popover_shape::popover_shape(window, cx)
         .map_or(cx.theme().radius_lg, |shape| shape.dialog_radius);
+    let bg = cx.theme().popover;
     deferred(
         anchored().position(point(px(0.), px(0.))).child(
             div()
+                // square: the dim behind the receipt.
                 .id("stars-receipt-dim")
                 .w(size.width)
                 .h(size.height)
@@ -183,8 +194,11 @@ pub(super) fn star_tx_layer(
                     app.update(cx, |this, cx| this.close_star_tx(cx));
                 })
                 .child(
+                    // The fill is the rounded box's own: GPUI clips children
+                    // to a rectangle, so a filled card would square it.
                     div()
                         .rounded(radius)
+                        .bg(bg)
                         .shadow_lg()
                         .overflow_hidden()
                         .child(card),

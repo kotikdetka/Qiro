@@ -68,7 +68,7 @@ impl QiroApp {
                 this.close_chat_look_dialog(cx);
                 this.close_kit_dialog_if_done(DialogKind::ChatLook, window, cx);
             }));
-        let row = div().flex().flex_wrap().justify_end().gap_2();
+        let row = div().flex().flex_wrap_reverse().justify_end().gap_2();
         let Some(name) = self.wallpaper_for_both(footer.chat_id, state) else {
             return row
                 .child(cancel)
@@ -84,7 +84,7 @@ impl QiroApp {
                 .into_any_element();
         };
         let premium = self.session().is_some_and(|s| s.my_is_premium());
-        row.child(cancel)
+        row.child(cancel.w_full())
             .child(
                 Button::new("chat-look-apply-me")
                     .label(apply_label(keys::BACKGROUND_APPLY_ME))

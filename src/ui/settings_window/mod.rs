@@ -17,12 +17,13 @@ mod section_window;
 mod sidebar;
 
 pub(in crate::ui) use arrival::Arrival;
-pub(in crate::ui) use nav::SettingsNav;
+pub(in crate::ui) use nav::{SettingsNav, SettingsTrail};
 pub(in crate::ui) use search::SettingsSearch;
 pub(in crate::ui) use section_window::SectionSearch;
 
 use super::actions::{CancelSearch, OpenChatSearch, OpenSearch};
 use super::app::QiroApp;
+use super::layer_fade::Layer;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::*;
@@ -35,7 +36,10 @@ use qiro::telegram::requests_privacy::PrivacySettingKey;
 /// The readable width of a page's column.
 const PAGE_WIDTH: f32 = 640.;
 /// The settings modal's width: one column, as in Qiro.
-const MODAL_WIDTH: f32 = 392.;
+pub(in crate::ui) const MODAL_WIDTH: f32 = 392.;
+/// How far a box over the card stands in from its edges (mokaGram
+/// `boxWideWidth` 364 over the 392 card).
+pub(in crate::ui) const BOX_INSET: f32 = 14.;
 
 /// A page reached from a row of another page, with a back arrow to it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,6 +63,9 @@ pub(super) enum SubPage {
     ExtrasCommands,
     ExtrasTools,
     ExtrasStreamer,
+    /// "Qiro Settings" → Customize: mokaGram's `CustomizeBox`, the
+    /// switches with no page of their own.
+    ExtrasCustomize,
 }
 
 impl SubPage {
@@ -73,6 +80,7 @@ impl SubPage {
                 | SubPage::ExtrasCommands
                 | SubPage::ExtrasTools
                 | SubPage::ExtrasStreamer
+                | SubPage::ExtrasCustomize
         )
     }
 
@@ -97,19 +105,46 @@ impl SubPage {
             | SubPage::ExtrasDeleted
             | SubPage::ExtrasCommands
             | SubPage::ExtrasTools
-            | SubPage::ExtrasStreamer => Page::Telegram,
+            | SubPage::ExtrasStreamer
+            | SubPage::ExtrasCustomize => Page::Telegram,
         }
     }
 }
 
-/// The settings card's frame (`settings_modal`): its size and place.
-pub(in crate::ui) fn settings_card_size(window: &Window) -> (Pixels, Pixels) {
-    let viewport = window.viewport_size();
-    let w = (viewport.width - px(48.))
+/// Where a window over the chats starts and how tall it may grow: under
+/// the title bar with mokaGram's gap (`layer_top`), the same gap below.
+/// Windows hang from there and grow down with their content; only
+/// questions stand in the middle.
+pub(in crate::ui) fn window_place(window: &Window, cx: &App) -> (Pixels, Pixels) {
+    let height = window.viewport_size().height;
+    let gap = px(crate::ui::earn::layer_top(f32::from(height)));
+    let top = cx.theme().title_bar_height + gap;
+    (top, (height - top - gap).max(px(120.)))
+}
+
+/// The settings card's size; it stands at `window_place`.
+pub(in crate::ui) fn settings_card_size(window: &Window, cx: &App) -> (Pixels, Pixels) {
+    let w = (window.viewport_size().width - px(48.))
         .min(px(MODAL_WIDTH))
         .max(px(320.));
-    let h = (viewport.height - px(48.)).min(px(900.)).max(px(320.));
-    (w, h)
+    (w, window_place(window, cx).1.min(px(900.)))
+}
+
+/// A box over an open card (Settings, the profile): `BOX_INSET` in from
+/// the card's top and sides, so that the card shows around it.
+pub(in crate::ui) fn as_nested_box(
+    dialog: gpui_kit::component::dialog::Dialog,
+    card_width: Pixels,
+    window: &Window,
+    cx: &App,
+) -> gpui_kit::component::dialog::Dialog {
+    let (top, room) = window_place(window, cx);
+    let w = card_width - px(2. * BOX_INSET);
+    dialog
+        .w(w)
+        .max_w(w)
+        .margin_top(top + px(BOX_INSET))
+        .max_h(room - px(2. * BOX_INSET))
 }
 
 /// A box opened from Settings drawn as one of its pages: the same card,
@@ -117,14 +152,15 @@ pub(in crate::ui) fn settings_card_size(window: &Window) -> (Pixels, Pixels) {
 pub(in crate::ui) fn as_settings_sheet(
     dialog: gpui_kit::component::dialog::Dialog,
     window: &Window,
+    cx: &App,
 ) -> gpui_kit::component::dialog::Dialog {
-    let (w, h) = settings_card_size(window);
+    let (w, h) = settings_card_size(window, cx);
     dialog
         .w(w)
         .max_w(w)
         .h(h)
         .max_h(h)
-        .centered()
+        .margin_top(window_place(window, cx).0)
         .overlay(false)
         .rounded(px(28.))
         // Same header size as a Settings page (`text_lg`).
@@ -144,12 +180,11 @@ impl QiroApp {
         }) {
             return;
         }
-        self.settings.nav = self.settings.nav.opened();
-        if let Some(page) = page {
-            self.switch_settings_page(page, cx);
+        match page {
+            Some(page) => self.settings_go(SettingsNav::Page(page), cx),
+            None if self.settings.open() => {}
+            None => self.settings_go(SettingsNav::List, cx),
         }
-        // The next pass sends the grams balance probe, which waits for Settings.
-        qiro::wake::UPDATES.poke();
     }
 
     /// The one way Settings closes: the page on screen is left, so what it
@@ -158,33 +193,57 @@ impl QiroApp {
         self.leave_settings_page(self.shown_settings_page());
         self.settings.search.close();
         self.settings.page_scroll.set_offset(point(px(0.), px(0.)));
+        // mokaGram opens Settings at the top, profile card first.
+        self.settings.list_scroll.set_offset(point(px(0.), px(0.)));
         self.preferences.app_theme.editor_read = None;
+        self.settings.section_search = SectionSearch::Closed;
+        self.settings.trail.clear();
         self.settings.nav = SettingsNav::Closed;
     }
 
     pub(super) fn show_settings_page(&mut self, page: Page, cx: &mut Context<Self>) {
-        self.settings.nav = self.settings.nav.without_sub();
-        self.switch_settings_page(page, cx);
+        self.settings_go(SettingsNav::Page(page), cx);
+    }
+
+    /// The one way Settings go forward: the place left goes on the trail,
+    /// which Back walks.
+    fn settings_go(&mut self, to: SettingsNav, cx: &mut Context<Self>) {
+        let from = self.settings.nav;
+        if from != to {
+            let scrolled = self.settings.page_scroll.offset();
+            self.settings.trail.step(from, to, scrolled);
+            self.settings_arrive(to, Point::default(), cx);
+        }
+        if !from.is_open() {
+            // The next pass sends the grams balance probe, which waits for
+            // Settings.
+            qiro::wake::UPDATES.poke();
+        }
         cx.notify();
     }
 
-    /// A page opened from Qiro Settings: Back returns to Qiro Settings.
-    pub(super) fn show_settings_page_from_qiro(&mut self, page: Page, cx: &mut Context<Self>) {
-        self.show_settings_page(page, cx);
-        self.settings.nav = self.settings.nav.on_page_from_qiro(page);
-        cx.notify();
-    }
-
-    /// The one way a page changes: the old page lets go of its drafts and
-    /// pickers, the new one asks for what it shows.
-    fn switch_settings_page(&mut self, page: Page, cx: &mut Context<Self>) {
-        if self.settings.page() == Some(page) {
+    /// Settings are at `to` now. When the page changes, the old one lets go
+    /// of its drafts and pickers and the new one asks for what it shows.
+    fn settings_arrive(
+        &mut self,
+        to: SettingsNav,
+        scrolled: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        self.settings.section_search = SectionSearch::Closed;
+        let left = self.settings.page();
+        if left == to.page() {
+            self.settings.nav = to;
             return;
         }
-        self.leave_settings_page(self.shown_settings_page());
-        self.settings.page_scroll.set_offset(point(px(0.), px(0.)));
-        self.settings.nav = self.settings.nav.on_page(page);
-        self.arrive_settings_page(page, cx);
+        if self.settings.open() {
+            self.leave_settings_page(self.shown_settings_page());
+        }
+        self.settings.page_scroll.set_offset(scrolled);
+        self.settings.nav = to;
+        if let Some(page) = to.page() {
+            self.arrive_settings_page(page, cx);
+        }
     }
 
     /// What a page asks for each time it is entered. A search result for the
@@ -262,43 +321,35 @@ impl QiroApp {
     }
 
     pub(super) fn show_settings_sub(&mut self, sub: SubPage, cx: &mut Context<Self>) {
-        self.settings.nav = self.settings.nav.on_sub(sub);
+        let hub = SettingsNav::Sub(SubPage::Qiro);
+        if sub.is_extras_section() && self.settings.nav.in_card() != hub {
+            // A section is a window over the hub: closing it leaves the hub.
+            self.settings_go(hub, cx);
+        }
+        self.settings_go(SettingsNav::Sub(sub), cx);
         if sub == SubPage::ExtrasTools {
             self.ping_datacenters(cx);
         }
         self.preferences.advanced.forget_import_offer();
-        self.settings.section_search = SectionSearch::Closed;
-        if sub.is_extras_section() {
-            self.settings
-                .section_scroll
-                .set_offset(point(px(0.), px(0.)));
+        let scroll = if sub.is_extras_section() {
+            &self.settings.section_scroll
         } else {
-            self.settings.sub_scroll.set_offset(point(px(0.), px(0.)));
-        }
-        cx.notify();
+            &self.settings.sub_scroll
+        };
+        scroll.set_offset(point(px(0.), px(0.)));
     }
 
-    /// One step back: a subpage to its page, a page to the list on a narrow
-    /// window, else out of Settings.
     /// Escape with nothing open over Settings, wherever the focus is.
-    pub(in crate::ui) fn settings_escape(&mut self, window: &Window, cx: &mut Context<Self>) {
-        let _ = window;
-        // The modal is one column: the list and a page take turns.
-        self.settings_back(true, cx);
+    pub(in crate::ui) fn settings_escape(&mut self, _: &Window, cx: &mut Context<Self>) {
+        self.settings_back(cx);
     }
 
-    fn settings_back(&mut self, narrow: bool, cx: &mut Context<Self>) {
-        if let Some(SettingsNav::Sub(qiro)) = self.settings.nav.back_to_qiro() {
-            self.leave_settings_page(self.shown_settings_page());
-            self.show_settings_sub(qiro, cx);
-        } else if self.settings.sub().is_some() {
-            self.settings.section_search = SectionSearch::Closed;
-            self.settings.nav = self.settings.nav.without_sub();
-        } else if narrow && let Some(page) = self.settings.page() {
-            self.leave_settings_page(page);
-            self.settings.nav = self.settings.nav.to_list();
-        } else {
-            self.close_settings();
+    /// One step back, to where the user came from; from the place Settings
+    /// were opened on, out of Settings.
+    fn settings_back(&mut self, cx: &mut Context<Self>) {
+        match self.settings.trail.back() {
+            Some((to, scrolled)) => self.settings_arrive(to, scrolled, cx),
+            None => self.close_settings(),
         }
         cx.notify();
     }
@@ -308,23 +359,31 @@ impl QiroApp {
         self.settings.page().unwrap_or(Page::Account)
     }
 
-    /// Settings as a centered modal card over the chats (Qiro): the
-    /// page list on the left, the page on the right; a click on the dimmed
-    /// backdrop closes it.
+    /// Settings as a modal card over the chats, hung from the top of the
+    /// window (`window_place`); a click on the dimmed backdrop closes it.
     pub(in crate::ui) fn settings_modal(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         // Tall like Qiro's: the window's height less a margin.
-        let (w, h) = settings_card_size(window);
+        let (w, h) = settings_card_size(window, cx);
+        let (top, _) = window_place(window, cx);
+        // «Настройки Qiro» is as tall as its rows (mokaGram's box), up to
+        // the card's height; the rest keep the full card.
+        let hub = self.settings.sub().map(SubPage::in_card) == Some(SubPage::Qiro);
         let card = div()
             .id("settings-modal-card")
+            .debug_selector(|| "settings-modal-card".into())
+            .relative()
+            .top(self.layer_rise(Layer::Settings, cx))
             .w(w)
-            .h(h)
+            .when(hub, |card| card.max_h(h))
+            .when(!hub, |card| card.h(h))
             .flex()
             .rounded(px(28.))
             .overflow_hidden()
+            .clip_rounded()
             .bg(cx.theme().background)
             .shadow_lg()
             // Clicks inside the card stay in it.
@@ -333,6 +392,7 @@ impl QiroApp {
         let section = self.extras_section_window(window, cx);
         // click-through-ok: it occludes, and the card stops its own presses.
         div()
+            // square: the dim behind Settings.
             .id("settings-modal")
             .absolute()
             .inset_0()
@@ -340,15 +400,13 @@ impl QiroApp {
             // the capture phase and would starve the page's scroll.
             .occlude()
             .flex()
-            .items_center()
+            .items_start()
             .justify_center()
+            .pt(top)
             .bg(gpui_kit::black().opacity(0.45))
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(|this, _, _, cx| {
-                    this.close_settings();
-                    cx.notify();
-                }),
+                cx.listener(|this, _, _, cx| this.close_layers(cx)),
             )
             .child(card)
             .children(section)
@@ -390,7 +448,7 @@ impl QiroApp {
                 .child(self.settings_search_view(cx))
                 .into_any_element()
         } else if let Some(page) = page {
-            self.settings_page_view(page, narrow, cx).into_any_element()
+            self.settings_page_view(page, cx).into_any_element()
         } else {
             div()
                 .debug_selector(|| "settings-sidebar".into())
@@ -407,19 +465,16 @@ impl QiroApp {
         };
         let shown = (!searching).then(|| {
             (
-                self.settings.page(),
-                self.settings.sub().map(SubPage::in_card),
+                self.settings.nav.in_card(),
+                self.settings.trail.depth(self.settings.nav),
             )
         });
-        let depth = |(page, sub): (Option<Page>, Option<SubPage>)| {
-            page.is_some() as u8 + sub.is_some() as u8
-        };
         let now = cx.background_executor().now();
         let animate = !super::motion::interface_animations_off() && !cx.reduce_motion();
         if self.settings.slide.settle(
             shown,
             animate,
-            |from, to| Some(depth(to) >= depth(from)),
+            |(_, from), (_, to)| Some(to >= from),
             &super::chat_list::folder_slide::FOLDER_SLIDE,
             window,
             now,
@@ -466,9 +521,10 @@ impl QiroApp {
     }
 
     /// The right side: a page title and the page in a readable column.
-    fn settings_page_view(&mut self, page: Page, narrow: bool, cx: &mut Context<Self>) -> Div {
+    fn settings_page_view(&mut self, page: Page, cx: &mut Context<Self>) -> Div {
         let sub = self.settings.sub().map(SubPage::in_card);
-        let back = narrow || sub.is_some() || self.settings.nav.back_to_qiro().is_some();
+        let back = !self.settings.trail.is_empty();
+        let hub = sub == Some(SubPage::Qiro);
         let title = match sub {
             Some(sub) => pages::sub_title(sub),
             None => qiro::lang::tr(page.title()),
@@ -486,6 +542,8 @@ impl QiroApp {
             .max_w(px(PAGE_WIDTH))
             .mx_auto()
             .px(px(10.))
+            // With no arrow the title starts where the hub's does.
+            .when(!back, |this| this.pl(px(24.)))
             .pt(px(14.))
             .pb(px(8.))
             .flex()
@@ -498,10 +556,11 @@ impl QiroApp {
                         .ghost()
                         .rounded_full()
                         .size(px(36.))
-                        .bg(cx.theme().secondary)
+                        // mokaGram's settings hub: a bare arrow, no plate.
+                        .when(!hub, |button| button.bg(cx.theme().secondary))
                         .accessibility_label(qiro::lang::tr(qiro::lang::keys::Q_CHAT_BACK))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.settings_back(narrow, cx);
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.settings_back(cx);
                         })),
                 )
             })
@@ -515,6 +574,22 @@ impl QiroApp {
                     .truncate()
                     .child(title),
             )
+            .when(hub, |this| {
+                this.child(
+                    Button::new("settings-page-search")
+                        .icon(IconName::Search)
+                        .ghost()
+                        .rounded_full()
+                        .size(px(36.))
+                        .bg(cx.theme().secondary)
+                        .accessibility_label(qiro::lang::tr(
+                            qiro::lang::keys::Q_EXTRAS_SECTION_SEARCH,
+                        ))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.focus_settings_search(None, window, cx);
+                        })),
+                )
+            })
             .child(
                 Button::new("settings-page-close")
                     .icon(IconName::Close)
@@ -575,7 +650,7 @@ crate::ui::screenshot_demo::register_demos![
         .setup(|app, _, cx| app.demo_settings(Page::Account, cx)),
     crate::ui::screenshot_demo::DemoSpec::chat_list("ready-settings-list").setup(|app, _, cx| {
         app.demo_settings(Page::Account, cx);
-        app.settings.nav = app.settings.nav.to_list();
+        app.settings.nav = SettingsNav::List;
     }),
     crate::ui::screenshot_demo::DemoSpec::chat_list("ready-settings-privacy")
         .setup(|app, _, cx| app.demo_settings(Page::Privacy, cx)),

@@ -394,12 +394,12 @@ impl QiroApp {
         let pay = Button::new("p1-payment-pay")
             .label(tr_with(
                 keys::PAYMENTS_PAY_AMOUNT,
-                &[(
-                    "amount",
-                    &(format_payment_price(&invoice.currency, total)).to_string(),
-                )],
+                &[("amount", &format_payment_price(&invoice.currency, total))],
             ))
-            .primary();
+            .primary()
+            .w_full()
+            .h(px(44.))
+            .rounded_full();
         body = body.child(if session.payments.checkout_sending() {
             pay.label(tr(keys::Q_MONEY_PROCESSING)).disabled(true)
         } else if session.payments.checkout.is_paid() {

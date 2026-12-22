@@ -1,4 +1,5 @@
 //! Applies TDLib updates and answers for chat-level look and actions: backgrounds, themes, deep links, action bar.
+use crate::lang::{keys, tr};
 use crate::state::*;
 use crate::telegram::envelope::ChatsPayload;
 
@@ -69,12 +70,11 @@ impl Session {
             ChatsPayload::UpdateChatEmojiStatus {
                 chat_id,
                 emoji_status_id,
+                worn_gift,
             } => {
-                self.chats_state
-                    .chat_looks
-                    .entry(chat_id)
-                    .or_default()
-                    .emoji_status_id = emoji_status_id;
+                let look = self.chats_state.chat_looks.entry(chat_id).or_default();
+                look.emoji_status_id = emoji_status_id;
+                look.worn_gift = worn_gift;
             }
             ChatsPayload::UpdateNewChat {
                 chat_id,
@@ -426,8 +426,8 @@ impl Session {
                 match pending.map(|p| p.purpose) {
                     Some(RequestPurpose::ReportChat) => {
                         self.chats_state.report_chat_outcome = Some(match outcome {
-                            ReportChatOutcome::Ok => "chat reported".to_string(),
-                            _ => "report needs a reason or messages — the chat list only sends simple spam reports".to_string(),
+                            ReportChatOutcome::Ok => tr(keys::Q_CORE_CHAT_REPORTED).to_string(),
+                            _ => tr(keys::Q_CORE_REPORT_NEEDS_A_REASON_OR_MESSAGES_THE).to_string(),
                         });
                     }
                     // The message menu's Report flow walks the answers.
@@ -564,7 +564,7 @@ impl Session {
                     let next = match wallet_link {
                         Some(crate::ton_wallet::links::WalletLink::Notice(_)) => None,
                         Some(crate::ton_wallet::links::WalletLink::Unavailable) => Some(
-                            DeepLinkState::ShowText(crate::ton_wallet::links::UNAVAILABLE.into()),
+                            DeepLinkState::ShowText(crate::ton_wallet::links::unavailable().into()),
                         ),
                         None => Some(match route(&link, &original) {
                             LinkRoute::Resolve(action) => DeepLinkState::Info {
@@ -603,7 +603,7 @@ impl Session {
                 {
                     self.chats_state.enter_deep_link_stage(if chat_id == 0 {
                         DeepLinkState::ShowText(
-                            "This message is in a chat you can't see. Join it first.".into(),
+                            tr(keys::Q_CORE_THIS_MESSAGE_IS_IN_A_CHAT_YOU).into(),
                         )
                     } else {
                         DeepLinkState::Info {
@@ -633,7 +633,7 @@ impl Session {
                     )
                 {
                     self.chats_state.enter_deep_link_stage(if chat_id == 0 {
-                        DeepLinkState::ShowText("This boost link is broken.".into())
+                        DeepLinkState::ShowText(tr(keys::Q_CHAT_LINK_BOOST_BROKEN).into())
                     } else {
                         DeepLinkState::Info {
                             text: String::new(),

@@ -1,5 +1,6 @@
 use super::*;
 use crate::ids::{ChatId, MessageId, UserId};
+use crate::lang::{keys, tr};
 use serde_json::Value;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,7 +41,7 @@ impl ChatKind {
 
     pub fn gate_reason(&self) -> Option<&'static str> {
         match self {
-            ChatKind::Unknown => Some("This conversation type is not supported yet."),
+            ChatKind::Unknown => Some(tr(keys::Q_CHAT_THIS_CONVERSATION_TYPE_IS_NOT)),
             _ => None,
         }
     }

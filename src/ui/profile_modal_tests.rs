@@ -119,11 +119,11 @@ fn the_message_button_opens_the_chat_without_the_members_column(cx: &mut TestApp
     );
 }
 
-/// Another target opened over the modal (a member row inside it,
-/// Statistics) takes the column and ends the modal, which would otherwise
-/// come back later over its old target.
+/// Another profile opened from the modal (a member row) is its next page,
+/// Escape returns to the first and then closes; Statistics take the column
+/// and end the modal, which would otherwise come back over its old target.
 #[gpui_kit::test]
-fn a_target_opened_over_the_modal_replaces_it(cx: &mut TestAppContext) {
+fn a_profile_opened_from_the_modal_steps_back_and_statistics_replace_it(cx: &mut TestAppContext) {
     let (app, mut vcx) = new_app(cx);
     let vcx = &mut vcx;
     open_modal(&app, vcx);
@@ -135,10 +135,19 @@ fn a_target_opened_over_the_modal_replaces_it(cx: &mut TestAppContext) {
         app.open_info_panel_target(target, window, cx);
         target
     });
+    app.read_with(vcx, |app, _| assert!(app.profile_modal_active()));
+    assert_eq!(info_panel(&app, vcx), Some(other));
+    app.update_in(vcx, |app, window, cx| app.profile_modal_back(window, cx));
+    app.read_with(vcx, |app, _| assert!(app.profile_modal_active()));
+    assert_ne!(info_panel(&app, vcx), Some(other));
+    let statistics = InfoPanelTarget::Statistics(12);
+    app.update_in(vcx, |app, window, cx| {
+        app.open_info_panel_target(statistics, window, cx);
+    });
     app.read_with(vcx, |app, _| {
         assert!(app.dialogs.profile_modal.is_none(), "the modal went");
     });
-    assert_eq!(info_panel(&app, vcx), Some(other));
+    assert_eq!(info_panel(&app, vcx), Some(statistics));
 }
 
 /// Going to another account with the modal open gives the session its

@@ -62,7 +62,10 @@ pub(super) fn scheduled_message_label(message: &ParsedMessage, kind: ScheduleKin
                     ],
                 )
             } else {
-                format!("{noun} for {when}")
+                tr_with(
+                    keys::Q_CORE_FOR,
+                    &[("noun", &noun.to_string()), ("when", &when.to_string())],
+                )
             }
         }
         Some(MessageSchedulingState::SendWhenOnline) => {
@@ -659,6 +662,7 @@ impl QiroApp {
             alert
                 .description(question.clone())
                 .ok_text(tr(keys::BOX_DELETE))
+                .ok_variant(gpui_kit::component::button::ButtonVariant::Danger)
                 .cancel_text(tr(keys::CANCEL))
                 .show_cancel(true)
                 .on_ok(move |_, _, cx| {
@@ -689,16 +693,14 @@ impl QiroApp {
             // DESIGN.md: a card in a box is 22, filled, no border.
             .rounded(px(22.))
             .bg(cx.theme().secondary)
-            .child(
-                div()
-                    .text_sm()
-                    .font_semibold()
-                    .child(format!("{count} selected")),
-            )
+            .child(div().text_sm().font_semibold().child(tr_with(
+                keys::Q_CORE_SELECTED,
+                &[("count", &count.to_string())],
+            )))
             .child(
                 Button::new("scheduled-selection-send")
                     .label(tr(keys::Q_OPS_SEND_NOW))
-                    .ghost()
+                    .secondary()
                     .small()
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.confirm_send_selected_now(window, cx);
@@ -707,7 +709,7 @@ impl QiroApp {
             .child(
                 Button::new("scheduled-selection-reschedule")
                     .label(tr(keys::Q_OPS_RESCHEDULE))
-                    .ghost()
+                    .secondary()
                     .small()
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.open_schedule_picker(ScheduleTarget::RescheduleSelected, window, cx);
@@ -717,7 +719,7 @@ impl QiroApp {
             .child(
                 Button::new("scheduled-selection-delete")
                     .label(tr(keys::BOX_DELETE))
-                    .ghost()
+                    .secondary()
                     .small()
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.confirm_delete_selected_scheduled(window, cx);
@@ -726,7 +728,7 @@ impl QiroApp {
             .child(
                 Button::new("scheduled-selection-clear")
                     .label(tr(keys::LOCAL_STORAGE_CLEAR_SOME))
-                    .ghost()
+                    .secondary()
                     .small()
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.chat_ui.scheduled_box.clear_selection();
@@ -744,11 +746,7 @@ impl QiroApp {
             // The list is on its way (or did not come): never the empty
             // text, which says there is nothing scheduled.
             Some(ScheduledLoad::Loading(_)) => {
-                return div()
-                    .id("scheduled-loading")
-                    .text_sm()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr(keys::Q_CHAT_LOADING_SCHEDULED_MESSAGES))
+                return crate::ui::scroll_load::waiting_block("scheduled-loading")
                     .into_any_element();
             }
             Some(ScheduledLoad::Failed(line)) => {
@@ -823,12 +821,20 @@ impl QiroApp {
                 edit.scheduled = true;
                 edit
             });
-            let mut actions = div().flex().flex_wrap().items_center().justify_end();
+            let mut actions = div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .justify_end()
+                .gap_2()
+                .pt_1();
             actions = actions
                 .child(
                     Button::new(format!("scheduled-send-now-{}", id.0))
                         .label(tr(keys::Q_OPS_SEND_NOW))
-                        .ghost()
+                        .secondary()
+                        .small()
+                        .rounded_full()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.edit_scheduled_state(id, ComposerScheduling::None, cx);
                         })),
@@ -836,7 +842,9 @@ impl QiroApp {
                 .child(
                     Button::new(format!("scheduled-reschedule-{}", id.0))
                         .label(tr(keys::Q_OPS_RESCHEDULE))
-                        .ghost()
+                        .secondary()
+                        .small()
+                        .rounded_full()
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.open_schedule_picker(ScheduleTarget::Reschedule(id), window, cx);
                             this.close_kit_dialog_if_done(DialogKind::Scheduled, window, cx);
@@ -846,7 +854,9 @@ impl QiroApp {
                 actions = actions.child(
                     Button::new(format!("scheduled-edit-{}", id.0))
                         .label(tr(keys::Q_OPS_EDIT))
-                        .ghost()
+                        .secondary()
+                        .small()
+                        .rounded_full()
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.close_scheduled_dialog();
                             this.begin_edit(edit.clone(), window, cx);
@@ -857,7 +867,10 @@ impl QiroApp {
             actions = actions.child(
                 Button::new(format!("scheduled-delete-{}", id.0))
                     .label(tr(keys::BOX_DELETE))
-                    .ghost()
+                    .secondary()
+                    .small()
+                    .rounded_full()
+                    .text_color(cx.theme().danger)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.delete_scheduled_message(id, cx);
                     })),
@@ -872,7 +885,7 @@ impl QiroApp {
                     .py_3()
                     // DESIGN.md: a card in a box is 22, padding 16.
                     .rounded(px(22.))
-                    .bg(cx.theme().secondary)
+                    .bg(cx.theme().tokens.group_box)
                     .child(
                         div()
                             .flex()

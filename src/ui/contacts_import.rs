@@ -345,10 +345,9 @@ fn contact_preview(contacts: &[ImportedContact]) -> impl IntoElement {
         .flex()
         .flex_col()
         .gap_1()
-        .p_2()
-        .rounded(px(16.))
-        .border_1()
-        .border_color(border());
+        .p_4()
+        .rounded(px(22.))
+        .bg(bg_subtle());
     for contact in contacts.iter().take(PREVIEW_ROWS) {
         let name = format!("{} {}", contact.first_name, contact.last_name);
         let name = name.trim();

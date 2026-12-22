@@ -78,6 +78,8 @@ pub(super) fn action_row(
     cx: &App,
 ) -> gpui_kit::Stateful<Div> {
     let label = label.into();
+    let id = id.into();
+    let selector = id.clone();
     let color = if destructive {
         cx.theme().danger
     } else {
@@ -85,6 +87,7 @@ pub(super) fn action_row(
     };
     div()
         .id(id)
+        .debug_selector(move || selector.to_string())
         .flex()
         .items_center()
         .gap_3()
@@ -104,9 +107,22 @@ pub(super) fn action_row(
         .active(|s| s.bg(cx.theme().foreground.opacity(0.10)))
         .focus_ring_visible(cx.theme())
         .when_some(icon, |this, icon| {
-            this.child(Icon::new(icon).size(px(16.)).text_color(color))
+            this.child(crate::ui::pressable::row_icon(icon).text_color(color))
         })
         .child(label)
+}
+
+/// The icon that leads a row, in a menu, a card or a list: one size for
+/// all, drawn 20 in a 24 box (mokaGram's 24 px mask less its margin, which
+/// `scripts/gen-moka-icons.py` cuts). It takes the text colour around it.
+pub(in crate::ui) fn row_icon(icon: impl Into<Icon>) -> Div {
+    div()
+        .flex()
+        .flex_none()
+        .size(px(24.))
+        .items_center()
+        .justify_center()
+        .child(icon.into().size(px(20.)))
 }
 
 /// A profile card row (Qiro `infoProfileButton`): 48 high, the 24px
@@ -131,11 +147,13 @@ pub(super) fn profile_row(
         .id(id)
         .flex()
         .items_center()
-        .gap(px(18.))
+        // mokaGram `infoSharedMediaButton`: the icon 28 from the card's
+        // edge, the text 66 (the card pads 4).
+        .gap(px(14.))
         .w_full()
         .h(px(48.))
         .flex_none()
-        .pl(px(16.))
+        .pl(px(24.))
         .pr(px(10.))
         // The card's 22 radius less its 4 padding.
         .rounded(px(18.))
@@ -148,7 +166,11 @@ pub(super) fn profile_row(
         .hover(move |s| s.bg(over))
         .active(move |s| s.bg(pressed))
         .focus_ring_visible(theme)
-        .child(Icon::new(icon).size(px(24.)).flex_none().text_color(color))
+        .child(
+            crate::ui::pressable::row_icon(icon)
+                .flex_none()
+                .text_color(color),
+        )
         .child(div().min_w_0().truncate().child(label))
 }
 
@@ -161,7 +183,6 @@ pub(super) fn panel_card(cx: &App) -> Div {
         .flex_col()
         .w_full()
         .p_1()
-        .gap_0p5()
         // Qiro `kCardRadius`.
         .rounded(px(22.))
         .bg(fill)

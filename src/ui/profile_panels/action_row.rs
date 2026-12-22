@@ -6,6 +6,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::more_menu::fill_profile_menu;
+use super::mute_bell::mute_bell;
 use crate::ui::app::QiroApp;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
@@ -21,6 +22,8 @@ use qiro::telegram::envelope::{
 
 /// Qiro `infoProfileTopBarActionButtonSize`.
 const TILE_HEIGHT: f32 = 52.;
+/// mokaGram `infoProfileTopBarActionButtonIconSize`.
+const TILE_ICON: f32 = 23.;
 
 /// Whose profile the row belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -192,14 +195,14 @@ impl QiroApp {
         let session = self.session()?;
         // A worn gift or a profile color colours the cover; the tiles
         // darken it.
-        let tinted = matches!(peer, ProfilePeer::User(id) if self.user_cover_tinted(id));
+        let tinted = self.cover_tinted(peer);
         let fill = super::profile_tile_fill(tinted, cx);
         if let ProfilePeer::User(user_id) = peer
             && session.my_user_id == Some(user_id)
         {
             let edit = click_tile(
                 "info-panel-edit-profile",
-                IconName::Pencil,
+                "icons/profile-edit-info.svg",
                 // mokaGram's short tile label (`lng_profile_action_short_edit_info`).
                 tr(keys::Q_PEOPLE_EDIT_SHORT),
                 fill,
@@ -209,7 +212,7 @@ impl QiroApp {
             // mokaGram: New story beside Edit on your own profile.
             let story = click_tile(
                 "info-panel-add-story",
-                IconName::CirclePlus,
+                "icons/profile-add-story.svg",
                 tr(keys::STORY_ADD_BUTTON),
                 fill,
                 cx,
@@ -218,16 +221,20 @@ impl QiroApp {
                     this.start_new_story(ChatId(user_id), None, window, cx);
                 },
             );
-            // Qiro: and "More" when your own profile has a menu.
-            let more = self
-                .profile_target(peer)
+            // Qiro: and "More" when your own profile has a menu; mokaGram
+            // `addMore` leaves it out of the side column (`isSide`), where
+            // the chat header's ⋮ holds the menu.
+            let side = !self.profile_modal_active();
+            let more = (!side)
+                .then(|| self.profile_target(peer))
+                .flatten()
                 .map(|target| self.profile_menu_model(target))
                 .filter(|menu| !menu.entries.is_empty())
                 .map(|menu| self.profile_more_tile(&menu, fill, cx));
             // mokaGram: Set Photo first on your own profile.
             let photo = click_tile(
                 "info-panel-set-photo",
-                IconName::Camera,
+                "icons/profile-set-photo.svg",
                 tr(keys::PROFILE_SET_PHOTO_BUTTON),
                 fill,
                 cx,
@@ -252,7 +259,9 @@ impl QiroApp {
         }
         let target = self.profile_target(peer)?;
         let menu = self.profile_menu_model(target);
-        let tiles = profile_tiles(&self.profile_tile_facts(target, !menu.entries.is_empty()));
+        // mokaGram `addMore`: no More in the side column (`isSide`).
+        let has_menu = !menu.entries.is_empty() && self.profile_modal_active();
+        let tiles = profile_tiles(&self.profile_tile_facts(target, has_menu));
         if tiles.is_empty() {
             return None;
         }
@@ -276,7 +285,7 @@ impl QiroApp {
         match kind {
             ProfileTile::Message => click_tile(
                 "info-panel-message",
-                IconName::MessageSquare,
+                "icons/profile-message.svg",
                 tr(keys::PROFILE_ACTION_SHORT_MESSAGE),
                 fill,
                 cx,
@@ -289,7 +298,7 @@ impl QiroApp {
             ),
             ProfileTile::Join => click_tile(
                 "info-panel-join",
-                IconName::UserPlus,
+                "icons/profile-join.svg",
                 tr(keys::PROFILE_ACTION_SHORT_JOIN),
                 fill,
                 cx,
@@ -318,7 +327,7 @@ impl QiroApp {
                     }))
                     .child(click_tile(
                         "info-panel-add-story",
-                        IconName::CirclePlus,
+                        "icons/profile-add-story.svg",
                         tr(keys::STORY_ADD_BUTTON),
                         fill,
                         cx,
@@ -332,7 +341,7 @@ impl QiroApp {
             ProfileTile::Call => self.profile_call_tile(user, fill, cx),
             ProfileTile::Discuss => click_tile(
                 "info-panel-discuss",
-                IconName::MessagesSquare,
+                "icons/profile-message.svg",
                 tr(keys::PROFILE_ACTION_SHORT_DISCUSS),
                 fill,
                 cx,
@@ -340,7 +349,7 @@ impl QiroApp {
             ),
             ProfileTile::Manage => click_tile(
                 "info-panel-manage",
-                IconName::Settings,
+                "icons/profile-manage.svg",
                 tr(keys::PROFILE_ACTION_SHORT_MANAGE),
                 fill,
                 cx,
@@ -348,7 +357,7 @@ impl QiroApp {
             ),
             ProfileTile::VideoChat | ProfileTile::LiveStream => click_tile(
                 "info-panel-video-chat",
-                IconName::Video,
+                "icons/profile-live-stream.svg",
                 if kind == ProfileTile::LiveStream {
                     tr(keys::PROFILE_ACTION_SHORT_LIVE_STREAM)
                 } else {
@@ -364,7 +373,7 @@ impl QiroApp {
             ),
             ProfileTile::Gift => click_tile(
                 "info-panel-gift",
-                IconName::Gift,
+                "icons/profile-gift.svg",
                 tr(keys::PROFILE_ACTION_SHORT_GIFT),
                 fill,
                 cx,
@@ -376,7 +385,7 @@ impl QiroApp {
             ),
             ProfileTile::Report => click_tile(
                 "info-panel-report",
-                IconName::Flag,
+                "icons/profile-report.svg",
                 tr(keys::PROFILE_ACTION_SHORT_REPORT),
                 fill,
                 cx,
@@ -388,7 +397,7 @@ impl QiroApp {
             ),
             ProfileTile::Leave => click_tile(
                 "info-panel-leave",
-                IconName::LogOut,
+                "icons/profile-leave.svg",
                 tr(keys::PROFILE_ACTION_SHORT_LEAVE),
                 fill,
                 cx,
@@ -411,10 +420,9 @@ impl QiroApp {
         let reason = user.and_then(|id| self.profile_call_blocked_reason(id));
         let call = tile(
             "info-panel-call",
-            IconName::Phone,
+            tile_icon("icons/profile-call.svg", cx),
             tr(keys::PROFILE_ACTION_SHORT_CALL),
             fill,
-            cx,
         );
         match reason {
             // Qiro: the tile stays and its click says why.
@@ -434,6 +442,34 @@ impl QiroApp {
         }
     }
 
+    /// mokaGram's side column keeps the profile menu as ⋮ in its top bar
+    /// (`addMore` skips the tile there): the same menu as More.
+    pub(in crate::ui) fn profile_header_more(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        use qiro::state::InfoPanelTarget;
+        let session = self.session()?;
+        let target = self.shown_info_target()?;
+        let peer = match target {
+            InfoPanelTarget::User(user_id) => ProfilePeer::User(user_id),
+            other => ProfilePeer::Chat(session.info_target_chat(other)?),
+        };
+        let menu = self.profile_menu_model(self.profile_target(peer)?);
+        if menu.entries.is_empty() {
+            return None;
+        }
+        let owner = cx.entity().downgrade();
+        Some(
+            Button::new("info-panel-more")
+                .accessibility_label(tr(keys::PROFILE_ACTION_SHORT_MORE))
+                .icon(IconName::EllipsisVertical)
+                .ghost()
+                .rounded_full()
+                .dropdown_menu(move |popup, window, cx| {
+                    fill_profile_menu(popup, &menu, &owner, window, cx)
+                })
+                .into_any_element(),
+        )
+    }
+
     fn profile_more_tile(
         &self,
         menu: &super::more_menu::ProfileMenuModel,
@@ -444,10 +480,9 @@ impl QiroApp {
         let menu = menu.clone();
         tile(
             "info-panel-more",
-            IconName::Ellipsis,
+            tile_icon("icons/profile-more.svg", cx),
             tr(keys::PROFILE_ACTION_SHORT_MORE),
             fill,
-            cx,
         )
         .on_click(|event, window, cx| {
             if matches!(event, ClickEvent::Keyboard(_)) {
@@ -457,9 +492,7 @@ impl QiroApp {
                 );
             }
         })
-        .dropdown_menu(move |popup, window, cx| {
-            fill_profile_menu(popup.large(), &menu, &owner, window, cx)
-        })
+        .dropdown_menu(move |popup, window, cx| fill_profile_menu(popup, &menu, &owner, window, cx))
         .into_any_element()
     }
 
@@ -481,18 +514,13 @@ impl QiroApp {
         let owner = cx.entity().downgrade();
         tile(
             "info-panel-mute",
-            if muted {
-                IconName::BellOff
-            } else {
-                IconName::Bell
-            },
+            mute_bell(chat.map_or(0, |chat| chat.0), muted, px(TILE_ICON)),
             if muted {
                 tr(keys::PROFILE_ACTION_SHORT_UNMUTE)
             } else {
                 tr(keys::PROFILE_ACTION_SHORT_MUTE)
             },
             fill,
-            cx,
         )
         .on_click(cx.listener(move |this, _, _, cx| {
             if let Some(chat_id) = chat {
@@ -558,21 +586,29 @@ fn tile_row(count: usize) -> Div {
 /// A tile whose click runs `run` on the app.
 fn click_tile(
     id: &'static str,
-    icon: IconName,
+    icon: &'static str,
     label: &'static str,
     fill: Hsla,
     cx: &mut Context<QiroApp>,
     run: impl Fn(&mut QiroApp, &mut Window, &mut Context<QiroApp>) + 'static,
 ) -> AnyElement {
-    tile(id, icon, label, fill, cx)
+    tile(id, tile_icon(icon, cx), label, fill)
         .on_click(cx.listener(move |this, _, window, cx| run(this, window, cx)))
         .into_any_element()
+}
+
+/// mokaGram's filled icon at `path`.
+fn tile_icon(path: &'static str, cx: &App) -> Icon {
+    Icon::empty()
+        .path(path)
+        .size(px(TILE_ICON))
+        .text_color(cx.theme().foreground)
 }
 
 /// One labeled button of the row.
 /// Qiro Material3 action button: a filled tile (radius 20, height 52),
 /// the 23px icon 6 from the top over its 11px label.
-fn tile(id: &'static str, icon: IconName, label: &'static str, fill: Hsla, cx: &App) -> Button {
+fn tile(id: &'static str, icon: impl IntoElement, label: &'static str, fill: Hsla) -> Button {
     Button::new(id)
         .secondary()
         .rounded(ButtonRounded::Size(px(20.)))
@@ -589,11 +625,7 @@ fn tile(id: &'static str, icon: IconName, label: &'static str, fill: Hsla, cx: &
                 .items_center()
                 .pt(px(6.))
                 .gap(px(1.))
-                .child(
-                    Icon::new(icon)
-                        .size(px(23.))
-                        .text_color(cx.theme().foreground),
-                )
+                .child(icon)
                 // A label wider than the tile ends in "…" instead of losing both ends.
                 .child(
                     div()

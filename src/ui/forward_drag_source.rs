@@ -183,7 +183,7 @@ impl Render for ForwardGhost {
             .text_color(theme.popover_foreground)
             .text_sm()
             .shadow_md()
-            .child(Icon::new(gpui_kit::assets::IconName::Forward).size(px(14.)))
+            .child(Icon::new(gpui_kit::assets::IconName::Forward).size(px(16.)))
             .child(label)
     }
 }

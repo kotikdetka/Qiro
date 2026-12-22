@@ -297,8 +297,6 @@ impl QiroApp {
             .px_3()
             .py_2()
             .map(|this| crate::ui::chrome::bars::notice_corners(this, self.chrome_metrics()))
-            .border_1()
-            .border_color(success())
             .bg(success_bg_subtle())
             .child(
                 div().flex().flex_col().min_w_0().child(
@@ -343,8 +341,6 @@ impl QiroApp {
             .px_3()
             .py_2()
             .map(|this| crate::ui::chrome::bars::notice_corners(this, self.chrome_metrics()))
-            .border_1()
-            .border_color(accent())
             .bg(bg_subtle())
             .child(div().text_sm().text_color(text_primary()).child(label))
             .child(

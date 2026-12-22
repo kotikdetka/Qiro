@@ -255,7 +255,8 @@ impl QiroApp {
             else {
                 return dialog.on_close(on_close);
             };
-            let body = crate::ui::premium_ui::star_tx_facts(session, &tx, cx);
+            let roots = this.media_display_roots();
+            let body = crate::ui::premium_ui::star_tx_facts(this, session, &tx, &roots, cx);
             let footer = div().flex().w_full().child(
                 Button::new("earn-receipt-ok")
                     .label(tr(keys::BOX_OK))
@@ -372,7 +373,9 @@ impl QiroApp {
                     div().flex().justify_center().child(
                         Button::new("earn-boost-link-retry")
                             .label(tr(keys::Q_CHAT_RETRY))
-                            .ghost()
+                            .secondary()
+                            .small()
+                            .rounded_full()
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.ask_boost_link(chat_id, cx);
                             })),

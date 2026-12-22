@@ -58,11 +58,10 @@ impl QiroApp {
     }
 
     /// tdesktop `tryClose`: an unsaved change asks before it is dropped.
-    fn cancel_history_box(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// `true` when the box may close now.
+    fn history_box_may_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.history_box_choice() == self.history_box_saved() {
-            self.close_history_box(cx);
-            self.close_kit_dialog_if_done(DialogKind::GroupHistoryBox, window, cx);
-            return;
+            return true;
         }
         let app = cx.entity().downgrade();
         window.open_alert_dialog(cx, move |alert, _, _| {
@@ -80,6 +79,7 @@ impl QiroApp {
                     true
                 })
         });
+        false
     }
 
     pub(super) fn build_group_history_box(
@@ -92,15 +92,16 @@ impl QiroApp {
             QiroShell::on_close_kind(app, shell, DialogKind::GroupHistoryBox, |this, _, cx| {
                 this.close_history_box(cx);
             });
+        let cancel_app = app.clone();
         app.update(cx, |this, cx| {
             let dialog = dialog
                 .overlay(true)
-                .overlay_closable(false)
-                .keyboard(false)
-                .close_button(false)
                 .title(crate::ui::shell::dialog_title(tr(
                     keys::MANAGE_HISTORY_VISIBILITY_TITLE,
                 )))
+                .on_cancel(move |_, window, cx| {
+                    cancel_app.update(cx, |this, cx| this.history_box_may_close(window, cx))
+                })
                 .on_close(on_close);
             let Some(visible) = this.history_box_choice() else {
                 return dialog;
@@ -131,12 +132,20 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("group-history-cancel")
                         .label(tr(keys::CANCEL))
                         .ghost()
                         .on_click(cx.listener(|this, _, window, cx| {
-                            this.cancel_history_box(window, cx);
+                            if this.history_box_may_close(window, cx) {
+                                this.close_history_box(cx);
+                                this.close_kit_dialog_if_done(
+                                    DialogKind::GroupHistoryBox,
+                                    window,
+                                    cx,
+                                );
+                            }
                         })),
                 )
                 .child(

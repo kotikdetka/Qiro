@@ -95,7 +95,7 @@ pub(super) fn menu_row(
             .items_center()
             .gap_3()
             .px_3()
-            .py_1p5()
+            .py_1()
             .menu_row_corners(items, cx)
             .cursor_pointer()
             .text_sm()
@@ -104,7 +104,7 @@ pub(super) fn menu_row(
             .menu_key_target(row_key(order), items, cx)
             .role(gpui_kit::Role::MenuItem)
             .aria_label(label.clone())
-            .child(Icon::new(icon).size(px(16.)))
+            .child(crate::ui::pressable::row_icon(icon))
             .child(label)
             .on_click(cx.listener(move |this, _, window, cx| on_click(this, window, cx)))
             .into_any_element(),
@@ -127,10 +127,12 @@ pub(super) fn info_row(
             .items_center()
             .gap_3()
             .px_3()
-            .py_1p5()
+            .py_1()
             .text_xs()
             .text_color(text_muted())
-            .when_some(icon, |this, icon| this.child(Icon::new(icon).size(px(16.))))
+            .when_some(icon, |this, icon| {
+                this.child(crate::ui::pressable::row_icon(icon))
+            })
             .child(text.into())
             .into_any_element(),
     )

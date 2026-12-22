@@ -271,7 +271,7 @@ impl QiroApp {
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.cycle_subsection_tabs_ui(chat_id, cx);
             }))
-            .child(Icon::new(icon).size(px(20.)))
+            .child(crate::ui::pressable::row_icon(icon))
     }
 
     /// One horizontal tab: label, unread pill, accent underline when active.
@@ -357,7 +357,7 @@ impl QiroApp {
                 .items_center()
                 .justify_center()
                 .text_color(text)
-                .child(Icon::new(IconName::MessagesSquare).size(px(22.)))
+                .child(crate::ui::pressable::row_icon(IconName::MessagesSquare))
                 .into_any_element(),
             Tab::Topic(id) => tabs
                 .topics

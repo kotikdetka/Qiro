@@ -27,7 +27,7 @@ const CLOSE_FADE: Duration = Duration::from_millis(110);
 
 /// The layer's top inset for a window `height` tall (tdesktop
 /// `LayerWidget::countGeometry`).
-pub(super) fn layer_top(height: f32) -> f32 {
+pub(in crate::ui) fn layer_top(height: f32) -> f32 {
     (height / 24.).clamp(LAYER_TOP_MIN, LAYER_TOP_MAX)
 }
 
@@ -173,6 +173,12 @@ impl QiroApp {
         )
     }
 
+    /// The layer's width while a page is open: a box over it is as wide.
+    pub(in crate::ui) fn earn_box_width(&self, window: &Window) -> Option<Pixels> {
+        self.earn_layer_open()
+            .then(|| px(layer_width(f32::from(window.viewport_size().width))))
+    }
+
     /// Open `panel` in the layer: fade in unless it is already up.
     pub(super) fn enter_earn_layer(&mut self, panel: EarnPanel) {
         let current = self.session().and_then(|s| s.users_state.open_info_panel);
@@ -267,63 +273,72 @@ impl QiroApp {
             self.request_animation_tick(60, cx);
         }
         let viewport = window.viewport_size();
-        let top = layer_top(f32::from(viewport.height));
+        let (top, max_height) = crate::ui::settings_window::window_place(window, cx);
         let width = layer_width(f32::from(viewport.width));
-        let max_height = (viewport.height - px(2. * top)).max(px(TOP_BAR_HEIGHT));
-        let mut bar = div()
+        let round = |button: Button| {
+            button
+                .secondary()
+                .size(px(36.))
+                .p_0()
+                .rounded_full()
+                .flex_none()
+        };
+        let close = round(Button::new("earn-layer-close"))
+            .debug_selector(|| "earn-layer-close".into())
+            .accessibility_label(tr(keys::CLOSE))
+            .icon(IconName::X)
+            .on_click(cx.listener(|this, _, _, cx| this.close_earn_layer(cx)))
+            .into_any_element();
+        let hole = div().size(px(36.)).flex_none().into_any_element();
+        // The cross is on the left; the arrow takes its place on a page
+        // opened from another one (as in the dialogs).
+        let (left, right) = if self.earn.layer.back_is_empty() {
+            (close, hole)
+        } else {
+            let back = round(Button::new("earn-back"))
+                .debug_selector(|| "earn-back".into())
+                .accessibility_label(tr(keys::Q_MONEY_BACK))
+                .icon(IconName::ArrowLeft)
+                .on_click(cx.listener(|this, _, window, cx| this.earn_back(window, cx)))
+                .into_any_element();
+            (back, close)
+        };
+        let bar = div()
             .flex()
             .flex_none()
             .items_center()
-            .gap_1()
+            .gap_2()
             .h(px(TOP_BAR_HEIGHT))
-            .px_2();
-        if !self.earn.layer.back_is_empty() {
-            bar = bar.child(
-                Button::new("earn-back")
-                    .debug_selector(|| "earn-back".into())
-                    .accessibility_label(tr(keys::Q_MONEY_BACK))
-                    .icon(IconName::ArrowLeft)
-                    .ghost()
-                    .on_click(cx.listener(|this, _, window, cx| this.earn_back(window, cx))),
-            );
-        } else {
-            bar = bar.child(div().w_2());
-        }
-        bar = bar
+            .px(px(10.))
+            .child(left)
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .truncate()
+                    .text_center()
                     .text_lg()
                     .font_semibold()
                     .child(panel.title()),
             )
-            .child(
-                Button::new("earn-layer-close")
-                    .debug_selector(|| "earn-layer-close".into())
-                    .accessibility_label(tr(keys::CLOSE))
-                    .icon(IconName::X)
-                    .ghost()
-                    .on_click(cx.listener(|this, _, _, cx| this.close_earn_layer(cx))),
-            );
+            .child(right);
         let card = div()
             .id("earn-layer-card")
             .debug_selector(|| "earn-layer".into())
             .absolute()
-            .top(px(top))
+            .top(top)
             .left((viewport.width - px(width)) / 2.)
             .opacity(shown)
             .w(px(width))
             .max_h(max_height)
             .flex()
             .flex_col()
-            .rounded_xl()
-            .border_1()
-            .border_color(cx.theme().border)
+            // Settings' card corner: the layer opens as one of its kind.
+            .rounded(px(28.))
             .bg(bg_canvas())
             .shadow_lg()
             .overflow_hidden()
+            .clip_rounded()
             .role(gpui_kit::Role::Dialog)
             .aria_label(panel.title())
             .child(bar)
@@ -331,7 +346,7 @@ impl QiroApp {
         Some(
             DismissLayer::new(
                 "earn-layer",
-                cx.listener(|this, _, _, cx| this.close_earn_layer(cx)),
+                cx.listener(|this, _, _, cx| this.close_layers(cx)),
             )
             .layer(|layer| layer.bg(gpui_kit::black().opacity(0.45 * shown)))
             .content(card)

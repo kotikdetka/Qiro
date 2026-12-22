@@ -55,13 +55,6 @@ pub(crate) enum HoursSub {
     TimeZone,
 }
 
-/// Over the start page: the page, or the sticker panel choosing its sticker.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum StartPageSub {
-    Page,
-    Stickers,
-}
-
 pub(crate) enum Screen {
     Hub,
     Greeting {
@@ -77,10 +70,7 @@ pub(crate) enum Screen {
         sub: HoursSub,
     },
     Location(Draft<LocationDraft>),
-    StartPage {
-        draft: Draft<StartPageDraft>,
-        sub: StartPageSub,
-    },
+    StartPage(Draft<StartPageDraft>),
     ChatLinks {
         /// The new / edit link box.
         edit: Option<LinkEditDraft>,
@@ -108,10 +98,7 @@ impl Screen {
                 HoursSub::TimeZone => View::TimeZone,
             },
             Self::Location(_) => View::Location,
-            Self::StartPage { sub, .. } => match sub {
-                StartPageSub::Page => View::StartPage,
-                StartPageSub::Stickers => View::StickerPick,
-            },
+            Self::StartPage(_) => View::StartPage,
             Self::ChatLinks { edit, .. } => {
                 edit.as_ref().map_or(View::ChatLinks, |_| View::LinkEdit)
             }
@@ -135,10 +122,6 @@ impl Screen {
                 picker: Some(_), ..
             } => View::Chatbots,
             Self::Hours { sub, .. } if !matches!(sub, HoursSub::Week) => View::Hours,
-            Self::StartPage {
-                sub: StartPageSub::Stickers,
-                ..
-            } => View::StartPage,
             Self::ChatLinks { edit: Some(_), .. } => View::ChatLinks,
             _ => View::Hub,
         }
@@ -199,14 +182,7 @@ impl Screen {
                 draft,
                 sub: HoursSub::TimeZone,
             },
-            (Self::StartPage { draft, .. }, View::StartPage) => Self::StartPage {
-                draft,
-                sub: StartPageSub::Page,
-            },
-            (Self::StartPage { draft, .. }, View::StickerPick) => Self::StartPage {
-                draft,
-                sub: StartPageSub::Stickers,
-            },
+            (Self::StartPage(draft), View::StartPage) => Self::StartPage(draft),
             (_, View::Greeting) => Self::Greeting {
                 draft: Draft::Unbuilt,
                 picker: None,
@@ -220,10 +196,7 @@ impl Screen {
                 sub: HoursSub::Week,
             },
             (_, View::Location) => Self::Location(Draft::Unbuilt),
-            (_, View::StartPage) => Self::StartPage {
-                draft: Draft::Unbuilt,
-                sub: StartPageSub::Page,
-            },
+            (_, View::StartPage) => Self::StartPage(Draft::Unbuilt),
             (_, View::ChatLinks | View::LinkEdit) => Self::ChatLinks {
                 edit: None,
                 confirm_delete: None,
@@ -340,14 +313,14 @@ impl Screen {
 
     pub(crate) fn start_page(&self) -> Option<&StartPageDraft> {
         match self {
-            Self::StartPage { draft, .. } => draft.ready(),
+            Self::StartPage(draft) => draft.ready(),
             _ => None,
         }
     }
 
     pub(crate) fn start_page_mut(&mut self) -> Option<&mut StartPageDraft> {
         match self {
-            Self::StartPage { draft, .. } => draft.ready_mut(),
+            Self::StartPage(draft) => draft.ready_mut(),
             _ => None,
         }
     }
@@ -389,7 +362,7 @@ impl Screen {
             Self::Away { draft, .. } => draft.is_unbuilt(),
             Self::Hours { draft, .. } => draft.is_unbuilt(),
             Self::Location(draft) => draft.is_unbuilt(),
-            Self::StartPage { draft, .. } => draft.is_unbuilt(),
+            Self::StartPage(draft) => draft.is_unbuilt(),
             Self::Chatbots { draft, .. } => draft.is_unbuilt(),
         }
     }

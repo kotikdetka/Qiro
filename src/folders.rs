@@ -9,6 +9,7 @@
 //! `removeChatFromList` in TDLib 1.8.67.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr, tr_with};
 use crate::state::ChatSummary;
 use crate::telegram::envelope::{ChatFolderSpec, ChatKind, ParsedUser};
 use std::collections::{BTreeSet, HashSet};
@@ -232,13 +233,13 @@ impl FolderEditor {
     pub fn validate(&self) -> Option<&'static str> {
         let name = self.name.trim();
         if name.is_empty() {
-            return Some("Enter a folder name.");
+            return Some(tr(keys::Q_CORE_ENTER_A_FOLDER_NAME));
         }
         if name.chars().count() > 12 {
-            return Some("Folder names are at most 12 characters.");
+            return Some(tr(keys::Q_CORE_FOLDER_NAMES_ARE_AT_MOST_12_CHARACTERS));
         }
         if name.contains(['\n', '\r']) {
-            return Some("Folder names can't contain line breaks.");
+            return Some(tr(keys::Q_CORE_FOLDER_NAMES_CANT_CONTAIN_LINE_BREAKS));
         }
         None
     }
@@ -334,8 +335,12 @@ pub fn spec_without_chat(
 /// The confirmation toast after adding or removing a chat from a folder
 /// (`lng_filters_toast_add` / `lng_filters_toast_remove`).
 pub fn folder_membership_toast(chat: &str, folder: &str, added: bool) -> String {
-    let verb = if added { "added to" } else { "removed from" };
-    format!("{chat} {verb} {folder} folder")
+    let key = if added {
+        keys::Q_CORE_FOLDER_TOAST_ADDED
+    } else {
+        keys::Q_CORE_FOLDER_TOAST_REMOVED
+    };
+    tr_with(key, &[("chat", chat), ("folder", folder)])
 }
 
 #[cfg(test)]
@@ -435,7 +440,7 @@ mod tests {
             verification: Default::default(),
             emoji_status_id: 0,
             emoji_status_until: None,
-            gift_backdrop: None,
+            worn_gift: None,
         }
     }
 

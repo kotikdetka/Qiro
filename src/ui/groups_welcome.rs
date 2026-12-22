@@ -361,7 +361,9 @@ impl QiroApp {
                             .child(
                                 Button::new("g2-welcome-retry")
                                     .label(tr(keys::Q_PEOPLE_RETRY))
-                                    .ghost()
+                                    .secondary()
+                                    .small()
+                                    .rounded_full()
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.load_welcome_messages(chat_id);
                                         cx.notify();
@@ -393,12 +395,9 @@ impl QiroApp {
                     }
                 }
                 Some(Fetch::Loading { .. } | Fetch::Idle) => {
-                    body = body.child(
-                        div()
-                            .text_sm()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(tr(keys::Q_PEOPLE_LOADING_WELCOME_MESSAGES)),
-                    );
+                    body = body.child(crate::ui::scroll_load::waiting_block(
+                        "people-loading-welcome-messages",
+                    ));
                 }
             }
             let body = body.into_any_element();

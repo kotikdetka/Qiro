@@ -24,6 +24,8 @@ pub(in crate::ui) enum PanelMode {
     GroupTitle,
     /// Standard emoji only, rising from a quick reply's message field.
     QuickReply,
+    /// Stickers only, rising from the business start page's sticker row.
+    StartPageSticker,
     /// Picking a reaction for a message (tdesktop's expanded reaction
     /// selector), anchored where the message menu was.
     Reaction(ReactionTarget),
@@ -61,6 +63,11 @@ impl MediaPanel {
         self.panel_mode == PanelMode::QuickReply
     }
 
+    /// The panel is open for the business start page's sticker.
+    pub(in crate::ui) fn for_start_page_sticker(&self) -> bool {
+        self.panel_mode == PanelMode::StartPageSticker
+    }
+
     /// Composing, on the emoji tab: all the send box shows of the panel.
     pub(in crate::ui) fn composing_emoji(&self) -> bool {
         self.panel_mode == PanelMode::Compose && self.tab == PanelTab::Emoji
@@ -90,7 +97,8 @@ impl MediaPanel {
             PanelMode::Closed
             | PanelMode::Compose
             | PanelMode::GroupTitle
-            | PanelMode::QuickReply => PanelUse::Compose,
+            | PanelMode::QuickReply
+            | PanelMode::StartPageSticker => PanelUse::Compose,
         }
     }
 
@@ -102,12 +110,69 @@ impl MediaPanel {
             PanelMode::Closed
             | PanelMode::Compose
             | PanelMode::GroupTitle
-            | PanelMode::QuickReply => None,
+            | PanelMode::QuickReply
+            | PanelMode::StartPageSticker => None,
         }
     }
 }
 
 impl QiroApp {
+    /// The open panel rising from the top-right corner of a box's control,
+    /// and a cover under it that closes it on a press anywhere else. The
+    /// control's wrapper is `relative()`.
+    pub(in crate::ui) fn media_panel_popover(
+        &mut self,
+        cover_id: &'static str,
+        cx: &mut Context<Self>,
+        close: fn(&mut Self, &mut Context<Self>),
+    ) -> AnyElement {
+        let panel = self.media_panel(cx);
+        // The box builder has no window to size the cover by, so it reaches
+        // far past any screen from the button. A press-outside listener would
+        // not do: it runs before the panel's own buttons see the press.
+        let cover = deferred(
+            div()
+                .id(cover_id)
+                .absolute()
+                .left(px(-10_000.))
+                .top(px(-10_000.))
+                .size(px(20_000.))
+                .occlude()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, _, cx| close(this, cx)),
+                ),
+        )
+        .with_priority(gpui_base::POPUP_PRIORITY - 1);
+        let popup = deferred(
+            anchored()
+                .anchor(Anchor::BottomRight)
+                .offset(point(px(0.), px(-8.)))
+                .snap_to_window_with_margin(px(8.))
+                .child(
+                    div()
+                        .occlude()
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .child(panel)
+                        .with_animation(
+                            "media-panel-popover-in",
+                            Animation::new(crate::ui::surface_reveal::ENTER),
+                            |panel, shown| panel.opacity(shown),
+                        ),
+                ),
+        )
+        .with_priority(gpui_base::POPUP_PRIORITY);
+        // A point at the control's top-right corner to hang the panel from.
+        div()
+            .absolute()
+            .top_0()
+            .right_0()
+            .size_0()
+            .child(cover)
+            .child(popup)
+            .into_any_element()
+    }
+
     /// Open a selector (reactions, statuses): its mode, on the emoji tab,
     /// from the first section. The GIF gate follows the tab, so a panel
     /// that was on the GIFs tab stops downloading them.

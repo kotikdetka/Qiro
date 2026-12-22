@@ -1,5 +1,6 @@
 //! Account paths and the multi-account registry.
 use super::*;
+use crate::lang::{keys, tr, tr_with};
 
 mod deletion;
 pub use deletion::*;
@@ -636,7 +637,7 @@ pub fn rename_account(
     if name.is_empty() {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
-            "an account name cannot be empty",
+            tr(crate::lang::keys::Q_CORE_AN_ACCOUNT_NAME_CANNOT_BE_EMPTY),
         ));
     }
     update_registry(app_root, |registry| {
@@ -666,8 +667,11 @@ pub enum RemoveAccountError {
 impl std::fmt::Display for RemoveAccountError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::LastAccount => write!(f, "cannot remove the last remaining account"),
-            Self::Io(e) => write!(f, "failed to remove account: {e}"),
+            Self::LastAccount => f.write_str(tr(keys::Q_CORE_REMOVE_LAST_ACCOUNT)),
+            Self::Io(e) => f.write_str(&tr_with(
+                keys::Q_CORE_REMOVE_ACCOUNT_FAILED,
+                &[("reason", &e.to_string())],
+            )),
         }
     }
 }

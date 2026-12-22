@@ -2,7 +2,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::pressable::action_row;
+use super::pressable::profile_row;
 use super::*;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::*;
@@ -37,6 +37,8 @@ impl QiroApp {
         chat_id: ChatId,
         is_channel: bool,
         _is_basic_group: bool,
+        // Rows that close the card (a channel's Report, after Leave).
+        trailing: Option<AnyElement>,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         use gpui_kit::assets::IconName as I;
@@ -72,9 +74,9 @@ impl QiroApp {
         if is_admin && session.is_some_and(|s| s.group_edit_box_available(chat_id)) {
             rows += 1;
             section = section.child(
-                action_row(
+                profile_row(
                     "group-manage",
-                    Some(I::Settings),
+                    I::Settings,
                     if is_channel {
                         tr(keys::Q_PEOPLE_MANAGE_CHANNEL)
                     } else {
@@ -92,9 +94,9 @@ impl QiroApp {
             // A group lists its members inline right below (tdesktop's
             // info has no separate row for them); a channel does not.
             section = section.child(
-                action_row(
+                profile_row(
                     "g1-open-members",
-                    Some(I::Users),
+                    I::Users,
                     tr(keys::Q_PEOPLE_SUBSCRIBERS),
                     false,
                     cx,
@@ -107,9 +109,9 @@ impl QiroApp {
         if is_member && is_channel {
             rows += 1;
             section = section.child(
-                action_row(
+                profile_row(
                     "g1-leave-chat",
-                    Some(I::LogOut),
+                    I::LogOut,
                     tr(keys::Q_PEOPLE_LEAVE_CHANNEL),
                     true,
                     cx,
@@ -123,6 +125,10 @@ impl QiroApp {
                 }))
                 .test_support(),
             );
+        }
+        if let Some(row) = trailing {
+            rows += 1;
+            section = section.child(row);
         }
         (rows > 0).then(|| section.into_any_element())
     }

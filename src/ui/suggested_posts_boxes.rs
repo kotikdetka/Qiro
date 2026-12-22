@@ -17,9 +17,9 @@ use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::suggested_posts::{
-    BarKind, DATE_ABOUT, PriceCheck, STARS_WARNING, SuggestBar, SuggestMode, SuggestTerms,
-    SuggestedPrice, currency_tabs, field_text, price_about_member, price_section_title,
-    price_submit_label, shortfall,
+    BarKind, PriceCheck, SuggestBar, SuggestMode, SuggestTerms, SuggestedPrice, currency_tabs,
+    date_about, field_text, price_about_member, price_section_title, price_submit_label, shortfall,
+    stars_warning,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -373,7 +373,7 @@ impl QiroApp {
             let mut text = limits.you_get(shown);
             if !ton {
                 text.push_str("\n\n");
-                text.push_str(STARS_WARNING);
+                text.push_str(stars_warning());
             }
             text
         } else {
@@ -445,7 +445,7 @@ impl QiroApp {
                         this.open_suggest_time(TimeTarget::PriceBox, mode, send_date, window, cx);
                     })),
             )
-            .child(div().text_sm().text_color(muted).child(DATE_ABOUT))
+            .child(div().text_sm().text_color(muted).child(date_about()))
             .child(submit)
             .into_any_element()
     }

@@ -360,7 +360,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 .or_default();
             match &sent {
                 Ok(request) => list.begin_with(*request),
-                Err(_) => list.fail("not sent"),
+                Err(_) => list.fail(tr(keys::Q_CORE_NOT_SENT)),
             }
         }
         sent
@@ -390,7 +390,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 .or_default();
             match &sent {
                 Ok(request) => preview.begin_with(*request),
-                Err(_) => preview.fail("not sent"),
+                Err(_) => preview.fail(tr(keys::Q_CORE_NOT_SENT)),
             }
         }
         sent

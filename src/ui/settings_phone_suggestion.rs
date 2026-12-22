@@ -38,7 +38,7 @@ impl QiroApp {
             .and_then(|me| session.user(me))
             .map(|user| format_phone(&user.phone_number))
             .unwrap_or_default();
-        let (muted, border) = (cx.theme().muted_foreground, cx.theme().border);
+        let (muted, fill) = (cx.theme().muted_foreground, cx.theme().tokens.group_box);
         let note = session.chat_list.suggestions.phone == PhoneSuggestion::NotMine;
         Some(
             div()
@@ -49,8 +49,7 @@ impl QiroApp {
                 .px_3()
                 .py_2()
                 .rounded(px(16.))
-                .border_1()
-                .border_color(border)
+                .bg(fill)
                 .child(
                     div()
                         .text_sm()
@@ -61,7 +60,7 @@ impl QiroApp {
                     div()
                         .text_xs()
                         .text_color(muted)
-                        .child(qiro::phone_suggestion::ABOUT),
+                        .child(qiro::phone_suggestion::about()),
                 )
                 .child(
                     div().flex().gap_2().pt_1().children([
@@ -98,7 +97,7 @@ impl QiroApp {
                         div()
                             .pt_1()
                             .text_xs()
-                            .child(qiro::phone_suggestion::CHANGE_NOTE),
+                            .child(qiro::phone_suggestion::change_note()),
                     )
                 })
                 .into_any_element(),

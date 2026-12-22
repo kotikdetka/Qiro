@@ -14,6 +14,36 @@ pub struct ChatProfileLook {
     /// The custom emoji of `emoji_status.type`; for an upgraded-gift status
     /// the gift's model emoji.
     pub emoji_status_id: i64,
+    pub worn_gift: Option<WornGift>,
+}
+
+/// The look of an upgraded gift worn as a status
+/// (`emojiStatusTypeUpgradedGift`): it dresses the profile's cover.
+/// Colors are 0xRRGGBB.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WornGift {
+    pub center: u32,
+    pub edge: u32,
+    pub symbol: u32,
+    /// The custom emoji repeated over the backdrop (0: none).
+    pub pattern_id: i64,
+}
+
+impl WornGift {
+    pub(crate) fn parse(status: Option<&Value>) -> Option<Self> {
+        let kind = status?.get("type")?;
+        let colors = kind.get("backdrop_colors")?;
+        let rgb = |key: &str| {
+            let value = colors.get(key).and_then(Value::as_u64)?;
+            u32::try_from(value & 0xFF_FFFF).ok()
+        };
+        Some(Self {
+            center: rgb("center_color")?,
+            edge: rgb("edge_color")?,
+            symbol: rgb("symbol_color").unwrap_or(0),
+            pattern_id: int64(kind.get("symbol_custom_emoji_id")).unwrap_or(0),
+        })
+    }
 }
 
 impl Default for ChatProfileLook {
@@ -22,6 +52,7 @@ impl Default for ChatProfileLook {
             profile_accent_color_id: -1,
             profile_background_custom_emoji_id: 0,
             emoji_status_id: 0,
+            worn_gift: None,
         }
     }
 }
@@ -49,13 +80,14 @@ impl ChatProfileLook {
             )
             .unwrap_or(0),
             emoji_status_id: parse_chat_emoji_status(chat.get("emoji_status")),
+            worn_gift: WornGift::parse(chat.get("emoji_status")),
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::ChatProfileLook;
+    use super::{ChatProfileLook, WornGift};
     use serde_json::json;
 
     #[test]
@@ -83,8 +115,19 @@ mod tests {
             ChatProfileLook::default()
         );
         let gift = ChatProfileLook::parse(&json!({
-            "emoji_status": {"type": {"@type": "emojiStatusTypeUpgradedGift", "model_custom_emoji_id": "9"}}
+            "emoji_status": {"type": {"@type": "emojiStatusTypeUpgradedGift", "model_custom_emoji_id": "9",
+                "symbol_custom_emoji_id": "12", "backdrop_colors": {"@type": "upgradedGiftBackdropColors",
+                "center_color": 1, "edge_color": 2, "symbol_color": 3, "text_color": 4}}}
         }));
         assert_eq!(gift.emoji_status_id, 9);
+        assert_eq!(
+            gift.worn_gift,
+            Some(WornGift {
+                center: 1,
+                edge: 2,
+                symbol: 3,
+                pattern_id: 12
+            })
+        );
     }
 }

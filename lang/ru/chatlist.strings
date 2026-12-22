@@ -36,7 +36,7 @@
 "qro_chatlist_edit_invite_link" = "Изменить ссылку-приглашение";
 "qro_chatlist_edit_link" = "Изменить ссылку";
 "qro_chatlist_email_address" = "Адрес электронной почты";
-"qro_chatlist_exclude" = "Исключить:";
+"qro_chatlist_exclude" = "Исключить";
 "qro_chatlist_exit_selection" = "Завершить выбор";
 "qro_chatlist_failed_to_send" = "Не удалось отправить";
 "qro_chatlist_fetching_the_communitys_chats" = "Загрузка чатов сообщества.";
@@ -54,7 +54,7 @@
 "qro_chatlist_get_premium" = "Оформить Premium";
 "qro_chatlist_hide" = "Скрыть";
 "qro_chatlist_hide_new_chats" = "Скрыть новые чаты";
-"qro_chatlist_include_types" = "Включить типы:";
+"qro_chatlist_include_types" = "Включить типы";
 "qro_chatlist_increase_limit" = "Увеличить лимит";
 "qro_chatlist_invitation_copied_to_the_clipboard" = "Приглашение скопировано в буфер обмена";
 "qro_chatlist_invite_friends" = "Пригласить друзей";
@@ -66,10 +66,6 @@
 "qro_chatlist_joining_chats#other" = "Присоединение к {count} чатам…";
 "qro_chatlist_link_names_are_at_most" = "Название ссылки — не более 32 символов.";
 "qro_chatlist_loading_community" = "Загрузка сообщества…";
-"qro_chatlist_loading_folder" = "Загрузка папки…";
-"qro_chatlist_loading_folder_chats_to_leave" = "Загрузка чатов, которые можно покинуть…";
-"qro_chatlist_loading_folder_options" = "Загрузка настроек папки…";
-"qro_chatlist_loading_links" = "Загрузка ссылок…";
 "qro_chatlist_manage_chat_folders" = "Управление папками чатов";
 "qro_chatlist_mark_all_as_read" = "Отметить всё прочитанным";
 "qro_chatlist_marked_as_read" = "Отмечено прочитанным";

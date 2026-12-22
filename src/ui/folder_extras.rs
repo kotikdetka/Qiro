@@ -589,6 +589,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("folder-new-chats-cancel")
                         .label(tr(keys::CANCEL))
@@ -758,20 +759,25 @@ impl QiroApp {
                         .child(pill(tr(keys::Q_CHATLIST_PREMIUM), plus, premium, cx)),
                 );
             }
-            let mut footer = div().flex().justify_end().gap_2().child(
-                Button::new("folder-limit-close")
-                    .label(if premium {
-                        "OK"
-                    } else {
-                        tr(keys::Q_CHATLIST_NOT_NOW)
-                    })
-                    .ghost()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.folders.limit_box = None;
-                        cx.notify();
-                        this.close_kit_dialog_if_done(DialogKind::FolderLimit, window, cx);
-                    })),
-            );
+            let mut footer = div()
+                .flex()
+                .justify_end()
+                .gap_2()
+                .flex_wrap_reverse()
+                .child(
+                    Button::new("folder-limit-close")
+                        .label(if premium {
+                            "OK"
+                        } else {
+                            tr(keys::Q_CHATLIST_NOT_NOW)
+                        })
+                        .ghost()
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.folders.limit_box = None;
+                            cx.notify();
+                            this.close_kit_dialog_if_done(DialogKind::FolderLimit, window, cx);
+                        })),
+                );
             if !premium {
                 footer = footer.child(
                     Button::new("folder-limit-premium")

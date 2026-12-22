@@ -71,6 +71,7 @@ impl QiroApp {
                         // Qiro `BoxParts::CardRadius` (22).
                         .rounded(px(22.))
                         .overflow_hidden()
+                        .clip_rounded()
                         .shadow(crate::ui::chrome::frames::card_shadow(theme))
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .child(self.playlist_panel(user_id, cx)),
@@ -214,12 +215,7 @@ impl QiroApp {
         let tab_name = active_tab.label_in(is_channel).to_lowercase();
         let content: AnyElement = match status {
             SharedMediaTabStatus::Idle | SharedMediaTabStatus::Loading { .. } => {
-                EmptyState::loading("shared-media-loading")
-                    .hint(tr_with(
-                        keys::Q_OPS_LOADING_2,
-                        &[("to_lowercase", &tab_name)],
-                    ))
-                    .into_any_element()
+                super::scroll_load::waiting_block("shared-media-loading").into_any_element()
             }
             SharedMediaTabStatus::Failed(_) => {
                 EmptyState::new("shared-media-failed", IconName::TriangleAlert)
@@ -231,7 +227,9 @@ impl QiroApp {
                     .action(
                         Button::new("shared-media-retry")
                             .label(tr(keys::Q_OPS_RETRY))
-                            .outline()
+                            .secondary()
+                            .small()
+                            .rounded_full()
                             .accessibility_label(tr(keys::Q_OPS_RETRY_LOADING_SHARED_MEDIA))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.retry_shared_media_ui(cx);

@@ -8,6 +8,7 @@
 //! features Qiro does not have answer with the bridge's own failure
 //! events ([`refusal`]) so the app does not wait forever.
 
+use crate::lang::{keys, tr};
 use qiro_webview_protocol::MAX_WEB_APP_EVENT_BYTES;
 use serde_json::{Map, Value, json};
 
@@ -566,8 +567,8 @@ fn popup_spec(args: &Map<String, Value>) -> Result<PopupSpec, BridgeError> {
         }
         let text: String = match kind {
             "ok" => "OK".into(),
-            "close" => "Close".into(),
-            "cancel" => "Cancel".into(),
+            "close" => tr(keys::CLOSE).into(),
+            "cancel" => tr(keys::CANCEL).into(),
             _ => button
                 .get("text")
                 .and_then(Value::as_str)
@@ -588,7 +589,7 @@ fn popup_spec(args: &Map<String, Value>) -> Result<PopupSpec, BridgeError> {
         buttons.push(PopupButtonSpec {
             id: String::new(),
             kind: "close".into(),
-            text: "Close".into(),
+            text: tr(keys::CLOSE).into(),
         });
     }
     if buttons.len() > MAX_POPUP_BUTTONS {

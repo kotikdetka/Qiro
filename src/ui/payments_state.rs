@@ -6,6 +6,15 @@ use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::*;
 use qiro::lang::{keys, tr};
 
+/// What the gift recipient list picks someone for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum GiftPurpose {
+    /// "Send a Gift": Premium, a gift, or Stars as a gift.
+    Gift,
+    /// "Gift Stars" from the Stars page: then the packs for them.
+    Stars,
+}
+
 /// What the send-gift box and the resale buy step ask beside the message.
 /// One value, replaced whole when a box or step begins, so no choice of an
 /// earlier recipient or listing carries over.
@@ -42,9 +51,9 @@ pub(crate) struct PaymentUi {
     /// Stars, members to award, countries (`stars_gift_ui`,
     /// `giveaway_pick_ui`).
     pub(super) pick_search: Entity<InputState>,
-    /// "Gift Premium or Stars", the gift recipient list, is open
-    /// (`gift_recipients_ui`).
-    pub(super) gift_recipients_open: bool,
+    /// The gift recipient list (`gift_recipients_ui`), open for a gift or
+    /// for Stars; every place that picks who gets one opens this list.
+    pub(super) gift_recipients: Option<GiftPurpose>,
     /// Its search field.
     pub(super) gift_recipient_search: Entity<InputState>,
     /// The scroll region of the giveaway dialog, which pages the members
@@ -224,7 +233,7 @@ impl PaymentUi {
             }),
             gift_inputs: SendGiftInputs::default(),
             pick_search,
-            gift_recipients_open: false,
+            gift_recipients: None,
             gift_recipient_search,
             pick_scroll: ScrollHandle::new(),
             subs_scroll: ScrollHandle::new(),

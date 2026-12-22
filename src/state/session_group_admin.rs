@@ -3,6 +3,7 @@
 //! gates), the cached toggle values, and the follow-up steps that chain
 //! after a basic group upgrade or a history change.
 use super::*;
+use crate::lang::{keys, tr};
 use crate::telegram::envelope::{ChatAvailableReactions, ReactionType};
 
 /// tdesktop's `forum_upgrade_participants_min` default (200): a group with
@@ -505,10 +506,8 @@ impl Session {
 /// The note shown when a waiting group-admin step could not run.
 pub(crate) fn admin_followup_failure_note(linking: bool) -> String {
     if linking {
-        "could not link the discussion group".to_string()
+        tr(keys::Q_CORE_COULD_NOT_LINK_THE_DISCUSSION_GROUP).to_string()
     } else {
-        "the group was upgraded, but the setting could not be applied; \
-         open the group settings to retry"
-            .to_string()
+        tr(keys::Q_CORE_THE_GROUP_WAS_UPGRADED_BUT_THE_SETTING).to_string()
     }
 }

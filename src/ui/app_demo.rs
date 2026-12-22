@@ -28,6 +28,7 @@ impl QiroApp {
             // tests answer it instead, so no read ever starts.
             qiro::link_handler::demo_pin(Some(qiro::link_handler::LinkHandlerState::Unset));
         }
+        super::language_state::LanguageUi::install_cached(demo.is_some(), cx);
         super::tooltip_timing::install(cx);
         super::image_budget::start_sweeper(cx);
         qiro::media_tools::warm_up();
@@ -287,6 +288,9 @@ impl QiroApp {
             cx.notify();
         })
         .detach();
+        // A popup of the kit's closed: draw, so it fades out (`layer_fade`).
+        cx.observe_global::<gpui_kit::base::PopupsClosed>(|_, cx| cx.notify())
+            .detach();
         // Remember the window's geometry when the user moves or resizes it.
         cx.observe_window_bounds(window, |this, window, cx| {
             this.schedule_window_state_save(window, cx);

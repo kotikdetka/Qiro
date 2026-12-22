@@ -2,6 +2,7 @@
 //! new-login alert review and the terms of service accept.
 use super::*;
 use crate::ids::RequestId;
+use crate::lang::{keys, tr};
 use crate::state::RequestPurpose;
 use crate::state::SettingsPurpose;
 use crate::telegram::requests::{
@@ -70,8 +71,10 @@ impl<S: JsonSender> ConnectDriver<S> {
                 self.session.requests.take(extra);
                 // This one and the ones not sent yet will not be answered.
                 for id in ids.iter().skip(at).copied() {
-                    self.session
-                        .login_review_unsent(id, "Could not review the new login.".into());
+                    self.session.login_review_unsent(
+                        id,
+                        tr(keys::Q_CORE_COULD_NOT_REVIEW_THE_NEW_LOGIN).into(),
+                    );
                 }
                 return Err(err);
             }
@@ -90,7 +93,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             return Err(ConnectSendError::InvalidRequest);
         }
         // The box cannot be closed: a press that cannot go out says why.
-        let not_sent = "Could not send your answer. Please try again.";
+        let not_sent = tr(keys::Q_CORE_COULD_NOT_SEND_YOUR_ANSWER_PLEASE_TRY);
         if !self.chats_path_active() {
             self.session.settings.notices.terms.fail_accept(not_sent);
             return Err(ConnectSendError::InvalidRequest);

@@ -59,50 +59,56 @@ pub(in crate::ui) fn unread_mark<E: ParentElement + Styled + FluentBuilder>(
 const NOTE_RADIUS: f32 = 24.;
 
 /// A note in place of the history ("Choose a topic", "No messages in this
-/// topic yet"): Classic's plain text at the pane's top (`classic`), or,
-/// over cards, Web K's service bubble centred on the wallpaper, so the
-/// text never sits bare on the pattern.
+/// topic yet", a failed load): Web K's service bubble centred on the
+/// wallpaper, so the text never sits bare on the pattern.
 pub(in crate::ui) fn pane_note(
-    classic: impl FnOnce() -> AnyElement,
     title: SharedString,
     body: SharedString,
-    ink: &MarkInk,
-    metrics: &ChromeMetrics,
+    pill: Hsla,
+    text: Hsla,
 ) -> AnyElement {
-    match metrics.look {
-        Look::Lines => classic(),
-        Look::Cards => div()
-            .flex_1()
+    pane_bubble(
+        div()
+            .max_w(px(320.))
             .flex()
+            .flex_col()
             .items_center()
-            .justify_center()
-            .p_6()
-            .child(
-                div()
-                    .max_w(px(320.))
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .gap_1()
-                    .px_4()
-                    .pt_3()
-                    .pb(px(14.))
-                    .rounded(px(NOTE_RADIUS))
-                    .bg(ink.pill)
-                    .text_color(ink.text)
-                    .text_center()
-                    .child(div().font_semibold().child(title))
-                    .child(div().text_sm().opacity(0.8).child(body)),
-            )
-            .into_any_element(),
-    }
+            .gap_1()
+            .px_4()
+            .pt_3()
+            .pb(px(14.))
+            .text_center()
+            .child(div().font_semibold().child(title))
+            .child(div().text_sm().opacity(0.8).child(body)),
+        pill,
+        text,
+    )
+}
+
+/// The service bubble of [`pane_note`] around any content.
+pub(in crate::ui) fn pane_bubble(content: impl IntoElement, pill: Hsla, text: Hsla) -> AnyElement {
+    div()
+        .flex_1()
+        .flex()
+        .items_center()
+        .justify_center()
+        .p_6()
+        .child(
+            div()
+                .flex()
+                .rounded(px(NOTE_RADIUS))
+                .bg(pill)
+                .text_color(text)
+                .child(content),
+        )
+        .into_any_element()
 }
 
 /// A sponsored message's card in the history: the kit's corners, or a
 /// bubble's (Web K draws the ad as a bubble, `$bubble-border-radius-big`).
 pub(in crate::ui) fn sponsored_corners<E: Styled>(this: E, metrics: &ChromeMetrics) -> E {
     match metrics.look {
-        Look::Lines => this.rounded_lg(),
+        Look::Lines => this.rounded(px(16.)),
         Look::Cards => this.rounded(px(SPONSORED_RADIUS)),
     }
 }

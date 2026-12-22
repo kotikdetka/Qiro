@@ -3,13 +3,8 @@
 
 use super::app::QiroApp;
 use super::demo::demo_file_json;
-use super::message_media::waveform_row;
 use super::recording_state::CaptureFor;
-use super::*;
 use crate::ui::status_note::StatusNote;
-use gpui_kit::component::button::*;
-use gpui_kit::component::*;
-use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::composer::ComposerReplyTo;
 use qiro::diagnostics::DiagnosticSink;
@@ -18,7 +13,6 @@ use qiro::lang::{keys, tr, tr_with};
 use qiro::playback::PlaybackClock;
 use qiro::send_rights::SendKind;
 use qiro::telegram::client::copy_and_parse;
-use qiro::voice::{RecordBarFacts, RecordControl, format_voice_duration, record_controls};
 use std::sync::Arc;
 /// MED2: the record button's mode (TGX `preferVideoMode`, persisted in
 /// `MediaPrefs`). Desktop mapping of TGX's hold-to-record / tap-to-switch:
@@ -184,19 +178,26 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// MED2: Cancel / Esc on an unlocked recording opens the confirm row
+    /// MED2: Cancel / Esc on an unlocked recording asks in a box
     /// instead of discarding silently.
     pub(super) fn request_discard_recording(&mut self, cx: &mut Context<Self>) {
-        // MED2 fix-up: locked recordings CAN be cancelled — the confirm
-        // row still guards against accidental discards. Esc stays locked.
+        // MED2 fix-up: locked recordings CAN be cancelled — the box
+        // still guards against accidental discards. Esc stays locked.
         if !self.recording_active() {
             return;
         }
         self.recording.set_discard_confirming(true);
+        self.open_box(crate::ui::shell::DialogKind::DiscardRecording);
         cx.notify();
     }
 
-    /// MED2: the confirm row's Discard button — performs the discard.
+    /// The discard box's Cancel: the recording goes on.
+    pub(super) fn keep_recording(&mut self, cx: &mut Context<Self>) {
+        self.recording.set_discard_confirming(false);
+        cx.notify();
+    }
+
+    /// The discard box's red button — performs the discard.
     pub(super) fn confirm_discard_recording(&mut self, cx: &mut Context<Self>) {
         self.cancel_recording(cx);
     }
@@ -333,7 +334,7 @@ impl QiroApp {
     }
 
     /// Self-destructing messages exist only in private chats.
-    fn once_allowed(&self) -> bool {
+    pub(super) fn once_allowed(&self) -> bool {
         let recording_chat = self.recording.origin().flatten().or(self.viewed_chat());
         self.once_allowed_in(recording_chat)
     }
@@ -503,246 +504,5 @@ impl QiroApp {
                 let _ = live.driver.sync_voice_recording(origin, voice, now_ms);
             }
         }
-    }
-
-    /// MED2: the record bar for voice and round video-note captures:
-    /// elapsed time + waveform (voice only), Lock/Unlock (TGX `RecordLockView`,
-    /// desktop-mapped), Cancel (asks for confirmation), Send. A locked
-    /// recording ignores Esc.
-    pub(super) fn record_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let video = self.recording.video().is_some();
-        let seconds = if video {
-            self.recording
-                .video()
-                .map(|capture| capture.elapsed_secs())
-                .unwrap_or(0)
-        } else {
-            self.recording
-                .voice()
-                .map(|capture| capture.elapsed_secs())
-                .unwrap_or(0)
-        };
-        let bars = self
-            .recording
-            .voice()
-            .map(|capture| capture.live_bars())
-            .unwrap_or_default();
-        let paused = !video
-            && self
-                .recording
-                .voice()
-                .is_some_and(|capture| capture.is_paused());
-        let previewing = self
-            .recording
-            .preview()
-            .is_some_and(|clock| clock.is_playing());
-        // While a paused recording plays, the time and the lit part of the
-        // waveform follow the playhead.
-        let (shown_seconds, lit) = match self.recording.preview() {
-            Some(clock) if paused => (clock.elapsed_secs().floor() as i32, clock.fraction() as f32),
-            _ => (seconds, 1.0),
-        };
-        let label = format!(
-            "{} {} {}",
-            if paused {
-                tr(keys::Q_MISC_PAUSED_2)
-            } else {
-                tr(keys::Q_MISC_RECORDING)
-            },
-            if video {
-                tr(keys::Q_MISC_VIDEO_MESSAGE)
-            } else {
-                tr(keys::Q_MISC_VOICE_MESSAGE)
-            },
-            format_voice_duration(seconds),
-        );
-        // A pulsing red dot while recording; on a paused recording a play
-        // button takes its place (tdesktop's listen state).
-        let leading = if paused {
-            let control = RecordControl::Preview;
-            Button::new("record-preview")
-                .icon(if previewing {
-                    gpui_kit::assets::IconName::Pause
-                } else {
-                    gpui_kit::assets::IconName::Play
-                })
-                .primary()
-                .rounded_full()
-                .small()
-                .tooltip(control.label(previewing))
-                .accessibility_label(control.label(previewing))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.toggle_record_preview(cx);
-                }))
-                .into_any_element()
-        } else {
-            div()
-                .size(px(10.))
-                .flex_none()
-                .rounded_full()
-                .bg(danger())
-                .with_animation(
-                    "record-pulse",
-                    Animation::new(std::time::Duration::from_millis(1200))
-                        .repeat()
-                        .with_easing(pulsating_between(0.35, 1.0)),
-                    |dot, delta| dot.opacity(delta),
-                )
-                .into_any_element()
-        };
-        div()
-            .id("voice-record-bar")
-            .role(gpui_kit::Role::Group)
-            .aria_label(label)
-            .flex()
-            .items_center()
-            .gap_3()
-            .child(leading)
-            .child(
-                div()
-                    .text_sm()
-                    .font_medium()
-                    .flex_none()
-                    .child(format_voice_duration(shown_seconds)),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .when(video, |this| {
-                        this.text_sm()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(tr(keys::Q_MISC_VIDEO_MESSAGE_2))
-                    })
-                    .when(!video, |this| {
-                        this.child(waveform_row(0, &bars, accent().into(), lit))
-                    }),
-            )
-            .child(self.record_bar_actions(cx))
-            // The pulsing dot above redraws the bar while it records; a
-            // paused recording's preview that plays redraws the playhead from
-            // the frame clock too.
-            .when(previewing, |bar| {
-                bar.child(
-                    canvas(
-                        |_, _, _| (),
-                        |_, _, window, _| window.request_animation_frame(),
-                    )
-                    .absolute()
-                    .size_0(),
-                )
-            })
-    }
-
-    /// MED2: the record bar's right-side row — either the normal
-    /// Lock/Cancel/Send buttons or the discard-confirmation row.
-    pub(super) fn record_bar_actions(&self, cx: &mut Context<Self>) -> AnyElement {
-        if self.recording.discard_confirming() {
-            return div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .child(div().text_sm().child(tr(keys::Q_MISC_DISCARD_RECORDING)))
-                .child(
-                    Button::new("discard-record-confirm")
-                        .label(tr(keys::Q_MISC_DISCARD))
-                        .danger()
-                        .small()
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.confirm_discard_recording(cx);
-                        })),
-                )
-                .child(
-                    Button::new("keep-recording")
-                        .label(tr(keys::Q_MISC_KEEP))
-                        .ghost()
-                        .small()
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.recording.set_discard_confirming(false);
-                            cx.notify();
-                        })),
-                )
-                .into_any_element();
-        }
-        let video = self.recording.video().is_some();
-        let paused = !video
-            && self
-                .recording
-                .voice()
-                .is_some_and(|capture| capture.is_paused());
-        let controls = record_controls(RecordBarFacts {
-            video,
-            paused,
-            once_allowed: !video && self.once_allowed(),
-        });
-        let mut row = div().flex().items_center().gap_1();
-        for control in controls {
-            row = row.child(match control {
-                RecordControl::Lock => Button::new("lock-record")
-                    .icon(gpui_kit::assets::IconName::Lock)
-                    .ghost()
-                    .selected(self.recording.locked())
-                    .tooltip(if self.recording.locked() {
-                        tr(keys::Q_MISC_LOCKED_ESC_WONT_CANCEL_CLICK)
-                    } else {
-                        tr(keys::Q_MISC_LOCK_HANDS_FREE_RECORDING_ESC)
-                    })
-                    .accessibility_label(control.label(self.recording.locked()))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.toggle_record_lock(cx);
-                    }))
-                    .into_any_element(),
-                RecordControl::Pause | RecordControl::Resume => {
-                    let resume = control == RecordControl::Resume;
-                    Button::new("pause-record")
-                        .icon(if resume {
-                            gpui_kit::assets::IconName::Mic
-                        } else {
-                            gpui_kit::assets::IconName::Pause
-                        })
-                        .ghost()
-                        .tooltip(control.label(false))
-                        .accessibility_label(control.label(false))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.toggle_record_pause(cx);
-                        }))
-                        .into_any_element()
-                }
-                // The play button leads the bar while paused.
-                RecordControl::Preview => div().into_any_element(),
-                RecordControl::PlayOnce => Button::new("once-record")
-                    .label(tr(keys::Q_MISC_PLAY_ONCE))
-                    .ghost()
-                    .small()
-                    .selected(self.recording.play_once())
-                    .tooltip(control.label(self.recording.play_once()))
-                    .accessibility_label(control.label(self.recording.play_once()))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.toggle_record_once(cx);
-                    }))
-                    .into_any_element(),
-                RecordControl::Discard => Button::new("cancel-record")
-                    .icon(gpui_kit::assets::IconName::Trash)
-                    .ghost()
-                    .tooltip(control.label(false))
-                    .accessibility_label(control.label(false))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.request_discard_recording(cx);
-                    }))
-                    .into_any_element(),
-                RecordControl::Send => Button::new("send-record")
-                    .icon(gpui_kit::assets::IconName::Send)
-                    .primary()
-                    .rounded_full()
-                    .tooltip(control.label(false))
-                    .accessibility_label(control.label(false))
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.send_recording(window, cx);
-                    }))
-                    .into_any_element(),
-            });
-        }
-        row.into_any_element()
     }
 }

@@ -98,6 +98,8 @@
 "lng_action_proximity_distance_km#one" = "{count} km";
 "lng_action_proximity_distance_km#other" = "{count} km";
 "lng_action_webview_data_done" = "Data from the \"{text}\" button was transferred to the bot.";
+"lng_action_gift_got_subtitle" = "Gift from {user}";
+"lng_action_gift_sent_subtitle" = "Gift for {user}";
 "lng_action_gift_received" = "{user} sent you a gift for {cost}";
 "lng_action_gift_received_sold" = "{user} sold you a gift for {cost}";
 "lng_action_gift_unique_received" = "{user} sent you a unique collectible item";

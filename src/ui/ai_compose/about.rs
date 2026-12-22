@@ -83,7 +83,7 @@ impl QiroApp {
                 div()
                     .pt_0p5()
                     .text_color(cx.theme().primary)
-                    .child(Icon::new(icon).size(px(18.))),
+                    .child(crate::ui::pressable::row_icon(icon)),
             )
             .child(
                 v_flex()

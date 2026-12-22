@@ -773,9 +773,16 @@ impl Session {
         // The emoji repeated over the open profile's cover.
         if let Some(crate::state::InfoPanelTarget::User(user_id)) = self.users_state.open_info_panel
             && let Some(user) = self.user(user_id)
-            && user.profile_background_custom_emoji_id > 0
         {
             ids.push(user.profile_background_custom_emoji_id);
+            ids.extend(user.worn_gift.map(|gift| gift.pattern_id));
+        }
+        if let Some(look) = self
+            .info_panel_chat()
+            .and_then(|id| self.chats_state.chat_looks.get(&id.0))
+        {
+            ids.push(look.profile_background_custom_emoji_id);
+            ids.extend(look.worn_gift.map(|gift| gift.pattern_id));
         }
         // Your own status after your name in the main menu header, and
         // your cover's emoji (the color box previews it).

@@ -25,7 +25,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use crate::business_info::{BusinessLocation, OpeningHours};
-use crate::lang::{keys, tr};
+use crate::lang::{keys, tr, tr_with, trn};
 use serde_json::{Value, json};
 
 /// The quick reply shortcut that holds the greeting messages.
@@ -468,11 +468,11 @@ pub enum BusinessSettingKind {
 impl BusinessSettingKind {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Greeting => "greeting message",
-            Self::Away => "away message",
-            Self::OpeningHours => "business hours",
+            Self::Greeting => tr(keys::Q_CORE_GREETING_MESSAGE),
+            Self::Away => tr(keys::Q_CORE_AWAY_MESSAGE),
+            Self::OpeningHours => tr(keys::Q_OPS_BUSINESS_HOURS_2),
             Self::Location => "location",
-            Self::StartPage => "start page",
+            Self::StartPage => tr(keys::Q_CORE_START_PAGE),
         }
     }
 }
@@ -480,7 +480,13 @@ impl BusinessSettingKind {
 /// The line for a refused save. `reason` is the error class in words
 /// (Qiro never keeps TDLib's message text).
 pub fn save_error_line(kind: BusinessSettingKind, reason: &str) -> String {
-    format!("Couldn't save the {}: {reason}", kind.label())
+    tr_with(
+        keys::Q_CORE_COULDNT_SAVE_THE,
+        &[
+            ("kind", &kind.label().to_string()),
+            ("reason", &reason.to_string()),
+        ],
+    )
 }
 
 /// tdesktop's `_canHave`: a greeting or away message can be turned on
@@ -493,19 +499,17 @@ pub fn can_enable(shortcuts_with_messages: usize, limit: usize, own_has_messages
 /// "You have too many quick replies..." for the greeting / away switch.
 pub fn limit_reached_line(kind: BusinessSettingKind) -> &'static str {
     match kind {
-        BusinessSettingKind::Away => {
-            "You have too many quick replies. Remove one to add an away message."
-        }
-        _ => "You have too many quick replies. Remove one to add a greeting message.",
+        BusinessSettingKind::Away => tr(keys::Q_CORE_YOU_HAVE_TOO_MANY_QUICK_REPLIES_REMOVE),
+        _ => tr(keys::Q_CORE_YOU_HAVE_TOO_MANY_QUICK_REPLIES_REMOVE_2),
     }
 }
 
 /// "7 days" (tdesktop `lng_days`).
 pub fn days_label(days: i32) -> String {
     if days == 1 {
-        "1 day".to_string()
+        tr(keys::Q_OPS_RESTRICT_DAY).to_string()
     } else {
-        format!("{days} days")
+        trn(keys::DAYS, days)
     }
 }
 

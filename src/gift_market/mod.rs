@@ -10,6 +10,7 @@
 //! `ui::gift_resale_ui`, `ui::gift_auction_ui` and `ui::gift_craft_ui`.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr, tr_with};
 mod auction;
 mod auction_text;
 mod craft;
@@ -117,18 +118,23 @@ pub fn parse_payload(type_name: &str, value: &Value) -> Option<GiftMarketPayload
 /// never TDLib's text (it can carry private data).
 pub fn error_note(purpose: GiftMarketPurpose, reason: &str) -> String {
     let what = match purpose {
-        GiftMarketPurpose::SearchResale { .. } => "load the gifts on sale",
-        GiftMarketPurpose::BuyResale => "buy the gift",
-        GiftMarketPurpose::AuctionState { .. } => "load the auction",
-        GiftMarketPurpose::OpenAuction | GiftMarketPurpose::CloseAuction => "follow the auction",
-        GiftMarketPurpose::PlaceBid { .. } => "place the bid",
-        GiftMarketPurpose::IncreaseBid { .. } => "raise the bid",
-        GiftMarketPurpose::AcquiredGifts { .. } => "load the bought gifts",
-        GiftMarketPurpose::UpgradePreview { .. } => "load the gift variants",
-        GiftMarketPurpose::GiftsForCrafting { .. } => "load the gifts for crafting",
-        GiftMarketPurpose::Craft => "craft the gift",
+        GiftMarketPurpose::SearchResale { .. } => tr(keys::Q_CORE_LOAD_THE_GIFTS_ON_SALE),
+        GiftMarketPurpose::BuyResale => tr(keys::Q_CORE_BUY_THE_GIFT),
+        GiftMarketPurpose::AuctionState { .. } => tr(keys::Q_CORE_LOAD_THE_AUCTION),
+        GiftMarketPurpose::OpenAuction | GiftMarketPurpose::CloseAuction => {
+            tr(keys::Q_CORE_FOLLOW_THE_AUCTION)
+        }
+        GiftMarketPurpose::PlaceBid { .. } => tr(keys::Q_CORE_PLACE_THE_BID),
+        GiftMarketPurpose::IncreaseBid { .. } => tr(keys::Q_CORE_RAISE_THE_BID),
+        GiftMarketPurpose::AcquiredGifts { .. } => tr(keys::Q_CORE_LOAD_THE_BOUGHT_GIFTS),
+        GiftMarketPurpose::UpgradePreview { .. } => tr(keys::Q_CORE_LOAD_THE_GIFT_VARIANTS),
+        GiftMarketPurpose::GiftsForCrafting { .. } => tr(keys::Q_CORE_LOAD_THE_GIFTS_FOR_CRAFTING),
+        GiftMarketPurpose::Craft => tr(keys::Q_CORE_CRAFT_THE_GIFT),
     };
-    format!("Couldn't {what}: {reason}.")
+    tr_with(
+        keys::Q_CORE_COULDNT,
+        &[("what", &what.to_string()), ("reason", &reason.to_string())],
+    )
 }
 
 fn int(value: Option<&Value>) -> i64 {
@@ -159,14 +165,4 @@ fn array<'a>(value: &'a Value, key: &str) -> impl Iterator<Item = &'a Value> {
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-}
-
-/// "1 Model" / "5 Models": tdesktop's `#one` / `#other` pair.
-fn plural(count: i64, one: &str, other: &str) -> String {
-    let n = crate::premium_hub::group_digits(count);
-    if count == 1 {
-        format!("{n} {one}")
-    } else {
-        format!("{n} {other}")
-    }
 }

@@ -5,49 +5,26 @@
 use super::join::ProgramRow;
 use super::setup::STARREF_TOS_URL;
 use super::*;
+use crate::ui::chrome::person_row::waiting_people;
 use crate::ui::os_open::open_link_in;
+use crate::ui::shell::dialog_title;
 use crate::ui::shell::{DialogKind, QiroShell};
 use crate::ui::status_note::StatusNote;
+use crate::ui::ton_wallet_details::facts;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
-use gpui_kit::component::spinner::Spinner;
 use qiro::earn::*;
 use qiro::lang::{keys, tr, tr_with, trn_with};
 use std::time::{Duration, Instant};
 
 use crate::ui::shell::one_shot_dialog_content as one_shot;
 /// A centered box title (tdesktop `st::boxTitle` with `al_top`).
-fn box_title(text: impl Into<SharedString>) -> Div {
-    div()
-        .flex()
-        .justify_center()
-        .text_lg()
-        .font_semibold()
-        .child(text.into())
-}
 
 /// A centered paragraph (tdesktop `st::starrefCenteredText`).
 fn centered(text: impl Into<SharedString>) -> Div {
     div().text_sm().text_center().child(text.into())
-}
-
-/// A table row of the confirmation (tdesktop `giveawayGiftCodeTable`).
-fn table_row(label: &'static str, value: String, cx: &App) -> Div {
-    div()
-        .flex()
-        .border_1()
-        .border_color(cx.theme().border)
-        .child(
-            div()
-                .w(px(120.))
-                .p_2()
-                .bg(cx.theme().secondary)
-                .text_sm()
-                .child(label),
-        )
-        .child(div().flex_1().p_2().text_sm().child(value))
 }
 
 /// The join box's recipients: the user's list without the bot and with
@@ -95,6 +72,13 @@ fn opened_through(users: i64, app: &str) -> String {
             &[("app", app)],
         ),
     }
+}
+
+/// What a pair of photos stands for (tdesktop `UserpicsTransferType`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(in crate::ui) enum Transfer {
+    StarRefJoin,
+    Boost,
 }
 
 impl QiroApp {
@@ -163,11 +147,15 @@ impl QiroApp {
                 return dialog.on_close(on_close);
             };
             let exists = setup.exists();
-            let mut body = div()
-                .flex()
-                .flex_col()
-                .gap_3()
-                .child(box_title(tr(keys::Q_MONEY_WARNING)));
+            let mut body =
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(14.))
+                    .child(crate::ui::confirm_boxes::confirm_head(
+                        None,
+                        tr(keys::Q_MONEY_WARNING),
+                    ));
             let action = match confirm {
                 SetupConfirm::Save => {
                     body = body
@@ -176,39 +164,34 @@ impl QiroApp {
                         } else {
                             tr(keys::STAR_REF_WARNING_TEXT)
                         }))
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .rounded(px(16.))
-                                .overflow_hidden()
-                                .child(table_row(
-                                    tr(keys::Q_MONEY_COMMISSION),
-                                    format_commission(setup.params.commission_per_mille),
-                                    cx,
-                                ))
-                                .child(table_row(
-                                    tr(keys::Q_MONEY_DURATION),
-                                    format_program_duration(setup.params.month_count),
-                                    cx,
-                                )),
-                        );
-                    Button::new("earn-setup-confirm")
-                        .label(if exists {
+                        .child(facts([
+                            (
+                                tr(keys::Q_MONEY_COMMISSION).to_string(),
+                                format_commission(setup.params.commission_per_mille),
+                            ),
+                            (
+                                tr(keys::Q_MONEY_DURATION).to_string(),
+                                format_program_duration(setup.params.month_count),
+                            ),
+                        ]));
+                    crate::ui::confirm_boxes::box_button(
+                        "earn-setup-confirm",
+                        if exists {
                             tr(keys::Q_MONEY_UPDATE)
                         } else {
                             tr(keys::Q_MONEY_START)
-                        })
-                        .primary()
-                        .loading(setup.is_saving())
-                        .disabled(setup.is_saving())
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.earn_call(
-                                tr(keys::Q_MONEY_COULDNT_SAVE_THE_AFFILIATE_PROGRAM),
-                                cx,
-                                |driver| driver.save_starref_program(),
-                            );
-                        }))
+                        },
+                        false,
+                    )
+                    .loading(setup.is_saving())
+                    .disabled(setup.is_saving())
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.earn_call(
+                            tr(keys::Q_MONEY_COULDNT_SAVE_THE_AFFILIATE_PROGRAM),
+                            cx,
+                            |driver| driver.save_starref_program(),
+                        );
+                    }))
                 }
                 SetupConfirm::End => {
                     body = body
@@ -218,44 +201,45 @@ impl QiroApp {
                         )))
                         .child(Self::bullet(tr(keys::STAR_REF_WARNING_IF_END2)))
                         .child(Self::bullet(tr(keys::Q_MONEY_YOU_WILL_BE_ABLE_TO)));
-                    Button::new("earn-setup-end-confirm")
-                        .label(tr(keys::Q_MONEY_END_ANYWAY))
-                        .danger()
-                        // A save in flight makes the driver ignore an End.
-                        .disabled(setup.is_saving())
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            // tdesktop closes this box before the request.
-                            this.earn_call(
-                                tr(keys::Q_MONEY_COULDNT_END_THE_AFFILIATE_PROGRAM),
-                                cx,
-                                |driver| driver.end_starref_program(),
-                            );
-                            this.close_setup_confirm(cx);
-                            this.close_kit_dialog_if_done(DialogKind::EarnSetupConfirm, window, cx);
-                        }))
+                    crate::ui::confirm_boxes::box_button(
+                        "earn-setup-end-confirm",
+                        tr(keys::Q_MONEY_END_ANYWAY),
+                        true,
+                    )
+                    // A save in flight makes the driver ignore an End.
+                    .disabled(setup.is_saving())
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        // tdesktop closes this box before the request.
+                        this.earn_call(
+                            tr(keys::Q_MONEY_COULDNT_END_THE_AFFILIATE_PROGRAM),
+                            cx,
+                            |driver| driver.end_starref_program(),
+                        );
+                        this.close_setup_confirm(cx);
+                        this.close_kit_dialog_if_done(DialogKind::EarnSetupConfirm, window, cx);
+                    }))
                 }
             };
             let footer = div()
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .w_full()
                 .child(
-                    Button::new("earn-setup-cancel")
-                        .debug_selector(|| "earn-setup-cancel".into())
-                        .label(tr(keys::CANCEL))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.close_setup_confirm(cx);
-                            this.close_kit_dialog_if_done(DialogKind::EarnSetupConfirm, window, cx);
-                        })),
+                    crate::ui::confirm_boxes::box_button(
+                        "earn-setup-cancel",
+                        tr(keys::CANCEL),
+                        false,
+                    )
+                    .debug_selector(|| "earn-setup-cancel".into())
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.close_setup_confirm(cx);
+                        this.close_kit_dialog_if_done(DialogKind::EarnSetupConfirm, window, cx);
+                    })),
                 )
                 .child(action);
-            dialog
-                .overlay(true)
-                .content(one_shot(body.into_any_element()))
-                .footer(footer)
-                .on_close(on_close)
+            crate::ui::confirm_boxes::confirm_look(dialog, body, footer).on_close(on_close)
         })
     }
 
@@ -309,6 +293,9 @@ impl QiroApp {
             };
             let mut rows = div()
                 .id("earn-programs-list")
+                .p(px(4.))
+                .rounded(px(22.))
+                .bg(cx.theme().tokens.group_box)
                 .max_h(px(420.))
                 .overflow_y_scroll()
                 .track_scroll(&this.earn.box_scroll)
@@ -335,13 +322,13 @@ impl QiroApp {
                         .cursor_pointer()
                         .role(gpui_kit::Role::Button)
                         .tab_index(0)
-                        .hover(|s| s.bg(cx.theme().secondary))
+                        .hover(|s| s.bg(crate::ui::pressable::hover_fill(cx.theme())))
                         .text_color(cx.theme().primary)
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.close_programs_box(cx);
                             this.close_kit_dialog_if_done(DialogKind::EarnPrograms, window, cx);
                         }))
-                        .child(Icon::new(IconName::Plus).size(px(20.)))
+                        .child(crate::ui::pressable::row_icon(IconName::Plus))
                         .child(div().text_sm().font_semibold().child(tr_with(
                             keys::Q_MONEY_ADD_2,
                             &[(
@@ -363,18 +350,14 @@ impl QiroApp {
             if list.load.is_failed() {
                 rows = rows.child(this.programs_retry_row("earn-box-retry", false, true, cx));
             } else if !list.load.has_first_page() {
-                rows = rows.child(about(tr(keys::Q_MONEY_LOADING_2)).py_2());
+                rows = rows.children(waiting_people(4));
             } else if list.load.is_loading() {
-                rows = rows.child(div().flex().justify_center().py_2().child(Spinner::new()));
+                rows = rows.children(waiting_people(1));
             }
-            let body = div()
-                .flex()
-                .flex_col()
-                .gap_2()
-                .child(box_title(tr(keys::Q_MONEY_AFFILIATE_PROGRAMS)))
-                .child(rows);
+            let body = div().flex().flex_col().gap_2().child(rows);
             dialog
                 .overlay(true)
+                .title(dialog_title(tr(keys::Q_MONEY_AFFILIATE_PROGRAMS)))
                 .content(one_shot(body.into_any_element()))
                 .on_close(on_close)
         })
@@ -388,53 +371,61 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// The bot's photo, an arrow and the recipient's with the Premium
-    /// star disc on its corner (tdesktop `CreateUserpicsTransfer` with
-    /// `StarRefJoin`: 60 px photos 42 px apart, `starrefJoinIcon` on a
-    /// gradient disc ringed in the window color).
-    fn transfer_userpics(
+    /// Two photos with an arrow between them, one with a gradient disc on
+    /// its corner (tdesktop `CreateUserpicsTransfer`: 60 px photos 42 px
+    /// apart, the disc ringed in the window color). Joining a program puts
+    /// a star on the recipient, moving a boost a bolt on the chat it
+    /// leaves; with no `from` the target stands alone.
+    pub(in crate::ui) fn transfer_userpics(
         &self,
         session: &Session,
-        bot: EarnPeer,
-        recipient: EarnPeer,
+        from: Option<EarnPeer>,
+        to: EarnPeer,
+        kind: Transfer,
         cx: &App,
     ) -> Div {
-        let disc = div()
-            .debug_selector(|| "earn-join-star".into())
-            .absolute()
-            .right(px(-4.))
-            .bottom(px(-2.))
-            .size(px(22.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded_full()
-            .border_2()
-            .border_color(crate::ui::chat_theme::bg_canvas())
-            .bg(crate::ui::premium_mark::premium_gradient())
-            .child(
-                Icon::new(IconName::StarFill)
-                    .with_size(px(10.))
+        let mut disc = Some(
+            div()
+                .debug_selector(|| "earn-join-star".into())
+                .absolute()
+                .right(px(-4.))
+                .bottom(px(-2.))
+                .size(px(22.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_full()
+                .border_2()
+                .border_color(crate::ui::chat_theme::bg_canvas())
+                .bg(crate::ui::premium_mark::premium_gradient())
+                .child(
+                    Icon::new(match kind {
+                        Transfer::StarRefJoin => IconName::StarFill,
+                        Transfer::Boost => IconName::Zap,
+                    })
+                    .with_size(px(12.))
                     .text_color(cx.theme().primary_foreground),
-            );
-        div()
-            .flex()
-            .justify_center()
-            .items_center()
-            .child(self.earn_avatar(session, bot, 60.))
-            .child(
-                div().w(px(42.)).flex().justify_center().child(
-                    Icon::new(IconName::ChevronRight)
-                        .size(px(20.))
-                        .text_color(text_muted()),
                 ),
-            )
-            .child(
-                div()
-                    .relative()
-                    .child(self.earn_avatar(session, recipient, 60.))
-                    .child(disc),
-            )
+        );
+        let mut row = div().flex().justify_center().items_center();
+        if let Some(from) = from {
+            row = row
+                .child(
+                    div()
+                        .relative()
+                        .child(self.earn_avatar(session, from, 60.))
+                        .children((kind == Transfer::Boost).then(|| disc.take()).flatten()),
+                )
+                .child(div().w(px(42.)).flex().justify_center().child(
+                    crate::ui::pressable::row_icon(IconName::ChevronRight).text_color(text_muted()),
+                ));
+        }
+        row.child(
+            div()
+                .relative()
+                .child(self.earn_avatar(session, to, 60.))
+                .children((kind == Transfer::StarRefJoin).then_some(disc).flatten()),
+        )
     }
 
     /// `JoinStarRefBox`.
@@ -462,8 +453,13 @@ impl QiroApp {
                 .flex()
                 .flex_col()
                 .gap_3()
-                .child(this.transfer_userpics(session, bot, join.recipient, cx))
-                .child(box_title(tr(keys::Q_MONEY_AFFILIATE_PROGRAM)))
+                .child(this.transfer_userpics(
+                    session,
+                    Some(bot),
+                    join.recipient,
+                    Transfer::StarRefJoin,
+                    cx,
+                ))
                 .child(centered(tr_with(
                     keys::STAR_REF_ONE_ABOUT,
                     &[
@@ -519,7 +515,7 @@ impl QiroApp {
                                 .child(
                                     bubble.child(
                                         Icon::new(IconName::ChevronDown)
-                                            .size(px(14.))
+                                            .size(px(16.))
                                             .text_color(text_muted()),
                                     ),
                                 )
@@ -561,6 +557,8 @@ impl QiroApp {
                         .label(tr(keys::Q_MONEY_JOIN_PROGRAM))
                         .primary()
                         .w_full()
+                        .h(px(44.))
+                        .rounded_full()
                         .loading(join.stage.is_joining())
                         .disabled(join.stage.is_joining())
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -584,6 +582,7 @@ impl QiroApp {
                 ));
             dialog
                 .overlay(true)
+                .title(dialog_title(tr(keys::Q_MONEY_AFFILIATE_PROGRAM)))
                 .content(one_shot(body.into_any_element()))
                 .footer(footer)
                 .on_close(on_close)
@@ -702,7 +701,6 @@ impl QiroApp {
                 .flex_col()
                 .gap_3()
                 .child(icon)
-                .child(box_title(tr(keys::Q_MONEY_REFERRAL_LINK)))
                 .child(centered(tr_with(
                     keys::Q_MONEY_SHARE_THIS_LINK_WITH_YOUR,
                     &[
@@ -727,8 +725,9 @@ impl QiroApp {
                 .child(
                     div()
                         .id("earn-link-preview")
-                        .p_2()
-                        .rounded_lg()
+                        .px_4()
+                        .py_2p5()
+                        .rounded_full()
                         .bg(cx.theme().secondary)
                         .text_sm()
                         .text_center()
@@ -754,6 +753,8 @@ impl QiroApp {
                         .icon(IconName::Copy)
                         .primary()
                         .w_full()
+                        .h(px(44.))
+                        .rounded_full()
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.copy_affiliate_link(&url, cx);
                             this.close_link_box(cx);
@@ -763,6 +764,7 @@ impl QiroApp {
                 .child(about(opened_through(users, &app_name)).text_center());
             dialog
                 .overlay(true)
+                .title(dialog_title(tr(keys::Q_MONEY_REFERRAL_LINK)))
                 .content(one_shot(body.into_any_element()))
                 .footer(footer)
                 .on_close(on_close)
@@ -795,40 +797,32 @@ impl QiroApp {
                 return dialog.on_close(on_close);
             };
             let bot = peer_name(session, EarnPeer::User(revoke.program.bot_user_id));
-            let body = div()
-                .flex()
-                .flex_col()
-                .gap_3()
-                .child(
-                    div()
-                        .text_lg()
-                        .font_semibold()
-                        .child(tr(keys::Q_MONEY_REVOKE_LINK)),
-                )
-                .child(div().text_sm().child(tr_with(
-                    keys::STAR_REF_REVOKE_TEXT,
-                    &[("bot", &bot.to_string())],
-                )));
+            let body = crate::ui::confirm_boxes::confirm_body(
+                None,
+                Some(tr(keys::Q_MONEY_REVOKE_LINK).into()),
+                tr_with(keys::STAR_REF_REVOKE_TEXT, &[("bot", &bot.to_string())]),
+            );
             let footer = div()
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .w_full()
                 .child(
-                    Button::new("earn-revoke-cancel")
-                        .debug_selector(|| "earn-revoke-cancel".into())
-                        .label(tr(keys::CANCEL))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.close_revoke(cx);
-                            this.close_kit_dialog_if_done(DialogKind::EarnRevoke, window, cx);
-                        })),
+                    crate::ui::confirm_boxes::box_button(
+                        "earn-revoke-cancel",
+                        tr(keys::CANCEL),
+                        false,
+                    )
+                    .debug_selector(|| "earn-revoke-cancel".into())
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.close_revoke(cx);
+                        this.close_kit_dialog_if_done(DialogKind::EarnRevoke, window, cx);
+                    })),
                 )
                 .child(
-                    Button::new("earn-revoke-ok")
+                    crate::ui::confirm_boxes::box_button("earn-revoke-ok", tr(keys::BOX_OK), false)
                         .debug_selector(|| "earn-revoke-ok".into())
-                        .label(tr(keys::BOX_OK))
-                        .primary()
                         .loading(revoke.send.is_sending())
                         .disabled(revoke.send.is_sending())
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -839,11 +833,7 @@ impl QiroApp {
                             );
                         })),
                 );
-            dialog
-                .overlay(true)
-                .content(one_shot(body.into_any_element()))
-                .footer(footer)
-                .on_close(on_close)
+            crate::ui::confirm_boxes::confirm_look(dialog, body, footer).on_close(on_close)
         })
     }
 }

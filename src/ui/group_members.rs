@@ -2,6 +2,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use super::chrome::person_row::{PERSON_AVATAR, person_row, waiting_people};
 use super::pressable::action_row;
 use super::shell::DialogKind;
 use super::shell::QiroShell;
@@ -23,11 +24,6 @@ use qiro::ids::ChatId;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::state::{ContactRow, MemberListFilter, SupergroupMembersFetch};
 use qiro::telegram::envelope::{ChannelMemberStatus, ChatKind, MessageSender};
-
-/// How close to the end of a member list the next page is asked for.
-/// A picker row's userpic (tdesktop `peerListItem.photoSize` is 42; the
-/// rows here are compact).
-const PICKER_AVATAR: f32 = 40.;
 
 impl QiroApp {
     /// Slice G1: open the member-management dialog and kick off the
@@ -320,8 +316,11 @@ impl QiroApp {
                         )
                         .child(
                             Button::new("g1-member-search")
-                                .label(tr(keys::Q_PEOPLE_SEARCH))
-                                .ghost()
+                                .icon(IconName::Search)
+                                .custom(super::composer_ui::still_icon_button(cx))
+                                .rounded_full()
+                                .size(px(40.))
+                                .accessibility_label(tr(keys::Q_PEOPLE_SEARCH))
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.refresh_member_dialog(cx);
                                     this.close_kit_dialog_if_done(DialogKind::Member, window, cx);
@@ -356,8 +355,7 @@ impl QiroApp {
                 .id("g1-member-list")
                 .flex()
                 .flex_col()
-                .gap_1()
-                .max_h(px(240.))
+                .max_h(px(320.))
                 .overflow_y_scroll()
                 .track_scroll(&dialog_state.scroll)
                 .on_scroll(cx.listener(|this, _, _, _| this.member_dialog_load_more()));
@@ -366,12 +364,7 @@ impl QiroApp {
                 | Some(
                     SupergroupMembersFetch::Loading { .. } | SupergroupMembersFetch::Stale { .. },
                 ) => {
-                    list = list.child(
-                        div()
-                            .text_sm()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(tr(keys::Q_PEOPLE_LOADING_MEMBERS)),
-                    );
+                    list = list.children(waiting_people(4));
                 }
                 Some(
                     SupergroupMembersFetch::Failed(message)
@@ -392,7 +385,9 @@ impl QiroApp {
                             .child(
                                 Button::new("g1-member-retry")
                                     .label(tr(keys::Q_PEOPLE_RETRY))
-                                    .ghost()
+                                    .secondary()
+                                    .small()
+                                    .rounded_full()
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.refresh_member_dialog(cx);
                                         this.close_kit_dialog_if_done(
@@ -424,19 +419,23 @@ impl QiroApp {
                 let toggle_label = if add_open {
                     tr(keys::Q_PEOPLE_ADD_MEMBERS)
                 } else {
-                    tr(keys::Q_PEOPLE_ADD_MEMBERS_2)
+                    tr(keys::CHANNEL_ADD_MEMBERS)
                 };
                 body = body.child(
-                    Button::new("g1-add-toggle")
-                        .label(toggle_label)
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            if let Some(dialog) = this.admin.member_dialog.as_mut() {
-                                dialog.add_open.toggle();
-                                cx.notify();
-                            }
-                            this.close_kit_dialog_if_done(DialogKind::Member, window, cx);
-                        })),
+                    action_row(
+                        "g1-add-toggle",
+                        Some(IconName::UserPlus),
+                        toggle_label,
+                        false,
+                        cx,
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        if let Some(dialog) = this.admin.member_dialog.as_mut() {
+                            dialog.add_open.toggle();
+                            cx.notify();
+                        }
+                        this.close_kit_dialog_if_done(DialogKind::Member, window, cx);
+                    })),
                 );
                 if add_open {
                     if let Some(failed) = this
@@ -504,6 +503,9 @@ impl QiroApp {
                     body = body.child(add_list);
                     body = body.child(
                         Button::new("g1-add-submit")
+                            .primary()
+                            .rounded_full()
+                            .h(px(44.))
                             .label(if add_selected.is_empty() {
                                 tr(keys::CHANNEL_ADD_MEMBERS).to_string()
                             } else {
@@ -591,7 +593,7 @@ impl QiroApp {
                             .child(super::message_text::kit_avatar_element(
                                 &name,
                                 photo.as_deref(),
-                                px(PICKER_AVATAR),
+                                px(PERSON_AVATAR),
                             ))
                             .child(
                                 div()
@@ -751,12 +753,12 @@ impl QiroApp {
 
     pub(super) fn member_status_label(status: ChannelMemberStatus) -> &'static str {
         match status {
-            ChannelMemberStatus::Creator => "owner",
-            ChannelMemberStatus::Administrator => "admin",
-            ChannelMemberStatus::Member => "member",
-            ChannelMemberStatus::Restricted => "restricted",
-            ChannelMemberStatus::Banned => "banned",
-            ChannelMemberStatus::Left => "left",
+            ChannelMemberStatus::Creator => tr(keys::Q_PEOPLE_STATUS_OWNER),
+            ChannelMemberStatus::Administrator => tr(keys::ADMIN_BADGE),
+            ChannelMemberStatus::Member => tr(keys::Q_PEOPLE_STATUS_MEMBER),
+            ChannelMemberStatus::Restricted => tr(keys::Q_PEOPLE_STATUS_RESTRICTED),
+            ChannelMemberStatus::Banned => tr(keys::Q_PEOPLE_STATUS_BANNED),
+            ChannelMemberStatus::Left => tr(keys::Q_PEOPLE_STATUS_LEFT),
             ChannelMemberStatus::Unknown => "",
         }
     }
@@ -805,36 +807,32 @@ impl QiroApp {
             }
             _ => Self::member_status_label(member.status()).to_string(),
         };
-        // Slice G1: show the admin custom title (`chatMember.tag`,
-        // schema 1.8.67 line 2526) next to the status when set.
-        let tag_label = (!member.tag.is_empty()).then(|| format!("❝{}❞", member.tag));
-        let row = div()
-            .id(format!("g1-member-row-{}", user_id.unwrap_or_default()))
-            .flex()
-            .items_center()
-            .gap_2()
-            .child(
+        let avatar = match member.member_id {
+            MessageSender::User { user_id } => self.user_avatar(user_id, &name, PERSON_AVATAR),
+            MessageSender::Chat { chat_id } => {
+                self.community_chat_avatar(chat_id, &name, PERSON_AVATAR)
+            }
+        };
+        // The admin's custom title (`chatMember.tag`) ends the row, as
+        // tdesktop's rank does.
+        let row = person_row(
+            format!("g1-member-row-{}", user_id.unwrap_or_default()),
+            avatar,
+            name,
+            status_label,
+            cx,
+        )
+        .when(!member.tag.is_empty(), |row| {
+            row.child(
                 div()
-                    .flex_1()
-                    .min_w_0()
+                    .flex_none()
+                    .max_w(px(120.))
                     .truncate()
-                    .text_sm()
-                    .child(super::bidi_line::name_line(name)),
+                    .text_size(px(13.))
+                    .text_color(cx.theme().primary)
+                    .child(member.tag.clone()),
             )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(status_label),
-            )
-            .when_some(tag_label, |this, label| {
-                this.child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().accent_foreground)
-                        .child(label),
-                )
-            });
+        });
         // The member menu (tdesktop `rowContextMenu`): right-click the row
         // or use the "more" button. Which items appear is decided by
         // `qiro::moderation::member_menu_actions` from the viewer's rights.
@@ -844,9 +842,10 @@ impl QiroApp {
                 let for_button = build.clone();
                 row.child(
                     Button::new(format!("g1-member-more-{}", user_id.unwrap_or_default()))
-                        .icon(gpui_kit::assets::IconName::EllipsisVertical)
-                        .ghost()
-                        .xsmall()
+                        .icon(IconName::EllipsisVertical)
+                        .custom(super::composer_ui::still_icon_button(cx))
+                        .rounded_full()
+                        .small()
                         .accessibility_label(tr(keys::Q_PEOPLE_MEMBER_ACTIONS))
                         .dropdown_menu(move |menu, window, cx| for_button(menu, window, cx)),
                 )

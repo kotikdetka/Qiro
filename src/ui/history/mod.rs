@@ -116,18 +116,18 @@ pub(super) fn history_skeleton() -> impl IntoElement {
         .flex_col()
         .gap_3()
         .p_4()
-        .child(Skeleton::new().w(px(220.)).h(px(52.)).rounded_lg())
+        .child(Skeleton::new().w(px(220.)).h(px(52.)).rounded(px(16.)))
         .child(
             div()
                 .flex()
                 .justify_end()
-                .child(Skeleton::new().w(px(180.)).h(px(40.)).rounded_lg()),
+                .child(Skeleton::new().w(px(180.)).h(px(40.)).rounded(px(16.))),
         )
         .child(
             Skeleton::new()
                 .w(px(260.))
                 .h(px(52.))
-                .rounded_lg()
+                .rounded(px(16.))
                 .secondary(),
         )
         .child(
@@ -135,7 +135,7 @@ pub(super) fn history_skeleton() -> impl IntoElement {
                 Skeleton::new()
                     .w(px(140.))
                     .h(px(36.))
-                    .rounded_lg()
+                    .rounded(px(16.))
                     .secondary(),
             ),
         )

@@ -1,6 +1,7 @@
 //! Connect driver: search, shared media, sponsored messages.
 use super::*;
 use crate::ids::{ChatId, MessageId, RequestId, TopicId};
+use crate::lang::{keys, tr};
 use crate::search_filters::{SearchMediaKind, YearMonth};
 use crate::state::{
     ChatSearchJumpNeed, RequestPurpose, RequestRollback, SearchStateView, SharedMediaTab,
@@ -423,7 +424,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 .search
                 .search
                 .top_chats
-                .fail("The frequent contacts request was not sent.");
+                .fail(tr(keys::Q_CORE_THE_FREQUENT_CONTACTS_REQUEST_WAS_NOT_SENT));
             return Err(err);
         }
         let top_chats = &mut self.session.search.search.top_chats;

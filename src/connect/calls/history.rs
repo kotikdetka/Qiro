@@ -1,5 +1,6 @@
 //! Connect driver: call debug logs, call history, call privacy and busy-call handling.
 use super::*;
+use crate::lang::{keys, tr};
 use crate::state::CallUpload;
 
 impl<S: JsonSender> ConnectDriver<S> {
@@ -88,17 +89,17 @@ impl<S: JsonSender> ConnectDriver<S> {
             if let Some(summary) = self.session.calls.summary.as_mut() {
                 summary.debug_information = CallUpload::Failed(match err {
                     ConnectSendError::InvalidRequest => {
-                        "Could not upload diagnostics: invalid request".into()
+                        tr(keys::Q_CORE_COULD_NOT_UPLOAD_DIAGNOSTICS_INVALID_REQUEST).into()
                     }
                     ConnectSendError::Native => {
-                        "Could not upload diagnostics: TDLib send failed".into()
+                        tr(keys::Q_CORE_COULD_NOT_UPLOAD_DIAGNOSTICS_TDLIB_SEND_FAILED).into()
                     }
                     // MED4: caption-length errors can't arise from a
                     // diagnostics upload; categorized as invalid request.
                     ConnectSendError::CaptionTooLong { .. }
                     | ConnectSendError::TextTooLong { .. }
                     | ConnectSendError::CallsUnavailable => {
-                        "Could not upload diagnostics: invalid request".into()
+                        tr(keys::Q_CORE_COULD_NOT_UPLOAD_DIAGNOSTICS_INVALID_REQUEST).into()
                     }
                 });
             }
@@ -138,7 +139,8 @@ impl<S: JsonSender> ConnectDriver<S> {
         {
             self.session.requests.take(extra);
             if let Some(summary) = self.session.calls.summary.as_mut() {
-                summary.log = CallUpload::Failed("Could not upload the call log".into());
+                summary.log =
+                    CallUpload::Failed(tr(keys::Q_CORE_COULD_NOT_UPLOAD_THE_CALL_LOG).into());
             }
             return Err(err);
         }

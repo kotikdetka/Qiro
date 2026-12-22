@@ -10,7 +10,6 @@ use super::direct_messages_state::{DirectConfirm, DirectConfirmKind};
 use super::direct_messages_tabs::{direct_ban_target, sender_userpic};
 use super::shell::{DialogKind, QiroShell};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::StyledExt as _;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
@@ -294,49 +293,36 @@ impl QiroApp {
             };
             let userpic = this.session().and_then(|s| {
                 let topic = s.direct_topic(confirm.chat_id, confirm.topic_id)?;
-                Some(sender_userpic(s, topic.sender, 44.))
+                Some(
+                    sender_userpic(s, topic.sender, crate::ui::confirm_boxes::CONFIRM_AVATAR)
+                        .into_any_element(),
+                )
             });
-            let mut body = div().id("direct-confirm-body").flex().flex_col().gap_4();
-            if let Some(title) = title {
-                body = body.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_3()
-                        .children(userpic)
-                        .child(div().text_lg().font_semibold().child(title)),
-                );
-            }
-            let body = body
-                .child(div().text_sm().whitespace_normal().child(text))
-                .into_any_element();
+            let body = crate::ui::confirm_boxes::confirm_body(userpic, title.map(Into::into), text);
             let footer = div()
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
-                    Button::new("direct-confirm-cancel")
-                        .label(tr(keys::CANCEL))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.close_direct_confirm(cx);
-                            this.close_kit_dialog_if_done(DialogKind::DirectConfirm, window, cx);
-                        })),
+                    crate::ui::confirm_boxes::box_button(
+                        "direct-confirm-cancel",
+                        tr(keys::CANCEL),
+                        false,
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.close_direct_confirm(cx);
+                        this.close_kit_dialog_if_done(DialogKind::DirectConfirm, window, cx);
+                    })),
                 )
                 .child(
-                    Button::new("direct-confirm-accept")
-                        .label(button)
-                        .danger()
+                    crate::ui::confirm_boxes::box_button("direct-confirm-accept", button, true)
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.accept_direct_confirm(cx);
                             this.close_kit_dialog_if_done(DialogKind::DirectConfirm, window, cx);
                         })),
                 );
-            dialog
-                .overlay(true)
-                .content(crate::ui::shell::one_shot_dialog_content(body))
-                .footer(footer)
-                .on_close(on_close)
+            crate::ui::confirm_boxes::confirm_look(dialog, body, footer).on_close(on_close)
         })
     }
 }

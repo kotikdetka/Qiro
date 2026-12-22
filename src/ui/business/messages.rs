@@ -9,6 +9,7 @@ use crate::ui::wall_clock::WallClock;
 use gpui_kit::component::date_picker::{DatePicker, DatePickerState};
 use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::time_field::{HourCycle, TimePrecision};
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
@@ -167,14 +168,14 @@ impl QiroApp {
         on: bool,
         cx: &mut Context<Self>,
         toggle: impl Fn(&mut QiroApp, bool, &mut Context<QiroApp>) + 'static,
-    ) -> Div {
+    ) -> gpui_kit::component::switch_row::SwitchRow {
         div()
             .flex()
             .items_center()
             .justify_between()
             .gap_3()
             .py_1()
-            .child(div().text_sm().child(label))
+            .child(div().flex_1().min_w_0().text_sm().child(label))
             .child(
                 Switch::new(id)
                     .checked(on)
@@ -183,6 +184,7 @@ impl QiroApp {
                         toggle(this, next, cx);
                     })),
             )
+            .switch_row()
     }
 
     fn business_messages_row(&self, kind: MessageKind, cx: &mut Context<Self>) -> AnyElement {

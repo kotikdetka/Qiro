@@ -77,12 +77,12 @@ impl SearchMediaKind {
     pub fn label(self) -> &'static str {
         match self {
             Self::All => tr(keys::FILTERS_ALL_SHORT),
-            Self::Media => "Media",
+            Self::Media => tr(keys::Q_OPS_MEDIA),
             Self::Photos => tr(keys::MEDIA_TYPE_PHOTOS),
             Self::Videos => tr(keys::MEDIA_TYPE_VIDEOS),
             Self::Links => tr(keys::ALL_LINKS),
             Self::Files => tr(keys::MEDIA_TYPE_FILES),
-            Self::Music => tr(keys::RIGHTS_CHAT_MUSIC),
+            Self::Music => tr(keys::Q_MEDIA_SHARED_TAB_MUSIC),
             Self::Voice => tr(keys::Q_SEARCH_VOICE),
         }
     }

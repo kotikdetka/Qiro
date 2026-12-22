@@ -113,18 +113,54 @@ impl QiroApp {
         }
     }
 
+    /// The panel is open for an option of the poll box or of the "Add an
+    /// option" box: it hangs from the option, not from the composer under
+    /// the box.
+    pub(in crate::ui) fn poll_pick_active(&self) -> bool {
+        self.pickers.poll_pick != PollPick::None && self.pickers.media_panel.is_open()
+    }
+
+    /// Close the panel once the option it was opened for is gone.
+    pub(in crate::ui) fn drop_lost_poll_pick(&mut self, cx: &mut Context<Self>) {
+        let lost = match self.pickers.poll_pick {
+            PollPick::None => false,
+            PollPick::Sticker(id) | PollPick::Emoji(id) => self.target_of_attach(id).is_none(),
+        };
+        if lost {
+            self.close_media_panel(cx);
+        }
+    }
+
+    /// The open panel, for the option's smiley to carry.
+    pub(in crate::ui) fn poll_pick_popover(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        self.poll_pick_active().then(|| {
+            self.media_panel_popover("poll-pick-cover", cx, |this, cx| {
+                this.close_media_panel(cx);
+            })
+        })
+    }
+
     /// The smiley at the end of an option's field: the emoji panel opens for
     /// it (custom emoji need Premium, as in tdesktop).
     pub(in crate::ui) fn poll_option_emoji_button(
         &self,
         target: AttachTarget,
+        popover: &mut Option<AnyElement>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        Button::new(format!("poll-emoji-option-{}", target.key()))
+        let picking = self.picking_for(target);
+        let button = Button::new(format!("poll-emoji-option-{}", target.key()))
             .icon(IconName::FaceSlightlySmiling)
             .ghost()
             .tooltip(tr(keys::Q_MEDIA_EMOJI))
-            .on_click(cx.listener(move |this, _, _, cx| this.choose_poll_option_emoji(target, cx)))
+            .on_click(cx.listener(move |this, _, _, cx| this.choose_poll_option_emoji(target, cx)));
+        div()
+            .relative()
+            .child(button)
+            .children(picking.then(|| popover.take()).flatten())
             .into_any_element()
     }
 
@@ -213,7 +249,7 @@ impl QiroApp {
                         .label(tr(keys::BOX_DONE))
                         .ghost()
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.forget_poll_pick(target);
+                            this.forget_poll_pick(target, cx);
                             this.close_media_panel(cx);
                         })),
                 );
@@ -231,7 +267,7 @@ impl QiroApp {
                         .label(tr(keys::CANCEL))
                         .ghost()
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.forget_poll_pick(target);
+                            this.forget_poll_pick(target, cx);
                             cx.notify();
                         })),
                 );
@@ -481,9 +517,9 @@ impl QiroApp {
     }
 
     /// Drop the panel's recipient when it is `target`'s.
-    fn forget_poll_pick(&mut self, target: AttachTarget) {
+    fn forget_poll_pick(&mut self, target: AttachTarget, cx: &mut Context<Self>) {
         if self.picking_for(target) {
-            self.pickers.poll_pick = PollPick::None;
+            self.close_media_panel(cx);
         }
     }
 
@@ -605,7 +641,7 @@ impl QiroApp {
             return false;
         }
         // One sticker is waited for, and the pick ends with it.
-        self.pickers.poll_pick = PollPick::None;
+        self.close_media_panel(cx);
         let Some(target) = self.target_of_attach(slot) else {
             return false;
         };

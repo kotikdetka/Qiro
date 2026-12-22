@@ -180,6 +180,11 @@ impl RenderOnce for Switch {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let checked = self.checked;
         let on_click = self.on_click.clone();
+        let in_row = crate::switch_row::report(crate::switch_row::RowSwitch {
+            id: self.id.clone(),
+            checked,
+            on_change: on_click.clone().filter(|_| !self.disabled),
+        });
         let accessibility_label = self
             .accessibility_label
             .clone()
@@ -289,7 +294,13 @@ impl RenderOnce for Switch {
                     this.accessibility_label(label)
                 })
                 .when_some(on_click, |this, on_click| {
-                    this.on_change(move |next, _, window, cx| on_click(&next, window, cx))
+                    this.on_change(move |next, _, window, cx| {
+                        // qiro: the row around it would flip it back.
+                        if in_row {
+                            cx.stop_propagation();
+                        }
+                        on_click(&next, window, cx)
+                    })
                 })
                 .tab_stop(self.tab_stop)
                 .tab_index(self.tab_index)

@@ -87,20 +87,21 @@ impl SendButtonKind {
     /// Tooltip text; `wait` is the slow-mode seconds left.
     pub fn tooltip(self, wait: Option<u64>) -> String {
         match self {
-            SendButtonKind::Send => "Send · right-click for options".into(),
-            SendButtonKind::Save => "Save".into(),
-            SendButtonKind::Schedule => "Schedule · right-click for options".into(),
-            SendButtonKind::Slowmode => {
-                format!(
-                    "Slow mode: {} left",
-                    format_slowmode_words(wait.unwrap_or(0))
-                )
-            }
+            SendButtonKind::Send => tr(keys::Q_CORE_SEND_RIGHT_CLICK_FOR_OPTIONS).into(),
+            SendButtonKind::Save => tr(keys::AI_COMPOSE_TONE_SAVE).into(),
+            SendButtonKind::Schedule => tr(keys::Q_CORE_SCHEDULE_RIGHT_CLICK_FOR_OPTIONS).into(),
+            SendButtonKind::Slowmode => tr_with(
+                keys::Q_CORE_SLOW_MODE_LEFT,
+                &[(
+                    "wait",
+                    &(format_slowmode_words(wait.unwrap_or(0))).to_string(),
+                )],
+            ),
             SendButtonKind::Record { video: false } => {
-                "Click to record audio · right-click for video".into()
+                tr(keys::Q_CORE_CLICK_TO_RECORD_AUDIO_RIGHT_CLICK_FOR).into()
             }
             SendButtonKind::Record { video: true } => {
-                "Click to record video · right-click for audio".into()
+                tr(keys::Q_CORE_CLICK_TO_RECORD_VIDEO_RIGHT_CLICK_FOR).into()
             }
         }
     }
@@ -114,21 +115,14 @@ pub fn format_slowmode(seconds: u64) -> String {
 
 /// `FormatDurationWordsSlowmode`: "7 seconds", "1 minute 5 seconds".
 pub fn format_slowmode_words(seconds: u64) -> String {
-    fn plural(n: u64, unit: &str) -> String {
-        if n == 1 {
-            format!("1 {unit}")
-        } else {
-            format!("{n} {unit}s")
-        }
-    }
     if seconds > 59 {
         format!(
             "{} {}",
-            plural(seconds / 60, "minute"),
-            plural(seconds % 60, "second")
+            trn(keys::MINUTES, seconds / 60),
+            trn(keys::SECONDS, seconds % 60)
         )
     } else {
-        plural(seconds, "second")
+        trn(keys::SECONDS, seconds)
     }
 }
 
@@ -198,6 +192,7 @@ pub fn morph_layers(progress: f32) -> ((f32, f32), (f32, f32)) {
     ((1.0 - p, scale(1.0 - p)), (p, scale(p)))
 }
 
+use crate::lang::{keys, tr, tr_with, trn};
 #[cfg(test)]
 mod tests {
     use super::{

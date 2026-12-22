@@ -128,6 +128,10 @@ fn the_crop_shows_over_the_box_and_hands_it_back(cx: &mut TestAppContext) {
     let vcx = &mut vcx;
     assert!(shell.read_with(vcx, |s, _| s.open_dialog
         == Some(DialogKind::ProfilePhotoCrop)));
+    // Edge to edge: nothing of the chat shows around the editor.
+    let (editor, window) =
+        vcx.update(|window, _| (window.find("surface").bounds(), window.viewport_size()));
+    assert_eq!((editor.origin, editor.size), (Default::default(), window));
     vcx.update(|window, cx| window.click("photo-editor-done", cx));
     frames(vcx);
     assert!(shell.read_with(vcx, |s, _| s.open_dialog == Some(DialogKind::GroupEditBox)));

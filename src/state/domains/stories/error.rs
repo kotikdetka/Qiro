@@ -1,4 +1,5 @@
 //! Failed requests for stories, story albums and close friends.
+use crate::lang::{keys, tr, tr_with};
 use crate::state::*;
 
 impl Session {
@@ -27,9 +28,13 @@ impl Session {
             }
             Some(RequestPurpose::PostStory) => {
                 if let Some(request) = pending.map(|p| p.id) {
-                    self.stories
-                        .uploads
-                        .refused(request, format!("Posting failed: {}", error_reason(err)));
+                    self.stories.uploads.refused(
+                        request,
+                        tr_with(
+                            keys::Q_CORE_POSTING_FAILED_2,
+                            &[("err", &error_reason(err))],
+                        ),
+                    );
                 }
             }
             Some(RequestPurpose::DeleteStory) => {
@@ -47,7 +52,10 @@ impl Session {
                         Err(crate::story_restriction::notice_for_error_class(err.class)
                             .map(str::to_string)
                             .unwrap_or_else(|| {
-                                format!("Eligibility check failed: {}", error_reason(err))
+                                tr_with(
+                                    keys::Q_CORE_ELIGIBILITY_CHECK_FAILED,
+                                    &[("err", &error_reason(err))],
+                                )
                             })),
                     );
                 }
@@ -68,7 +76,10 @@ impl Session {
                 if let Some(pending) = pending {
                     self.fail_story_viewers(
                         pending,
-                        format!("Could not load viewers: {}", error_reason(err)),
+                        tr_with(
+                            keys::Q_CORE_COULD_NOT_LOAD_VIEWERS_2,
+                            &[("err", &error_reason(err))],
+                        ),
                     );
                 }
             }
@@ -80,7 +91,10 @@ impl Session {
                     self.fail_story_insights(
                         pending,
                         purpose,
-                        format!("Could not load statistics: {}", error_reason(err)),
+                        tr_with(
+                            keys::Q_CORE_COULD_NOT_LOAD_STATISTICS_3,
+                            &[("err", &error_reason(err))],
+                        ),
                     );
                 }
             }
@@ -121,7 +135,10 @@ impl Session {
                 if let Some(pending) = pending {
                     self.fail_story_search(
                         pending,
-                        format!("Could not search stories: {}", error_reason(err)),
+                        tr_with(
+                            keys::Q_CORE_COULD_NOT_SEARCH_STORIES_2,
+                            &[("err", &error_reason(err))],
+                        ),
                     );
                 }
             }
@@ -129,7 +146,10 @@ impl Session {
                 if let Some(pending) = pending {
                     self.fail_story_report(
                         pending,
-                        format!("Reporting failed: {}", error_reason(err)),
+                        tr_with(
+                            keys::Q_CORE_REPORTING_FAILED,
+                            &[("err", &error_reason(err))],
+                        ),
                     );
                 }
             }
@@ -143,7 +163,10 @@ impl Session {
                 if let Some(pending) = pending {
                     self.stories.manage.settle(
                         pending.id,
-                        Some(format!("Story update failed: {}", error_reason(err))),
+                        Some(tr_with(
+                            keys::Q_CORE_STORY_UPDATE_FAILED,
+                            &[("err", &error_reason(err))],
+                        )),
                     );
                 }
             }
@@ -154,7 +177,10 @@ impl Session {
             Some(RequestPurpose::GetChatsToPostStories) => {
                 self.stories.post_as.failed(
                     pending.map(|p| p.id),
-                    format!("Could not load \"Post as\" chats: {}", error_reason(err)),
+                    tr_with(
+                        keys::Q_CORE_COULD_NOT_LOAD_POST_AS_CHATS_2,
+                        &[("err", &error_reason(err))],
+                    ),
                     false,
                 );
             }
@@ -213,7 +239,7 @@ impl Session {
                         request,
                         crate::state::request_errors::call_request_error_line(
                             err,
-                            "Could not load this tab",
+                            tr(keys::Q_CORE_COULD_NOT_LOAD_THIS_TAB),
                         ),
                     );
                 }

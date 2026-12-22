@@ -259,8 +259,6 @@ pub(super) fn sponsored_message_row(
         .px_3()
         .py_2()
         .map(|this| crate::ui::chrome::history_parts::sponsored_corners(this, metrics))
-        .border_1()
-        .border_color(cx.theme().border)
         .bg(cx.theme().sidebar)
         .child(header);
     if let Some(content) = content {

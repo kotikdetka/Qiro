@@ -9,6 +9,7 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -216,6 +217,7 @@ pub fn build_create_community_dialog(
             .flex()
             .justify_end()
             .gap_2()
+            .flex_wrap_reverse()
             .child(
                 Button::new("g10-create-cancel")
                     .label(tr(keys::CANCEL))
@@ -474,15 +476,17 @@ pub fn render_community_info_panel(
                     Button::new(format!("community-info-retry-{community_id}"))
                         .debug_selector(|| "community-info-retry".into())
                         .label(tr(keys::Q_PEOPLE_RETRY))
-                        .outline()
+                        .secondary()
+                        .small()
+                        .rounded_full()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.retry_community_full_info(community_id, cx);
                         })),
                 ),
             None => div()
-                .text_sm()
-                .text_color(cx.theme().muted_foreground)
-                .child(tr(keys::COMMUNITY_CHAT_LOADING)),
+                .flex()
+                .flex_col()
+                .children(crate::ui::chrome::person_row::waiting_people(3)),
         },
     });
     // TDLib 1.8.68 `setCommunityPermissions` (needs `can_ban_members`):
@@ -524,7 +528,8 @@ pub fn render_community_info_panel(
                                 this.set_community_members_can_edit_chat_list(community_id, on, cx);
                             })),
                     ),
-                ),
+                )
+                .switch_row(),
         );
     }
     // TDLib 1.8.68 `deleteCommunity` — owner only, behind a confirm.

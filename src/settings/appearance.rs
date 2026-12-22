@@ -82,11 +82,18 @@ pub fn clamp_font_size(px: u8) -> u8 {
 
 /// tdesktop's interface scale range (`style::kScaleMin` / `kScaleMax`), in
 /// percent. 100 is the unscaled interface.
-pub const INTERFACE_SCALE_MIN: u16 = 100;
+pub const INTERFACE_SCALE_MIN: u16 = 50;
 pub const INTERFACE_SCALE_MAX: u16 = 300;
 pub const INTERFACE_SCALE_DEFAULT: u16 = 100;
 /// The scales the Appearance dialog offers.
 pub const INTERFACE_SCALE_CHOICES: [u16; 7] = [100, 125, 150, 175, 200, 250, 300];
+
+/// The Settings slider's stops: tdesktop's every 5 % across the range.
+pub fn interface_scale_steps() -> Vec<u16> {
+    (INTERFACE_SCALE_MIN..=INTERFACE_SCALE_MAX)
+        .step_by(5)
+        .collect()
+}
 
 /// Clamp a stored scale into tdesktop's range and snap it to steps of 5
 /// (prefs files are user-editable).
@@ -513,7 +520,8 @@ mod tests {
 
     #[test]
     fn interface_scale_clamps_and_snaps() {
-        assert_eq!(clamp_interface_scale(0), 100);
+        assert_eq!(clamp_interface_scale(0), 50);
+        assert_eq!(interface_scale_steps().len(), 51);
         assert_eq!(clamp_interface_scale(100), 100);
         assert_eq!(clamp_interface_scale(133), 135);
         assert_eq!(clamp_interface_scale(150), 150);

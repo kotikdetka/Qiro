@@ -147,18 +147,15 @@ impl QiroApp {
                     this.inline_members_retry(cx);
                 }),
             ));
-        } else if view.rows.is_empty() {
-            list = list.child(hint(if matches!(view.stage, MembersFetchView::Fetching) {
-                tr(keys::Q_MEDIA_LOADING_MEMBERS).to_string()
-            } else {
-                tr(keys::Q_MEDIA_NO_MEMBERS).to_string()
-            }));
+        } else if view.rows.is_empty() && !matches!(view.stage, MembersFetchView::Fetching) {
+            list = list.child(hint(tr(keys::Q_MEDIA_NO_MEMBERS).to_string()));
         }
         for row in view.rows.iter().take(shown) {
             list = list.child(self.inline_member_row(chat_id, row, &roots, cx));
         }
-        if matches!(view.stage, MembersFetchView::Fetching) && !view.rows.is_empty() {
-            list = list.child(hint(tr(keys::Q_MEDIA_LOADING).to_string()));
+        if matches!(view.stage, MembersFetchView::Fetching) {
+            let blank = if view.rows.is_empty() { 4 } else { 1 };
+            list = list.children(crate::ui::chrome::person_row::waiting_people(blank));
         }
         block = block.child(list);
 

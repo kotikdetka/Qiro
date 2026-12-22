@@ -16,7 +16,6 @@ use super::shell::{DialogKind, QiroShell};
 use super::video_editor::EditorTarget;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::dialog::Dialog;
-use gpui_kit::component::*;
 use gpui_kit::*;
 use image::RgbaImage;
 use qiro::lang::{keys, tr};
@@ -389,14 +388,11 @@ impl QiroApp {
         dialog
             .overlay(true)
             .close_button(false)
-            .w(px(100_000.))
-            .margin_top(px(0.))
+            .full_window()
             .p_0()
             .bg(gpui_kit::black())
-            .border_color(gpui_kit::black())
-            .content(move |content, window, cx| {
-                let margin = cx.theme().spacing_tokens().lg;
-                let height = (window.viewport_size().height - margin * 2.).max(px(320.));
+            .content(move |content, window, _| {
+                let height = window.viewport_size().height;
                 let body = body.take().unwrap_or_else(|| div().into_any_element());
                 content.child(div().relative().h(height).w_full().child(body))
             })

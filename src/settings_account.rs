@@ -3,14 +3,13 @@
 //! Ask a Question).
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr};
+
 /// tdesktop `lng_settings_faq_link`.
 pub const FAQ_URL: &str = "https://telegram.org/faq#general-questions";
 
 /// tdesktop `lng_telegram_features_url`.
 pub const FEATURES_URL: &str = "https://t.me/TelegramTips";
-
-/// Qiro's own channel, linked from the main menu footer.
-pub const QIRO_CHANNEL_URL: &str = "https://t.me/qirogram";
 
 /// Telegram's privacy policy.
 pub const PRIVACY_POLICY_URL: &str = "https://telegram.org/privacy";
@@ -19,7 +18,9 @@ pub const PRIVACY_POLICY_URL: &str = "https://telegram.org/privacy";
 pub const CHANGELOG_URL: &str = crate::updater::RELEASES_URL;
 
 /// tdesktop `lng_settings_ask_sure`.
-pub const ASK_QUESTION_NOTE: &str = "Telegram Support is run by volunteers. They answer as fast as they can, but it may take a while.\n\nThe Telegram FAQ has troubleshooting tips and answers to most questions, so it is worth a look first.";
+pub fn ask_question_note() -> &'static str {
+    tr(keys::Q_CORE_ASK_QUESTION_NOTE)
+}
 
 /// The Settings footer line, for example `Qiro 2026.10.9`.
 pub fn version_line(version: &str) -> String {
@@ -42,13 +43,7 @@ mod tests {
 
     #[test]
     fn help_links_are_https() {
-        for url in [
-            FAQ_URL,
-            FEATURES_URL,
-            QIRO_CHANNEL_URL,
-            PRIVACY_POLICY_URL,
-            CHANGELOG_URL,
-        ] {
+        for url in [FAQ_URL, FEATURES_URL, PRIVACY_POLICY_URL, CHANGELOG_URL] {
             assert!(url.starts_with("https://"), "{url}");
         }
     }

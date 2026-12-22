@@ -391,7 +391,7 @@ impl QiroApp {
                     .px_2()
                     .text_size(px(13.))
                     .text_color(cx.theme().primary)
-                    .child(Icon::new(IconName::Pencil).size_4())
+                    .child(crate::ui::pressable::row_icon(IconName::Pencil))
                     .child(div().flex_1().child(tr(keys::Q_OPS_EDITING_A_MESSAGE)))
                     .child(
                         Button::new("quick-replies-edit-cancel")
@@ -586,15 +586,11 @@ impl QiroApp {
             let content = Rc::new(Cell::new(Some(content)));
             dialog
                 .overlay(true)
-                .title(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .w_full()
-                        .child(crate::ui::shell::dialog_heading(title).flex_1().min_w_0())
-                        .children(menu),
-                )
+                .title(crate::ui::shell::dialog_title_with_action(
+                    crate::ui::shell::dialog_heading(title),
+                    menu,
+                    !in_list || back_to_business,
+                ))
                 .content(crate::ui::shell::scrollable_dialog_content(
                     move |slot, _, _| {
                         let body = content.take().unwrap_or_else(|| div().into_any_element());

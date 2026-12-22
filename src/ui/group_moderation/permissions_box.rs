@@ -14,13 +14,13 @@ use super::super::shell::{DialogKind, QiroShell};
 use super::stops_slider::{
     BOOSTS_KEYS, SLOW_MODE_KEYS, StopsSlider, slow_mode_about, slow_mode_label,
 };
+use crate::ui::settings_window::rows;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::collapsible::Collapsible;
 use gpui_kit::component::dialog::Dialog;
-use gpui_kit::component::separator::Separator;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -232,6 +232,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("g1-permissions-cancel")
                         .label(tr(keys::CANCEL))
@@ -242,17 +243,16 @@ impl QiroApp {
                         })),
                 )
                 .child(
-                    div().debug_selector(|| "permissions-save".into()).child(
-                        Button::new("g1-permissions-submit")
-                            .primary()
-                            .label(tr(keys::SETTINGS_SAVE))
-                            .loading(sending)
-                            .disabled(sending)
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.submit_permissions_dialog(cx);
-                                this.close_kit_dialog_if_done(DialogKind::Permissions, window, cx);
-                            })),
-                    ),
+                    Button::new("g1-permissions-submit")
+                        .primary()
+                        .label(tr(keys::SETTINGS_SAVE))
+                        .debug_selector(|| "permissions-save".into())
+                        .loading(sending)
+                        .disabled(sending)
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.submit_permissions_dialog(cx);
+                            this.close_kit_dialog_if_done(DialogKind::Permissions, window, cx);
+                        })),
                 );
             dialog
                 .content(crate::ui::shell::one_shot_dialog_content(
@@ -268,38 +268,30 @@ impl QiroApp {
         let session = self.session()?;
         let chat_id = dialog.chat_id;
         let permissions = dialog.permissions;
-        let muted = cx.theme().muted_foreground;
-        let accent = cx.theme().accent_foreground;
-        let heading = |text: &'static str| {
-            div()
-                .px_2()
-                .pt_2()
-                .pb_1()
-                .text_sm()
-                .font_semibold()
-                .text_color(accent)
-                .child(text)
-        };
-        let note = |text: SharedString| div().px_2().pb_2().text_xs().text_color(muted).child(text);
-        let mut body = div()
-            .flex()
-            .flex_col()
-            .gap_0p5()
-            .child(heading(tr(keys::RIGHTS_DEFAULT_RESTRICTIONS_HEADER)))
+        let mut rights = rows::card(cx)
+            .p_1()
             .child(self.permission_switch_row(dialog, Permission::SendText, cx))
             .child(self.media_group(dialog, cx));
         for row in bottom_rows(dialog.context.is_forum) {
-            body = body.child(self.permission_switch_row(dialog, row, cx));
+            rights = rights.child(self.permission_switch_row(dialog, row, cx));
         }
-        body = body.child(div().py_2().child(Separator::horizontal()));
+        let mut body = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(rows::section_heading(
+                tr(keys::RIGHTS_DEFAULT_RESTRICTIONS_HEADER),
+                cx,
+            ))
+            .child(rights);
         if session.permissions_box_has_slow_mode(chat_id) {
             if has_send_restrictions(&permissions, dialog.slow_mode_delay) {
                 body = body.child(self.boosts_section(dialog, cx));
             }
             body = body
-                .child(heading(tr(keys::RIGHTS_SLOWMODE_HEADER)))
+                .child(rows::section_heading(tr(keys::RIGHTS_SLOWMODE_HEADER), cx).pt_2())
                 .child(
-                    div().px_2().pb_1().child(
+                    rows::card(cx).px_4().py_3().child(
                         StopsSlider::new(
                             SLOW_MODE_KEYS,
                             chat_id.0,
@@ -321,7 +313,10 @@ impl QiroApp {
                         .accessibility_label(tr(keys::RIGHTS_SLOWMODE_HEADER)),
                     ),
                 )
-                .child(note(slow_mode_about(dialog.slow_mode_delay).into()));
+                .child(rows::card_note(
+                    &slow_mode_about(dialog.slow_mode_delay),
+                    cx,
+                ));
         }
         let member_count = session
             .chats
@@ -333,46 +328,56 @@ impl QiroApp {
             && suggests_broadcast_group(member_count, session.groups.supergroup_size_max)
         {
             body = body
-                .child(heading(tr(keys::RIGHTS_GIGAGROUP_TITLE)))
+                .child(rows::section_heading(tr(keys::RIGHTS_GIGAGROUP_TITLE), cx).pt_2())
                 .child(
-                    action_row(
-                        "permissions-broadcast",
-                        Some(IconName::Megaphone),
-                        tr(keys::RIGHTS_GIGAGROUP_CONVERT),
-                        false,
-                        cx,
-                    )
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.close_permissions_dialog(cx);
-                        this.open_group_confirm(GroupConfirmAction::BroadcastIntro { chat_id }, cx);
-                        this.close_kit_dialog_if_done(DialogKind::Permissions, window, cx);
-                    })),
+                    rows::card(cx).p_1().child(
+                        action_row(
+                            "permissions-broadcast",
+                            Some(IconName::Megaphone),
+                            tr(keys::RIGHTS_GIGAGROUP_CONVERT),
+                            false,
+                            cx,
+                        )
+                        .on_click(cx.listener(
+                            move |this, _, window, cx| {
+                                this.close_permissions_dialog(cx);
+                                this.open_group_confirm(
+                                    GroupConfirmAction::BroadcastIntro { chat_id },
+                                    cx,
+                                );
+                                this.close_kit_dialog_if_done(DialogKind::Permissions, window, cx);
+                            },
+                        )),
+                    ),
                 )
-                .child(note(tr(keys::RIGHTS_GIGAGROUP_ABOUT).into()));
+                .child(rows::card_note(tr(keys::RIGHTS_GIGAGROUP_ABOUT), cx));
         }
         // tdesktop `AddBannedButtons`. TDLib keeps restricted members for
         // supergroups only, so a basic group has neither list.
         if session.chat_supergroup(chat_id).is_some() {
             let counts = session.chat_member_counts(chat_id);
-            body = body
-                .child(self.permissions_list_row(
-                    "permissions-exceptions",
-                    IconName::Shield,
-                    tr(keys::MANAGE_PEER_EXCEPTIONS),
-                    counts.restricted,
-                    MemberTab::Restricted,
-                    chat_id,
-                    cx,
-                ))
-                .child(self.permissions_list_row(
-                    "permissions-removed",
-                    IconName::UserX,
-                    tr(keys::MANAGE_PEER_REMOVED_USERS),
-                    counts.banned,
-                    MemberTab::Banned,
-                    chat_id,
-                    cx,
-                ));
+            body = body.child(
+                rows::card(cx)
+                    .p_1()
+                    .child(self.permissions_list_row(
+                        "permissions-exceptions",
+                        IconName::Shield,
+                        tr(keys::MANAGE_PEER_EXCEPTIONS),
+                        counts.restricted,
+                        MemberTab::Restricted,
+                        chat_id,
+                        cx,
+                    ))
+                    .child(self.permissions_list_row(
+                        "permissions-removed",
+                        IconName::UserX,
+                        tr(keys::MANAGE_PEER_REMOVED_USERS),
+                        counts.banned,
+                        MemberTab::Banned,
+                        chat_id,
+                        cx,
+                    )),
+            );
         }
         if let Some(reason) = dialog.submit.failure() {
             body = body.child(
@@ -407,7 +412,7 @@ impl QiroApp {
             .aria_selected(on)
             .child(div().flex_1())
             .when(locked.is_some(), |this| {
-                this.child(Icon::new(IconName::Lock).size(px(14.)).text_color(muted))
+                this.child(Icon::new(IconName::Lock).size(px(16.)).text_color(muted))
             })
             .child(
                 Switch::new(SharedString::from(format!("{id}-switch")))
@@ -466,7 +471,7 @@ impl QiroApp {
                         } else {
                             IconName::ChevronDown
                         })
-                        .size(px(14.))
+                        .size(px(16.))
                         .text_color(muted),
                     )
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -517,7 +522,6 @@ impl QiroApp {
     /// restricted; the slider only while the switch is on.
     fn boosts_section(&self, dialog: &PermissionsDialog, cx: &mut Context<Self>) -> AnyElement {
         let on = dialog.boosts > 0;
-        let muted = cx.theme().muted_foreground;
         let row = action_row(
             "permissions-boosters",
             None,
@@ -546,11 +550,10 @@ impl QiroApp {
         div()
             .flex()
             .flex_col()
-            .gap_1()
-            .child(row)
-            .when(on, |this| {
+            .gap_2()
+            .child(rows::card(cx).p_1().child(row).when(on, |this| {
                 this.child(
-                    div().px_2().child(
+                    div().px_3().pb_2().child(
                         StopsSlider::new(
                             BOOSTS_KEYS,
                             dialog.chat_id.0,
@@ -572,15 +575,8 @@ impl QiroApp {
                         .accessibility_label(tr(keys::RIGHTS_BOOSTS_NO_RESTRICT)),
                     ),
                 )
-            })
-            .child(
-                div()
-                    .px_2()
-                    .pb_2()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(tr(about)),
-            )
+            }))
+            .child(rows::card_note(tr(about), cx))
             .into_any_element()
     }
 
@@ -603,7 +599,7 @@ impl QiroApp {
             })
             .child(
                 Icon::new(IconName::ChevronRight)
-                    .size(px(14.))
+                    .size(px(16.))
                     .text_color(muted),
             )
             .on_click(cx.listener(move |this, _, window, cx| {

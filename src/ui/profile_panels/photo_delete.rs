@@ -45,45 +45,39 @@ impl QiroApp {
                 Some((PhotoDelete::Message { .. }, _)) => tr(keys::SELECTED_DELETE_SURE_THIS),
                 _ => tr(keys::DELETE_PHOTO_SURE),
             };
-            dialog
-                .overlay(true)
-                .w(px(320.))
-                .content(move |content, _, _| content.child(div().text_sm().child(question)))
-                .footer(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_end()
-                        .gap_2()
-                        .child(
-                            Button::new("photo-delete-cancel")
-                                .label(tr(keys::CANCEL))
-                                .ghost()
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.dialogs.photo_delete = None;
-                                    this.close_kit_dialog_if_done(
-                                        DialogKind::PhotoDelete,
-                                        window,
-                                        cx,
-                                    );
-                                    cx.notify();
-                                })),
+            crate::ui::confirm_boxes::confirm_look(
+                dialog,
+                crate::ui::confirm_boxes::confirm_body(None, None, question),
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .gap_2()
+                    .child(
+                        crate::ui::confirm_boxes::box_button(
+                            "photo-delete-cancel",
+                            tr(keys::CANCEL),
+                            false,
                         )
-                        .child(
-                            Button::new("photo-delete-confirm")
-                                .label(tr(keys::BOX_DELETE))
-                                .danger()
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.confirm_photo_delete(cx);
-                                    this.close_kit_dialog_if_done(
-                                        DialogKind::PhotoDelete,
-                                        window,
-                                        cx,
-                                    );
-                                })),
-                        ),
-                )
-                .on_close(on_close)
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.dialogs.photo_delete = None;
+                            this.close_kit_dialog_if_done(DialogKind::PhotoDelete, window, cx);
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        crate::ui::confirm_boxes::box_button(
+                            "photo-delete-confirm",
+                            tr(keys::BOX_DELETE),
+                            true,
+                        )
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.confirm_photo_delete(cx);
+                            this.close_kit_dialog_if_done(DialogKind::PhotoDelete, window, cx);
+                        })),
+                    ),
+            )
+            .on_close(on_close)
         })
     }
 }

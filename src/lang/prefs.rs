@@ -162,12 +162,17 @@ pub fn load_cached_snapshot(root: &Path) -> Option<Snapshot> {
     if choice.is_builtin() {
         return None;
     }
-    let cache: Cache = std::fs::read(root.join(CACHE_FILE))
+    let cache = std::fs::read(root.join(CACHE_FILE))
         .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())?;
-    if cache.pack_id != choice.pack_id {
-        return None;
-    }
+        .and_then(|bytes| serde_json::from_slice::<Cache>(&bytes).ok())
+        .filter(|cache| cache.pack_id == choice.pack_id);
+    let Some(cache) = cache else {
+        // Not downloaded yet: the strings this build ships, if it has any.
+        let shipped = [&choice.pack_id, &choice.base_pack_id]
+            .into_iter()
+            .any(|code| overlay_entries(code).is_some());
+        return shipped.then(|| build_snapshot(&choice, &[], &[]));
+    };
     let strings: Vec<(String, PackValue)> = cache
         .strings
         .into_iter()
@@ -215,6 +220,24 @@ mod tests {
             loaded.entries(),
             vec![(name, PackValue::Ordinary("Olá".into()))]
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn russian_works_before_the_pack_is_downloaded() {
+        let dir = std::env::temp_dir().join(format!("qiro-lang-ship-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let choice = LanguageChoice {
+            pack_id: "ru".into(),
+            plural_code: "ru".into(),
+            ..Default::default()
+        };
+        save_choice(&dir, &choice).unwrap();
+        let shipped = load_cached_snapshot(&dir).expect("the shipped Russian");
+        assert_eq!(shipped.pack_id(), "ru");
+        let done = crate::lang::keys::ABOUT_DONE.name();
+        assert!(shipped.entries().iter().any(|(key, value)| key == done
+            && matches!(value, PackValue::Ordinary(text) if text == "Готово")));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

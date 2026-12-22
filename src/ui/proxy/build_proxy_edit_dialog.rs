@@ -39,7 +39,7 @@ impl QiroApp {
                 ProxyKind::Mtproto,
                 ProxyKind::Web,
             ];
-            let mut body = div().flex().flex_col().gap_2().child(
+            let mut body = div().flex().flex_col().gap_3().child(
                 RadioGroup::horizontal("proxy-kind")
                     .selected_index(kinds.iter().position(|k| *k == kind))
                     .children(kinds.iter().map(|k| {
@@ -144,7 +144,6 @@ impl QiroApp {
                     );
             }
             footer = footer
-                .child(div().flex_1())
                 .child(
                     Button::new("proxy-edit-cancel")
                         .label(tr(keys::CANCEL))
@@ -349,6 +348,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("proxy-link-cancel")
                         .label(tr(keys::CANCEL))

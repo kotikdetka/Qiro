@@ -92,8 +92,8 @@ impl QiroApp {
             .then(|| self.reaction_strip(chat_id, message_id, &message, cx))
             .flatten();
         // Telegram Desktop's message menu: left-aligned rows with an icon,
-        // in its order (Reply, Edit, Pin, Copy Text, Copy Link, Forward,
-        // Delete, Select). Items are collected with their position, then
+        // in its order (Reply, Edit, Pin, Copy Text, Translate, Message Info,
+        // Forward, Delete, Report, Select). Items are collected with their position, then
         // sorted into the panel.
         let mut rows: Vec<(u8, AnyElement)> = Vec::new();
         let row_hover = cx.theme().accent;
@@ -109,7 +109,7 @@ impl QiroApp {
                         .items_center()
                         .gap_3()
                         .px_3()
-                        .py_1p5()
+                        .py_1()
                         .menu_row_corners(&self.frame.menu.items, $cx)
                         .cursor_pointer()
                         .text_sm()
@@ -118,7 +118,7 @@ impl QiroApp {
                         .menu_key_target(row_key($order), &self.frame.menu.items, $cx)
                         .role(gpui_kit::Role::MenuItem)
                         .aria_label($label)
-                        .child(Icon::new($icon).size(px(16.)))
+                        .child(crate::ui::pressable::row_icon($icon))
                         .child($label)
                         .on_click($cx.listener(move |$this, _, $window, $cx| $body))
                         .into_any_element(),
@@ -186,7 +186,7 @@ impl QiroApp {
                     .items_center()
                     .gap_3()
                     .px_3()
-                    .py_1p5()
+                    .py_1()
                     .menu_row_corners(&self.frame.menu.items, cx)
                     .cursor_pointer()
                     .text_sm()
@@ -198,7 +198,9 @@ impl QiroApp {
                         keys::Q_CHAT_REPLY_WITH_TIMECODE,
                         &[("timecode", &timecode.to_string())],
                     ))
-                    .child(Icon::new(gpui_kit::assets::IconName::Reply).size(px(16.)))
+                    .child(crate::ui::pressable::row_icon(
+                        gpui_kit::assets::IconName::Reply,
+                    ))
                     .child(div().flex_1().child(tr(keys::Q_CHAT_REPLY_WITH_TIMECODE_2)))
                     .child(
                         div()
@@ -439,7 +441,7 @@ impl QiroApp {
         if !is_secret && !protected && allows(true, |a| a.can_be_forwarded) && selectable {
             let album = album.clone();
             item!(
-                50,
+                order::FORWARD,
                 gpui_kit::assets::IconName::Forward,
                 "menu-forward",
                 tr(keys::Q_CHAT_FORWARD),
@@ -462,7 +464,7 @@ impl QiroApp {
         if selectable && (is_secret || (!protected && allows(true, |a| a.can_be_forwarded))) {
             let album = album.clone();
             item!(
-                70,
+                order::SELECT,
                 gpui_kit::assets::IconName::CircleCheck,
                 "menu-select",
                 tr(keys::Q_CHAT_SELECT),
@@ -481,7 +483,7 @@ impl QiroApp {
             );
             if self.can_select_up_to(chat_id, message_id) {
                 item!(
-                    71,
+                    order::SELECT + 1,
                     gpui_kit::assets::IconName::CircleCheck,
                     "menu-select-up-to",
                     tr(keys::CONTEXT_SELECT_MSG_BULK),
@@ -499,7 +501,7 @@ impl QiroApp {
         // Telegram Desktop's share box copies a game's `t.me/<bot>?game=` link.
         if matches!(message.content, MessageContent::Game(_)) && !message.pending() {
             item!(
-                51,
+                order::MESSAGE_INFO + 1,
                 gpui_kit::assets::IconName::Link,
                 "menu-copy-game-link",
                 tr(keys::Q_CHAT_COPY_GAME_LINK),
@@ -650,7 +652,7 @@ impl QiroApp {
                 tr(keys::Q_CHAT_STOP_POLL)
             };
             item!(
-                55,
+                order::STOP_POLL,
                 gpui_kit::assets::IconName::CircleStop,
                 "menu-stop-poll",
                 label,

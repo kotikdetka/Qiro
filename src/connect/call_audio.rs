@@ -14,6 +14,7 @@ use super::*;
 use crate::calls::audio_level::SpeakingTracker;
 use crate::calls::capture::LevelCell;
 use crate::calls::engine::CallEngine;
+use crate::lang::{keys, tr};
 use crate::locks::LockExt;
 use crate::state::{ActiveGroupCall, CallsPurpose, RequestPurpose};
 use crate::telegram::requests::set_group_call_participant_is_speaking;
@@ -201,7 +202,7 @@ impl CallAudio {
                     Ok(opened) => opened,
                     Err(TryRecvError::Empty) => return,
                     Err(TryRecvError::Disconnected) => {
-                        Err("The microphone thread stopped.".to_string())
+                        Err(tr(keys::Q_CORE_THE_MICROPHONE_THREAD_STOPPED).to_string())
                     }
                 };
                 self.tap = match opened {
@@ -309,7 +310,7 @@ fn open_microphone() -> Opened {
 
 #[cfg(not(feature = "ui"))]
 fn open_microphone() -> Opened {
-    Err("No microphone support in this build.".into())
+    Err(tr(keys::Q_CORE_NO_MICROPHONE_SUPPORT_IN_THIS_BUILD).into())
 }
 
 /// What the tap needs from the tracked group call: the call id and your

@@ -2,7 +2,9 @@
 //! messages and the text before edits (`qiro::kept_history`), how long,
 //! and the kept deleted messages themselves.
 
-use super::super::settings_window::rows::{CARD_GAP, danger_row, detail_row, group, stepper_row};
+use super::super::settings_window::rows::{
+    CARD_GAP, ROW_TEXT_X, danger_row, detail_row, group, stepper_row,
+};
 use crate::ui::QiroApp;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::*;
@@ -115,7 +117,7 @@ impl QiroApp {
         if kept.is_empty() {
             kept.push(
                 div()
-                    .px(px(16.))
+                    .px(px(ROW_TEXT_X))
                     .py(px(12.))
                     .text_sm()
                     .text_color(cx.theme().muted_foreground)
@@ -143,7 +145,7 @@ impl QiroApp {
             kept.insert(
                 0,
                 div()
-                    .px(px(16.))
+                    .px(px(ROW_TEXT_X))
                     .py(px(8.))
                     .text_xs()
                     .text_color(cx.theme().muted_foreground)

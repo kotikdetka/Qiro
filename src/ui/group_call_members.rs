@@ -309,7 +309,7 @@ impl QiroApp {
                     .text_color(crate::ui::app_theme::call_chrome::group_muted()),
                 )
             })
-            .child(Icon::new(mic).with_size(px(20.)).text_color(rgb(mic_color)));
+            .child(crate::ui::pressable::row_icon(mic).text_color(rgb(mic_color)));
         let build = move |mut menu: PopupMenu, _: &mut Window, _: &mut Context<PopupMenu>| {
             let item = |label: String, action: MemberAction| {
                 let owner = owner.clone();

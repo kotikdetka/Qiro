@@ -78,7 +78,7 @@ impl QiroApp {
                 return dialog.on_close(on_close);
             };
             let muted = cx.theme().muted_foreground;
-            let border = cx.theme().border;
+            let fill = cx.theme().secondary;
             let point = move |title: &'static str, text: &'static str| {
                 div()
                     .flex()
@@ -149,10 +149,9 @@ impl QiroApp {
                     .flex()
                     .flex_col()
                     .gap_1()
-                    .p_3()
-                    .rounded(px(16.))
-                    .border_1()
-                    .border_color(border)
+                    .p_4()
+                    .rounded(px(22.))
+                    .bg(fill)
                     .child(
                         div()
                             .text_sm()

@@ -72,6 +72,27 @@ fn pressing_record_returns_before_the_microphone_is_opened(cx: &mut TestAppConte
     });
 }
 
+/// Cancel in the recording bar asks first: «Cancel» goes back to the
+/// recording, «Discard» ends it.
+#[gpui_kit::test]
+fn throwing_a_recording_away_asks_first(cx: &mut TestAppContext) {
+    let (app, mut vcx) = open_chat(cx);
+    let _opens = fake_microphone(&app, &mut vcx);
+    start(&app, CaptureFor::Message, &mut vcx);
+    vcx.run_until_parked();
+    vcx.update(|window, cx| window.render_frame(cx));
+    app.update(&mut vcx, |app, cx| {
+        app.request_discard_recording(cx);
+        assert!(app.recording.discard_confirming(), "the box asks");
+        app.keep_recording(cx);
+        assert!(app.recording_active(), "Cancel keeps the recording");
+        assert!(!app.recording.discard_confirming());
+        app.request_discard_recording(cx);
+        app.confirm_discard_recording(cx);
+        assert!(!app.recording_active(), "Discard ends it");
+    });
+}
+
 #[gpui_kit::test]
 fn a_start_cancelled_while_the_microphone_opens_leaves_nothing(cx: &mut TestAppContext) {
     let (app, mut vcx) = open_chat(cx);

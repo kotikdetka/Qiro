@@ -69,7 +69,7 @@ pub(super) fn star_burst(session: &Session) -> StarBurst<'_> {
 /// `chrome::stars_gold()` as a tint for the burst's frames.
 fn burst_tint() -> Tint {
     let gold = chrome::stars_gold().to_rgb();
-    Tint([gold.b, gold.g, gold.r].map(|channel| (channel * 255.).round() as u8))
+    Tint::Shade([gold.b, gold.g, gold.r].map(|channel| (channel * 255.).round() as u8))
 }
 
 impl QiroApp {

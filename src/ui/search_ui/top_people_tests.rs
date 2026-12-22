@@ -263,7 +263,8 @@ fn tiles_still_open_after_a_drag_and_an_expand(cx: &mut TestAppContext) {
 fn strip_fits(app: &Entity<QiroApp>, vcx: &mut VisualTestContext) {
     let strip = vcx.debug_bounds("top-strip").expect("strip");
     let list = app.update(vcx, |app, _| app.list_width());
-    assert_eq!(strip.size.width, list - px(25.));
+    let inset = app.update(vcx, |app, _| app.density().sidebar_inset_x);
+    assert_eq!(strip.size.width, list - px(2. * inset));
     click(vcx, "top-toggle");
     finish_expand(vcx);
     let strip = vcx.debug_bounds("top-strip").expect("strip");

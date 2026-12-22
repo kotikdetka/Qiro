@@ -6,45 +6,93 @@
 pub(crate) fn get(path: &str) -> Option<&'static [u8]> {
     let bytes: &'static [u8] = match path {
         "icons/archive.svg" => include_bytes!("../assets/icons/moka/archive.svg"),
+        "icons/archive-restore.svg" => include_bytes!("../assets/icons/moka/archive-restore.svg"),
         "icons/arrow-left.svg" => include_bytes!("../assets/icons/moka/arrow-left.svg"),
+        "icons/at-sign.svg" => include_bytes!("../assets/icons/moka/at-sign.svg"),
+        "icons/badge-check.svg" => include_bytes!("../assets/icons/moka/badge-check.svg"),
+        "icons/ban.svg" => include_bytes!("../assets/icons/moka/ban.svg"),
         "icons/battery-charging.svg" => include_bytes!("../assets/icons/moka/battery-charging.svg"),
+        "icons/bell.svg" => include_bytes!("../assets/icons/moka/bell.svg"),
         "icons/bookmark.svg" => include_bytes!("../assets/icons/moka/bookmark.svg"),
         "icons/bot.svg" => include_bytes!("../assets/icons/moka/bot.svg"),
+        "icons/brush.svg" => include_bytes!("../assets/icons/moka/brush.svg"),
+        "icons/calendar.svg" => include_bytes!("../assets/icons/moka/calendar.svg"),
         "icons/calendar-days.svg" => include_bytes!("../assets/icons/moka/calendar-days.svg"),
         "icons/chart-column.svg" => include_bytes!("../assets/icons/moka/chart-column.svg"),
         "icons/chart-no-axes-column.svg" => {
             include_bytes!("../assets/icons/moka/chart-no-axes-column.svg")
         }
         "icons/chevron-right.svg" => include_bytes!("../assets/icons/moka/chevron-right.svg"),
+        "icons/circle-check.svg" => include_bytes!("../assets/icons/moka/circle-check.svg"),
+        "icons/circle-dollar-sign.svg" => {
+            include_bytes!("../assets/icons/moka/circle-dollar-sign.svg")
+        }
+        "icons/circle-minus.svg" => include_bytes!("../assets/icons/moka/circle-minus.svg"),
+        "icons/circle-plus.svg" => include_bytes!("../assets/icons/moka/circle-plus.svg"),
         "icons/circle-question-mark.svg" => {
             include_bytes!("../assets/icons/moka/circle-question-mark.svg")
         }
+        "icons/circle-user.svg" => include_bytes!("../assets/icons/moka/circle-user.svg"),
+        "icons/circle-x.svg" => include_bytes!("../assets/icons/moka/circle-x.svg"),
         "icons/clock.svg" => include_bytes!("../assets/icons/moka/clock.svg"),
+        "icons/composer-command.svg" => include_bytes!("../assets/icons/moka/composer-command.svg"),
+        "icons/contact.svg" => include_bytes!("../assets/icons/moka/contact.svg"),
+        "icons/contact-round.svg" => include_bytes!("../assets/icons/moka/contact-round.svg"),
         "icons/copy.svg" => include_bytes!("../assets/icons/moka/copy.svg"),
+        "icons/crown.svg" => include_bytes!("../assets/icons/moka/crown.svg"),
         "icons/database.svg" => include_bytes!("../assets/icons/moka/database.svg"),
+        "icons/dialogs-bot.svg" => include_bytes!("../assets/icons/moka/dialogs-bot.svg"),
+        "icons/dialogs-channel.svg" => include_bytes!("../assets/icons/moka/dialogs-channel.svg"),
+        "icons/dialogs-chat.svg" => include_bytes!("../assets/icons/moka/dialogs-chat.svg"),
         "icons/download.svg" => include_bytes!("../assets/icons/moka/download.svg"),
         "icons/ellipsis.svg" => include_bytes!("../assets/icons/moka/ellipsis.svg"),
+        "icons/eye.svg" => include_bytes!("../assets/icons/moka/eye.svg"),
+        "icons/eye-off.svg" => include_bytes!("../assets/icons/moka/eye-off.svg"),
+        "icons/face-slightly-smiling.svg" => {
+            include_bytes!("../assets/icons/moka/face-slightly-smiling.svg")
+        }
+        "icons/file.svg" => include_bytes!("../assets/icons/moka/file.svg"),
         "icons/file-text.svg" => include_bytes!("../assets/icons/moka/file-text.svg"),
+        "icons/flag.svg" => include_bytes!("../assets/icons/moka/flag.svg"),
+        "icons/flip-horizontal-2.svg" => {
+            include_bytes!("../assets/icons/moka/flip-horizontal-2.svg")
+        }
         "icons/folder.svg" => include_bytes!("../assets/icons/moka/folder.svg"),
+        "icons/folder-open.svg" => include_bytes!("../assets/icons/moka/folder-open.svg"),
         "icons/forward.svg" => include_bytes!("../assets/icons/moka/forward.svg"),
+        "icons/gem.svg" => include_bytes!("../assets/icons/moka/gem.svg"),
         "icons/gift.svg" => include_bytes!("../assets/icons/moka/gift.svg"),
+        "icons/globe.svg" => include_bytes!("../assets/icons/moka/globe.svg"),
+        "icons/hand.svg" => include_bytes!("../assets/icons/moka/hand.svg"),
+        "icons/heart.svg" => include_bytes!("../assets/icons/moka/heart.svg"),
         "icons/image.svg" => include_bytes!("../assets/icons/moka/image.svg"),
         "icons/info.svg" => include_bytes!("../assets/icons/moka/info.svg"),
+        "icons/key-round.svg" => include_bytes!("../assets/icons/moka/key-round.svg"),
+        "icons/keyboard.svg" => include_bytes!("../assets/icons/moka/keyboard.svg"),
         "icons/languages.svg" => include_bytes!("../assets/icons/moka/languages.svg"),
+        "icons/layout-dashboard.svg" => include_bytes!("../assets/icons/moka/layout-dashboard.svg"),
         "icons/link.svg" => include_bytes!("../assets/icons/moka/link.svg"),
+        "icons/list.svg" => include_bytes!("../assets/icons/moka/list.svg"),
         "icons/list-checks.svg" => include_bytes!("../assets/icons/moka/list-checks.svg"),
+        "icons/lock.svg" => include_bytes!("../assets/icons/moka/lock.svg"),
         "icons/lock-keyhole.svg" => include_bytes!("../assets/icons/moka/lock-keyhole.svg"),
         "icons/log-out.svg" => include_bytes!("../assets/icons/moka/log-out.svg"),
         "icons/mail.svg" => include_bytes!("../assets/icons/moka/mail.svg"),
         "icons/map-pin.svg" => include_bytes!("../assets/icons/moka/map-pin.svg"),
         "icons/megaphone.svg" => include_bytes!("../assets/icons/moka/megaphone.svg"),
         "icons/message-circle.svg" => include_bytes!("../assets/icons/moka/message-circle.svg"),
+        "icons/message-square.svg" => include_bytes!("../assets/icons/moka/message-square.svg"),
+        "icons/message-square-dot.svg" => {
+            include_bytes!("../assets/icons/moka/message-square-dot.svg")
+        }
         "icons/messages-square.svg" => include_bytes!("../assets/icons/moka/messages-square.svg"),
         "icons/mic.svg" => include_bytes!("../assets/icons/moka/mic.svg"),
         "icons/monitor-smartphone.svg" => {
             include_bytes!("../assets/icons/moka/monitor-smartphone.svg")
         }
         "icons/moon.svg" => include_bytes!("../assets/icons/moka/moon.svg"),
+        "icons/music.svg" => include_bytes!("../assets/icons/moka/music.svg"),
+        "icons/network.svg" => include_bytes!("../assets/icons/moka/network.svg"),
         "icons/palette.svg" => include_bytes!("../assets/icons/moka/palette.svg"),
         "icons/panels-right-bottom.svg" => {
             include_bytes!("../assets/icons/moka/panels-right-bottom.svg")
@@ -53,22 +101,67 @@ pub(crate) fn get(path: &str) -> Option<&'static [u8]> {
         "icons/pencil.svg" => include_bytes!("../assets/icons/moka/pencil.svg"),
         "icons/phone.svg" => include_bytes!("../assets/icons/moka/phone.svg"),
         "icons/pin.svg" => include_bytes!("../assets/icons/moka/pin.svg"),
-        "icons/plus.svg" => include_bytes!("../assets/icons/moka/plus.svg"),
+        "icons/pin-off.svg" => include_bytes!("../assets/icons/moka/pin-off.svg"),
+        "icons/profile-add-story.svg" => {
+            include_bytes!("../assets/icons/moka/profile-add-story.svg")
+        }
+        "icons/profile-call.svg" => include_bytes!("../assets/icons/moka/profile-call.svg"),
+        "icons/profile-edit-info.svg" => {
+            include_bytes!("../assets/icons/moka/profile-edit-info.svg")
+        }
+        "icons/profile-gift.svg" => include_bytes!("../assets/icons/moka/profile-gift.svg"),
+        "icons/profile-join.svg" => include_bytes!("../assets/icons/moka/profile-join.svg"),
+        "icons/profile-leave.svg" => include_bytes!("../assets/icons/moka/profile-leave.svg"),
+        "icons/profile-live-stream.svg" => {
+            include_bytes!("../assets/icons/moka/profile-live-stream.svg")
+        }
+        "icons/profile-manage.svg" => include_bytes!("../assets/icons/moka/profile-manage.svg"),
+        "icons/profile-message.svg" => include_bytes!("../assets/icons/moka/profile-message.svg"),
+        "icons/profile-more.svg" => include_bytes!("../assets/icons/moka/profile-more.svg"),
+        "icons/profile-mute.svg" => include_bytes!("../assets/icons/moka/profile-mute.svg"),
+        "icons/profile-report.svg" => include_bytes!("../assets/icons/moka/profile-report.svg"),
+        "icons/profile-set-photo.svg" => {
+            include_bytes!("../assets/icons/moka/profile-set-photo.svg")
+        }
+        "icons/profile-unmute.svg" => include_bytes!("../assets/icons/moka/profile-unmute.svg"),
         "icons/qr-code.svg" => include_bytes!("../assets/icons/moka/qr-code.svg"),
         "icons/reply.svg" => include_bytes!("../assets/icons/moka/reply.svg"),
+        "icons/rotate-ccw.svg" => include_bytes!("../assets/icons/moka/rotate-ccw.svg"),
+        "icons/rotate-ccw-clock.svg" => include_bytes!("../assets/icons/moka/rotate-ccw-clock.svg"),
         "icons/search.svg" => include_bytes!("../assets/icons/moka/search.svg"),
         "icons/send.svg" => include_bytes!("../assets/icons/moka/send.svg"),
         "icons/settings.svg" => include_bytes!("../assets/icons/moka/settings.svg"),
+        "icons/settings-2.svg" => include_bytes!("../assets/icons/moka/settings-2.svg"),
+        "icons/share-2.svg" => include_bytes!("../assets/icons/moka/share-2.svg"),
+        "icons/shield-check.svg" => include_bytes!("../assets/icons/moka/shield-check.svg"),
+        "icons/shopping-bag.svg" => include_bytes!("../assets/icons/moka/shopping-bag.svg"),
+        "icons/sliders-horizontal.svg" => {
+            include_bytes!("../assets/icons/moka/sliders-horizontal.svg")
+        }
         "icons/smile.svg" => include_bytes!("../assets/icons/moka/smile.svg"),
         "icons/star.svg" => include_bytes!("../assets/icons/moka/star.svg"),
+        "icons/star-off.svg" => include_bytes!("../assets/icons/moka/star-off.svg"),
+        "icons/sticker.svg" => include_bytes!("../assets/icons/moka/sticker.svg"),
         "icons/sun.svg" => include_bytes!("../assets/icons/moka/sun.svg"),
+        "icons/tag.svg" => include_bytes!("../assets/icons/moka/tag.svg"),
+        "icons/tag-x.svg" => include_bytes!("../assets/icons/moka/tag-x.svg"),
+        "icons/thumbs-up.svg" => include_bytes!("../assets/icons/moka/thumbs-up.svg"),
+        "icons/timer.svg" => include_bytes!("../assets/icons/moka/timer.svg"),
         "icons/trash.svg" => include_bytes!("../assets/icons/moka/trash.svg"),
+        "icons/trending-up.svg" => include_bytes!("../assets/icons/moka/trending-up.svg"),
+        "icons/type.svg" => include_bytes!("../assets/icons/moka/type.svg"),
+        "icons/upload.svg" => include_bytes!("../assets/icons/moka/upload.svg"),
+        "icons/user.svg" => include_bytes!("../assets/icons/moka/user.svg"),
+        "icons/user-plus.svg" => include_bytes!("../assets/icons/moka/user-plus.svg"),
         "icons/user-round.svg" => include_bytes!("../assets/icons/moka/user-round.svg"),
         "icons/user-round-plus.svg" => include_bytes!("../assets/icons/moka/user-round-plus.svg"),
+        "icons/user-x.svg" => include_bytes!("../assets/icons/moka/user-x.svg"),
+        "icons/users.svg" => include_bytes!("../assets/icons/moka/users.svg"),
         "icons/users-round.svg" => include_bytes!("../assets/icons/moka/users-round.svg"),
         "icons/video.svg" => include_bytes!("../assets/icons/moka/video.svg"),
         "icons/volume-2.svg" => include_bytes!("../assets/icons/moka/volume-2.svg"),
         "icons/volume-x.svg" => include_bytes!("../assets/icons/moka/volume-x.svg"),
+        "icons/zap.svg" => include_bytes!("../assets/icons/moka/zap.svg"),
         _ => return None,
     };
     Some(bytes)

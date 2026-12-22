@@ -1,8 +1,11 @@
 //! Methods moved out of `folders.rs` to keep files under 1000 lines.
 
 use super::*;
+use crate::ui::pressable::action_row;
+use crate::ui::settings_window::rows;
 use crate::ui::status_note::StatusNote;
 use crate::ui::user_error::user_error_for;
+use gpui_kit::assets::IconName;
 use qiro::lang::{keys, tr, tr_with};
 
 impl QiroApp {
@@ -478,7 +481,9 @@ impl QiroApp {
                         div().flex().child(
                             Button::new("folder-menu-retry")
                                 .label(tr(keys::Q_MONEY_RETRY))
+                                .secondary()
                                 .small()
+                                .rounded_full()
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.retry_folder_menu(chat_id, cx);
                                 })),
@@ -487,12 +492,7 @@ impl QiroApp {
                     .into_any_element();
             }
             return panel
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(tr(keys::Q_CHATLIST_LOADING_FOLDER_OPTIONS)),
-                )
+                .children(crate::ui::gift_send_ui::waiting_rows(3))
                 .into_any_element();
         };
         if lists.is_empty() {
@@ -503,6 +503,7 @@ impl QiroApp {
                     .child(tr(keys::Q_CHATLIST_NO_FOLDER_DESTINATIONS_AVAILABLE_FOR)),
             );
         }
+        let mut card = rows::card(cx).p_1();
         for list in lists {
             if let ChatList::Unknown = list {
                 continue;
@@ -527,60 +528,78 @@ impl QiroApp {
                 ChatList::Unknown => (String::new(), "unknown".to_string()),
             };
             let list = *list;
-            panel = panel.child(
-                Button::new(format!("folder-menu-add-{id_suffix}"))
-                    .label(label)
-                    .ghost()
-                    .on_click(cx.listener(move |this, _, _, cx| match list {
-                        ChatList::Main => {
-                            if let Some(live) = this.live.as_mut()
-                                && let Err(err) = live.driver.unarchive_chat(chat_id)
-                            {
-                                this.set_note(StatusNote::error(user_error_for(
-                                    keys::Q_NOTES_FAILED_MOVE_CHAT,
-                                    &err,
-                                )));
-                            }
-                            this.notify.close_folder_menu();
-                            cx.notify();
+            let icon = match list {
+                ChatList::Main => IconName::ArchiveRestore,
+                ChatList::Archive => IconName::Archive,
+                ChatList::Folder(_) | ChatList::Unknown => IconName::Folder,
+            };
+            card = card.child(
+                action_row(
+                    format!("folder-menu-add-{id_suffix}"),
+                    Some(icon),
+                    label,
+                    false,
+                    cx,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| match list {
+                    ChatList::Main => {
+                        if let Some(live) = this.live.as_mut()
+                            && let Err(err) = live.driver.unarchive_chat(chat_id)
+                        {
+                            this.set_note(StatusNote::error(user_error_for(
+                                keys::Q_NOTES_FAILED_MOVE_CHAT,
+                                &err,
+                            )));
                         }
-                        ChatList::Archive => {
-                            if let Some(live) = this.live.as_mut()
-                                && let Err(err) = live.driver.archive_chat(chat_id)
-                            {
-                                this.set_note(StatusNote::error(user_error_for(
-                                    keys::Q_NOTES_FAILED_ARCHIVE_CHAT,
-                                    &err,
-                                )));
-                            }
-                            this.notify.close_folder_menu();
-                            cx.notify();
+                        this.notify.close_folder_menu();
+                        cx.notify();
+                    }
+                    ChatList::Archive => {
+                        if let Some(live) = this.live.as_mut()
+                            && let Err(err) = live.driver.archive_chat(chat_id)
+                        {
+                            this.set_note(StatusNote::error(user_error_for(
+                                keys::Q_NOTES_FAILED_ARCHIVE_CHAT,
+                                &err,
+                            )));
                         }
-                        ChatList::Folder(folder_id) => {
-                            this.add_open_chat_to_folder(chat_id, folder_id, cx);
-                        }
-                        ChatList::Unknown => {}
-                    })),
+                        this.notify.close_folder_menu();
+                        cx.notify();
+                    }
+                    ChatList::Folder(folder_id) => {
+                        this.add_open_chat_to_folder(chat_id, folder_id, cx);
+                    }
+                    ChatList::Unknown => {}
+                })),
             );
         }
         // Current folder memberships (positional) render as remove rows.
         if let Some(chat) = session.chats.get(&chat_id.0) {
             for folder_id in chat.folder_positions.keys() {
                 let folder_id = *folder_id;
-                panel = panel.child(
-                    Button::new(format!("folder-menu-remove-{folder_id}"))
-                        .label(tr_with(
+                card = card.child(
+                    action_row(
+                        format!("folder-menu-remove-{folder_id}"),
+                        Some(IconName::FolderOpen),
+                        tr_with(
                             keys::Q_CHATLIST_REMOVE_FROM,
                             &[("folder_name", &(folder_name(folder_id)).to_string())],
-                        ))
-                        .ghost()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.remove_open_chat_from_folder(chat_id, folder_id, cx);
-                        })),
+                        ),
+                        false,
+                        cx,
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.remove_open_chat_from_folder(chat_id, folder_id, cx);
+                    })),
                 );
             }
         }
-        panel.into_any_element()
+        let empty = lists.is_empty()
+            && session
+                .chats
+                .get(&chat_id.0)
+                .is_none_or(|chat| chat.folder_positions.is_empty());
+        panel.children((!empty).then_some(card)).into_any_element()
     }
 }
 

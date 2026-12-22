@@ -413,6 +413,7 @@ impl QiroApp {
                     .flex()
                     .justify_end()
                     .gap_2()
+                    .flex_wrap_reverse()
                     .child(
                         Button::new("terms-decline")
                             .label(tr(keys::CALL_DECLINE))
@@ -467,18 +468,7 @@ impl QiroApp {
                     .flex()
                     .justify_end()
                     .gap_2()
-                    .child(
-                        Button::new("terms-sorry-back")
-                            .label(tr(keys::Q_OPS_BACK))
-                            .primary()
-                            .on_click({
-                                let terms_id = terms_id.clone();
-                                cx.listener(move |this, _, _, cx| {
-                                    this.set_terms_stage(&terms_id, TermsStage::default());
-                                    cx.notify();
-                                })
-                            }),
-                    )
+                    .flex_wrap_reverse()
                     .child(
                         Button::new("terms-sorry-delete")
                             .label(tr(keys::Q_OPS_DECLINE_DELETE))
@@ -487,6 +477,18 @@ impl QiroApp {
                                 let terms_id = terms_id.clone();
                                 cx.listener(move |this, _, _, cx| {
                                     this.set_terms_stage(&terms_id, TermsStage::DeleteWarning);
+                                    cx.notify();
+                                })
+                            }),
+                    )
+                    .child(
+                        Button::new("terms-sorry-back")
+                            .label(tr(keys::Q_OPS_BACK))
+                            .primary()
+                            .on_click({
+                                let terms_id = terms_id.clone();
+                                cx.listener(move |this, _, _, cx| {
+                                    this.set_terms_stage(&terms_id, TermsStage::default());
                                     cx.notify();
                                 })
                             }),
@@ -511,6 +513,7 @@ impl QiroApp {
                     .flex()
                     .justify_end()
                     .gap_2()
+                    .flex_wrap_reverse()
                     .child(
                         Button::new("terms-delete-back")
                             .label(tr(keys::Q_OPS_BACK))

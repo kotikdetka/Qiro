@@ -649,7 +649,12 @@ impl QiroApp {
             || power_saving::on(power_saving::Flag::EmojiChat)
         {
             return PreviewEmoji {
-                still: self.custom_emoji_images(entities, EmojiSide(14.), Part::Chrome, cx),
+                still: self.custom_emoji_images(
+                    entities,
+                    super::super::chatlist_style::PREVIEW_EMOJI,
+                    Part::Chrome,
+                    cx,
+                ),
                 layered: HashMap::new(),
             };
         }

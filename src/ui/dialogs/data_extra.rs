@@ -5,7 +5,7 @@
 
 use super::super::app::QiroApp;
 use super::data_storage::format_storage_bytes;
-use crate::ui::settings_window::rows::{group, switch_row};
+use crate::ui::settings_window::rows::{ROW_TEXT_X, group, switch_row};
 use gpui_kit::component::button::*;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
@@ -35,7 +35,8 @@ impl QiroApp {
             .flex()
             .items_center()
             .gap_3()
-            .px_3()
+            .pl(px(ROW_TEXT_X))
+            .pr(px(18.))
             .py_2()
             .child(
                 div()
@@ -74,7 +75,8 @@ impl QiroApp {
             .child(
                 Button::new("download-folder-choose")
                     .label(tr(keys::Q_OPS_CHOOSE_FOLDER))
-                    .outline()
+                    .secondary()
+                    .rounded_full()
                     .small()
                     .on_click(cx.listener(|this, _, _, cx| this.choose_download_folder(cx))),
             );
@@ -143,7 +145,7 @@ impl QiroApp {
                 .or(data.network.error())
                 .map(str::to_string)
         });
-        let mut section = div().flex().flex_col().gap_2().px_3().py_2();
+        let mut section = div().flex().flex_col().gap_2().px(px(18.)).py_2();
         if let Some(line) = error {
             section = section.child(
                 div()
@@ -153,15 +155,16 @@ impl QiroApp {
             );
         }
         let Some(usage) = usage else {
+            if loading {
+                return section.child(crate::ui::scroll_load::waiting_block(
+                    "network-usage-loading",
+                ));
+            }
             return section.child(
                 div()
                     .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
-                    .child(if loading {
-                        tr(keys::Q_OPS_LOADING)
-                    } else {
-                        tr(keys::Q_OPS_NO_NETWORK_USAGE_DATA_YET)
-                    }),
+                    .child(tr(keys::Q_OPS_NO_NETWORK_USAGE_DATA_YET)),
             );
         };
         let total = usage.grand_total();

@@ -11,7 +11,7 @@ use super::app::QiroApp;
 use super::message_text::format_unix_date_time;
 use super::premium_ui::sticker_tile;
 use super::shell::{DialogKind, QiroShell};
-use super::sticker_player::panel_sticker_head;
+use super::sticker_player::{ViewAsk, panel_sticker_head};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
@@ -19,6 +19,7 @@ use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::lang::{keys, tr, tr_with};
+use qiro::power_saving;
 use qiro::premium_hub::upgraded::Rarity;
 use qiro::premium_hub::{ReceivedGift, group_digits};
 use qiro::state::{SharedMediaTab, SharedMediaVisual};
@@ -45,26 +46,43 @@ impl QiroApp {
         roots: &[PathBuf],
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        self.playing_sticker(id, sticker, side, roots, "\u{1F381}", cx)
+    }
+
+    /// [`Self::gift_sticker`] with another `fallback`.
+    pub(super) fn playing_sticker(
+        &self,
+        id: (&'static str, u64),
+        sticker: Option<&StickerContent>,
+        side: f32,
+        roots: &[PathBuf],
+        fallback: &'static str,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        // Battery and animations: the still.
+        let playing = !power_saving::on(power_saving::Flag::StickersPanel);
         let animated = sticker
+            .filter(|_| playing)
             .filter(|s| matches!(s.format, StickerFormat::Tgs | StickerFormat::Webm))
             .and_then(|s| {
-                self.sticker_image(s.file_id, s.format, panel_sticker_head(s.file_id), side, cx)
+                let head = panel_sticker_head(s.file_id);
+                let mode = self.sticker_mode();
+                self.sticker_view(ViewAsk::sticker(s.file_id, s.format, head, mode, side), cx)
             });
         match animated {
-            Some(frame) => div()
+            // `frames`, not a frame's image: inside a cached slice (the
+            // profile column) its layer plays it, and a long grid decodes
+            // only the stickers in sight.
+            Some(view) => div()
                 .id(id)
                 .size(px(side))
                 .flex_none()
-                .child(
-                    img(ImageSource::Render(frame))
-                        .size(px(side))
-                        .object_fit(ObjectFit::Contain),
-                )
+                .child(super::anim_layer::frames(view).size(px(side)))
                 .into_any_element(),
             None => {
                 let empty = qiro::state::FileMap::default();
                 let files = self.session().map_or(&empty, |s| &s.media.files);
-                sticker_tile(id, sticker, files, roots, side, "\u{1F381}")
+                sticker_tile(id, sticker, files, roots, side, fallback)
             }
         }
     }

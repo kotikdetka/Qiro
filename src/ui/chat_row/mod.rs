@@ -60,7 +60,7 @@ pub(super) fn chat_preview_line(
     } else {
         author_signature.unwrap_or(peer_title).to_string()
     };
-    let body = effective_content(content, ephemeral).preview();
+    let body = effective_content(content, ephemeral).preview_for(is_outgoing);
     let shown = |text: String| match qiro::display_text::filtered(&text) {
         std::borrow::Cow::Borrowed(_) => text,
         std::borrow::Cow::Owned(shown) => shown,
@@ -341,6 +341,7 @@ pub(super) fn session_chat_row(
         row_style,
         height,
         saved,
+        muted,
         preview_sender,
         preview_emoji,
         kind_icon,
@@ -369,6 +370,8 @@ pub(super) fn session_chat_row(
         ),
     };
     let muted_fg = ink.secondary;
+    // mokaGram draws the group/channel mark in the name's colour.
+    let kind_fg = ink.title.unwrap_or(cx.theme().foreground);
     let stamp = match promotion.as_ref() {
         Some(badge) => Some((RowStatusIcon::None, badge.label.clone())),
         None => row_stamp(chat),
@@ -401,6 +404,14 @@ pub(super) fn session_chat_row(
     // (When the shown text equals `last_preview` the entities describe
     // it even if the text arrived via the draft path.)
     let from_last = draft.is_none() && preview == chat.last_preview();
+    // A media type's own name ("Photo"), a call and a service message are
+    // drawn like the sender name.
+    let last_style = chat.last_preview_style();
+    let preview_fg = if from_last && (last_style.label || last_style.service) {
+        ink.sender
+    } else {
+        muted_fg
+    };
     // A sender prefix and a right-to-left preview are one line of text, whose direction
     // comes from the first strong character (a Latin name: left-to-right).
     let combine_prefix = preview_sender.is_some()
@@ -451,7 +462,7 @@ pub(super) fn session_chat_row(
     // else on the preview line.
     let badge_muted = match forum.as_ref().map(|line| &line.forum) {
         Some(forum) if forum.unread_topics > 0 => forum.badge_muted,
-        _ => chat.is_muted(),
+        _ => muted,
     };
     let badges = row_badges::row_badges(
         ("unread-pill", id.0 as u64).into(),
@@ -492,7 +503,9 @@ pub(super) fn session_chat_row(
                 Button::new(("chat-row-open-app", id.0 as u64))
                     .label(tr(keys::Q_MISC_OPEN))
                     .map(|button| match on_open_row {
-                        Some(ink) => button.custom(ink),
+                        // A custom variant rests at 20% of its colour:
+                        // the solid white is set on the button itself.
+                        Some(ink) => button.custom(ink).bg(gpui_kit::white()),
                         None => button.primary(),
                     })
                     .small()
@@ -663,9 +676,8 @@ pub(super) fn session_chat_row(
                     cx,
                     ),
                     fx.online,
-                    13.,
+                    ink.activity,
                     ink.ring,
-                    cx,
                 ))
                 // mokaGram's narrow list: only the photo, its unread count on
                 // the photo's corner.
@@ -697,8 +709,10 @@ pub(super) fn session_chat_row(
                                                 ))
                                             },
                                         )
-                                        .when_some(kind_icon, |this, icon| {
-                                            this.child(row_glyph(icon, muted_fg))
+                                        .when_some(kind_icon, |this, path| {
+                                            this.child(kind_glyph(
+                                                path, kind_fg,
+                                            ))
                                         })
                                         .when_some(verify_icon, |this, path| {
                                             this.child(super::bot_verify_icon::bot_verify_icon(path))
@@ -722,12 +736,6 @@ pub(super) fn session_chat_row(
                                                 badge,
                                                 badge_emoji,
                                                 cx,
-                                            ))
-                                        })
-                                        .when(chat.is_muted(), |this| {
-                                            this.child(row_glyph(
-                                                IconName::BellOff,
-                                                muted_fg,
                                             ))
                                         })
                                         .when(chat.is_forum_chat(), |this| {
@@ -875,7 +883,7 @@ pub(super) fn session_chat_row(
                                                                     .map(|sender| format!("{sender}: "))
                                                             })
                                                             .flatten(),
-                                                        muted_fg,
+                                                        preview_fg,
                                                     ),
                                                 )
                                                 .into_any_element(),

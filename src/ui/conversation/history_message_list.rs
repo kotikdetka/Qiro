@@ -567,11 +567,11 @@ impl QiroApp {
                         } else {
                             tr(keys::Q_CHAT_JUMP_TO_BOTTOM_2).to_string()
                         };
+                        // mokaGram / tdesktop: a round arrow, the unread
+                        // count in a badge over it (`wrap_jump_button`).
                         button
+                            .icon(IconName::ChevronDown)
                             .accessibility_label(name)
-                            .when(unread_count > 0, |button| {
-                                button.label(unread_count.to_string())
-                            })
                             .on_click(move |_, _, cx| {
                                 let _ = jump.update(cx, |this, cx| {
                                     this.in_window_scope(window_chat, cx, |this, cx| {
@@ -587,6 +587,16 @@ impl QiroApp {
                 // (`historyToDownPosition`), under the "@" / heart stack,
                 // not over the middle of the last message.
                 .wrap_jump_button(move |button| {
+                    let button = if unread_count > 0 {
+                        div()
+                            .relative()
+                            .pt(px(crate::ui::jump_buttons::BADGE_OVERHANG))
+                            .child(button)
+                            .child(crate::ui::jump_buttons::count_badge(unread_count))
+                            .into_any_element()
+                    } else {
+                        button
+                    };
                     div()
                         .w_full()
                         .flex()

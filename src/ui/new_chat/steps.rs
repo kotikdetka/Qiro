@@ -50,15 +50,13 @@ impl QiroApp {
         };
         let muted = cx.theme().muted_foreground;
         match view.step {
-            NewChatStep::Info if dialog.kind.has_auto_delete_menu() => h_flex()
-                .w_full()
-                .pr_8()
-                .items_center()
-                .justify_between()
-                .gap_2()
-                .child(dialog_heading(tr(kind_title(dialog.kind))))
-                .child(self.new_chat_menu(dialog, cx))
-                .into_any_element(),
+            NewChatStep::Info if dialog.kind.has_auto_delete_menu() => {
+                crate::ui::shell::dialog_title_with_action(
+                    dialog_heading(tr(kind_title(dialog.kind))),
+                    Some(self.new_chat_menu(dialog, cx)),
+                    false,
+                )
+            }
             NewChatStep::Info | NewChatStep::Done(_) => {
                 dialog_heading(tr(kind_title(dialog.kind))).into_any_element()
             }
@@ -94,6 +92,7 @@ impl QiroApp {
                     size_max,
                 );
                 h_flex()
+                    .justify_center()
                     .items_baseline()
                     .gap_2()
                     .child(dialog_heading(tr(keys::PROFILE_ADD_PARTICIPANT)))
@@ -111,8 +110,9 @@ impl QiroApp {
         let owner = cx.entity().downgrade();
         Button::new("new-chat-menu")
             .icon(IconName::EllipsisVertical)
-            .ghost()
-            .small()
+            .secondary()
+            .rounded_full()
+            .size(px(36.))
             .accessibility_label(tr(keys::PROFILE_ACTION_SHORT_MORE))
             .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
                 let value = value.clone();
@@ -179,7 +179,7 @@ impl QiroApp {
                         this.close_kit_dialog_if_done(DialogKind::CreateChat, window, cx);
                     }))
             };
-        let row = h_flex().w_full().justify_end().gap_2();
+        let row = h_flex().w_full().justify_end().gap_2().flex_wrap_reverse();
         let row = match view.step {
             NewChatStep::Info | NewChatStep::Done(_) => row
                 .child(ghost("new-chat-cancel", keys::CANCEL, cx, |this, _, cx| {
@@ -200,9 +200,9 @@ impl QiroApp {
                         cx,
                         |this, _, cx| this.save_new_chat_auto_delete(true, cx),
                     )
+                    .w_full()
                 });
                 row.children(disable)
-                    .child(div().flex_1())
                     .child(ghost(
                         "new-chat-ttl-cancel",
                         keys::CANCEL,

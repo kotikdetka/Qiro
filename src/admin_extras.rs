@@ -32,26 +32,34 @@ pub fn custom_title_fits(title: &str) -> bool {
 
 /// The faded text in the empty title field: what members see by default.
 pub fn custom_title_placeholder(is_owner: bool) -> &'static str {
-    if is_owner { "Owner" } else { "Admin" }
+    if is_owner {
+        tr(keys::GIFT_UNIQUE_OWNER)
+    } else {
+        tr(keys::Q_CORE_ADMIN)
+    }
 }
 
 /// Helper line under the title field (`lng_rights_edit_admin_rank_about`).
 pub fn custom_title_about(is_owner: bool) -> String {
-    format!(
-        "A title that members will see instead of '{}'.",
-        custom_title_placeholder(is_owner)
+    tr_with(
+        keys::Q_CORE_A_TITLE_THAT_MEMBERS_WILL_SEE_INSTEAD,
+        &[("is_owner", &custom_title_placeholder(is_owner).to_string())],
     )
 }
 
 /// First step of the broadcast group conversion (`lng_gigagroup_convert_*`).
-pub const BROADCAST_FEATURES: [&str; 3] = [
-    "No limit on the number of members.",
-    "Only admins can send messages.",
-    "Can't be turned back into a regular group.",
-];
+pub fn broadcast_features() -> [&'static str; 3] {
+    [
+        tr(keys::Q_CORE_NO_LIMIT_ON_THE_NUMBER_OF_MEMBERS),
+        tr(keys::Q_CORE_ONLY_ADMINS_CAN_SEND_MESSAGES),
+        tr(keys::Q_CORE_CANT_BE_TURNED_BACK_INTO_A_REGULAR),
+    ]
+}
 
 /// Second step: the permanent consequence (`lng_gigagroup_warning`).
-pub const BROADCAST_WARNING: &str = "Regular members of the group (non-admins) will permanently lose their right to send messages in the group.\n\nThis action can't be undone.";
+pub fn broadcast_warning() -> &'static str {
+    tr(keys::Q_CORE_REGULAR_MEMBERS_OF_THE_GROUP_NON_ADMINS)
+}
 
 /// Line under the "Convert to broadcast group" row.
 pub fn broadcast_about() -> &'static str {
@@ -60,7 +68,7 @@ pub fn broadcast_about() -> &'static str {
 
 /// The bullet list shown in the first conversion dialog.
 pub fn broadcast_features_text() -> String {
-    BROADCAST_FEATURES
+    broadcast_features()
         .iter()
         .map(|line| format!("\u{2022} {line}"))
         .collect::<Vec<_>>()
@@ -87,6 +95,7 @@ pub fn toggle_event_log_user(users: &mut Vec<i64>, user_id: i64) {
     }
 }
 
+use crate::lang::{keys, tr, tr_with};
 #[cfg(test)]
 mod tests {
     use super::{

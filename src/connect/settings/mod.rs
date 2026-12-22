@@ -2,6 +2,7 @@
 use super::*;
 use crate::data_settings::{AutoDownloadNetSettings, NetworkKind, Seed, save_data_storage_prefs};
 use crate::ids::{ChatId, RequestId};
+use crate::lang::{keys, tr};
 use crate::notify::NotificationSoundKind;
 use crate::privacy::{PrivacyKeyState, PrivacyRuleDetail};
 use crate::settings::{
@@ -192,7 +193,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             self.session.requests.take(extra);
             let blocked = &mut self.session.settings.blocked_senders;
             if !blocked.is_loading() {
-                blocked.fail("The blocked users request was not sent.");
+                blocked.fail(tr(keys::Q_CORE_THE_BLOCKED_USERS_REQUEST_WAS_NOT_SENT));
             }
             return Err(err);
         }
@@ -246,9 +247,9 @@ impl<S: JsonSender> ConnectDriver<S> {
         let json = set_message_sender_block_list(extra, user_id, block);
         if origin == BlockOrigin::PrivacyPage {
             let refusal = if block {
-                "The block request was not sent."
+                tr(keys::Q_CORE_THE_BLOCK_REQUEST_WAS_NOT_SENT)
             } else {
-                "The unblock request was not sent."
+                tr(keys::Q_CORE_THE_UNBLOCK_REQUEST_WAS_NOT_SENT)
             };
             self.send_noted(NoteSlot::Block, extra, refusal, &json)?;
         } else if let Err(err) = self.sender.send_json(&json) {

@@ -4,6 +4,7 @@
 use super::*;
 use crate::ui::status_note::StatusNote;
 use crate::ui::user_error::user_error_for;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use qiro::lang::{keys, tr, tr_with};
 
 impl QiroApp {
@@ -125,7 +126,8 @@ impl QiroApp {
                             this.set_badge_pref(|p| apply(p, on), cx);
                         })),
                 ),
-            );
+            )
+            .switch_row();
         self.setting_spot(spot, row, cx)
     }
 
@@ -217,7 +219,7 @@ impl QiroApp {
             .py_3()
             .rounded(px(22.))
             .bg(cx.theme().tokens.group_box)
-            .child(div().text_sm().child(label))
+            .child(div().flex_1().min_w_0().text_sm().child(label))
             .child(
                 Switch::new("attention-toggle")
                     .checked(on)
@@ -226,6 +228,7 @@ impl QiroApp {
                         this.set_badge_pref(|p| p.flash_bounce = on, cx);
                     })),
             )
+            .switch_row()
             .into_any_element()
     }
 
@@ -268,6 +271,8 @@ impl QiroApp {
                         .gap_2()
                         .child(
                             div()
+                                .flex_1()
+                                .min_w_0()
                                 .text_size(px(13.))
                                 .text_color(cx.theme().muted_foreground)
                                 .child(tr(keys::SETTINGS_EVENTS_JOINED)),
@@ -279,7 +284,8 @@ impl QiroApp {
                                 .on_click(cx.listener(|this, &on, _, cx| {
                                     this.set_contact_joined_notifications(on, cx);
                                 })),
-                        ),
+                        )
+                        .switch_row(),
                     cx,
                 ),
             )
@@ -335,7 +341,13 @@ impl QiroApp {
             .py_3()
             .rounded(px(22.))
             .bg(cx.theme().tokens.group_box)
-            .child(div().text_sm().child(tr(keys::SETTINGS_DESKTOP_NOTIFY)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_sm()
+                    .child(tr(keys::SETTINGS_DESKTOP_NOTIFY)),
+            )
             .child(
                 Switch::new("desktop-notifications-toggle")
                     .checked(enabled)
@@ -344,6 +356,7 @@ impl QiroApp {
                         this.set_desktop_notifications(on, cx);
                     })),
             )
+            .switch_row()
             .into_any_element()
     }
 
@@ -368,7 +381,13 @@ impl QiroApp {
                     .items_center()
                     .justify_between()
                     .gap_2()
-                    .child(div().text_sm().child(tr(keys::Q_PREFS_IN_APP_SOUNDS)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_sm()
+                            .child(tr(keys::Q_PREFS_IN_APP_SOUNDS)),
+                    )
                     .child(
                         Switch::new("inapp-sounds-toggle")
                             .checked(enabled)
@@ -376,7 +395,8 @@ impl QiroApp {
                             .on_click(cx.listener(move |this, &on, _, cx| {
                                 this.set_inapp_sounds_enabled(on, cx);
                             })),
-                    ),
+                    )
+                    .switch_row(),
             )
             .child(
                 div()
@@ -440,8 +460,6 @@ impl QiroApp {
             .px_3()
             .py_2()
             .rounded(px(16.))
-            .border_1()
-            .border_color(danger())
             .bg(danger_bg())
             .child(
                 div()

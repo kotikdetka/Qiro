@@ -2,6 +2,7 @@
 //! (`crate::earn`). Answers only land when they match the open page; the
 //! withdrawal flow follows tdesktop `HandleWithdrawalButton`.
 use crate::earn::*;
+use crate::lang::{keys, tr, tr_with};
 use crate::premium_hub::StarTxPage;
 use crate::state::*;
 
@@ -249,7 +250,7 @@ impl Session {
                         }
                     }
                 }
-                earn.note("Link removed. It will no longer work.");
+                earn.note(tr(keys::Q_CORE_LINK_REMOVED_IT_WILL_NO_LONGER_WORK));
             }
             _ => {}
         }
@@ -353,11 +354,11 @@ impl Session {
             earn.effects.push(EarnEffect::SetupDone);
         }
         earn.note(if end {
-            "Affiliate program ended. Participating affiliates have been notified. All referral links will be disabled in 24 hours."
+            tr(keys::Q_CORE_AFFILIATE_PROGRAM_ENDED_PARTICIPATING_AFFILIATES)
         } else if existed {
-            "Affiliate program updated. Any Telegram user, channel owner or mini app developer can join your program."
+            tr(keys::Q_CORE_AFFILIATE_PROGRAM_UPDATED_ANY_TELEGRAM_USER_CHAN)
         } else {
-            "Affiliate program started. Any Telegram user, channel owner or mini app developer can now join your program."
+            tr(keys::Q_CORE_AFFILIATE_PROGRAM_STARTED_ANY_TELEGRAM_USER_CHAN)
         });
     }
 
@@ -579,7 +580,10 @@ impl Session {
                     setup.save_refused(request);
                 }
                 // tdesktop `UpdateProgram`: "Failed: " and the error.
-                earn.note(format!("Failed: {reason}"));
+                earn.note(tr_with(
+                    keys::Q_CORE_FAILED,
+                    &[("reason", &reason.to_string())],
+                ));
             }
             EarnPurpose::SearchPrograms { for_box, .. } => {
                 let list = if for_box {
@@ -613,14 +617,20 @@ impl Session {
                     && join.stage.waits_for(request)
                 {
                     join.stage = JoinStage::Open;
-                    earn.note(format!("Failed: {reason}"));
+                    earn.note(tr_with(
+                        keys::Q_CORE_FAILED,
+                        &[("reason", &reason.to_string())],
+                    ));
                 }
             }
             EarnPurpose::Disconnect => {
                 if let Some(revoke) = earn.revoke.as_mut().filter(|r| r.send.waits_for(request)) {
                     revoke.send = BoxSend::Idle;
                     // tdesktop `Revoke`: "Failed: " and the error.
-                    earn.note(format!("Failed: {reason}"));
+                    earn.note(tr_with(
+                        keys::Q_CORE_FAILED,
+                        &[("reason", &reason.to_string())],
+                    ));
                 }
             }
             EarnPurpose::RecipientChats | EarnPurpose::RecipientBots => {
@@ -643,7 +653,7 @@ impl Session {
         match err.earn_hint {
             Some(EarnErrorHint::AmountTooSmall) => {
                 earn.withdraw = None;
-                earn.note("The amount is too small to withdraw.");
+                earn.note(tr(keys::CHANNEL_EARN_OUT_AMOUNT_TOO_SMALL));
             }
             Some(EarnErrorHint::PasswordMissing) => {
                 withdraw.step = WithdrawStep::SecurityCheck { later: false };
@@ -653,7 +663,7 @@ impl Session {
             }
             Some(EarnErrorHint::PasswordInvalid) if with_password => {
                 withdraw.step = WithdrawStep::Password {
-                    error: Some("Wrong cloud password".into()),
+                    error: Some(tr(keys::CLOUD_PASSWORD_WRONG).into()),
                 };
             }
             _ if !with_password => {

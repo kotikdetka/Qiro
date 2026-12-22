@@ -257,7 +257,7 @@ impl QiroApp {
         if let Some(balance) = balance {
             body = body.child(div().text_xs().text_color(muted).child(tr_with(
                 keys::Q_MONEY_YOUR_BALANCE_3,
-                &[("group_digits", &(group_digits(balance)).to_string())],
+                &[("group_digits", &group_digits(balance))],
             )));
         }
         let too_poor = balance.is_some_and(|b| b < star_count);
@@ -272,7 +272,7 @@ impl QiroApp {
         let pay = Button::new("stars-payment-pay")
             .label(tr_with(
                 keys::Q_MONEY_PAY,
-                &[("group_digits", &(group_digits(star_count)).to_string())],
+                &[("group_digits", &group_digits(star_count))],
             ))
             .primary();
         body.child(if session.payments.checkout_sending() {

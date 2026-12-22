@@ -14,8 +14,8 @@ use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::layout_style::{Chrome, Edge, Elevation, Look};
 
-/// The chat list column's own frame, inside its slot: Classic's right
-/// border, or a card's rounded fill (none over glass: the slot's card
+/// The chat list column's own frame, inside its slot: Classic's fill
+/// (the tone alone parts it from the chat), or a card's rounded fill (none over glass: the slot's card
 /// draws the lens, `glass`).
 pub(in crate::ui) fn list_frame<E: Styled + FluentBuilder>(
     this: E,
@@ -25,16 +25,12 @@ pub(in crate::ui) fn list_frame<E: Styled + FluentBuilder>(
 ) -> E {
     match chrome.metrics.look {
         // Qiro rounds the list's lower right corner (28).
-        Look::Lines => this
-            .border_r_1()
-            .border_color(theme.border)
-            .bg(theme.sidebar)
-            .rounded_br(px(28.)),
+        Look::Lines => this.bg(theme.sidebar).rounded_br(px(28.)),
         Look::Cards => surface(this, chrome, theme, glass),
     }
 }
 
-/// A side panel's frame: Classic's left border, or a card's rounded fill
+/// A side panel's frame: Classic's plain fill, or a card's rounded fill
 /// (none over glass: the panels' card draws the lens).
 pub(in crate::ui) fn panel_frame<E: Styled + FluentBuilder>(
     this: E,
@@ -43,16 +39,12 @@ pub(in crate::ui) fn panel_frame<E: Styled + FluentBuilder>(
     glass: Option<&LensStyle>,
 ) -> E {
     match chrome.metrics.look {
-        Look::Lines => this
-            .border_l_1()
-            .border_color(theme.border)
-            .bg(theme.sidebar),
+        Look::Lines => this.bg(theme.sidebar),
         Look::Cards => surface(this, chrome, theme, glass),
     }
 }
 
-/// The folder rail's frame (the Left folder layout): Classic's fill and
-/// right border; over cards the rail and the chat list are one card, so
+/// The folder rail's frame (the Left folder layout): Classic's fill; over cards the rail and the chat list are one card, so
 /// the rail takes the card's left corners and its edge on its three outer
 /// sides, and the list's own edge is the line between them
 /// ([`joined_to_rail`]). Over glass the slot's lens is the fill.
@@ -63,10 +55,7 @@ pub(in crate::ui) fn rail_frame<E: Styled + FluentBuilder>(
     glass: Option<&LensStyle>,
 ) -> E {
     match chrome.metrics.look {
-        Look::Lines => this
-            .bg(theme.sidebar)
-            .border_r_1()
-            .border_color(theme.border),
+        Look::Lines => this.bg(theme.sidebar),
         Look::Cards => {
             let this = this.rounded_l(card_in(chrome.metrics, theme));
             match (glass, card_edge(chrome, theme)) {
@@ -92,7 +81,7 @@ pub(in crate::ui) fn joined_to_rail<E: Styled>(this: E, chrome: &Chrome) -> E {
     }
 }
 
-/// A column beside the chat list (the forum's topics): Classic's lined
+/// A column beside the chat list (the forum's topics): Classic's plain
 /// column, or a card with the gutter before it, above and below it.
 /// `slot` holds the column and takes its width; `column` is the column.
 pub(in crate::ui) fn side_column<S, E>(
@@ -107,13 +96,7 @@ where
     E: Styled + FluentBuilder + IntoElement,
 {
     match chrome.metrics.look {
-        Look::Lines => slot.child(
-            column
-                .size_full()
-                .border_r_1()
-                .border_color(theme.border)
-                .bg(theme.sidebar),
-        ),
+        Look::Lines => slot.child(column.size_full().bg(theme.sidebar)),
         Look::Cards => {
             let gutter = px(chrome.metrics.gutter);
             slot.pl(gutter).py(gutter).child(card(

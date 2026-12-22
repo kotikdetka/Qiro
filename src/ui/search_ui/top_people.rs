@@ -13,20 +13,15 @@ use gpui_kit::component::badge::Badge;
 use qiro::lang::{keys, tr};
 use qiro::top_people::{self as model, StripKey, StripMove, StripView, TopPerson};
 
-/// What the sidebar takes from the list's width before the results: its
-/// `p_3` padding on both sides (24) and the right border (1).
-const LIST_CHROME: f32 = 25.;
 /// `QApplication::startDragDistance`.
 const START_DRAG: f32 = 4.;
-/// The presence dot on a tile's avatar.
-const DOT: f32 = 12.;
 
 impl QiroApp {
     /// The width the strip lays out in: the list as laid out (narrowed
     /// beside the chat, the whole window in one column) less the sidebar's
     /// own padding.
     fn top_people_width(&self) -> f32 {
-        (f32::from(self.list_width()) - LIST_CHROME).max(model::TILE_WIDTH)
+        (f32::from(self.list_width()) - 2. * self.density().sidebar_inset_x).max(model::TILE_WIDTH)
     }
 
     /// The strip's people, its columns when expanded, and whether it is
@@ -135,7 +130,7 @@ impl QiroApp {
             super::super::chat_row::chat_avatar(title, photo.as_deref(), model::PHOTO)
                 .into_any_element()
         };
-        let avatar = super::super::chat_row::with_presence_dot(avatar, person.online(), DOT, cx)
+        let avatar = super::super::chat_row::with_presence_dot(avatar, person.online(), cx)
             .into_any_element();
         let avatar = Self::top_tile_badge(avatar, person, cx);
         let tile = div()

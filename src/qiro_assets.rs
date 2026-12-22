@@ -206,7 +206,17 @@ gpui_kit::assets::icon_assets!(
         TextAlignCenter,
         TextAlignEnd,
         Circle,
-        RectangleHorizontal
+        RectangleHorizontal,
+        // Customization rows and chips (`ui::extras`), the account settings
+        // help row and the live story composer.
+        Bold,
+        Columns2,
+        FlaskConical,
+        KeyRound,
+        Speech,
+        MessageCircleQuestionMark,
+        MessageSquareOff,
+        Terminal
     ]
 );
 

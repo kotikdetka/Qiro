@@ -44,8 +44,6 @@ const MIN_ROWS: f32 = 3.;
 /// Room the title, search, comment and footer take around the list.
 const CHROME_HEIGHT: f32 = 400.;
 const CHECK_POP: Duration = Duration::from_millis(160);
-/// Qiro's box buttons are `RoundButton`s: full pills.
-const BUTTON_PILL: f32 = 999.;
 /// A row's hover and check fill: Qiro's pill, min(h/2, 16).
 const ROW_PILL: f32 = 16.;
 
@@ -241,7 +239,7 @@ impl QiroApp {
                     .bottom_0()
                     .flex()
                     .items_center()
-                    .child(Icon::new(IconName::Search).size(px(14.)).text_color(muted)),
+                    .child(Icon::new(IconName::Search).size(px(16.)).text_color(muted)),
             )
     }
 
@@ -344,27 +342,16 @@ impl QiroApp {
             n => trn(keys::Q_OPS_CHATS_SELECTED, n),
         };
         let menu = self.forward_box_menu(owner);
-        div()
+        let pills = div()
             .flex()
             .items_center()
             .gap_2()
-            .w_full()
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_sm()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(summary),
-            )
             .child(menu)
             .child(
                 Button::new("forward-box-cancel")
                     .label(tr(keys::CANCEL))
                     // Qiro `PillLight`: the tonal pill.
                     .outline()
-                    .rounded(px(BUTTON_PILL))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.close_forward_picker(window, cx);
                         this.close_kit_dialog_if_done(DialogKind::ForwardBox, window, cx);
@@ -374,13 +361,25 @@ impl QiroApp {
                 Button::new("share-send")
                     .label(tr(keys::SHARE_CONFIRM))
                     .primary()
-                    .rounded(px(BUTTON_PILL))
                     .disabled(selected == 0)
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.submit_share(ShareSend::Normal, window, cx);
                         this.close_kit_dialog_if_done(DialogKind::ForwardBox, window, cx);
                     })),
+            );
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .w_full()
+            .child(
+                div()
+                    .truncate()
+                    .text_sm()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(summary),
             )
+            .child(pills)
             .into_any_element()
     }
 

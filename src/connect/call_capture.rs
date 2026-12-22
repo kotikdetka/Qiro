@@ -26,6 +26,7 @@ use crate::calls::capture::{
 use crate::calls::engine::{
     CaptureTarget, ExternalFrameSender, MediaDeviceKind, TransportState, external_capture_enabled,
 };
+use crate::lang::{keys, tr, tr_with};
 use crate::wake::Signal;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -272,7 +273,10 @@ impl CallCapture {
                     active.run.start(feeder);
                     return;
                 }
-                Err(err) => format!("Couldn't start the call microphone: {err}"),
+                Err(err) => tr_with(
+                    keys::Q_CORE_COULDNT_START_THE_CALL_MICROPHONE,
+                    &[("err", &err.to_string())],
+                ),
             },
             Err(err) => err.to_string(),
         };
@@ -301,7 +305,7 @@ fn open_cpal(
     _sink: FrameSink<AudioFrame>,
 ) -> Result<Box<dyn MicCapture>, CaptureError> {
     Err(CaptureError::Unsupported(
-        "No microphone support in this build.".into(),
+        tr(keys::Q_CORE_NO_MICROPHONE_SUPPORT_IN_THIS_BUILD).into(),
     ))
 }
 
@@ -460,9 +464,10 @@ impl<S: JsonSender> ConnectDriver<S> {
                     CaptureEvent::Failed(err) => {
                         Some((err.to_string(), matches!(err, CaptureError::Refused(_))))
                     }
-                    CaptureEvent::Ended => {
-                        Some(("The microphone was disconnected.".to_string(), false))
-                    }
+                    CaptureEvent::Ended => Some((
+                        tr(keys::Q_CORE_THE_MICROPHONE_WAS_DISCONNECTED).to_string(),
+                        false,
+                    )),
                     CaptureEvent::Paused | CaptureEvent::Resumed => None,
                 })
         });

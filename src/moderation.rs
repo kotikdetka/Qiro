@@ -68,9 +68,9 @@ pub enum UntilError {
 impl UntilError {
     pub fn message(self) -> &'static str {
         match self {
-            UntilError::Invalid => "Pick a date and a time.",
-            UntilError::TooSoon => "Pick a time in the future.",
-            UntilError::TooFar => "Pick a time within the next year, or choose Forever.",
+            UntilError::Invalid => tr(keys::Q_CORE_PICK_A_DATE_AND_A_TIME),
+            UntilError::TooSoon => tr(keys::Q_CORE_PICK_A_TIME_IN_THE_FUTURE),
+            UntilError::TooFar => tr(keys::Q_CORE_PICK_A_TIME_WITHIN_THE_NEXT_YEAR),
         }
     }
 }

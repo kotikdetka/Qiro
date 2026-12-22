@@ -19,6 +19,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use crate::ids::AccountKey;
+use crate::lang::{keys, tr_with};
 use crate::locks::LockExt;
 use crate::platform::{DatabaseKey, SecretStore, SecretStoreError};
 use crate::settings::AccountPaths;
@@ -899,7 +900,7 @@ pub fn autolock_label(secs: u32) -> String {
     let hours = secs / 3600;
     let minutes = (secs % 3600) / 60;
     match (hours, minutes) {
-        (0, m) => format!("{m} min"),
+        (0, m) => tr_with(keys::Q_CORE_MIN, &[("m", &m.to_string())]),
         (h, 0) => format!("{h} h"),
         (h, m) => format!("{h}h {m}m"),
     }

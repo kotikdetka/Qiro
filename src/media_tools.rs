@@ -10,6 +10,7 @@
 //! installed.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{tr, tr_with};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -204,17 +205,14 @@ pub fn ffmpeg_missing_message(what: &str) -> String {
 
 fn missing_message(what: &str, os: &str) -> String {
     let how = match os {
-        "macos" => "Install it with `brew install ffmpeg`.",
-        "windows" => {
-            "Qiro ships ffmpeg.exe next to Qiro.exe; unzip the whole folder, or install \
-             it with `winget install ffmpeg`."
-        }
-        _ => {
-            "Qiro ships ffmpeg and ffprobe in its folder; run it from there, or install the \
-             ffmpeg package (for example `sudo apt install ffmpeg`)."
-        }
+        "macos" => tr(crate::lang::keys::Q_CORE_INSTALL_IT_WITH_BREW_INSTALL_FFMPEG),
+        "windows" => tr(crate::lang::keys::Q_CORE_QIRO_SHIPS_FFMPEG_EXE_NEXT_TO_QIRO),
+        _ => tr(crate::lang::keys::Q_CORE_QIRO_SHIPS_FFMPEG_AND_FFPROBE_IN_ITS),
     };
-    format!("{what} need ffmpeg, which isn't installed. {how}")
+    tr_with(
+        crate::lang::keys::Q_CORE_NEED_FFMPEG_WHICH_ISNT_INSTALLED,
+        &[("what", &what.to_string()), ("how", &how.to_string())],
+    )
 }
 
 /// True when Windows' privacy settings block this device for desktop apps
@@ -327,17 +325,20 @@ fn answer_sigint(_: &mut Command) {}
 pub fn no_audio_message(camera: bool) -> String {
     let device = if camera { "camera" } else { "microphone" };
     if cfg!(windows) {
-        format!(
-            "Nothing was recorded. Check that the {device} is plugged in and allowed in \
-             Settings › Privacy & security."
+        tr_with(
+            crate::lang::keys::Q_CORE_NOTHING_WAS_RECORDED_CHECK_THAT_THE_IS,
+            &[("device", &device.to_string())],
         )
     } else if cfg!(target_os = "macos") {
-        format!(
-            "Nothing was recorded. Check that the {device} works and Qiro may use it in \
-             System Settings → Privacy & Security."
+        tr_with(
+            crate::lang::keys::Q_CORE_NOTHING_WAS_RECORDED_CHECK_THAT_THE_WORKS,
+            &[("device", &device.to_string())],
         )
     } else {
-        format!("Nothing was recorded. Check that the {device} is connected and not in use.")
+        tr_with(
+            crate::lang::keys::Q_CORE_NOTHING_WAS_RECORDED_CHECK_THAT_THE_IS_2,
+            &[("device", &device.to_string())],
+        )
     }
 }
 
@@ -363,36 +364,37 @@ fn failure_from_log(text: &str, camera: bool) -> String {
     {
         return if cfg!(windows) {
             if camera {
-                "Qiro can't use the camera or microphone. Allow desktop apps in Settings › \
-                 Privacy & security › Camera and Microphone."
-                    .into()
+                tr(crate::lang::keys::Q_CORE_QIRO_CANT_USE_THE_CAMERA_OR_MICROPHONE).into()
             } else {
-                "Qiro can't use the microphone. Allow desktop apps in Settings › Privacy & \
-                 security › Microphone."
-                    .into()
+                tr(crate::lang::keys::Q_CORE_QIRO_CANT_USE_THE_MICROPHONE_ALLOW_DESKTOP).into()
             }
         } else if cfg!(target_os = "macos") {
             if camera {
-                "Qiro can't use the camera or microphone. Allow it in System Settings → \
-                 Privacy & Security."
-                    .into()
+                tr(crate::lang::keys::Q_CORE_QIRO_CANT_USE_THE_CAMERA_OR_MICROPHONE_2).into()
             } else {
-                "Qiro can't use the microphone. Allow it in System Settings → Privacy & \
-                 Security → Microphone."
-                    .into()
+                tr(crate::lang::keys::Q_CORE_QIRO_CANT_USE_THE_MICROPHONE_ALLOW_IT).into()
             }
         } else {
             let detail = last_reason(text).unwrap_or_default();
-            format!(
-                "Qiro can't open the {}: {detail}",
-                if camera { "camera" } else { "microphone" }
+            tr_with(
+                crate::lang::keys::Q_CORE_QIRO_CANT_OPEN_THE,
+                &[
+                    (
+                        "else",
+                        &(if camera { "camera" } else { "microphone" }).to_string(),
+                    ),
+                    ("detail", &detail.to_string()),
+                ],
             )
         };
     }
     match last_reason(text) {
-        Some(line) => format!("Recording failed: {line}"),
-        None if camera => "Couldn't start the camera.".into(),
-        None => "Couldn't start the microphone.".into(),
+        Some(line) => tr_with(
+            crate::lang::keys::Q_CORE_RECORDING_FAILED,
+            &[("line", &line.to_string())],
+        ),
+        None if camera => tr(crate::lang::keys::Q_CORE_COULDNT_START_THE_CAMERA).into(),
+        None => tr(crate::lang::keys::Q_CORE_COULDNT_START_THE_MICROPHONE).into(),
     }
 }
 

@@ -3,6 +3,7 @@
 //! photo gallery, "Share contact".
 use super::*;
 use crate::ids::{ChatId, RequestId};
+use crate::lang::{keys, tr};
 use crate::state::{
     GROUPS_IN_COMMON_PAGE, MorePage, ProfileChatsFetch, ProfileChatsKind, ProfilePhotosFetch,
     RequestPurpose, UsersPurpose,
@@ -66,10 +67,10 @@ impl<S: JsonSender> ConnectDriver<S> {
         match self.send_json_request(extra, &json) {
             Ok(extra) => Ok(Some(extra)),
             Err(err) => {
-                self.session
-                    .users_state
-                    .profile_chat_lists
-                    .insert((kind, id), ProfileChatsFetch::Failed("not sent".into()));
+                self.session.users_state.profile_chat_lists.insert(
+                    (kind, id),
+                    ProfileChatsFetch::Failed(tr(keys::Q_CORE_NOT_SENT).into()),
+                );
                 Err(err)
             }
         }
@@ -205,7 +206,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 .users_state
                 .profile_chat_lists
                 .entry((ProfileChatsKind::SuitablePersonalChats, 0))
-                .or_insert_with(|| ProfileChatsFetch::Failed("not sent".into()));
+                .or_insert_with(|| ProfileChatsFetch::Failed(tr(keys::Q_CORE_NOT_SENT).into()));
         }
         sent
     }

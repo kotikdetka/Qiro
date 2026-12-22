@@ -11,6 +11,7 @@
 //! `PHONE_NUMBER_INVALID`.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr};
 use std::cmp::Ordering;
 
 /// One row of `getCountries` (`countryInfo`).
@@ -263,9 +264,7 @@ impl PhoneCheck {
     pub fn message(self) -> Option<&'static str> {
         match self {
             Self::Valid | Self::Empty => None,
-            Self::TooShort | Self::TooLong | Self::UnknownCountry => {
-                Some("Invalid phone number. Please try again.")
-            }
+            Self::TooShort | Self::TooLong | Self::UnknownCountry => Some(tr(keys::BAD_PHONE)),
         }
     }
 }

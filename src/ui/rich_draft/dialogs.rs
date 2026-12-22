@@ -82,48 +82,43 @@ impl QiroApp {
                 this.close_rich_discard_confirm(cx);
             });
         app.update(cx, |_, cx| {
-            let body = div()
-                .text_sm()
-                .child(tr(keys::IV_EDITOR_DISCARD_DRAFT_SURE))
-                .into_any_element();
+            let body = crate::ui::confirm_boxes::confirm_body(
+                None,
+                None,
+                tr(keys::IV_EDITOR_DISCARD_DRAFT_SURE),
+            );
             let footer = div()
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
-                    Button::new("rich-discard-cancel")
-                        .label(tr(keys::CANCEL))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.close_rich_discard_confirm(cx);
-                            this.close_kit_dialog_if_done(DialogKind::RichDraftDiscard, window, cx);
-                        })),
+                    crate::ui::confirm_boxes::box_button(
+                        "rich-discard-cancel",
+                        tr(keys::CANCEL),
+                        false,
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.close_rich_discard_confirm(cx);
+                        this.close_kit_dialog_if_done(DialogKind::RichDraftDiscard, window, cx);
+                    })),
                 )
                 .child(
-                    Button::new("rich-discard-confirm")
-                        .label(tr(keys::RECORD_LOCK_DISCARD))
-                        .danger()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            let current = this.chat_ui_is_current();
-                            this.close_rich_discard_confirm(cx);
-                            if current {
-                                this.discard_rich_draft(cx);
-                            }
-                            this.close_kit_dialog_if_done(DialogKind::RichDraftDiscard, window, cx);
-                        })),
+                    crate::ui::confirm_boxes::box_button(
+                        "rich-discard-confirm",
+                        tr(keys::RECORD_LOCK_DISCARD),
+                        true,
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        let current = this.chat_ui_is_current();
+                        this.close_rich_discard_confirm(cx);
+                        if current {
+                            this.discard_rich_draft(cx);
+                        }
+                        this.close_kit_dialog_if_done(DialogKind::RichDraftDiscard, window, cx);
+                    })),
                 );
-            let body = Rc::new(Cell::new(Some(body)));
-            dialog
-                .overlay(true)
-                .w(px(BOX_WIDTH))
-                .content(crate::ui::shell::scrollable_dialog_content(
-                    move |content, _, _| {
-                        let body = body.take().unwrap_or_else(|| div().into_any_element());
-                        content.child(body)
-                    },
-                ))
-                .footer(footer)
-                .on_close(on_close)
+            crate::ui::confirm_boxes::confirm_look(dialog, body, footer).on_close(on_close)
         })
     }
 

@@ -285,7 +285,7 @@ fn phase81_desktop_notification_replay() {
     );
     assert_eq!(
         session.settings.pending_notifications[0].for_display().body,
-        crate::notify::GENERIC_BODY
+        crate::notify::generic_body()
     );
     session.settings.pending_notifications.clear();
     session.settings.notify_view = crate::notify::NotifyView::ShowPreview;

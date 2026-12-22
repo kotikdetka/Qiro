@@ -311,6 +311,19 @@ impl QiroApp {
         ))
     }
 
+    /// The caller's initials: the photo belongs to an account that is not
+    /// on screen, so its file is not at hand.
+    fn background_ring_avatar(&self) -> Option<AnyElement> {
+        let ring = self.background.ringing.as_ref()?;
+        Some(
+            crate::ui::chat_row::initials_avatar(
+                &ring.caller,
+                crate::ui::confirm_boxes::CONFIRM_AVATAR,
+            )
+            .into_any_element(),
+        )
+    }
+
     /// The ringing background call on the main window's lock screen. Calls
     /// stay answerable under the lock, as tdesktop's call panel shows for
     /// any account while locked; the kit prompt is a box of the locked
@@ -325,6 +338,7 @@ impl QiroApp {
             return None;
         }
         let (title, body) = self.background_ring_text()?;
+        let avatar = self.background_ring_avatar()?;
         let decline = Button::new("lock-background-call-decline")
             .label(tr(keys::CALL_DECLINE))
             .danger()
@@ -339,6 +353,7 @@ impl QiroApp {
             }));
         Some(crate::ui::calls::lock_call_card(
             "lock-background-call",
+            avatar,
             title,
             body,
             decline,
@@ -364,30 +379,32 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
-                    Button::new("background-call-decline")
-                        .label(tr(keys::CALL_DECLINE))
-                        .danger()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.decline_background_call(cx);
-                            this.close_kit_dialog_if_done(DialogKind::BackgroundCall, window, cx);
-                        })),
+                    crate::ui::confirm_boxes::box_button(
+                        "background-call-decline",
+                        tr(keys::CALL_DECLINE),
+                        true,
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.decline_background_call(cx);
+                        this.close_kit_dialog_if_done(DialogKind::BackgroundCall, window, cx);
+                    })),
                 )
                 .child(
-                    Button::new("background-call-answer")
-                        .label(tr(keys::Q_OPS_ANSWER))
-                        .primary()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.answer_background_call(window, cx);
-                            this.close_kit_dialog_if_done(DialogKind::BackgroundCall, window, cx);
-                        })),
+                    crate::ui::confirm_boxes::box_button(
+                        "background-call-answer",
+                        tr(keys::Q_OPS_ANSWER),
+                        false,
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.answer_background_call(window, cx);
+                        this.close_kit_dialog_if_done(DialogKind::BackgroundCall, window, cx);
+                    })),
                 );
-            dialog
-                .overlay(true)
-                .title(crate::ui::shell::dialog_title(title))
-                .child(div().text_sm().child(body))
-                .footer(footer)
-                .on_close(on_close)
+            let avatar = this.background_ring_avatar();
+            let body = crate::ui::confirm_boxes::confirm_body(avatar, Some(title.into()), body);
+            crate::ui::confirm_boxes::confirm_look(dialog, body, footer).on_close(on_close)
         })
     }
 }

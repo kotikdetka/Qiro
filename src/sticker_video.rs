@@ -8,6 +8,7 @@
 //! tested. The dialog is `ui/video_editor_set.rs`.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr};
 use crate::sticker_set_box::SetKind;
 use crate::video_edit::{Crop, VideoEdits, VideoSource, turned_size};
 use std::path::{Path, PathBuf};
@@ -29,9 +30,13 @@ pub const CRF_LADDER: [u32; 6] = [28, 34, 40, 47, 55, 63];
 
 /// The toast when the source can't be read or the result won't fit
 /// (`lng_bad_video`, with the app's own name).
-pub const BAD_VIDEO_NOTE: &str = "Sorry, Qiro can't process that type of video.";
+pub fn bad_video_note() -> &'static str {
+    tr(keys::Q_CORE_BAD_VIDEO_NOTE)
+}
 /// The "New Sticker" box's wait note while the sticker is encoded.
-pub const ENCODING_NOTE: &str = "Preparing the video…";
+pub fn encoding_note() -> &'static str {
+    tr(keys::Q_AV_PREPARING_THE_VIDEO)
+}
 /// The caption over the saved GIFs in the existing-sticker chooser.
 pub const GIFS_CAPTION: &str = "GIFs";
 
@@ -201,7 +206,7 @@ impl EncodeError {
     pub fn note(&self) -> Option<String> {
         match self {
             Self::FfmpegMissing(message) => Some(message.clone()),
-            Self::BadVideo => Some(BAD_VIDEO_NOTE.to_string()),
+            Self::BadVideo => Some(bad_video_note().to_string()),
             Self::Cancelled => None,
         }
     }
@@ -250,15 +255,13 @@ pub fn encode_sticker(
 ) -> Result<EncodedSticker, EncodeError> {
     if !crate::media_tools::is_installed("ffmpeg") {
         return Err(EncodeError::FfmpegMissing(
-            crate::media_tools::ffmpeg_missing_message("Video stickers"),
+            crate::media_tools::ffmpeg_missing_message(tr(keys::Q_CORE_VIDEO_STICKERS)),
         ));
     }
     // The ffmpeg Qiro ships has no VP9 encoder (libvpx); one on PATH may.
     let Some(program) = crate::video_encoder::program_with_encoder("libvpx-vp9") else {
         return Err(EncodeError::FfmpegMissing(
-            "Video stickers need an ffmpeg that can write VP9 (libvpx), and the one found can't. \
-             Install ffmpeg, for example `brew install ffmpeg` or `sudo apt install ffmpeg`."
-                .to_string(),
+            tr(keys::Q_CORE_VIDEO_STICKERS_NEED_AN_FFMPEG_THAT_CAN).to_string(),
         ));
     };
     let dir = work_dir();
@@ -328,7 +331,7 @@ mod tests {
         assert_eq!(EncodeError::Cancelled.note(), None);
         assert_eq!(
             EncodeError::BadVideo.note().as_deref(),
-            Some(BAD_VIDEO_NOTE)
+            Some(bad_video_note())
         );
     }
 

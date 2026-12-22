@@ -7,8 +7,9 @@ use super::*;
 use crate::ui::status_note::StatusNote;
 use crate::ui::{accent_strong, text_on_fill};
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::*;
-use qiro::lang::{keys, tr, tr_with};
+use qiro::lang::{keys, tr, tr_with, trn};
 use qiro::notify_accounts::notify_from_all_setting_visible;
 
 /// What a background account's row shows beside its name.
@@ -84,6 +85,8 @@ impl QiroApp {
                         .gap_3()
                         .child(
                             div()
+                                .flex_1()
+                                .min_w_0()
                                 .text_sm()
                                 .child(tr(keys::Q_OPS_SHOW_NOTIFICATIONS_FROM)),
                         )
@@ -94,7 +97,8 @@ impl QiroApp {
                                 .on_click(cx.listener(|this, &on, _, cx| {
                                     this.set_notify_from_all(on, cx);
                                 })),
-                        ),
+                        )
+                        .switch_row(),
                 )
                 .child(
                     div()
@@ -167,7 +171,7 @@ pub(super) fn counter_pill(id: &str, unread: AccountUnread, cx: &App) -> AnyElem
         .text_color(text_on_fill())
         .text_size(px(10.))
         .font_semibold()
-        .aria_label(format!("{} unread", unread.count))
+        .aria_label(trn(keys::Q_CORE_UNREAD_COUNT, unread.count))
         .child(label)
         .into_any_element()
 }

@@ -204,7 +204,7 @@ pub(crate) fn parse_forum_topic(value: &Value) -> Option<ForumTopic> {
     let last_message_id = last_message.as_ref().map_or(0, |m| m.id.0);
     let last_message_preview = last_message
         .as_ref()
-        .map(|m| effective_content(&m.content, m.ephemeral.as_ref()).preview())
+        .map(|m| effective_content(&m.content, m.ephemeral.as_ref()).preview_for(m.is_outgoing))
         .unwrap_or_default();
     let last_message = last_message
         .as_ref()

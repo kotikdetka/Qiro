@@ -83,60 +83,15 @@ impl QiroApp {
             .tooltip(tr(keys::SWITCH_EMOJI))
             .accessibility_label(tr(keys::SWITCH_EMOJI))
             .on_click(cx.listener(|this, _, _, cx| this.toggle_quick_reply_emoji(cx)));
+        let panel = self.quick_reply_emoji_active().then(|| {
+            self.media_panel_popover("quick-replies-emoji-cover", cx, |this, cx| {
+                this.close_quick_reply_emoji(cx)
+            })
+        });
         div()
             .relative()
             .child(toggle)
-            .children(self.quick_reply_emoji_layer(cx))
+            .children(panel)
             .into_any_element()
-    }
-
-    /// The open panel over the box, and a cover under it that closes it on
-    /// a press anywhere else.
-    fn quick_reply_emoji_layer(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if !self.quick_reply_emoji_active() {
-            return None;
-        }
-        let panel = self.media_panel(cx);
-        // The box builder has no window to size the cover by, so it reaches
-        // far past any screen from the button. A press-outside listener would
-        // not do: it runs before the panel's own emoji buttons see the press.
-        let cover = deferred(
-            div()
-                .id("quick-replies-emoji-cover")
-                .absolute()
-                .left(px(-10_000.))
-                .top(px(-10_000.))
-                .size(px(20_000.))
-                .occlude()
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(|this, _, _, cx| this.close_quick_reply_emoji(cx)),
-                ),
-        )
-        .with_priority(gpui_base::POPUP_PRIORITY - 1);
-        let popup = deferred(
-            anchored()
-                .anchor(Anchor::BottomRight)
-                .offset(point(px(0.), px(-8.)))
-                .snap_to_window_with_margin(px(8.))
-                .child(
-                    div()
-                        .occlude()
-                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .child(panel),
-                ),
-        )
-        .with_priority(gpui_base::POPUP_PRIORITY);
-        // A point at the button's top-right corner to hang the panel from.
-        Some(
-            div()
-                .absolute()
-                .top_0()
-                .right_0()
-                .size_0()
-                .child(cover)
-                .child(popup)
-                .into_any_element(),
-        )
     }
 }

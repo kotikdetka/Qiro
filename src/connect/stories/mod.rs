@@ -1,6 +1,7 @@
 //! Connect driver: stories.
 use super::*;
 use crate::ids::{ChatId, RequestId};
+use crate::lang::{keys, tr};
 use crate::state::{ActiveGroupCall, LiveStoryJoinIntent};
 use crate::state::{RequestPurpose, UploadId, UploadStage};
 use crate::story_composer::{StoryMediaKind, StoryPrivacy};
@@ -546,7 +547,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                     story_page_op_label(purpose),
                     extra,
                     chat_id,
-                    "could not send".to_string(),
+                    tr(keys::Q_CORE_COULD_NOT_SEND).to_string(),
                 );
                 Err(err)
             }

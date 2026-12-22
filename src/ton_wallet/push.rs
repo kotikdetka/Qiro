@@ -9,6 +9,7 @@
 //! [`super::TonWalletTransfer::received_preview`] words them; this is the
 //! wording for a push path, should one be added.
 
+use crate::lang::{keys, tr, tr_with};
 use serde_json::Value;
 
 /// The body of a wallet push content, or `None` for any other content.
@@ -35,8 +36,14 @@ pub fn push_text(content: &Value, user_name: impl Fn(i64) -> Option<String>) -> 
                 .and_then(user_name)
                 .filter(|name| !name.trim().is_empty());
             let line = match sender {
-                Some(name) => format!("{name} sent you {amount}"),
-                None => format!("You received {amount}"),
+                Some(name) => tr_with(
+                    keys::Q_CORE_SENT_YOU_2,
+                    &[("name", &name.to_string()), ("amount", &amount.to_string())],
+                ),
+                None => tr_with(
+                    keys::Q_CORE_YOU_RECEIVED,
+                    &[("amount", &amount.to_string())],
+                ),
             };
             Some(if comment.is_empty() {
                 line
@@ -47,9 +54,12 @@ pub fn push_text(content: &Value, user_name: impl Fn(i64) -> Option<String>) -> 
         "pushMessageContentTonConnectRequest" => {
             let dapp = field("dapp_name");
             Some(if dapp.is_empty() {
-                "You have a TON Connect request".to_string()
+                tr(keys::Q_CORE_YOU_HAVE_A_TON_CONNECT_REQUEST).to_string()
             } else {
-                format!("You have a TON Connect request from {dapp}")
+                tr_with(
+                    keys::Q_CORE_YOU_HAVE_A_TON_CONNECT_REQUEST_FROM,
+                    &[("dapp", &dapp.to_string())],
+                )
             })
         }
         _ => None,

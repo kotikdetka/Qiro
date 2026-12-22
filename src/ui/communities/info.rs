@@ -9,6 +9,7 @@ use crate::ui::pressable::action_row;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use qiro::telegram::envelope::ParsedCommunityChat;
@@ -195,7 +196,13 @@ impl QiroApp {
                     .items_center()
                     .justify_between()
                     .gap_3()
-                    .child(div().text_sm().child(tr(keys::COMMUNITY_SHOW_AS_ONE)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_sm()
+                            .child(tr(keys::COMMUNITY_SHOW_AS_ONE)),
+                    )
                     .child(
                         Switch::new(("community-show-as-one", community_id as u64))
                             .checked(collapsed)
@@ -204,7 +211,8 @@ impl QiroApp {
                             .on_click(cx.listener(move |this, &on, _, cx| {
                                 this.set_community_collapsed(community_id, on, cx);
                             })),
-                    ),
+                    )
+                    .switch_row(),
             )
             .child(
                 div()

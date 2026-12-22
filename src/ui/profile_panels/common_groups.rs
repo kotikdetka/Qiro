@@ -124,17 +124,12 @@ impl QiroApp {
         let empty_search = rows.is_empty() && !query.trim().is_empty();
         let more = (more_page != MorePage::Exhausted).then(|| {
             if more_page.loading() {
-                div()
-                    .px_2()
-                    .py_1p5()
-                    .text_sm()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr(keys::Q_PEOPLE_LOADING))
+                crate::ui::scroll_load::loading_row("info-common-groups-loading", cx)
                     .into_any_element()
             } else {
-                action_row(
+                profile_row(
                     "info-common-groups-more",
-                    Some(IconName::ChevronDown),
+                    IconName::ChevronDown,
                     tr(keys::Q_PEOPLE_LOAD_MORE),
                     false,
                     cx,

@@ -1,6 +1,7 @@
 //! Connect driver: storage statistics, auto-download presets and storage limits.
 use super::*;
 use crate::data_settings::PresetsSeed;
+use crate::lang::{keys, tr};
 use crate::state::{DataStorageDisk, StorageClear, StorageSaveKind};
 
 impl<S: JsonSender> ConnectDriver<S> {
@@ -21,7 +22,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             self.session
                 .settings
                 .storage_stats
-                .fail("Couldn't load storage usage.");
+                .fail(tr(keys::Q_CORE_COULDNT_LOAD_STORAGE_USAGE));
             return Err(ConnectSendError::InvalidRequest);
         }
         let extra = self
@@ -37,7 +38,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 self.session
                     .settings
                     .storage_stats
-                    .fail("Couldn't load storage usage.");
+                    .fail(tr(keys::Q_CORE_COULDNT_LOAD_STORAGE_USAGE));
                 Err(err)
             }
         }
@@ -64,8 +65,9 @@ impl<S: JsonSender> ConnectDriver<S> {
             return Ok(());
         }
         if !self.chats_path_active() {
-            self.session.settings.data_storage.seeded =
-                PresetsSeed::Failed("Couldn't load auto-download settings.".to_owned());
+            self.session.settings.data_storage.seeded = PresetsSeed::Failed(
+                tr(keys::Q_CORE_COULDNT_LOAD_AUTO_DOWNLOAD_SETTINGS).to_owned(),
+            );
             return Err(ConnectSendError::InvalidRequest);
         }
         let extra = self
@@ -76,8 +78,9 @@ impl<S: JsonSender> ConnectDriver<S> {
             .send_json(&get_auto_download_settings_presets(extra))
         {
             self.session.requests.take(extra);
-            self.session.settings.data_storage.seeded =
-                PresetsSeed::Failed("Couldn't load auto-download settings.".to_owned());
+            self.session.settings.data_storage.seeded = PresetsSeed::Failed(
+                tr(keys::Q_CORE_COULDNT_LOAD_AUTO_DOWNLOAD_SETTINGS).to_owned(),
+            );
             return Err(err);
         }
         self.session.settings.data_storage.seeded = PresetsSeed::Loading(extra);
@@ -114,7 +117,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         if !self.chats_path_active() {
             self.session.settings.data_storage_save.fail(
                 StorageSaveKind::AutoDownload,
-                "Couldn't save auto-download settings.",
+                tr(keys::Q_CORE_COULDNT_SAVE_AUTO_DOWNLOAD_SETTINGS),
             );
             return Err(ConnectSendError::InvalidRequest);
         }
@@ -130,7 +133,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             self.session.requests.take(extra);
             self.session.settings.data_storage_save.fail(
                 StorageSaveKind::AutoDownload,
-                "Couldn't save auto-download settings.",
+                tr(keys::Q_CORE_COULDNT_SAVE_AUTO_DOWNLOAD_SETTINGS),
             );
             return Err(err);
         }
@@ -182,7 +185,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         }
         if !self.chats_path_active() {
             self.session.settings.storage_clear =
-                StorageClear::Failed("Couldn't clear the cache.".to_string());
+                StorageClear::Failed(tr(keys::Q_CORE_COULDNT_CLEAR_THE_CACHE).to_string());
             return Err(ConnectSendError::InvalidRequest);
         }
         let extra = self.session.request(RequestPurpose::OptimizeStorage, None);
@@ -195,7 +198,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         if let Err(err) = self.sender.send_json(&optimize_storage(extra, &params)) {
             self.session.requests.take(extra);
             self.session.settings.storage_clear =
-                StorageClear::Failed("Couldn't clear the cache.".to_string());
+                StorageClear::Failed(tr(keys::Q_CORE_COULDNT_CLEAR_THE_CACHE).to_string());
             return Err(err);
         }
         Ok(extra)
@@ -211,10 +214,10 @@ impl<S: JsonSender> ConnectDriver<S> {
         keep: Option<i64>,
     ) -> Result<Vec<RequestId>, ConnectSendError> {
         if !self.chats_path_active() {
-            self.session
-                .settings
-                .data_storage_save
-                .fail(StorageSaveKind::Limits, "Couldn't save the storage limits.");
+            self.session.settings.data_storage_save.fail(
+                StorageSaveKind::Limits,
+                tr(keys::Q_CORE_COULDNT_SAVE_THE_STORAGE_LIMITS),
+            );
             return Err(ConnectSendError::InvalidRequest);
         }
         // All four options go out even if one send fails; the first error
@@ -238,10 +241,10 @@ impl<S: JsonSender> ConnectDriver<S> {
             };
             if let Err(err) = self.sender.send_json(&json) {
                 self.session.requests.take(extra);
-                self.session
-                    .settings
-                    .data_storage_save
-                    .fail(StorageSaveKind::Limits, "Couldn't save the storage limits.");
+                self.session.settings.data_storage_save.fail(
+                    StorageSaveKind::Limits,
+                    tr(keys::Q_CORE_COULDNT_SAVE_THE_STORAGE_LIMITS),
+                );
                 first_error.get_or_insert(err);
             } else {
                 sent.push(extra);
@@ -308,7 +311,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 settings.data_storage_disk = DataStorageDisk::Unsaved;
                 settings.data_storage_save.fail(
                     StorageSaveKind::Persist,
-                    "Couldn't save the Data and Storage settings.",
+                    tr(keys::Q_CORE_COULDNT_SAVE_THE_DATA_AND_STORAGE_SETTINGS),
                 );
             }
         }

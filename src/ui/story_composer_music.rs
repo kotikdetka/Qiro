@@ -231,8 +231,7 @@ impl QiroApp {
                 .items_center()
                 .gap_2()
                 .child(
-                    Icon::new(gpui_kit::assets::IconName::Music)
-                        .size(px(16.))
+                    crate::ui::pressable::row_icon(gpui_kit::assets::IconName::Music)
                         .text_color(text_muted())
                         .flex_none(),
                 )
@@ -242,13 +241,9 @@ impl QiroApp {
                         .min_w_0()
                         .flex()
                         .flex_col()
-                        .child(
-                            div()
-                                .truncate()
-                                .text_sm()
-                                .text_color(text_bright())
-                                .child(name.unwrap_or_else(|| tr(keys::RIGHTS_CHAT_MUSIC).into())),
-                        )
+                        .child(div().truncate().text_sm().text_color(text_bright()).child(
+                            name.unwrap_or_else(|| tr(keys::Q_MEDIA_SHARED_TAB_MUSIC).into()),
+                        ))
                         .child(
                             div()
                                 .truncate()

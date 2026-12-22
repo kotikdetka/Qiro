@@ -292,4 +292,17 @@ popover shape, the dialog surface draws no border. Re-apply when re-vendoring.
 - `description_list.rs`: `radius()` and `cell_padding()` options, so a receipt table can take mokaGram's 22 px corners and 13/10 cell margins (`giveawayGiftCodeTable`).
 - `dialog/dialog.rs`: `ANIMATION_DURATION` 200 ms, tdesktop `boxDuration`.
 - `switch.rs`: mokaGram's M3 switch (`mokagram_box_parts.cpp` `PaintSwitch`): track clear with a 1.6 px outline when off, filled when on; thumb 10 off, 18 on, its colour muted → white; colours follow the thumb's spring.
+- `switch_row.rs`, `switch.rs`: `.switch_row()` makes a whole row flip the one enabled switch in it; a press on the switch itself stays with the switch, so it does not flip twice.
+- `dialog/dialog.rs`: `Dialog::full_window()` covers the window edge to edge at any depth (photo and video editors).
 - `button/button.rs`: Medium and Large radii are at least 16 (mokaGram `DefaultButtonRadius`, lib_ui `buttons.cpp`), so an icon button of 32 or less is a circle.
+- `dialog/footer_pills.rs`, `button/button.rs`, `dialog/dialog.rs`: labelled Medium/Large buttons in a dialog footer are pills 44 high that share the row; outline and ghost become tonal, the default one primary. An explicit instance style still wins.
+- `button/button_icon.rs`, `button/button.rs`: `Button::icon_size`; an icon with its own size keeps it, an icon-only button draws 24 (Small 18), a labelled one 16 (XSmall 12).
+- `menu/popup_menu.rs`: item icons are 20 in a 24 box, 12 from the label; a separator is a 14 px gap with no line; `large()` is gone.
+- `menu/context_menu.rs`: a dismissed menu is noted in `gpui_base::PopupsClosed`, so the app can fade its last frame out.
+- `../gpui-base/src/popover.rs`: a hover-opened popover stays while the pointer is on the trigger or the content and closes 300 ms after it leaves.
+- `dialog/alert_dialog.rs`, `dialog/dialog.rs`: an alert is 320 wide and its buttons are the app's confirm pills (34 high, semibold 14, coloured text); `Dialog::is_bare` tells the app a question from a page.
+- `dialog/dialog.rs`: 10 px under the title, so the first row does not touch the header.
+- `tab/tab.rs`, `tab/tab_bar.rs`: the selected segment of a segmented bar is a pill in the accent colour.
+- `time/date_picker.rs`: the trigger is a filled borderless field like `Input` and shows `%d.%m.%Y`; `input/input.rs` constants are `pub(crate)` for it.
+- `radio.rs`: vertical groups space their rows by `gap_4`.
+- `dialog/dialog.rs`: `Dialog::on_backdrop_press` tells a press outside the dialog from its close button, so the app can close everything under it too.

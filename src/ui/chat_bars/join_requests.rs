@@ -1,6 +1,8 @@
 //! Join requests: the bar above the chat and the requests dialog.
+
 use super::*;
 use crate::ui::status_note::StatusNote;
+use qiro::lang::{keys, tr, tr_with, trn};
 
 impl QiroApp {
     pub(super) fn join_requests_bar(
@@ -41,6 +43,7 @@ impl QiroApp {
             });
         Some(
             self.bar_shell("join-requests-bar", cx)
+                // square: a full-width bar under the chat header.
                 .cursor_pointer()
                 .role(gpui_kit::Role::Button)
                 .aria_label(text.clone())

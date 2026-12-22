@@ -4,6 +4,7 @@
 //! `crate::service_text`; this holds only the card's own data.
 
 use super::*;
+use crate::lang::{keys, tr, tr_with, trn, trn_decimal};
 use crate::premium_hub::{group_digits, parse_gift_sticker};
 use serde_json::Value;
 
@@ -30,6 +31,9 @@ pub struct GiftCard {
     pub sticker: Option<StickerContent>,
     /// Collectible backdrop as 0xRRGGBB (center, edge).
     pub backdrop: Option<(u32, u32)>,
+    /// A collectible's symbol and the 0xRRGGBB it is drawn in, repeated
+    /// over the backdrop.
+    pub symbol: Option<(StickerContent, u32)>,
     /// Label/value rows (Model, Backdrop, Symbol, Winners…).
     pub facts: Vec<(String, String)>,
     /// `received_gift_id` of a received gift (empty otherwise).
@@ -66,23 +70,19 @@ fn text_field(value: &Value) -> String {
         .to_string()
 }
 
-fn plural(n: i64, one: &str, many: &str) -> String {
-    if n == 1 {
-        format!("1 {one}")
-    } else {
-        format!("{} {many}", group_digits(n))
-    }
+fn stars(count: i64) -> String {
+    trn_decimal(keys::ACTION_GIFT_FOR_STARS, count)
 }
 
 fn duration(months: i64, days: i64) -> String {
     if months > 0 {
         if months % 12 == 0 {
-            plural(months / 12, "year", "years")
+            trn(keys::YEARS, months / 12)
         } else {
-            plural(months, "month", "months")
+            trn(keys::MONTHS, months)
         }
     } else {
-        plural(days, "day", "days")
+        trn(keys::DAYS, days)
     }
 }
 
@@ -106,6 +106,7 @@ pub(crate) fn build_gift_card(
         text: String::new(),
         sticker: None,
         backdrop: None,
+        symbol: None,
         facts: Vec::new(),
         received_gift_id: String::new(),
         can_be_deleted: false,
@@ -115,16 +116,16 @@ pub(crate) fn build_gift_card(
     match kind {
         "messageGift" => {
             let gift = value.get("gift")?;
-            card.title = "Gift".into();
+            card.title = tr(keys::GIFT_LINK_LABEL_GIFT).into();
             let stars = int_of(gift, "star_count");
             card.subtitle = if value
                 .get("is_prepaid_upgrade")
                 .and_then(Value::as_bool)
                 .unwrap_or(false)
             {
-                "Prepaid upgrade".into()
+                tr(keys::Q_CORE_PREPAID_UPGRADE).into()
             } else {
-                plural(stars, "Star", "Stars")
+                self::stars(stars)
             };
             card.text = text_field(value);
             card.sticker = sticker_of(gift.get("sticker"), files);
@@ -141,7 +142,7 @@ pub(crate) fn build_gift_card(
                     .unwrap_or(false)
             {
                 card.facts
-                    .push(("Converts to".into(), plural(sell, "Star", "Stars")));
+                    .push((tr(keys::Q_CORE_CONVERTS_TO).into(), self::stars(sell)));
             }
         }
         "messageUpgradedGift" => {
@@ -154,7 +155,7 @@ pub(crate) fn build_gift_card(
             } else {
                 title
             };
-            card.subtitle = "Collectible gift".into();
+            card.subtitle = tr(keys::Q_MONEY_TX_COLLECTIBLE_GIFT).into();
             card.text = text_field(value);
             card.received_gift_id = str_of(value, "received_gift_id");
             card.sticker = sticker_of(gift.get("model").and_then(|m| m.get("sticker")), files);
@@ -164,10 +165,15 @@ pub(crate) fn build_gift_card(
                     (int_of(c, "edge_color") as u32) & 0x00FF_FFFF,
                 )
             });
+            card.symbol = sticker_of(gift.get("symbol").and_then(|s| s.get("sticker")), files).zip(
+                gift.get("backdrop")
+                    .and_then(|b| b.get("colors"))
+                    .map(|c| (int_of(c, "symbol_color") as u32) & 0x00FF_FFFF),
+            );
             for (label, key) in [
-                ("Model", "model"),
-                ("Backdrop", "backdrop"),
-                ("Symbol", "symbol"),
+                (tr(keys::GIFT_RESALE_MODEL), "model"),
+                (tr(keys::GIFT_RESALE_BACKDROP), "backdrop"),
+                (tr(keys::GIFT_RESALE_SYMBOL), "symbol"),
             ] {
                 let name = gift.get(key).map(|a| str_of(a, "name")).unwrap_or_default();
                 if !name.is_empty() {
@@ -177,31 +183,34 @@ pub(crate) fn build_gift_card(
         }
         "messageGiftedPremium" => {
             card.kind = GiftCardKind::Premium;
-            card.title = "Telegram Premium".into();
+            card.title = tr(keys::TODO_PREMIUM_LINK).into();
             card.subtitle = duration(int_of(value, "month_count"), int_of(value, "day_count"));
             card.text = text_field(value);
             card.sticker = sticker_of(value.get("sticker"), files);
         }
         "messageGiftedStars" => {
             card.kind = GiftCardKind::Stars;
-            card.title = "Gifted Stars".into();
-            card.subtitle = plural(int_of(value, "star_count"), "Star", "Stars");
+            card.title = tr(keys::Q_MONEY_TX_GIFTED_STARS).into();
+            card.subtitle = stars(int_of(value, "star_count"));
             card.sticker = sticker_of(value.get("sticker"), files);
         }
         "messagePremiumGiftCode" => {
             card.kind = GiftCardKind::GiftCode;
-            card.title = "Gift Code".into();
+            card.title = tr(keys::Q_CORE_GIFT_CODE).into();
             card.gift_code = SecretCode(str_of(value, "code"));
-            card.subtitle = format!(
-                "Telegram Premium for {}",
-                duration(int_of(value, "month_count"), int_of(value, "day_count"))
+            card.subtitle = tr_with(
+                keys::Q_CORE_TELEGRAM_PREMIUM_FOR,
+                &[(
+                    "value",
+                    &duration(int_of(value, "month_count"), int_of(value, "day_count")),
+                )],
             );
             card.text = text_field(value);
             card.sticker = sticker_of(value.get("sticker"), files);
         }
         "messageGiveaway" => {
             card.kind = GiftCardKind::Giveaway;
-            card.title = "Giveaway".into();
+            card.title = tr(keys::Q_REST_GIFT_REASON_GIVEAWAY).into();
             let winners = int_of(value, "winner_count");
             let prize = value.get("prize");
             let prize_type = prize
@@ -209,19 +218,28 @@ pub(crate) fn build_gift_card(
                 .and_then(Value::as_str)
                 .unwrap_or("");
             card.subtitle = match prize_type {
-                "giveawayPrizeStars" => format!(
-                    "{} to {}",
-                    plural(
-                        prize.map_or(0, |p| int_of(p, "star_count")),
-                        "Star",
-                        "Stars"
-                    ),
-                    plural(winners, "winner", "winners")
+                "giveawayPrizeStars" => tr_with(
+                    keys::Q_CORE_PRIZE_TO_WINNERS,
+                    &[
+                        (
+                            "prize",
+                            &stars(prize.map_or(0, |p| int_of(p, "star_count"))),
+                        ),
+                        ("winners", &trn_decimal(keys::Q_CORE_WINNERS_COUNT, winners)),
+                    ],
                 ),
-                _ => format!(
-                    "{} Telegram Premium for {}",
-                    plural(winners, "subscription", "subscriptions"),
-                    duration(prize.map_or(0, |p| int_of(p, "month_count")), 0)
+                _ => tr_with(
+                    keys::Q_CORE_TELEGRAM_PREMIUM_FOR_2,
+                    &[
+                        (
+                            "winners",
+                            &trn_decimal(keys::Q_CORE_SUBSCRIPTIONS_COUNT, winners),
+                        ),
+                        (
+                            "p",
+                            &duration(prize.map_or(0, |p| int_of(p, "month_count")), 0),
+                        ),
+                    ],
                 ),
             };
             card.text = value
@@ -233,32 +251,36 @@ pub(crate) fn build_gift_card(
         }
         "messageGiveawayWinners" => {
             card.kind = GiftCardKind::GiveawayWinners;
-            card.title = "Giveaway winners".into();
-            card.subtitle = plural(int_of(value, "winner_count"), "winner", "winners");
+            card.title = tr(keys::Q_CORE_GIVEAWAY_WINNERS).into();
+            card.subtitle = trn_decimal(keys::Q_CORE_WINNERS_COUNT, int_of(value, "winner_count"));
             card.text = str_of(value, "prize_description");
             let unclaimed = int_of(value, "unclaimed_prize_count");
             if unclaimed > 0 {
-                card.facts.push(("Unclaimed".into(), unclaimed.to_string()));
+                card.facts
+                    .push((tr(keys::Q_CORE_UNCLAIMED).into(), unclaimed.to_string()));
             }
             card.giveaway = Some(GiveawaySummary::parse_results(value));
         }
         "messageGiveawayPrizeStars" => {
             card.kind = GiftCardKind::Stars;
-            card.title = "Giveaway prize".into();
-            card.subtitle = plural(int_of(value, "star_count"), "Star", "Stars");
+            card.title = tr(keys::Q_MONEY_TX_GIVEAWAY_PRIZE).into();
+            card.subtitle = stars(int_of(value, "star_count"));
             if value
                 .get("is_unclaimed")
                 .and_then(Value::as_bool)
                 .unwrap_or(false)
             {
-                card.facts.push(("Status".into(), "Unclaimed".into()));
+                card.facts.push((
+                    tr(keys::PROXY_BOX_STATUS).into(),
+                    tr(keys::Q_CORE_UNCLAIMED).into(),
+                ));
             }
             card.sticker = sticker_of(value.get("sticker"), files);
         }
         "messageRefundedUpgradedGift" => {
             let gift = value.get("gift")?;
-            card.title = "Gift refunded".into();
-            card.subtitle = "Downgraded after a refund".into();
+            card.title = tr(keys::Q_CORE_GIFT_REFUNDED).into();
+            card.subtitle = tr(keys::Q_CORE_DOWNGRADED_AFTER_A_REFUND).into();
             card.sticker = sticker_of(gift.get("sticker"), files);
         }
         _ => return None,
@@ -334,12 +356,13 @@ mod tests {
             "messageUpgradedGift",
             json!({"gift": {"title": "Plush Pepe", "number": 4242,
                             "model": {"name": "Classic", "sticker": sticker_json()},
-                            "symbol": {"name": "Star"},
-                            "backdrop": {"name": "Onyx", "colors": {"center_color": 1, "edge_color": 2}}}}),
+                            "symbol": {"name": "Star", "sticker": sticker_json()},
+                            "backdrop": {"name": "Onyx", "colors": {"center_color": 1, "edge_color": 2, "symbol_color": 3}}}}),
         );
         let card = card.unwrap();
         assert_eq!(card.title, "Plush Pepe #4,242");
         assert_eq!(card.backdrop, Some((1, 2)));
+        assert_eq!(card.symbol.map(|(_, color)| color), Some(3));
         assert_eq!(card.facts.len(), 3);
         assert_eq!(card.facts[0].0, "Model");
     }

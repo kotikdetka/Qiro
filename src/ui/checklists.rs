@@ -499,6 +499,7 @@ impl QiroApp {
             .flex()
             .justify_end()
             .gap_2()
+            .flex_wrap_reverse()
             .child(
                 Button::new("checklist-cancel")
                     .label(tr(keys::CANCEL))
@@ -667,9 +668,10 @@ impl QiroApp {
         cx.notify();
     }
 
-    pub(super) fn poll_add_option_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn poll_add_option_panel(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
         self.message_ui.poll_add_option.as_ref()?;
-        self.poll_add_option_panel_body(cx)
+        let popover = self.poll_pick_popover(cx);
+        self.poll_add_option_panel_body(popover, cx)
     }
 
     /// `poll_add_option_panel` past its cheap check. A debug build reserves this
@@ -677,7 +679,11 @@ impl QiroApp {
     /// it (docs/decisions/main-thread-stack.md).
     /// The outer function repeats this body's first check; keep the two in step.
     #[inline(never)]
-    fn poll_add_option_panel_body(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn poll_add_option_panel_body(
+        &self,
+        mut popover: Option<AnyElement>,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let panel = self.message_ui.poll_add_option.as_ref()?;
         let mut body = div()
             .id("poll-add-option-panel")
@@ -697,7 +703,7 @@ impl QiroApp {
                                 .h(px(40.)),
                         ),
                     )
-                    .child(self.poll_option_emoji_button(AttachTarget::Added, cx))
+                    .child(self.poll_option_emoji_button(AttachTarget::Added, &mut popover, cx))
                     .child(self.poll_option_attach_button(AttachTarget::Added, cx)),
             )
             .children(self.poll_option_attach_area(AttachTarget::Added, cx));
@@ -724,6 +730,7 @@ impl QiroApp {
             .flex()
             .justify_end()
             .gap_2()
+            .flex_wrap_reverse()
             .child(
                 Button::new("poll-add-option-cancel")
                     .label(tr(keys::CANCEL))

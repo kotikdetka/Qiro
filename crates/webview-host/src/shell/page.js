@@ -241,7 +241,13 @@
     }
   });
 
+  // Focus rings show only while the keyboard is in use (page.css `html.keys`).
+  document.addEventListener('keydown', function () {
+    document.documentElement.classList.add('keys');
+  }, true);
+
   document.addEventListener('mousedown', function (event) {
+    document.documentElement.classList.remove('keys');
     if (isOverlay && !menu.hidden && !menu.contains(event.target)) {
       closeMenu();
     }

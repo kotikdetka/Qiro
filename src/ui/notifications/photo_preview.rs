@@ -147,7 +147,7 @@ impl QiroApp {
         let path = if now_locked { None } else { path };
         if now_locked && !locked {
             notification.title = qiro::notify::APP_TITLE.to_string();
-            notification.body = qiro::notify::GENERIC_BODY.to_string();
+            notification.body = qiro::notify::generic_body().to_string();
             photo = None;
         }
         self.show_notification_with_photo(account, notification, photo, path, now_locked, cx);

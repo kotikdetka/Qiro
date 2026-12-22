@@ -115,7 +115,7 @@ fn video_note_thumb_auto_downloads_secret_note_does_not() {
     };
     assert!(note.is_viewed);
     assert_eq!(note.length, 240);
-    assert_eq!(content.preview(), "Video note");
+    assert_eq!(content.preview(), "Video message");
 }
 
 #[test]

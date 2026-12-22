@@ -174,20 +174,18 @@ impl ConnectBlocker {
                 "tdjson not found — set QIRO_TDJSON_PATH to libtdjson, or bundle it next to the executable (see docs/native-bundle.md). Homebrew paths are never searched."
             }
             ConnectBlocker::MissingKeyAgainstExistingDb => {
-                "database encryption key missing for an existing TDLib database — restore the key or remove the local database"
+                tr(keys::Q_CORE_DATABASE_ENCRYPTION_KEY_MISSING_FOR_AN_EXISTING)
             }
-            ConnectBlocker::LockedStore => "secret store is locked or unavailable",
-            ConnectBlocker::StoreError => "secret store error",
+            ConnectBlocker::LockedStore => tr(keys::Q_CORE_SECRET_STORE_IS_LOCKED_OR_UNAVAILABLE),
+            ConnectBlocker::StoreError => tr(keys::Q_CORE_SECRET_STORE_ERROR),
             ConnectBlocker::ReceiveThread => {
-                "could not start the Telegram receive thread — close other apps and retry"
+                tr(keys::Q_CORE_COULD_NOT_START_THE_TELEGRAM_RECEIVE_THREAD)
             }
-            ConnectBlocker::TdjsonLoad => {
-                "tdjson library found but failed to load (missing symbols or wrong arch)"
-            }
+            ConnectBlocker::TdjsonLoad => tr(keys::Q_CORE_TDJSON_LIBRARY_FOUND_BUT_FAILED_TO_LOAD),
             ConnectBlocker::TdjsonVersion => {
-                "tdjson is a different TDLib version than this build of Qiro needs — rebuild it with scripts/build-tdlib.sh"
+                tr(keys::Q_CORE_TDJSON_IS_A_DIFFERENT_TDLIB_VERSION_THAN)
             }
-            ConnectBlocker::DataFolder => "the account's data folder could not be used",
+            ConnectBlocker::DataFolder => tr(keys::Q_CORE_THE_ACCOUNTS_DATA_FOLDER_COULD_NOT_BE),
             ConnectBlocker::DiskFull => tr(keys::Q_DISK_FULL_TITLE),
         }
     }

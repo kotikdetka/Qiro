@@ -19,6 +19,7 @@
 //!   render unstyled and don't open from the list row.
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr};
 use crate::telegram::envelope::MessageContent;
 use crate::text::TextEntity;
 
@@ -75,12 +76,16 @@ impl ChatListRowStyle {
 /// update sites that compute it: the media icon glyph (if any) and the
 /// formatted-text entities of the preview source, clipped to the
 /// preview's byte length (entities index the full message text or
-/// caption; the preview keeps its first 80 chars).
+/// caption; the preview keeps its first `PREVIEW_CHARS` chars).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ChatPreviewStyle {
     /// A service message ("X pinned..."): the text already names the actor, so the row shows no sender prefix.
     pub service: bool,
     pub icon: Option<&'static str>,
+    /// The preview text is the media type's own name ("Photo", "Video",
+    /// "Missed call"), not a caption: the row draws it in the sender colour, as tdesktop
+    /// and mokaGram draw `dialogsTextFgService`.
+    pub label: bool,
     pub entities: Vec<TextEntity>,
 }
 
@@ -126,7 +131,27 @@ pub fn preview_style(content: &MessageContent, preview: &str) -> ChatPreviewStyl
                 | MessageContent::ScreenshotTaken
         ),
         icon: preview_media_icon(content),
+        label: is_type_label(content),
         entities,
+    }
+}
+
+/// Whether `MessageContent::preview` shows the content's type name
+/// rather than a caption or a file name.
+fn is_type_label(content: &MessageContent) -> bool {
+    match content {
+        MessageContent::Photo(p) => p.caption.is_empty(),
+        MessageContent::Video(v) => v.caption.is_empty(),
+        MessageContent::Animation(a) => a.caption.is_empty(),
+        MessageContent::VoiceNote(n) => n.caption.is_empty(),
+        MessageContent::Document(d) => d.caption.is_empty() && d.file_name.is_empty(),
+        MessageContent::Audio(a) => {
+            a.caption.is_empty() && a.title.is_empty() && a.file_name.is_empty()
+        }
+        MessageContent::VideoNote(_)
+        | MessageContent::Call { .. }
+        | MessageContent::GroupCallInvitation { .. } => true,
+        _ => false,
     }
 }
 
@@ -139,7 +164,7 @@ pub fn preview_sender_name(
     chat_title: &str,
 ) -> String {
     if is_outgoing {
-        return "You".to_string();
+        return tr(keys::FROM_YOU).to_string();
     }
     match author_signature {
         Some(sig) if !sig.trim().is_empty() => sig.to_string(),

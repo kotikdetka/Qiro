@@ -10,7 +10,7 @@ use super::chat_row::chat_avatar;
 use super::chat_theme::accent;
 use super::dialogs::{BirthdayDialog, EditContactDialog, ProfileDialog};
 use super::group_panels::format_phone;
-use super::pressable::action_row;
+use super::pressable::profile_row;
 use super::shell::{DialogKind, QiroShell};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
@@ -259,9 +259,9 @@ impl QiroApp {
                     .border_color(cx.theme().border)
                     .child(heading)
                     .child(
-                        action_row(
+                        profile_row(
                             retry_id,
-                            Some(IconName::RotateCw),
+                            IconName::RotateCw,
                             tr(keys::Q_PEOPLE_COULDNT_LOAD_RETRY),
                             false,
                             cx,
@@ -448,7 +448,7 @@ crate::ui::shell::register_dialogs! {
 
 /// Qiro: section cards sit this far from the box edge and each other.
 const PROFILE_SECTION_INSET: f32 = 14.;
-const PROFILE_SECTION_GAP: f32 = 10.;
+const PROFILE_SECTION_GAP: f32 = 8.;
 /// Qiro `infoProfileTopBarActionButtonsPadding`: the cover's side margin.
 const PROFILE_COVER_SIDE: f32 = 18.;
 
@@ -505,6 +505,7 @@ pub(in crate::ui) fn profile_stack(top: Div, sections: Div) -> AnyElement {
 mod about_text;
 pub(super) mod action_row;
 mod birthday_wheel;
+pub(super) mod bot_blocks;
 pub(super) mod bot_rows;
 #[cfg(test)]
 #[cfg(feature = "demo-capture")]
@@ -516,6 +517,7 @@ mod details_card;
 mod disable_sharing;
 mod edit_contact_save;
 mod more_menu;
+mod mute_bell;
 mod photo_delete;
 mod photo_viewer;
 pub(in crate::ui) use photo_viewer::PendingGallery;

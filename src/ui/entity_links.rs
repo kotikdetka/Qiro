@@ -633,7 +633,7 @@ impl QiroApp {
                             .items_center()
                             .gap_3()
                             .px_3()
-                            .py_1p5()
+                            .py_1()
                             .rounded(menu_row_radius(self.look(), cx))
                             .cursor_pointer()
                             .text_sm()
@@ -641,7 +641,9 @@ impl QiroApp {
                             .hover_highlight(row_hover, cx)
                             .role(gpui_kit::Role::MenuItem)
                             .aria_label(label)
-                            .child(Icon::new(gpui_kit::assets::IconName::Copy).size(px(16.)))
+                            .child(crate::ui::pressable::row_icon(
+                                gpui_kit::assets::IconName::Copy,
+                            ))
                             .child(label)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.chat_ui.link_popup = None;
@@ -760,11 +762,13 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .when(!from_poll_option, |this| {
                     this.child(
                         Button::new("open-link-copy")
                             .label(tr(keys::CONTEXT_COPY_LINK))
                             .ghost()
+                            .w_full()
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.copy_entity_text(shown.clone(), cx);
                             })),

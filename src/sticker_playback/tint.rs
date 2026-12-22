@@ -1,10 +1,14 @@
 //! Recolouring decoded frames: the live story Stars burst is the server's
 //! generic reaction burst drawn in gold.
 
-/// The colour each pixel takes, scaled by the pixel's luminance, in BGR
-/// (the decoded frames' byte order).
+/// The colour each pixel takes, in BGR (the decoded frames' byte order).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Tint(pub [u8; 3]);
+pub enum Tint {
+    /// Scaled by the pixel's luminance.
+    Shade([u8; 3]),
+    /// As it is: only the shape is left (a gift's symbol).
+    Fill([u8; 3]),
+}
 
 /// Rec. 709 luma weights in 256ths, in BGR order; they sum to 256, so
 /// white stays at full strength.
@@ -14,7 +18,16 @@ impl Tint {
     /// Recolours straight-alpha BGRA `pixels` in place. Each pixel keeps
     /// its alpha.
     pub fn apply(self, pixels: &mut [u8]) {
-        let [tint_b, tint_g, tint_r] = self.0.map(u32::from);
+        let tint = match self {
+            Tint::Shade(tint) => tint,
+            Tint::Fill(tint) => {
+                for pixel in pixels.as_chunks_mut::<4>().0 {
+                    pixel[..3].copy_from_slice(&tint);
+                }
+                return;
+            }
+        };
+        let [tint_b, tint_g, tint_r] = tint.map(u32::from);
         let [luma_b, luma_g, luma_r] = LUMA;
         for pixel in pixels.as_chunks_mut::<4>().0 {
             let [b, g, r, a] = pixel.map(u32::from);
@@ -30,7 +43,7 @@ impl Tint {
 mod tests {
     use super::Tint;
 
-    const GOLD: Tint = Tint([0, 184, 255]);
+    const GOLD: Tint = Tint::Shade([0, 184, 255]);
 
     fn tinted(mut pixels: Vec<u8>) -> Vec<u8> {
         GOLD.apply(&mut pixels);
@@ -45,6 +58,13 @@ mod tests {
     #[test]
     fn black_stays_black() {
         assert_eq!(tinted(vec![0, 0, 0, 200]), vec![0, 0, 0, 200]);
+    }
+
+    #[test]
+    fn a_fill_keeps_only_the_shape() {
+        let mut pixels = vec![0, 0, 0, 200, 255, 9, 3, 0];
+        Tint::Fill([1, 2, 3]).apply(&mut pixels);
+        assert_eq!(pixels, vec![1, 2, 3, 200, 1, 2, 3, 0]);
     }
 
     #[test]

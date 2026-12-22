@@ -1,4 +1,5 @@
 //! Applies TDLib updates and answers for stories, story albums and close friends.
+use crate::lang::{keys, tr_with};
 use crate::state::*;
 use crate::telegram::envelope::StoriesPayload;
 
@@ -119,7 +120,10 @@ impl Session {
                 self.stories.uploads.post_failed(
                     ChatId(story.poster_chat_id),
                     story.id,
-                    format!("Posting failed: {}", error_reason(&error)),
+                    tr_with(
+                        keys::Q_CORE_POSTING_FAILED,
+                        &[("error", &error_reason(&error))],
+                    ),
                 );
                 self.stories
                     .stories

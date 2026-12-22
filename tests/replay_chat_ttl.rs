@@ -57,7 +57,7 @@ fn replay_chat_ttl_initial_and_live_update() {
         ],
     );
     let peer = session.chats.get(&32).unwrap();
-    assert_eq!(peer.ttl_status_line().as_deref(), Some("Auto-delete: 1d"));
+    assert_eq!(peer.ttl_status_line().as_deref(), Some("Auto-Delete: 1d"));
 }
 
 /// Phase B4: `messageChatSetMessageAutoDeleteTime` (schema 1.8.67,

@@ -3,6 +3,7 @@
 //! (`getChatMessageCalendar`); picking a day reloads the tab from that day
 //! (`searchChatMessages` around the day's first message).
 use super::*;
+use crate::lang::{keys, tr};
 use crate::state::{day_window_offset, nearest_media_day};
 
 /// What picking a day in the shared-media calendar did.
@@ -90,7 +91,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                     chat_id,
                     tab,
                     extra,
-                    "Could not send the shared-media request.".to_string(),
+                    tr(keys::Q_CORE_COULD_NOT_SEND_THE_SHARED_MEDIA_REQUEST).to_string(),
                 );
                 Err(err)
             }

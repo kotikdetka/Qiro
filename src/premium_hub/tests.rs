@@ -208,12 +208,14 @@ fn hub_pages_append_and_replace() {
         detail: String::new(),
         peer: None,
         kind: String::new(),
+        gift_sticker: None,
     };
     hub.apply_transactions(
         StarTxPage {
             balance: StarAmount { stars: 9, nanos: 0 },
             transactions: vec![tx("a")],
             next_offset: "n".into(),
+            files: Vec::new(),
         },
         false,
     );
@@ -222,6 +224,7 @@ fn hub_pages_append_and_replace() {
             balance: StarAmount { stars: 9, nanos: 0 },
             transactions: vec![tx("b")],
             next_offset: String::new(),
+            files: Vec::new(),
         },
         true,
     );

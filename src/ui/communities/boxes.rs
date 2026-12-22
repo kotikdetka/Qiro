@@ -9,7 +9,6 @@ use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::component::*;
-use gpui_kit::prelude::FluentBuilder;
 use qiro::lang::trn;
 use qiro::local_path::sandboxed_display_path;
 use std::cell::Cell;
@@ -298,6 +297,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("community-visibility-cancel")
                         .label(tr(keys::CANCEL))
@@ -480,7 +480,6 @@ impl QiroApp {
             });
         let ok_app = app.clone();
         app.update(cx, |this, cx| {
-            let dialog = dialog.overlay(true).w(px(BOX_WIDTH));
             let Some((title, text, confirm, danger, busy)) = this.community_confirm_copy() else {
                 return dialog.on_close(on_close);
             };
@@ -488,11 +487,8 @@ impl QiroApp {
                 Some(CommunityBox::BanWarning { owned_chat_ids, .. }) => owned_chat_ids.clone(),
                 _ => Vec::new(),
             };
-            let mut body = div()
-                .flex()
-                .flex_col()
-                .gap_3()
-                .child(div().text_sm().child(text));
+            let mut body =
+                crate::ui::confirm_boxes::confirm_body(None, title.map(Into::into), text);
             for chat_id in owned {
                 let title = this.community_chat_title(chat_id);
                 body = body.child(
@@ -504,36 +500,30 @@ impl QiroApp {
                         .child(div().text_sm().truncate().child(title)),
                 );
             }
-            let confirm_button = Button::new("community-confirm-ok")
-                .label(confirm)
-                .loading(busy)
-                .disabled(busy)
-                .on_click(cx.listener(|this, _, _, cx| this.confirm_community_box(cx)));
+            let confirm_button =
+                crate::ui::confirm_boxes::box_button("community-confirm-ok", confirm, danger)
+                    .loading(busy)
+                    .disabled(busy)
+                    .on_click(cx.listener(|this, _, _, cx| this.confirm_community_box(cx)));
             let footer = div()
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
-                    Button::new("community-confirm-cancel")
-                        .label(tr(keys::CANCEL))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, _, cx| this.cancel_community_box(cx))),
+                    crate::ui::confirm_boxes::box_button(
+                        "community-confirm-cancel",
+                        tr(keys::CANCEL),
+                        false,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.cancel_community_box(cx))),
                 )
-                .child(if danger {
-                    confirm_button.danger()
-                } else {
-                    confirm_button.primary()
-                });
-            dialog
-                .when_some(title, |dialog, title| {
-                    dialog.title(crate::ui::shell::dialog_title(title))
-                })
+                .child(confirm_button);
+            crate::ui::confirm_boxes::confirm_look(dialog, body, footer)
                 .on_ok(move |_, _, cx| {
                     ok_app.update(cx, |this, cx| this.confirm_community_box(cx));
                     false
                 })
-                .content(once(body.into_any_element()))
-                .footer(footer)
                 .on_close(on_close)
         })
     }

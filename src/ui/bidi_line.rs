@@ -21,6 +21,7 @@
 
 use super::selectable_text::{BidiSource, text_runs};
 use gpui_kit::base::input::bidi_paragraph::BidiParagraph;
+use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use std::cell::Cell;
 use std::ops::Range;
@@ -76,7 +77,35 @@ pub(crate) fn name_line(text: impl Into<SharedString>) -> AnyElement {
         }
         .into_any_element();
     }
+    plain(text)
+}
+
+/// Left-to-right text on one line; its emoji are the active set's pictures.
+fn plain(text: SharedString) -> AnyElement {
+    if super::emoji_sprites::pieces(&text).is_some() {
+        return SpriteText { text, wrap: None }.into_any_element();
+    }
     StyledText::new(text).into_any_element()
+}
+
+/// Text with emoji pictures, sized by the text style around it. `wrap` holds
+/// whether a wrapping block rests against the end edge; `None` is one line.
+#[derive(IntoElement)]
+struct SpriteText {
+    text: SharedString,
+    wrap: Option<bool>,
+}
+
+impl RenderOnce for SpriteText {
+    fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
+        let (_, font, _) = metrics(window);
+        match self.wrap {
+            Some(end) => super::emoji_sprites::words(&self.text, font, end)
+                .map(|block| block.into_any_element()),
+            None => super::emoji_sprites::one_line(&self.text, font),
+        }
+        .unwrap_or_else(|| StyledText::new(self.text).into_any_element())
+    }
 }
 
 /// [`one_line`] for plain text, without what message text drops before
@@ -87,7 +116,10 @@ pub(crate) fn one_line_plain(text: impl Into<SharedString>) -> AnyElement {
         std::borrow::Cow::Borrowed(_) => text,
         std::borrow::Cow::Owned(shown) => shown.into(),
     };
-    one_line(text, Vec::new(), Vec::new())
+    if qiro::text::has_rtl_text(&text) {
+        return one_line(text, Vec::new(), Vec::new());
+    }
+    plain(text)
 }
 
 /// Whether a multi-line block of user text rests against the end edge: its first strong
@@ -124,6 +156,12 @@ pub(crate) fn aligned_block_to(text: impl Into<SharedString>, end: bool) -> Div 
             text,
             runs: Rc::from([]),
             paragraph: None,
+        });
+    }
+    if super::emoji_sprites::pieces(&text).is_some() {
+        return block.when(end, |block| block.w_full()).child(SpriteText {
+            text,
+            wrap: Some(end),
         });
     }
     if end {

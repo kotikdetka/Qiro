@@ -71,16 +71,35 @@ pub fn unmarked(name: &str) -> String {
     name.replace("**", "*\u{2060}*")
 }
 
-/// `1234567` → `1,234,567`.
+/// `1234567` → `1,234,567` in English, `1 234 567` in Russian: the
+/// current pack's thousands separator, as tdesktop's locale-aware
+/// `lt_count_decimal` writes it (mokaGram shows "1 222 участника").
 pub(crate) fn group_digits(count: i64) -> String {
+    group_digits_with(count, thousands_separator(&super::current_pack_id()))
+}
+
+/// The thousands separator of a language pack (`ru`, `pt-br`, ...).
+pub(crate) fn thousands_separator(pack_id: &str) -> char {
+    let base = pack_id.split(['-', '_']).next().unwrap_or("");
+    match base {
+        "en" | "he" | "ja" | "ko" | "zh" | "th" | "ar" | "fa" | "hi" | "ms" => ',',
+        "de" | "es" | "it" | "nl" | "pt" | "id" | "tr" | "da" | "el" | "sr" | "hr" => '.',
+        // Russian, Ukrainian, Belarusian, Kazakh, French, Polish, Czech...:
+        // a no-break space.
+        _ => '\u{a0}',
+    }
+}
+
+/// [`group_digits`] with an explicit separator.
+pub(crate) fn group_digits_with(count: i64, separator: char) -> String {
     let digits = count.unsigned_abs().to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3 + 1);
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3 * 2 + 1);
     if count < 0 {
         out.push('-');
     }
     for (i, c) in digits.chars().enumerate() {
         if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
+            out.push(separator);
         }
         out.push(c);
     }

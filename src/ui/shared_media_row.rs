@@ -171,8 +171,7 @@ impl QiroApp {
                 .rounded_full()
                 .bg(accent())
                 .text_color(gpui_kit::white())
-                .text_lg()
-                .child(item.glyph),
+                .child(crate::ui::emoji_sprites::drawn(item.glyph, px(18.))),
         };
         let muted = theme.muted_foreground;
         let foreground = theme.foreground;

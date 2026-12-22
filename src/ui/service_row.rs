@@ -216,6 +216,8 @@ pub(super) fn service_message_row(
     session: Option<&Session>,
     files: &qiro::state::FileMap,
     media_roots: &[PathBuf],
+    gift_sticker: Option<super::sticker_player::StickerView>,
+    gift_symbol: Option<std::sync::Arc<RenderImage>>,
     cx: &mut Context<QiroApp>,
 ) -> AnyElement {
     if let Some(row) = super::history::sharing_request::sharing_request_row(message, session, cx) {
@@ -335,7 +337,17 @@ pub(super) fn service_message_row(
         .flatten();
     let card = super::premium_ui::gift_card_of(&message.content).map(|(inner, card)| {
         let roots = media_roots;
-        super::premium_ui::gift_card_element(row_id, inner, card, session, files, roots, cx)
+        super::premium_ui::gift_card_element(
+            row_id,
+            inner,
+            card,
+            gift_sticker,
+            gift_symbol,
+            session,
+            files,
+            roots,
+            cx,
+        )
     });
     let learn_more = super::premium_ui::gift_card_of(&message.content).and_then(|(_, card)| {
         super::giveaway_info_ui::giveaway_learn_more(row_id, message.chat_id, message.id, card, cx)

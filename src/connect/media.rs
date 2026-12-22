@@ -212,6 +212,16 @@ impl<S: JsonSender> ConnectDriver<S> {
         self.send_auto_download(file_id, priority, 0, DownloadOrigin::Auto)
     }
 
+    /// A download ahead of need: [`Self::download_file`] for the same file
+    /// asks again at its own priority even while this one runs.
+    pub fn preload_file(
+        &mut self,
+        file_id: FileId,
+        priority: i32,
+    ) -> Result<Option<RequestId>, ConnectSendError> {
+        self.send_auto_download(file_id, priority, 0, DownloadOrigin::Preload)
+    }
+
     /// The story viewer's preloads around the current story (tdesktop
     /// `preloadNext`): cancels the running preloads the plan dropped,
     /// except the files in `keep` (the current story's), as tdesktop's

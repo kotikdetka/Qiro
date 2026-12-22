@@ -1,6 +1,7 @@
 //! Connect driver: polls.
 use super::*;
 use crate::ids::{ChatId, MessageId, RequestId};
+use crate::lang::{keys, tr};
 use crate::poll::{PollDraft, can_stop_poll, poll_answer_for_tap};
 use crate::state::MessagesPurpose;
 use crate::state::{PollVotersFetch, RequestPurpose, RequestRollback, VotersMore};
@@ -245,7 +246,9 @@ impl<S: JsonSender> ConnectDriver<S> {
         {
             self.session.messages.poll_voters.insert(
                 key,
-                PollVotersFetch::Failed(crate::state::send_failed_line("Could not load voters")),
+                PollVotersFetch::Failed(crate::state::send_failed_line(tr(
+                    keys::Q_CORE_COULD_NOT_LOAD_VOTERS,
+                ))),
             );
         }
         sent
@@ -341,9 +344,9 @@ impl<S: JsonSender> ConnectDriver<S> {
                     Some(PollVotersFetch::Loading(id)) if *id == extra => {
                         self.session.messages.poll_voters.insert(
                             key,
-                            PollVotersFetch::Failed(crate::state::send_failed_line(
-                                "Could not load voters",
-                            )),
+                            PollVotersFetch::Failed(crate::state::send_failed_line(tr(
+                                keys::Q_CORE_COULD_NOT_LOAD_VOTERS,
+                            ))),
                         );
                     }
                     Some(PollVotersFetch::Loaded { more, .. })

@@ -77,11 +77,17 @@ impl QiroApp {
     ) -> AnyElement {
         let state = self.send_box_top_state();
         let owner = cx.entity().downgrade();
+        // mokaGram `BoxParts::MakeRoundButton`: a 36 circle on the card
+        // colour, ✕ on the left and ⋮ on the right, 10 from the edges.
+        let round: Hsla = cx.theme().tokens.group_box.into();
         let close = Button::new("send-box-close")
             .debug_selector(|| "send-box-close".to_string())
             .icon(IconName::X)
             .ghost()
             .rounded_full()
+            .w(px(ROUND_SIZE))
+            .h(px(ROUND_SIZE))
+            .bg(round)
             .tooltip(tr(keys::CANCEL))
             .accessibility_label(tr(keys::CANCEL))
             .on_click(cx.listener(|this, _, window, cx| {
@@ -94,6 +100,9 @@ impl QiroApp {
             .icon(IconName::EllipsisVertical)
             .ghost()
             .rounded_full()
+            .w(px(ROUND_SIZE))
+            .h(px(ROUND_SIZE))
+            .bg(round)
             .tooltip(tr(keys::Q_CHAT_MORE))
             .accessibility_label(tr(keys::Q_CHAT_MORE))
             .dropdown_menu(move |menu, _, _| {
@@ -191,3 +200,6 @@ impl QiroApp {
             .into_any_element()
     }
 }
+
+/// mokaGram `BoxParts::kRoundSize`.
+const ROUND_SIZE: f32 = 36.;

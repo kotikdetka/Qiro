@@ -383,7 +383,7 @@ impl Session {
                 .and_then(|history| history.messages.get(&message_id.0))
                 .map(|message| {
                     let content = effective_content(&message.content, message.ephemeral.as_ref());
-                    let preview = content.preview();
+                    let preview = content.preview_for(message.is_outgoing);
                     let style = preview_style(content, &preview);
                     (preview, style)
                 });

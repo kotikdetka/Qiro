@@ -306,7 +306,7 @@ impl QiroApp {
                 .flex()
                 .flex_col()
                 // Qiro `infoProfileLabeledPadding` less the card's 4.
-                .pl(px(14.))
+                .pl(px(24.))
                 .pr(px(16.))
                 .pt(px(6.))
                 .pb(px(4.))
@@ -563,7 +563,7 @@ impl QiroApp {
                 .gap(px(6.))
                 .w_full()
                 .py(px(10.))
-                .px(px(18.))
+                .px(px(28.))
                 .rounded(px(22.))
                 .bg(Into::<Hsla>::into(theme.tokens.group_box))
                 .cursor_pointer()

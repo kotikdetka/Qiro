@@ -155,7 +155,7 @@ fn folder_tab(
         (true, false) => tab.icon(slot.glyph).aria_label(slot.name.clone()),
         // The icon takes the label's colour: on the accent pill a muted
         // grey would not show.
-        (true, true) => tab.prefix(Icon::new(slot.glyph).size(px(14.)).map(
+        (true, true) => tab.prefix(Icon::new(slot.glyph).size(px(16.)).map(
             |icon| match on_accent {
                 true => icon.text_color(text_on_fill()),
                 false => icon.text_color(cx.theme().muted_foreground),

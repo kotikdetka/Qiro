@@ -2,6 +2,7 @@
 //! iOS app's `formatTonAmountText(…, maxDecimalPositions: 3)` with
 //! `Currency.Grams` ("%@ Gram" / "%@ Grams").
 
+use crate::lang::{keys, tr, tr_with};
 const NANOS_PER_GRAM: u64 = 1_000_000_000;
 
 /// Decimal places a message shows (`maxDecimalPositions: 3`).
@@ -38,9 +39,9 @@ pub fn format_gram_amount_with(nanos: i64, decimals: usize) -> String {
 pub fn format_grams(nanos: i64) -> String {
     let number = format_gram_amount(nanos);
     if number == "1" {
-        "1 Gram".to_string()
+        tr(keys::Q_CORE_1_GRAM).to_string()
     } else {
-        format!("{number} Grams")
+        tr_with(keys::Q_CORE_GRAMS, &[("number", &number.to_string())])
     }
 }
 

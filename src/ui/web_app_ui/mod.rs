@@ -725,40 +725,56 @@ impl QiroApp {
                     .map(|user| user.display_name())
                     .unwrap_or_else(|| tr(keys::Q_MEDIA_THE_BOT).into())
             };
-            let (title, lines, checkbox, action): (String, Vec<String>, Option<(bool, String)>, &str) =
-                match &confirm {
-                    WebAppConfirm::AddToMenu {
-                        bot, allow_write, ..
-                    } => {
-                        let name = if bot.name.is_empty() {
-                            bot_name(this, bot.bot_user_id)
-                        } else {
-                            bot.name.clone()
-                        };
-                        let mut lines = Vec::new();
-                        if !trust::is_trusted(&this.web_app_account(), bot.bot_user_id) {
-                            lines.push(
-                                tr(keys::Q_MEDIA_YOU_ARE_ABOUT_TO_USE).to_string(),
-                            );
-                        }
-                        lines.push(format!(
-                            "{name} asks your permission to be added as an option to your attachment menu so you can access it from any chat."
-                        ));
-                        (
-                            tr_with(keys::Q_MEDIA_ADD_TO_THE_ATTACHMENT_MENU, &[("name", &name.to_string())]),
-                            lines,
-                            bot.request_write_access
-                                .then(|| (*allow_write, tr_with(keys::URL_AUTH_ALLOW_MESSAGES, &[("bot", &name.to_string())]))),
-                            tr(keys::Q_MEDIA_ADD),
-                        )
+            let (title, lines, checkbox, action): (
+                String,
+                Vec<String>,
+                Option<(bool, String)>,
+                &str,
+            ) = match &confirm {
+                WebAppConfirm::AddToMenu {
+                    bot, allow_write, ..
+                } => {
+                    let name = if bot.name.is_empty() {
+                        bot_name(this, bot.bot_user_id)
+                    } else {
+                        bot.name.clone()
+                    };
+                    let mut lines = Vec::new();
+                    if !trust::is_trusted(&this.web_app_account(), bot.bot_user_id) {
+                        lines.push(tr(keys::Q_MEDIA_YOU_ARE_ABOUT_TO_USE).to_string());
                     }
-                    WebAppConfirm::RemoveFromMenu { name, .. } => (
-                        tr(keys::Q_MEDIA_REMOVE_FROM_MENU).to_string(),
-                        vec![tr_with(keys::BOT_REMOVE_FROM_MENU_SURE, &[("bot", &name.to_string())])],
-                        None,
-                        tr(keys::BOX_REMOVE),
-                    ),
-                };
+                    lines.push(tr_with(
+                        keys::Q_CORE_ASKS_YOUR_PERMISSION_TO_BE_ADDED_AS,
+                        &[("name", &name.to_string())],
+                    ));
+                    (
+                        tr_with(
+                            keys::Q_MEDIA_ADD_TO_THE_ATTACHMENT_MENU,
+                            &[("name", &name.to_string())],
+                        ),
+                        lines,
+                        bot.request_write_access.then(|| {
+                            (
+                                *allow_write,
+                                tr_with(
+                                    keys::URL_AUTH_ALLOW_MESSAGES,
+                                    &[("bot", &name.to_string())],
+                                ),
+                            )
+                        }),
+                        tr(keys::Q_MEDIA_ADD),
+                    )
+                }
+                WebAppConfirm::RemoveFromMenu { name, .. } => (
+                    tr(keys::Q_MEDIA_REMOVE_FROM_MENU).to_string(),
+                    vec![tr_with(
+                        keys::BOT_REMOVE_FROM_MENU_SURE,
+                        &[("bot", &name.to_string())],
+                    )],
+                    None,
+                    tr(keys::BOX_REMOVE),
+                ),
+            };
             let mut body = div().flex().flex_col().gap_3();
             for line in lines {
                 body = body.child(div().text_sm().text_color(muted).child(line));
@@ -791,6 +807,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("web-app-cancel")
                         .label(tr(keys::CANCEL))

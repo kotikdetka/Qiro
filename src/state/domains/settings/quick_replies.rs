@@ -1,5 +1,6 @@
 //! Quick reply shortcuts and their messages (see `crate::quick_replies` for
 //! what Telegram Desktop does).
+use crate::lang::{keys, tr_with};
 use crate::quick_replies::{
     MESSAGES_MAX, QuickRepliesUpdate, QuickReplyMessage, QuickReplyShortcut, SHORTCUTS_MAX,
     count_label,
@@ -253,7 +254,10 @@ impl Session {
         if !took {
             return true;
         }
-        state.error = Some(format!("Quick replies: {}", error_reason(err)));
+        state.error = Some(tr_with(
+            keys::Q_CORE_QUICK_REPLIES,
+            &[("err", &error_reason(err))],
+        ));
         true
     }
 }

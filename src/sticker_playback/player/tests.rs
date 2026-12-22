@@ -564,7 +564,7 @@ fn an_opener_that_panics_fails_its_clip() {
 fn decoded_clips_play_from_the_store_tinted_and_mirrored() {
     let engine = Engine::new(2, 64 << 20);
     let mut key = key(1, 16);
-    key.tint = Some(Tint([0, 184, 255]));
+    key.tint = Some(Tint::Shade([0, 184, 255]));
     engine.open(key, synthetic(16, 40));
     let frames = frames_of(&engine, key, &[0, 1, 17, 39, 5]);
     assert_eq!(frames.len(), 5);
@@ -572,7 +572,7 @@ fn decoded_clips_play_from_the_store_tinted_and_mirrored() {
     assert_eq!(info.timeline, timeline(40, 30.0, 1), "own rate");
     let f17 = frames.iter().find(|r| r.index == 17).unwrap();
     let mut expected = vec![17u8; 16 * 16 * 4];
-    Tint([0, 184, 255]).apply(&mut expected);
+    Tint::Shade([0, 184, 255]).apply(&mut expected);
     assert_eq!(f17.pixels, expected);
 }
 

@@ -1,5 +1,6 @@
 use super::*;
 use crate::ids::{ChatId, MessageId, UserId};
+use crate::lang::{keys, tr, tr_with};
 use serde_json::Value;
 
 /// `messageSenderUser` / `messageSenderChat` (TDLib 1.8.67).
@@ -487,9 +488,9 @@ impl MessageSelfDestruct {
     /// yet) / "⏱ 42s left" (scheduled).
     pub fn badge_label(&self, now_ms: u64) -> String {
         match self.kind {
-            SelfDestructKind::Immediately => "⏱ view once".to_string(),
+            SelfDestructKind::Immediately => tr(keys::Q_CORE_VIEW_ONCE).to_string(),
             SelfDestructKind::Timer { secs } => match self.remaining_secs(now_ms) {
-                Some(left) => format!("⏱ {left}s left"),
+                Some(left) => tr_with(keys::Q_CORE_S_LEFT_2, &[("left", &left.to_string())]),
                 None => format!("⏱ {secs}s"),
             },
         }
@@ -570,9 +571,12 @@ impl MessageAutoDelete {
 
     /// Countdown chip label for message rows, e.g. "🗑 59m left".
     pub fn chip_label(&self, now_ms: u64) -> String {
-        format!(
-            "🗑 {} left",
-            format_countdown_secs(self.remaining_secs(now_ms))
+        tr_with(
+            keys::Q_CORE_LEFT,
+            &[(
+                "now_ms",
+                &(format_countdown_secs(self.remaining_secs(now_ms))).to_string(),
+            )],
         )
     }
 }
@@ -598,7 +602,7 @@ pub fn format_countdown_secs(secs: u64) -> String {
 /// divides the value evenly.
 pub fn format_ttl_setting(secs: i32) -> String {
     if secs <= 0 {
-        return "Off".to_string();
+        return tr(keys::Q_CHAT_OFF).to_string();
     }
     if secs % 86400 == 0 {
         format!("{}d", secs / 86400)
@@ -616,14 +620,20 @@ pub fn format_ttl_setting(secs: i32) -> String {
 /// "Self-destruct timer" in secret chats, "Auto-delete timer" elsewhere.
 pub fn chat_ttl_service_label(secs: i32, secret: bool) -> String {
     let noun = if secret {
-        "Self-destruct timer"
+        tr(keys::Q_CHAT_SELF_DESTRUCT_TIMER)
     } else {
-        "Auto-delete timer"
+        tr(keys::Q_PREFS_AUTO_DELETE_TIMER)
     };
     if secs > 0 {
-        format!("{noun} set to {}", format_ttl_setting(secs))
+        tr_with(
+            keys::Q_CORE_SET_TO,
+            &[
+                ("noun", &noun.to_string()),
+                ("secs", &format_ttl_setting(secs).to_string()),
+            ],
+        )
     } else {
-        format!("{noun} turned off")
+        tr_with(keys::Q_CORE_TURNED_OFF, &[("noun", &noun.to_string())])
     }
 }
 

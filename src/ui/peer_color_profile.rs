@@ -17,6 +17,9 @@ use qiro::peer_color::PeerColorDraft;
 const SWATCH: f32 = 34.;
 /// The preview's photo.
 const PREVIEW_PHOTO: f32 = 72.;
+/// The preview's avatar centre: its 76 px ringed photo, name and status
+/// (about 125 px) centred in the 150 px card.
+const PREVIEW_AVATAR_CENTRE_Y: f32 = 50.;
 
 impl QiroApp {
     /// The cover as your profile will show it with `draft`.
@@ -41,15 +44,12 @@ impl QiroApp {
                 .then(|| self.status_still(user.emoji_status_id))
                 .flatten()
             {
-                Some(glyph) => super::status_emoji::status_element(glyph, 18.),
-                None => div()
-                    .text_size(px(15.))
-                    .child("\u{2605}")
-                    .into_any_element(),
+                Some(glyph) => super::status_emoji::status_element(glyph),
+                None => super::status_emoji::status_star(gpui_kit::white()),
             }
         });
         let look = self.cover_look(draft.profile_color_id, draft.profile_emoji_id);
-        let pattern = look.and_then(|look| self.cover_pattern(look.emoji_id));
+        let pattern = look.and_then(|look| self.cover_pattern(look, PREVIEW_AVATAR_CENTRE_Y));
         let card = div()
             .w_full()
             .h(px(150.))
@@ -175,11 +175,7 @@ impl QiroApp {
                 }
                 cx.notify();
             }))
-            .child(
-                Icon::new(IconName::Sticker)
-                    .size(px(20.))
-                    .text_color(cx.theme().primary),
-            )
+            .child(crate::ui::pressable::row_icon(IconName::Sticker).text_color(cx.theme().primary))
             .child(
                 div()
                     .flex_1()
@@ -264,7 +260,9 @@ impl QiroApp {
             card = card
                 .child(self.peer_color_icon_grid(draft.profile_emoji_id, cx))
                 .when(icons.0, |this| {
-                    this.child(note(tr(keys::Q_MISC_LOADING_ICONS)))
+                    this.child(crate::ui::scroll_load::waiting_block(
+                        "peer-color-icons-loading",
+                    ))
                 })
                 .when(icons.1, |this| {
                     this.child(note(tr(keys::Q_MISC_COULD_NOT_LOAD_ICONS_REOPEN)))

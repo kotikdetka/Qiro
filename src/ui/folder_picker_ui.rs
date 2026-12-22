@@ -5,6 +5,7 @@
 
 use super::app::QiroApp;
 use super::chat_row::chat_avatar;
+use crate::ui::settings_window::rows::{card, card_note, link_row_icon};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::checkbox::Checkbox;
@@ -84,7 +85,7 @@ impl QiroApp {
             PickerMode::Include => "include",
             PickerMode::Exclude => "exclude",
         };
-        let mut section = div()
+        let section = div()
             .id(format!("folder-section-{key}"))
             .flex()
             .flex_col()
@@ -108,17 +109,18 @@ impl QiroApp {
                             .text_color(muted)
                             .child(chats_count_text(chosen.len())),
                     ),
-            )
-            .child(div().text_xs().text_color(muted).child(mode.about()));
+            );
+        let mut rows = card(cx);
         for chat_id in chosen {
             let title = title_of(chat_id);
-            section = section.child(
+            rows = rows.child(
                 div()
                     .flex()
                     .items_center()
                     .gap_2()
-                    .px_1()
-                    .py_0p5()
+                    .pl_4()
+                    .pr_2()
+                    .py_1()
                     .child(self.folder_avatar(chat_id, &title))
                     .child(
                         div()
@@ -157,21 +159,23 @@ impl QiroApp {
             );
         }
         section
-            .child(
-                Button::new(format!("folder-add-{key}"))
-                    .label(mode.add_label())
-                    .icon(IconName::Plus)
-                    .ghost()
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        if let Some(dialog) = this.folders.editor.as_mut() {
-                            dialog.picker = Some(mode);
-                            dialog.picker_search.update(cx, |input, cx| {
-                                input.set_value("", window, cx);
-                            });
-                        }
-                        cx.notify();
-                    })),
-            )
+            .child(rows.child(link_row_icon(
+                format!("folder-add-{key}"),
+                Some(IconName::Plus),
+                mode.add_label(),
+                None,
+                cx.listener(move |this, _, window, cx| {
+                    if let Some(dialog) = this.folders.editor.as_mut() {
+                        dialog.picker = Some(mode);
+                        dialog.picker_search.update(cx, |input, cx| {
+                            input.set_value("", window, cx);
+                        });
+                    }
+                    cx.notify();
+                }),
+                cx,
+            )))
+            .child(card_note(mode.about(), cx))
             .into_any_element()
     }
 

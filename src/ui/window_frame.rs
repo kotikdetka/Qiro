@@ -352,9 +352,11 @@ impl RenderOnce for FrameTitleBar {
             Some(menu) => Some(menu.into_any_element()),
             None => self.caption,
         };
-        // Windows: macOS-style round buttons on the left instead of the kit's
-        // caption buttons; the OS still handles their clicks (hit-test areas).
-        let dots = cfg!(target_os = "windows");
+        // Windows: the kit's caption buttons on the right, as mokaGram and
+        // Telegram Desktop draw them. `MAC_DOTS_ON_WINDOWS` brings back the
+        // macOS-style round buttons on the left (the OS still handles their
+        // clicks through the hit-test areas).
+        let dots = cfg!(target_os = "windows") && MAC_DOTS_ON_WINDOWS;
         // The dots and the caption stay together on the left.
         let lead = if dots {
             Some(
@@ -399,6 +401,10 @@ impl RenderOnce for FrameTitleBar {
             .into_any_element()
     }
 }
+
+/// Whether Windows draws the macOS-style dots (`traffic_lights`) instead of
+/// the system-style caption buttons. Off: mokaGram's look.
+const MAC_DOTS_ON_WINDOWS: bool = false;
 
 /// Close, minimize and zoom as macOS draws them: 12 px dots 8 apart, their
 /// glyphs shown while the pointer is over the group.

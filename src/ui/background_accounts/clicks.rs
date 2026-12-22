@@ -32,7 +32,7 @@ impl QiroApp {
         for queued in drain.notifications {
             if !self
                 .delivery
-                .first_announcement(queued.chat_id, queued.message_id)
+                .first_announcement(drain.owner, queued.chat_id, queued.message_id)
             {
                 continue;
             }

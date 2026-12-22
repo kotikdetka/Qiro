@@ -462,6 +462,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("bot-create-cancel")
                         .label(tr(keys::CANCEL))

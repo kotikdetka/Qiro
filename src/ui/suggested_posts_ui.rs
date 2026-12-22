@@ -216,9 +216,7 @@ impl QiroApp {
                 .px_2()
                 .py_1()
                 .child(
-                    Icon::new(IconName::CircleDollarSign)
-                        .size(px(18.))
-                        .text_color(accent),
+                    crate::ui::pressable::row_icon(IconName::CircleDollarSign).text_color(accent),
                 )
                 .child(
                     div()

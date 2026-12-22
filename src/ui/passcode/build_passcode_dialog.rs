@@ -1,6 +1,7 @@
 //! Methods moved out of `passcode.rs` to keep files under 1000 lines.
 
 use super::*;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use qiro::lang::{keys, tr};
 
 impl QiroApp {
@@ -301,7 +302,8 @@ impl QiroApp {
                             .on_click(cx.listener(|this, &on, _, cx| {
                                 this.set_system_unlock(on, cx);
                             })),
-                    ),
+                    )
+                    .switch_row(),
             );
         }
         section

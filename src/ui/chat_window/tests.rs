@@ -1501,3 +1501,25 @@ fn a_recording_wakes_only_at_its_deadlines_while_no_window_draws(cx: &mut TestAp
     cx.run_until_parked();
     assert_eq!(h.app.update(cx, |app, _| app.recording.wake_due()), None);
 }
+
+/// The bare composer is a field pill with the emoji button in it and the
+/// send button beside it; a reply gathers the row into one bubble.
+#[gpui_kit::test]
+fn the_bare_composer_is_a_pill_until_a_reply_opens(cx: &mut TestAppContext) {
+    let h = new_app(cx);
+    cx.update_window(h.main, |_, window, cx| {
+        window.render_frame(cx);
+        let pill = window.find("composer-pill").bounds();
+        let emoji = window.find("composer-emoji").bounds();
+        assert!(pill.contains(&emoji.center()), "{emoji:?} in {pill:?}");
+        let reply = qiro::composer::ComposerReplyTo::new(OPEN, MessageId(1));
+        h.app.update(cx, |app, cx| {
+            app.chat_ui.set_reply(Some(reply));
+            cx.notify();
+        });
+        window.render_frame(cx);
+        assert!(window.try_find("composer-pill").is_none());
+        assert!(window.try_find("composer-emoji").is_some());
+    })
+    .unwrap();
+}

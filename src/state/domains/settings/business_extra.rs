@@ -4,6 +4,7 @@
 use crate::business_bots::ConnectedBot;
 use crate::business_chat_links::{ChatLink, LINKS_MAX};
 use crate::business_start_page::{MESSAGE_MAX, TITLE_MAX};
+use crate::lang::{keys, tr_with};
 use crate::state::fetch::Fetch;
 use crate::state::*;
 
@@ -248,7 +249,10 @@ impl Session {
         let extra = &mut self.settings.business_extra;
         let (area, error) = match purpose {
             SettingsPurpose::GetChatLinks => {
-                let error = format!("Couldn't load the links: {reason}");
+                let error = tr_with(
+                    keys::Q_CORE_COULDNT_LOAD_THE_LINKS,
+                    &[("reason", &reason.to_string())],
+                );
                 extra.chat_links.failed(extra_id, error.clone(), false);
                 (BusinessArea::ChatLinks, error)
             }
@@ -260,7 +264,10 @@ impl Session {
                 }
                 (
                     BusinessArea::ChatLinks,
-                    format!("Couldn't save the link: {reason}"),
+                    tr_with(
+                        keys::Q_CORE_COULDNT_SAVE_THE_LINK,
+                        &[("reason", &reason.to_string())],
+                    ),
                 )
             }
             // No connected bot answers "Not Found".
@@ -269,7 +276,10 @@ impl Session {
                 return true;
             }
             SettingsPurpose::GetConnectedBot => {
-                let error = format!("Couldn't load the chatbot: {reason}");
+                let error = tr_with(
+                    keys::Q_CORE_COULDNT_LOAD_THE_CHATBOT,
+                    &[("reason", &reason.to_string())],
+                );
                 if !extra.connected_bot.failed(extra_id, error.clone(), false) {
                     return true;
                 }
@@ -282,12 +292,18 @@ impl Session {
                 self.forget_written_bot(extra_id);
                 (
                     BusinessArea::Chatbot,
-                    format!("Couldn't save the chatbot: {reason}"),
+                    tr_with(
+                        keys::Q_CORE_COULDNT_SAVE_THE_CHATBOT,
+                        &[("reason", &reason.to_string())],
+                    ),
                 )
             }
             SettingsPurpose::LookupBusinessBot { part } => {
                 let lookup = &mut extra.lookup;
-                let message = format!("Couldn't search for bots: {reason}");
+                let message = tr_with(
+                    keys::Q_CORE_COULDNT_SEARCH_FOR_BOTS,
+                    &[("reason", &reason.to_string())],
+                );
                 match part {
                     BotLookupPart::Exact => lookup.exact.failed(extra_id, message, true),
                     BotLookupPart::Mine => lookup.mine.failed(extra_id, message, true),
@@ -297,7 +313,10 @@ impl Session {
             }
             SettingsPurpose::SetSponsoredEnabled => (
                 BusinessArea::Ads,
-                format!("Couldn't change the ads setting: {reason}"),
+                tr_with(
+                    keys::Q_CORE_COULDNT_CHANGE_THE_ADS_SETTING,
+                    &[("reason", &reason.to_string())],
+                ),
             ),
             _ => return false,
         };

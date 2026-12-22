@@ -12,7 +12,7 @@ use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::chatlist_archive::{
-    ARCHIVE_HINT_SECTIONS, ARCHIVE_HINT_TITLE, archive_hint_about, unarchive_on_new_message,
+    archive_hint_about, archive_hint_sections, archive_hint_title, unarchive_on_new_message,
 };
 use qiro::lang::{keys, tr};
 
@@ -77,7 +77,7 @@ impl QiroApp {
                             })),
                     ),
             );
-            for ((title, info), icon) in ARCHIVE_HINT_SECTIONS.iter().zip(icons) {
+            for ((title, info), icon) in archive_hint_sections().iter().zip(icons) {
                 body = body.child(
                     div()
                         .flex()
@@ -86,7 +86,7 @@ impl QiroApp {
                             div()
                                 .flex_none()
                                 .pt_0p5()
-                                .child(Icon::new(icon).size(px(18.)).text_color(muted)),
+                                .child(crate::ui::pressable::row_icon(icon).text_color(muted)),
                         )
                         .child(
                             div()
@@ -111,7 +111,7 @@ impl QiroApp {
             );
             finish_dialog(
                 dialog,
-                ARCHIVE_HINT_TITLE.to_string(),
+                archive_hint_title().to_string(),
                 body.into_any_element(),
                 Some(footer.into_any_element()),
                 on_close,

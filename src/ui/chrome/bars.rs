@@ -49,6 +49,17 @@ pub(in crate::ui) fn card_divider(inset: Pixels, theme: &Theme) -> Div {
 }
 
 impl QiroApp {
+    /// The menu button's seat in the chat list header: 40 wide in Classic
+    /// (mokaGram `dialogsMenuToggle`) unless the controls are small.
+    pub(in crate::ui) fn menu_seat<E: Styled>(&self, this: E) -> E {
+        match self.look() {
+            Look::Lines if self.control_size() != gpui_kit::component::Size::Small => {
+                this.w(px(40.))
+            }
+            Look::Lines | Look::Cards => this,
+        }
+    }
+
     /// The bar in the composer's place (Join, Mute, Start, Unblock).
     /// Classic: Qiro's `ExtrasBubbleButton`, a pill inset as the
     /// composer is (14 / 10, radius min(22, h/2)) on the reply fill;

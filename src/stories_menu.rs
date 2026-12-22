@@ -85,11 +85,17 @@ pub fn story_menu(facts: &StoryMenuFacts<'_>) -> Vec<StoryMenuItem> {
     let (open, profile) = match facts.kind {
         ChatKind::Supergroup {
             is_channel: true, ..
-        } => ("Open Channel", "View channel info"),
+        } => (
+            tr(keys::Q_CORE_OPEN_CHANNEL),
+            tr(keys::Q_CHATLIST_CHANNEL_INFO),
+        ),
         ChatKind::Supergroup { .. } | ChatKind::BasicGroup { .. } => {
-            ("Open Group", "View group info")
+            (tr(keys::Q_CORE_OPEN_GROUP), tr(keys::Q_CHATLIST_GROUP_INFO))
         }
-        _ => ("Send Message", "View profile"),
+        _ => (
+            tr(keys::PROFILE_SEND_MESSAGE),
+            tr(keys::CONTEXT_VIEW_PROFILE),
+        ),
     };
     let posting = &facts.posting;
     let mut items = Vec::new();
@@ -143,17 +149,17 @@ pub fn story_menu(facts: &StoryMenuFacts<'_>) -> Vec<StoryMenuItem> {
     items.push(item(
         StoryMenuAction::ToggleHidden,
         if facts.hidden {
-            "Unhide Stories"
+            tr(keys::Q_CORE_UNHIDE_STORIES)
         } else {
-            "Hide Stories"
+            tr(keys::Q_EXTRAS_HIDE_STORIES)
         },
     ));
     items.push(item(
         StoryMenuAction::ToggleMute,
         if facts.muted {
-            "Unmute stories"
+            tr(keys::Q_CORE_UNMUTE_STORIES)
         } else {
-            "Mute stories"
+            tr(keys::Q_CORE_MUTE_STORIES)
         },
     ));
     items
@@ -186,7 +192,7 @@ mod tests {
             [
                 "Send Message",
                 "View profile",
-                "Hide Stories",
+                "Hide stories",
                 "Mute stories"
             ]
         );
@@ -243,7 +249,7 @@ mod tests {
                 "Send Message",
                 "View profile",
                 "View Anonymously",
-                "Hide Stories",
+                "Hide stories",
                 "Mute stories"
             ]
         );

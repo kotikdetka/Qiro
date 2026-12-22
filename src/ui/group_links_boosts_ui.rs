@@ -132,23 +132,13 @@ impl QiroApp {
         );
         match &list {
             None => {
-                body = body.child(
-                    div()
-                        .text_xs()
-                        .text_color(muted)
-                        .child(tr(keys::Q_PEOPLE_LOADING)),
-                );
+                body = body.children(crate::ui::chrome::person_row::waiting_people(3));
             }
             Some(state) => {
                 let no_rows = state.boosts.is_empty();
                 match boosts_view(state) {
                     BoostsView::Loading => {
-                        body = body.child(
-                            div()
-                                .text_xs()
-                                .text_color(muted)
-                                .child(tr(keys::Q_PEOPLE_LOADING)),
-                        );
+                        body = body.children(crate::ui::chrome::person_row::waiting_people(3));
                     }
                     BoostsView::Failed(error) => {
                         let only_gifts = state.only_gifts;
@@ -157,7 +147,8 @@ impl QiroApp {
                             .child(
                                 Button::new("boosts-retry")
                                     .label(tr(keys::Q_PEOPLE_RETRY))
-                                    .ghost()
+                                    .secondary()
+                                    .rounded_full()
                                     .small()
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.switch_boosts_tab(chat_id, only_gifts, cx);
@@ -240,12 +231,10 @@ impl QiroApp {
                     body = body.child(div().text_xs().text_color(muted).child(error));
                 }
                 if state.loading() && !state.boosts.is_empty() {
-                    body = body.child(
-                        div()
-                            .text_xs()
-                            .text_color(muted)
-                            .child(tr(keys::Q_PEOPLE_LOADING)),
-                    );
+                    body = body.child(crate::ui::scroll_load::loading_row(
+                        "boosts-loading-more",
+                        cx,
+                    ));
                 } else if !state.next_offset.is_empty() && !state.loading() {
                     let left = state.total_count - state.boosts.len() as i32;
                     body = body.child(

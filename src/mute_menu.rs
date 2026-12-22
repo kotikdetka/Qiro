@@ -65,16 +65,6 @@ impl CustomMute {
     }
 }
 
-/// "Disable sound" / "Enable sound" item: toggles the chat between its
-/// default sound and no sound (`sound_id` 0), as tdesktop's mute menu does.
-pub fn sound_toggle_label(sound_disabled: bool) -> &'static str {
-    if sound_disabled {
-        "Enable sound"
-    } else {
-        "Disable sound"
-    }
-}
-
 /// "1 hour", "8 hours", "2 days": `Ui::FormatMuteFor`.
 pub fn mute_period_text(seconds: i32) -> String {
     let day = 24 * 3600;
@@ -161,9 +151,7 @@ mod tests {
 
     #[test]
     fn sound_toggle() {
-        assert_eq!(sound_toggle_label(false), "Disable sound");
         assert_eq!(sound_toggle_target(false), (false, 0));
-        assert_eq!(sound_toggle_label(true), "Enable sound");
         assert_eq!(sound_toggle_target(true), (true, 0));
     }
 }

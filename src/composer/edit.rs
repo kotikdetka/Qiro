@@ -2,6 +2,7 @@
 //! preview choice.
 
 use super::*;
+use crate::lang::{keys, tr};
 
 /// Which TDLib edit constructor an own-message edit uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -227,9 +228,13 @@ fn is_sticker_path(path: &Path) -> bool {
 }
 
 /// tdesktop `lng_edit_media_invalid_file`.
-pub const EDIT_MEDIA_INVALID_FILE: &str = "Sorry, no way to use this file.";
+pub fn edit_media_invalid_file() -> &'static str {
+    tr(keys::EDIT_MEDIA_INVALID_FILE)
+}
 /// tdesktop `lng_edit_media_album_error`.
-pub const EDIT_MEDIA_ALBUM_ERROR: &str = "This file cannot be saved as a part of an album.";
+pub fn edit_media_album_error() -> &'static str {
+    tr(keys::Q_CORE_EDIT_MEDIA_ALBUM_ERROR)
+}
 
 /// B5: link-preview half of `editMessageText` / `sendMessage`
 /// (`linkPreviewOptions`, tdesktop `WebPageDraft`). `link_index` picks
@@ -283,12 +288,12 @@ impl ComposerEdit {
         as_file: bool,
     ) -> Result<EditMediaReplacement, &'static str> {
         let Some(current) = self.media_edit.media else {
-            return Err(EDIT_MEDIA_INVALID_FILE);
+            return Err(edit_media_invalid_file());
         };
         if is_sticker_path(candidate) {
-            return Err(EDIT_MEDIA_INVALID_FILE);
+            return Err(edit_media_invalid_file());
         }
-        let path = pick_send_path(candidate).ok_or(EDIT_MEDIA_INVALID_FILE)?;
+        let path = pick_send_path(candidate).ok_or(edit_media_invalid_file())?;
         let audio = is_audio_path(&path);
         let media = direct_media_kind_for(&path);
         let kind = if self.media_edit.in_album {
@@ -296,10 +301,10 @@ impl ComposerEdit {
                 AlbumType::PhotoVideo => match media {
                     Some(AttachmentKind::Photo) => EditMediaKind::Photo,
                     Some(AttachmentKind::Video) => EditMediaKind::Video,
-                    _ => return Err(EDIT_MEDIA_ALBUM_ERROR),
+                    _ => return Err(edit_media_album_error()),
                 },
                 AlbumType::Music if audio => EditMediaKind::Audio,
-                AlbumType::Music => return Err(EDIT_MEDIA_ALBUM_ERROR),
+                AlbumType::Music => return Err(edit_media_album_error()),
                 AlbumType::File => EditMediaKind::Document,
             }
         } else if audio {
@@ -623,19 +628,19 @@ mod tests {
         let edit = edit_with(Some(EditableMedia::Photo), false);
         assert_eq!(
             edit.replacement_for(&temp_file("s.webp"), false),
-            Err(EDIT_MEDIA_INVALID_FILE)
+            Err(edit_media_invalid_file())
         );
         assert_eq!(
             edit.replacement_for(&temp_file("s.tgs"), false),
-            Err(EDIT_MEDIA_INVALID_FILE)
+            Err(edit_media_invalid_file())
         );
         assert_eq!(
             edit.replacement_for(Path::new("/nonexistent/x.png"), false),
-            Err(EDIT_MEDIA_INVALID_FILE)
+            Err(edit_media_invalid_file())
         );
         assert_eq!(
             edit_with(None, false).replacement_for(&temp_file("e.png"), false),
-            Err(EDIT_MEDIA_INVALID_FILE)
+            Err(edit_media_invalid_file())
         );
     }
 
@@ -652,11 +657,11 @@ mod tests {
         );
         assert_eq!(
             media.replacement_for(&txt, false),
-            Err(EDIT_MEDIA_ALBUM_ERROR)
+            Err(edit_media_album_error())
         );
         assert_eq!(
             media.replacement_for(&mp3, false),
-            Err(EDIT_MEDIA_ALBUM_ERROR)
+            Err(edit_media_album_error())
         );
         assert!(!media.can_toggle_as_file(&media.replacement_for(&png, false).unwrap()));
         // Music album: audio only.
@@ -667,7 +672,7 @@ mod tests {
         );
         assert_eq!(
             music.replacement_for(&png, false),
-            Err(EDIT_MEDIA_ALBUM_ERROR)
+            Err(edit_media_album_error())
         );
         // File album: anything goes as a document.
         let files = edit_with(Some(EditableMedia::Document), true);

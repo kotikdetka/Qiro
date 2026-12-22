@@ -634,6 +634,7 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
                     Button::new("call-confirm-cancel")
                         .label(tr(keys::CANCEL))
@@ -766,6 +767,17 @@ impl QiroApp {
         ))
     }
 
+    /// The second caller's photo (or initials) for the prompt.
+    pub(super) fn swap_call_avatar(&self) -> Option<AnyElement> {
+        let session = self.session()?;
+        let (_, user_id, _) = session.calls.second_call.prompt()?;
+        let name = session
+            .user(user_id)
+            .map(|user| user.display_name())
+            .unwrap_or_default();
+        Some(self.user_avatar(user_id, &name, crate::ui::confirm_boxes::CONFIRM_AVATAR))
+    }
+
     /// Swap prompt hosted in a kit `Dialog` via `window.open_dialog`
     /// (the kit Phase 2 redo pattern). Esc / backdrop / ✕ declines the
     /// incoming call as busy — the same honest outcome the old
@@ -790,45 +802,37 @@ impl QiroApp {
                 .flex()
                 .justify_end()
                 .gap_2()
+                .flex_wrap_reverse()
                 .child(
-                    Button::new("call-swap-decline")
-                        .label(tr(keys::CALL_DECLINE))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.decline_swap_call(cx);
-                            this.close_kit_dialog_if_done(DialogKind::CallSwap, window, cx);
-                        })),
+                    crate::ui::confirm_boxes::box_button(
+                        "call-swap-decline",
+                        tr(keys::CALL_DECLINE),
+                        true,
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.decline_swap_call(cx);
+                        this.close_kit_dialog_if_done(DialogKind::CallSwap, window, cx);
+                    })),
                 )
                 .child(
-                    Button::new("call-swap-answer")
-                        .label(tr(keys::Q_OPS_END_ANSWER))
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.answer_swap_call(cx);
-                            this.close_kit_dialog_if_done(DialogKind::CallSwap, window, cx);
-                        })),
+                    crate::ui::confirm_boxes::box_button(
+                        "call-swap-answer",
+                        tr(keys::Q_OPS_END_ANSWER),
+                        false,
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.answer_swap_call(cx);
+                        this.close_kit_dialog_if_done(DialogKind::CallSwap, window, cx);
+                    })),
                 );
-            dialog
-                .overlay(true)
-                .title(crate::ui::shell::dialog_title(title))
-                .content(crate::ui::shell::scrollable_dialog_content(
-                    move |content, _, cx| {
-                        content.child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap_2()
-                                .child(div().child(caller.clone()))
-                                .child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(cx.theme().muted_foreground)
-                                        .child(tr(keys::Q_OPS_YOURE_ALREADY_IN_A_CALL)),
-                                ),
-                        )
-                    },
-                ))
-                .footer(footer)
-                .on_close(on_close)
+            let avatar = this.swap_call_avatar();
+            let body = crate::ui::confirm_boxes::confirm_body(avatar, Some(title.into()), caller)
+                .child(
+                    div()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(tr(keys::Q_OPS_YOURE_ALREADY_IN_A_CALL)),
+                );
+            crate::ui::confirm_boxes::confirm_look(dialog, body, footer).on_close(on_close)
         })
     }
 

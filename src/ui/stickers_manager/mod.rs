@@ -424,7 +424,7 @@ impl QiroApp {
         let owner = cx.entity().downgrade();
         let tab_labels = view.tabs.clone();
         let tabs = TabBar::new("stickers-manager-tabs")
-            .underline()
+            .segmented()
             .children(view.tabs.iter().map(|tab| {
                 let label = match (tab, kind) {
                     (ManagerTab::Installed, Kind::Stickers) => tr(keys::STICKERS_INSTALLED_TAB),
@@ -467,11 +467,10 @@ impl QiroApp {
                 cx,
             ))
         });
+        let loading = view.status == ListView::Loading && sets.is_empty();
         let status = if view.status == ListView::Failed {
             Some(tr(keys::Q_MEDIA_COULDNT_UPDATE_STICKERS_TRY_AGAIN))
-        } else if view.status == ListView::Loading && sets.is_empty() {
-            Some(tr(keys::CONTACTS_LOADING))
-        } else if sets.is_empty() {
+        } else if sets.is_empty() && !loading {
             Some(match (view.tab, kind) {
                 (ManagerTab::Installed, Kind::Stickers) => tr(keys::Q_MEDIA_NO_STICKER_SETS_YET),
                 (ManagerTab::Installed, Kind::Masks) => tr(keys::Q_MISC_NO_MASKS_YET_ADD_SOME),
@@ -490,6 +489,11 @@ impl QiroApp {
             .max_w_full()
             .gap_2()
             .child(tabs)
+            .when(loading, |body| {
+                body.child(crate::ui::scroll_load::waiting_block(
+                    "stickers-manager-loading",
+                ))
+            })
             .when_some(status, |body, status| {
                 body.child(
                     div()

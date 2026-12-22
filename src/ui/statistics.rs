@@ -7,6 +7,7 @@
 use super::app::QiroApp;
 use super::chat_row::chat_avatar;
 use super::chat_theme::text_muted;
+use super::earn::{CARD_GAP, card};
 use super::statistics_graph::{OverviewCell, overview_grid, stat_graph_block};
 use crate::ui::status_note::StatusNote;
 use crate::ui::user_error::user_error_for;
@@ -16,7 +17,7 @@ use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::ids::ChatId;
-use qiro::lang::{keys, tr, tr_with};
+use qiro::lang::{PluralKey, keys, tr, tr_with, trn_decimal};
 use qiro::local_path::sandboxed_display_path;
 use qiro::stat_chart::{ChartKind, chart_slots, day_month_year, percent_label};
 use qiro::state::{ChatStatisticsFetch, InfoPanelTarget, StatsPage};
@@ -62,21 +63,16 @@ pub(super) fn stats_graph_row(
 }
 
 /// `1 message` / `2 messages`.
-pub(super) fn plural(count: i32, one: &str, other: &str) -> String {
-    let count_text = qiro::stat_chart::format_decimal(i64::from(count));
-    if count == 1 {
-        format!("{count_text} {one}")
-    } else {
-        format!("{count_text} {other}")
-    }
+pub(super) fn plural(count: i32, key: PluralKey) -> String {
+    trn_decimal(key, i64::from(count))
 }
 
 /// tdesktop `FormatText`: the non-zero parts joined with commas.
-fn join_counts(parts: &[(i32, &str, &str)]) -> String {
+fn join_counts(parts: &[(i32, PluralKey)]) -> String {
     parts
         .iter()
-        .filter(|(count, _, _)| *count > 0)
-        .map(|(count, one, other)| plural(*count, one, other))
+        .filter(|(count, _)| *count > 0)
+        .map(|(count, key)| plural(*count, *key))
         .collect::<Vec<_>>()
         .join(", ")
 }
@@ -106,8 +102,8 @@ impl QiroApp {
             .id("statistics-panel")
             .flex()
             .flex_col()
-            .gap_4()
-            .p_3()
+            .gap(px(CARD_GAP))
+            .p(px(14.))
             .child(body)
             .into_any_element()
     }
@@ -188,13 +184,11 @@ impl QiroApp {
         let first_chart = demo::first_chart();
         #[cfg(not(feature = "demo-capture"))]
         let first_chart = 0;
-        let mut body = div().flex().flex_col().gap_4();
+        // mokaGram: each block a card, 8 apart.
+        let mut body = div().flex().flex_col().gap(px(CARD_GAP));
         if first_chart == 0 {
             body = body.child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_3()
+                card(cx)
                     .child(
                         div()
                             .flex()
@@ -211,7 +205,7 @@ impl QiroApp {
                     .child(overview_grid(overview_cells(statistics, is_channel))),
             );
             if let ChatStatistics::Channel(stats) = statistics {
-                body = body.child(overview_grid(channel_story_cells(stats)));
+                body = body.child(card(cx).child(overview_grid(channel_story_cells(stats))));
             }
         }
         for slot in chart_slots(statistics).into_iter().skip(first_chart) {
@@ -224,18 +218,18 @@ impl QiroApp {
                 kind,
                 cx,
             ) {
-                body = body.child(divider(cx)).child(section);
+                body = body.child(card(cx).child(section));
             }
         }
         match statistics {
             ChatStatistics::Channel(stats) => {
                 if let Some(section) = self.recent_posts_section(chat_id, stats, cx) {
-                    body = body.child(divider(cx)).child(section);
+                    body = body.child(card(cx).child(section));
                 }
             }
             ChatStatistics::Supergroup(stats) => {
                 for section in self.top_member_sections(stats, cx) {
-                    body = body.child(divider(cx)).child(section);
+                    body = body.child(card(cx).child(section));
                 }
             }
         }
@@ -270,12 +264,8 @@ impl QiroApp {
                 (
                     s.user_id,
                     join_counts(&[
-                        (s.sent_message_count, "message", "messages"),
-                        (
-                            s.average_character_count,
-                            tr(keys::Q_MONEY_SYMBOL_PER_MESSAGE),
-                            tr(keys::Q_MONEY_SYMBOLS_PER_MESSAGE),
-                        ),
+                        (s.sent_message_count, keys::FORUM_MESSAGES),
+                        (s.average_character_count, keys::Q_CORE_STAT_SYMBOLS),
                     ]),
                 )
             })
@@ -287,9 +277,9 @@ impl QiroApp {
                 (
                     a.user_id,
                     join_counts(&[
-                        (a.deleted_message_count, "deletion", "deletions"),
-                        (a.banned_user_count, "ban", "bans"),
-                        (a.restricted_user_count, "restriction", "restrictions"),
+                        (a.deleted_message_count, keys::Q_CORE_STAT_DELETIONS),
+                        (a.banned_user_count, keys::Q_CORE_STAT_BANS),
+                        (a.restricted_user_count, keys::Q_CORE_STAT_RESTRICTIONS),
                     ]),
                 )
             })
@@ -300,7 +290,7 @@ impl QiroApp {
             .map(|i| {
                 (
                     i.user_id,
-                    plural(i.added_member_count, "invitation", "invitations"),
+                    plural(i.added_member_count, keys::Q_CORE_STAT_INVITATIONS),
                 )
             })
             .collect();
@@ -508,19 +498,20 @@ mod ui_tests;
 #[cfg(test)]
 mod tests {
     use super::{join_counts, plural};
+    use qiro::lang::keys;
 
     #[test]
     fn member_rows_join_the_non_zero_counts() {
-        assert_eq!(plural(1, "ban", "bans"), "1 ban");
-        assert_eq!(plural(1200, "ban", "bans"), "1,200 bans");
+        assert_eq!(plural(1, keys::Q_CORE_STAT_BANS), "1 ban");
+        assert_eq!(plural(1200, keys::Q_CORE_STAT_BANS), "1,200 bans");
         assert_eq!(
             join_counts(&[
-                (3, "deletion", "deletions"),
-                (0, "ban", "bans"),
-                (1, "restriction", "restrictions")
+                (3, keys::Q_CORE_STAT_DELETIONS),
+                (0, keys::Q_CORE_STAT_BANS),
+                (1, keys::Q_CORE_STAT_RESTRICTIONS)
             ]),
             "3 deletions, 1 restriction"
         );
-        assert_eq!(join_counts(&[(0, "ban", "bans")]), "");
+        assert_eq!(join_counts(&[(0, keys::Q_CORE_STAT_BANS)]), "");
     }
 }

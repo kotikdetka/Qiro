@@ -37,7 +37,7 @@ fn info_block(title: String, subtext: String) -> Div {
         .flex_col()
         .items_center()
         .py(px(8.))
-        .rounded(px(8.))
+        .rounded(px(16.))
         .bg(rgba(0xffffff0f))
         .child(
             div()
@@ -125,15 +125,7 @@ impl QiroApp {
                     )
                     .child(Slider::new(&boxed.slider).bg(level_color(level.first_color, 1.0)));
             }
-            body = body
-                .child(
-                    div()
-                        .text_lg()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_center()
-                        .child(title),
-                )
-                .child(div().text_sm().text_center().child(about));
+            body = body.child(div().text_sm().text_center().child(about));
             if mode != StarsBoxMode::Comment
                 && let Some(donors) = session.stories.live.as_ref().and_then(|l| l.donors.data())
                 && !donors.top_donors.is_empty()
@@ -226,6 +218,8 @@ impl QiroApp {
             };
             body = body.child(
                 Button::new("live-story-stars-submit")
+                    .rounded_full()
+                    .h(px(44.))
                     .label(button_label)
                     .primary()
                     .on_click(cx.listener(|this, _, window, cx| {
@@ -246,6 +240,7 @@ impl QiroApp {
             }
             dialog
                 .overlay(true)
+                .title(crate::ui::shell::dialog_title(title))
                 .content(crate::ui::shell::scrollable_dialog_content({
                     let body = Rc::new(Cell::new(Some(body.into_any_element())));
                     move |content, _, _| {

@@ -5,6 +5,7 @@
 //! `supergroup.has_forum_tabs` (`PeerData::displaySubsectionTabs`,
 //! `data_peer.cpp`).
 use super::*;
+use crate::lang::{keys, tr, trn};
 use crate::subsection_tabs::SubsectionTabsMode;
 use crate::telegram::envelope::{
     ForumTopicInfoUpdate, ForumTopicUpdate, ParsedMessage, TopicLastMessage,
@@ -366,8 +367,8 @@ impl Session {
             .map_or(0, |h| h.total_count);
         let line = match count {
             0 => String::new(),
-            1 => "1 message".to_string(),
-            n => format!("{n} messages"),
+            1 => tr(keys::Q_CORE_1_MESSAGE).to_string(),
+            n => trn(keys::FORUM_MESSAGES, n),
         };
         Some((topic.name, line))
     }
@@ -509,8 +510,8 @@ impl Session {
                 // The row describes the newest message only: its text,
                 // sender, date and style move together.
                 if message.id.0 >= topic.last_message_id {
-                    let preview =
-                        effective_content(&message.content, message.ephemeral.as_ref()).preview();
+                    let preview = effective_content(&message.content, message.ephemeral.as_ref())
+                        .preview_for(message.is_outgoing);
                     topic.last_message = Some(TopicLastMessage::of(message, &preview));
                     topic.last_message_preview = preview;
                     topic.last_message_id = message.id.0;
