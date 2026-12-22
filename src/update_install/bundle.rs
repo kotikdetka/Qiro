@@ -218,7 +218,7 @@ mod tests {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let mode = fs::metadata(out.join("Qiro")).unwrap().permissions().mode();
+            let mode = fs::metadata(out.join("qiro")).unwrap().permissions().mode();
             assert_eq!(mode & 0o111, 0o111);
         }
         fs::remove_dir_all(root).unwrap();

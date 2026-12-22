@@ -44,7 +44,7 @@ fn swap_dir_replaces_every_file_and_keeps_the_backup_until_the_next_start() {
     for (tag, strategy) in STRATEGIES {
         let root = scratch(&format!("dir-ok-{tag}"));
         let (install, staged, backup) = (root.join("qiro"), root.join("new"), root.join("bak"));
-        tree(&install, &[("Qiro", "old"), ("lib/libtdjson.so", "old-td")]);
+        tree(&install, &[("qiro", "old"), ("lib/libtdjson.so", "old-td")]);
         tree(&staged, &[("qiro", "new"), ("lib/libtdjson.so", "new-td")]);
         swap_dir_with(&install, &staged, &backup, || Ok(()), strategy).unwrap();
         assert_eq!(read(&install.join("qiro")), "new", "{tag}");
@@ -66,7 +66,7 @@ fn swap_dir_restores_the_old_install_when_launch_fails() {
         // A dotted name: the failed tree must not be named by replacing an
         // "extension" (qiro-0.5 -> qiro-0.update-failed).
         let (install, staged, backup) = (root.join("qiro-0.5"), root.join("new"), root.join("bak"));
-        tree(&install, &[("Qiro", "old"), ("lib/libtdjson.so", "old-td")]);
+        tree(&install, &[("qiro", "old"), ("lib/libtdjson.so", "old-td")]);
         tree(&staged, &[("qiro", "new"), ("lib/libtdjson.so", "new-td")]);
         // Someone else's directory with that mangled name is never touched.
         tree(&root.join("qiro-0.update-failed"), &[("keep", "me")]);

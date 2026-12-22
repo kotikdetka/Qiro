@@ -19,7 +19,8 @@ command -v cargo-about >/dev/null || { echo "error: cargo-about is not installed
 cargo fetch --locked >/dev/null
 OUT="$(mktemp)"
 trap 'rm -f "$OUT"' EXIT
-cargo about generate --locked --offline -c licenses/about.toml -o "$OUT" licenses/about.hbs
+# Some crates ship CRLF license texts; git may normalize them, so compare LF only.
+cargo about generate --locked --offline -c licenses/about.toml licenses/about.hbs | tr -d '\r' >"$OUT"
 
 if [[ "${1:-}" == --check ]]; then
   if ! cmp -s "$OUT" THIRD_PARTY_LICENSES.md; then
