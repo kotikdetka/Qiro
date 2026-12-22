@@ -60,8 +60,7 @@ the `=` pinned crates. Updates there are deliberate and visually verified.
    commit re-applying Qiro's changes (`QIRO-CHANGES.md` lists them; the diff
    against the pristine commit is the patch). Update the version comments next to
    the `[patch.crates-io]` entries in `Cargo.toml`.
-4. Refresh `.claude/skills/gpui-kit` from the new tag (and the version note in its
-   `SKILL.md`), and `GPUI_KIT_VERSION` if `src/pins.rs` still carries it.
+4. Update `GPUI_KIT_VERSION` if `src/pins.rs` still carries it.
 5. `bash ~/qiro-tools/gate.sh`, fix API changes,
    then a visual check (demo-capture screenshots of the main screens, light and dark).
 6. Decision doc with what changed in the patched crates.

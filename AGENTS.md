@@ -39,7 +39,7 @@ Rules every person and coding agent follows in this repository.
 - **Nested windows.** A window opened from another window opens over its
   parent or as its next page, and closing it returns to the parent.
 - **Verify UI changes in the real app** with the offline screenshot demos
-  (.claude/skills/verify).
+  (`cargo build --features demo-capture`, `qiro --screenshot-demo <kind>`).
 - **Delete branches after merge.** GitHub deletes a PR's head branch
   when the PR merges; delete closed-PR branches and local branches and
   worktrees for merged work yourself. Long-lived branches are `main`,
