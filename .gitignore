@@ -37,3 +37,7 @@ db.sqlite-shm
 __pycache__/
 /target-demo/
 /target-core/
+
+# Local design tools: work files stay on this computer
+.taste-skill/
+.claude/skills/*-site-style/
