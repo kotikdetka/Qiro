@@ -180,8 +180,6 @@ Yes, and its code is open: GNU GPL, version 3 or later, see [LICENSE](LICENSE). 
 
 Qiro is free software under the GNU GPL, version 3 or later: see [LICENSE](LICENSE). The earlier code it builds on stays under the MIT License, credited in [THIRD_PARTY.md](THIRD_PARTY.md), which also lists the bundled components and their licenses: TDLib (BSL-1.0), OpenSSL (Apache-2.0), FFmpeg (LGPL-2.1+), tgcalls (LGPL-3.0), ThorVG (MIT) and more. License texts are in [licenses/](licenses), and the Rust crates' licenses are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
-The README's card layout follows [MawGram](https://github.com/mawwki/MawGram)'s; the cards are drawn by [scripts/readme-art.py](scripts/readme-art.py).
-
 </details>
 
 <div align="center">
