@@ -1,4 +1,4 @@
-/* Qiro product page in the Orbit style (.claude/skills/orbit-site-style).
+/* Qiro product page.
    Around the stage: one deep colour per step (backdrop.js), white on top. Inside the app pieces:
    Qiro Dark's own colours and radii (src/ui/chat_theme.rs, DESIGN.md). */
 :root {
