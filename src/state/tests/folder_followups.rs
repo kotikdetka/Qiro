@@ -120,6 +120,21 @@ fn a_limit_error_opens_the_limit_box_instead_of_an_error_line() {
         session.chat_list.take_folder_limit_hit(),
         Some((FolderLimitKind::ChatsIncluded, Some(extra)))
     );
+    // The same when chats are added from the list's menus.
+    let extra = session.request(RequestPurpose::AddChatToList, None);
+    apply_json(
+        &mut session,
+        &seq,
+        &sink,
+        &format!(
+            r#"{{"@type":"error","@extra":"{}","code":400,"message":"The maximum number of included chats exceeded"}}"#,
+            extra.0
+        ),
+    );
+    assert_eq!(
+        session.chat_list.take_folder_limit_hit(),
+        Some((FolderLimitKind::ChatsIncluded, Some(extra)))
+    );
     // Any other failure is still an ordinary error.
     let extra = session.request(RequestPurpose::AddChatFolderByInviteLink, None);
     apply_json(

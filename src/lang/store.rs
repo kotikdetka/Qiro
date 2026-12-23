@@ -21,6 +21,25 @@ pub enum PackValue {
     Deleted,
 }
 
+/// Russian lines Qiro words itself: Telegram's pack brackets the gender
+/// ("отправил(а)"), so for these keys
+/// `lang/ru` wins over the downloaded pack.
+const RU_OWN_WORDING: &[&str] = &[
+    "lng_action_gift_offer_declined",
+    "lng_action_gift_received",
+    "lng_action_gift_received_anonymous",
+    "lng_action_gift_received_sold",
+    "lng_action_gift_self_bought",
+    "lng_action_gift_sent",
+    "lng_action_gift_sent_upgrade",
+    "lng_action_gift_sent_upgrade_self",
+    "lng_action_gift_transferred",
+    "lng_action_gift_unique_received",
+    "lng_action_gift_upgraded",
+    "lng_action_gram_transfer_received",
+    "lng_context_mark_read_all_sure",
+];
+
 /// One interface string of a snapshot.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Value {
@@ -124,9 +143,13 @@ impl Snapshot {
         let Some(index) = key_table::index_of(key) else {
             return;
         };
+        let own = self.pack_id == "ru" && RU_OWN_WORDING.contains(&key);
         let Some(slot) = self.values.get_mut(index) else {
             return;
         };
+        if own && slot.is_some() {
+            return;
+        }
         match value {
             PackValue::Ordinary(text) => *slot = Some(Value::Text(intern(text))),
             PackValue::Pluralized(forms) => {

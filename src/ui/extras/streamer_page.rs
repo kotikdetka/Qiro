@@ -1,13 +1,12 @@
 //! "Qiro Settings" → Streamer mode (mokaGram «Режим стримера»): one main
 //! switch, then what it hides (`qiro::streamer`).
 
-use super::super::settings_window::rows::CARD_GAP;
+use super::super::settings_window::rows::{CARD_GAP, group};
 use super::PrefSet;
 use crate::ui::QiroApp;
 use gpui_kit::*;
 use qiro::lang::{keys, tr};
 
-const MAIN: &[PrefSet] = &[|c, on| c.streamer.enabled = on];
 const HIDDEN: &[PrefSet] = &[
     |c, on| c.streamer.phone = on,
     |c, on| c.streamer.username = on,
@@ -27,13 +26,7 @@ impl QiroApp {
             |c, on| c.streamer.enabled = on,
             cx,
         )];
-        let main = self.pref_group(
-            "extras-reset-streamer",
-            keys::Q_EXTRAS_STREAMER,
-            main,
-            MAIN,
-            cx,
-        );
+        let main = group(None, main).into_any_element();
         let mut page = div()
             .flex()
             .flex_col()

@@ -309,8 +309,12 @@ impl QiroApp {
             .aria_label(tr(keys::MAIN_MENU))
             .tab_index(0)
             .hover(|style| style.bg(hover_fill(cx.theme())))
-            .tooltip(|window, cx| {
-                gpui_kit::component::tooltip::Tooltip::new(tr(keys::MAIN_MENU)).build(window, cx)
+            // The open drawer covers the button; its tooltip would lie on the rows.
+            .when(!open, |button| {
+                button.tooltip(|window, cx| {
+                    gpui_kit::component::tooltip::Tooltip::new(tr(keys::MAIN_MENU))
+                        .build(window, cx)
+                })
             })
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.set_main_menu_open(!open, window, cx);

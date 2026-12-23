@@ -1,5 +1,5 @@
 /*
- * qirovideo: see qirovideo.h. Demuxes one local file with libavformat,
+ * qirovideo: see qirovideo.h. Demuxes one file with libavformat,
  * decodes its best video and audio streams with libavcodec, converts
  * pictures to BGRA (libswscale, scaled into the caller's box) or, when asked
  * and the picture allows, hands them over as NV12 without a colour
@@ -34,9 +34,17 @@
 #define HELD_MAX_BYTES (64 * 1024 * 1024)
 /* tdesktop's kSkipInvalidDataPackets. */
 #define SKIP_INVALID_PACKETS 10
+/* What FFmpeg asks a caller's reader for at a time (qv_open_io). */
+#define IO_BUFFER (64 * 1024)
 
 typedef struct Ctx {
   AVFormatContext *fmt;
+  /* The caller's reader (qv_open_io), or NULL for a path. */
+  AVIOContext *pb;
+  QvRead io_read;
+  QvSeek io_seek;
+  void *io_opaque;
+  int64_t io_size;
   AVCodecContext *vdec;
   AVCodecContext *adec;
   int vidx;
@@ -236,14 +244,46 @@ static void output_size(const Ctx *c, int w, int h, AVRational sar, int *ow,
     *oh = 1;
 }
 
-void *qv_open(const char *path, const QvOptions *options, char *err,
-              int32_t err_len) {
+static int io_read(void *opaque, uint8_t *buf, int len) {
+  const Ctx *c = opaque;
+  int32_t got = c->io_read(c->io_opaque, buf, len);
+  return got > 0 ? got : got == 0 ? AVERROR_EOF : AVERROR(EIO);
+}
+
+static int64_t io_seek(void *opaque, int64_t offset, int whence) {
+  const Ctx *c = opaque;
+  if (whence & AVSEEK_SIZE)
+    return c->io_size;
+  if ((whence & ~AVSEEK_FORCE) != SEEK_SET)
+    return AVERROR(EINVAL);
+  int64_t at = c->io_seek(c->io_opaque, offset);
+  return at < 0 ? AVERROR(EIO) : at;
+}
+
+/* Give `c->fmt` the caller's reader. */
+static int attach_io(Ctx *c) {
+  uint8_t *buffer = av_malloc(IO_BUFFER);
+  c->fmt = avformat_alloc_context();
+  if (buffer && c->fmt)
+    c->pb = avio_alloc_context(buffer, IO_BUFFER, 0, c, io_read, NULL, io_seek);
+  if (!c->pb) {
+    av_free(buffer);
+    return AVERROR(ENOMEM);
+  }
+  c->fmt->pb = c->pb;
+  c->fmt->flags |= AVFMT_FLAG_CUSTOM_IO;
+  return 0;
+}
+
+/* Open `path`, or the reader in `io` when it is NULL. */
+static void *open_file(const char *path, const Ctx *io,
+                       const QvOptions *options, char *err, int32_t err_len) {
   static int quiet = 0;
   if (!quiet) {
     av_log_set_level(AV_LOG_ERROR);
     quiet = 1;
   }
-  if (!path || !options) {
+  if ((!path && !(io && io->io_read && io->io_seek)) || !options) {
     set_err(err, err_len, "invalid arguments", 0);
     return NULL;
   }
@@ -252,6 +292,8 @@ void *qv_open(const char *path, const QvOptions *options, char *err,
     set_err(err, err_len, "out of memory", 0);
     return NULL;
   }
+  if (io)
+    *c = *io;
   c->vidx = c->aidx = -1;
   c->vskip = c->askip = -1.0;
   c->max_w = options->max_width;
@@ -266,11 +308,13 @@ void *qv_open(const char *path, const QvOptions *options, char *err,
   /* Local files only: no network or other protocols, ever. */
   AVDictionary *opts = NULL;
   av_dict_set(&opts, "protocol_whitelist", "file", 0);
-  int r = avformat_open_input(&c->fmt, path, NULL, &opts);
+  int r = path ? 0 : attach_io(c);
+  if (r >= 0)
+    r = avformat_open_input(&c->fmt, path, NULL, &opts);
   av_dict_free(&opts);
   if (r < 0) {
     set_err(err, err_len, "can't open the file", r);
-    free(c);
+    qv_close(c);
     return NULL;
   }
   r = avformat_find_stream_info(c->fmt, NULL);
@@ -373,6 +417,18 @@ void *qv_open(const char *path, const QvOptions *options, char *err,
     return NULL;
   }
   return c;
+}
+
+void *qv_open(const char *path, const QvOptions *options, char *err,
+              int32_t err_len) {
+  return open_file(path, NULL, options, err, err_len);
+}
+
+void *qv_open_io(QvRead read, QvSeek seek, void *opaque, int64_t size,
+                 const QvOptions *options, char *err, int32_t err_len) {
+  const Ctx io = {
+      .io_read = read, .io_seek = seek, .io_opaque = opaque, .io_size = size};
+  return open_file(NULL, &io, options, err, err_len);
 }
 
 void qv_info(void *ctx, QvInfo *out) {
@@ -733,6 +789,11 @@ static void drop_held(Ctx *c) {
 
 static int restart(Ctx *c, double target, double vskip, double askip) {
   int64_t ts = (int64_t)((target + c->start) * AV_TIME_BASE);
+  if (c->pb) {
+    /* A cancelled read leaves its error behind. */
+    c->pb->error = 0;
+    c->pb->eof_reached = 0;
+  }
   int r = av_seek_frame(c->fmt, -1, ts, AVSEEK_FLAG_BACKWARD);
   if (r < 0)
     r = av_seek_frame(c->fmt, -1, ts, AVSEEK_FLAG_BACKWARD | AVSEEK_FLAG_ANY);
@@ -982,6 +1043,10 @@ void qv_close(void *ctx) {
   avcodec_free_context(&c->vdec);
   avcodec_free_context(&c->adec);
   avformat_close_input(&c->fmt);
+  if (c->pb) {
+    av_freep(&c->pb->buffer);
+    avio_context_free(&c->pb);
+  }
   drop_held(c);
   av_packet_free(&c->pkt);
   av_frame_free(&c->frame);

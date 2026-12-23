@@ -94,11 +94,27 @@ begin
   end;
 end;
 
+// The entry in Windows' "Default apps" (src/link_handler.rs).
+procedure RemoveDefaultAppIfOurs;
+var
+  Value: String;
+begin
+  if RegQueryStringValue(HKCU, 'Software\Classes\qiro.tg\shell\open\command', '', Value) and
+     (Pos(Lowercase(ExpandConstant('{app}')), Lowercase(Value)) > 0) then
+  begin
+    RegDeleteValue(HKCU, 'Software\RegisteredApplications', 'Qiro');
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Qiro\Capabilities');
+    RegDeleteKeyIfEmpty(HKCU, 'Software\Qiro');
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\qiro.tg');
+  end;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
   begin
     RemoveIfOurs('Software\Classes\tg\shell\open\command', '');
+    RemoveDefaultAppIfOurs;
     RemoveIfOurs('Software\Microsoft\Windows\CurrentVersion\Run', 'Qiro');
   end;
 end;

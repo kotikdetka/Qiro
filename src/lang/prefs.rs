@@ -284,4 +284,36 @@ mod tests {
         assert!(saved.strings.keys().all(|key| !key.starts_with("qro_")));
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn gift_lines_keep_qiros_russian_over_the_pack() {
+        let choice = LanguageChoice {
+            pack_id: "ru".into(),
+            plural_code: "ru".into(),
+            ..LanguageChoice::default()
+        };
+        let pack = [
+            ("lng_action_gift_received", "{user} отправил(а) Вам подарок"),
+            ("lng_action_pinned_message", "из пакета"),
+        ]
+        .map(|(key, text)| (key.to_string(), PackValue::Ordinary(text.into())));
+        let snapshot = build_snapshot(&choice, &[], &pack);
+        let text = |key: &str| {
+            snapshot
+                .entries()
+                .into_iter()
+                .find(|(name, _)| name == key)
+                .map(|(_, value)| value)
+        };
+        assert_eq!(
+            text("lng_action_gift_received"),
+            Some(PackValue::Ordinary(
+                "{user} дарит Вам подарок за {cost}".into()
+            ))
+        );
+        assert_eq!(
+            text("lng_action_pinned_message"),
+            Some(PackValue::Ordinary("из пакета".into()))
+        );
+    }
 }

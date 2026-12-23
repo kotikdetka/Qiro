@@ -103,6 +103,7 @@ pub(super) struct SignInUi {
     pub(super) demo_error: Option<AuthRequestError>,
     /// "Log in by phone number" under the QR: the phone form over the QR.
     pub(super) by_phone: bool,
+    pub(super) entrance: super::signin_motion::Entrance,
 }
 
 /// An account added from the main menu signs in by QR first (tdesktop's
@@ -153,6 +154,7 @@ impl SignInUi {
             demo_guess: None,
             demo_error: None,
             by_phone: false,
+            entrance: Default::default(),
         }
     }
 }

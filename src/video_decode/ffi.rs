@@ -1,19 +1,22 @@
 //! The runtime-loaded `qirovideo` shim (`native/qirovideo`): FFmpeg
-//! behind a six-function C ABI. Loaded like tdjson, from the
+//! behind a small C ABI. Loaded like tdjson, from the
 //! package (next to the binary or in its `lib/`), `QIRO_VIDEO_LIB`, or a
 //! development build under `vendor/ffmpeg/prefix`.
 
 use std::ffi::{c_char, c_void};
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 use super::nv12::{
     BufferPool, PixelOutput, Pixels, YuvColor, YuvMatrix, nv12_len, pack_nv12, plane_span,
 };
+use crate::growing_file::{Cancelled, Growing, Reader};
+
 use super::{AudioChunk, BgraPool, Demuxer, Item, MediaInfo, OpenOptions, VideoFrame, rotate_bgra};
 
 /// `QV_ABI_VERSION` in `qirovideo.h`.
-const ABI_VERSION: i32 = 4;
+const ABI_VERSION: i32 = 5;
 /// Ends the reason a shim of another ABI was passed over.
 pub(super) const STALE_HINT: &str = "rebuild it with scripts/build-ffmpeg.sh";
 const ITEM_VIDEO: i32 = 1;
@@ -202,6 +205,17 @@ pub(super) fn picture_layout(
 
 type OpenFn =
     unsafe extern "C" fn(*const c_char, *const QvOptions, *mut c_char, i32) -> *mut c_void;
+type ReadFn = unsafe extern "C" fn(*mut c_void, *mut u8, i32) -> i32;
+type SeekToFn = unsafe extern "C" fn(*mut c_void, i64) -> i64;
+type OpenIoFn = unsafe extern "C" fn(
+    ReadFn,
+    SeekToFn,
+    *mut c_void,
+    i64,
+    *const QvOptions,
+    *mut c_char,
+    i32,
+) -> *mut c_void;
 type InfoFn = unsafe extern "C" fn(*mut c_void, *mut QvInfo);
 type NextFn = unsafe extern "C" fn(*mut c_void, *mut QvItem) -> i32;
 type SeekFn = unsafe extern "C" fn(*mut c_void, f64) -> i32;
@@ -211,6 +225,7 @@ type SetOutputFn = unsafe extern "C" fn(*mut c_void, i32) -> i32;
 struct Api {
     _library: libloading::Library,
     open: OpenFn,
+    open_io: OpenIoFn,
     info: InfoFn,
     next: NextFn,
     next_sound: NextFn,
@@ -336,6 +351,7 @@ impl Api {
                 }
                 let incompatible = |_| "incompatible qirovideo library".to_string();
                 let open: OpenFn = *library.get(b"qv_open\0").map_err(incompatible)?;
+                let open_io: OpenIoFn = *library.get(b"qv_open_io\0").map_err(incompatible)?;
                 let info: InfoFn = *library.get(b"qv_info\0").map_err(incompatible)?;
                 let next: NextFn = *library.get(b"qv_next\0").map_err(incompatible)?;
                 let next_sound: NextFn = *library.get(b"qv_next_sound\0").map_err(incompatible)?;
@@ -345,6 +361,7 @@ impl Api {
                     *library.get(b"qv_set_output\0").map_err(incompatible)?;
                 return Ok(Self {
                     open,
+                    open_io,
                     info,
                     next,
                     next_sound,
@@ -396,10 +413,64 @@ pub(super) fn availability() -> Result<(), &'static str> {
     api().map(|_| ())
 }
 
+/// The shim's `QvRead` over a [`Reader`].
+///
+/// # Safety
+/// `opaque` is the reader [`FfiDemuxer::open_growing`] boxed, and `buf`
+/// holds `len` bytes.
+unsafe extern "C" fn read_growing(opaque: *mut c_void, buf: *mut u8, len: i32) -> i32 {
+    let Some(len) = usize::try_from(len).ok().filter(|_| !buf.is_null()) else {
+        return -1;
+    };
+    // SAFETY: as above; the shim calls back only inside a call on its
+    // context, so nothing else holds the reader.
+    let (reader, buf) = unsafe {
+        (
+            &mut *opaque.cast::<Reader>(),
+            std::slice::from_raw_parts_mut(buf, len),
+        )
+    };
+    reader
+        .read(buf)
+        .ok()
+        .and_then(|read| i32::try_from(read).ok())
+        .unwrap_or(-1)
+}
+
+/// The shim's `QvSeek` over a [`Reader`].
+///
+/// # Safety
+/// As [`read_growing`].
+unsafe extern "C" fn seek_growing(opaque: *mut c_void, offset: i64) -> i64 {
+    let Ok(offset) = u64::try_from(offset) else {
+        return -1;
+    };
+    // SAFETY: as in `read_growing`.
+    let reader = unsafe { &mut *opaque.cast::<Reader>() };
+    reader
+        .seek(SeekFrom::Start(offset))
+        .ok()
+        .and_then(|at| i64::try_from(at).ok())
+        .unwrap_or(-1)
+}
+
+/// The reader of a file still downloading, boxed for the shim, which holds
+/// its address until the context closes.
+struct GrowingReader(*mut Reader);
+
+impl Drop for GrowingReader {
+    fn drop(&mut self) {
+        // SAFETY: made by `Box::into_raw`, and the context is closed.
+        drop(unsafe { Box::from_raw(self.0) });
+    }
+}
+
 /// One open file in the shim.
 pub(super) struct FfiDemuxer {
     api: &'static Api,
     ctx: *mut c_void,
+    /// Dropped after `Drop::drop` closed `ctx`.
+    _reader: Option<GrowingReader>,
     info: MediaInfo,
     /// Buffers NV12 pictures are packed into.
     nv12_pool: BufferPool,
@@ -422,6 +493,26 @@ impl FfiDemuxer {
         Self::open_with(path, options, hw)
     }
 
+    /// Open a file that is still downloading: reads wait for its bytes.
+    pub(super) fn open_growing(
+        file: &Arc<Growing>,
+        options: &OpenOptions,
+        cancelled: Cancelled,
+    ) -> Result<Self, String> {
+        let reader = file.reader(cancelled).map_err(|err| err.to_string())?;
+        let size = i64::try_from(file.len()).map_err(|err| err.to_string())?;
+        let reader = GrowingReader(Box::into_raw(Box::new(reader)));
+        let opaque = reader.0.cast();
+        let hw = if options.hardware { HW_ALLOWED } else { HW_OFF };
+        // SAFETY: the callbacks match the shim's types, and the reader
+        // behind `opaque` outlives the context (`_reader`).
+        let mut demuxer = Self::finish_open(options, hw, |api, opts, err, len| unsafe {
+            (api.open_io)(read_growing, seek_growing, opaque, size, opts, err, len)
+        })?;
+        demuxer._reader = Some(reader);
+        Ok(demuxer)
+    }
+
     #[cfg(test)]
     pub(super) fn open_stand_in(
         path: &Path,
@@ -437,8 +528,21 @@ impl FfiDemuxer {
     }
 
     fn open_with(path: &Path, options: &OpenOptions, hw: i32) -> Result<Self, String> {
-        let api = api().map_err(str::to_string)?;
         let c_path = crate::ffi_path::c_path(path).ok_or("invalid video path")?;
+        // SAFETY: valid NUL-terminated path; the rest as `finish_open` says.
+        Self::finish_open(options, hw, |api, opts, err, len| unsafe {
+            (api.open)(c_path.as_ptr(), opts, err, len)
+        })
+    }
+
+    /// `open` gets the options and an error buffer with its length, all
+    /// valid for the call.
+    fn finish_open(
+        options: &OpenOptions,
+        hw: i32,
+        open: impl FnOnce(&Api, *const QvOptions, *mut c_char, i32) -> *mut c_void,
+    ) -> Result<Self, String> {
+        let api = api().map_err(str::to_string)?;
         let opts = QvOptions {
             max_width: i32::try_from(options.max_width).unwrap_or(i32::MAX),
             max_height: i32::try_from(options.max_height).unwrap_or(i32::MAX),
@@ -447,16 +551,7 @@ impl FfiDemuxer {
             hw,
         };
         let mut err = [0u8; 256];
-        // SAFETY: valid NUL-terminated path, options struct and error buffer
-        // of the stated length.
-        let ctx = unsafe {
-            (api.open)(
-                c_path.as_ptr(),
-                &opts,
-                err.as_mut_ptr().cast(),
-                err.len() as i32,
-            )
-        };
+        let ctx = open(api, &opts, err.as_mut_ptr().cast(), err.len() as i32);
         if ctx.is_null() {
             let end = err.iter().position(|b| *b == 0).unwrap_or(err.len());
             let message = String::from_utf8_lossy(err.get(..end).unwrap_or_default()).into_owned();
@@ -496,6 +591,7 @@ impl FfiDemuxer {
         Ok(Self {
             api,
             ctx,
+            _reader: None,
             info,
             nv12_pool: BufferPool::default(),
             bgra_pool: BgraPool::default(),

@@ -31,11 +31,13 @@ pub const WEBSITE_URL: &str = "https://qirogram.com/";
 /// Qiro's source repository.
 pub const SOURCE_URL: &str = "https://github.com/kotikdetka/Qiro";
 
-/// mokaGram's author and repository: MOKAGRAM_NOTICE.md (GPLv3 7(b))
-/// asks for a visible "based on mokaGram" line in the About window.
-pub const MOKAGRAM_AUTHOR: &str = "@ecronx (https://t.me/ecronx)";
-pub const MOKAGRAM_AUTHOR_URL: &str = "https://t.me/ecronx";
-pub const MOKAGRAM_URL: &str = "https://github.com/mokagram/mokagram";
+/// Who makes Qiro, for the About page.
+pub const AUTHOR: &str = "@fame_kotik";
+pub const AUTHOR_URL: &str = "https://t.me/fame_kotik";
+
+/// Telegram Desktop, whose icons and code Qiro uses (THIRD_PARTY.md).
+pub const TDESKTOP_NAME: &str = "Telegram Desktop";
+pub const TDESKTOP_URL: &str = "https://github.com/telegramdesktop/tdesktop";
 
 /// Places a package keeps `THIRD_PARTY.md` for an executable at `exe`:
 /// beside it (Linux and Windows packages) and in `Contents/Resources`

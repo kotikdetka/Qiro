@@ -1,0 +1,153 @@
+//! The latest messages Qiro saw from others (mokaGram's history journal),
+//! so "Deleted" (`crate::kept_history`) still has the text of one deleted
+//! while its chat was not loaded or while Qiro was closed. Written only
+//! while the switch is on, to `seen_messages.bin` under the app data root,
+//! sealed for this user like the database key. Secret chats and
+//! self-destructing messages never get here.
+#![deny(clippy::indexing_slicing)]
+
+use crate::kept_history::KeptCopy;
+use crate::locks::lock_or_recover;
+use std::collections::{HashMap, VecDeque};
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+/// shortcut: 4000 messages and one whole-file write per batch, move to an
+/// append-only table if the cap has to grow.
+const KEEP: usize = 4000;
+/// New messages between two writes; quitting writes the rest.
+const BATCH: usize = 64;
+
+#[derive(Default)]
+struct Seen {
+    /// Oldest first; every key of `copies` once.
+    order: VecDeque<(i64, i64)>,
+    copies: HashMap<(i64, i64), KeptCopy>,
+    unsaved: usize,
+}
+
+static SEEN: Mutex<Option<Seen>> = Mutex::new(None);
+
+impl Seen {
+    fn note(&mut self, copy: KeptCopy, cap: usize) {
+        let key = (copy.chat_id, copy.message_id);
+        match self.copies.insert(key, copy) {
+            Some(old) if self.copies.get(&key) == Some(&old) => return,
+            Some(_) => {}
+            None => self.order.push_back(key),
+        }
+        self.unsaved += 1;
+        while self.order.len() > cap
+            && let Some(oldest) = self.order.pop_front()
+        {
+            self.copies.remove(&oldest);
+        }
+    }
+
+    fn in_order(&self) -> Vec<&KeptCopy> {
+        self.order
+            .iter()
+            .filter_map(|key| self.copies.get(key))
+            .collect()
+    }
+}
+
+fn path() -> Option<PathBuf> {
+    if !crate::kept_history::persists() {
+        return None;
+    }
+    crate::settings::safe_app_root().map(|root| root.join("seen_messages.bin"))
+}
+
+fn load() -> Seen {
+    let mut seen = Seen::default();
+    let stored = path()
+        .and_then(|path| crate::settings::read_with_pending(&path).ok())
+        .and_then(crate::platform::unseal_for_user)
+        .and_then(|bytes| serde_json::from_slice::<Vec<KeptCopy>>(&bytes).ok());
+    for copy in stored.unwrap_or_default() {
+        seen.note(copy, KEEP);
+    }
+    seen.unsaved = 0;
+    seen
+}
+
+fn save(seen: &mut Seen) {
+    if seen.unsaved == 0 {
+        return;
+    }
+    seen.unsaved = 0;
+    if let Some(path) = path()
+        && let Ok(plain) = serde_json::to_vec(&seen.in_order())
+        && let Some(sealed) = crate::platform::seal_for_user(&plain)
+    {
+        crate::settings::write_bytes_deferred(&path, sealed);
+    }
+}
+
+/// Remember `copy`, replacing what was seen of the message before.
+pub(crate) fn note(copy: KeptCopy) {
+    let mut guard = lock_or_recover(&SEEN);
+    let seen = guard.get_or_insert_with(load);
+    seen.note(copy, KEEP);
+    if seen.unsaved >= BATCH {
+        save(seen);
+    }
+}
+
+/// What was seen of a message, if it is still remembered.
+pub(crate) fn find(chat_id: i64, message_id: i64) -> Option<KeptCopy> {
+    lock_or_recover(&SEEN)
+        .get_or_insert_with(load)
+        .copies
+        .get(&(chat_id, message_id))
+        .cloned()
+}
+
+/// Write what the last batch left out (quitting).
+pub fn flush() {
+    if let Some(seen) = lock_or_recover(&SEEN).as_mut() {
+        save(seen);
+    }
+}
+
+/// Forget everything, on disk too.
+pub(crate) fn clear() {
+    *lock_or_recover(&SEEN) = Some(Seen::default());
+    if let Some(path) = path()
+        && crate::settings::read_with_pending(&path).is_ok()
+    {
+        crate::settings::write_bytes_deferred(&path, Vec::new());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn copy(message_id: i64, text: &str) -> KeptCopy {
+        KeptCopy {
+            message_id,
+            text: text.into(),
+            ..KeptCopy::default()
+        }
+    }
+
+    #[test]
+    fn the_newest_messages_and_their_latest_text_are_kept() {
+        let mut seen = Seen::default();
+        for id in 1..=4 {
+            seen.note(copy(id, "a"), 3);
+        }
+        assert_eq!(seen.unsaved, 4);
+        seen.note(copy(3, "a"), 3);
+        assert_eq!(seen.unsaved, 4, "the same message again writes nothing");
+        seen.note(copy(3, "b"), 3);
+        let texts: Vec<_> = seen
+            .in_order()
+            .iter()
+            .map(|copy| (copy.message_id, copy.text.as_str()))
+            .collect();
+        assert_eq!(texts, [(2, "a"), (3, "b"), (4, "a")]);
+    }
+}

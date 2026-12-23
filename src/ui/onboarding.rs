@@ -3,6 +3,8 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use super::signin_motion::{self, appearing};
+use gpui_kit::component::alert::Alert;
 use gpui_kit::component::button::*;
 use gpui_kit::component::input::Textarea;
 use gpui_kit::component::*;
@@ -10,9 +12,16 @@ use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::auth::{AuthAction, AuthView};
 use qiro::lang::{keys, tr};
+use qiro::state::ConnectionIndicator;
 use qiro::telegram::envelope::AuthorizationState;
 
 const CARD_WIDTH: f32 = 380.;
+/// Every step is laid out in the height of the tallest, the QR's, so the
+/// logo stays where it is from one step to the next.
+const CARD_HEIGHT: f32 = 690.;
+/// Half the phone step's height: the window's middle is that step's, as
+/// far as the QR's still fits under the same logo.
+const PHONE_HALF: f32 = 215.;
 
 impl QiroApp {
     pub(super) fn onboarding(
@@ -42,17 +51,21 @@ impl QiroApp {
         let show_retry = matches!(auth.action, AuthAction::StartupFailed)
             || (matches!(auth.action, AuthAction::Closed)
                 && (self.live.is_some() || self.auth_demo.demo_inputs));
+        let look = self.signin_look(cx);
+        let rise = self.signin_page_rise(cx);
         let mut card = div()
             .id("onboarding-card")
             .w(px(CARD_WIDTH))
             .max_w_full()
+            .h(px(CARD_HEIGHT))
+            .mt(px(-PHONE_HALF))
             .flex()
             .flex_col()
             .items_center()
             .gap_4()
-            .child(img(ImageSource::Image(super::first_run_ui::logo())).size(px(72.)))
+            .child(signin_motion::logo(look))
             .child(
-                div()
+                appearing(div(), look.title, rise)
                     .flex()
                     .flex_col()
                     .items_center()
@@ -80,7 +93,11 @@ impl QiroApp {
                     })
                     .children(self.disk_full_reveal(cx)),
             );
-        let mut form = div().w_full().flex().flex_col().gap_3();
+        let mut form = appearing(div(), look.form, rise)
+            .w_full()
+            .flex()
+            .flex_col()
+            .gap_3();
         if matches!(auth.action, AuthAction::Register) && self.live.is_some() {
             form = form.child(self.registration_form(cx));
         }
@@ -287,7 +304,7 @@ impl QiroApp {
         // Telegram API terms 2.2: say in the intro that this is a third-party
         // app built on the Telegram API.
         card = card.child(
-            div()
+            appearing(div(), look.notice, rise)
                 .id("auth-unofficial-notice")
                 .role(Role::Label)
                 .aria_label(qiro::about::intro_notice())
@@ -296,16 +313,21 @@ impl QiroApp {
                 .text_color(cx.theme().muted_foreground)
                 .child(qiro::about::intro_notice()),
         );
+        // Gives way before the card does, down to the margin the card
+        // takes back.
+        let mut above = div().h(relative(0.5)).min_h(px(PHONE_HALF));
+        above.style().flex_shrink = Some(1000.);
         div()
             .id("onboarding")
             .size_full()
             .relative()
             .flex()
+            .flex_col()
             .items_center()
-            .justify_center()
             .overflow_y_scroll()
             .p_6()
             .bg(cx.theme().background)
+            .child(above)
             .child(card)
             .children(self.added_account_back(cx))
             // The intro says "Test Mode" in its corner while the account on
@@ -326,6 +348,48 @@ impl QiroApp {
                 )
             })
             .into_any_element()
+    }
+}
+
+impl QiroApp {
+    /// What the connection is doing, over the top of the sign-in screen:
+    /// it comes and goes without moving the page. Offline is the kit's
+    /// warning banner, the rest a spinner and the state's label.
+    pub(super) fn connection_strip(
+        &self,
+        connection: Option<ConnectionIndicator>,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let over = div().absolute().top_0().left_0().right_0();
+        Some(match connection? {
+            ConnectionIndicator::Offline => over
+                .child(
+                    Alert::warning("connection-indicator", tr(keys::Q_MISC_WAITING_FOR_NETWORK))
+                        .banner(),
+                )
+                .into_any_element(),
+            ConnectionIndicator::Transitioning(label) => over
+                .flex()
+                .items_center()
+                .justify_center()
+                .gap(px(6.))
+                .py(px(4.))
+                // tdesktop's connecting widget spins
+                // (`Window::ConnectionState`).
+                .child(
+                    gpui_kit::component::spinner::Spinner::new()
+                        .xsmall()
+                        .color(cx.theme().muted_foreground),
+                )
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(label),
+                )
+                .child(self.proxy_strip_link(cx))
+                .into_any_element(),
+        })
     }
 }
 

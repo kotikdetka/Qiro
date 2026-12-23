@@ -13,14 +13,11 @@ use super::command_shortcuts::CommandActions;
 use super::main_title_bar::main_title_bar;
 use super::window_actions::WindowActions;
 use crate::ui::dismiss_layer::DismissLayer;
-use gpui_kit::component::alert::Alert;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::auth::{AuthAction, view_for};
 use qiro::ids::ChatId;
-use qiro::lang::{keys, tr};
-use qiro::state::ConnectionIndicator;
 impl QiroApp {
     /// What each frame of the main window starts with, whether it renders
     /// the app or only redraws the animation layers. The first call of a
@@ -361,49 +358,6 @@ impl Render for QiroApp {
                 ),
                 |this| this.child(self.update_banner(cx)),
             )
-            // Slice parity:platform-offline-indicator — slim connection
-            // strip below the title bar. Offline gets the kit warning
-            // banner with the "Waiting for network…" label; transitional
-            // states get a presence dot plus their per-state label
-            // (slice parity:platform-reconnect-states).
-            .when(connection == Some(ConnectionIndicator::Offline), |this| {
-                this.child(
-                    Alert::warning("connection-indicator", tr(keys::Q_MISC_WAITING_FOR_NETWORK))
-                        .banner(),
-                )
-            })
-            .when_some(
-                connection.and_then(|c| match c {
-                    ConnectionIndicator::Transitioning(label) => Some(label),
-                    ConnectionIndicator::Offline => None,
-                }),
-                |this, label| {
-                    this.child(
-                        div()
-                            .w_full()
-                            .flex_none()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .gap(px(6.))
-                            .py(px(4.))
-                            // tdesktop's connecting widget spins
-                            // (`Window::ConnectionState`).
-                            .child(
-                                gpui_kit::component::spinner::Spinner::new()
-                                    .xsmall()
-                                    .color(cx.theme().muted_foreground),
-                            )
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(label),
-                            )
-                            .child(self.proxy_strip_link(cx)),
-                    )
-                },
-            )
             .when(
                 self.pane_mode() == super::app::PaneMode::Connecting && !self.shows_disk_screen(),
                 |this| {
@@ -420,7 +374,14 @@ impl Render for QiroApp {
                             cx,
                         ),
                     };
-                    this.child(div().flex_1().min_h_0().child(page))
+                    this.child(
+                        div()
+                            .relative()
+                            .flex_1()
+                            .min_h_0()
+                            .child(page)
+                            .children(self.connection_strip(connection, cx)),
+                    )
                 },
             )
             .when(

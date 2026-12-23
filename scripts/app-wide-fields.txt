@@ -23,6 +23,7 @@ delivery.avatar_decodes | avatar decodes in flight by photo path; each waiting n
 delivery.avatar_decodes._job | the decode's task, owned by its entry: dropping the entry ends the wait
 delivery.avatar_decodes.waiting | the notifications waiting on the decode, each with its own account
 delivery.notification_sounds * | the notification sound output device and player
+delivery.burst * | when message alerts last came and rang, over all accounts: timing, no ids
 delivery.polled_redraw * | when the poll loop last redrew: timing, no ids
 delivery.windows * | Qiro's notification windows; the queue is keyed by `(AccountKey, ChatId)` and each shown popup by its key
 preferences.keybinding_focus | the focus handle of the recording field

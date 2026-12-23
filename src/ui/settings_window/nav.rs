@@ -38,15 +38,6 @@ impl SettingsNav {
             Self::Closed | Self::List | Self::Page(_) => None,
         }
     }
-
-    /// The place as the settings card draws it: a section's window goes
-    /// over the hub, so the card stays on the hub.
-    pub(super) fn in_card(self) -> Self {
-        match self {
-            Self::Sub(sub) => Self::Sub(sub.in_card()),
-            other => other,
-        }
-    }
 }
 
 /// The places the open settings window came through, the latest last, each
@@ -78,18 +69,9 @@ impl SettingsTrail {
         self.0.clear();
     }
 
-    /// How many cards deep `now` is: which way a change of card slides.
-    pub(super) fn depth(&self, now: SettingsNav) -> usize {
-        let mut last = None;
-        let mut depth = 0;
-        for place in self.0.iter().map(|(place, _)| *place).chain([now]) {
-            let card = Some(place.in_card());
-            if card != last {
-                depth += 1;
-                last = card;
-            }
-        }
-        depth
+    /// How many places deep the window is: which way a change slides.
+    pub(super) fn depth(&self) -> usize {
+        self.0.len()
     }
 }
 
@@ -153,18 +135,5 @@ mod tests {
             Some(SettingsNav::List)
         );
         assert!(trail.is_empty());
-    }
-
-    #[test]
-    fn a_section_window_leaves_the_card_where_it_is() {
-        let hub = SettingsNav::Sub(SubPage::Qiro);
-        let (trail, now) = walk(&[SettingsNav::List, hub]);
-        let (over, section) = walk(&[
-            SettingsNav::List,
-            hub,
-            SettingsNav::Sub(SubPage::ExtrasPrivacy),
-        ]);
-        assert_eq!(trail.depth(now), over.depth(section));
-        assert_eq!(now.in_card(), section.in_card());
     }
 }

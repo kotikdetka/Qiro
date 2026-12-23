@@ -124,3 +124,19 @@ fn a_closed_popup_of_the_kit_fades(cx: &mut TestAppContext) {
     pass(vcx, EXIT);
     assert!(!fading(&app, vcx));
 }
+
+/// The sign-in screen's entrance hides the form until it ends, so it asks
+/// for its frames behind another app too.
+#[gpui_kit::test]
+fn a_covering_run_ticks_behind_another_app(cx: &mut TestAppContext) {
+    let _prefs = own_appearance_prefs("qiro-layer-fade-behind");
+    let (app, mut vcx) = new_app(cx);
+    app.update(&mut vcx, |app, cx| {
+        app.frame.window_active.set(false);
+        app.frame.animation_demand.set(0);
+        app.request_app_tick(60, cx);
+        assert_eq!(app.frame.animation_demand.get(), 0, "motion rests there");
+        app.request_app_tick_to_end(60, cx);
+        assert_eq!(app.frame.animation_demand.get(), 60);
+    });
+}

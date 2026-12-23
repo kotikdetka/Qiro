@@ -756,6 +756,9 @@ impl BoundedImageCache {
         // viewer's full-size photo, a chat's sticker frames) was freed
         // meanwhile.
         super::free_heap::release();
+        if background {
+            super::free_heap::page_out();
+        }
     }
 
     /// Remove entries past `budget`; their loaded images, for the caller

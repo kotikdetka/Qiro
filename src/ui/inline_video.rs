@@ -16,6 +16,7 @@ use super::play_intent::PlayTarget;
 use super::video_player::VideoPlayer;
 use gpui_kit::*;
 use qiro::ids::{ChatId, FileId, MessageId};
+use qiro::settings::AutoDownloadKind;
 use qiro::state::HistoryMessage;
 use qiro::telegram::envelope::MessageContent;
 use std::rc::Rc;
@@ -339,12 +340,18 @@ impl QiroApp {
             return None;
         }
         let file = session.media.files.get(&file_id.0)?;
-        if file.usable_path().is_none() {
+        if file.playable_path().is_none() {
             // Like Telegram Desktop, fetch a clip that should autoplay
             // (within a size cap) in the background; it starts once local.
             // A clip asked for by a click was asked to download then.
             let size = file.size.max(file.expected_size);
+            let kind = match &message.content {
+                MessageContent::Video(_) => AutoDownloadKind::Video,
+                MessageContent::VideoNote(_) => AutoDownloadKind::VideoMessage,
+                _ => AutoDownloadKind::Gif,
+            };
             if autoplay
+                && session.auto_download_file_allowed(message.chat_id, kind, file_id)
                 && size > 0
                 && size <= AUTOPLAY_PREFETCH_MAX
                 && session.should_download(file_id)
@@ -450,7 +457,7 @@ impl QiroApp {
             self.open_media_viewer(chat_id, message_id, cx);
             return;
         }
-        if !self.file_is_local(file_id) {
+        if !self.file_can_play(file_id) {
             let Some(visit) = self.in_window_scope(window, cx, |app, _| app.chat_ui.visit()) else {
                 return;
             };
@@ -466,6 +473,7 @@ impl QiroApp {
             return;
         }
         self.playback.intent = None;
+        self.fetch_the_rest(file_id, cx);
         self.players
             .inline_videos
             .request(window, (chat_id.0, message_id.0), demand);

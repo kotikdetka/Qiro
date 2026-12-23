@@ -782,6 +782,41 @@ impl QiroApp {
         cx.notify();
     }
 
+    /// The main menu's "Mark all chats as read": it can't be undone, so it
+    /// asks first (tdesktop `MarkAsReadMenu`).
+    pub(super) fn ask_mark_everything_read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let scoped = self.scoped_app(cx);
+        window.open_alert_dialog(cx, move |alert, _, _| {
+            let scoped = scoped.clone();
+            alert
+                .title(tr(keys::CONTEXT_MARK_READ_ALL))
+                .description(tr(keys::CONTEXT_MARK_READ_ALL_SURE))
+                .ok_text(tr(keys::CONTEXT_MARK_READ))
+                .cancel_text(tr(keys::CANCEL))
+                .show_cancel(true)
+                .on_ok(move |_, _, cx| {
+                    let _ = scoped.update(cx, |this, cx| this.mark_everything_read(cx));
+                    true
+                })
+        });
+    }
+
+    /// Reads the whole account: both chat lists, topics, mentions and
+    /// reactions.
+    fn mark_everything_read(&mut self, cx: &mut Context<Self>) {
+        if let Some(live) = self.live.as_mut() {
+            if let Err(err) = live.driver.mark_everything_read() {
+                self.set_note(StatusNote::error(user_error_for(
+                    keys::Q_NOTES_FAILED_MARK_ALL_READ,
+                    &err,
+                )));
+            }
+        } else if let Some(session) = self.demo_session.as_mut() {
+            session.mark_chats_read_locally(|_| true);
+        }
+        cx.notify();
+    }
+
     /// Slice CL2: Saved Messages entry — opens the private chat with
     /// yourself (schema 1.8.67, line 9590: "Call createPrivateChat
     /// with getOption(\"my_id\") and open the chat"). An already-listed
@@ -862,6 +897,8 @@ impl QiroApp {
     // ------------------------------------------------------------------
 }
 
+mod add_to_folder;
+mod add_to_folder_tests;
 mod drop_on_row;
 mod drop_on_row_tests;
 mod drop_topic;

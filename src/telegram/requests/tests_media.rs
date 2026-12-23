@@ -319,7 +319,7 @@ fn download_file_shape_matches_1_8_67() {
 
 #[test]
 fn download_file_range_limits_the_prefix() {
-    let json = download_file_range(RequestId(12), FileId(44), 5, 4_194_304);
+    let json = download_file_range(RequestId(12), FileId(44), 5, 0, 4_194_304);
     let v: serde_json::Value = serde_json::from_str(&json).unwrap();
     assert_eq!(v["@type"], "downloadFile");
     assert_eq!(v["priority"], 5);

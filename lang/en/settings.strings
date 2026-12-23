@@ -4,6 +4,7 @@
 "lng_community_create_title" = "New Community";
 "lng_context_archive_to_list" = "Move to chat list";
 "lng_context_mark_read_all" = "Mark all chats as read";
+"lng_context_mark_read_all_sure" = "Mark all chats, archived ones too, as read? This can't be undone.";
 "lng_create_channel_title" = "New Channel";
 "lng_create_group_title" = "New Group";
 "lng_downloads_section" = "Downloads";
@@ -39,5 +40,6 @@
 "qro_settings_about_share_qiro" = "Share Qiro";
 "qro_settings_about_link_copied" = "Qiro link copied";
 "qro_settings_about_source_code" = "Source code on GitHub";
-"qro_settings_about_based_on" = "Based on mokaGram, by";
+"qro_settings_about_author" = "Qiro is made by";
+"qro_settings_about_tdesktop" = "Icons and parts of the code are from";
 "qro_settings_qiro" = "Qiro Settings";

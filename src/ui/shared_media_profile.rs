@@ -686,7 +686,7 @@ impl QiroApp {
                 let (file_id, duration) = (track.file_id, f64::from(track.duration));
                 // A press while the track downloads cancels it.
                 let fetching = self.session().is_some_and(|session| {
-                    super::message_media::file_is_downloading(
+                    super::message_media::waits_to_play(
                         file_id,
                         &session.media.files,
                         &session.media.downloads,

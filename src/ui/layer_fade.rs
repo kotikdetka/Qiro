@@ -1,6 +1,6 @@
 //! One window's pages and layers giving way to each other: what the last
 //! frame showed fades out over what the window shows now. Opening a chat,
-//! opening or closing Settings, a profile, a section window or a menu all
+//! opening or closing Settings, a profile or a menu all
 //! go through here, so none of them appears or vanishes in one frame.
 //!
 //! The old side is a picture of the last frame (`snapshot_last_frame`), so
@@ -28,9 +28,9 @@ const RISE: f32 = 8.;
 pub(crate) enum Layer {
     /// The open chat (Floating crosses chats itself, `chat_switch`).
     Chat(Option<i64>),
+    /// A step of signing in.
+    SignIn(super::signin_motion::SignInPage),
     Settings,
-    /// A section window over Qiro Settings.
-    Section,
     PrivacyEditor,
     PrivacyExceptions,
     Profile(InfoPanelTarget),
@@ -193,18 +193,14 @@ impl QiroApp {
         if !main {
             return layers;
         }
+        if let Some(page) = self.signin_page() {
+            layers.push(Layer::SignIn(page));
+        }
         if self.page_switch() == PageSwitch::Cut {
             layers.push(Layer::Chat(self.open_chat_id().map(|chat| chat.0)));
         }
         if self.settings.open() {
             layers.push(Layer::Settings);
-            if self
-                .settings
-                .sub()
-                .is_some_and(super::settings_window::SubPage::is_extras_section)
-            {
-                layers.push(Layer::Section);
-            }
         }
         if self.privacy.layer.editor().is_some() {
             layers.push(Layer::PrivacyEditor);
@@ -258,7 +254,7 @@ impl QiroApp {
             .layers
             .settle(layers, animate, window, now)
         {
-            self.request_app_tick(60, cx);
+            self.request_app_tick_to_end(60, cx);
         }
     }
 

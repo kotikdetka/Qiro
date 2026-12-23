@@ -719,8 +719,8 @@ impl Player {
         let bgra = BgraPool::default();
         let pool = bgra.clone();
         Self::spawn(
-            move || {
-                ffi::FfiDemuxer::open(&path, &opts)
+            move |shared| {
+                decode_loop::open(&path, &opts, shared)
                     .map(|d| Box::new(d.with_bgra_pool(pool)) as Box<dyn Demuxer>)
             },
             options,
@@ -730,11 +730,11 @@ impl Player {
 
     /// Run a player over any demuxer (tests use scripted ones).
     pub fn with_demuxer(demuxer: Box<dyn Demuxer>, options: OpenOptions) -> Result<Self, String> {
-        Self::spawn(move || Ok(demuxer), options, BgraPool::default())
+        Self::spawn(move |_| Ok(demuxer), options, BgraPool::default())
     }
 
     fn spawn(
-        opener: impl FnOnce() -> Result<Box<dyn Demuxer>, String> + Send + 'static,
+        opener: impl FnOnce(&Arc<Shared>) -> Result<Box<dyn Demuxer>, String> + Send + 'static,
         options: OpenOptions,
         bgra: BgraPool,
     ) -> Result<Self, String> {
@@ -747,7 +747,7 @@ impl Player {
             // ends without being asked to leaves the player in its error
             // state instead of "loading" forever.
             let _exit = ExitReport(thread_shared.clone());
-            match opener() {
+            match opener(&thread_shared) {
                 Ok(demuxer) => decode_loop::run(demuxer, thread_shared, want_audio),
                 Err(err) => {
                     lock(&thread_shared.state).decoding.fail(err);

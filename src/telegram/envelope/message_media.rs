@@ -5,6 +5,7 @@ use crate::text::TextEntity;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::Value;
+use std::ops::Range;
 
 /// `photo` + caption flags from `messagePhoto` (TDLib 1.8.67).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -159,6 +160,15 @@ impl ParsedFile {
         }
     }
 
+    /// Where music or a video can start from: the whole file, or one still
+    /// downloading with enough of its start there (`growing_file`).
+    pub fn playable_path(&self) -> Option<&str> {
+        self.usable_path().or_else(|| {
+            let path = self.local.path();
+            crate::growing_file::can_start(path).then_some(path)
+        })
+    }
+
     pub fn needs_download(&self) -> bool {
         self.usable_path().is_none() && self.local.can_be_downloaded()
     }
@@ -210,11 +220,12 @@ pub enum LocalFileState {
         can_download: bool,
         downloaded_size: i64,
     },
-    /// A download runs.
+    /// A download runs. The bytes of `ready` can be read already.
     Downloading {
         path: String,
         can_download: bool,
         downloaded_size: i64,
+        ready: Range<u64>,
     },
     /// Fully on disk and readable.
     Complete {
@@ -264,6 +275,7 @@ impl LocalFileState {
                 path,
                 can_download: can_be_downloaded,
                 downloaded_size,
+                ready: 0..0,
             }
         } else if path.is_empty() && downloaded_size == 0 {
             Self::Absent {
@@ -275,6 +287,24 @@ impl LocalFileState {
                 can_download: can_be_downloaded,
                 downloaded_size,
             }
+        }
+    }
+
+    /// A running download's readable run: `size` bytes from `offset`
+    /// (`download_offset`, `downloaded_prefix_size`).
+    pub fn with_ready(mut self, offset: i64, size: i64) -> Self {
+        if let Self::Downloading { ready, .. } = &mut self {
+            let start = u64::try_from(offset).unwrap_or(0);
+            *ready = start..start.saturating_add(u64::try_from(size).unwrap_or(0));
+        }
+        self
+    }
+
+    /// The bytes a running download reports as readable.
+    pub fn ready_range(&self) -> Range<u64> {
+        match self.local() {
+            Self::Downloading { ready, .. } => ready.clone(),
+            _ => 0..0,
         }
     }
 
@@ -565,6 +595,10 @@ pub(crate) fn parse_file(value: Option<&Value>) -> Result<ParsedFile, ParseError
                     .and_then(Value::as_bool)
                     .unwrap_or(false),
                 int53_or_zero(local.and_then(|l| l.get("downloaded_size"))),
+            )
+            .with_ready(
+                int53_or_zero(local.and_then(|l| l.get("download_offset"))),
+                int53_or_zero(local.and_then(|l| l.get("downloaded_prefix_size"))),
             );
             let uploading = value
                 .get("remote")

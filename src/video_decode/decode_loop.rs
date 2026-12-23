@@ -2,12 +2,35 @@
 
 use super::{
     AUDIO_HIGH_SECS, AUDIO_LOW_SECS, AudioShared, AudioTap, Clock, Demuxer, IDLE_WAIT, Item,
-    PixelOutput, SYNC_TOLERANCE, Shared, State, VideoFrame, lock,
+    PixelOutput, SYNC_TOLERANCE, Shared, State, VideoFrame, ffi, lock,
 };
+use crate::growing_file::{self, Source};
 use std::collections::VecDeque;
+use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, MutexGuard};
 use std::time::{Duration, Instant};
+
+pub(super) fn open(
+    path: &Path,
+    options: &super::OpenOptions,
+    shared: &Arc<Shared>,
+) -> Result<ffi::FfiDemuxer, String> {
+    match growing_file::source(path) {
+        Source::Whole(path) => ffi::FfiDemuxer::open(&path, options),
+        Source::Growing(file) => {
+            // A read stops waiting for its bytes once the player is gone, or,
+            // with the file open, wants another place.
+            let shared = shared.clone();
+            let cancelled = Box::new(move || {
+                let state = lock(&shared.state);
+                state.decoding.is_stopped()
+                    || (state.info.is_some() && state.decoding.seek_pending())
+            });
+            ffi::FfiDemuxer::open_growing(&file, options, cancelled)
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Step {

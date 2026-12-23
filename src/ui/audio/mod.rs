@@ -28,6 +28,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use qiro::connect::SoundResolution;
+use qiro::growing_file::{self, ReadPlace};
 use rodio::buffer::SamplesBuffer;
 use rodio::{Decoder, Source};
 
@@ -111,15 +112,42 @@ impl fmt::Display for AudioError {
 /// Open `path` as a rodio source, stretched to the shared speed.
 fn open_source(path: &Path, speed: &SharedSpeed) -> Result<Box<dyn Source + Send>, AudioError> {
     Ok(Box::new(Tempo::new(
-        open_decoded(path, &AtomicBool::new(false))?,
+        open_decoded(path, &Arc::default())?.0,
         speed.clone(),
     )))
 }
 
-/// Open `path` as the decoder's own source (no speed stretching).
-fn open_decoded(path: &Path, cancelled: &AtomicBool) -> Result<Box<dyn Source + Send>, AudioError> {
-    let mut file = File::open(path).map_err(|_| AudioError::Open)?;
-    let len = file.metadata().map(|m| m.len()).unwrap_or(0);
+/// A decoder's own source (no speed stretching), and where it reads when
+/// its file is still downloading.
+type Decoded = (Box<dyn Source + Send>, Option<ReadPlace>);
+
+fn open_decoded(path: &Path, cancelled: &Arc<AtomicBool>) -> Result<Decoded, AudioError> {
+    match growing_file::source(path) {
+        growing_file::Source::Whole(path) => {
+            let file = File::open(&path).map_err(|_| AudioError::Open)?;
+            let len = file.metadata().map(|m| m.len()).unwrap_or(0);
+            Ok((decode(&path, file, len, cancelled)?, None))
+        }
+        growing_file::Source::Growing(growing) => {
+            // Once the build is over this reads as cancelled, so the audio
+            // thread never waits in the reader.
+            let given_up = cancelled.clone();
+            let reader = growing
+                .reader(Box::new(move || given_up.load(Ordering::Relaxed)))
+                .map_err(|_| AudioError::Open)?;
+            let place = reader.place();
+            let source = decode(path, reader, growing.len(), cancelled)?;
+            Ok((source, Some(place)))
+        }
+    }
+}
+
+fn decode(
+    path: &Path,
+    mut file: impl Read + Seek + Send + Sync + 'static,
+    len: u64,
+    cancelled: &AtomicBool,
+) -> Result<Box<dyn Source + Send>, AudioError> {
     let mut header = [0u8; 64];
     let read = read_prefix(&mut file, &mut header);
     file.seek(SeekFrom::Start(0))
@@ -143,7 +171,7 @@ fn open_decoded(path: &Path, cancelled: &AtomicBool) -> Result<Box<dyn Source + 
     })
 }
 
-fn read_prefix(file: &mut File, buf: &mut [u8]) -> usize {
+fn read_prefix(file: &mut impl Read, buf: &mut [u8]) -> usize {
     let mut filled = 0;
     while filled < buf.len() {
         let Some(rest) = buf.get_mut(filled..) else {

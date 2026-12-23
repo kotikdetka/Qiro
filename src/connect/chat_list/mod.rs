@@ -352,13 +352,19 @@ impl<S: JsonSender> ConnectDriver<S> {
         if !any_unread {
             return Ok(None);
         }
+        self.send_read_chat_list(archived).map(Some)
+    }
+
+    /// `readChatList` itself; the caller checks there is something to read.
+    fn send_read_chat_list(&mut self, archived: bool) -> Result<RequestId, ConnectSendError> {
+        let purpose = RequestPurpose::ReadChatList;
         let extra = self.session.request(purpose, None);
         self.asked.sent(&self.session.requests, purpose, extra);
         if let Err(err) = self.sender.send_json(&read_chat_list(extra, archived)) {
             self.session.requests.take(extra);
             return Err(err);
         }
-        Ok(Some(extra))
+        Ok(extra)
     }
 
     /// Slice CL2: `clearRecentlyFoundChats` (schema 1.8.67, line 11671).

@@ -245,7 +245,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     save("hero", 840, 300, "Qiro, a fast, good-looking Telegram client", hero)
     save("wave", 840, 28, "", wave)
-    bar("bar", [("Releases", "download"), ("mokaGram", "heart"), ("GPL-3.0", "file-text"), ("Build", "settings")])
+    bar("bar", [("Releases", "download"), ("GPL-3.0", "file-text"), ("Build", "settings")])
     cards = {
         "about": rows_card("Why Qiro", "star", [
             ("zap", "Native and light", "TDLib underneath, every pixel drawn on the GPU"),
@@ -280,7 +280,6 @@ def main():
         "feat-6": feature("Bots and mini apps", "bot", 9, ["Keyboards and inline results", "Games", "Mini apps in their own window"]),
         "feat-7": feature("Privacy", "lock", 12, ["Secret chats and a passcode lock", "Active sessions, two-step verification", "Several accounts at once"]),
         "feat-8": feature("Your look", "palette", 4, ["Light and dark themes, night mode", "Accent colours, wallpapers, text size", "Bubble or plain layouts"]),
-        "cred-1": credit("mokaGram", "heart", "The look, icons and code Qiro is based on"),
         "cred-2": credit("Telegram Desktop", "send", "Ported code and assets, GPL-3.0"),
         "cred-3": credit("TDLib", "database", "Telegram's own client library"),
         "cred-4": credit("GPUI", "zap", "The GPU framework from the Zed editor"),

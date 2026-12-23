@@ -7,7 +7,7 @@
 
 use super::super::message_media::{
     MediaCorners, MediaDisc, download_fraction, fading_spoiler, file_is_downloading, media_disc,
-    photo_display_path, spoiler_cover, video_badge,
+    photo_display_path, spoiler_cover, video_badge, waits_to_play,
 };
 use super::super::spoiler_fx::MediaCover;
 use super::*;
@@ -206,7 +206,7 @@ fn plain_tile(
         MessageContent::Video(video) => {
             let play_id = video.play_file_id().unwrap_or(FileId(0));
             let thumb_id = video.thumb_file_id().unwrap_or(FileId(0));
-            let disc = if file_is_downloading(play_id, files, downloading) {
+            let disc = if waits_to_play(play_id, files, downloading) {
                 MediaDisc::Progress(download_fraction(play_id, files))
             } else {
                 MediaDisc::Play

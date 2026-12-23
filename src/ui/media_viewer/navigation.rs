@@ -545,7 +545,8 @@ impl QiroApp {
     /// until frames are ready. Closing or stepping the viewer stops
     /// playback and drops the frame cache.
     ///
-    /// Sandbox-checked local path of the current item's full video clip.
+    /// Sandbox-checked local path of the current item's video clip, which
+    /// may still be downloading (`growing_file`).
     pub(in crate::ui) fn viewer_clip_path(&self, item: &MediaViewerItem) -> Option<PathBuf> {
         self.playable_clip_path(item.chat_id, item.message_id, item.play_file_id?)
     }
@@ -562,7 +563,7 @@ impl QiroApp {
     ) -> Option<PathBuf> {
         let roots = self.media_display_roots();
         let session = self.session()?;
-        let path = session.media.files.get(&play_id.0)?.usable_path()?;
+        let path = session.media.files.get(&play_id.0)?.playable_path()?;
         if let Some(path) = sandboxed_display_path(path, &roots) {
             return Some(path.to_path_buf());
         }

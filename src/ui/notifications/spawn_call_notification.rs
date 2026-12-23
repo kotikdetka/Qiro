@@ -215,7 +215,7 @@ impl QiroApp {
             None => Some(NotificationSound::DefaultTone),
         };
         if let Some(sound) = sound {
-            self.delivery.notification_sounds.play_at(sound, volume);
+            self.delivery.ring(sound, volume, std::time::Instant::now());
         }
     }
 

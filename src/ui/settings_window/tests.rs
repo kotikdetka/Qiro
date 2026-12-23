@@ -622,7 +622,7 @@ fn qiro_settings_chats_opens_and_steps_back_to_qiro_settings(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
-fn windows_over_settings_are_as_wide_as_the_card(cx: &mut TestAppContext) {
+fn sections_keep_the_card_and_boxes_stand_inside_it(cx: &mut TestAppContext) {
     let (app, _, mut vcx) = new_app(cx, 1100.);
     let vcx = &mut vcx;
     app.update(vcx, |app, cx| {
@@ -631,6 +631,12 @@ fn windows_over_settings_are_as_wide_as_the_card(cx: &mut TestAppContext) {
     });
     frames(vcx);
     let card = span(vcx, "settings-modal-card");
+    let size =
+        |vcx: &mut VisualTestContext| vcx.debug_bounds("settings-modal-card").map(|b| b.size);
+    app.update(vcx, |app, cx| app.show_settings_sub(SubPage::Qiro, cx));
+    frames(vcx);
+    let hub = size(vcx);
+    assert!(hub.is_some());
     for sub in [
         SubPage::ExtrasPrivacy,
         SubPage::ExtrasChats,
@@ -642,9 +648,8 @@ fn windows_over_settings_are_as_wide_as_the_card(cx: &mut TestAppContext) {
     ] {
         app.update(vcx, |app, cx| app.show_settings_sub(sub, cx));
         frames(vcx);
-        let section = span(vcx, "settings-section-card");
-        let inset = px(super::BOX_INSET);
-        assert_eq!(section, (card.0 + inset, card.1 - inset * 2.));
+        // One card of one size: nothing stands over the hub.
+        assert_eq!(size(vcx), hub);
     }
     app.update(vcx, |app, cx| {
         app.privacy

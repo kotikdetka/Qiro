@@ -30,9 +30,9 @@ pub(crate) struct SettingsUi {
     pub(super) page_scroll: ScrollHandle,
     /// Scrolls the screen in `sub`.
     pub(super) sub_scroll: ScrollHandle,
-    /// Scrolls the section window open over Qiro Settings.
+    /// Scrolls a section of Qiro Settings, so the hub keeps its place.
     pub(super) section_scroll: ScrollHandle,
-    /// The section window's search field, while it is open.
+    /// The section's search field, while it is open.
     pub(super) section_search: super::settings_window::SectionSearch,
     /// Holds focus inside the settings window, so Esc steps back.
     pub(super) focus: FocusHandle,

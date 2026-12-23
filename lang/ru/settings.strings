@@ -8,5 +8,6 @@
 "qro_settings_about_share_qiro" = "Поделиться Qiro";
 "qro_settings_about_link_copied" = "Ссылка на Qiro скопирована";
 "qro_settings_about_source_code" = "Исходный код на GitHub";
-"qro_settings_about_based_on" = "Основано на mokaGram, автор";
+"qro_settings_about_author" = "Автор Qiro —";
+"qro_settings_about_tdesktop" = "Иконки и часть кода —";
 "qro_settings_qiro" = "Настройки Qiro";

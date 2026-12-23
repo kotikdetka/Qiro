@@ -220,6 +220,9 @@ impl Session {
             return;
         }
         self.note_message_effect(&message, pending);
+        if !pending {
+            self.note_seen_message(&message);
+        }
         let chat_id = message.chat_id;
         // Slice bots-games: remember games seen in a bot's chat so the bot
         // info panel can offer to send them. Keyed by the chat's bot user

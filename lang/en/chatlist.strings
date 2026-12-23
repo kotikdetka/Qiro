@@ -116,6 +116,8 @@
 "qro_chatlist_chat_2" = "Chat";
 "qro_chatlist_chat_folder_name" = "Chat folder name";
 "qro_chatlist_chat_folders" = "Chat folders";
+"qro_chatlist_chats_added_to_folder#one" = "{count} chat added to {folder} folder";
+"qro_chatlist_chats_added_to_folder#other" = "{count} chats added to {folder} folder";
 "qro_chatlist_chats_added_to_the_community" = "Chats added to the community show up here.";
 "qro_chatlist_chats_you_archive_stay_here" = "Chats you archive stay here until they get a new message.";
 "qro_chatlist_checking_link" = "Checking link…";

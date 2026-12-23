@@ -1,5 +1,6 @@
 //! Play when ready: one press on media whose file is not local downloads
-//! it and parks what to play; the poll loop starts it once the file lands.
+//! it and parks what to play; the poll loop starts it once enough of the
+//! file is there (`growing_file`).
 //! A press while the file downloads cancels the download, as tdesktop's
 //! `_cancell` does (the disc shows a cross then). One slot, since one thing
 //! plays at a time: a newer press replaces the parked one.
@@ -127,10 +128,25 @@ impl QiroApp {
             .is_some_and(|file| file.usable_path().is_some())
     }
 
-    /// `file` is downloading: what the media discs draw a cross for.
+    /// `file` can play: whole, or with enough of its start downloaded.
+    pub(super) fn file_can_play(&self, file: FileId) -> bool {
+        self.session()
+            .and_then(|session| session.file(file))
+            .is_some_and(|file| file.playable_path().is_some())
+    }
+
+    /// A player starts on `file`: what is missing downloads as the user's.
+    pub(super) fn fetch_the_rest(&mut self, file: FileId, cx: &mut Context<Self>) {
+        if !self.file_is_local(file) {
+            self.request_play_download(file, cx);
+        }
+    }
+
+    /// `file` is downloading and can't play yet: what the media discs draw
+    /// a cross for.
     fn file_is_fetching(&self, file: FileId) -> bool {
         self.session().is_some_and(|session| {
-            super::message_media::file_is_downloading(
+            super::message_media::waits_to_play(
                 file,
                 &session.media.files,
                 &session.media.downloads,
@@ -238,12 +254,12 @@ impl QiroApp {
         self.playback.intent.take_if(|intent| intent.file == file);
     }
 
-    /// Start the parked target once its file is local (the poll loop).
+    /// Start the parked target once its file can play (the poll loop).
     pub(super) fn resume_play_intent(&mut self, cx: &mut Context<Self>) {
         let Some(intent) = self.playback.intent.clone() else {
             return;
         };
-        if !self.file_is_local(intent.file) {
+        if !self.file_can_play(intent.file) {
             return;
         }
         // Only a voice note or song plays under the lock; the lock dropped

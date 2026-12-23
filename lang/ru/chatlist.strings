@@ -59,6 +59,10 @@
 "qro_chatlist_invitation_copied_to_the_clipboard" = "Приглашение скопировано в буфер обмена";
 "qro_chatlist_invite_friends" = "Пригласить друзей";
 "qro_chatlist_invite_link_name" = "Название ссылки-приглашения";
+"qro_chatlist_chats_added_to_folder#one" = "{count} чат добавлен в папку «{folder}»";
+"qro_chatlist_chats_added_to_folder#few" = "{count} чата добавлены в папку «{folder}»";
+"qro_chatlist_chats_added_to_folder#many" = "{count} чатов добавлены в папку «{folder}»";
+"qro_chatlist_chats_added_to_folder#other" = "{count} чата добавлены в папку «{folder}»";
 "qro_chatlist_joining_1_chat" = "Присоединение к 1 чату…";
 "qro_chatlist_joining_chats#one" = "Присоединение к {count} чату…";
 "qro_chatlist_joining_chats#few" = "Присоединение к {count} чатам…";

@@ -269,7 +269,7 @@ impl QiroApp {
             NavigationAction::ContactsSettings => self.open_settings(Some(Page::Account), cx),
             NavigationAction::CallSettings => self.open_settings(Some(Page::Calls), cx),
             NavigationAction::Language => self.open_language_box(window, cx),
-            NavigationAction::MarkRead => self.mark_all_chats_as_read(false, cx),
+            NavigationAction::MarkRead => self.ask_mark_everything_read(window, cx),
             NavigationAction::Archive => self.open_archive_folder(cx),
             NavigationAction::ArchiveToList => self.toggle_archive_in_main_menu(cx),
         }
@@ -425,6 +425,7 @@ impl QiroApp {
 pub(crate) fn flush_settings_on_quit(cx: &mut App) {
     after_windows_on_quit(cx, || {
         qiro::settings::flush_window_state();
+        qiro::seen_messages::flush();
         qiro::settings::flush_deferred_writes();
     });
 }

@@ -372,7 +372,7 @@ impl QiroApp {
     }
 
     /// "{chat} added to {folder} folder" for the folder picker.
-    pub(super) fn membership_toast(&self, chat_id: ChatId, folder_id: i32, added: bool) -> String {
+    pub(in crate::ui) fn membership_toast(&self, chat_id: ChatId, folder_id: i32, added: bool) -> String {
         let session = self.session();
         let chat = session.and_then(|s| s.chats.get(&chat_id.0)).map_or_else(
             || tr(keys::Q_CHATLIST_CHAT_2).to_string(),

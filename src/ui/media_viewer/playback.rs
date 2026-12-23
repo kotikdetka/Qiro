@@ -175,6 +175,8 @@ impl QiroApp {
             .viewer
             .state
             .current()
+            // Another program can't wait for the rest of a download.
+            .filter(|item| item.play_file_id.is_some_and(|id| self.file_is_local(id)))
             .and_then(|item| self.viewer_clip_path(item));
         match path {
             Some(path) => self.open_file_guarded(path, cx),

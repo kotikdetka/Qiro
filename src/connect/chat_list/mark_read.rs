@@ -59,6 +59,54 @@ impl<S: JsonSender> ConnectDriver<S> {
         Ok(sent)
     }
 
+    /// Read the whole account: `readChatList` for the main list and the
+    /// archive, then what it leaves behind in the chats Qiro knows:
+    /// forum topics, mentions and reactions.
+    pub fn mark_everything_read(&mut self) -> Result<(), ConnectSendError> {
+        if !self.chats_path_active() {
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        // Both lists go out together, so one check covers the pair. TDLib
+        // reads chats that are not loaded too: send without looking.
+        if !self
+            .asked
+            .is_out(&self.session.requests, RequestPurpose::ReadChatList)
+        {
+            self.send_read_chat_list(false)?;
+            self.send_read_chat_list(true)?;
+        }
+        let ids: Vec<ChatId> = self
+            .session
+            .chats
+            .values()
+            .filter(|chat| chat.supported())
+            .map(|chat| chat.id)
+            .collect();
+        for id in ids {
+            self.read_chat_leftovers(id)?;
+        }
+        Ok(())
+    }
+
+    /// The topics, mentions and reactions `readChatList` does not read.
+    fn read_chat_leftovers(&mut self, chat_id: ChatId) -> Result<(), ConnectSendError> {
+        if self.session.chat_has_topics(chat_id) {
+            return self.mark_chat_as_read(chat_id).map(|_| ());
+        }
+        let Some(chat) = self.session.chats.get(&chat_id.0) else {
+            return Ok(());
+        };
+        let mentions = chat.unread_mention_count > 0;
+        let reactions = chat.unread_reaction_count > 0;
+        if mentions {
+            self.read_all_chat_unread_markers(chat_id, UnreadJumpKind::Mention)?;
+        }
+        if reactions {
+            self.read_all_chat_unread_markers(chat_id, UnreadJumpKind::Reaction)?;
+        }
+        Ok(())
+    }
+
     /// `viewMessages` on `id` with `messageSourceChatList` and
     /// `force_read`: TDLib reads the chat's inbox up to that message and
     /// confirms with `updateChatReadInbox`. Kept apart from the open

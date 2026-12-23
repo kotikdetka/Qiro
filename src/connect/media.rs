@@ -296,13 +296,33 @@ impl<S: JsonSender> ConnectDriver<S> {
         };
         self.session.media.downloads.begin(file_id.0, origin);
         match self.sender.send_json(&download_file_range_request(
-            extra, file_id, priority, limit,
+            extra, file_id, priority, 0, limit,
         )) {
             Ok(()) => Ok(Some(extra)),
             Err(err) => {
                 self.session.requests.take(extra);
                 self.session.unstick_download(file_id.0);
                 Err(err)
+            }
+        }
+    }
+
+    /// Move this account's downloads to where players wait for bytes
+    /// (`growing_file`).
+    pub fn download_wanted_ranges(&mut self) {
+        let files = &self.session.media.files;
+        let wanted = crate::growing_file::take_wanted(|id, path| {
+            files
+                .get(&id.0)
+                .is_some_and(|file| std::path::Path::new(file.local.path()) == path)
+        });
+        for (file_id, offset) in wanted {
+            let extra = self.session.request_download(file_id);
+            let offset = i64::try_from(offset).unwrap_or(0);
+            let request =
+                download_file_range_request(extra, file_id, USER_DOWNLOAD_PRIORITY, offset, 0);
+            if self.sender.send_json(&request).is_err() {
+                self.session.requests.take(extra);
             }
         }
     }

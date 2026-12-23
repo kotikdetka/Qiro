@@ -39,3 +39,11 @@ volume applies.
 Unit tests: prefs round trip, missing-field default, gain scaling and
 clamping, slider rounding. `gate.sh`, hotspot and file-size checks.
 Not verified: audible loudness and the slider in a running window.
+
+## One sound per burst (2026-12-23)
+Message alerts closer than 10 s apart, from any chat and any signed-in
+account, are one burst: the first rings, the rest only show their banners,
+and a burst that goes on rings again once a minute
+(`NotifyDelivery::ring`). tdesktop also plays one sound per pass over all
+waiting alerts (`System::showNext`), but only merges alerts within 500 ms.
+Previews in the sound picker and the volume slider always play.

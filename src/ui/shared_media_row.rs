@@ -36,7 +36,7 @@ impl QiroApp {
             return IconName::Pause;
         }
         let fetching = self.session().is_some_and(|session| {
-            super::message_media::file_is_downloading(
+            super::message_media::waits_to_play(
                 item.file,
                 &session.media.files,
                 &session.media.downloads,

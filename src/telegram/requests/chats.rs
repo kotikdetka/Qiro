@@ -149,6 +149,7 @@ pub fn set_chat_member_tag(extra: RequestId, chat_id: ChatId, user_id: i64, tag:
 /// remove all members. Use the field chat.can_be_deleted_for_all_users to
 /// find whether the method can be applied to the chat".
 pub fn delete_chat(extra: RequestId, chat_id: i64) -> String {
+    crate::kept_history::note_own_clear(chat_id);
     json!({
         "@type": "deleteChat",
         "@extra": extra.as_extra(),
@@ -206,6 +207,7 @@ pub fn delete_chat_history(
     remove_from_chat_list: bool,
     revoke: bool,
 ) -> String {
+    crate::kept_history::note_own_clear(chat_id);
     json!({
         "@type": "deleteChatHistory",
         "@extra": extra.as_extra(),

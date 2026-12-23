@@ -257,7 +257,7 @@ pub(in crate::ui) fn animation_attachment(
                 )
             })
     });
-    let downloading_now = file_is_downloading(play_id, files, downloading)
+    let downloading_now = waits_to_play(play_id, files, downloading)
         || file_is_downloading(thumb_id, files, downloading);
     let blocked = animation.is_secret || animation.has_spoiler;
     let (frame_w, frame_h) = media_frame_for(
@@ -359,7 +359,7 @@ pub(in crate::ui) fn animation_attachment(
             .bg(fill_muted())
             .into_any_element()
     };
-    let gif_disc = if !playing && file_is_downloading(play_id, files, downloading) {
+    let gif_disc = if !playing && waits_to_play(play_id, files, downloading) {
         MediaDisc::Cancel(download_fraction(play_id, files))
     } else if downloading_now && !playing {
         MediaDisc::Progress(download_fraction(play_id, files))
@@ -480,7 +480,7 @@ pub(in crate::ui) fn video_attachment(
             .and_then(|file| file.usable_path())
             .and_then(|path| sandboxed_display_path(path, media_roots))
     });
-    let downloading_now = file_is_downloading(play_id, files, downloading)
+    let downloading_now = waits_to_play(play_id, files, downloading)
         || file_is_downloading(thumb_id, files, downloading);
     let blocked = video.is_secret || video.has_spoiler;
     let (frame_w, frame_h) = media_frame_for(

@@ -4,7 +4,7 @@
  *
  * The shim exists so the Rust side never touches FFmpeg structs: it is
  * compiled against the exact FFmpeg headers it ships with, and Qiro only
- * sees the plain structs below. One context reads one local file; calls on a
+ * sees the plain structs below. One context reads one file; calls on a
  * context must not overlap (Qiro drives each from a single decode thread).
  *
  * MIT licensed like Qiro. FFmpeg itself is LGPL-2.1+ and linked dynamically
@@ -22,7 +22,7 @@
 #endif
 
 /* Bumped whenever a struct or signature below changes. */
-#define QV_ABI_VERSION 4
+#define QV_ABI_VERSION 5
 
 typedef struct QvOptions {
   /* Scale video down (never up) to fit within this box, keeping the aspect
@@ -125,6 +125,17 @@ QV_API int32_t qv_abi_version(void);
 /* Open a local file (UTF-8 path). NULL on failure, with a message in `err`. */
 QV_API void *qv_open(const char *path, const QvOptions *options, char *err,
                      int32_t err_len);
+
+/* ABI 5: open a file the caller reads (one still downloading). `read` fills
+ * `buf` with up to `len` bytes from where it stands and may wait for them;
+ * it returns their count, 0 at the end or < 0 on an error or a cancel.
+ * `seek` moves it to a byte offset and returns that offset, or < 0. Both are
+ * called only during calls on the context, with `opaque`, which must outlive
+ * it. `size` is the whole file's. */
+typedef int32_t (*QvRead)(void *opaque, uint8_t *buf, int32_t len);
+typedef int64_t (*QvSeek)(void *opaque, int64_t offset);
+QV_API void *qv_open_io(QvRead read, QvSeek seek, void *opaque, int64_t size,
+                        const QvOptions *options, char *err, int32_t err_len);
 
 QV_API void qv_info(void *ctx, QvInfo *out);
 

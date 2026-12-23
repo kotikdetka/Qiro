@@ -10,6 +10,7 @@ use std::sync::mpsc;
 use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
+use qiro::growing_file::ReadPlace;
 use rodio::{ChannelCount, SampleRate, Source};
 
 use super::tempo::{SharedSpeed, Tempo};
@@ -115,6 +116,68 @@ impl<S: Source> Source for Counted<S> {
     }
 }
 
+/// Samples between two looks at what a [`Gate`]'s download has ready.
+const GATE_SAMPLES: u32 = 1024;
+
+/// Plays silence while the bytes ahead of the decoder are not downloaded
+/// yet, so the audio thread never waits for them. Sits above [`Counted`]:
+/// the silence is not track time.
+struct Gate<S: Source> {
+    inner: S,
+    place: Option<ReadPlace>,
+    /// Samples until the next look, and what is given until then.
+    left: u32,
+    open: bool,
+}
+
+impl<S: Source> Gate<S> {
+    fn new(inner: S, place: Option<ReadPlace>) -> Self {
+        Self {
+            inner,
+            place,
+            left: 0,
+            open: true,
+        }
+    }
+}
+
+impl<S: Source> Iterator for Gate<S> {
+    type Item = f32;
+
+    fn next(&mut self) -> Option<f32> {
+        if let Some((growing, at)) = &self.place {
+            if self.left == 0 {
+                self.open = growing.ahead(at.load(Ordering::Relaxed));
+                // Whole frames, so the channels stay in step.
+                self.left = GATE_SAMPLES * u32::from(self.inner.channels().get());
+            }
+            self.left -= 1;
+            if !self.open {
+                return Some(0.0);
+            }
+        }
+        self.inner.next()
+    }
+}
+
+impl<S: Source> Source for Gate<S> {
+    fn current_span_len(&self) -> Option<usize> {
+        self.inner.current_span_len()
+    }
+
+    fn channels(&self) -> ChannelCount {
+        self.inner.channels()
+    }
+
+    fn sample_rate(&self) -> SampleRate {
+        self.inner.sample_rate()
+    }
+
+    fn total_duration(&self) -> Option<Duration> {
+        self.inner.total_duration()
+    }
+}
+
 /// A freshly built player and the probe counting its frames.
 pub(super) struct Built {
     pub(super) player: Arc<OutputPlayer>,
@@ -192,7 +255,7 @@ pub(super) fn build_paused_player(
     path: &Path,
     offset: f64,
     speed: &SharedSpeed,
-    cancelled: &AtomicBool,
+    cancelled: &Arc<AtomicBool>,
 ) -> Result<Built, AudioError> {
     // A cancelled build's answer goes nowhere, so any error will do.
     let check = || {
@@ -204,7 +267,7 @@ pub(super) fn build_paused_player(
     };
     check()?;
     let probe = Arc::new(Probe::default());
-    let mut decoded = open_decoded(path, cancelled)?;
+    let (mut decoded, place) = open_decoded(path, cancelled)?;
     check()?;
     // Seeked below `Counted`, so its `try_seek` answers only the player's
     // seeks. A source that can't seek starts from the top.
@@ -214,8 +277,9 @@ pub(super) fn build_paused_player(
         0.0
     };
     check()?;
-    let source = Tempo::new(Counted::new(decoded, probe.clone(), start), speed.clone())
-        .reporting_lag(probe.lag.clone());
+    let counted = Counted::new(decoded, probe.clone(), start);
+    let source =
+        Tempo::new(Gate::new(counted, place), speed.clone()).reporting_lag(probe.lag.clone());
     let player = outlet.player();
     player.pause();
     player.append(source);

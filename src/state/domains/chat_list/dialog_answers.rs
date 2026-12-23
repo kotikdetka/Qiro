@@ -73,7 +73,7 @@ impl RequestPurpose {
         use crate::folder_limits::FolderOp;
         match self {
             RequestPurpose::CreateChatFolder => Some(FolderOp::Create),
-            RequestPurpose::EditChatFolder => Some(FolderOp::Edit),
+            RequestPurpose::EditChatFolder | RequestPurpose::AddChatToList => Some(FolderOp::Edit),
             RequestPurpose::CreateChatFolderInviteLink => Some(FolderOp::CreateLink),
             RequestPurpose::AddChatFolderByInviteLink => Some(FolderOp::AddByLink),
             _ => None,

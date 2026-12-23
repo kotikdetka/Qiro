@@ -29,8 +29,9 @@ made the same choice. The cost is a native build in CI (cached) and a few MB.
 
 Qiro does not bind FFmpeg's structs from Rust. `native/qirovideo/` is a
 ~500-line C shim (MIT) compiled against the exact FFmpeg headers it ships
-with, exporting six functions over plain structs (`qirovideo.h`,
-`QV_ABI_VERSION` checked at load): open a local file, info, next
+with, exporting a few functions over plain structs (`qirovideo.h`,
+`QV_ABI_VERSION` checked at load): open a local file or one
+still downloading (`qv_open_io`, read through `src/growing_file.rs`), info, next
 picture-or-sound, seek, close. Qiro loads it with `libloading` exactly like
 `librlottie`/`libtdjson`: next to the binary, in `lib/`, from
 `QIRO_VIDEO_LIB`, or from a dev build under `vendor/ffmpeg/prefix`. So:

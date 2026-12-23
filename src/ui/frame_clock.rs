@@ -181,6 +181,15 @@ impl QiroApp {
         self.request_animation_tick_for(target, fps, cx);
     }
 
+    /// [`Self::request_app_tick`] for a short run that covers or hides
+    /// something until it ends: it ends behind another app too, or the
+    /// window would stay half shown there.
+    #[track_caller]
+    pub(super) fn request_app_tick_to_end(&self, fps: u32, cx: &mut Context<Self>) {
+        let target = self.frame.tick_view.get().or(self.slices.app_only_id());
+        self.request_tick(target, fps, TickGate::Always, cx);
+    }
+
     /// [`Self::request_app_tick`] for content that can say what a draw
     /// would show: a tick where `still` holds keeps ticking without a draw,
     /// unless something else asked for the same tick. Content ticking
@@ -262,7 +271,7 @@ impl QiroApp {
         // nothing animates behind another app; activation redraws and the
         // content asks again (`observe_window_activation`).
         let own_window_active = gate == TickGate::OwnWindow { active: true };
-        let plays_sound = gate == TickGate::Sound;
+        let plays_sound = gate == TickGate::Always;
         if !tick_wanted(self.frame.window_active.get(), plays_sound) && !own_window_active {
             return;
         }
@@ -776,8 +785,8 @@ pub(in crate::ui) fn follow_app_unless_held<V: 'static>(
 enum TickGate {
     /// Nothing: content in the main or a chat window.
     App,
-    /// Media playing with sound, or the agent takeover.
-    Sound,
+    /// Media playing with sound, or a short run that has to end.
+    Always,
     /// A view in a window of its own (the voice chat window), which ticks
     /// while that window is active.
     OwnWindow { active: bool },

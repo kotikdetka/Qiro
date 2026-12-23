@@ -130,6 +130,7 @@ impl Session {
                 // R6: scrolling far back — drop the newest end of the
                 // window instead of growing it without bound.
                 self.trim_history_window(chat_id, WindowEnd::Newest);
+                self.restore_kept_rows(chat_id);
             }
         }
     }
@@ -535,6 +536,7 @@ impl Session {
             // forum-topic copy, but leave the main history alone.
             self.remember_files(&message.files);
             self.note_message_effect(&message, false);
+            self.note_seen_message(&message);
             if let Some(topic_id) = topic_id
                 && self
                     .threads

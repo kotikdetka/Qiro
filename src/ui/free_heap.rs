@@ -43,3 +43,18 @@ pub(super) fn release() {
         }
     }
 }
+
+/// With no window drawn, let Windows take back the pages Qiro is not
+/// touching (TDLib's chats and messages mostly); each comes back on its
+/// next use. Other systems do this on their own.
+pub(super) fn page_out() {
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
+        // SAFETY: the pseudo handle is always valid, and (-1, -1) only
+        // empties the working set.
+        unsafe {
+            SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
+        }
+    }
+}

@@ -184,6 +184,9 @@ impl Session {
         chat_id: ChatId,
         message: Option<&ParsedMessage>,
     ) {
+        if let Some(message) = message {
+            self.note_seen_message(message);
+        }
         // Service messages preview as their wording ("Dana pinned \"hi\""),
         // computed before the chat is borrowed mutably.
         let service_preview = message.and_then(|message| {

@@ -560,6 +560,9 @@ impl QiroApp {
         // lock too, as tdesktop's player plays on while locked; the lock
         // dropped the parked clips.
         self.resume_play_intent(cx);
+        if let Some(live) = self.live.as_mut() {
+            live.driver.download_wanted_ranges();
+        }
         // Documents that finished go where the user saves files; locked,
         // they wait for the unlock (the copy shows a note).
         if !self.lock_waits() {

@@ -590,6 +590,34 @@ fn ffmpeg_decodes_h264_with_aac() {
     assert!((40_000..=56_000).contains(&samples), "{samples} samples");
 }
 
+/// A clip still downloading decodes to the same pictures and sound, and one
+/// whose player gave up fails instead of waiting for its bytes.
+#[test]
+fn ffmpeg_reads_a_file_that_is_still_downloading() {
+    if !decoder() {
+        return;
+    }
+    // A copy: other tests open the fixture by its path.
+    let clip = std::env::temp_dir().join(format!("qiro-growing-clip-{}.mp4", std::process::id()));
+    let len = std::fs::copy(fixture("clip-h264-aac.mp4"), &clip).expect("copy");
+    let (_, frames, samples) = decode_all(&clip, &OpenOptions::viewer());
+    let open = |ready| {
+        let growing = crate::growing_file::track_for_test(&clip, len, ready);
+        super::ffi::FfiDemuxer::open_growing(&growing, &OpenOptions::viewer(), Box::new(|| true))
+    };
+    let mut demuxer = open(0..len).expect("open growing");
+    let (mut pictures, mut heard) = (0, 0);
+    while let Some(item) = demuxer.next().expect("decode growing") {
+        match item {
+            Item::Video(_) => pictures += 1,
+            Item::Audio(chunk) => heard += chunk.samples.len(),
+        }
+    }
+    assert_eq!((pictures, heard), (frames.len(), samples));
+    assert!(open(0..64).is_err());
+    let _ = std::fs::remove_file(&clip);
+}
+
 #[test]
 fn ffmpeg_scales_into_the_box_and_skips_sound_when_muted() {
     if !decoder() {

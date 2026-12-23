@@ -40,7 +40,9 @@ The full text is in `licenses/qiro-earlier-code-MIT.txt`.
 Основано на mokaGram, автор @ecronx (https://t.me/ecronx). https://github.com/mokagram/mokagram
 
 mokaGram is licensed under the GNU GPL, version 3 (`licenses/GPL-3.0.txt`);
-its additional terms under section 7(b) are in `MOKAGRAM_NOTICE.md`.
+its additional terms under section 7(b) are in `MOKAGRAM_NOTICE.md`. The line in
+the README and the About window was removed on 2026-12-23 with the permission of
+mokaGram's author, as reported by Qiro's owner; the credit stays here.
 
 ## Telegram Desktop
 

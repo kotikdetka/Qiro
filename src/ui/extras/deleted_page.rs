@@ -72,7 +72,7 @@ impl QiroApp {
         ];
         let switches = self.pref_group(
             "extras-reset-deleted",
-            keys::Q_EXTRAS_DELETED,
+            keys::Q_EXTRAS_CHATS_MESSAGES,
             switches,
             SWITCHES,
             cx,

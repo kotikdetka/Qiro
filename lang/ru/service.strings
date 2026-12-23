@@ -12,9 +12,9 @@
 "qro_service_paid_media" = "Платные медиа · {stars}";
 "qro_service_pinned_message" = "сообщение";
 "qro_service_a_chat" = "чат";
-"qro_service_gift_upgrade_for" = "Вы отправили улучшение стоимостью {cost} для подарка пользователя {name}.";
+"qro_service_gift_upgrade_for" = "Вы отправили улучшение за {cost} для подарка пользователя {name}.";
 "qro_service_gift_sold_named" = "Вы продали {name} за {cost}.";
-"qro_service_gift_sold_named_other" = "{user} продал(а) {name} за {cost}.";
+"qro_service_gift_sold_named_other" = "Подарок {name} от {user} продан за {cost}.";
 "qro_service_offer_declined_me" = "Вы отклонили предложение о покупке вашего {name} за {cost}.";
 "qro_service_giveaway_stars#one" = "Розыгрыш: {amount} за {count} победителя";
 "qro_service_giveaway_stars#few" = "Розыгрыш: {amount} за {count} победителей";

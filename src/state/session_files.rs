@@ -22,6 +22,8 @@ impl Session {
             return;
         }
         let id = file.id.0;
+        let previous = self.media.files.get(&id).map(|file| file.local.path());
+        crate::growing_file::note_file(previous, &file);
         let idle_incomplete = file.local.is_idle_incomplete();
         if file.local.is_downloading_completed() {
             self.record_completed_user_download(id);
@@ -647,6 +649,9 @@ impl Session {
         let mut ids = Vec::new();
         for message in history.messages.values() {
             if let Some((kind, file_id)) = auto_download_target(&message.content)
+                // A video or GIF comes when its row shows (`inline_video`) or
+                // is played: the loaded history can hold gigabytes of them.
+                && !matches!(kind, AutoDownloadKind::Video | AutoDownloadKind::Gif)
                 && self.auto_download_file_allowed(chat_id, kind, file_id)
                 && self.should_download(file_id)
             {

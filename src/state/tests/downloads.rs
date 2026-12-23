@@ -318,13 +318,14 @@ fn auto_download_media_ids_follow_per_type_flags() {
     );
     // Voice downloads; video and files are switched off.
     assert_eq!(session.auto_download_media_file_ids(), vec![FileId(4)]);
-    // Switching video and files on for private chats picks them up.
+    // Switching files on for private chats picks them up; a video waits for
+    // its row to show.
     let private = &mut session.settings.media_prefs.auto_download.private;
     private.video = DEFAULT_AUTOPLAY_LIMIT;
     private.file = DEFAULT_DOWNLOAD_LIMIT;
     assert_eq!(
         session.auto_download_media_file_ids(),
-        vec![FileId(4), FileId(5), FileId(9)]
+        vec![FileId(4), FileId(9)]
     );
     // Data saver suppresses all automatic media.
     session.settings.media_prefs.data_saver = true;
@@ -342,7 +343,7 @@ fn auto_download_media_ids_follow_per_type_flags() {
     );
     assert_eq!(
         session.auto_download_media_file_ids(),
-        vec![FileId(4), FileId(5), FileId(9)]
+        vec![FileId(4), FileId(9)]
     );
 }
 

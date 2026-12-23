@@ -176,7 +176,7 @@ pub(in crate::ui) fn voice_note_row(
     cx: &mut Context<QiroApp>,
 ) -> AnyElement {
     let file_id = note.file_id;
-    let downloading_now = file_is_downloading(file_id, files, downloading);
+    let downloading_now = waits_to_play(file_id, files, downloading);
     let bars = voice::waveform_bars_from_bytes(&note.waveform);
     let listened = note.is_listened;
     let note_duration = f64::from(note.duration);
@@ -343,7 +343,7 @@ pub(in crate::ui) fn audio_row(
 ) -> AnyElement {
     let (chat_id, message_id, outgoing) = (message.chat_id, message.id, message.is_outgoing);
     let file_id = audio.file_id;
-    let downloading_now = file_is_downloading(file_id, files, downloading);
+    let downloading_now = waits_to_play(file_id, files, downloading);
     let audio_duration = f64::from(audio.duration);
     let active = seek.slider.is_some();
     let accent = bubble_accent(outgoing, cx);

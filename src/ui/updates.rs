@@ -532,7 +532,7 @@ impl QiroApp {
                     .text_color(muted)
                     .child(qiro::about::disclaimer()),
             )
-            .child(self.about_mokagram_credit(cx));
+            .child(self.about_credits(cx));
         let hero = self.setting_spot(&["about.version", "about.about_qiro"], hero, cx);
         let rows = [
             self.setting_spot(
@@ -601,13 +601,11 @@ impl QiroApp {
             .into_any_element()
     }
 
-    /// «Based on mokaGram, by @ecronx (https://t.me/ecronx).
-    /// https://github.com/mokagram/mokagram», both links clickable
-    /// (MOKAGRAM_NOTICE.md, GPLv3 7(b)).
-    fn about_mokagram_credit(&self, cx: &mut Context<Self>) -> AnyElement {
+    /// Qiro's author, then Telegram Desktop, each name a link.
+    fn about_credits(&self, cx: &mut Context<Self>) -> AnyElement {
         let muted = cx.theme().muted_foreground;
         let accent = cx.theme().primary;
-        let based = tr(keys::Q_SETTINGS_ABOUT_BASED_ON);
+        let made_by = tr(keys::Q_SETTINGS_ABOUT_AUTHOR);
         let link =
             |id: &'static str, text: &'static str, url: &'static str, cx: &mut Context<Self>| {
                 div()
@@ -620,35 +618,50 @@ impl QiroApp {
                     .on_click(cx.listener(move |this, _, _, cx| this.open_link(url, cx)))
                     .child(text)
             };
+        let line = |id: &'static str, label: String, name: &'static str, link: AnyElement| {
+            div()
+                .id(id)
+                .role(Role::Group)
+                .aria_label(format!("{label} {name}"))
+                .mt_1()
+                .flex()
+                .justify_center()
+                .gap_x_1()
+                .text_xs()
+                .text_color(muted)
+                .child(label)
+                .child(link)
+        };
+        let author = line(
+            "about-author",
+            made_by.to_string(),
+            qiro::about::AUTHOR,
+            link(
+                "about-author-link",
+                qiro::about::AUTHOR,
+                qiro::about::AUTHOR_URL,
+                cx,
+            )
+            .into_any_element(),
+        );
+        let tdesktop = line(
+            "about-tdesktop",
+            tr(keys::Q_SETTINGS_ABOUT_TDESKTOP).to_string(),
+            qiro::about::TDESKTOP_NAME,
+            link(
+                "about-tdesktop-link",
+                qiro::about::TDESKTOP_NAME,
+                qiro::about::TDESKTOP_URL,
+                cx,
+            )
+            .into_any_element(),
+        );
         div()
-            .id("about-mokagram-credit")
-            .role(Role::Group)
-            .aria_label(format!(
-                "{based} {} {}",
-                qiro::about::MOKAGRAM_AUTHOR,
-                qiro::about::MOKAGRAM_URL
-            ))
-            .max_w(px(460.))
-            .mt_1()
             .flex()
-            .flex_wrap()
-            .justify_center()
-            .gap_x_1()
-            .text_xs()
-            .text_color(muted)
-            .child(based)
-            .child(link(
-                "about-mokagram-author",
-                qiro::about::MOKAGRAM_AUTHOR,
-                qiro::about::MOKAGRAM_AUTHOR_URL,
-                cx,
-            ))
-            .child(link(
-                "about-mokagram-repo",
-                qiro::about::MOKAGRAM_URL,
-                qiro::about::MOKAGRAM_URL,
-                cx,
-            ))
+            .flex_col()
+            .items_center()
+            .child(author)
+            .child(tdesktop)
             .into_any_element()
     }
 

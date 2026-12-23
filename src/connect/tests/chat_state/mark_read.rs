@@ -84,3 +84,42 @@ fn mark_as_read_clears_mentions_of_a_read_chat() {
     assert!(sent_of(&snapshot, "readAllChatReactions").is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn mark_everything_reads_both_lists_and_the_mentions_left() {
+    let store = MemorySecretStore::new();
+    let (dir, prepared) = prepared_tmp(&store);
+    let sink = Arc::new(MemorySink::new());
+    let dyn_sink: Arc<dyn DiagnosticSink> = sink.clone();
+    let recorder = ViewCtlSender::new();
+    let session = Session::new(AccountKey::primary(), dyn_sink.clone());
+    let mut driver = ConnectDriver::new(session, recorder.clone(), test_credentials(), prepared);
+    let seq = AtomicU64::new(0);
+    ready_private_chat(&mut driver, &seq, &dyn_sink);
+    driver
+        .ingest(
+            copy_and_parse(
+                r#"{"@type":"updateChatUnreadMentionCount","chat_id":7,"unread_mention_count":2}"#,
+                &seq,
+                &dyn_sink,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    let before = recorder.snapshot().len();
+
+    driver.mark_everything_read().expect("send");
+    let snapshot = recorder.snapshot().split_off(before);
+    let lists: Vec<Value> = sent_of(&snapshot, "readChatList")
+        .iter()
+        .map(|sent| sent["chat_list"]["@type"].clone())
+        .collect();
+    assert_eq!(lists, ["chatListMain", "chatListArchive"]);
+    assert_eq!(sent_of(&snapshot, "readAllChatMentions").len(), 1);
+    assert!(sent_of(&snapshot, "viewMessages").is_empty());
+
+    // A second press while the lists are out does not send them again.
+    driver.mark_everything_read().expect("send");
+    assert_eq!(sent_of(&recorder.snapshot(), "readChatList").len(), 2);
+    let _ = std::fs::remove_dir_all(&dir);
+}

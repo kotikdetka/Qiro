@@ -5,6 +5,7 @@
 //! are dropped after `keep_days`.
 #![deny(clippy::indexing_slicing)]
 
+use crate::telegram::envelope::MessageSender;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -37,10 +38,13 @@ impl Default for HistoryPrefs {
 }
 
 /// One kept copy: a deleted message, or a message's text before an edit.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeptCopy {
     pub chat_id: i64,
     pub message_id: i64,
+    /// Who wrote it (absent in copies kept before rows came back).
+    #[serde(default)]
+    pub sender: Option<MessageSender>,
     /// Who wrote it, as named when it was kept.
     #[serde(default)]
     pub sender_name: String,
@@ -60,6 +64,9 @@ struct Stored {
     deleted: Vec<KeptCopy>,
     /// `"chat:message"` → the earlier versions, oldest first.
     edits: BTreeMap<String, Vec<KeptCopy>>,
+    /// Chats whose history the user cleared, and when: what was sent up to
+    /// then does not come back into the chat.
+    cleared: BTreeMap<i64, i32>,
 }
 
 static SAVE_DELETED: AtomicBool = AtomicBool::new(false);
@@ -101,6 +108,16 @@ pub fn dims_deleted() -> bool {
 /// Turn disk writes off (tests keep the copies in memory only).
 pub fn set_persistence(enabled: bool) {
     PERSIST.store(enabled, Ordering::SeqCst);
+}
+
+pub(crate) fn persists() -> bool {
+    PERSIST.load(Ordering::SeqCst)
+}
+
+/// A secret chat's id (TDLib `dialog_id.h`: -2000000000000 plus a 32-bit
+/// secret chat id).
+pub(crate) fn is_secret(chat_id: i64) -> bool {
+    (chat_id + 2_000_000_000_000).abs() <= 1 << 31
 }
 
 pub fn revision() -> u64 {
@@ -168,10 +185,45 @@ pub fn note_own_delete(chat_id: i64, message_ids: &[i64]) {
     }
 }
 
+/// The user clears or deletes the whole chat: what it holds now leaves for
+/// real, and its kept copies stay only on the Deleted page.
+pub fn note_own_clear(chat_id: i64) {
+    if !saves_deleted() {
+        return;
+    }
+    let now = i32::try_from(crate::local_time::now_unix()).unwrap_or(i32::MAX);
+    change(now, |stored| {
+        stored.cleared.insert(chat_id, now);
+    });
+}
+
 /// Whether a deleted message should stay in the chat as a kept copy:
 /// the switch is on, someone else wrote it and Qiro did not delete it.
-pub fn should_keep(chat_id: i64, message_id: i64, is_outgoing: bool) -> bool {
-    saves_deleted() && not_own(chat_id, message_id, is_outgoing)
+pub fn should_keep(copy: &KeptCopy, is_outgoing: bool) -> bool {
+    saves_deleted()
+        && not_own(copy.chat_id, copy.message_id, is_outgoing)
+        && read(|stored| stored.outlives_clear(copy)).unwrap_or(true)
+}
+
+impl Stored {
+    fn outlives_clear(&self, copy: &KeptCopy) -> bool {
+        self.cleared
+            .get(&copy.chat_id)
+            .is_none_or(|cleared| copy.date > *cleared)
+    }
+}
+
+/// The deleted messages to show in a chat.
+pub(crate) fn deleted_in(chat_id: i64) -> Vec<KeptCopy> {
+    read(|stored| {
+        stored
+            .deleted
+            .iter()
+            .filter(|copy| copy.chat_id == chat_id && stored.outlives_clear(copy))
+            .cloned()
+            .collect()
+    })
+    .unwrap_or_default()
 }
 
 /// Someone else wrote it and Qiro did not delete it (consumes the mark).
@@ -186,18 +238,31 @@ fn not_own(chat_id: i64, message_id: i64, is_outgoing: bool) -> bool {
     !own
 }
 
-/// Keep `copy` as deleted and show its row as a ghost from now on.
-pub fn keep_deleted(copy: KeptCopy) {
+/// Show this row as a deleted message from now on.
+pub(crate) fn mark_ghost(chat_id: i64, message_id: i64) {
     if let Ok(mut ghosts) = GHOSTS.write() {
-        ghosts.insert((copy.chat_id, copy.message_id));
+        ghosts.insert((chat_id, message_id));
     }
-    let now = copy.at;
+}
+
+/// Keep `copies` as deleted and show their rows as ghosts from now on.
+pub fn keep_deleted(copies: Vec<KeptCopy>) {
+    let Some(now) = copies.iter().map(|copy| copy.at).max() else {
+        return;
+    };
+    let ids: BTreeSet<(i64, i64)> = copies
+        .iter()
+        .map(|copy| (copy.chat_id, copy.message_id))
+        .collect();
     change(now, |stored| {
         stored
             .deleted
-            .retain(|c| (c.chat_id, c.message_id) != (copy.chat_id, copy.message_id));
-        stored.deleted.push(copy);
+            .retain(|c| !ids.contains(&(c.chat_id, c.message_id)));
+        stored.deleted.extend(copies);
     });
+    if let Ok(mut ghosts) = GHOSTS.write() {
+        ghosts.extend(ids);
+    }
 }
 
 /// Whether this row is a deleted message kept in the chat.
@@ -254,9 +319,10 @@ pub fn counts() -> (usize, usize) {
     .unwrap_or((0, 0))
 }
 
-/// Drop every kept copy.
+/// Drop every kept copy and what was seen of other messages.
 pub fn clear(now: i32) {
     change(now, |stored| *stored = Stored::default());
+    crate::seen_messages::clear();
 }
 
 #[cfg(test)]
@@ -267,11 +333,10 @@ mod tests {
         KeptCopy {
             chat_id,
             message_id,
-            sender_name: String::new(),
-            chat_title: String::new(),
             date: at - 10,
             text: text.into(),
             at,
+            ..KeptCopy::default()
         }
     }
 
@@ -281,7 +346,7 @@ mod tests {
     fn deleted_and_edits_are_kept_pruned_and_cleared() {
         set_persistence(false);
         KEEP_DAYS.store(1, Ordering::Relaxed);
-        assert!(!should_keep(1, 3, false), "off by default");
+        assert!(!should_keep(&copy(1, 3, "", 0), false), "off by default");
         // Own outgoing and messages Qiro deleted go for real.
         assert!(!not_own(1, 1, true));
         note_own_delete(1, &[2]);
@@ -289,7 +354,7 @@ mod tests {
         assert!(not_own(1, 3, false));
 
         let day = 86_400;
-        keep_deleted(copy(1, 3, "gone", 10 * day));
+        keep_deleted(vec![copy(1, 3, "gone", 10 * day)]);
         assert!(is_ghost(1, 3));
         keep_edit(copy(1, 4, "first", 10 * day));
         keep_edit(copy(1, 4, "first", 10 * day));
@@ -298,9 +363,18 @@ mod tests {
         assert_eq!(counts(), (1, 2));
 
         // Two days later the old copies are past `keep_days`.
-        keep_deleted(copy(2, 5, "new", 12 * day));
+        keep_deleted(vec![copy(2, 5, "new", 12 * day)]);
         assert_eq!(counts(), (1, 0));
         assert_eq!(deleted_copies().first().map(|c| c.message_id), Some(5));
+
+        // A chat the user cleared shows only what was deleted after.
+        assert_eq!(deleted_in(2).len(), 1);
+        change(12 * day, |stored| {
+            stored.cleared.insert(2, 12 * day);
+        });
+        assert!(deleted_in(2).is_empty());
+        assert_eq!(counts(), (1, 0));
+        assert!(is_secret(-2_000_000_000_005) && !is_secret(-1_001_234_567_890));
 
         clear(12 * day);
         assert_eq!(counts(), (0, 0));

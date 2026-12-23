@@ -153,12 +153,38 @@ impl QiroApp {
             );
         }
         let owner = cx.entity().downgrade();
+        let folders = self.selected_folder_choices();
         let more = Button::new("select-more")
             .icon(IconName::Ellipsis)
             .ghost()
             .rounded_full()
             .tooltip(tr(keys::PROFILE_ACTION_SHORT_MORE))
-            .dropdown_menu(move |mut menu, _, _| {
+            .dropdown_menu(move |mut menu, window, cx| {
+                if !folders.is_empty() {
+                    let (folders, owner) = (folders.clone(), owner.clone());
+                    menu = menu.submenu_with_icon(
+                        Some(IconName::Folder.into()),
+                        tr(keys::FILTERS_MENU_ADD),
+                        window,
+                        cx,
+                        move |mut sub, _, _| {
+                            for folder in &folders {
+                                let (id, owner) = (folder.id, owner.clone());
+                                sub = sub.item(
+                                    PopupMenuItem::new(folder.name.clone())
+                                        .checked(folder.holds_all)
+                                        .disabled(folder.holds_all)
+                                        .on_click(move |_, _, cx| {
+                                            let _ = owner.update(cx, |this, cx| {
+                                                this.add_selected_to_folder(id, cx)
+                                            });
+                                        }),
+                                );
+                            }
+                            sub
+                        },
+                    );
+                }
                 for action in SelectBarAction::OVERFLOW {
                     let owner = owner.clone();
                     let item = PopupMenuItem::new(action.label(facts)).icon(action.icon(facts));

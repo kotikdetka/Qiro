@@ -20,7 +20,7 @@ Desktop keep their links.
 | --- | --- | --- | --- | --- |
 | macOS | "Make Qiro the default" button; status "Qiro is the default" | `NSWorkspace setDefaultApplicationAtURL:toOpenURLsWithScheme:` (macOS 12+, the system asks the user to confirm) | `URLForApplicationToOpenURL(tg://resolve)` path compared with our `.app` | not possible |
 | Linux | switch | `xdg-mime default qiro.desktop x-scheme-handler/tg` | `xdg-mime query default x-scheme-handler/tg` | nothing is restored (note under the switch) |
-| Windows | switch | writes `HKCU\Software\Classes\tg` (URL Protocol, `DefaultIcon`, `shell\open\command` = `"exe" -- "%1"`) | `open` command: a `qiro.exe` command means on | deletes `HKCU\Software\Classes\tg`, only when the command is a Qiro's |
+| Windows | switch | writes `HKCU\Software\Classes\tg` (URL Protocol, `DefaultIcon`, `shell\open\command` = `"exe" -- "%1"`) and lists Qiro in `RegisteredApplications`; opens Windows Settings when the user's earlier pick there still wins | `AssocQueryStringW` (the user's pick counts, apps that are gone do not): a `qiro.exe` command means on | deletes `HKCU\Software\Classes\tg`, only when the command is a Qiro's, and Qiro's own entries |
 
 ### Why a button on macOS
 

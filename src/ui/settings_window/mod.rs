@@ -13,13 +13,13 @@ mod pages;
 mod privacy;
 pub(in crate::ui) mod rows;
 mod search;
-mod section_window;
+mod section_search;
 mod sidebar;
 
 pub(in crate::ui) use arrival::Arrival;
 pub(in crate::ui) use nav::{SettingsNav, SettingsTrail};
 pub(in crate::ui) use search::SettingsSearch;
-pub(in crate::ui) use section_window::SectionSearch;
+pub(in crate::ui) use section_search::SectionSearch;
 
 use super::actions::{CancelSearch, OpenChatSearch, OpenSearch};
 use super::app::QiroApp;
@@ -35,11 +35,15 @@ use qiro::telegram::requests_privacy::PrivacySettingKey;
 
 /// The readable width of a page's column.
 const PAGE_WIDTH: f32 = 640.;
+/// Qiro Settings and its sections are all this high, so that going between
+/// them never resizes the card; longer ones scroll.
+const HUB_HEIGHT: f32 = 580.;
 /// The settings modal's width: one column, as in Qiro.
 pub(in crate::ui) const MODAL_WIDTH: f32 = 392.;
-/// How far a box over the card stands in from its edges (mokaGram
-/// `boxWideWidth` 364 over the 392 card).
-pub(in crate::ui) const BOX_INSET: f32 = 14.;
+/// How far a box over the card stands in from its edges. Less than the
+/// page's own margin (10): the page's cards and round buttons stay hidden
+/// under the box, and only the card's plain edge shows around it.
+pub(in crate::ui) const BOX_INSET: f32 = 8.;
 
 /// A page reached from a row of another page, with a back arrow to it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,8 +73,8 @@ pub(super) enum SubPage {
 }
 
 impl SubPage {
-    /// A section of Qiro Settings: it opens as a window over the hub
-    /// (mokaGram's section boxes), not as a page in place of it.
+    /// A section of Qiro Settings: a page of the same size as the hub,
+    /// with a search of its own.
     pub(in crate::ui) fn is_extras_section(self) -> bool {
         matches!(
             self,
@@ -82,16 +86,6 @@ impl SubPage {
                 | SubPage::ExtrasStreamer
                 | SubPage::ExtrasCustomize
         )
-    }
-
-    /// What the settings card draws for `self`: a section draws the hub,
-    /// its window goes over it.
-    fn in_card(self) -> Self {
-        if self.is_extras_section() {
-            SubPage::Qiro
-        } else {
-            self
-        }
     }
 
     fn parent(self) -> Page {
@@ -322,8 +316,8 @@ impl QiroApp {
 
     pub(super) fn show_settings_sub(&mut self, sub: SubPage, cx: &mut Context<Self>) {
         let hub = SettingsNav::Sub(SubPage::Qiro);
-        if sub.is_extras_section() && self.settings.nav.in_card() != hub {
-            // A section is a window over the hub: closing it leaves the hub.
+        if sub.is_extras_section() && self.settings.nav != hub {
+            // Back from a section leads to the hub, wherever it was opened.
             self.settings_go(hub, cx);
         }
         self.settings_go(SettingsNav::Sub(sub), cx);
@@ -369,17 +363,17 @@ impl QiroApp {
         // Tall like Qiro's: the window's height less a margin.
         let (w, h) = settings_card_size(window, cx);
         let (top, _) = window_place(window, cx);
-        // «Настройки Qiro» is as tall as its rows (mokaGram's box), up to
-        // the card's height; the rest keep the full card.
-        let hub = self.settings.sub().map(SubPage::in_card) == Some(SubPage::Qiro);
+        let h = match self.settings.sub() {
+            Some(sub) if sub == SubPage::Qiro || sub.is_extras_section() => h.min(px(HUB_HEIGHT)),
+            _ => h,
+        };
         let card = div()
             .id("settings-modal-card")
             .debug_selector(|| "settings-modal-card".into())
             .relative()
             .top(self.layer_rise(Layer::Settings, cx))
             .w(w)
-            .when(hub, |card| card.max_h(h))
-            .when(!hub, |card| card.h(h))
+            .h(h)
             .flex()
             .rounded(px(28.))
             .overflow_hidden()
@@ -389,7 +383,6 @@ impl QiroApp {
             // Clicks inside the card stay in it.
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(self.settings_window(window, cx));
-        let section = self.extras_section_window(window, cx);
         // click-through-ok: it occludes, and the card stops its own presses.
         div()
             // square: the dim behind Settings.
@@ -409,7 +402,6 @@ impl QiroApp {
                 cx.listener(|this, _, _, cx| this.close_layers(cx)),
             )
             .child(card)
-            .children(section)
             .into_any_element()
     }
 
@@ -463,12 +455,7 @@ impl QiroApp {
                 .child(self.settings_sidebar(narrow, searching, cx))
                 .into_any_element()
         };
-        let shown = (!searching).then(|| {
-            (
-                self.settings.nav.in_card(),
-                self.settings.trail.depth(self.settings.nav),
-            )
-        });
+        let shown = (!searching).then(|| (self.settings.nav, self.settings.trail.depth()));
         let now = cx.background_executor().now();
         let animate = !super::motion::interface_animations_off() && !cx.reduce_motion();
         if self.settings.slide.settle(
@@ -522,7 +509,8 @@ impl QiroApp {
 
     /// The right side: a page title and the page in a readable column.
     fn settings_page_view(&mut self, page: Page, cx: &mut Context<Self>) -> Div {
-        let sub = self.settings.sub().map(SubPage::in_card);
+        let sub = self.settings.sub();
+        let section = sub.is_some_and(SubPage::is_extras_section);
         let back = !self.settings.trail.is_empty();
         let hub = sub == Some(SubPage::Qiro);
         let title = match sub {
@@ -530,7 +518,11 @@ impl QiroApp {
             None => qiro::lang::tr(page.title()),
         };
         let body = match sub {
-            Some(sub) => self.settings_sub_body(sub, cx),
+            Some(sub) => {
+                let query = self.settings.section_search.query(cx);
+                let _filter = rows::RowFilter::new(&query);
+                self.settings_sub_body(sub, cx)
+            }
             None => self.settings_page_body(page, cx),
         };
         // The modal is the card: no frame of its own inside it. The title
@@ -569,12 +561,12 @@ impl QiroApp {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .text_lg()
-                    .font_semibold()
-                    .truncate()
-                    .child(title),
+                    .map(|this| match self.section_search_field() {
+                        Some(field) => this.child(field),
+                        None => this.text_lg().font_semibold().truncate().child(title),
+                    }),
             )
-            .when(hub, |this| {
+            .when(hub || section, |this| {
                 this.child(
                     Button::new("settings-page-search")
                         .icon(IconName::Search)
@@ -585,8 +577,12 @@ impl QiroApp {
                         .accessibility_label(qiro::lang::tr(
                             qiro::lang::keys::Q_EXTRAS_SECTION_SEARCH,
                         ))
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.focus_settings_search(None, window, cx);
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            if section {
+                                this.toggle_section_search(window, cx);
+                            } else {
+                                this.focus_settings_search(None, window, cx);
+                            }
                         })),
                 )
             })
@@ -616,14 +612,7 @@ impl QiroApp {
                 div()
                     .id(SharedString::from(format!("settings-page-{}", page.id())))
                     .debug_selector(move || format!("settings-page-{}", page.id()))
-                    // Under a section window the hub keeps its own scroll.
-                    .track_scroll(
-                        if self.settings.sub().is_some_and(SubPage::is_extras_section) {
-                            &self.settings.sub_scroll
-                        } else {
-                            self.settings_scroll(page)
-                        },
-                    )
+                    .track_scroll(self.settings_scroll(page))
                     .flex_1()
                     .min_h_0()
                     .w_full()

@@ -599,6 +599,7 @@ mod showcase_lists_demo;
 mod showcase_polls_demo;
 mod sidebar_hide_tests;
 mod sidebar_reveal;
+mod signin_motion;
 mod signin_ui;
 mod similar_strip;
 mod snapshot_demo;

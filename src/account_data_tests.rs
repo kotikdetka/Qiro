@@ -289,6 +289,7 @@ const DROPPED: &[&str] = &[
     "story_privacy.json",
     "saved_documents.json",
     "kept_history.json",
+    "seen_messages.bin",
 ];
 
 /// Every other file name production code reads or writes, and why a

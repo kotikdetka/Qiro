@@ -374,6 +374,7 @@ impl Session {
         for message in messages {
             self.upsert_message(message.clone(), false);
         }
+        self.restore_kept_rows(chat_id);
     }
 
     /// Prepare the window when the driver opens `chat_id` (after
@@ -481,6 +482,7 @@ impl Session {
         }
         // R6: reading forward through a long window — drop the oldest end.
         self.trim_history_window(chat_id, WindowEnd::Oldest);
+        self.restore_kept_rows(chat_id);
     }
 
     /// A newer-page request failed: stop auto-paging this window.

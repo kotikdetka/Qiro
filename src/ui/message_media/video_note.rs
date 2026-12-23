@@ -40,7 +40,7 @@ pub(in crate::ui) fn video_note_attachment(
             .and_then(|file| file.usable_path())
             .and_then(|path| sandboxed_display_path(path, media_roots))
     });
-    let downloading_now = file_is_downloading(play_id, files, downloading)
+    let downloading_now = waits_to_play(play_id, files, downloading)
         || file_is_downloading(thumb_id, files, downloading);
     let blocked = note.is_secret;
     let unseen = !outgoing && !note.is_viewed && !sounding;
@@ -118,7 +118,7 @@ pub(in crate::ui) fn video_note_attachment(
         }
     };
     // Over the thumbnail too: a press while the clip downloads cancels it.
-    let clip_downloading = file_is_downloading(play_id, files, downloading);
+    let clip_downloading = waits_to_play(play_id, files, downloading);
     let disc = if clip_downloading {
         MediaDisc::Cancel(download_fraction(play_id, files))
     } else if downloading_now && !has_visual {

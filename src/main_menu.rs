@@ -43,18 +43,18 @@ pub enum Entry {
 
 /// The drawer's rows, in Qiro's order (`MainMenu::setupMenu`): the
 /// archive first while it lives in the menu (tdesktop `archiveInMainMenu`),
-/// My Profile, New Group, New Channel, Saved Messages, Plugins, Music,
-/// Feed, Post Story, Settings. The emoji status is the header's link.
+/// My Profile, New Group, New Channel, Saved Messages, Mark all as read
+/// (the whole account, archive included), Plugins, Music, Feed, Post Story, Settings. The emoji status is the header's link.
 ///
 /// Reached elsewhere, as in Qiro: My Groups / My Channels by
 /// right-clicking New Group / New Channel (`AddMyChannelsBox`), Move to
-/// chat list and Mark all as read by right-clicking the archive, Contacts
+/// chat list and the archive's own Mark all as read by right-clicking the archive, Contacts
 /// by Ctrl+J, the window menu and the empty list's button, Downloads by the
 /// search's Downloads filter, Calls and Communities by Settings.
 pub fn entries(archive_in_menu: bool) -> Vec<Entry> {
     use Entry::*;
     [
-        Archive, MyProfile, NewGroup, NewChannel, Saved, Plugins, Music, Feed, MyStories,
+        Archive, MyProfile, NewGroup, NewChannel, Saved, MarkRead, Plugins, Music, Feed, MyStories,
         // Accounts live on Settings → Account (Qiro's menu has none).
         Settings,
     ]
@@ -192,22 +192,16 @@ mod tests {
         use Entry::*;
         let rows = entries(false);
         assert_eq!(
-            rows.get(..8),
+            rows.get(..9),
             Some(
                 &[
-                    MyProfile, NewGroup, NewChannel, Saved, Plugins, Music, Feed, MyStories
+                    MyProfile, NewGroup, NewChannel, Saved, MarkRead, Plugins, Music, Feed,
+                    MyStories
                 ][..]
             )
         );
         assert_eq!(rows.last(), Some(&Settings));
-        for gone in [
-            Contacts,
-            Downloads,
-            MyGroups,
-            MyChannels,
-            MarkRead,
-            ArchiveToList,
-        ] {
+        for gone in [Contacts, Downloads, MyGroups, MyChannels, ArchiveToList] {
             assert!(!rows.contains(&gone), "{gone:?}");
         }
         assert_eq!(secondary(NewGroup), Some(MyGroups));

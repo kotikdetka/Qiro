@@ -468,7 +468,7 @@ impl QiroApp {
         // Nothing to turn on or off while the handler is unknown: it cannot be
         // managed, or the first read has not landed yet (drawn as checking).
         let unavailable = matches!(state, None | Some(LinkHandlerState::Unavailable(_)));
-        let hint = if unavailable {
+        let hint = if unavailable || (cfg!(windows) && !ours) {
             link_handler::status_text(state.as_ref())
         } else {
             format!(
@@ -508,6 +508,8 @@ impl QiroApp {
                     if let Err(err) = result {
                         this.set_note(StatusNote::error(err));
                     }
+                    // Windows may leave the pick to its Settings page.
+                    this.recheck_link_handler(cx);
                     cx.notify();
                 }))
                 .into_any_element(),

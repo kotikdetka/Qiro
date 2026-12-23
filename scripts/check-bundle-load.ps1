@@ -22,7 +22,7 @@ foreach ($name in 'tdjson.dll', 'qiro_calls.dll', 'qirovideo.dll') {
         }
     }
     if ($name -eq 'qirovideo.dll') {
-        foreach ($sym in 'qv_abi_version', 'qv_open', 'qv_next', 'qv_next_sound', 'qv_seek', 'qv_close') {
+        foreach ($sym in 'qv_abi_version', 'qv_open', 'qv_open_io', 'qv_next', 'qv_next_sound', 'qv_seek', 'qv_close') {
             $addr = [System.Runtime.InteropServices.NativeLibrary]::GetExport($handle, $sym)
             if ($addr -eq [IntPtr]::Zero) { throw "qirovideo.dll does not export $sym" }
         }

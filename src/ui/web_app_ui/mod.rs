@@ -96,6 +96,10 @@ impl PendingOpen {
 }
 
 /// The box in the main window (`DialogKind::WebAppConfirm`).
+#[allow(
+    clippy::large_enum_variant,
+    reason = "one box at a time, never kept in a list"
+)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum WebAppConfirm {
     /// The bot asks to be added to the attachment menu (tdesktop

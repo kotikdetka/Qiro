@@ -170,3 +170,16 @@ pub(super) fn file_is_downloading(
 ) -> bool {
     downloads.is_downloading(file_id.0, files)
 }
+
+/// A song, voice note or clip is downloading and has too little to start
+/// from yet: its disc shows the download, a press cancels it.
+pub(super) fn waits_to_play(
+    file_id: FileId,
+    files: &qiro::state::FileMap,
+    downloads: &qiro::state::DownloadIntents,
+) -> bool {
+    file_is_downloading(file_id, files, downloads)
+        && files
+            .get(&file_id.0)
+            .is_none_or(|file| file.playable_path().is_none())
+}

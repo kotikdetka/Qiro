@@ -34,6 +34,9 @@ impl QiroApp {
                 let Some(path) = path else {
                     return;
                 };
+                if let Some(play_id) = item.play_file_id {
+                    self.fetch_the_rest(play_id, cx);
+                }
                 self.play_viewer_video(&item, &path, cx);
             }
         }

@@ -652,7 +652,7 @@ impl QiroApp {
                 .media
                 .files
                 .get(&file_id.0)
-                .and_then(|file| file.usable_path())
+                .and_then(|file| file.playable_path())
                 .map(str::to_string)
         });
         let Some(path) = path else {
@@ -666,6 +666,7 @@ impl QiroApp {
             return;
         };
         self.playback.intent = None;
+        self.fetch_the_rest(file_id, cx);
         let roots = self.media_display_roots();
         let Some(safe) = sandboxed_display_path(&path, &roots) else {
             self.set_note(StatusNote::silent(tr(keys::Q_AV_VOICE_FILE_IS_OUTSIDE_THE)));
@@ -736,7 +737,7 @@ impl QiroApp {
                 .media
                 .files
                 .get(&file_id.0)
-                .and_then(|file| file.usable_path())
+                .and_then(|file| file.playable_path())
                 .map(str::to_string)
         });
         let Some(path) = path else {
@@ -749,6 +750,7 @@ impl QiroApp {
             return;
         };
         self.playback.intent = None;
+        self.fetch_the_rest(file_id, cx);
         let roots = self.media_display_roots();
         let Some(safe) = sandboxed_display_path(&path, &roots) else {
             self.set_note(StatusNote::silent(tr(keys::Q_AV_AUDIO_FILE_IS_OUTSIDE_THE)));

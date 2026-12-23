@@ -4,7 +4,7 @@ use crate::lang::{keys, tr, tr_with};
 use serde_json::Value;
 
 /// `messageSenderUser` / `messageSenderChat` (TDLib 1.8.67).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum MessageSender {
     User { user_id: i64 },
     Chat { chat_id: i64 },

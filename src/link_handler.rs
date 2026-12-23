@@ -18,8 +18,11 @@
 //!   autostart entry. An installed or packaged entry is left alone. Turning
 //!   off restores nothing: xdg has no "previous" handler.
 //! * Windows: per-user keys under `HKCU\Software\Classes\tg`, like
-//!   tdesktop's `psRegisterCustomScheme`. Turning off removes only a
-//!   registration whose command launches a Qiro executable.
+//!   tdesktop's `psRegisterCustomScheme`, and an entry in the system's list
+//!   of apps. Once the user has picked an app for the links in Windows, only
+//!   Windows Settings can change it, so turning on opens that page. The
+//!   current app is asked of the shell, which knows that pick and skips
+//!   apps that are gone. Turning off removes only Qiro's own registration.
 //!
 //! Everything that decides something (parsing, the entry table, the
 //! ownership rule) is pure so every platform tests it.
@@ -218,6 +221,53 @@ pub fn windows_scheme_entries(exe: &str) -> Vec<RegistryEntry> {
     ]
 }
 
+/// Qiro's own class for the links, the one Windows Settings lists.
+const WINDOWS_CLASS_KEY: &str = "Software\\Classes\\qiro.tg";
+const WINDOWS_APP_KEY: &str = "Software\\Qiro\\Capabilities";
+/// Names every app that Windows Settings offers as a default.
+const WINDOWS_APPS_KEY: &str = "Software\\RegisteredApplications";
+const WINDOWS_APP_NAME: &str = "Qiro";
+/// The page of Windows Settings where the user picks what Qiro opens.
+const WINDOWS_SETTINGS_PAGE: &str = "ms-settings:defaultapps?registeredAppUser=Qiro";
+
+/// The values (subkeys under `HKCU`) that put Qiro in the system's list of
+/// apps for `tg:` links.
+pub fn windows_app_entries(exe: &str) -> Vec<RegistryEntry> {
+    vec![
+        (WINDOWS_CLASS_KEY.into(), "", "Telegram Link".into()),
+        (
+            format!("{WINDOWS_CLASS_KEY}\\DefaultIcon"),
+            "",
+            format!("\"{exe}\",0"),
+        ),
+        (
+            format!("{WINDOWS_CLASS_KEY}\\shell\\open\\command"),
+            "",
+            format!("\"{exe}\" -- \"%1\""),
+        ),
+        (
+            WINDOWS_APP_KEY.into(),
+            "ApplicationName",
+            WINDOWS_APP_NAME.into(),
+        ),
+        (
+            WINDOWS_APP_KEY.into(),
+            "ApplicationDescription",
+            "Qiro".into(),
+        ),
+        (
+            format!("{WINDOWS_APP_KEY}\\UrlAssociations"),
+            "tg",
+            "qiro.tg".into(),
+        ),
+        (
+            WINDOWS_APPS_KEY.into(),
+            WINDOWS_APP_NAME,
+            WINDOWS_APP_KEY.into(),
+        ),
+    ]
+}
+
 /// File name of the executable named by a registry `open` command (quoted
 /// or bare).
 fn command_file_name(command: &str) -> String {
@@ -240,11 +290,15 @@ pub fn is_qiro_command(command: &str) -> bool {
     command_file_name(command).eq_ignore_ascii_case("qiro.exe")
 }
 
-/// State from the current `open` command.
+/// State from the `open` command the shell would run. `OpenWith.exe` is its
+/// own "pick an app" window: no app is left for the links.
 pub fn windows_state(existing_command: Option<&str>) -> LinkHandlerState {
     match existing_command.map(str::trim) {
         None | Some("") => LinkHandlerState::Unset,
         Some(command) if is_qiro_command(command) => LinkHandlerState::Ours,
+        Some(command) if command_file_name(command).eq_ignore_ascii_case("OpenWith.exe") => {
+            LinkHandlerState::Unset
+        }
         Some(command) => {
             let file = command_file_name(command);
             let name = file.trim_suffix(".exe");
@@ -333,16 +387,53 @@ mod macos_impl {
 
 #[cfg(windows)]
 mod windows_impl {
-    use super::{LinkHandlerState, WINDOWS_COMMAND_KEY, windows_scheme_entries, windows_state};
+    use super::{
+        LinkHandlerState, WINDOWS_APP_KEY, WINDOWS_APP_NAME, WINDOWS_APPS_KEY, WINDOWS_CLASS_KEY,
+        WINDOWS_COMMAND_KEY, WINDOWS_SETTINGS_PAGE, is_qiro_command, windows_app_entries,
+        windows_scheme_entries, windows_state,
+    };
+    use crate::platform::{OsOpen, open_system_settings};
     use crate::winreg;
     use std::io;
+    use windows_sys::Win32::UI::Shell::{
+        ASSOCF_IS_PROTOCOL, ASSOCSTR_COMMAND, AssocQueryStringW, SHCNE_ASSOCCHANGED, SHCNF_IDLIST,
+        SHChangeNotify,
+    };
 
     const CLASSES: &str = "Software\\Classes\\";
 
+    /// The command Windows runs for a `tg:` link.
     fn open_command() -> Option<String> {
-        winreg::get_string(&format!("{CLASSES}{WINDOWS_COMMAND_KEY}"), "")
-            .ok()
-            .flatten()
+        let (scheme, verb) = (winreg::wide("tg"), winreg::wide("open"));
+        let mut buf = vec![0u16; 2048];
+        let mut len = buf.len() as u32;
+        // SAFETY: the strings are live and NUL-terminated, and `buf` has
+        // `len` writable units.
+        let code = unsafe {
+            AssocQueryStringW(
+                ASSOCF_IS_PROTOCOL,
+                ASSOCSTR_COMMAND,
+                scheme.as_ptr(),
+                verb.as_ptr(),
+                buf.as_mut_ptr(),
+                &mut len,
+            )
+        };
+        let text = buf.split(|&unit| unit == 0).next().unwrap_or_default();
+        (code == 0).then(|| String::from_utf16_lossy(text))
+    }
+
+    /// Tells the shell to read the associations again.
+    fn associations_changed() {
+        // SAFETY: this event takes no items.
+        unsafe {
+            SHChangeNotify(
+                SHCNE_ASSOCCHANGED as i32,
+                SHCNF_IDLIST,
+                std::ptr::null(),
+                std::ptr::null(),
+            );
+        }
     }
 
     pub fn state() -> LinkHandlerState {
@@ -351,17 +442,40 @@ mod windows_impl {
 
     pub fn make_default() -> io::Result<()> {
         let exe = std::env::current_exe()?;
-        for (subkey, name, data) in windows_scheme_entries(&exe.to_string_lossy()) {
+        let exe = exe.to_string_lossy();
+        for (subkey, name, data) in windows_scheme_entries(&exe) {
             winreg::set_string(&format!("{CLASSES}{subkey}"), name, &data)?;
+        }
+        for (subkey, name, data) in windows_app_entries(&exe) {
+            winreg::set_string(&subkey, name, &data)?;
+        }
+        associations_changed();
+        // The user's own pick in Windows wins over the keys above.
+        #[allow(
+            clippy::disallowed_methods,
+            reason = "a failed open is returned, and the settings row shows it as a note"
+        )]
+        if state() != LinkHandlerState::Ours
+            && matches!(
+                open_system_settings(WINDOWS_SETTINGS_PAGE),
+                OsOpen::Answered(false)
+            )
+        {
+            return Err(io::Error::other("Windows Settings did not open"));
         }
         Ok(())
     }
 
-    /// Removes the registration only when it is a Qiro's.
+    /// Removes Qiro's own registration, never another app's.
     pub fn release() -> io::Result<()> {
-        if state() == LinkHandlerState::Ours {
+        let command = winreg::get_string(&format!("{CLASSES}{WINDOWS_COMMAND_KEY}"), "")?;
+        if command.is_some_and(|command| is_qiro_command(&command)) {
             winreg::delete_tree(&format!("{CLASSES}tg"))?;
         }
+        winreg::delete_value(WINDOWS_APPS_KEY, WINDOWS_APP_NAME)?;
+        winreg::delete_tree(WINDOWS_APP_KEY)?;
+        winreg::delete_tree(WINDOWS_CLASS_KEY)?;
+        associations_changed();
         Ok(())
     }
 }
@@ -972,6 +1086,29 @@ mod tests {
             windows_state(Some(r#""C:\Telegram Desktop\Telegram.exe" -- "%1""#)),
             LinkHandlerState::Other("Telegram".into())
         );
+        // The registered app is gone: the shell offers to pick one.
+        assert_eq!(
+            windows_state(Some(r#"C:\Windows\system32\OpenWith.exe "%1""#)),
+            LinkHandlerState::Unset
+        );
+    }
+
+    /// The list of apps names the capabilities, those the class, and the
+    /// class launches Qiro.
+    #[test]
+    fn windows_settings_can_follow_the_entries_to_the_exe() {
+        let entries = super::windows_app_entries(r"C:\Apps\Qiro\qiro.exe");
+        let get = |key: &str, name: &str| {
+            entries
+                .iter()
+                .find(|(k, n, _)| k == key && *n == name)
+                .map(|(_, _, data)| data.clone())
+                .unwrap()
+        };
+        let app = get(r"Software\RegisteredApplications", "Qiro");
+        let class = get(&format!(r"{app}\UrlAssociations"), "tg");
+        let command = get(&format!(r"Software\Classes\{class}\shell\open\command"), "");
+        assert!(is_qiro_command(&command));
     }
 
     #[test]

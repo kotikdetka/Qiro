@@ -13,7 +13,7 @@ mod chat_list;
 mod chat_list_more;
 mod chat_row;
 mod chat_search_list;
-mod common;
+pub(super) mod common;
 mod communities;
 mod composer_placeholder;
 mod composer_targets;

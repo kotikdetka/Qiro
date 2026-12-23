@@ -10,6 +10,7 @@ use qiro::ids::ChatId;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicUsize;
+use std::time::{Duration, Instant};
 
 pub(crate) struct NotifyDelivery {
     /// Phase 8.1: clicks on notifications of the account on screen, waiting
@@ -43,6 +44,9 @@ pub(crate) struct NotifyDelivery {
     pub(super) avatar_decodes:
         std::collections::HashMap<std::path::PathBuf, super::notifications::AvatarDecode>,
     pub(super) notification_sounds: super::audio::NotificationSounds,
+    /// The run of message alerts going on now, over every chat and
+    /// account: it rings once ([`rings`]).
+    burst: Option<AlertBurst>,
     /// Redraws the TDLib poll asked for, batched by urgency
     /// (`notifications::PolledRedraw`).
     pub(super) polled_redraw: super::notifications::PolledRedraw,
@@ -53,6 +57,34 @@ pub(crate) struct NotifyDelivery {
     /// a group two signed-in accounts share, or one user signed in twice,
     /// announces a message once, not once per account.
     pub(super) announced: std::collections::VecDeque<(Option<i64>, ChatId, qiro::ids::MessageId)>,
+}
+
+/// A run of message alerts that follow each other closely.
+#[derive(Debug, Clone, Copy)]
+struct AlertBurst {
+    /// When it last made a sound.
+    rang: Instant,
+    /// When its newest alert came.
+    latest: Instant,
+}
+
+/// An alert this soon after the one before it belongs to the same burst.
+const BURST_GAP: Duration = Duration::from_secs(10);
+/// A burst that goes on rings again this long after its last sound.
+const BURST_RING_EACH: Duration = Duration::from_secs(60);
+
+/// Whether an alert at `now` makes a sound; records it in `burst`. The first
+/// alert of a burst rings, the rest only show their banners.
+fn rings(burst: &mut Option<AlertBurst>, now: Instant) -> bool {
+    let quiet = burst.filter(|burst| {
+        now.saturating_duration_since(burst.latest) < BURST_GAP
+            && now.saturating_duration_since(burst.rang) < BURST_RING_EACH
+    });
+    *burst = Some(AlertBurst {
+        rang: quiet.map_or(now, |burst| burst.rang),
+        latest: now,
+    });
+    quiet.is_none()
 }
 
 /// How many announced messages `first_announcement` keeps.
@@ -100,6 +132,20 @@ impl NotifyDelivery {
         first_announcement(&mut self.announced, owner, chat_id, message_id)
     }
 
+    /// Play a message alert's sound, unless its burst already rang. A chat
+    /// turned down to 0 % stays out of it, so it never uses up the sound of
+    /// the next chat.
+    pub(super) fn ring(
+        &mut self,
+        sound: super::audio::NotificationSound,
+        volume_percent: Option<u8>,
+        now: Instant,
+    ) {
+        if volume_percent != Some(0) && rings(&mut self.burst, now) {
+            self.notification_sounds.play_at(sound, volume_percent);
+        }
+    }
+
     /// `account` logged out or was removed: what its notifications kept
     /// goes with it.
     pub(super) fn forget_account(&mut self, account: &qiro::ids::AccountKey) {
@@ -120,6 +166,7 @@ impl NotifyDelivery {
             preview_waits: std::collections::HashMap::new(),
             avatar_decodes: std::collections::HashMap::new(),
             notification_sounds: super::audio::NotificationSounds::new(audio_output.clone()),
+            burst: None,
             polled_redraw: super::notifications::PolledRedraw::new(std::time::Instant::now()),
             windows: super::notify_windows::NotifyWindows::new(),
             announced: std::collections::VecDeque::new(),
@@ -131,6 +178,22 @@ impl NotifyDelivery {
 mod tests {
     use super::*;
     use qiro::ids::MessageId;
+
+    /// Messages in a row, from any chats, make one sound; a long run rings
+    /// once a minute, and a message after a pause rings at once.
+    #[test]
+    fn a_burst_of_alerts_rings_once() {
+        let start = Instant::now();
+        let mut burst = None;
+        let mut rang = |secs: u64| rings(&mut burst, start + Duration::from_secs(secs));
+        assert!(rang(0));
+        assert!(!rang(0));
+        assert!(!rang(9));
+        assert!(!rang(18));
+        assert!(rang(28));
+        let run: Vec<u64> = (29..=100).filter(|secs| rang(*secs)).collect();
+        assert_eq!(run, [88]);
+    }
 
     #[test]
     fn a_shared_group_message_is_announced_once() {

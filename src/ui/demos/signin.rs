@@ -60,6 +60,15 @@ register_demos![
         session.connection = ConnectionState::ConnectingToProxy;
         app.demo_session = Some(Box::new(session));
     }),
+    DemoSpec::signed_out("wait-qr", || {
+        (
+            ConnectStage::Shown(AuthorizationState::WaitOtherDeviceConfirmation {
+                link: "tg://login?token=screenshot-demo".into(),
+            }),
+            "screenshot demo — QR sign-in (injected auth, no live Telegram)".into(),
+        )
+    })
+    .setup(|app, _, _| app.demo_phone_countries()),
     DemoSpec::signed_out("wait-premium", || {
         (
             ConnectStage::Shown(AuthorizationState::WaitPremiumPurchase {
