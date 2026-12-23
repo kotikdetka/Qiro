@@ -347,30 +347,15 @@ impl QiroApp {
         }
     }
 
-    /// The Back button of a just-added account's sign-in screen.
-    pub(in crate::ui) fn added_account_back(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (_, added) = self.account.accounts.add_return.as_ref()?;
-        let on_screen =
-            safe_app_root().is_some_and(|root| &qiro::settings::active_account(&root) == added);
-        on_screen.then(|| {
-            div()
-                .absolute()
-                .top(px(12.))
-                .left(px(12.))
-                .child(
-                    Button::new("auth-add-account-back")
-                        .ghost()
-                        .icon(gpui_kit::assets::IconName::ArrowLeft)
-                        .label(tr(keys::Q_OPS_BACK))
-                        .accessibility_label(tr(keys::Q_OPS_BACK))
-                        .on_click(
-                            cx.listener(|this, _, window, cx| {
-                                this.cancel_added_account(window, cx)
-                            }),
-                        ),
-                )
-                .into_any_element()
-        })
+    /// The account on screen was just added from another: Back drops it.
+    pub(in crate::ui) fn added_account_on_screen(&self) -> bool {
+        self.account
+            .accounts
+            .add_return
+            .as_ref()
+            .is_some_and(|(_, added)| {
+                safe_app_root().is_some_and(|root| &qiro::settings::active_account(&root) == added)
+            })
     }
 
     pub(crate) fn add_account_now(&mut self, window: &mut Window, cx: &mut Context<Self>) {

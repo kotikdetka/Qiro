@@ -7,6 +7,7 @@
 
 use super::app::QiroApp;
 use super::signin_clock::{ErrorClock, StepClock, Ticker};
+use super::signin_welcome::{FIELD_HEIGHT, FORM_WIDTH, Welcome, link_action, primary_action};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea};
@@ -22,8 +23,9 @@ use qiro::state::{Answer, AuthRequestError};
 use qiro::telegram::envelope::{AuthorizationState, EmailResetState};
 use std::time::Duration;
 
-/// The country list under the 380 px sign-in card's button.
-const PICKER_WIDTH: f32 = 356.;
+/// The country list under its button: the form's width less the popover's
+/// own padding.
+const PICKER_WIDTH: f32 = FORM_WIDTH - 24.;
 
 /// Where the phone number is, on the phone form and the code step after
 /// it: one value, advanced by the answer to `setAuthenticationPhoneNumber`
@@ -104,6 +106,11 @@ pub(super) struct SignInUi {
     /// "Log in by phone number" under the QR: the phone form over the QR.
     pub(super) by_phone: bool,
     pub(super) entrance: super::signin_motion::Entrance,
+    pub(super) logo: super::signin_motion::LogoSpot,
+    /// The start page, and the focus of a page with no field.
+    pub(super) welcome: Welcome,
+    pub(super) page_focus: FocusHandle,
+    pub(super) qr: Option<super::signin_qr::ShownQr>,
 }
 
 /// An account added from the main menu signs in by QR first (tdesktop's
@@ -155,6 +162,10 @@ impl SignInUi {
             demo_error: None,
             by_phone: false,
             entrance: Default::default(),
+            logo: Default::default(),
+            welcome: Welcome::default(),
+            page_focus: cx.focus_handle(),
+            qr: None,
         }
     }
 }
@@ -232,6 +243,9 @@ impl QiroApp {
     /// country list and default, keep the countdown clocks in step with the
     /// auth state and prefill the default country code.
     pub(super) fn sync_signin(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // Menus and dialogs over this page take the app's corners.
+        let window_id = window.window_handle().window_id();
+        super::chrome::menu_shape::note_drawn_window(window_id, self.look(), cx);
         let auth = self.current_auth();
         // The two phone-screen lookups (country list, IP default) are
         // asked once: each fetch holds its own stage, and a refused send
@@ -247,12 +261,17 @@ impl QiroApp {
             && self.live.is_some()
             && QR_FIRST.swap(false, std::sync::atomic::Ordering::SeqCst)
         {
+            self.auth_ui.signin.welcome = Welcome::Skipped;
             self.request_qr_login(cx);
         }
+        self.sync_welcome(&auth, cx);
+        self.focus_signin_step(&auth, window, cx);
         self.auth_ui.signin.step_clock.follow(&auth);
         self.sync_phone_step(&auth);
         self.apply_login_code_link(&auth, window, cx);
         let phone_screen = matches!(auth, AuthorizationState::WaitPhoneNumber)
+            || (self.auth_ui.signin.by_phone
+                && matches!(auth, AuthorizationState::WaitOtherDeviceConfirmation { .. }))
             || (self.auth_ui.signin.phone_step.is_editing()
                 && matches!(auth, AuthorizationState::WaitCode { .. }));
         if phone_screen
@@ -498,6 +517,10 @@ impl QiroApp {
                     self.auth_ui.signin.phone_step.code_phone(),
                 );
             }
+            _ if self.welcome_visible(state) => {
+                view.title = tr(keys::Q_FIRST_RUN_WELCOME);
+                view.body = tr(keys::Q_SIGNIN_WELCOME_ABOUT).to_string();
+            }
             AuthorizationState::WaitPhoneNumber => {
                 view.body = tr(keys::PHONE_DESC).to_string();
             }
@@ -669,7 +692,7 @@ impl QiroApp {
                         .secondary()
                         .rounded(px(16.))
                         .w_full()
-                        .h(px(40.))
+                        .h(px(FIELD_HEIGHT))
                         .px_4()
                         .accessibility_label(label.clone())
                         .child(
@@ -678,6 +701,7 @@ impl QiroApp {
                                 .flex()
                                 .items_center()
                                 .gap_2()
+                                .text_base()
                                 .children(flag)
                                 .child(div().flex_1().min_w_0().truncate().child(label)),
                         )
@@ -696,7 +720,7 @@ impl QiroApp {
         out.push(
             Textarea::new(&self.auth_ui.phone_input)
                 .aria_label(tr(keys::Q_OPS_PHONE_NUMBER))
-                .h(px(40.))
+                .large()
                 .into_any_element(),
         );
         if let Some(hint) = self.auth_ui.signin.hint {
@@ -711,29 +735,11 @@ impl QiroApp {
             );
         }
         out.push(
-            Button::new("submit-phone")
-                .label(tr(keys::CONTINUE))
-                .primary()
-                .w_full()
-                .loading(busy)
+            primary_action("submit-phone", tr(keys::CONTINUE), busy)
                 .disabled(busy || locked)
                 .on_click(cx.listener(|this, _, window, cx| this.submit_phone(window, cx)))
                 .into_any_element(),
         );
-        if let PhoneStep::Editing { sent_to } = &self.auth_ui.signin.phone_step {
-            let sent_to = sent_to.clone();
-            out.push(
-                Button::new("phone-edit-back")
-                    .label(tr(keys::Q_OPS_BACK))
-                    .ghost()
-                    .w_full()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.auth_ui.signin.phone_step = PhoneStep::CodeSentTo(sent_to.clone());
-                        cx.notify();
-                    }))
-                    .into_any_element(),
-            );
-        }
         out
     }
 
@@ -811,13 +817,9 @@ impl QiroApp {
         let mut out: Vec<AnyElement> = vec![
             Textarea::new(&self.auth_ui.code_input)
                 .aria_label(tr(keys::Q_OPS_SIGN_IN_CODE))
-                .h(px(40.))
+                .large()
                 .into_any_element(),
-            Button::new("submit-code")
-                .label(tr(keys::CONTINUE))
-                .primary()
-                .w_full()
-                .loading(busy)
+            primary_action("submit-code", tr(keys::CONTINUE), busy)
                 .disabled(busy || locked)
                 .on_click(cx.listener(|this, _, window, cx| this.submit_code(window, cx)))
                 .into_any_element(),
@@ -831,10 +833,7 @@ impl QiroApp {
                     let url = url.to_string();
                     out.insert(
                         0,
-                        Button::new("open-fragment")
-                            .label(tr(keys::Q_OPS_OPEN_FRAGMENT))
-                            .primary()
-                            .w_full()
+                        primary_action("open-fragment", tr(keys::Q_OPS_OPEN_FRAGMENT), false)
                             .on_click(cx.listener(move |this, _, _, cx| this.open_link(&url, cx)))
                             .into_any_element(),
                     );
@@ -842,30 +841,21 @@ impl QiroApp {
                 if let Some(option) = signin::resend_option(delivery, elapsed) {
                     ticking |= !option.ready;
                     out.push(
-                        Button::new("resend-code")
-                            .label(option.label)
-                            .ghost()
-                            .w_full()
+                        link_action("resend-code", option.label)
                             .disabled(!option.ready || busy)
                             .on_click(cx.listener(|this, _, _, cx| this.resend_code(cx)))
                             .into_any_element(),
                     );
                 }
                 out.push(
-                    Button::new("wrong-number")
-                        .label(tr(keys::Q_OPS_WRONG_NUMBER))
-                        .ghost()
-                        .w_full()
+                    link_action("wrong-number", tr(keys::Q_OPS_WRONG_NUMBER))
                         .on_click(cx.listener(|this, _, _, cx| this.signin_wrong_number(cx)))
                         .into_any_element(),
                 );
             }
             AuthorizationState::WaitEmailCode { reset, .. } => {
                 out.push(
-                    Button::new("resend-code")
-                        .label(tr(keys::Q_OPS_SEND_THE_CODE_AGAIN))
-                        .ghost()
-                        .w_full()
+                    link_action("resend-code", tr(keys::Q_OPS_SEND_THE_CODE_AGAIN))
                         .on_click(cx.listener(|this, _, _, cx| this.resend_code(cx)))
                         .into_any_element(),
                 );
@@ -873,10 +863,7 @@ impl QiroApp {
                 if let Some(label) = signin::email_reset_label(*reset, elapsed) {
                     match reset {
                         EmailResetState::Available { .. } => out.push(
-                            Button::new("reset-login-email")
-                                .label(label)
-                                .ghost()
-                                .w_full()
+                            link_action("reset-login-email", label)
                                 .disabled(busy)
                                 .on_click(cx.listener(|this, _, _, cx| this.reset_login_email(cx)))
                                 .into_any_element(),

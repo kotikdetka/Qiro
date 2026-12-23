@@ -414,7 +414,6 @@
 "qro_misc_recording_unlocked" = "Запись разблокирована";
 "qro_misc_recording_video_note" = "Запись видеосообщения";
 "qro_misc_recording_voice_note" = "Запись голосового сообщения";
-"qro_misc_recovery_code" = "Код восстановления";
 "qro_misc_recovery_code_sent_check_your" = "Код восстановления отправлен — проверьте почту";
 "qro_misc_recovery_code_submitted_2fa_will" = "Код восстановления отправлен — двухэтапная проверка будет отключена; включите её снова в настройках";
 "qro_misc_registration_submitted_waiting_for_telegram" = "Заявка на регистрацию отправлена — ожидание Telegram";
@@ -645,3 +644,4 @@
 "qro_misc_menu_version" = "Версия {version}";
 "qro_misc_menu_about" = "О программе";
 "qro_misc_menu_app_name" = "Qiro Desktop";
+"qro_signin_welcome_about" = "Быстрый клиент Telegram для компьютера.";

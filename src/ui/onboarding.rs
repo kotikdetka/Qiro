@@ -3,9 +3,10 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::signin_motion::{self, appearing};
+use super::signin_motion::{LOGO, START_LOGO, appearing};
+use super::signin_qr::QR_LOGO;
+use super::signin_welcome::{FORM_WIDTH, link_action, primary_action};
 use gpui_kit::component::alert::Alert;
-use gpui_kit::component::button::*;
 use gpui_kit::component::input::Textarea;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
@@ -16,12 +17,11 @@ use qiro::state::ConnectionIndicator;
 use qiro::telegram::envelope::AuthorizationState;
 
 const CARD_WIDTH: f32 = 380.;
-/// Every step is laid out in the height of the tallest, the QR's, so the
-/// logo stays where it is from one step to the next.
-const CARD_HEIGHT: f32 = 690.;
-/// Half the phone step's height: the window's middle is that step's, as
-/// far as the QR's still fits under the same logo.
-const PHONE_HALF: f32 = 215.;
+/// The least a step's height is, so a line that comes or goes (an error, a
+/// countdown) does not move the logo and the fields.
+const STEP_HEIGHT: f32 = 440.;
+/// The least room over the page: the connection strip's.
+const ABOVE: f32 = 40.;
 
 impl QiroApp {
     pub(super) fn onboarding(
@@ -37,35 +37,56 @@ impl QiroApp {
         let disk_full = self.disk_full_view();
         let signin_open = disk_full.is_none();
         let auth = &disk_full.unwrap_or_else(|| self.signin_view(auth, &state));
+        let welcome = signin_open && self.welcome_visible(&state);
         // "Wrong number?" swaps the code form for the phone form.
         let editing_phone = signin_open && self.signin_phone_visible(&state) && !show_phone;
-        let show_phone = show_phone || editing_phone;
+        let show_phone = (show_phone || editing_phone) && !welcome;
         let show_code = show_code && !editing_phone;
         // "Log in by phone number" put the phone form over the QR.
-        let show_qr = show_qr && !self.auth_ui.signin.by_phone;
+        let show_qr = show_qr && !self.auth_ui.signin.by_phone && !welcome;
         let busy = self.auth_submit_busy();
         let can_qr = signin_open
+            && !welcome
             && qiro::auth::can_request_qr_login(&self.current_auth())
             && (self.live.is_some() || self.auth_demo.demo_inputs);
         let live_or_demo = self.live.is_some() || self.auth_demo.demo_inputs;
         let show_retry = matches!(auth.action, AuthAction::StartupFailed)
             || (matches!(auth.action, AuthAction::Closed)
                 && (self.live.is_some() || self.auth_demo.demo_inputs));
-        let look = self.signin_look(cx);
+        // On the QR's white the Q needs its tile from the start.
+        let look = self.signin_look(cx.theme().is_dark() && !show_qr, cx);
         let rise = self.signin_page_rise(cx);
+        let logo_side = match (show_qr, welcome) {
+            (true, _) => QR_LOGO,
+            (_, true) => START_LOGO,
+            _ => LOGO,
+        };
+        let mut head = self.signin_logo(look, logo_side, cx);
+        if show_qr {
+            let link = match &state {
+                AuthorizationState::WaitOtherDeviceConfirmation { link } => link.as_str(),
+                _ => "",
+            };
+            head = div()
+                .relative()
+                .top(rise)
+                .child(self.signin_qr(link, head, cx))
+                .into_any_element();
+        }
         let mut card = div()
             .id("onboarding-card")
             .w(px(CARD_WIDTH))
             .max_w_full()
-            .h(px(CARD_HEIGHT))
-            .mt(px(-PHONE_HALF))
+            .when(!welcome, |this| this.min_h(px(STEP_HEIGHT)))
+            .flex_none()
             .flex()
             .flex_col()
             .items_center()
-            .gap_4()
-            .child(signin_motion::logo(look))
+            .gap_5()
+            .child(head)
             .child(
                 appearing(div(), look.title, rise)
+                    .max_w_full()
                     .flex()
                     .flex_col()
                     .items_center()
@@ -75,7 +96,8 @@ impl QiroApp {
                             .id("auth-title")
                             .role(Role::Heading)
                             .aria_label(auth.title)
-                            .text_2xl()
+                            .text_size(px(if show_qr { 20. } else { 22. }))
+                            .text_center()
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(auth.title),
                     )
@@ -94,10 +116,14 @@ impl QiroApp {
                     .children(self.disk_full_reveal(cx)),
             );
         let mut form = appearing(div(), look.form, rise)
-            .w_full()
+            .w(px(FORM_WIDTH))
+            .max_w_full()
             .flex()
             .flex_col()
             .gap_3();
+        if welcome {
+            form = form.child(self.welcome_form(cx));
+        }
         if matches!(auth.action, AuthAction::Register) && self.live.is_some() {
             form = form.child(self.registration_form(cx));
         }
@@ -106,7 +132,7 @@ impl QiroApp {
                 .child(
                     Textarea::new(&self.auth_ui.email_input)
                         .aria_label(tr(keys::Q_MISC_EMAIL_ADDRESS))
-                        .h(px(40.)),
+                        .large(),
                 )
                 .child(
                     primary_action("submit-login-email", tr(keys::CONTINUE), busy)
@@ -134,91 +160,43 @@ impl QiroApp {
             form = form.child(self.auth_password_section(cx));
         }
         if show_qr {
-            let link = match self.current_auth() {
-                AuthorizationState::WaitOtherDeviceConfirmation { link } => link,
-                _ => String::new(),
-            };
-            let qr: AnyElement = match self.qr_login_image(&link) {
-                Some(image) => div()
-                    .p_3()
-                    .rounded(px(22.))
-                    .bg(gpui_kit::white())
-                    .child(
-                        img(ImageSource::from(image))
-                            .size(px(208.))
-                            .aspect_square()
-                            .object_fit(ObjectFit::Contain),
-                    )
-                    .into_any_element(),
-                None => div()
-                    .size(px(232.))
-                    .rounded(px(22.))
-                    .bg(cx.theme().secondary)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr(keys::Q_MISC_PREPARING_QR_CODE))
-                    .into_any_element(),
-            };
             // tdesktop's intro: the QR, then three numbered steps.
-            let step = |n: usize, text: &'static str, cx: &App| {
+            let step = |n: &'static str, text: &'static str| {
                 div()
                     .flex()
                     .items_start()
-                    .gap_3()
+                    .gap_2()
                     .child(
                         div()
                             .flex_none()
-                            .size(px(22.))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded_full()
-                            .bg(cx.theme().primary)
-                            .text_color(cx.theme().primary_foreground)
-                            .text_xs()
+                            .w(px(16.))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child(n.to_string()),
+                            .child(n),
                     )
-                    .child(div().flex_1().min_w_0().text_sm().child(text))
+                    .child(div().flex_1().min_w_0().child(text))
             };
-            form = form.child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .gap_4()
-                    .child(qr)
-                    .child(
-                        div()
-                            .w_full()
-                            .flex()
-                            .flex_col()
-                            .gap_3()
-                            .p_4()
-                            .rounded(px(22.))
-                            .bg(cx.theme().tokens.group_box)
-                            .child(step(1, tr(keys::Q_MISC_QR_STEP_OPEN), cx))
-                            .child(step(
-                                2,
-                                tr(keys::Q_MISC_TELEGRAM_SETTINGS_DEVICES_LINK_DESKTOP),
-                                cx,
-                            ))
-                            .child(step(3, tr(keys::Q_MISC_QR_STEP_SCAN), cx)),
-                    )
-                    .child(
-                        Button::new("qr-by-phone")
-                            .label(tr(keys::Q_MISC_QR_BY_PHONE))
-                            .ghost()
-                            .w_full()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.auth_ui.signin.by_phone = true;
-                                cx.notify();
-                            })),
-                    ),
-            );
+            form = form
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_2()
+                        .text_sm()
+                        .child(step("1.", tr(keys::Q_MISC_QR_STEP_OPEN)))
+                        .child(step(
+                            "2.",
+                            tr(keys::Q_MISC_TELEGRAM_SETTINGS_DEVICES_LINK_DESKTOP),
+                        ))
+                        .child(step("3.", tr(keys::Q_MISC_QR_STEP_SCAN))),
+                )
+                .child(
+                    link_action("qr-by-phone", tr(keys::Q_MISC_QR_BY_PHONE)).on_click(cx.listener(
+                        |this, _, _, cx| {
+                            this.auth_ui.signin.by_phone = true;
+                            cx.notify();
+                        },
+                    )),
+                );
             // tdesktop puts "Log in using passkey" under the QR steps
             // (`intro_qr.cpp` `setupPasskeyLink`).
             if let Some(link) = self.passkey_login_link(cx) {
@@ -233,24 +211,21 @@ impl QiroApp {
             )
         {
             form = form.child(
-                Button::new("qr-login")
-                    .label(tr(keys::Q_MISC_SIGN_IN_WITH_QR_CODE))
-                    .ghost()
-                    .w_full()
-                    .on_click(cx.listener(|this, _, _, cx| {
+                link_action("qr-login", tr(keys::Q_MISC_SIGN_IN_WITH_QR_CODE)).on_click(
+                    cx.listener(|this, _, _, cx| {
                         this.auth_ui.signin.by_phone = false;
                         cx.notify();
-                    })),
+                    }),
+                ),
             );
         }
         if can_qr && !show_qr {
             form = form.child(
-                Button::new("qr-login")
-                    .label(tr(keys::Q_MISC_SIGN_IN_WITH_QR_CODE))
-                    .ghost()
-                    .w_full()
+                link_action("qr-login", tr(keys::Q_MISC_SIGN_IN_WITH_QR_CODE))
                     .disabled(busy)
-                    .on_click(cx.listener(|this, _, _, cx| this.request_qr_login(cx))),
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.request_qr_login(cx);
+                    })),
             );
         }
         if matches!(auth.action, AuthAction::PremiumRequired)
@@ -263,19 +238,13 @@ impl QiroApp {
                 qiro::signin::premium_support_mailto(support_email_address, support_email_subject)
         {
             form = form.child(
-                Button::new("premium-support")
-                    .label(tr(keys::Q_MISC_EMAIL_TELEGRAM_SUPPORT))
-                    .ghost()
-                    .w_full()
+                link_action("premium-support", tr(keys::Q_MISC_EMAIL_TELEGRAM_SUPPORT))
                     .on_click(cx.listener(move |this, _, _, cx| this.open_link(&mailto, cx))),
             );
         }
         if show_retry {
             form = form.child(
-                Button::new("retry-connection")
-                    .label(tr(keys::Q_MISC_RETRY))
-                    .primary()
-                    .w_full()
+                primary_action("retry-connection", tr(keys::Q_MISC_RETRY), false)
                     .on_click(cx.listener(|this, _, _, cx| this.restart_live_connection(cx))),
             );
         }
@@ -289,6 +258,7 @@ impl QiroApp {
             );
         }
         let has_form = live_or_demo
+            || welcome
             || show_phone
             || show_code
             || show_password
@@ -303,33 +273,34 @@ impl QiroApp {
         }
         // Telegram API terms 2.2: say in the intro that this is a third-party
         // app built on the Telegram API.
-        card = card.child(
-            appearing(div(), look.notice, rise)
-                .id("auth-unofficial-notice")
-                .role(Role::Label)
-                .aria_label(qiro::about::intro_notice())
-                .text_xs()
-                .text_center()
-                .text_color(cx.theme().muted_foreground)
-                .child(qiro::about::intro_notice()),
-        );
-        // Gives way before the card does, down to the margin the card
-        // takes back.
-        let mut above = div().h(relative(0.5)).min_h(px(PHONE_HALF));
-        above.style().flex_shrink = Some(1000.);
+        let notice = appearing(div(), look.notice, rise)
+            .id("auth-unofficial-notice")
+            .role(Role::Label)
+            .aria_label(qiro::about::intro_notice())
+            .flex_none()
+            .max_w(px(CARD_WIDTH))
+            .pb_5()
+            .text_xs()
+            .text_center()
+            .text_color(cx.theme().muted_foreground)
+            .child(qiro::about::intro_notice());
         div()
             .id("onboarding")
             .size_full()
+            .track_focus(&self.auth_ui.signin.page_focus)
+            .on_key_down(cx.listener(|this, event, _, cx| this.signin_key(event, cx)))
             .relative()
             .flex()
             .flex_col()
             .items_center()
             .overflow_y_scroll()
-            .p_6()
+            .px_6()
             .bg(cx.theme().background)
-            .child(above)
+            .child(div().flex_1().min_h(px(ABOVE)))
             .child(card)
-            .children(self.added_account_back(cx))
+            .child(div().flex_1().min_h_5())
+            .child(notice)
+            .children(self.signin_back_button(cx))
             // The intro says "Test Mode" in its corner while the account on
             // screen belongs to the test environment.
             .when(self.preferences.advanced.test_environment(), |this| {
@@ -391,15 +362,4 @@ impl QiroApp {
                 .into_any_element(),
         })
     }
-}
-
-/// Full-width primary step action; disabled while a sign-in request is in
-/// flight so it can't be submitted twice.
-fn primary_action(id: &'static str, label: &'static str, busy: bool) -> Button {
-    Button::new(id)
-        .label(label)
-        .primary()
-        .w_full()
-        .loading(busy)
-        .disabled(busy)
 }

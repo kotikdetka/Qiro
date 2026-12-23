@@ -645,7 +645,9 @@ impl QiroApp {
                         .label(tr(keys::Q_CHATLIST_SIGN_IN_WITH_QR_CODE))
                         .ghost()
                         .disabled(self.auth_submit_busy())
-                        .on_click(cx.listener(|this, _, _, cx| this.request_qr_login(cx))),
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.request_qr_login(cx);
+                        })),
                 )
             },
         )

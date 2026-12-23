@@ -11,8 +11,8 @@
 use super::passkey_ceremony::{CeremonyMode, CeremonySheet, CeremonyUi};
 use crate::ui::app::QiroApp;
 use crate::ui::settings_window::rows::ROW_TITLE_SIZE;
+use crate::ui::signin_welcome::link_action;
 use gpui_kit::TestSupportExt;
-use gpui_kit::component::button::*;
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::lang::{keys, tr};
@@ -98,9 +98,7 @@ impl QiroApp {
             .and_then(|s| s.settings.passkeys.login.error().map(str::to_string))
             .or_else(|| self.privacy.passkeys.demo_login_error.clone());
         let mut column = div().flex().flex_col().items_center().gap_1().child(
-            Button::new("passkey-login")
-                .label(tr(keys::INTRO_QR_PASSKEY))
-                .ghost()
+            link_action("passkey-login", tr(keys::INTRO_QR_PASSKEY))
                 .loading(busy)
                 .disabled(busy)
                 .on_click(cx.listener(|this, _, window, cx| this.start_passkey_login(window, cx))),

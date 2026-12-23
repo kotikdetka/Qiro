@@ -1,7 +1,7 @@
 #![deny(clippy::indexing_slicing)]
 use super::app::QiroApp;
+use super::signin_welcome::primary_action;
 use crate::ui::status_note::StatusNote;
-use gpui_kit::component::button::*;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Textarea;
 use gpui_kit::component::*;
@@ -20,14 +20,16 @@ impl QiroApp {
         let mut form = div()
             .flex()
             .flex_col()
-            .gap_2()
+            .gap_3()
             .child(
                 Textarea::new(&self.auth_ui.registration_first_input)
-                    .aria_label(tr(keys::Q_MISC_FIRST_NAME)),
+                    .aria_label(tr(keys::Q_MISC_FIRST_NAME))
+                    .large(),
             )
             .child(
                 Textarea::new(&self.auth_ui.registration_last_input)
-                    .aria_label(tr(keys::Q_MISC_LAST_NAME)),
+                    .aria_label(tr(keys::Q_MISC_LAST_NAME))
+                    .large(),
             );
         if let Some(terms) = terms {
             let label = if terms.min_user_age > 0 {
@@ -69,14 +71,17 @@ impl QiroApp {
                 })),
         )
         .child(
-            Button::new("create-telegram-account")
-                .label(if pending {
+            primary_action(
+                "create-telegram-account",
+                if pending {
                     tr(keys::Q_MISC_CREATING_ACCOUNT)
                 } else {
                     tr(keys::Q_MISC_CREATE_ACCOUNT)
-                })
-                .disabled(!accepted || pending)
-                .on_click(cx.listener(|this, _, window, cx| this.submit_registration(window, cx))),
+                },
+                pending,
+            )
+            .disabled(!accepted || pending)
+            .on_click(cx.listener(|this, _, window, cx| this.submit_registration(window, cx))),
         )
         .into_any_element()
     }

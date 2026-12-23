@@ -498,7 +498,6 @@
 "qro_misc_recording_unlocked" = "Recording unlocked";
 "qro_misc_recording_video_note" = "recording video note";
 "qro_misc_recording_voice_note" = "recording voice note";
-"qro_misc_recovery_code" = "Recovery code";
 "qro_misc_recovery_code_sent_check_your" = "Recovery code sent — check your email";
 "qro_misc_recovery_code_submitted_2fa_will" = "Recovery code submitted — 2FA will be removed; re-enable it in Settings";
 "qro_misc_registration_submitted_waiting_for_telegram" = "Registration submitted — waiting for Telegram";
@@ -719,3 +718,4 @@
 "qro_misc_menu_version" = "Version {version}";
 "qro_misc_menu_about" = "About";
 "qro_misc_menu_app_name" = "Qiro Desktop";
+"qro_signin_welcome_about" = "A fast Telegram app for your computer.";

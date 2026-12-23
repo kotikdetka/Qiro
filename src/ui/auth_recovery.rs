@@ -1,7 +1,7 @@
 #![deny(clippy::indexing_slicing)]
 use super::app::QiroApp;
+use super::signin_welcome::{link_action, primary_action};
 use crate::ui::status_note::StatusNote;
-use gpui_kit::component::button::*;
 use gpui_kit::component::input::{Input, InputContentType};
 use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
 use gpui_kit::component::*;
@@ -160,92 +160,55 @@ impl QiroApp {
                 has_recovery_email: true
             }
         );
+        let column = div().flex().flex_col().gap_3();
         if recovery_mode {
-            div()
-                .child(
-                    div()
-                        .mt_2()
-                        .font_semibold()
-                        .text_sm()
-                        .child(tr(keys::Q_MISC_RECOVERY_CODE)),
-                )
+            column
                 .child(
                     Textarea::new(&self.auth_ui.recovery_code_input)
                         .aria_label(tr(keys::Q_MISC_PASSWORD_RECOVERY_CODE))
-                        .h(px(40.)),
+                        .large(),
                 )
                 .child(
                     div()
                         .text_xs()
+                        .text_center()
                         .text_color(cx.theme().muted_foreground)
-                        .child(tr(keys::Q_MISC_RECOVERY_CODE_SENT_CHECK_YOUR)),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
+                        .child(tr(keys::Q_MISC_RECOVERY_CODE_SENT_CHECK_YOUR))
                         .child(tr(keys::Q_MISC_SENT_SECURELY_TO_TELEGRAM)),
                 )
                 .child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .items_center()
-                        .gap_2()
-                        .child(
-                            Button::new("submit-recovery-code")
-                                .label(tr(keys::CONTINUE))
-                                .primary()
-                                .disabled(busy)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.submit_recovery_code(window, cx);
-                                })),
-                        )
-                        .child(
-                            Button::new("resend-recovery-code")
-                                .label(tr(keys::Q_MISC_RESEND_CODE))
-                                .ghost()
-                                .disabled(busy)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.request_password_recovery(window, cx);
-                                })),
-                        )
-                        .child(
-                            Button::new("cancel-recovery")
-                                .label(tr(keys::Q_MISC_BACK))
-                                .ghost()
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.cancel_password_recovery(cx);
-                                })),
-                        ),
+                    primary_action("submit-recovery-code", tr(keys::CONTINUE), busy).on_click(
+                        cx.listener(|this, _, window, cx| {
+                            this.submit_recovery_code(window, cx);
+                        }),
+                    ),
+                )
+                .child(
+                    link_action("resend-recovery-code", tr(keys::Q_MISC_RESEND_CODE))
+                        .disabled(busy)
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.request_password_recovery(window, cx);
+                        })),
                 )
         } else {
-            div()
-                .flex()
-                .flex_col()
-                .gap_3()
+            column
                 .child(
                     Input::new(&self.auth_ui.password_input)
                         .aria_label(tr(keys::Q_MISC_TWO_STEP_VERIFICATION_PASSWORD))
                         .content_type(InputContentType::Password)
-                        .h(px(40.)),
+                        .large(),
                 )
                 .child(
-                    Button::new("submit-password")
-                        .label(tr(keys::CONTINUE))
-                        .primary()
-                        .w_full()
-                        .on_click(cx.listener(|this, _, window, cx| {
+                    primary_action("submit-password", tr(keys::CONTINUE), busy).on_click(
+                        cx.listener(|this, _, window, cx| {
                             this.submit_password(window, cx);
-                        })),
+                        }),
+                    ),
                 )
                 .when(has_recovery_email, |this| {
                     this.child(
-                        Button::new("forgot-password")
-                            .label(tr(keys::Q_MISC_FORGOT_PASSWORD))
-                            .ghost()
+                        link_action("forgot-password", tr(keys::Q_MISC_FORGOT_PASSWORD))
                             .disabled(busy)
-                            .w_full()
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.request_password_recovery(window, cx);
                             })),

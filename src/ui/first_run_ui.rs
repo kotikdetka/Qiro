@@ -334,6 +334,10 @@ impl QiroApp {
             eprintln!("qiro: could not save first_run.json: {err}");
         }
         self.first_run.finish();
+        // Its button already said "Start Messaging": no start page after it.
+        if self.pane_mode() == super::app::PaneMode::Connecting {
+            super::signin_ui::QR_FIRST.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
         cx.notify();
     }
 

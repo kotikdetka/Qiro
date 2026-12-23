@@ -23,7 +23,7 @@ mod gifts_panel;
 mod panels;
 mod pattern_view;
 mod profile_card;
-mod qr_path;
+pub(super) mod qr_path;
 mod surface;
 mod view_model;
 

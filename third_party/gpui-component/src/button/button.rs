@@ -794,7 +794,6 @@ impl RenderOnce for Button {
                 this.border_color(normal_style.border)
                     .bg(normal_style.bg)
                     .text_color(quiet_icon.map_or(normal_style.fg, |(rest, _)| rest))
-                    .when(normal_style.underline, |this| this.text_decoration_1())
                     // A loading button keeps its normal colors, but must not react
                     // to the pointer, it is not waiting for another click.
                     .when(interactive, |this| {
@@ -819,6 +818,11 @@ impl RenderOnce for Button {
                     return this;
                 }
                 let hover_style = style.hovered(outline, cx);
+                let this = if hover_style.underline {
+                    this.text_decoration_1()
+                } else {
+                    this
+                };
                 this.bg(hover_style.bg)
                     .border_color(hover_style.border)
                     .text_color(quiet_icon.map_or(hover_style.fg, |(_, over)| over))

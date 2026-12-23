@@ -374,6 +374,12 @@ pub(super) static ESC_LAYERS: &[EscLayer] = &[
                 .is_some_and(|session| session.users_state.open_info_panel.is_some()),
         |app, _, cx| app.close_info_panel(cx)
     ),
+    // The sign-in screen's step back, under everything that covers it.
+    layer!(
+        "signin",
+        |app| app.signin_back_to().is_some(),
+        |app, window, cx| app.signin_back(window, cx)
+    ),
 ];
 
 /// Layers that give focus back to whatever had it before they opened.

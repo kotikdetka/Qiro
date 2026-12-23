@@ -1,8 +1,9 @@
 //! The sign-in screen's entrance and its change of steps. The logo's Q is
 //! written in one stroke and its tile fades in under it, then the title,
 //! the form and the notice rise in one after another. From one step to the
-//! next (phone, QR, code…) the last frame dissolves (`layer_fade`) while
-//! the logo keeps its place.
+//! next (start, QR, phone, code…) the last frame dissolves (`layer_fade`)
+//! while the logo, one and the same on every step, glides to its next
+//! place and size. A click on it writes the Q again.
 //!
 //! The fields work from the first frame: nothing waits for the motion.
 #![deny(clippy::indexing_slicing)]
@@ -15,7 +16,9 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::animation::cubic_bezier;
 use gpui_kit::*;
 use qiro::telegram::envelope::AuthorizationState;
+use std::cell::Cell;
 use std::mem::{Discriminant, discriminant};
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 /// Writing the Q.
@@ -30,13 +33,24 @@ const TITLE_AT: Duration = Duration::from_millis(850);
 const FORM_AT: Duration = Duration::from_millis(950);
 const NOTICE_AT: Duration = Duration::from_millis(1050);
 const APPEAR: Duration = Duration::from_millis(250);
+/// The outline that leaves the logo once the Q is written.
+const RING_AT: Duration = Duration::from_millis(900);
+const RING: Duration = Duration::from_millis(600);
 /// The whole entrance: the last of the runs above to end.
-const ENTRANCE: Duration = Duration::from_millis(1300);
+const ENTRANCE: Duration = Duration::from_millis(1500);
 /// How far a part rises into place (DESIGN.md «Движение»).
 const RISE: f32 = 8.;
 
-/// The logo's side on the sign-in screen.
-const LOGO: f32 = 72.;
+/// The logo on its way from one step's place to the next's.
+const GLIDE: Duration = Duration::from_millis(350);
+
+/// The logo's side on the steps, and on the start page.
+pub(super) const LOGO: f32 = 72.;
+pub(super) const START_LOGO: f32 = 120.;
+/// The tile's side before it has faded in, of its own.
+const POP: f32 = 0.92;
+/// How far the ring gets from the tile, of the logo's side.
+const RING_REACH: f32 = 0.3;
 /// The logo's own colours, the same in every theme (`qiro.png`).
 const TILE_COLOR: u32 = 0x2b2d31;
 const Q_COLOR: u32 = 0xf2f2f2;
@@ -48,14 +62,35 @@ pub(super) enum Entrance {
     #[default]
     Unseen,
     Since(Instant),
+    /// The logo was clicked: it alone is written again.
+    Replay(Instant),
 }
 
-/// The step on screen: the state it shows, and whether the phone form
+/// Where the logo is: painted last at `at`, and on its way from there
+/// since the step on screen changed.
+#[derive(Default)]
+pub(super) struct LogoSpot {
+    pub(super) page: Option<SignInPage>,
+    at: Rc<Cell<Option<Bounds<Pixels>>>>,
+    from: Option<(Bounds<Pixels>, Instant)>,
+}
+
+/// What the page on screen is made of.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum SignInForm {
+    Welcome,
+    Phone,
+    Recovery,
+    /// The state's own page.
+    Own,
+}
+
+/// The step on screen: the state it shows, and whether another form
 /// stands in for that state's own page.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SignInPage {
     state: Discriminant<AuthorizationState>,
-    phone: bool,
+    pub(super) form: SignInForm,
 }
 
 /// How far each part of the screen is in, `0..=1`.
@@ -63,6 +98,7 @@ pub(crate) struct SignInPage {
 pub(super) struct Look {
     stroke: f32,
     tile: f32,
+    ring: f32,
     pub(super) title: f32,
     pub(super) form: f32,
     pub(super) notice: f32,
@@ -75,9 +111,21 @@ impl Look {
         Self {
             stroke: cubic_bezier(0.6, 0., 0.2, 1.)(run(Duration::ZERO, STROKE)),
             tile: ease_out_circ(run(if dark { TILE_AT } else { Duration::ZERO }, TILE)),
+            ring: ease_out_circ(run(RING_AT, RING)),
             title: appear(TITLE_AT),
             form: appear(FORM_AT),
             notice: appear(NOTICE_AT),
+        }
+    }
+
+    /// The Q written again on its tile, the page in place.
+    fn replay(elapsed: Duration) -> Self {
+        Self {
+            tile: 1.,
+            title: 1.,
+            form: 1.,
+            notice: 1.,
+            ..Self::at(elapsed, true)
         }
     }
 }
@@ -89,21 +137,31 @@ impl QiroApp {
             return None;
         }
         let state = self.current_auth();
+        let form = if self.welcome_visible(&state) {
+            SignInForm::Welcome
+        } else if self.signin_phone_visible(&state) {
+            SignInForm::Phone
+        } else if self.recovery_code_step() {
+            SignInForm::Recovery
+        } else {
+            SignInForm::Own
+        };
         Some(SignInPage {
             state: discriminant(&state),
-            phone: self.signin_phone_visible(&state),
+            form,
         })
     }
 
     /// Where the entrance is; starts it on the screen's first frame and
-    /// asks for frames while it runs.
-    pub(super) fn signin_look(&mut self, cx: &mut Context<Self>) -> Look {
+    /// asks for frames while it runs. `dark`: what is behind the logo.
+    pub(super) fn signin_look(&mut self, dark: bool, cx: &mut Context<Self>) -> Look {
         let now = cx.background_executor().now();
-        let since = match self.auth_ui.signin.entrance {
-            Entrance::Since(since) => since,
+        let (since, replay) = match self.auth_ui.signin.entrance {
+            Entrance::Since(since) => (since, false),
+            Entrance::Replay(since) => (since, true),
             Entrance::Unseen => {
                 self.auth_ui.signin.entrance = Entrance::Since(now);
-                now
+                (now, false)
             }
         };
         let elapsed = if interface_animations_off() || cx.reduce_motion() {
@@ -114,7 +172,70 @@ impl QiroApp {
         if elapsed < ENTRANCE {
             self.request_app_tick_to_end(60, cx);
         }
-        Look::at(elapsed, cx.theme().is_dark())
+        if replay {
+            Look::replay(elapsed)
+        } else {
+            Look::at(elapsed, dark)
+        }
+    }
+
+    /// The logo with `side` at its place on this step, as far as `look`
+    /// has it; on its way there while the step has just changed.
+    pub(super) fn signin_logo(
+        &mut self,
+        look: Look,
+        side: f32,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let now = cx.background_executor().now();
+        let page = self.signin_page();
+        let still = interface_animations_off() || cx.reduce_motion();
+        let spot = &mut self.auth_ui.signin.logo;
+        if spot.page != page {
+            spot.page = page;
+            spot.from = spot.at.get().map(|from| (from, now));
+        }
+        let elapsed = |since| {
+            if still {
+                GLIDE
+            } else {
+                elapsed_since(since, now)
+            }
+        };
+        if spot.from.is_some_and(|(_, since)| elapsed(since) >= GLIDE) {
+            spot.from = None;
+        }
+        let way = spot.from.map(|(from, since)| {
+            let t = cubic_bezier(0.6, 0., 0.2, 1.)(progress(elapsed(since), GLIDE));
+            (from, t)
+        });
+        let at = spot.at.clone();
+        if way.is_some() {
+            self.request_app_tick_to_end(60, cx);
+        }
+        let ring = cx.theme().primary;
+        div()
+            .id("signin-logo")
+            .debug_selector(|| "signin-logo".into())
+            .flex_none()
+            .size(px(side))
+            .on_click(cx.listener(|this, _, _, cx| {
+                let now = cx.background_executor().now();
+                this.auth_ui.signin.entrance = Entrance::Replay(now);
+                cx.notify();
+            }))
+            .child(
+                canvas(
+                    |_, _, _| {},
+                    move |place, _, window, _| {
+                        let bounds = way.map_or(place, |(from, t)| between(from, place, t));
+                        at.set(Some(bounds));
+                        paint_logo(bounds, look, ring, window);
+                    },
+                )
+                .size_full(),
+            )
+            .into_any_element()
     }
 
     /// How far below its place a step that is opening is drawn.
@@ -131,30 +252,54 @@ pub(super) fn appearing<E: Styled>(part: E, shown: f32, page_rise: Pixels) -> E 
         .opacity(shown)
 }
 
-/// The logo as far as `look` has it.
-pub(super) fn logo(look: Look) -> impl IntoElement {
-    canvas(
-        |_, _, _| {},
-        move |bounds, _, window, _| {
-            let scale = bounds.size.width / 512.;
-            let at = |(x, y): (f32, f32)| bounds.origin + point(scale * x, scale * y);
-            let tile = Bounds::new(at((16., 16.)), size(scale * 480., scale * 480.));
-            window.paint_quad(
-                fill(tile, Hsla::from(rgb(TILE_COLOR)).opacity(look.tile))
-                    .corner_radii(scale * 110.),
-            );
-            for outline in q_outlines(look.stroke) {
-                let mut path = PathBuilder::fill();
-                let points: Vec<_> = outline.into_iter().map(at).collect();
-                path.add_polygon(&points, true);
-                if let Ok(path) = path.build() {
-                    window.paint_path(path, rgb(Q_COLOR));
-                }
-            }
-        },
+/// `t` of the way from one place and size to another.
+fn between(from: Bounds<Pixels>, to: Bounds<Pixels>, t: f32) -> Bounds<Pixels> {
+    let mix = |a: Pixels, b: Pixels| a + (b - a) * t;
+    Bounds::new(
+        point(
+            mix(from.origin.x, to.origin.x),
+            mix(from.origin.y, to.origin.y),
+        ),
+        size(
+            mix(from.size.width, to.size.width),
+            mix(from.size.height, to.size.height),
+        ),
     )
-    .size(px(LOGO))
-    .flex_none()
+}
+
+/// The logo in `bounds` as far as `look` has it.
+fn paint_logo(bounds: Bounds<Pixels>, look: Look, ring: Hsla, window: &mut Window) {
+    let scale = bounds.size.width / 512.;
+    let at = |(x, y): (f32, f32)| bounds.origin + point(scale * x, scale * y);
+    let tile = Bounds::new(at((16., 16.)), size(scale * 480., scale * 480.));
+    let radius = scale * 110.;
+    if look.ring > 0. && look.ring < 1. {
+        let reach = bounds.size.width * RING_REACH * look.ring;
+        window.paint_quad(quad(
+            tile.dilate(reach),
+            radius + reach,
+            transparent_black(),
+            px(2.),
+            ring.opacity(0.6 * (1. - look.ring)),
+            BorderStyle::Solid,
+        ));
+    }
+    let pop = POP + (1. - POP) * look.tile;
+    window.paint_quad(
+        fill(
+            tile.dilate(tile.size.width * (pop - 1.) / 2.),
+            Hsla::from(rgb(TILE_COLOR)).opacity(look.tile),
+        )
+        .corner_radii(radius * pop),
+    );
+    for outline in q_outlines(look.stroke) {
+        let mut path = PathBuilder::fill();
+        let points: Vec<_> = outline.into_iter().map(at).collect();
+        path.add_polygon(&points, true);
+        if let Ok(path) = path.build() {
+            window.paint_path(path, rgb(Q_COLOR));
+        }
+    }
 }
 
 /// The tail's share of the stroke's length.
@@ -209,7 +354,8 @@ fn q_outlines(t: f32) -> Vec<Vec<(f32, f32)>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{ENTRANCE, Look, TAIL, q_outlines};
+    use super::{ENTRANCE, Look, TAIL, between, q_outlines};
+    use gpui_kit::{Bounds, point, px, size};
     use std::time::Duration;
 
     #[test]
@@ -223,9 +369,23 @@ mod tests {
         assert!(staggered.title > staggered.form && staggered.form > staggered.notice);
         let end = Look::at(ENTRANCE, true);
         assert_eq!(
-            [end.stroke, end.tile, end.title, end.form, end.notice],
-            [1.; 5]
+            [
+                end.stroke, end.tile, end.ring, end.title, end.form, end.notice
+            ],
+            [1.; 6]
         );
+        assert_eq!(Look::replay(ENTRANCE), end);
+        let again = Look::replay(Duration::ZERO);
+        assert_eq!((again.stroke, again.tile, again.form), (0., 1., 1.));
+    }
+
+    #[test]
+    fn the_logo_glides_from_its_old_place_to_the_new() {
+        let at = |x, y, side| Bounds::new(point(px(x), px(y)), size(px(side), px(side)));
+        let (from, to) = (at(10., 20., 120.), at(50., 0., 72.));
+        assert_eq!(between(from, to, 0.), from);
+        assert_eq!(between(from, to, 0.5), at(30., 10., 96.));
+        assert_eq!(between(from, to, 1.), to);
     }
 
     #[test]

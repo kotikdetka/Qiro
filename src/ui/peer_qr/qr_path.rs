@@ -8,8 +8,8 @@
 use std::fmt::Write as _;
 
 /// The module grid of an encoded link.
-pub(super) struct QrGrid {
-    pub(super) size: usize,
+pub(in crate::ui) struct QrGrid {
+    pub(in crate::ui) size: usize,
     dark: Vec<bool>,
 }
 
@@ -19,7 +19,7 @@ const ROUND: f64 = 0.5;
 impl QrGrid {
     /// `link` encoded at error correction M, the middle square under the
     /// logo left light (about 4 % of the modules, as Qiro clears it).
-    pub(super) fn encode(link: &str) -> Option<QrGrid> {
+    pub(in crate::ui) fn encode(link: &str) -> Option<QrGrid> {
         let code = qrcode::QrCode::with_error_correction_level(link.as_bytes(), qrcode::EcLevel::M)
             .ok()?;
         let size = code.width();
@@ -58,11 +58,11 @@ impl QrGrid {
     }
 
     /// Whether the module at `(x, y)` is drawn.
-    pub(super) fn dark(&self, x: usize, y: usize) -> bool {
+    pub(in crate::ui) fn dark(&self, x: usize, y: usize) -> bool {
         self.at(x as isize, y as isize)
     }
 
-    pub(super) fn in_finder(&self, x: usize, y: usize) -> bool {
+    pub(in crate::ui) fn in_finder(&self, x: usize, y: usize) -> bool {
         let far = self.size.saturating_sub(FINDER);
         (x < FINDER && y < FINDER) || (x >= far && y < FINDER) || (x < FINDER && y >= far)
     }

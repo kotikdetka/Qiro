@@ -69,6 +69,20 @@ register_demos![
         )
     })
     .setup(|app, _, _| app.demo_phone_countries()),
+    // The start page over the QR step: its button leads there, Back returns.
+    DemoSpec::signed_out("signin-welcome", || {
+        (
+            ConnectStage::Shown(AuthorizationState::WaitOtherDeviceConfirmation {
+                link: "tg://login?token=screenshot-demo".into(),
+            }),
+            "screenshot demo — start page (injected auth, no live Telegram)".into(),
+        )
+    })
+    .setup(|app, window, cx| {
+        app.demo_phone_countries();
+        app.auth_ui.signin.welcome = crate::ui::signin_welcome::Welcome::Showing;
+        window.focus(&app.auth_ui.signin.page_focus, cx);
+    }),
     DemoSpec::signed_out("wait-premium", || {
         (
             ConnectStage::Shown(AuthorizationState::WaitPremiumPurchase {

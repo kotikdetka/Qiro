@@ -289,13 +289,14 @@ impl QiroApp {
 
     /// Slice A1: start QR-code login. TDLib moves auth to
     /// `WaitOtherDeviceConfirmation` carrying the QR link.
-    pub(super) fn request_qr_login(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn request_qr_login(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) -> Option<qiro::ids::RequestId> {
         if self.auth_submit_busy() {
-            return;
+            return None;
         }
-        let Some(live) = self.live.as_mut() else {
-            return;
-        };
+        let live = self.live.as_mut()?;
         let result = live.driver.request_qr_login();
         self.screen.auth_ui.submit.sent(&result, self.screen.epoch);
         match result {
@@ -307,6 +308,7 @@ impl QiroApp {
             }
         }
         cx.notify();
+        result.ok()
     }
 
     /// Slice A1: render the QR-login link as a bitmap, cached by link and
