@@ -27,7 +27,6 @@ use qiro::lang::{keys, tr, tr_with, trn};
 use qiro::schedule::ScheduleKind;
 use qiro::share_box::ShareSend;
 use std::path::PathBuf;
-use std::time::Duration;
 
 /// tdesktop `boxWideWidth`.
 const BOX_WIDTH: f32 = 420.;
@@ -36,14 +35,12 @@ const BOX_WIDTH: f32 = 420.;
 /// scale keeps the same proportions).
 const ROW_HEIGHT: f32 = 52.;
 const USERPIC: f32 = 40.;
-const CHECK: f32 = 20.;
 /// At most this many rows show before the list scrolls.
 const VISIBLE_ROWS: f32 = 7.;
 /// The fewest rows the list keeps in a short window.
 const MIN_ROWS: f32 = 3.;
 /// Room the title, search, comment and footer take around the list.
 const CHROME_HEIGHT: f32 = 400.;
-const CHECK_POP: Duration = Duration::from_millis(160);
 /// A row's hover and check fill: Qiro's pill, min(h/2, 16).
 const ROW_PILL: f32 = 16.;
 
@@ -77,47 +74,18 @@ pub(super) fn list_height(viewport: Pixels) -> Pixels {
 
 /// The userpic, with the accent check of a chosen chat on its corner.
 fn userpic_with_check(row: &DestRow, cx: &App) -> Div {
-    let theme = cx.theme();
-    let (primary, on_primary, ring) = (theme.primary, theme.primary_foreground, theme.background);
-    let reduce_motion = cx.reduce_motion();
     let pic = if row.saved {
         saved_messages_avatar(USERPIC)
     } else {
         chat_avatar(&row.title, row.photo.as_deref(), USERPIC).into_any_element()
     };
-    let id = row.id.0 as u64;
-    div()
-        .relative()
-        .flex_none()
-        .size(px(USERPIC))
-        .child(pic)
-        .when(row.checked, |this| {
-            let check = div()
-                .absolute()
-                .right(px(-3.))
-                .bottom(px(-3.))
-                .size(px(CHECK))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded_full()
-                .border_2()
-                .border_color(ring)
-                .bg(primary)
-                .child(
-                    Icon::new(IconName::Check)
-                        .size(px(11.))
-                        .text_color(on_primary),
-                );
-            if reduce_motion {
-                return this.child(check);
-            }
-            this.child(check.with_animation(
-                ("forward-check-pop", id),
-                Animation::new(CHECK_POP).with_easing(ease_out_quint()),
-                |check, t| check.opacity(t).size(px(CHECK * (0.55 + 0.45 * t))),
-            ))
-        })
+    crate::ui::chrome::person_row::avatar_with_check(
+        ("forward-check-pop", row.id.0 as u64),
+        pic,
+        USERPIC,
+        row.checked,
+        cx,
+    )
 }
 
 /// One chat of a chooser: userpic, name and status line.
@@ -155,8 +123,8 @@ pub(super) fn chooser_row(
         div()
             .flex()
             .min_w_0()
-            .child(div().min_w_0().truncate().text_sm().font_medium().child(
-                super::emoji_sprites::one_line(&shown_title, px(14.)).unwrap_or_else(|| {
+            .child(div().min_w_0().truncate().text_sm().font_semibold().child(
+                super::emoji_sprites::one_line(&shown_title, px(13.)).unwrap_or_else(|| {
                     super::bidi_line::one_line_plain(shown_title.clone()).into_any_element()
                 }),
             ));

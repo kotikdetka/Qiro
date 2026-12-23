@@ -5,6 +5,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use super::settings_window::rows::ROW_TITLE_SIZE;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
 use gpui_kit::*;
@@ -55,12 +56,7 @@ impl QiroApp {
             .gap_1()
             .px_2()
             .pt_1()
-            .child(
-                div()
-                    .text_xs()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(delay_label(shown)),
-            );
+            .child(div().text_size(ROW_TITLE_SIZE).child(delay_label(shown)));
         if let Some(slider) = self.settings.ptt_delay_slider.as_ref() {
             row = row.child(
                 div()

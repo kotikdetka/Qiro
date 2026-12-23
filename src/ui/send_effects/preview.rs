@@ -36,7 +36,7 @@ const FOOTER_GAP: f32 = 3.;
 /// 12-hour clock.
 fn time_width() -> f32 {
     match qiro::clock_style::ClockStyle::current() {
-        qiro::clock_style::ClockStyle::Hour24 => 30.,
+        qiro::clock_style::ClockStyle::Hour24 | qiro::clock_style::ClockStyle::Hour24Short => 30.,
         qiro::clock_style::ClockStyle::Hour12 => 50.,
     }
 }

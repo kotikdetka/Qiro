@@ -7,7 +7,9 @@
 use super::super::app::QiroApp;
 use super::super::dismiss_layer::DismissLayer;
 use super::super::shell::{DialogKind, QiroShell};
+use super::art::Backdrop;
 use super::card::{card, fit, hsla};
+use super::code_view::{CodeFrame, millis};
 use super::gift_view::{GiftArgs, gift_canvas};
 use super::pattern_view::{PatternArgs, pattern_canvas};
 use super::view_model::QrView;
@@ -22,6 +24,7 @@ use qiro::peer_qr::layout::{
     BOX_WIDTH, BUTTON, BUTTON_SKIP, CARD_SKIP, CARD_WIDTH, ISLAND_BUTTON, PANEL_MARGIN, PILL_SKIP,
     box_layout, card_layout, placement_with, profile_box_layout,
 };
+use qiro::peer_qr::motion::{FLY_IN_MS, Wave, bounce_scale, dip_scale, ease_out_cubic, wave_tint};
 use qiro::peer_qr::pattern::Rect;
 use qiro::peer_qr::state::{QrAction, QrPanel};
 use std::time::Instant;
@@ -116,7 +119,7 @@ impl QiroApp {
             return div().into_any_element();
         };
         let body = if view.peer_box() {
-            self.qr_peer_surface(&view, window, cx)
+            self.qr_peer_surface(view, window, cx)
         } else {
             self.qr_custom_surface(&view, cx)
         };
@@ -127,49 +130,10 @@ impl QiroApp {
             .into_any_element()
     }
 
-    /// The backdrop: the edge color, and the gradient centered on the
-    /// card fading in over the previous one, clipped to the box's rounded
-    /// corners.
-    fn qr_backdrop(&mut self, view: &QrView, card: Rect, cx: &mut Context<Self>) -> Div {
-        let radius = super::art::backdrop_radius();
-        let (cx0, cy0) = card.center();
-        let layers =
-            self.qr_backdrops(view.appearance.center, view.appearance.edge, Instant::now());
-        let fading = layers.iter().any(|(_, opacity)| *opacity < 1.);
-        if fading {
-            self.request_animation_tick(FPS, cx);
-        }
-        // GPUI clips children square: the backdrop rounds itself like the box.
-        let corners = Corners::all(px(BOX_RADIUS));
-        div()
-            .absolute()
-            .top_0()
-            .left_0()
-            .size_full()
-            .rounded(px(BOX_RADIUS))
-            .bg(hsla(view.appearance.edge))
-            .children(layers.into_iter().map(move |(image, opacity)| {
-                div().absolute().size_full().opacity(opacity).child(
-                    canvas(
-                        |_, _, _| {},
-                        move |bounds, (), window, _| {
-                            let side = at(2. * radius);
-                            let placed = Bounds::new(
-                                bounds.origin + point(at(cx0 - radius), at(cy0 - radius)),
-                                size(side, side),
-                            );
-                            let _ = window.paint_image(bounds, placed, corners, image, 0, false);
-                        },
-                    )
-                    .size_full(),
-                )
-            }))
-    }
-
     /// A peer's box, laid out for the panel's progress.
     fn qr_peer_surface(
         &mut self,
-        view: &QrView,
+        mut view: QrView,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -185,7 +149,7 @@ impl QiroApp {
         let gift = open.state.gift().cloned().map(Box::new);
         let gift_entry = open.gift_entry;
         let progress = motion.progress(now, animate);
-        let face = self.qr_profile_face(view, window, cx);
+        let face = self.qr_profile_face(&view, window, cx);
         let islands = if view.can_style { 3 } else { 0 };
         let layout = match &face {
             Some(face) => profile_box_layout(face.height(), islands),
@@ -207,7 +171,46 @@ impl QiroApp {
         let code = view
             .shown
             .as_ref()
-            .and_then(|shown| self.qr_code_image(&shown.link, view.colors.ink));
+            .and_then(|shown| self.qr_code(&shown.link, view.colors.ink));
+        let (card_x, card_y) = place.card.center();
+        let farthest = card_x
+            .max(layout.width - card_x)
+            .hypot(card_y.max(layout.height - card_y));
+        let backdrop = self.qr_backdrop_frame(
+            view.appearance.center,
+            view.appearance.edge,
+            farthest,
+            now,
+            animate,
+        );
+        // While new colors spread, everything over the backdrop turns with
+        // them.
+        view.colors = backdrop.colors;
+        let view = &view;
+        let wave = backdrop.before.as_ref().map(|(_, wave, _)| wave.blend);
+        let code = code
+            .map(|code| CodeFrame::new(code, view.colors.ink, wave.unwrap_or(1.), now, animate));
+        if animate && (code.is_some() || backdrop.before.is_some()) {
+            self.request_animation_tick(FPS, cx);
+        }
+        let since = |started: Option<f64>| started.map_or(1., bounce_scale);
+        let entry = if animate && face.is_some() {
+            ease_out_cubic(millis(opened, now) / FLY_IN_MS)
+        } else {
+            1.
+        };
+        // The card jumps when its colors or link change and dips when only
+        // the emoji do.
+        let nudge = match &backdrop.before {
+            Some((_, _, elapsed)) => since(Some(*elapsed)),
+            None => {
+                let dip = swap
+                    .as_ref()
+                    .filter(|_| animate)
+                    .map_or(1., |swap| dip_scale(millis(swap.started, now)));
+                dip * since(code.as_ref().and_then(CodeFrame::swap_elapsed))
+            }
+        } * (0.9 + 0.1 * entry);
         let mut glass = vec![layout.close, layout.copy, layout.island, layout.share];
         if progress > 0. {
             glass.push(place.panel);
@@ -250,10 +253,12 @@ impl QiroApp {
         };
         let controls = (1. - progress).clamp(0., 1.) as f32;
         let card_face = match &face {
-            Some(face) => super::profile_card::profile_card(face, place.scale).into_any_element(),
+            Some(face) => {
+                super::profile_card::profile_card(face, place.scale * nudge).into_any_element()
+            }
             None => card(
                 &card_rest,
-                place.scale,
+                place.scale * nudge,
                 code,
                 view.colors.ink,
                 name.as_ref(),
@@ -265,13 +270,14 @@ impl QiroApp {
             .w(at(layout.width))
             .h(at(layout.height))
             .overflow_hidden()
-            .child(self.qr_backdrop(view, place.card, cx))
+            .child(qr_backdrop(view, place.card, backdrop))
             .child(pattern)
             .child(
                 div()
                     .absolute()
-                    .left(at(place.card.x))
-                    .top(at(place.card.y))
+                    .left(at(place.card.x + place.card.width * (1. - nudge) / 2.))
+                    .top(at(place.card.y + place.card.height * (1. - nudge) / 2.))
+                    .opacity(entry as f32)
                     .child(card_face),
             )
             .children(self.qr_pill(view, place.pill_top, cx))
@@ -335,6 +341,8 @@ impl QiroApp {
     /// An invite, chat or proxy link: a title by the close button, the
     /// square card, the about line, then copy and share.
     fn qr_custom_surface(&mut self, view: &QrView, cx: &mut Context<Self>) -> AnyElement {
+        let now = Instant::now();
+        let animate = !cx.reduce_motion();
         let card_rest = card_layout(CARD_WIDTH, false);
         let card_left = ((BOX_WIDTH - CARD_WIDTH) / 2.).floor();
         let card_top = BUTTON_SKIP + BUTTON + CARD_SKIP;
@@ -342,7 +350,13 @@ impl QiroApp {
         let code = view
             .shown
             .as_ref()
-            .and_then(|shown| self.qr_code_image(&shown.link, view.colors.ink));
+            .and_then(|shown| self.qr_code(&shown.link, view.colors.ink))
+            .map(|code| CodeFrame::new(code, view.colors.ink, 1., now, animate));
+        if animate && code.is_some() {
+            self.request_animation_tick(FPS, cx);
+        }
+        let backdrop =
+            self.qr_backdrop_frame(view.appearance.center, view.appearance.edge, 0., now, false);
         let foreground = hsla(view.colors.foreground);
         let header = div()
             .h(at(BUTTON_SKIP * 2. + BUTTON))
@@ -384,7 +398,7 @@ impl QiroApp {
             .relative()
             .w(at(BOX_WIDTH))
             .overflow_hidden()
-            .child(self.qr_backdrop(view, card_rect, cx))
+            .child(qr_backdrop(view, card_rect, backdrop))
             .child(
                 div()
                     .relative()
@@ -499,6 +513,80 @@ impl QiroApp {
             )
             .on_click(cx.listener(|this, _, window, cx| this.qr_share(window, cx))),
         )
+    }
+}
+
+/// The backdrop: the edge color and the gradient centered on the card,
+/// spreading over the previous one behind a glowing ring, clipped to the
+/// box's rounded corners.
+fn qr_backdrop(view: &QrView, card: Rect, backdrop: Backdrop) -> Div {
+    let (cx0, cy0) = card.center();
+    let tint = hsla(wave_tint(view.appearance.center));
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .rounded(px(BOX_RADIUS))
+        .bg(hsla(view.appearance.edge))
+        .child(
+            canvas(
+                |_, _, _| {},
+                move |bounds, (), window, _| {
+                    let middle = bounds.origin + point(at(cx0), at(cy0));
+                    let square = |radius: f64| {
+                        Bounds::centered_at(middle, size(at(2. * radius), at(2. * radius)))
+                    };
+                    let placed = square(super::art::backdrop_radius());
+                    let corners = Corners::all(px(BOX_RADIUS));
+                    let paint = |image, part, corners, window: &mut Window| {
+                        let _ = window.paint_image(part, placed, corners, image, 0, false);
+                    };
+                    let Some(image) = backdrop.image else {
+                        return;
+                    };
+                    let Some((old, wave, _)) = backdrop.before else {
+                        paint(image, bounds, corners, window);
+                        return;
+                    };
+                    window.with_rounded_content_mask(bounds, corners, |window| {
+                        paint(old, bounds, Corners::default(), window);
+                        let circle = Corners::all(at(wave.radius));
+                        paint(image, square(wave.radius), circle, window);
+                        paint_glow(&wave, tint, square, window);
+                    });
+                },
+            )
+            .size_full(),
+        )
+}
+
+/// The ring of light on the wave's front, brightest on it (tdesktop
+/// `PaintWaveGlow`), as thin rings: GPUI has no radial gradient.
+fn paint_glow(
+    wave: &Wave,
+    tint: Hsla,
+    square: impl Fn(f64) -> Bounds<Pixels>,
+    window: &mut Window,
+) {
+    const RING: f64 = 3.;
+    let rings = (2. * wave.glow_half / RING).ceil() as usize;
+    for index in 0..rings {
+        let inner = wave.radius - wave.glow_half + RING * index as f64;
+        if inner < 0. {
+            continue;
+        }
+        let outer = inner + RING;
+        let off = (inner + RING / 2. - wave.radius).abs() / wave.glow_half;
+        let alpha = wave.glow_alpha * (1. - off).max(0.);
+        window.paint_quad(quad(
+            square(outer),
+            Corners::all(at(outer)),
+            transparent_black(),
+            Edges::all(at(RING)),
+            tint.opacity(alpha as f32),
+            BorderStyle::Solid,
+        ));
     }
 }
 

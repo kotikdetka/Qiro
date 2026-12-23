@@ -1,20 +1,113 @@
 //! The bar that replaces the conversation header while messages are
-//! selected: Forward N, Delete N, Copy, Download, Save, Save as HTML,
-//! Unpin, Report N and Cancel (tdesktop `TopBarWidget` selection mode).
+//! selected (tdesktop `TopBarWidget` selection mode): Forward N and
+//! Delete N as accent pills, Cancel as plain accent text. What only Qiro
+//! offers over a selection (copy, download, save, unpin, report) sits in
+//! the ⋮ menu before Cancel.
 //! Each button is built in its own function, so a debug build does not
 //! reserve all of them in one frame (docs/decisions/main-thread-stack.md).
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
+use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::ids::ChatId;
-use qiro::lang::{keys, tr, tr_with};
+use qiro::lang::{keys, tr};
+
+/// `defaultActiveButton`: height, side padding, and the gap to its count.
+const PILL_HEIGHT: f32 = 34.;
+const PILL_PAD_X: f32 = 17.;
+const COUNT_GAP: f32 = 7.;
+/// `topBarActionSkip`: from the edges and between the buttons.
+const ACTION_SKIP: f32 = 10.;
+/// `defaultLightButton`: Cancel's side padding.
+const CANCEL_PAD_X: f32 = 9.;
+/// The buttons' text (`semiboldFont`).
+const LABEL_SIZE: f32 = 13.;
+
+/// An entry of the bar's ⋮ menu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum SelectionExtra {
+    Copy,
+    Download,
+    Save,
+    SaveHtml,
+    Unpin,
+    Report,
+}
+
+impl SelectionExtra {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Copy => tr(keys::CONTEXT_COPY_SELECTED_ITEMS),
+            Self::Download => tr(keys::Q_CHAT_DOWNLOAD_SELECTED),
+            Self::Save => tr(keys::Q_CHAT_SAVE_SELECTED),
+            Self::SaveHtml => tr(keys::CONTEXT_SAVE_HTML),
+            Self::Unpin => tr(keys::Q_CHAT_UNPIN_SELECTED),
+            Self::Report => tr(keys::Q_CHAT_REPORT),
+        }
+    }
+
+    fn icon(self) -> IconName {
+        match self {
+            Self::Copy => IconName::Copy,
+            Self::Download => IconName::Download,
+            Self::Save => IconName::Folder,
+            Self::SaveHtml => IconName::FileText,
+            Self::Unpin => IconName::PinOff,
+            Self::Report => IconName::Flag,
+        }
+    }
+
+    pub(super) fn run(self, app: &mut QiroApp, window: &mut Window, cx: &mut Context<QiroApp>) {
+        match self {
+            Self::Copy => app.copy_selection_text(cx),
+            Self::Download => app.download_selection(cx),
+            Self::Save => app.save_selection(cx),
+            Self::SaveHtml => app.save_selection_html(window, cx),
+            Self::Unpin => {
+                if let Some(draft) = app.forward_draft() {
+                    app.confirm_unpin(
+                        draft.from_chat_id,
+                        draft.message_ids,
+                        crate::ui::pin_box::UnpinOrigin::Selection,
+                        window,
+                        cx,
+                    );
+                }
+            }
+            Self::Report => app.report_selection(window, cx),
+        }
+    }
+}
 
 impl QiroApp {
-    /// The bar, slid `slide` (`0..=1`) of the way in over the header.
+    /// What the ⋮ menu offers for the selection now, in its order.
+    pub(super) fn selection_extras(&self, chat_id: ChatId) -> Vec<SelectionExtra> {
+        [
+            (SelectionExtra::Copy, true),
+            (
+                SelectionExtra::Download,
+                !self.selection_missing_files(chat_id).is_empty(),
+            ),
+            (SelectionExtra::Save, self.selection_has_media(chat_id)),
+            (
+                SelectionExtra::SaveHtml,
+                self.selection_html_target(chat_id).is_some(),
+            ),
+            (SelectionExtra::Unpin, self.selection_unpinnable(chat_id)),
+            (SelectionExtra::Report, self.selection_reportable(chat_id)),
+        ]
+        .into_iter()
+        .filter_map(|(extra, offered)| offered.then_some(extra))
+        .collect()
+    }
+
+    /// The bar, slid `slide` (`0..=1`) of the way in over the header. It
+    /// has no fill of its own: the header's block shows through.
     #[inline(never)]
     pub(super) fn selection_bar(
         &self,
@@ -28,8 +121,6 @@ impl QiroApp {
             .selection
             .try_borrow()
             .map_or(0, |fx| fx.last_count);
-        // Web K's selection plate buttons are pills (`.chat-input-plate-button`).
-        let rounded = super::chrome::bars::action_rounding(self.chrome_metrics());
         div()
             .id("selection-bar")
             .absolute()
@@ -38,71 +129,86 @@ impl QiroApp {
             .h_full()
             .top(relative(-(1. - slide)))
             .occlude()
-            .px_4()
+            .px(px(ACTION_SKIP))
             .flex()
             .items_center()
-            .gap_2()
-            .bg(cx.theme().background)
-            .border_b_1()
-            .border_color(cx.theme().border)
+            .gap(px(ACTION_SKIP))
             .when(self.selection_forwardable(chat_id), |bar| {
-                bar.child(selection_forward_button(count, rounded, cx))
+                bar.child(selection_forward_button(count, cx))
             })
-            .child(selection_delete_button(count, rounded, cx))
-            .child(selection_copy_button(rounded, cx))
-            .when(!self.selection_missing_files(chat_id).is_empty(), |bar| {
-                bar.child(selection_download_button(rounded, cx))
-            })
-            .when(self.selection_has_media(chat_id), |bar| {
-                bar.child(selection_save_button(rounded, cx))
-            })
-            .when(self.selection_html_target(chat_id).is_some(), |bar| {
-                bar.child(self.selection_html_button(cx).rounded(rounded))
-            })
-            .when(self.selection_unpinnable(chat_id), |bar| {
-                bar.child(selection_unpin_button(rounded, cx))
-            })
-            .when(self.selection_reportable(chat_id), |bar| {
-                bar.child(selection_report_button(count, rounded, cx))
-            })
+            .child(selection_delete_button(count, cx))
             .child(div().flex_1())
-            .child(selection_cancel_button(rounded, cx))
+            .child(selection_more_button(self.selection_extras(chat_id), cx))
+            .child(selection_cancel_button(cx))
             .into_any_element()
     }
 }
 
-#[inline(never)]
-fn selection_forward_button(
-    count: usize,
-    rounded: ButtonRounded,
-    cx: &mut Context<QiroApp>,
-) -> AnyElement {
-    Button::new("selection-forward")
-        .rounded(rounded)
-        .label(tr_with(
-            keys::Q_CHAT_FORWARD_2,
-            &[("count", &count.to_string())],
-        ))
+/// `defaultActiveButton`: an accent pill, the label in capitals and the
+/// count dimmed after it.
+pub(super) fn action_pill(id: &'static str, label: &str, count: Option<usize>, cx: &App) -> Button {
+    let ink = cx.theme().primary_foreground;
+    let label = label.to_uppercase();
+    let spoken = match count {
+        Some(count) => format!("{label} {count}"),
+        None => label.clone(),
+    };
+    Button::new(id)
         .primary()
-        .on_click(cx.listener(|this, _, window, cx| {
-            this.open_forward_picker(window, cx);
-        }))
-        .into_any_element()
+        .rounded_full()
+        .h(px(PILL_HEIGHT))
+        .px(px(PILL_PAD_X))
+        .accessibility_label(spoken)
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(COUNT_GAP))
+                .text_size(px(LABEL_SIZE))
+                .font_semibold()
+                .child(label)
+                .when_some(count, |this, count| {
+                    // `activeButtonSecondaryFg`.
+                    this.child(div().text_color(ink.opacity(0.6)).child(count.to_string()))
+                }),
+        )
+}
+
+/// `defaultLightButton`: accent capitals with a fill only under the pointer.
+pub(super) fn light_pill(id: &'static str, label: &str, cx: &App) -> Button {
+    let label = label.to_uppercase();
+    Button::new(id)
+        .ghost()
+        .rounded_full()
+        .h(px(PILL_HEIGHT))
+        .px(px(CANCEL_PAD_X))
+        .accessibility_label(label.clone())
+        .child(
+            div()
+                .text_size(px(LABEL_SIZE))
+                .font_semibold()
+                .text_color(cx.theme().primary)
+                .child(label),
+        )
 }
 
 #[inline(never)]
-fn selection_delete_button(
-    count: usize,
-    rounded: ButtonRounded,
-    cx: &mut Context<QiroApp>,
-) -> AnyElement {
-    Button::new("selection-delete")
-        .rounded(rounded)
-        .label(tr_with(
-            keys::Q_CHAT_DELETE,
-            &[("count", &count.to_string())],
-        ))
-        .primary()
+fn selection_forward_button(count: usize, cx: &mut Context<QiroApp>) -> AnyElement {
+    action_pill(
+        "selection-forward",
+        tr(keys::CONTEXT_FORWARD_MSG),
+        Some(count),
+        cx,
+    )
+    .on_click(cx.listener(|this, _, window, cx| {
+        this.open_forward_picker(window, cx);
+    }))
+    .into_any_element()
+}
+
+#[inline(never)]
+fn selection_delete_button(count: usize, cx: &mut Context<QiroApp>) -> AnyElement {
+    action_pill("selection-delete", tr(keys::BOX_DELETE), Some(count), cx)
         .on_click(cx.listener(|this, _, window, cx| {
             this.confirm_delete_selection(window, cx);
         }))
@@ -110,90 +216,34 @@ fn selection_delete_button(
 }
 
 #[inline(never)]
-fn selection_copy_button(rounded: ButtonRounded, cx: &mut Context<QiroApp>) -> AnyElement {
-    Button::new("selection-copy")
-        .rounded(rounded)
-        .label(tr(keys::Q_CHAT_COPY_AS_TEXT))
-        .secondary()
-        .tooltip(tr(keys::CONTEXT_COPY_SELECTED_ITEMS))
-        .on_click(cx.listener(|this, _, _, cx| {
-            this.copy_selection_text(cx);
-        }))
-        .into_any_element()
-}
-
-#[inline(never)]
-fn selection_download_button(rounded: ButtonRounded, cx: &mut Context<QiroApp>) -> AnyElement {
-    Button::new("selection-download")
-        .rounded(rounded)
-        .label(tr(keys::Q_CHAT_DOWNLOAD))
-        .secondary()
-        .tooltip(tr(keys::Q_CHAT_DOWNLOAD_SELECTED))
-        .on_click(cx.listener(|this, _, _, cx| {
-            this.download_selection(cx);
-        }))
-        .into_any_element()
-}
-
-#[inline(never)]
-fn selection_save_button(rounded: ButtonRounded, cx: &mut Context<QiroApp>) -> AnyElement {
-    Button::new("selection-save")
-        .rounded(rounded)
-        .label(tr(keys::SETTINGS_SAVE))
-        .secondary()
-        .tooltip(tr(keys::Q_CHAT_SAVE_SELECTED))
-        .on_click(cx.listener(|this, _, _, cx| {
-            this.save_selection(cx);
-        }))
-        .into_any_element()
-}
-
-#[inline(never)]
-fn selection_unpin_button(rounded: ButtonRounded, cx: &mut Context<QiroApp>) -> AnyElement {
-    Button::new("selection-unpin")
-        .rounded(rounded)
-        .label(tr(keys::CONTEXT_UNPIN_FROM_TOP))
-        .secondary()
-        .tooltip(tr(keys::Q_CHAT_UNPIN_SELECTED))
-        .on_click(cx.listener(move |this, _, window, cx| {
-            if let Some(draft) = this.forward_draft() {
-                this.confirm_unpin(
-                    draft.from_chat_id,
-                    draft.message_ids,
-                    crate::ui::pin_box::UnpinOrigin::Selection,
-                    window,
-                    cx,
-                );
+fn selection_more_button(extras: Vec<SelectionExtra>, cx: &mut Context<QiroApp>) -> AnyElement {
+    let owner = cx.entity().downgrade();
+    Button::new("selection-more")
+        .icon(Icon::new(IconName::EllipsisVertical).text_color(cx.theme().muted_foreground))
+        .ghost()
+        .rounded_full()
+        .tooltip(tr(keys::PROFILE_ACTION_SHORT_MORE))
+        .dropdown_menu(move |mut menu, _, _| {
+            for extra in extras.iter().copied() {
+                let owner = owner.clone();
+                let item = PopupMenuItem::new(extra.label()).icon(extra.icon());
+                let item = if extra == SelectionExtra::Report {
+                    item.danger()
+                } else {
+                    item
+                };
+                menu = menu.item(item.on_click(move |_, window, cx| {
+                    let _ = owner.update(cx, |this, cx| extra.run(this, window, cx));
+                }));
             }
-        }))
+            menu
+        })
         .into_any_element()
 }
 
 #[inline(never)]
-fn selection_report_button(
-    count: usize,
-    rounded: ButtonRounded,
-    cx: &mut Context<QiroApp>,
-) -> AnyElement {
-    Button::new("selection-report")
-        .rounded(rounded)
-        .label(tr_with(
-            keys::Q_CHAT_REPORT_2,
-            &[("count", &count.to_string())],
-        ))
-        .secondary()
-        .on_click(cx.listener(|this, _, window, cx| {
-            this.report_selection(window, cx);
-        }))
-        .into_any_element()
-}
-
-#[inline(never)]
-fn selection_cancel_button(rounded: ButtonRounded, cx: &mut Context<QiroApp>) -> AnyElement {
-    Button::new("selection-cancel")
-        .rounded(rounded)
-        .label(tr(keys::CANCEL))
-        .secondary()
+fn selection_cancel_button(cx: &mut Context<QiroApp>) -> AnyElement {
+    light_pill("selection-cancel", tr(keys::CANCEL), cx)
         .on_click(cx.listener(|this, _, window, cx| {
             this.end_selection(window, cx);
         }))

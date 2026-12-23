@@ -27,6 +27,7 @@ pub const OVERLAY_URL: &str = "qiro://localhost/index.html?overlay=1";
 
 const INDEX_HTML: &str = include_str!("shell/index.html");
 const PAGE_CSS: &str = include_str!("shell/page.css");
+const ICONS_CSS: &str = include_str!("shell/icons.css");
 const PAGE_JS: &str = include_str!("shell/page.js");
 
 /// `(mime, body)` of one shell asset, by path without the leading slash.
@@ -34,6 +35,7 @@ pub fn asset(path: &str) -> Option<(&'static str, &'static str)> {
     match path {
         "" | "index.html" => Some(("text/html; charset=utf-8", INDEX_HTML)),
         "page.css" => Some(("text/css; charset=utf-8", PAGE_CSS)),
+        "icons.css" => Some(("text/css; charset=utf-8", ICONS_CSS)),
         "page.js" => Some(("text/javascript; charset=utf-8", PAGE_JS)),
         _ => None,
     }

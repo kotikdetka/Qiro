@@ -147,6 +147,8 @@
     set('--button-text', t.button_text_color, '#ffffff');
     set('--destructive', t.destructive_text_color, '#dc2626');
     const scheme = t.color_scheme === 'dark' ? 'dark' : 'light';
+    set('--menu-bg', scheme === 'light' && t.bg_color,
+      'color-mix(in srgb, var(--text) 7%, var(--secondary-bg))');
     if (isOverlay) {
       menu.style.colorScheme = scheme;
       popupBackdrop.style.colorScheme = scheme;
@@ -197,6 +199,7 @@
       button.setAttribute('role', 'menuitem');
       button.textContent = item.label;
       button.dataset.index = String(index);
+      button.dataset.id = item.id;
       button.addEventListener('click', function () {
         closeMenu();
         if (item.id === 'settings') {

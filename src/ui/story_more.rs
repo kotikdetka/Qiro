@@ -664,7 +664,7 @@ impl QiroApp {
         }
     }
 
-    /// What the ⋯ menu entries open under the story: the share panel, the
+    /// What the ⋯ menu entries open over the story: the share panel, the
     /// close-friends editor, the notice and the story-page operation.
     pub(super) fn story_more_row(&self, cx: &mut Context<Self>) -> AnyElement {
         if self.stories.viewer.current().is_none() {
@@ -678,29 +678,25 @@ impl QiroApp {
             column = column.child(self.close_friends_panel(cx));
         }
         if let Some(notice) = self.stories.viewer_ui().notice.clone() {
-            column = column.child(
-                div()
-                    .text_xs()
-                    .text_color(chrome::secondary())
-                    .child(notice),
-            );
+            column = column.child(chrome::note(chrome::secondary(), notice));
         }
         if let Some(op) = self.viewer_story_page_op() {
             use qiro::story_page::StoryPageOpState as S;
             match op.state {
                 S::Sending { .. } | S::Checking { .. } => {
-                    column = column.child(
-                        div()
-                            .text_xs()
-                            .text_color(chrome::secondary())
-                            .child(format!("{}…", op.kind.label())),
-                    );
+                    column = column.child(chrome::note(
+                        chrome::secondary(),
+                        format!("{}…", op.kind.label()),
+                    ));
                 }
                 S::Failed { reason, .. } => {
-                    column = column.child(div().text_xs().text_color(danger()).child(tr_with(
-                        keys::Q_CORE_FAILED_2,
-                        &[("kind", op.kind.label()), ("reason", &reason.to_string())],
-                    )));
+                    column = column.child(chrome::note(
+                        danger().into(),
+                        tr_with(
+                            keys::Q_CORE_FAILED_2,
+                            &[("kind", op.kind.label()), ("reason", &reason.to_string())],
+                        ),
+                    ));
                 }
                 S::Succeeded { .. } => {}
             }
@@ -924,14 +920,17 @@ impl QiroApp {
     /// for its own frames while the clip plays, so no tick is needed.
     pub(super) fn story_video_element(&self, still: Option<PathBuf>) -> Option<AnyElement> {
         let player = self.stories.video.player()?;
-        let (w, h) = (px(360.), px(640.));
+        let (w, h) = (
+            px(self.stories.layout.width),
+            px(self.stories.layout.height),
+        );
         Some(
             div()
                 .relative()
                 .w(w)
                 .h(h)
-                .rounded(px(16.))
-                .overflow_hidden()
+                .rounded(px(chrome::MEDIA_RADIUS))
+                .clip_rounded()
                 .bg(chrome::frame_bg())
                 .children(still.map(|path| {
                     img(path)

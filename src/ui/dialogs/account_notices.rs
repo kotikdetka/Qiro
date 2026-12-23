@@ -187,7 +187,6 @@ impl QiroApp {
                 .id("unconfirmed-login-banner")
                 .role(Role::Group)
                 .aria_label(tr(keys::Q_OPS_NEW_LOGIN))
-                .w_full()
                 .flex_none()
                 .flex()
                 .flex_col()
@@ -195,8 +194,7 @@ impl QiroApp {
                 .gap_2()
                 .px_3()
                 .py_3()
-                .border_b_1()
-                .border_color(cx.theme().border)
+                .map(crate::ui::chrome::bars::notice_tile)
                 .bg(cx.theme().warning.opacity(0.1))
                 .child(
                     div()

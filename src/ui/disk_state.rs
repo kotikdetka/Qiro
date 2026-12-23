@@ -539,13 +539,11 @@ impl QiroApp {
             };
             let settings_can_show = self.pane_mode() != PaneMode::Connecting;
             h_flex()
-                // square: a full-width banner.
-                .w_full()
+                // square: notice_tile rounds it.
                 .flex_none()
                 .pr_4()
+                .map(crate::ui::chrome::bars::notice_tile)
                 .bg(cx.theme().warning.opacity(0.1))
-                .border_b_1()
-                .border_color(cx.theme().border)
                 .child(
                     Alert::warning("disk-low", message)
                         .text_color(cx.theme().foreground)

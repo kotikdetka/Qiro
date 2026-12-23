@@ -5,6 +5,7 @@
 
 use super::super::app::QiroApp;
 use super::data_storage::format_storage_bytes;
+use crate::ui::settings_window::rows::ROW_TITLE_SIZE;
 use crate::ui::settings_window::rows::{ROW_TEXT_X, group, switch_row};
 use gpui_kit::component::button::*;
 use gpui_kit::component::*;
@@ -47,7 +48,7 @@ impl QiroApp {
                     .child(
                         div()
                             .id("download-folder-path")
-                            .text_sm()
+                            .text_size(ROW_TITLE_SIZE)
                             .truncate()
                             .child(shown),
                     )
@@ -177,13 +178,13 @@ impl QiroApp {
                     .child(
                         div()
                             .font_semibold()
-                            .text_sm()
+                            .text_size(ROW_TITLE_SIZE)
                             .child(tr(keys::LOCAL_STORAGE_DEVICE_TOTAL)),
                     )
                     .child(
                         div()
                             .id("network-usage-total")
-                            .text_sm()
+                            .text_size(ROW_TITLE_SIZE)
                             .child(format_storage_bytes(total.total())),
                     ),
             )
@@ -237,7 +238,7 @@ impl QiroApp {
                     .gap_2()
                     .child(
                         div()
-                            .text_sm()
+                            .text_size(ROW_TITLE_SIZE)
                             .child(tr(keys::Q_OPS_RESET_THE_STATISTICS_THE_COUNTERS)),
                     )
                     .child(
@@ -269,7 +270,7 @@ impl QiroApp {
                     div().flex().child(
                         Button::new("network-usage-reset")
                             .label(tr(keys::Q_OPS_RESET_STATISTICS))
-                            .outline()
+                            .secondary()
                             .small()
                             .loading(resetting)
                             .disabled(resetting)
@@ -334,8 +335,17 @@ fn network_group_block(
             .flex()
             .items_center()
             .justify_between()
-            .child(div().text_sm().font_medium().child(group.label()))
-            .child(div().text_sm().child(format_storage_bytes(total.total()))),
+            .child(
+                div()
+                    .text_size(ROW_TITLE_SIZE)
+                    .font_medium()
+                    .child(group.label()),
+            )
+            .child(
+                div()
+                    .text_size(ROW_TITLE_SIZE)
+                    .child(format_storage_bytes(total.total())),
+            ),
     );
     for (kind, traffic) in usage.rows(group) {
         let mut right = format!(

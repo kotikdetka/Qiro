@@ -23,6 +23,7 @@ impl FooterMeta {
                 message,
             ),
             effect: None,
+            on_picture: false,
             forward_drag: None,
         }
     }
@@ -33,6 +34,12 @@ impl FooterMeta {
         effect: Option<crate::ui::message_effect_badge::FooterEffect>,
     ) -> Self {
         self.effect = effect;
+        self
+    }
+
+    /// Whether the footer lies on a picture's dark pill, where it is white.
+    pub(in crate::ui) fn on_picture(mut self, on_picture: bool) -> Self {
+        self.on_picture = on_picture;
         self
     }
 
@@ -180,6 +187,7 @@ mod tests {
             imported: false,
             tooltip: Some("Sent".to_string()),
             effect: None,
+            on_picture: false,
             forward_drag: ForwardDrag::begin(ChatId(1), MessageId(2), &[], false, |_| true).ok(),
         };
         assert_eq!(interactive_views(meta.clone(), cx), 1, "the row's own");

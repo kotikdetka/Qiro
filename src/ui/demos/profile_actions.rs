@@ -20,6 +20,11 @@ register_demos![
     )
     .setup(QiroApp::demo_profile_user),
     DemoSpec::chats(
+        "ready-profile-gifts",
+        "screenshot demo — profile with a worn gift, pinned gifts and a TON balance"
+    )
+    .setup(QiroApp::demo_profile_gifts),
+    DemoSpec::chats(
         "ready-profile-group",
         "screenshot demo — group profile actions"
     )
@@ -179,6 +184,52 @@ impl QiroApp {
         }
         self.open_info_panel_target(InfoPanelTarget::User(PROFILE_USER), window, cx);
         self.set_note(StatusNote::silent("screenshot demo — contact profile"));
+        cx.notify();
+    }
+
+    /// The contact with a worn collectible, six pinned gifts around the
+    /// avatar and a public wallet card.
+    fn demo_profile_gifts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.demo_profile_user(window, cx);
+        let Some(session) = self.demo_session.as_mut() else {
+            return;
+        };
+        let chat = ChatId(PROFILE_USER);
+        let full = session.request_for_user(RequestPurpose::GetUserFullInfo, PROFILE_USER);
+        let purpose = RequestPurpose::Media(qiro::state::MediaPurpose::GetPinnedGifts);
+        let gifts = session.request(purpose, Some(chat));
+        session
+            .media
+            .pinned_gifts
+            .entry(chat.0)
+            .or_default()
+            .begin_with(gifts);
+        let path = crate::ui::demo::demo_media_allowlist().join("demo-gift-model.tgs");
+        let file = crate::ui::demo::demo_file_json(7_310, &path.to_string_lossy(), true);
+        let colors = [0x3E7CB8, 0xB85C3E, 0x5CA05A, 0x8A5CB8, 0xB8983E, 0x3EA8A0];
+        let list: Vec<String> = (1..)
+            .zip(colors)
+            .map(|(n, center)| {
+                format!(
+                    r#"{{"received_gift_id":"g{n}","is_pinned":true,"date":1760000000,"gift":{{"@type":"sentGiftUpgraded","gift":{{"@type":"upgradedGift","id":"{n}","title":"Low Rider","number":{n},"model":{{"name":"Demo","sticker":{{"@type":"sticker","id":"{n}","set_id":"0","width":512,"height":512,"emoji":"⭐","format":{{"@type":"stickerFormatTgs"}},"full_type":{{"@type":"stickerFullTypeRegular"}},"thumbnail":null,"sticker":{file}}}}},"backdrop":{{"colors":{{"center_color":{center},"edge_color":{center}}}}}}}}}}}"#
+                )
+            })
+            .collect();
+        let jsons = [
+            format!(
+                r#"{{"@type":"updateUser","user":{{"id":{PROFILE_USER},"first_name":"Lena","last_name":"Vogel","phone_number":"15550101081","is_contact":true,"is_premium":true,"emoji_status":{{"@type":"emojiStatus","type":{{"@type":"emojiStatusTypeUpgradedGift","upgraded_gift_id":"99","gift_title":"Low Rider #10003","model_custom_emoji_id":"7001","symbol_custom_emoji_id":"0","backdrop_colors":{{"center_color":10116658,"edge_color":6176815,"symbol_color":3807254,"text_color":14533631}}}},"expiration_date":0}},"usernames":{{"@type":"usernames","active_usernames":["lenavogel"],"disabled_usernames":[],"editable_username":"lenavogel"}},"type":{{"@type":"userTypeRegular"}}}}}}"#
+            ),
+            format!(
+                r#"{{"@type":"userFullInfo","@extra":"{}","bio":{{"@type":"formattedText","text":"Product designer, Berlin.","entities":[]}},"can_be_called":true,"ton_wallet_card":{{"@type":"tonWalletCard","address":"UQDemoDemoDemoDemoDemoDemoDemoDemoDemoDemoDemoDemo","gram_amount":"901645000","stickers":[],"background_nft_address":""}}}}"#,
+                full.0
+            ),
+            format!(
+                r#"{{"@type":"receivedGifts","@extra":"{}","total_count":6,"next_offset":"","gifts":[{}]}}"#,
+                gifts.0,
+                list.join(",")
+            ),
+        ];
+        apply_all(session, &self.demo_ui.sink, &self.demo_ui.seq, &jsons);
         cx.notify();
     }
 

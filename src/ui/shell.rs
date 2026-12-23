@@ -451,7 +451,10 @@ impl QiroShell {
                     let dialog = if in_settings {
                         super::settings_window::as_settings_sheet(dialog, window, cx)
                             .back_button(true)
-                    } else if spec.kind == DialogKind::PeerQr {
+                    } else if matches!(
+                        spec.kind,
+                        DialogKind::PeerQr | DialogKind::CollectibleInfo | DialogKind::JumpToDate
+                    ) {
                         // Drawn at one fixed width: narrower cuts it.
                         dialog.centered()
                     } else if dialog.is_bare(super::confirm_boxes::CONFIRM_WIDTH) {

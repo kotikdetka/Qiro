@@ -144,6 +144,8 @@ pub enum ManageLabel {
 /// One entry of the profile's More menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProfileMenuEntry {
+    /// The profile card as a picture to copy or send.
+    ProfileScreenshot,
     AutoDelete,
     AddContact,
     ShareContact,
@@ -233,6 +235,7 @@ pub fn profile_menu_entries(facts: &MenuFacts) -> Vec<ProfileMenuEntry> {
         }
     };
     let channel = kind == ProfilePeerKind::Channel;
+    push(kind.is_user() && !kind.is_bot(), ProfileScreenshot);
     push(facts.can_auto_delete, AutoDelete);
     push(user && !facts.is_contact && !kind.is_bot(), AddContact);
     push(kind.is_user() && facts.has_phone, ShareContact);

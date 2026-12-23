@@ -22,15 +22,15 @@ pub(in crate::ui) const CARD_GAP: f32 = 10.;
 const ROW_HEIGHT: f32 = 40.;
 /// A row's hover fill is a pill: half its height.
 pub(in crate::ui) const ROW_RADIUS: f32 = ROW_HEIGHT / 2.;
-/// A row's title and value: Segoe UI 15 reads as mokaGram's Inter 14.
-pub(in crate::ui) const ROW_TITLE_SIZE: Rems = Rems(15. / 16.);
+/// A row's title and value (Telegram Desktop `boxTextStyle`).
+pub(in crate::ui) const ROW_TITLE_SIZE: Rems = Rems(14. / 16.);
 /// The line under a title and the note under a card.
 pub(in crate::ui) const ROW_CAPTION_SIZE: Rems = Rems(13. / 16.);
 /// Text of a row without an icon, from the row's edge.
 pub(in crate::ui) const ROW_TEXT_X: f32 = 22.;
 /// A row's icon from the row's edge; its title starts at 60.
-const ROW_ICON_X: f32 = 20.;
-const ROW_TITLE_X: f32 = 60.;
+pub(in crate::ui) const ROW_ICON_X: f32 = 20.;
+pub(in crate::ui) const ROW_TITLE_X: f32 = 60.;
 /// mokaGram `CustomizeBox`: the icon's 30 px plate, 16 in from the card
 /// (the card's own 4 px pad counted).
 const ICON_PLATE: f32 = 30.;

@@ -83,6 +83,10 @@
 "lng_cloud_password_wrong" = "Wrong cloud password";
 "lng_collectible_learn_more" = "Learn More";
 "lng_collectible_phone_copied" = "Phone number copied to clipboard.";
+"lng_collectible_phone_info" = "This phone number was bought on **Fragment** on {date} for {price}";
+"lng_collectible_phone_title" = "{phone} is a collectible phone number that belongs to";
+"lng_collectible_username_info" = "This username was bought on **Fragment** on {date} for {price}";
+"lng_collectible_username_title" = "{username} is a collectible username that belongs to";
 "lng_contact_details_address" = "Address";
 "lng_contacts_header" = "Contacts";
 "lng_context_copy_link" = "Copy Link";
@@ -438,8 +442,6 @@
 "qro_money_choose_when_winners_of_your_group" = "Choose when winners of your group will be randomly selected. Up to {max_days} days ahead.";
 "qro_money_collect_your_reward_using_fragment" = "Collect your reward using Fragment, a third-party platform used by advertisers to pay for ads.";
 "qro_money_collectible_gift_name_e_g" = "Collectible gift name, e.g. PlushPepe-123";
-"qro_money_collectible_phone_bought" = "This phone number was bought on ";
-"qro_money_collectible_username_bought" = "This username was bought on ";
 "qro_money_collectibles" = "Collectibles";
 "qro_money_collection_name" = "Collection name";
 "qro_money_collections" = "Collections";
@@ -559,7 +561,6 @@
 "qro_money_for_stars" = "{amount} for {star_count} Stars";
 "qro_money_for_publishing_anytime" = " for publishing anytime.";
 "qro_money_forgot_password" = "Forgot password?";
-"qro_money_fragment_on_for" = "{prefix}Fragment on {date} for";
 "qro_money_free" = "Free";
 "qro_money_free_paid_by_telegram" = "Free (paid by Telegram)";
 "qro_money_from" = "From";

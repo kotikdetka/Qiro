@@ -2,6 +2,7 @@
 
 use super::pump_scan::PumpKey;
 use super::*;
+use crate::ui::chrome::bars::BarLine;
 use crate::ui::settings_window::rows::{group, link_row, switch_row};
 use qiro::lang::{keys, tr, tr_with, trn};
 
@@ -30,8 +31,6 @@ impl QiroApp {
         let to = model.to;
         let from = model.from;
         let owner = cx.entity().downgrade();
-        let theme = cx.theme();
-        let border = theme.border;
         let menu = Button::new("translate-bar-menu")
             .icon(gpui_kit::assets::IconName::EllipsisVertical)
             .ghost()
@@ -88,9 +87,7 @@ impl QiroApp {
                 .flex_none()
                 .items_center()
                 .min_h(px(40.))
-                .border_b_1()
-                .border_color(border)
-                .bg(bg_canvas())
+                .map(|this| self.bar_frame(this, BarLine::Under, cx))
                 .child(
                     div()
                         .id("translate-bar-toggle")
@@ -165,9 +162,7 @@ impl QiroApp {
                 .px_3()
                 .py_1()
                 .min_h(px(40.))
-                .border_b_1()
-                .border_color(cx.theme().border)
-                .bg(bg_canvas())
+                .map(|this| self.bar_frame(this, BarLine::Under, cx))
                 .child(div().flex_1().min_w_0().text_sm().child(text))
                 .child(
                     Button::new("translate-toast-action")

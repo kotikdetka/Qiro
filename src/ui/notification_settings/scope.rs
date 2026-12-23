@@ -2,6 +2,7 @@
 //! exceptions.
 
 use super::*;
+use crate::ui::settings_window::rows::ROW_TITLE_SIZE;
 use crate::ui::settings_window::rows::{link_row, switch_row};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenu, PopupMenuItem};
@@ -475,7 +476,7 @@ impl QiroApp {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .text_sm()
+                    .text_size(ROW_TITLE_SIZE)
                     .child(tr(keys::Q_PREFS_COULD_NOT_LOAD_NOTIFICATION_DEFAULTS))
                     .child(
                         Button::new(format!("scope-retry-{scope:?}"))
@@ -499,7 +500,7 @@ impl QiroApp {
                         .flex()
                         .items_center()
                         .justify_between()
-                        .child(div().font_semibold().text_sm().child(scope.label()))
+                        .child(div().text_size(ROW_TITLE_SIZE).child(scope.label()))
                         .child(mute_menu),
                     cx,
                 ),
@@ -734,7 +735,7 @@ impl QiroApp {
                     .gap_2()
                     .child(
                         div()
-                            .text_sm()
+                            .text_size(ROW_TITLE_SIZE)
                             .min_w_0()
                             .truncate()
                             .child(crate::ui::bidi_line::name_line(title)),

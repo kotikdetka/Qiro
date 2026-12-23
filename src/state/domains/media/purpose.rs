@@ -29,6 +29,10 @@ pub enum MediaPurpose {
     GetProfileGifts {
         append: bool,
     },
+    /// The gifts around the profile's avatar: the first `getReceivedGifts`
+    /// page of the user or channel whose profile opened (pinned ones come
+    /// first). Response is `receivedGifts`.
+    GetPinnedGifts,
     /// The gallery's Playlist tab: `getUserProfileAudios`. Response is
     /// `audios`.
     GetProfileAudios {

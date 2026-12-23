@@ -29,6 +29,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         prepared: PreparedConnect,
     ) -> Self {
         let mut session = session;
+        session.private_reads = crate::state::PrivateReads::load(&prepared.paths.root);
         let run = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |since| since.as_nanos() as u64);

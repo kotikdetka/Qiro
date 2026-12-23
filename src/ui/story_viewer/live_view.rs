@@ -30,9 +30,8 @@ use qiro::state::{Session, unix_ms_now};
 use qiro::telegram::envelope::ParsedGroupCallMessage;
 use std::rc::Rc;
 
-/// The story frame (the viewer's media box).
-pub(super) const FRAME_W: f32 = 360.;
-pub(super) const FRAME_H: f32 = 640.;
+/// Where the toast and the pinned comments start, under the header.
+const BELOW_HEADER: f32 = 64.;
 /// tdesktop `FillBlurredBackground` darkens the backdrop by 48 / 255.
 const BACKDROP_SHADE: f32 = 48. / 255.;
 
@@ -247,12 +246,13 @@ impl QiroApp {
         let pinned_strip = (!pinned.is_empty()).then(|| live_pinned_strip(session, &pinned, cx));
         // tdesktop `DecideFrameResize`: cover when little is cut off, else
         // the whole picture over its blurred copy.
+        let (frame_w, frame_h) = (self.stories.layout.width, self.stories.layout.height);
         let size = player
             .as_ref()
             .filter(|player| player.has_live_frame())
             .and_then(VideoPlayer::picture_size);
         let expands = size.is_none_or(|(width, height)| {
-            frame_expands((FRAME_W, FRAME_H), (width as f32, height as f32))
+            frame_expands((frame_w, frame_h), (width as f32, height as f32))
         });
         let fit = if expands {
             ObjectFit::Cover
@@ -293,7 +293,7 @@ impl QiroApp {
                 .child(
                     video_frame(player)
                         .object_fit(fit)
-                        .corner_radii(Corners::all(px(6.)), hsla(0., 0., 0., 0.)),
+                        .corner_radii(Corners::all(px(chrome::MEDIA_RADIUS)), hsla(0., 0., 0., 0.)),
                 )
         });
         let overlay = self.live_story_overlay(player.as_ref(), key as u64, cx);
@@ -305,9 +305,9 @@ impl QiroApp {
                 // panel would close the viewer.
                 .occlude()
                 .relative()
-                .w(px(FRAME_W))
-                .h(px(FRAME_H))
-                .rounded(px(6.))
+                .w(px(frame_w))
+                .h(px(frame_h))
+                .rounded(px(chrome::MEDIA_RADIUS))
                 .overflow_hidden()
                 .bg(chrome::compose_bg())
                 .children(backdrop)
@@ -316,7 +316,7 @@ impl QiroApp {
                 .child(
                     div()
                         .absolute()
-                        .top(px(8.))
+                        .top(px(BELOW_HEADER))
                         .left(px(8.))
                         .right(px(8.))
                         .flex()

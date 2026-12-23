@@ -169,7 +169,7 @@ impl QiroApp {
         let presence = private_user.filter(|_| !saved).and_then(|user_id| {
             let user = session?.user(user_id)?;
             if user.is_bot {
-                Some(("bot".to_string(), false))
+                Some((qiro::profile_cover::status_line(user), false))
             } else {
                 let line = user.status.display();
                 (!line.is_empty()).then(|| (line, user.status.is_online()))
@@ -413,7 +413,7 @@ fn unread_divider(
     // ink.
     let ink = super::chrome::history_parts::MarkInk {
         bar: theme.sidebar,
-        pill: super::chat_palette::service_bg(theme.secondary),
+        pill: super::chat_palette::service_bg(),
         bar_text: theme.primary,
         pill_text: theme.secondary_foreground,
     };
@@ -465,11 +465,13 @@ pub(in crate::ui) fn pill_label(label: &str, cx: &App) -> Stateful<Div> {
     div()
         .id(SharedString::from(format!("day-{label}")))
         .px_3()
-        .py_0p5()
+        .pt(px(3.))
+        .pb(px(4.))
         .rounded_full()
-        .bg(super::chat_palette::service_bg(cx.theme().secondary))
-        .text_xs()
-        .font_medium()
+        .bg(super::chat_palette::service_bg())
+        .text_sm()
+        .line_height(px(16.))
+        .font_semibold()
         .text_color(cx.theme().secondary_foreground)
         .role(Role::Heading)
         .aria_label(SharedString::from(label.to_string()))
@@ -578,7 +580,7 @@ pub(super) enum ConversationPart {
 
 mod composer_field_view;
 mod conversation_part1;
-mod header_view;
+pub(super) mod header_view;
 pub(in crate::ui) use header_view::top_bar_button;
 mod history_message_list;
 mod history_reads;
@@ -621,7 +623,7 @@ impl QiroApp {
         super::chrome::history_parts::pane_note(
             title.into(),
             body.into(),
-            super::chat_palette::service_bg(theme.secondary),
+            super::chat_palette::service_bg(),
             theme.secondary_foreground,
         )
     }

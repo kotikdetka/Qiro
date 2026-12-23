@@ -84,21 +84,19 @@ impl QiroApp {
         self.session()?.sync.freeze.as_ref()?;
         Some(
             div()
-                // square: a full-width banner.
+                // square: notice_tile rounds it.
                 .id("frozen-account-banner")
                 .role(Role::Button)
                 .aria_label(tr(keys::Q_OPS_YOUR_ACCOUNT_IS_FROZEN_VIEW))
                 .tab_index(0)
                 .cursor_pointer()
-                .w_full()
                 .flex_none()
                 .flex()
                 .flex_col()
                 .items_center()
                 .px_3()
                 .py_2()
-                .border_b_1()
-                .border_color(cx.theme().border)
+                .map(crate::ui::chrome::bars::notice_tile)
                 .bg(cx.theme().danger.opacity(0.14))
                 .child(
                     div()
@@ -145,15 +143,13 @@ impl QiroApp {
             .id("live-share-strip")
             .role(Role::Group)
             .aria_label(tr(keys::Q_OPS_LIVE_LOCATION_SHARING))
-            .w_full()
             .flex_none()
             .flex()
             .flex_col()
             .gap_1()
             .px_3()
             .py_2()
-            .border_b_1()
-            .border_color(cx.theme().border)
+            .map(crate::ui::chrome::bars::notice_tile)
             .bg(cx.theme().primary.opacity(0.1))
             .child(
                 div()

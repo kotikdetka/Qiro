@@ -191,8 +191,6 @@ impl Session {
             .or_insert_with(|| placeholder_chat(chat_id));
         chat.title = title;
         chat.kind = kind;
-        chat.unread_count = unread_count;
-        chat.last_read_inbox_message_id = last_read_inbox_message_id;
         chat.last_read_outbox_message_id = last_read_outbox_message_id;
         if !saving {
             chat.notification_settings = notification_settings;
@@ -206,8 +204,17 @@ impl Session {
         chat.is_marked_as_unread = is_marked_as_unread;
         // Slice CL3: mention / reaction badge counts, report gate,
         // block-list state.
-        chat.unread_mention_count = unread_mention_count;
-        chat.unread_reaction_count = unread_reaction_count;
+        let shown = self.private_reads.chat(
+            chat_id,
+            chat_unread(chat),
+            UnreadState {
+                last_read: last_read_inbox_message_id.0,
+                messages: unread_count,
+                mentions: unread_mention_count,
+                reactions: unread_reaction_count,
+            },
+        );
+        set_chat_unread(chat, shown);
         chat.can_be_reported = can_be_reported;
         chat.blocked = blocked;
         // Phase B4: chat-level auto-delete / self-destruct timer

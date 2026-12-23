@@ -7,7 +7,7 @@ use serde_json::Value;
 
 /// A channel's or group's profile color (-1 = none), profile icon and
 /// emoji status (0 = none). Defaults mean "nothing set".
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatProfileLook {
     pub profile_accent_color_id: i32,
     pub profile_background_custom_emoji_id: i64,
@@ -20,8 +20,13 @@ pub struct ChatProfileLook {
 /// The look of an upgraded gift worn as a status
 /// (`emojiStatusTypeUpgradedGift`): it dresses the profile's cover.
 /// Colors are 0xRRGGBB.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WornGift {
+    /// The collectible's id.
+    pub id: i64,
+    /// Its name with the number ("Low Rider #10003").
+    pub title: String,
+    pub text: u32,
     pub center: u32,
     pub edge: u32,
     pub symbol: u32,
@@ -38,6 +43,13 @@ impl WornGift {
             u32::try_from(value & 0xFF_FFFF).ok()
         };
         Some(Self {
+            id: int64(kind.get("upgraded_gift_id")).unwrap_or(0),
+            title: kind
+                .get("gift_title")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string(),
+            text: rgb("text_color").unwrap_or(0),
             center: rgb("center_color")?,
             edge: rgb("edge_color")?,
             symbol: rgb("symbol_color").unwrap_or(0),
@@ -115,7 +127,8 @@ mod tests {
             ChatProfileLook::default()
         );
         let gift = ChatProfileLook::parse(&json!({
-            "emoji_status": {"type": {"@type": "emojiStatusTypeUpgradedGift", "model_custom_emoji_id": "9",
+            "emoji_status": {"type": {"@type": "emojiStatusTypeUpgradedGift", "upgraded_gift_id": "41",
+                "gift_title": "Low Rider #10003", "model_custom_emoji_id": "9",
                 "symbol_custom_emoji_id": "12", "backdrop_colors": {"@type": "upgradedGiftBackdropColors",
                 "center_color": 1, "edge_color": 2, "symbol_color": 3, "text_color": 4}}}
         }));
@@ -123,6 +136,9 @@ mod tests {
         assert_eq!(
             gift.worn_gift,
             Some(WornGift {
+                id: 41,
+                title: "Low Rider #10003".to_string(),
+                text: 4,
                 center: 1,
                 edge: 2,
                 symbol: 3,

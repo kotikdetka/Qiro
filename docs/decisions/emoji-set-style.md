@@ -209,6 +209,12 @@ upload is Idan's step).
   `built_packs_match_the_catalog_and_install` (`QIRO_EMOJI_PACKS=<out>`)
   checked size, hash, unpacking and lookups of flags, keycaps, skin tones
   and ZWJ families against the real zips.
+- 2026-12-23: `emoji-set-noto.zip` was gone from the `emoji-sets-v1` release
+  and the old tool with it, so the pack was rebuilt from the same commit by
+  `scripts/build-noto-emoji-set.py`: 3,944 emoji, 4,429,737 bytes. Flags are now
+  scaled from the region-flags PNGs. The same test showed that the published
+  Twemoji pack never installed: its sheets are numbered from 0 and the app
+  reads them from 1. `pack::extract` renumbers them.
 - Unit tests: catalog states and strings, saved choice, pack parsing and
   version check, unpacking (traversal names skipped, incomplete packs
   refused, old pack kept), hash mismatch, URL policy, text splitting.

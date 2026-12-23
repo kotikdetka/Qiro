@@ -351,15 +351,11 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// Phase 9.2: toggle the reply row in the viewer (`story.can_be_replied`
-    /// gates the button).
-    pub(super) fn toggle_story_reply(&mut self, cx: &mut Context<Self>) {
-        if self.stories.viewer_ui().reply_open() {
-            self.end_story_reply(cx);
-        } else {
-            if let Some(open) = self.stories.viewer_ui_mut() {
-                open.open_reply();
-            }
+    /// Phase 9.2: the reply row takes text (`story.can_be_replied` gates
+    /// the row).
+    pub(super) fn open_story_reply(&mut self, cx: &mut Context<Self>) {
+        if let Some(open) = self.stories.viewer_ui_mut() {
+            open.open_reply();
         }
         cx.notify();
     }

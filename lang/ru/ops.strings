@@ -443,7 +443,6 @@
 "qro_ops_new_supergroup" = "Новая супергруппа";
 "qro_ops_new_welcome_message" = "Новое приветственное сообщение";
 "qro_ops_next_day" = "(Следующий день)";
-"qro_ops_next_month" = "Следующий месяц";
 "qro_ops_no_active_links" = "Нет активных ссылок.";
 "qro_ops_no_audio_call_engine_unavailable" = "Нет звука — аудиодвижок недоступен.";
 "qro_ops_no_audio_devices_found_the" = "Аудиоустройства не найдены — движок не вернул ни одного.";
@@ -510,7 +509,6 @@
 "qro_ops_please_enter_your_two_step" = "Введите пароль двухэтапной проверки, чтобы завершить передачу.";
 "qro_ops_poll_results_dark_mode_wins" = "Результаты опроса: тёмная тема побеждает с большим отрывом.";
 "qro_ops_preset_message" = "Заготовленное сообщение";
-"qro_ops_previous_month" = "Предыдущий месяц";
 "qro_ops_promoted_to_administrator" = "назначил(а) {name} администратором";
 "qro_ops_purchase_refused_review_the_quote" = "Покупка отклонена. Проверьте цену и длину комментария, затем повторите.";
 "qro_ops_quick_replies_are_a_telegram" = "Быстрые ответы — функция Telegram Premium.";

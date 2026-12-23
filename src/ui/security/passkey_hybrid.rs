@@ -17,6 +17,7 @@
 use super::{CeremonyMode, CeremonySheet, CeremonyView};
 use crate::ui::app::QiroApp;
 use crate::ui::owned_image::OwnedImage;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
 use crate::ui::shell::DialogKind;
 use gpui_kit::TestSupportExt;
 use gpui_kit::assets::IconName;
@@ -132,7 +133,7 @@ fn description(text: SharedString, cx: &App) -> impl IntoElement {
         .test_support()
         .role(Role::Status)
         .aria_label(text.clone())
-        .text_sm()
+        .text_size(ROW_TITLE_SIZE)
         .text_color(cx.theme().foreground)
         .child(text)
 }
@@ -142,7 +143,7 @@ fn hint(id: &'static str, key: Key, cx: &App) -> impl IntoElement {
     div()
         .id(id)
         .test_support()
-        .text_xs()
+        .text_size(ROW_CAPTION_SIZE)
         .text_center()
         .text_color(cx.theme().muted_foreground)
         .child(tr(key))

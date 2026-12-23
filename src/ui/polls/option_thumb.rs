@@ -174,7 +174,7 @@ pub(in crate::ui) fn option_thumb(
         .flex_none()
         .size(side)
         .rounded_md()
-        .overflow_hidden()
+        .clip_rounded()
         .bg(fill_muted())
         .flex()
         .items_center()

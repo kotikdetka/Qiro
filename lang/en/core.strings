@@ -567,8 +567,6 @@
 "qro_core_invalid_release_link_retry_the_check" = "Invalid release link. Retry the check.";
 "qro_core_invite_text" = "Hey, I'm on Telegram. Join me: https://telegram.org/dl";
 "qro_core_invoice" = "🧾 Invoice";
-"qro_core_is_a_collectible_phone_number_that_belongs" = " is a collectible phone number that belongs to";
-"qro_core_is_a_collectible_username_that_belongs_to" = " is a collectible username that belongs to";
 "qro_core_is_now_yours" = "{full_name} is now yours.";
 "qro_core_is_still_your_number" = "Is +{trim_start_matches} still your number?";
 "qro_core_it_has_digits" = " It has {len} digits.";

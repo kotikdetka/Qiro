@@ -60,7 +60,7 @@ fn the_russian_calendar_has_seven_distinct_weekday_headers() {
     let mut pack = Snapshot::new("ru", "ru", false);
     pack.layer_entries(&entries);
     install(Some(pack));
-    let headers = super::weekday_headers();
+    let headers = crate::ui::month_calendar::weekday_headers();
     install(None);
 
     let unique: HashSet<&str> = headers.iter().copied().collect();

@@ -401,7 +401,8 @@ impl Hash for SizedSource {
     }
 }
 
-/// A source decoded so its shorter side is at most `edge` device pixels.
+/// A source decoded so its shorter side is at most `edge` device pixels,
+/// counted in `EDGE_UNITS` to a pixel.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(super) struct SizedKey {
     source: SizedSource,
@@ -418,12 +419,12 @@ pub(super) fn sized_image(source: SizedSource, size: Pixels) -> ImageSource {
 
 fn sized_image_with(
     source: SizedSource,
-    edge: impl Fn(f32) -> u32 + Send + Sync + 'static,
+    edge: impl Fn(f32) -> f32 + Send + Sync + 'static,
 ) -> ImageSource {
     ImageSource::Custom(Arc::new(move |window: &mut Window, cx: &mut App| {
         let key = SizedKey {
             source: source.clone(),
-            edge: edge(window.scale_factor()),
+            edge: edge_units(edge(window.scale_factor())),
         };
         match read_cell(&SCOPED, |scoped| {
             scoped.last().map(|(cache, _)| cache.clone())
@@ -436,9 +437,22 @@ fn sized_image_with(
     }))
 }
 
-/// Device pixels for a logical size.
-fn display_edge(size: Pixels, scale_factor: f32) -> u32 {
-    ((size / px(1.)) * scale_factor).ceil().clamp(1., 4096.) as u32
+/// Parts of a pixel a decode's edge is told apart by, so the rounding noise
+/// of a layout does not decode the same picture again.
+const EDGE_UNITS: f32 = 256.;
+
+/// The key of an edge in device pixels; the file's own size stays the largest.
+fn edge_units(edge: f32) -> u32 {
+    if edge.is_finite() {
+        (edge.clamp(1., 4096.) * EDGE_UNITS).round() as u32
+    } else {
+        u32::MAX
+    }
+}
+
+/// Device pixels for a logical size, as GPUI snaps it.
+fn display_edge(size: Pixels, scale_factor: f32) -> f32 {
+    ((size / px(1.)) * scale_factor).round().max(1.)
 }
 
 /// How a frame shows its picture.
@@ -451,8 +465,9 @@ pub(super) enum Fit {
 }
 
 /// A history picture (photo, poster, album tile, link preview, sticker)
-/// drawn in a `frame` of logical size, decoded no larger than that needs
-/// (device pixels), through the bounded cache. `dims` is the picture's
+/// drawn in a `frame` of logical size, decoded to exactly the pixels it is
+/// drawn in (as Telegram Desktop does), so the GPU does not scale it a
+/// second time and blur it; through the bounded cache. `dims` is the picture's
 /// own size when known, which keeps the decode tight for frames whose
 /// aspect differs from the picture's.
 pub(super) fn sized_media(
@@ -461,9 +476,9 @@ pub(super) fn sized_media(
     dims: Option<(i32, i32)>,
     fit: Fit,
 ) -> ImageSource {
-    let logical = shorter_side_in_frame((frame.0 / px(1.), frame.1 / px(1.)), dims, fit);
     sized_image_with(SizedSource::Path(Arc::from(path)), move |scale_factor| {
-        bucket_edge(display_edge(px(logical), scale_factor))
+        let device = |side| display_edge(side, scale_factor);
+        shorter_side_in_frame((device(frame.0), device(frame.1)), dims, fit)
     })
 }
 
@@ -476,7 +491,7 @@ pub(super) fn full_picture(path: &Path) -> ImageSource {
     })
 }
 
-/// Logical size the picture's shorter side is drawn at in the frame.
+/// Size the picture's shorter side is drawn at in the frame.
 /// Without `dims` the bound over every possible aspect.
 fn shorter_side_in_frame((fw, fh): (f32, f32), dims: Option<(i32, i32)>, fit: Fit) -> f32 {
     match (dims, fit) {
@@ -493,57 +508,12 @@ fn shorter_side_in_frame((fw, fh): (f32, f32), dims: Option<(i32, i32)>, fit: Fi
     }
 }
 
-/// Round a wanted edge up to a step, so a resize within one step (or a
-/// tiny rounding difference between two frames) asks for the same decode:
-/// 32 px up to 256, 64 px up to 1024, then 128 px.
-fn bucket_edge(edge: u32) -> u32 {
-    let step = match edge {
-        0..=256 => 32,
-        257..=1024 => 64,
-        _ => 128,
-    };
-    (edge.div_ceil(step) * step).clamp(step, 4096)
-}
-
-/// What to do for a wanted edge when other sizes of the same picture are
-/// loaded.
-#[derive(Debug, PartialEq, Eq)]
-enum VariantPick {
-    /// One is sharp enough and not much bigger: use it (a small shrink
-    /// doesn't decode again).
-    Reuse(u32),
-    /// Decode the wanted size; show this loaded one meanwhile, if any.
-    Decode(Option<u32>),
-}
-
-/// Loaded variants up to this factor (3/2) above the wanted edge are reused.
-const REUSE_UP_TO: (u32, u32) = (3, 2);
-
-fn pick_variant(wanted: u32, loaded: &[u32]) -> VariantPick {
-    let reuse = loaded
-        .iter()
-        .copied()
-        // u64: the full-size key (`u32::MAX`) must not overflow.
-        .filter(|&edge| {
-            edge >= wanted
-                && u64::from(edge) * u64::from(REUSE_UP_TO.1)
-                    <= u64::from(wanted) * u64::from(REUSE_UP_TO.0)
-        })
-        .min();
-    if let Some(edge) = reuse {
-        return VariantPick::Reuse(edge);
-    }
-    VariantPick::Decode(
-        loaded
-            .iter()
-            .copied()
-            .min_by_key(|&edge| edge.abs_diff(wanted)),
-    )
-}
-
 fn decode_sized(key: &SizedKey) -> Result<Arc<RenderImage>, ImageCacheError> {
     let size = DecodeSize {
-        short_edge: key.edge,
+        short_edge: match key.edge {
+            u32::MAX => DecodeSize::FULL.short_edge,
+            edge => edge as f32 / EDGE_UNITS,
+        },
     };
     let mut image = match &key.source {
         SizedSource::Path(path) => image_decode::decode_file(path, size),
@@ -849,10 +819,10 @@ impl BoundedImageCache {
         result
     }
 
-    /// A display-size decode. When the same picture is already decoded at
-    /// a nearby larger size, that one serves (so a small change of the
-    /// frame doesn't decode again); while a new size decodes, the closest
-    /// loaded one stands in, so a resize doesn't blank the picture.
+    /// A display-size decode. While a new size decodes, the closest loaded
+    /// one stands in, so a resize doesn't blank the picture. One size of a
+    /// picture decodes at a time: when it lands, the views waiting on it
+    /// draw again and ask for the size they have by then.
     fn load_sized(
         &mut self,
         key: &SizedKey,
@@ -860,62 +830,51 @@ impl BoundedImageCache {
         cx: &mut App,
     ) -> Option<LoadResult> {
         let source_hash = gpui_kit::hash(&("sized-source", &key.source));
-        let loaded: SmallVec<[(u32, u64); 2]> = self
-            .variants
-            .get(&source_hash)
-            .into_iter()
-            .flatten()
-            .copied()
-            .filter(|(_, hash)| {
-                self.entries
-                    .get(hash)
-                    .is_some_and(|entry| matches!(entry.stage.load().get(), Some(Ok(_))))
-            })
-            .collect();
-        let edges: SmallVec<[u32; 2]> = loaded.iter().map(|(edge, _)| *edge).collect();
-        let pick = pick_variant(key.edge, &edges);
-        let sized_key = |edge: u32| SizedKey {
-            source: key.source.clone(),
-            edge,
-        };
-        let variant_hash = |edge: u32| loaded.iter().find(|(e, _)| *e == edge).map(|(_, h)| *h);
-        if let VariantPick::Reuse(edge) = pick
-            && let Some(hash) = variant_hash(edge)
-        {
-            let reused = sized_key(edge);
-            return self.load_entry(
+        let hash = gpui_kit::hash(&("sized", key));
+        let mut standing: Option<(u32, u32, u64)> = None;
+        let mut decoding = None;
+        for &(edge, variant) in self.variants.get(&source_hash).into_iter().flatten() {
+            let Some(entry) = self.entries.get(&variant) else {
+                continue;
+            };
+            let far = edge.abs_diff(key.edge);
+            match entry.stage.load().get() {
+                Some(Ok(_)) if standing.is_none_or(|(best, ..)| far < best) => {
+                    standing = Some((far, edge, variant));
+                }
+                None => decoding = Some((edge, variant)),
+                Some(_) => {}
+            }
+        }
+        let mut load = |cache: &mut Self, edge: u32, hash: u64| {
+            let sized = SizedKey {
+                source: key.source.clone(),
+                edge,
+            };
+            cache.load_entry(
                 hash,
-                move |cx| Load::Sized(SizedLoad::new(reused, cx)),
+                move |cx| Load::Sized(SizedLoad::new(sized, cx)),
                 window,
                 cx,
-            );
-        }
-        let hash = gpui_kit::hash(&("sized", key));
-        let wanted = key.clone();
-        let result = self.load_entry(
-            hash,
-            move |cx| Load::Sized(SizedLoad::new(wanted, cx)),
-            window,
-            cx,
-        );
-        let tracked = self.variants.entry(source_hash).or_default();
-        if !tracked.iter().any(|(_, h)| *h == hash) {
-            tracked.push((key.edge, hash));
-        }
-        if result.is_some() {
-            return result;
-        }
-        let VariantPick::Decode(Some(edge)) = pick else {
-            return None;
+            )
         };
-        let hash = variant_hash(edge)?;
-        let standing = sized_key(edge);
-        self.load_entry(
-            hash,
-            move |cx| Load::Sized(SizedLoad::new(standing, cx)),
-            window,
-            cx,
-        )
+        match decoding {
+            Some((edge, busy)) if busy != hash && !self.entries.contains_key(&hash) => {
+                load(self, edge, busy);
+            }
+            _ => {
+                let result = load(self, key.edge, hash);
+                let tracked = self.variants.entry(source_hash).or_default();
+                if !tracked.iter().any(|(_, h)| *h == hash) {
+                    tracked.push((key.edge, hash));
+                }
+                if result.is_some() {
+                    return result;
+                }
+            }
+        }
+        let (_, edge, hash) = standing?;
+        load(self, edge, hash)
     }
 }
 
@@ -967,7 +926,7 @@ mod tests {
         begin_patch_frame, forget_window, idle_trim_due, may_be_visible, may_still_show,
         newly_shown, note_activity, plan_eviction, shows_now, slice_rendered, slice_shown,
     };
-    use super::{Fit, VariantPick, atlas_cost, bucket_edge, pick_variant, shorter_side_in_frame};
+    use super::{Fit, atlas_cost, shorter_side_in_frame};
     use gpui_kit::{EntityId, RenderImage};
     use qiro::ids::ChatId;
     use smallvec::SmallVec;
@@ -1503,54 +1462,24 @@ mod tests {
         assert_eq!(plan_eviction(vec![(1, 1, 10)], (500, 3), budget), vec![1]);
     }
 
+    /// Every tile of an album gets a picture of its own pixels: a decode a
+    /// little larger was scaled again by the GPU and looked blurred.
     #[test]
-    fn edges_round_up_to_steps() {
-        assert_eq!(bucket_edge(1), 32);
-        assert_eq!(bucket_edge(32), 32);
-        assert_eq!(bucket_edge(33), 64);
-        assert_eq!(bucket_edge(256), 256);
-        assert_eq!(bucket_edge(257), 320);
-        assert_eq!(bucket_edge(720), 768);
-        assert_eq!(bucket_edge(800), 832);
-        assert_eq!(bucket_edge(1025), 1152);
-        assert_eq!(bucket_edge(9000), 4096);
-        // Never below what was asked (until the cap), never 1.5x over.
-        for edge in 1..=4096_u32 {
-            let bucket = bucket_edge(edge);
-            assert!(bucket >= edge);
-            if edge >= 64 {
-                assert!(bucket * 100 <= edge * 150, "{edge} -> {bucket}");
+    fn a_covered_frame_is_decoded_to_its_own_pixels() {
+        use super::{DecodeSize, EDGE_UNITS, edge_units};
+        for (iw, ih) in [(591, 1280), (1280, 591), (960, 1280), (1000, 1000)] {
+            for (fw, fh) in [(148., 191.), (147., 191.), (360., 203.), (100., 100.)] {
+                let edge = shorter_side_in_frame((fw, fh), Some((iw, ih)), Fit::Cover);
+                let size = DecodeSize {
+                    short_edge: edge_units(edge) as f32 / EDGE_UNITS,
+                };
+                let (w, h) = size.fit((iw as u32, ih as u32));
+                let (w, h) = (w as f32, h as f32);
+                assert!(w >= fw && h >= fh, "{iw}x{ih} in {fw}x{fh}: {w}x{h}");
+                assert!(w == fw || h == fh, "{iw}x{ih} in {fw}x{fh}: {w}x{h}");
             }
         }
-    }
-
-    #[test]
-    fn a_resize_within_a_step_keeps_the_decode() {
-        // 360 pt at 2x, and the same frame a pixel off.
-        assert_eq!(bucket_edge(720), bucket_edge(715));
-        assert_eq!(bucket_edge(720), bucket_edge(768));
-        assert_ne!(bucket_edge(720), bucket_edge(769));
-    }
-
-    #[test]
-    fn nearby_larger_decodes_are_reused() {
-        assert_eq!(pick_variant(768, &[]), VariantPick::Decode(None));
-        // Same size, or up to 1.5x bigger: reuse the smallest such.
-        assert_eq!(pick_variant(768, &[768]), VariantPick::Reuse(768));
-        assert_eq!(pick_variant(768, &[1152, 896]), VariantPick::Reuse(896));
-        assert_eq!(pick_variant(768, &[1152]), VariantPick::Reuse(1152));
-        // Too big, or too small: decode, and show the closest meanwhile.
-        assert_eq!(
-            pick_variant(256, &[768, 128]),
-            VariantPick::Decode(Some(128))
-        );
-        assert_eq!(pick_variant(256, &[768]), VariantPick::Decode(Some(768)));
-        assert_eq!(pick_variant(768, &[320]), VariantPick::Decode(Some(320)));
-        // The full-size key does not overflow.
-        assert_eq!(
-            pick_variant(u32::MAX, &[u32::MAX]),
-            VariantPick::Reuse(u32::MAX)
-        );
+        assert_eq!(edge_units(DecodeSize::FULL.short_edge), u32::MAX);
     }
 
     #[test]

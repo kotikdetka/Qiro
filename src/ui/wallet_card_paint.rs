@@ -140,10 +140,6 @@ impl Affine {
     }
 }
 
-fn rect(x: f32, y: f32, w: f32, h: f32) -> Vec<P> {
-    vec![(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
-}
-
 fn rounded_rect(x: f32, y: f32, w: f32, h: f32, r: f32) -> Vec<P> {
     const STEPS: usize = 6;
     let corners = [
@@ -211,15 +207,6 @@ fn fill(window: &mut Window, affine: &Affine, points: &[P], color: impl Into<Bac
     }
 }
 
-fn stroke(window: &mut Window, affine: &Affine, points: &[P], width: f32, color: Hsla) {
-    let points: Vec<Point<Pixels>> = points.iter().map(|p| affine.at(*p)).collect();
-    let mut path = PathBuilder::stroke(px(width));
-    path.add_polygon(&points, false);
-    if let Ok(path) = path.build() {
-        window.paint_path(path, color);
-    }
-}
-
 fn sweep(i: usize) -> Rgba {
     rgb(SWEEP.get(i % SWEEP.len()).copied().unwrap_or(SOFT_COLOR))
 }
@@ -278,6 +265,27 @@ fn with_alpha(color: Rgba, alpha: f32) -> Hsla {
     Hsla::from(color).opacity(alpha)
 }
 
+/// The float shadow: blur 18, 2 down, 0.22 black.
+// shortcut: stacked rounded outlines, not a true blur; a real one needs a
+// box shadow that can turn with the card.
+fn paint_shadow(window: &mut Window, affine: &Affine, alpha: f32) {
+    const BLUR: f32 = 18.;
+    const LAYERS: usize = 9;
+    let ink = black().opacity(0.22 / LAYERS as f32 * alpha);
+    for i in 0..LAYERS {
+        let out = BLUR * (1. - i as f32 / LAYERS as f32) - BLUR / 3.;
+        let side = out * 2.;
+        let outline = rounded_rect(
+            -out,
+            2. - out,
+            CARD_W + side,
+            CARD_H + side,
+            (RADIUS + out).max(1.),
+        );
+        fill(window, affine, &outline, ink);
+    }
+}
+
 /// The background: the conic sweep with the light in the middle.
 fn paint_background(window: &mut Window, affine: &Affine, alpha: f32) {
     let outline = rounded_rect(0., 0., CARD_W, CARD_H, RADIUS);
@@ -314,7 +322,7 @@ fn paint_background(window: &mut Window, affine: &Affine, alpha: f32) {
 }
 
 /// The QR plate and its glyph on the right.
-fn paint_qr(window: &mut Window, affine: &Affine, angle: f32, alpha: f32) {
+fn paint_qr(window: &mut Window, affine: &Affine, angle: f32, alpha: f32, cx: &App) {
     let (x, y) = (CARD_W - QR_RIGHT - QR_W, QR_TOP);
     let light = linear_gradient(
         (QR_ANGLE + angle).rem_euclid(360.),
@@ -327,35 +335,28 @@ fn paint_qr(window: &mut Window, affine: &Affine, angle: f32, alpha: f32) {
         &rounded_rect(x, y, QR_W, QR_H, QR_RADIUS),
         light,
     );
-    // An 18px QR mark: three finder squares and a few modules.
-    let side = 18.;
-    let (ox, oy) = (x + (QR_W - side) / 2., y + (QR_H - side) / 2.);
+    let side = 24.;
+    let at = (x + (QR_W - side) / 2., y + (QR_H - side) / 2.);
     let ink = with_alpha(rgb(QR_INK), alpha);
-    let mut cell =
-        |cx: f32, cy: f32, w: f32| fill(window, affine, &rect(ox + cx, oy + cy, w, w), ink);
-    for (fx, fy) in [(0., 0.), (11., 0.), (0., 11.)] {
-        cell(fx + 2., fy + 2., 3.);
-    }
-    for (mx, my) in [(11., 11.), (15., 11.), (11., 15.), (15., 15.), (13., 13.)] {
-        cell(mx, my, 3.);
-    }
-    for (fx, fy) in [(0., 0.), (11., 0.), (0., 11.)] {
-        let square = rect(ox + fx + 0.75, oy + fy + 0.75, 5.5, 5.5);
-        let mut closed = square.clone();
-        closed.extend(square.first().copied());
-        stroke(window, affine, &closed, 1.5, ink);
-    }
+    paint_icon(window, affine, "icons/qr-code.svg", at, side, ink, cx);
 }
 
-/// The TON mark before the balance (`IconCurrencyMono`).
-fn paint_mark(window: &mut Window, affine: &Affine, scale: f32, alpha: f32) {
-    let (x, y) = (CONTENT_LEFT, BALANCE_TOP + 4.);
-    let at = |u: f32, v: f32| (x + u * MARK, y + v * MARK);
-    let width = MARK * 0.11 * scale;
-    let ink = white().opacity(alpha);
-    let outline = [at(0.14, 0.2), at(0.86, 0.2), at(0.5, 0.88), at(0.14, 0.2)];
-    stroke(window, affine, &outline, width, ink);
-    stroke(window, affine, &[at(0.5, 0.2), at(0.5, 0.88)], width, ink);
+/// An icon laid on the card, turned with it.
+fn paint_icon(
+    window: &mut Window,
+    affine: &Affine,
+    path: &'static str,
+    at: P,
+    side: f32,
+    ink: Hsla,
+    cx: &App,
+) {
+    let anchor = affine.at(at);
+    let bounds = Bounds::new(anchor, size(px(side), px(side)));
+    let turn = affine.glyphs(anchor, window.scale_factor());
+    if let Err(error) = window.paint_svg(bounds, path.into(), None, turn, ink, cx) {
+        log::debug!("wallet card icon: {error}");
+    }
 }
 
 struct Line<'a> {
@@ -363,7 +364,6 @@ struct Line<'a> {
     size: f32,
     height: f32,
     weight: FontWeight,
-    mono: bool,
     color: Hsla,
     /// At most this wide; cut with an ellipsis past it.
     max: Option<f32>,
@@ -385,9 +385,6 @@ fn shape(window: &Window, text: SharedString, size: f32, run: &TextRun) -> Shape
 fn paint_line(line: Line, window: &mut Window, cx: &mut App) {
     let mut font = window.text_style().font();
     font.weight = line.weight;
-    if line.mono {
-        font.family = super::message_text::MONO_FONT.into();
-    }
     let run = TextRun {
         len: 0,
         font,
@@ -421,16 +418,18 @@ fn paint_line(line: Line, window: &mut Window, cx: &mut App) {
 pub(super) fn paint_card(face: &Face, pose: &Pose, window: &mut Window, cx: &mut App) {
     let affine = Affine::of(pose);
     let alpha = pose.alpha;
+    paint_shadow(window, &affine, alpha);
     paint_background(window, &affine, alpha);
-    paint_qr(window, &affine, pose.angle, alpha);
-    paint_mark(window, &affine, pose.along.min(pose.across), alpha);
+    paint_qr(window, &affine, pose.angle, alpha, cx);
     let ink = white().opacity(alpha);
+    // The gem before the balance.
+    let mark = (CONTENT_LEFT, BALANCE_TOP + 4.);
+    paint_icon(window, &affine, "icons/ton-gem.svg", mark, MARK, ink, cx);
     let line = |text: SharedString, size: f32, height: f32, at: P| Line {
         text,
         size,
         height,
         weight: FontWeight::SEMIBOLD,
-        mono: false,
         color: ink,
         max: None,
         affine: &affine,
@@ -481,8 +480,7 @@ pub(super) fn paint_card(face: &Face, pose: &Pose, window: &mut Window, cx: &mut
                     text: text.clone(),
                     size: 9.,
                     height: ADDRESS_LINE,
-                    mono: true,
-                    color: white().opacity(0.7 * alpha),
+                    color: white().opacity(0.6 * alpha),
                     affine: &turned,
                     at: (ADDRESS_TOP, -column),
                     ..line(SharedString::default(), 0., 0., (0., 0.))

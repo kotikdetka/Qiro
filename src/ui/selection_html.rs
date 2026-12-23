@@ -1,14 +1,13 @@
 //! "Save as HTML" in the selection bar (`parity:menu-save-selection-html`):
 //! with exactly one rich message selected, save it as a web page with its
 //! media (tdesktop `Iv::AddSaveRichMessageHtmlAction`, offered in the
-//! menu over a selection; Qiro's selection actions live in the bar). The
+//! menu over a selection; Qiro's sits in the bar's ⋮ menu). The
 //! export itself runs off the main thread (`qiro::rich_html`); the poll
 //! loop reports how it ended with a toast that reveals the saved page.
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
 use crate::ui::status_note::StatusNote;
-use gpui_kit::component::button::*;
 use gpui_kit::*;
 use qiro::ids::{ChatId, MessageId};
 use qiro::lang::{keys, tr, tr_with};
@@ -36,22 +35,12 @@ impl QiroApp {
         qiro::rich_html::selection_target(self.session()?, chat_id, &draft.message_ids)
     }
 
-    /// The bar's "Save as HTML" button.
-    pub(super) fn selection_html_button(&self, cx: &mut Context<Self>) -> Button {
-        Button::new("selection-save-html")
-            .label(tr(keys::CONTEXT_SAVE_HTML))
-            .ghost()
-            .on_click(cx.listener(|this, _, window, cx| {
-                this.save_selection_html(window, cx);
-            }))
-    }
-
     /// Save the selected rich message under the download folder, or under
     /// a folder the user picks when "Ask where to save each file" is on
     /// (tdesktop `Instance::exportRichMessageHtml`). The selection ends
     /// once the export starts, as tdesktop cancels it after the action; a
     /// picker that is dismissed or fails leaves it, so the user can retry.
-    fn save_selection_html(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn save_selection_html(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(chat_id) = self.forward_draft().map(|draft| draft.from_chat_id) else {
             return;
         };

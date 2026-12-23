@@ -369,28 +369,25 @@ impl YearMonth {
         )
     }
 
+    /// The heading over a month of media: "December", with the year only
+    /// when it could be mistaken (tdesktop `langMonthFull`).
+    pub fn heading(self, now: i64) -> String {
+        let now = crate::local_time::civil_local(now);
+        let first = crate::local_time::CivilTime {
+            year: self.year,
+            month: self.month,
+            ..now
+        };
+        if crate::local_time::needs_year(&first, &now) {
+            self.title()
+        } else {
+            crate::local_time::month_name_nominative(self.month).to_string()
+        }
+    }
+
     /// Days since 1970-01-01 of the first of this month.
     pub fn first_day_number(self) -> i64 {
         day_number(self.year, self.month, 1)
-    }
-
-    /// Monday-first weeks; `None` pads the days outside the month.
-    pub fn grid(self) -> Vec<[Option<u8>; 7]> {
-        let lead = (self.first_day_number() + 3).rem_euclid(7) as usize;
-        let count = usize::from(days_in_month(self.year, self.month));
-        let mut weeks = Vec::new();
-        let mut cell = 0usize;
-        while cell < lead + count {
-            let mut week = [None; 7];
-            for slot in &mut week {
-                if cell >= lead && cell < lead + count {
-                    *slot = Some((cell - lead + 1) as u8);
-                }
-                cell += 1;
-            }
-            weeks.push(week);
-        }
-        weeks
     }
 }
 
@@ -434,20 +431,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn grid_is_monday_first_and_covers_the_month() {
-        // October 2026 starts on a Thursday and has 31 days.
-        let grid = YearMonth {
-            year: 2026,
-            month: 10,
-        }
-        .grid();
-        assert_eq!(grid[0][..3], [None, None, None]);
-        assert_eq!(grid[0][3], Some(1));
-        assert_eq!(grid.iter().flatten().flatten().count(), 31);
-        assert_eq!(grid.len(), 5);
-    }
-
-    #[test]
     fn february_leap_years() {
         assert_eq!(days_in_month(2024, 2), 29);
         assert_eq!(days_in_month(2100, 2), 28);
@@ -469,6 +452,16 @@ mod tests {
         );
         assert_eq!(jan.prev().next(), jan);
         assert_eq!(jan.title(), "January 2026");
+    }
+
+    #[test]
+    fn a_month_heading_drops_the_year_while_it_is_clear() {
+        // 15 January 2026, noon UTC.
+        let now = 1_768_478_400;
+        let month = |year, month| YearMonth { year, month }.heading(now);
+        assert_eq!(month(2026, 1), "January");
+        assert_eq!(month(2025, 12), "December");
+        assert_eq!(month(2025, 6), "June 2025");
     }
 
     #[test]

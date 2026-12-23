@@ -375,7 +375,7 @@ pub(super) fn inline_keyboard_style(
         InlineKeyboardButtonStyle::Success => (bot_kb_success().into(), gpui_kit::white()),
         InlineKeyboardButtonStyle::Danger => (bot_kb_danger().into(), gpui_kit::white()),
         InlineKeyboardButtonStyle::Default => (
-            super::chat_palette::service_bg(cx.theme().secondary),
+            super::chat_palette::service_bg(),
             cx.theme().secondary_foreground,
         ),
     };

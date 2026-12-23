@@ -1,7 +1,7 @@
 //! One window's pages and layers giving way to each other: what the last
-//! frame showed fades out over what the window shows now. Opening a chat,
-//! opening or closing Settings, a profile or a menu all
-//! go through here, so none of them appears or vanishes in one frame.
+//! frame showed fades out over what the window shows now. Opening or closing
+//! Settings, a profile or a menu all go through here, so none of them
+//! appears or vanishes in one frame. A chat opens at once, with no fade.
 //!
 //! The old side is a picture of the last frame (`snapshot_last_frame`), so
 //! a layer needs no state of its own to leave: its state is already gone.
@@ -26,8 +26,6 @@ const RISE: f32 = 8.;
 /// Something that covers the window or a part of it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Layer {
-    /// The open chat (Floating crosses chats itself, `chat_switch`).
-    Chat(Option<i64>),
     /// A step of signing in.
     SignIn(super::signin_motion::SignInPage),
     Settings,
@@ -103,9 +101,7 @@ impl LayerFade {
                 .copied()
                 .filter(|layer| !before.contains(layer))
                 .collect();
-            let left = before
-                .iter()
-                .any(|layer| !layers.contains(layer) && !matches!(layer, Layer::Chat(_)));
+            let left = before.iter().any(|layer| !layers.contains(layer));
             let enters = opened.iter().any(|layer| !layer.enters_itself());
             // The old picture goes before the next is taken: a window may
             // hold little more than one of its own size.
@@ -195,9 +191,6 @@ impl QiroApp {
         }
         if let Some(page) = self.signin_page() {
             layers.push(Layer::SignIn(page));
-        }
-        if self.page_switch() == PageSwitch::Cut {
-            layers.push(Layer::Chat(self.open_chat_id().map(|chat| chat.0)));
         }
         if self.settings.open() {
             layers.push(Layer::Settings);

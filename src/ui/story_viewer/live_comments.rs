@@ -10,7 +10,7 @@
 use super::live_state::{
     ADMIN_BADGE_OPACITY, ADMIN_BG_OPACITY, DARK_OVER_OPACITY, PAID_BG_OPACITY, Pinned, level_color,
 };
-use super::live_view::{FRAME_H, FRAME_W, sender_avatar};
+use super::live_view::sender_avatar;
 use super::*;
 use crate::ui::group_call_panel::BG as GROUP_CALL_BG;
 use crate::ui::message_text::custom_emoji_paths;
@@ -210,8 +210,8 @@ impl QiroApp {
             .absolute()
             .left(px(8.))
             .bottom(px(MESSAGE_SKIP))
-            .w(px(FRAME_W - 16.))
-            .max_h(px(FRAME_H / 2.))
+            .w(px(self.stories.layout.width - 16.))
+            .max_h(px(self.stories.layout.height / 2.))
             .overflow_y_scroll()
             .track_scroll(&self.stories.live.scroll)
             .flex()
@@ -336,7 +336,7 @@ fn comment_row(
     div()
         .id(("live-story-comment", message_id as u64))
         .debug_selector(move || format!("live-story-comment-{message_id}"))
-        .max_w(px(FRAME_W - 16.))
+        .max_w_full()
         .flex()
         .items_start()
         .gap(px(4.))

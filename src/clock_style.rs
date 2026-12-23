@@ -26,6 +26,8 @@ pub const ENV_OVERRIDE: &str = "QIRO_CLOCK_FORMAT";
 pub enum ClockStyle {
     Hour12,
     Hour24,
+    /// No leading zero on the hour (`H:mm`, the Russian Windows default).
+    Hour24Short,
 }
 
 impl ClockStyle {
@@ -33,6 +35,7 @@ impl ClockStyle {
     pub fn format(self, time: &CivilTime) -> String {
         match self {
             Self::Hour24 => format!("{:02}:{:02}", time.hour, time.minute),
+            Self::Hour24Short => format!("{}:{:02}", time.hour, time.minute),
             Self::Hour12 => {
                 let hour = match time.hour % 12 {
                     0 => 12,
@@ -122,11 +125,7 @@ fn cached_system() -> ClockStyle {
 
 /// The platform's current preference; 24-hour where it cannot be read.
 pub fn system() -> ClockStyle {
-    if system_is_12_hour().unwrap_or(false) {
-        ClockStyle::Hour12
-    } else {
-        ClockStyle::Hour24
-    }
+    system_style().unwrap_or(ClockStyle::Hour24)
 }
 
 /// An ICU or Windows time pattern is 12-hour when it has an unquoted `h`,
@@ -141,6 +140,28 @@ pub fn pattern_is_12_hour(pattern: &str) -> bool {
         }
     }
     false
+}
+
+/// The style a Windows or ICU time pattern asks for.
+pub fn pattern_style(pattern: &str) -> ClockStyle {
+    if pattern_is_12_hour(pattern) {
+        return ClockStyle::Hour12;
+    }
+    let hours = pattern.chars().filter(|ch| matches!(ch, 'H' | 'k')).count();
+    if hours == 1 {
+        ClockStyle::Hour24Short
+    } else {
+        ClockStyle::Hour24
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn strftime_style(format: &str) -> ClockStyle {
+    if strftime_is_12_hour(format) {
+        ClockStyle::Hour12
+    } else {
+        ClockStyle::Hour24
+    }
 }
 
 /// A `strftime` time format is 12-hour when it has `%I`, `%l`, `%p`, `%P`
@@ -164,7 +185,7 @@ pub fn strftime_is_12_hour(format: &str) -> bool {
 }
 
 #[cfg(target_os = "macos")]
-fn system_is_12_hour() -> Option<bool> {
+fn system_style() -> Option<ClockStyle> {
     use core_foundation::base::TCFType;
     use core_foundation::string::CFString;
     use core_foundation_sys::base::{CFRelease, kCFAllocatorDefault};
@@ -193,12 +214,12 @@ fn system_is_12_hour() -> Option<bool> {
         }
         CFString::wrap_under_create_rule(raw).to_string()
     };
-    Some(pattern_is_12_hour(&pattern))
+    Some(pattern_style(&pattern))
 }
 
 #[cfg(windows)]
-fn system_is_12_hour() -> Option<bool> {
-    use windows_sys::Win32::Globalization::{GetLocaleInfoEx, LOCALE_STIMEFORMAT};
+fn system_style() -> Option<ClockStyle> {
+    use windows_sys::Win32::Globalization::{GetLocaleInfoEx, LOCALE_SSHORTTIME};
 
     let mut buffer = [0u16; 80];
     // SAFETY: a null name selects the user's locale; the buffer is ours
@@ -206,18 +227,18 @@ fn system_is_12_hour() -> Option<bool> {
     let written = unsafe {
         GetLocaleInfoEx(
             std::ptr::null(),
-            LOCALE_STIMEFORMAT,
+            LOCALE_SSHORTTIME,
             buffer.as_mut_ptr(),
             buffer.len() as i32,
         )
     };
     let len = usize::try_from(written).ok()?.checked_sub(1)?;
     let pattern = String::from_utf16_lossy(buffer.get(..len)?);
-    Some(pattern_is_12_hour(&pattern))
+    Some(pattern_style(&pattern))
 }
 
 #[cfg(target_os = "linux")]
-fn system_is_12_hour() -> Option<bool> {
+fn system_style() -> Option<ClockStyle> {
     use std::ffi::CStr;
 
     // The locale named by LC_ALL / LC_TIME / LANG, built privately so the
@@ -233,12 +254,12 @@ fn system_is_12_hour() -> Option<bool> {
         let item = libc::nl_langinfo_l(libc::T_FMT, locale);
         let format = (!item.is_null()).then(|| CStr::from_ptr(item).to_string_lossy().into_owned());
         libc::freelocale(locale);
-        format.map(|format| strftime_is_12_hour(&format))
+        format.map(|format| strftime_style(&format))
     }
 }
 
 #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
-fn system_is_12_hour() -> Option<bool> {
+fn system_style() -> Option<ClockStyle> {
     None
 }
 
@@ -286,6 +307,15 @@ mod tests {
         for twenty_four in ["HH", "H:mm:ss", "HH.mm", "k:mm", "HH 'h' mm", "HH:mm 'at'"] {
             assert!(!pattern_is_12_hour(twenty_four), "{twenty_four}");
         }
+    }
+
+    #[test]
+    fn a_single_hour_field_drops_the_leading_zero() {
+        assert_eq!(pattern_style("H:mm"), ClockStyle::Hour24Short);
+        assert_eq!(pattern_style("HH:mm"), ClockStyle::Hour24);
+        assert_eq!(pattern_style("h:mm tt"), ClockStyle::Hour12);
+        let morning = civil_at(T - 15 * 3600, 0);
+        assert_eq!(ClockStyle::Hour24Short.format(&morning), "6:42");
     }
 
     #[test]

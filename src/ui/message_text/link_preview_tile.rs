@@ -165,7 +165,7 @@ fn theme_picture(
         .max_w_full()
         .aspect_ratio(THEME_SIZE.0 / THEME_SIZE.1)
         .rounded_md()
-        .overflow_hidden()
+        .clip_rounded()
         .bg(fill_muted())
         .role(Role::Image)
         .aria_label(tr(keys::THEME_PREVIEW_TITLE));

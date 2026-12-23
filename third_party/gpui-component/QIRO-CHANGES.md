@@ -306,3 +306,4 @@ popover shape, the dialog surface draws no border. Re-apply when re-vendoring.
 - `time/date_picker.rs`: the trigger is a filled borderless field like `Input` and shows `%d.%m.%Y`; `input/input.rs` constants are `pub(crate)` for it.
 - `radio.rs`: vertical groups space their rows by `gap_4`.
 - `dialog/dialog.rs`: `Dialog::on_backdrop_press` tells a press outside the dialog from its close button, so the app can close everything under it too.
+- `message_scroller.rs`: a history shorter than the viewport rests at the bottom and grows up (`ListState::rest_at_end`).

@@ -46,7 +46,6 @@ use std::rc::Rc;
 
 mod slice_elements;
 use slice_elements::{MeasureHeight, SliceScope};
-mod chat_switch;
 mod composer_glide;
 mod floating_column;
 mod window_slices;
@@ -813,10 +812,11 @@ impl QiroApp {
             SliceKind::Story => {
                 if self.stories.viewer.is_open() {
                     let width = f32::from(window.viewport_size().width);
+                    let height = f32::from(window.viewport_size().height);
                     div()
                         .size_full()
                         .relative()
-                        .child(self.story_viewer_overlay(width, cx))
+                        .child(self.story_viewer_overlay(width, height, cx))
                         .into_any_element()
                 } else {
                     Empty.into_any_element()

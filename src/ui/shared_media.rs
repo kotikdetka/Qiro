@@ -160,7 +160,10 @@ impl QiroApp {
                     .justify_between()
                     .gap_1()
                     // Qiro `infoLayerTopBar`: 56 high, 16 at the sides.
-                    .when(in_modal, |this| this.h(px(56.)).px(px(16.)).flex_shrink_0())
+                    // The box's own X (36, 12 from the edge) stays clear.
+                    .when(in_modal, |this| {
+                        this.h(px(56.)).pl(px(16.)).pr(px(54.)).flex_shrink_0()
+                    })
                     .when(!in_modal, |this| this.px_3().py_2())
                     .when(in_modal, |this| {
                         this.child(
@@ -188,7 +191,7 @@ impl QiroApp {
                     )
                     .child(div().flex_1())
                     .children(
-                        self.shared_media_calendar_button(active_tab, cx)
+                        self.shared_media_calendar_button(active_tab, in_modal, cx)
                             .filter(|_| !searching),
                     )
                     .when(!in_modal, |this| {

@@ -103,7 +103,7 @@ fn reaction_chip_row(
     cx: &mut Context<QiroApp>,
 ) -> Stateful<Div> {
     let outside = matches!(place, ChipPlace::Outside);
-    let outside_bg = super::super::chat_palette::service_bg(cx.theme().secondary.opacity(0.85));
+    let outside_bg = super::super::chat_palette::service_bg();
     // Qiro (history_view_reactions.cpp:39): in a bubble the chip is
     // the accent at 12% (18% in your own message), with no outline.
     let unchosen_bg = if outside {

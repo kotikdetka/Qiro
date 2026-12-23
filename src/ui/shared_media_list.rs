@@ -54,14 +54,14 @@ impl QiroApp {
                     div()
                         .id(("shared-media-month", index as u64))
                         .role(gpui_kit::Role::Heading)
-                        .aria_label(section.month.title())
-                        .px_3()
+                        .aria_label(section.month.heading(qiro::local_time::now_unix()))
+                        .px(px(16.))
                         .pt_2()
                         .pb_1()
-                        .text_xs()
+                        .text_size(px(13.))
                         .font_semibold()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(section.month.title()),
+                        .text_color(cx.theme().foreground)
+                        .child(section.month.heading(qiro::local_time::now_unix())),
                 );
             }
             let message_id = item.message_id;
@@ -81,8 +81,8 @@ impl QiroApp {
                 .flex()
                 .items_center()
                 .gap_2()
-                .px_3()
-                .py_2()
+                .px(px(16.))
+                .py(px(7.))
                 .role(gpui_kit::Role::Button)
                 .aria_label(if is_message {
                     tr_with(
@@ -255,19 +255,22 @@ impl QiroApp {
     }
 
     /// The Calendar button of the gallery header; none for tabs without a
-    /// calendar (GIFs).
+    /// calendar (GIFs). In the profile box it is the plate of the box's X.
     pub(super) fn shared_media_calendar_button(
         &self,
         tab: SharedMediaTab,
+        in_modal: bool,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         calendar_media(tab)?;
+        let plate = cx.theme().secondary;
         Some(
             Button::new("shared-media-calendar")
                 .icon(gpui_kit::assets::IconName::Calendar)
                 .ghost()
                 .tooltip(tr(keys::Q_OPS_SHOW_CALENDAR))
                 .accessibility_label(tr(keys::Q_OPS_SHOW_CALENDAR))
+                .when(in_modal, |this| this.size(px(36.)).rounded_full().bg(plate))
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.open_shared_media_calendar_ui(cx);
                 }))

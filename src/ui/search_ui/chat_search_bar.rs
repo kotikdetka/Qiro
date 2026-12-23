@@ -529,16 +529,15 @@ impl QiroApp {
                             this.open_search_ui(window, cx);
                         }
                     }))
-                    // Filled pill with no magnifier, text 17 in: mokaGram
-                    // dialogsFilter textMargins 12 + placeholderMargins 5
-                    // (dialogs.style:315).
+                    // Filled pill with no magnifier, text 20 in; 16 of it
+                    // is the kit field's own padding.
                     .child(crate::ui::chrome::list_parts::search_field(
                         div()
                             .h(px(self.row_density().search_field))
                             .flex()
                             .items_center()
-                            .pl(px(17.))
-                            .bg(cx.theme().secondary)
+                            .pl(px(4.))
+                            .bg(crate::ui::chat_theme::bg_subtle())
                             .child(
                                 div().flex_1().min_w_0().child(
                                     Textarea::new(&self.search_ui.input)

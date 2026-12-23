@@ -10,6 +10,7 @@
 
 use super::passkey_ceremony::{CeremonyMode, CeremonySheet, CeremonyUi};
 use crate::ui::app::QiroApp;
+use crate::ui::settings_window::rows::ROW_TITLE_SIZE;
 use gpui_kit::TestSupportExt;
 use gpui_kit::component::button::*;
 use gpui_kit::component::*;
@@ -111,7 +112,7 @@ impl QiroApp {
                     .test_support()
                     .role(Role::Alert)
                     .aria_label(error.clone())
-                    .text_sm()
+                    .text_size(ROW_TITLE_SIZE)
                     .text_center()
                     .text_color(cx.theme().danger)
                     .child(error),

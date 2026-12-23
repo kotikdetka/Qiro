@@ -28,6 +28,8 @@ use std::time::Instant;
 const BUTTON_SIZE: f32 = 32.;
 /// Glyph size at full scale.
 const GLYPH_SIZE: f32 = 16.;
+/// The bare mic and camera match the composer's other icons.
+const BARE_GLYPH_SIZE: f32 = 24.;
 /// A record button whose recording the chat refuses is drawn at this
 /// opacity (tdesktop `kForbiddenOpacity`); clicking it says why.
 const FORBIDDEN_OPACITY: f32 = 0.5;
@@ -135,7 +137,7 @@ impl QiroApp {
             .foreground(if kind.filled() {
                 theme.primary_foreground
             } else {
-                theme.secondary_foreground
+                crate::ui::chat_theme::text_faint().into()
             })
             .hover(hover)
             .active(active);
@@ -238,13 +240,18 @@ fn glyph_layer(
             .justify_center()
             .opacity(opacity)
     };
-    let size = px(GLYPH_SIZE * scale);
+    let glyph = if matches!(kind, SendButtonKind::Record { .. }) {
+        BARE_GLYPH_SIZE
+    } else {
+        GLYPH_SIZE
+    };
+    let size = px(glyph * scale);
     let color = if kind.filled() && bare {
         cx.theme().primary
     } else if kind.filled() {
         cx.theme().primary_foreground
     } else {
-        cx.theme().secondary_foreground
+        crate::ui::chat_theme::text_faint().into()
     };
     let icon = |name| layer().child(Icon::new(name).size(size).text_color(color));
     match kind {

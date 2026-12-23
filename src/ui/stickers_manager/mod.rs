@@ -13,6 +13,7 @@
 #![deny(clippy::indexing_slicing)]
 use super::app::QiroApp;
 use super::{DialogKind, QiroShell};
+use crate::ui::settings_window::rows::ROW_CAPTION_SIZE;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::tab::{Tab, TabBar};
@@ -437,7 +438,7 @@ impl QiroApp {
                     |tab| {
                         tab.suffix(
                             div()
-                                .text_xs()
+                                .text_size(ROW_CAPTION_SIZE)
                                 .font_semibold()
                                 .text_color(cx.theme().primary)
                                 .child(view.unread.to_string()),
@@ -498,7 +499,7 @@ impl QiroApp {
                 body.child(
                     div()
                         .px_3()
-                        .text_sm()
+                        .text_size(ROW_CAPTION_SIZE)
                         .text_color(cx.theme().muted_foreground)
                         .child(status),
                 )

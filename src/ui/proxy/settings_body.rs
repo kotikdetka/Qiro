@@ -3,12 +3,14 @@
 use super::*;
 use crate::ui::pressable::action_row;
 use crate::ui::settings_window::rows;
+use crate::ui::settings_window::rows::ROW_CAPTION_SIZE;
 use gpui_kit::assets::IconName;
 
 /// A radio column in a card starts where the switch titles start.
 fn radio_block(radios: RadioGroup) -> AnyElement {
     div()
-        .px(px(rows::ROW_TEXT_X - 4.))
+        .pl(px(rows::ROW_TEXT_X))
+        .pr(px(18.))
         .py_3()
         .child(radios)
         .into_any_element()
@@ -47,10 +49,14 @@ impl QiroApp {
             .flex_col()
             .gap(px(rows::CARD_GAP))
             .children(state.error.as_ref().map(|error| {
-                div().px_4().text_xs().text_color(danger()).child(tr_with(
-                    keys::Q_PREFS_ERROR_2,
-                    &[("error", &error.to_string())],
-                ))
+                div()
+                    .px_4()
+                    .text_size(ROW_CAPTION_SIZE)
+                    .text_color(danger())
+                    .child(tr_with(
+                        keys::Q_PREFS_ERROR_2,
+                        &[("error", &error.to_string())],
+                    ))
             }))
             .child(rows::group(None, [self.proxy_mode_block(&state, cx)]))
             .child(rows::card_note(tr(keys::Q_PREFS_BYPASS_BLOCKING_ABOUT), cx))
@@ -207,9 +213,10 @@ impl QiroApp {
                     .into_any_element()
             } else {
                 div()
-                    .px_4()
+                    .pl(px(rows::ROW_TEXT_X))
+                    .pr(px(18.))
                     .py_3()
-                    .text_sm()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_color(text_muted())
                     .child(tr(keys::PROXY_DESCRIPTION))
                     .into_any_element()

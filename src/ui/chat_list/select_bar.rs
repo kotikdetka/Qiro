@@ -1,8 +1,8 @@
 //! The multi-select action bar above the chat list.
 //!
-//! Every action is an icon button with a tooltip; the ones that do not fit
-//! a 240 px sidebar next to the count live in a kit overflow menu. The bar is
-//! built from `chat_list.selected` on each render and holds no state.
+//! The way out and the count sit on the left, three quiet icons and the ⋮
+//! menu with the rest on the right. The bar is built from
+//! `chat_list.selected` on each render and holds no state.
 
 use super::*;
 use gpui_kit::assets::IconName;
@@ -62,15 +62,17 @@ impl SelectionFacts {
 
 impl SelectBarAction {
     /// Icon buttons shown in the bar, in focus order.
-    pub(super) const INLINE: [SelectBarAction; 4] = [
+    pub(super) const INLINE: [SelectBarAction; 3] = [
         SelectBarAction::Pin,
-        SelectBarAction::Read,
         SelectBarAction::Mute,
         SelectBarAction::Archive,
     ];
     /// Entries of the "More" menu.
-    pub(super) const OVERFLOW: [SelectBarAction; 2] =
-        [SelectBarAction::SelectUnread, SelectBarAction::Delete];
+    pub(super) const OVERFLOW: [SelectBarAction; 3] = [
+        SelectBarAction::Read,
+        SelectBarAction::SelectUnread,
+        SelectBarAction::Delete,
+    ];
 
     fn label(self, facts: SelectionFacts) -> &'static str {
         match self {
@@ -141,11 +143,15 @@ impl QiroApp {
 
     pub(super) fn chat_select_bar(&self, count: usize, cx: &mut Context<Self>) -> impl IntoElement {
         let facts = self.selection_facts();
+        // As tall as the search field above it.
+        let height = self.row_density().search_field;
+        let quiet = cx.theme().muted_foreground;
+        let icon = move |name: IconName| Icon::new(name).text_color(quiet);
         let mut actions = div().flex().flex_none().items_center();
         for action in SelectBarAction::INLINE {
             actions = actions.child(
                 Button::new(action.id())
-                    .icon(action.icon(facts))
+                    .icon(icon(action.icon(facts)))
                     .ghost()
                     .rounded_full()
                     .tooltip(action.label(facts))
@@ -155,7 +161,7 @@ impl QiroApp {
         let owner = cx.entity().downgrade();
         let folders = self.selected_folder_choices();
         let more = Button::new("select-more")
-            .icon(IconName::Ellipsis)
+            .icon(icon(IconName::EllipsisVertical))
             .ghost()
             .rounded_full()
             .tooltip(tr(keys::PROFILE_ACTION_SHORT_MORE))
@@ -203,31 +209,39 @@ impl QiroApp {
             .id("select-bar")
             .flex()
             .items_center()
-            .gap_0p5()
-            .pl_3()
-            .pr_1()
-            .h(px(44.))
-            .rounded(px(22.))
-            .bg(cx.theme().accent.opacity(0.12))
+            .gap_1()
+            .px(px(6.))
+            .flex_none()
+            .overflow_hidden()
+            .h(px(height))
+            .rounded(px(height / 2.))
+            .bg(cx.theme().secondary)
+            .child(
+                Button::new("select-cancel")
+                    .icon(icon(IconName::X))
+                    .ghost()
+                    .rounded_full()
+                    .tooltip(tr(keys::Q_CHATLIST_EXIT_SELECTION))
+                    .on_click(cx.listener(|this, _, _, cx| this.exit_select_mode(cx))),
+            )
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .text_size(px(16.))
+                    .text_size(px(14.))
                     .font_semibold()
-                    // The count alone: a label would not fit beside five actions.
                     .child(count.to_string()),
             )
             .child(actions)
             .child(more)
-            .child(
-                Button::new("select-cancel")
-                    .icon(IconName::X)
-                    .ghost()
-                    .rounded_full()
-                    .tooltip(tr(keys::Q_CHATLIST_EXIT_SELECTION))
-                    .on_click(cx.listener(|this, _, _, cx| this.exit_select_mode(cx))),
+            .with_animation(
+                "select-bar-in",
+                Animation::new(super::super::motion::SELECTION_BAR_DURATION),
+                move |bar, shown| {
+                    bar.h(px(height * super::super::motion::ease_out_circ(shown)))
+                        .opacity(shown)
+                },
             )
     }
 }

@@ -306,6 +306,8 @@ pub(super) struct ManageCall {
 }
 
 pub(crate) struct StoryUi {
+    /// Where the viewer's parts are, from the window's size at its last draw.
+    pub(super) layout: qiro::story_sibling_layout::StoryLayout,
     /// Stories strip tiles and sideways scroll (`qiro::stories_strip`).
     pub(super) strip: super::stories_strip_ui::StoryStripState,
     /// Phase 9.1: fullscreen story viewer (active-story tray → overlay).
@@ -505,7 +507,6 @@ impl StoryUi {
     pub(super) fn new(window: &mut Window, cx: &mut Context<QiroApp>) -> Self {
         let story_reply_input = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_MEDIA_REPLY_TO_STORY))
                 .auto_grow(1, 3)
                 .submit_on_enter(true)
         });
@@ -575,6 +576,7 @@ impl StoryUi {
         });
         Self {
             strip: Default::default(),
+            layout: Default::default(),
             reply_input: story_reply_input,
             live: super::story_viewer::LiveStoryUi::new(window, cx),
             viewers_scroll: ScrollHandle::new(),

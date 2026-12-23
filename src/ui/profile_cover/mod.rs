@@ -10,6 +10,7 @@ mod show_or_premium_box;
 #[cfg(test)]
 #[cfg(feature = "demo-capture")]
 mod tests;
+mod worn_gift_pill;
 
 use super::app::QiroApp;
 use super::chat_row::saved_messages_avatar;
@@ -31,6 +32,7 @@ use qiro::telegram::envelope::ParsedUser;
 #[cfg(test)]
 pub(in crate::ui) use show_or_premium_box::ShowStage;
 pub(in crate::ui) use show_or_premium_box::{ShowOrPremium, ShowOrPremiumBox};
+pub(in crate::ui) use worn_gift_pill::with_worn_gift_pill;
 
 /// The open cover boxes (a `QiroApp` field).
 #[derive(Debug, Default)]

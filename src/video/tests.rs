@@ -108,13 +108,8 @@ fn video_note_capture_start_fails_honestly_without_camera() {
 fn round_capture_records_a_square_clip_and_streams_preview_frames() {
     // The capture's filter graph on a synthetic 640×480 camera and a
     // tone: a square clip at the round size with audio, plus whole
-    // BGRA preview frames on stdout. Skipped where ffmpeg is missing.
-    if Command::new("ffmpeg")
-        .arg("-version")
-        .output()
-        .map(|out| !out.status.success())
-        .unwrap_or(true)
-    {
+    // BGRA preview frames on stdout. Skipped where no ffmpeg writes H.264.
+    if !crate::media_tools::is_installed("ffmpeg") {
         return;
     }
     let dir = std::env::temp_dir().join(format!("qiro-round-test-{}", std::process::id()));
@@ -136,8 +131,15 @@ fn round_capture_records_a_square_clip_and_streams_preview_frames() {
         audio: "1:a",
         video: "0:v",
     };
-    let out = Command::new("ffmpeg")
-        .args(round_capture_args(&input, 280, &clip))
+    // The encoder is picked the way `VideoNoteCapture::start` picks it: the
+    // ffmpeg Qiro ships has no libx264.
+    let args = round_capture_args(&input, 280, &clip);
+    let Ok(job) = crate::video_encoder::h264_job("The test clip", &args, 280 * 280) else {
+        let _ = std::fs::remove_dir_all(&dir);
+        return;
+    };
+    let out = crate::video_encoder::quiet_command_for(&job.program)
+        .args(&job.args)
         .output()
         .unwrap();
     assert!(

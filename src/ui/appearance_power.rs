@@ -5,6 +5,7 @@
 
 use super::QiroApp;
 use super::settings_state::SystemAccent;
+use crate::ui::settings_window::rows::ROW_CAPTION_SIZE;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::IndexPath;
 use gpui_kit::component::select::{SearchableVec, Select, SelectEvent, SelectItem, SelectState};
@@ -63,7 +64,7 @@ fn installed_fonts(cx: &App) -> &'static [String] {
 }
 
 /// The family to draw the interface in: the stored choice when it is still
-/// installed, else the platform default the theme started with.
+/// installed, else the default the theme started with (`text_look`).
 pub(super) fn interface_font(stored: &str, cx: &App) -> String {
     static DEFAULT: OnceLock<String> = OnceLock::new();
     let default = DEFAULT.get_or_init(|| cx.global::<Theme>().font_family.to_string());
@@ -238,7 +239,10 @@ impl QiroApp {
             self.appearance.battery_saver.ignores(),
         );
         // One Qiro card per group, its title above it.
-        let mut groups = div().flex().flex_col().gap_4();
+        let mut groups = div()
+            .flex()
+            .flex_col()
+            .gap(px(crate::ui::settings_window::rows::CARD_GAP));
         for group in &GROUPS {
             let mut rows: Vec<AnyElement> = Vec::new();
             for &(flag, label) in group.items {
@@ -278,7 +282,7 @@ impl QiroApp {
         // opens with tdesktop's subtitle instead of repeating it.
         let subtitle = div()
             .px_4()
-            .text_sm()
+            .text_size(ROW_CAPTION_SIZE)
             .text_color(muted)
             .child(tr(keys::SETTINGS_POWER_SUBTITLE))
             .into_any_element();
@@ -311,7 +315,7 @@ impl QiroApp {
                 .child(
                     div()
                         .px_4()
-                        .text_xs()
+                        .text_size(ROW_CAPTION_SIZE)
                         .text_color(muted)
                         .child(tr(keys::SETTINGS_POWER_AUTO_ABOUT)),
                 );

@@ -5,6 +5,7 @@
 
 use super::{BotLink, BotNotice, ChatbotDraft, Leave, LookupDebounce, Recipients};
 use crate::ui::app::QiroApp;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
 use crate::ui::settings_window::rows::{card, card_note, section_heading};
 use gpui_kit::component::button::*;
 use gpui_kit::component::checkbox::Checkbox;
@@ -312,11 +313,16 @@ impl QiroApp {
                     .min_w_0()
                     .flex()
                     .flex_col()
-                    .child(div().text_sm().truncate().child(name.clone()))
+                    .child(
+                        div()
+                            .text_size(ROW_TITLE_SIZE)
+                            .truncate()
+                            .child(name.clone()),
+                    )
                     .when(!username.is_empty(), |this| {
                         this.child(
                             div()
-                                .text_xs()
+                                .text_size(ROW_CAPTION_SIZE)
                                 .text_color(muted)
                                 .child(format!("@{username}")),
                         )
@@ -340,18 +346,10 @@ impl QiroApp {
     }
 
     fn business_bot_rights(&self, rights: BotRights, cx: &mut Context<Self>) -> Div {
-        let muted = cx.theme().muted_foreground;
         let mut block = card(cx).px_4().py_3().gap_2();
         for (group, (title, list)) in RIGHT_GROUPS.iter().enumerate() {
             if let Some(title) = title {
-                block = block.child(
-                    div()
-                        .pt_1()
-                        .text_xs()
-                        .font_semibold()
-                        .text_color(muted)
-                        .child(tr(*title)),
-                );
+                block = block.child(section_heading(tr(*title), cx));
             }
             // "Read Messages" is always granted (tdesktop disables it).
             if group == 0 {
@@ -418,7 +416,12 @@ impl QiroApp {
                         .flex_col()
                         .items_start()
                         .gap_2()
-                        .child(div().text_sm().text_color(muted).child(error))
+                        .child(
+                            div()
+                                .text_size(ROW_CAPTION_SIZE)
+                                .text_color(muted)
+                                .child(error),
+                        )
                         .child(
                             Button::new("business-bot-retry")
                                 .label(tr(keys::Q_CHAT_RETRY))
@@ -445,11 +448,11 @@ impl QiroApp {
                     .bg(cx.theme().warning.opacity(0.12))
                     .child(
                         div()
-                            .text_sm()
+                            .text_size(ROW_TITLE_SIZE)
                             .font_semibold()
                             .child(tr(keys::CHATBOTS_WARNING_TITLE)),
                     )
-                    .child(div().text_sm().child(warning))
+                    .child(div().text_size(ROW_TITLE_SIZE).child(warning))
                     .child(
                         div().flex().justify_end().child(
                             Button::new("business-bot-warning-ok")
@@ -478,13 +481,13 @@ impl QiroApp {
                     .bg(cx.theme().secondary)
                     .child(
                         div()
-                            .text_sm()
+                            .text_size(ROW_TITLE_SIZE)
                             .font_semibold()
                             .child(tr(keys::CHATBOTS_LEAVE_WITHOUT_ADDED_TITLE)),
                     )
                     .child(
                         div()
-                            .text_sm()
+                            .text_size(ROW_TITLE_SIZE)
                             .child(tr(keys::CHATBOTS_LEAVE_WITHOUT_ADDED_TEXT)),
                     )
                     .child(
@@ -543,7 +546,7 @@ impl QiroApp {
                     FoundView::Loading => {
                         body = body.child(
                             div()
-                                .text_sm()
+                                .text_size(ROW_CAPTION_SIZE)
                                 .text_color(muted)
                                 .child(tr(keys::Q_MEDIA_SEARCHING)),
                         );
@@ -556,7 +559,7 @@ impl QiroApp {
                     FoundView::Missing => {
                         body = body.child(
                             div()
-                                .text_sm()
+                                .text_size(ROW_CAPTION_SIZE)
                                 .text_color(muted)
                                 .text_center()
                                 .child(tr(keys::CHATBOTS_NOT_FOUND)),
@@ -565,7 +568,7 @@ impl QiroApp {
                     FoundView::Unsupported => {
                         body = body.child(
                             div()
-                                .text_sm()
+                                .text_size(ROW_CAPTION_SIZE)
                                 .text_color(muted)
                                 .text_center()
                                 .child(tr(keys::CHATBOTS_NOT_SUPPORTED)),
@@ -579,7 +582,12 @@ impl QiroApp {
                                 .flex_col()
                                 .items_start()
                                 .gap_2()
-                                .child(div().text_sm().text_color(muted).child(error.clone()))
+                                .child(
+                                    div()
+                                        .text_size(ROW_CAPTION_SIZE)
+                                        .text_color(muted)
+                                        .child(error.clone()),
+                                )
                                 .child(
                                     Button::new("business-bot-lookup-retry")
                                         .label(tr(keys::Q_CHAT_RETRY))

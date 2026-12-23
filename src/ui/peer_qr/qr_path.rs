@@ -57,7 +57,12 @@ impl QrGrid {
         x < self.size && y < self.size && self.dark.get(y * self.size + x).copied().unwrap_or(false)
     }
 
-    fn in_finder(&self, x: usize, y: usize) -> bool {
+    /// Whether the module at `(x, y)` is drawn.
+    pub(super) fn dark(&self, x: usize, y: usize) -> bool {
+        self.at(x as isize, y as isize)
+    }
+
+    pub(super) fn in_finder(&self, x: usize, y: usize) -> bool {
         let far = self.size.saturating_sub(FINDER);
         (x < FINDER && y < FINDER) || (x >= far && y < FINDER) || (x < FINDER && y >= far)
     }
@@ -189,21 +194,23 @@ fn rounded(d: &mut String, x: f64, y: f64, side: f64, r: f64, clockwise: bool) {
     }
 }
 
-/// Qiro's app-icon "Q" (assets/icons/qiro-1024-fullbleed.png) in that
-/// icon's 1024 box: the ring, cut by a thin gap at its lower right, and
-/// the tail under it; the hole is drawn in ink.
-const LOGO_RING: &str = "M754 636A273.5 273.5 0 1 0 510.5 785L512 641L550 636Z";
-const LOGO_TAIL: &str = "M510.5 641H650A132 144 0 0 1 782 785H510.5Z";
-const LOGO_HOLE: (f64, f64, f64) = (512., 504., 137.);
-/// The Q's box in the icon (left, top, side) and its share of the disc.
-const LOGO_BOX: (f64, f64, f64) = (237., 238., 547.);
-const LOGO_IN_DISC: f64 = 0.62;
+/// Telegram's plane in a 1000-unit box as wide as the disc.
+macro_rules! plane {
+    () => {
+        "M226.328419,494.722069 C372.088573,431.216685 469.284839,389.350049 517.917216,369.122161 C656.772535,311.36743 685.625481,301.334815 704.431427,301.003532 C708.567621,300.93067 717.815839,301.955743 723.806446,306.816707 C728.864797,310.92121 730.256552,316.46581 730.922551,320.357329 C731.588551,324.248848 732.417879,333.113828 731.758626,340.040666 C724.234007,419.102486 691.675104,610.964674 675.110982,699.515267 C668.10208,736.984342 654.301336,749.547532 640.940618,750.777006 C611.904684,753.448938 589.856115,731.588035 561.733393,713.153237 C517.726886,684.306416 492.866009,666.349181 450.150074,638.200013 C400.78442,605.66878 432.786119,587.789048 460.919462,558.568563 C468.282091,550.921423 596.21508,434.556479 598.691227,424.000355 C599.00091,422.680135 599.288312,417.758981 596.36474,415.160431 C593.441168,412.561881 589.126229,413.450484 586.012448,414.157198 C581.598758,415.158943 511.297793,461.625274 375.109553,553.556189 C355.154858,567.258623 337.080515,573.934908 320.886524,573.585046 C303.033948,573.199351 268.692754,563.490928 243.163606,555.192408 C211.851067,545.013936 186.964484,539.632504 189.131547,522.346309 C190.260287,513.342589 202.659244,504.134509 226.328419,494.722069 Z"
+    };
+}
+/// The plane alone, for the live card, which rolls it.
+pub(super) const PLANE_SVG: &str = concat!(
+    r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"><path fill="white" d=""#,
+    plane!(),
+    r#""/></svg>"#
+);
+const PLANE_BOX: f64 = 1000.;
 /// The disc over the code's middle, over the code's side (tdesktop
 /// `kLogoRatio`).
-const LOGO: f64 = 0.175;
+pub(super) const LOGO: f64 = 0.175;
 
-/// The code in `ink` in module units, with Qiro's white "Q" on an ink
-/// disc in the middle (where tdesktop and Qiro draw their plane).
 /// The rows (and columns) `from..till` left light under the logo: a
 /// quarter of the side, odd or even as the side is, so it sits centred.
 fn blank_span(size: usize) -> (usize, usize) {
@@ -213,30 +220,34 @@ fn blank_span(size: usize) -> (usize, usize) {
     (from, from + side)
 }
 
-pub(super) fn qr_body(grid: &QrGrid, ink: u32) -> String {
-    let n = grid.size as f64;
-    let disc = n * LOGO;
-    let (left, top, side) = LOGO_BOX;
-    let scale = disc * LOGO_IN_DISC / side;
-    let (hx, hy, hr) = LOGO_HOLE;
+fn modules(grid: &QrGrid, ink: u32) -> String {
     format!(
-        r##"<path fill="#{ink:06X}" fill-rule="nonzero" d="{d}"/><circle cx="{c}" cy="{c}" r="{r}" fill="#{ink:06X}"/><g transform="translate({c} {c}) scale({scale}) translate({tx} {ty})"><path fill="#FFFFFF" d="{ring}"/><path fill="#FFFFFF" d="{tail}"/><circle cx="{hx}" cy="{hy}" r="{hr}" fill="#{ink:06X}"/></g>"##,
-        d = grid.path(),
-        c = n / 2.,
-        r = disc / 2.,
-        tx = -(left + side / 2.),
-        ty = -(top + side / 2.),
-        ring = LOGO_RING,
-        tail = LOGO_TAIL,
+        r##"<path fill="#{ink:06X}" fill-rule="nonzero" d="{}"/>"##,
+        grid.path()
     )
 }
 
-/// The code as a standalone SVG, `side` points square.
+/// The code in `ink` in module units, with the white plane on an ink disc
+/// in the middle.
+pub(super) fn qr_body(grid: &QrGrid, ink: u32) -> String {
+    let middle = grid.size as f64 / 2.;
+    let radius = grid.size as f64 * LOGO / 2.;
+    format!(
+        r##"{modules}<circle cx="{middle}" cy="{middle}" r="{radius}" fill="#{ink:06X}"/><path transform="translate({corner} {corner}) scale({scale})" fill="#FFFFFF" d="{plane}"/>"##,
+        modules = modules(grid, ink),
+        corner = middle - radius,
+        scale = 2. * radius / PLANE_BOX,
+        plane = plane!(),
+    )
+}
+
+/// The modules as a standalone SVG, `side` points square. The live card
+/// draws the disc and the plane itself.
 pub(super) fn qr_svg(grid: &QrGrid, side: f64, ink: u32) -> String {
     format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{side}" height="{side}" viewBox="0 0 {n} {n}">{body}</svg>"#,
         n = grid.size,
-        body = qr_body(grid, ink),
+        body = modules(grid, ink),
     )
 }
 

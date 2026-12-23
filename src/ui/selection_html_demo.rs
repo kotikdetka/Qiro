@@ -141,13 +141,13 @@ mod tests {
     use crate::ui::app::QiroApp;
     use crate::ui::keybindings::bind_keys;
     use crate::ui::screenshot_demo::ScreenshotDemo;
+    use crate::ui::selection_bar::SelectionExtra;
     use crate::ui::shell::QiroShell;
     use gpui_kit::component::Root;
     use gpui_kit::test::TestWindowExt;
     use gpui_kit::{AppContext, Entity, Focusable, TestAppContext, VisualTestContext, px, size};
     use qiro::composer::ForwardDraft;
 
-    const BUTTON: &str = "selection-save-html";
     /// The selection bar is showing (its Cancel button).
     const BAR: &str = "selection-cancel";
 
@@ -186,6 +186,14 @@ mod tests {
         cx.run_until_parked();
     }
 
+    /// Whether the bar's ⋮ menu offers "Save as HTML".
+    fn offered(app: &Entity<QiroApp>, cx: &mut VisualTestContext) -> bool {
+        app.read_with(cx, |app, _| {
+            app.selection_extras(CHAT)
+                .contains(&SelectionExtra::SaveHtml)
+        })
+    }
+
     fn has(cx: &mut VisualTestContext, id: &'static str) -> bool {
         cx.update(|window, _| window.try_find(id).is_some())
     }
@@ -205,7 +213,7 @@ mod tests {
     fn the_bar_offers_save_as_html_for_one_selected_rich_message(cx: &mut TestAppContext) {
         let (app, mut cx) = new_app(cx);
         assert!(has(&mut cx, BAR));
-        assert!(has(&mut cx, BUTTON));
+        assert!(offered(&app, &mut cx));
 
         // Two messages selected: tdesktop offers it for a single item only.
         let mut both =
@@ -213,7 +221,7 @@ mod tests {
         both.toggle(CHAT, qiro::ids::TopicId::None, TEXT, false);
         select(&app, &mut cx, Some(both));
         assert!(has(&mut cx, BAR));
-        assert!(!has(&mut cx, BUTTON));
+        assert!(!offered(&app, &mut cx));
 
         // A plain text message alone is not a rich message.
         select(
@@ -221,7 +229,7 @@ mod tests {
             &mut cx,
             ForwardDraft::from_message(CHAT, qiro::ids::TopicId::None, TEXT, false),
         );
-        assert!(!has(&mut cx, BUTTON));
+        assert!(!offered(&app, &mut cx));
 
         // Back to the rich message; the action ends the selection.
         select(
@@ -229,11 +237,13 @@ mod tests {
             &mut cx,
             ForwardDraft::from_message(CHAT, qiro::ids::TopicId::None, RICH, false),
         );
-        assert!(has(&mut cx, BUTTON));
-        cx.update(|window, cx| window.click(BUTTON, cx));
+        assert!(offered(&app, &mut cx));
+        cx.update(|window, cx| {
+            app.update(cx, |app, cx| SelectionExtra::SaveHtml.run(app, window, cx));
+        });
         frames(&mut cx);
         assert!(app.read_with(&cx, |app, _| !app.share.forward.is_some()));
-        assert!(!has(&mut cx, BUTTON));
+        assert!(!offered(&app, &mut cx));
     }
 
     #[gpui_kit::test]
@@ -288,6 +298,6 @@ mod tests {
         });
         frames(&mut cx);
         assert!(has(&mut cx, BAR));
-        assert!(!has(&mut cx, BUTTON));
+        assert!(!offered(&app, &mut cx));
     }
 }

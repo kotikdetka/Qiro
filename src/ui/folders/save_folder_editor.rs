@@ -455,7 +455,7 @@ impl QiroApp {
             return panel
                 .child(
                     div()
-                        .text_xs()
+                        .text_sm()
                         .text_color(cx.theme().muted_foreground)
                         .child(tr(keys::Q_CHATLIST_NO_CHAT_OPEN)),
                 )
@@ -478,7 +478,7 @@ impl QiroApp {
                     .child(
                         div()
                             .id("folder-menu-error")
-                            .text_xs()
+                            .text_sm()
                             .text_color(danger_dark())
                             .child(error.to_string()),
                     )
@@ -503,7 +503,7 @@ impl QiroApp {
         if lists.is_empty() {
             panel = panel.child(
                 div()
-                    .text_xs()
+                    .text_sm()
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(keys::Q_CHATLIST_NO_FOLDER_DESTINATIONS_AVAILABLE_FOR)),
             );

@@ -84,8 +84,10 @@ where
     let simd = || {
         let source = ImageRef::new(image.width(), image.height(), image.as_raw(), kind).ok()?;
         let mut shrunk = Image::new(width, height, kind);
+        // Bilinear softens a shrunk photo; Hamming costs the same and stays
+        // as sharp as the area average Telegram Desktop gets from Qt.
         let options = ResizeOptions::new()
-            .resize_alg(ResizeAlg::Convolution(FilterType::Bilinear))
+            .resize_alg(ResizeAlg::Convolution(FilterType::Hamming))
             .use_alpha(false);
         Resizer::new().resize(&source, &mut shrunk, &options).ok()?;
         ImageBuffer::from_raw(width, height, shrunk.into_vec())

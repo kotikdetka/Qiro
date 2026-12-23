@@ -217,8 +217,9 @@ fn a_reply_started_in_a_chat_window_stays_in_that_window(cx: &mut TestAppContext
         .update_window(chat_window, |_, window, cx| {
             window.render_frame(cx);
             let row = h.app.read(cx).windows.slot_for(OTHER).expect("slot");
-            let row = row.borrow().history.painted_row_center(OTHER_LAST);
-            gpui_kit::point(px(70.), row.y)
+            let row = row.borrow().history.painted_row(OTHER_LAST);
+            // Near the bottom: a day label may stand over the bubble.
+            gpui_kit::point(px(70.), row.bottom() - px(14.))
         })
         .unwrap();
     let mut vcx = VisualTestContext::from_window(chat_window, cx);

@@ -184,11 +184,7 @@ fn in_list(chat: &ChatSummary, archive: bool) -> bool {
 }
 
 fn list_badge(session: &Session, prefs: &BadgePrefs, archive: bool) -> u32 {
-    let totals = if archive {
-        &session.chat_list.unread_totals.archive
-    } else {
-        &session.chat_list.unread_totals.main
-    };
+    let totals = session.shown_unread_totals(archive);
     let pair = if prefs.count_messages {
         totals.messages
     } else {

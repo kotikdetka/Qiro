@@ -116,7 +116,13 @@ impl QiroApp {
             .items_center()
             .gap_3()
             .py(px(6.))
-            .child(div().flex_1().min_w_0().text_sm().child(label.to_owned()))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_size(crate::ui::settings_window::rows::ROW_TITLE_SIZE)
+                    .child(label.to_owned()),
+            )
             .child(
                 div().flex_none().child(
                     Switch::new(format!("badge-{id}"))
@@ -219,7 +225,13 @@ impl QiroApp {
             .py_3()
             .rounded(px(22.))
             .bg(cx.theme().tokens.group_box)
-            .child(div().flex_1().min_w_0().text_sm().child(label))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_size(crate::ui::settings_window::rows::ROW_TITLE_SIZE)
+                    .child(label),
+            )
             .child(
                 Switch::new("attention-toggle")
                     .checked(on)

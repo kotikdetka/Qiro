@@ -17,6 +17,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use crate::ui::app::QiroApp;
+use crate::ui::settings_window::rows::ROW_TITLE_SIZE;
 use crate::ui::shell::{DialogKind, QiroShell};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::TestSupportExt;
@@ -688,7 +689,7 @@ impl QiroApp {
                         .flex()
                         .items_center()
                         .gap_2()
-                        .text_sm()
+                        .text_size(ROW_TITLE_SIZE)
                         .text_color(cx.theme().foreground)
                         .child(Spinner::new().small())
                         .child(tr(about)),
@@ -700,7 +701,7 @@ impl QiroApp {
                         .test_support()
                         .role(Role::Status)
                         .aria_label(tr(about))
-                        .text_sm()
+                        .text_size(ROW_TITLE_SIZE)
                         .text_color(if sheet == (CeremonySheet::Pin { invalid: true }) {
                             crate::ui::chat_theme::danger().into()
                         } else {

@@ -35,7 +35,7 @@ impl MessageScrollerState {
     /// handler can safely defer its entity update until GPUI has released the
     /// list's internal borrow.
     pub fn new(item_count: usize, cx: &mut Context<Self>) -> Self {
-        let list_state = ListState::new(item_count, ListAlignment::Top, LIST_OVERDRAW);
+        let list_state = ListState::new(item_count, ListAlignment::Top, LIST_OVERDRAW).rest_at_end();
         list_state.set_follow_mode(FollowMode::Tail);
 
         let weak_state = cx.weak_entity();

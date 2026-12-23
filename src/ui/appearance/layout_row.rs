@@ -6,6 +6,7 @@
 
 use super::*;
 use crate::ui::chrome::miniature::miniature;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
 use gpui_kit::component::radio::{Radio, RadioGroup};
 use qiro::layout_style::{CLASSIC, ChromeMetrics, FLOATING, LayoutStyle};
 use qiro::settings::WallpaperSource;
@@ -90,15 +91,21 @@ impl QiroApp {
                         .child(
                             div()
                                 .rounded(px(14.))
-                                .overflow_hidden()
+                                .clip_rounded()
                                 .child(miniature(metrics, preview, &theme)),
                         )
-                        .child(div().pt_1().text_sm().font_medium().child(name))
+                        .child(
+                            div()
+                                .pt_1()
+                                .text_size(ROW_TITLE_SIZE)
+                                .font_medium()
+                                .child(name),
+                        )
                         .child(
                             div()
                                 // Two lines either way, so the tiles match.
                                 .min_h(ABOUT_LINES)
-                                .text_xs()
+                                .text_size(ROW_CAPTION_SIZE)
                                 .text_color(theme.muted_foreground)
                                 .child(about),
                         ),
@@ -157,7 +164,7 @@ impl QiroApp {
             .flex()
             .flex_col()
             .min_w_0()
-            .text_xs()
+            .text_size(ROW_CAPTION_SIZE)
             .text_color(muted)
             .map(|hint| match onboarding {
                 true => hint.items_center().text_center(),
@@ -180,7 +187,7 @@ impl QiroApp {
                 .child(hint)
                 .child(
                     Button::new("layout-wallpaper-use")
-                        .outline()
+                        .secondary()
                         .small()
                         .label(tr(label))
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -207,7 +214,8 @@ impl QiroApp {
             .child(
                 crate::ui::settings_window::rows::card(cx)
                     .gap_2()
-                    .px(px(16.))
+                    .pl(px(26.))
+                    .pr(px(22.))
                     .py(px(12.))
                     .child(picker)
                     .children(self.layout_wallpaper_offer(false, cx)),

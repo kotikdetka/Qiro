@@ -59,6 +59,10 @@ pub struct MediaState {
     /// Saved music per user (`getUserProfileAudios`), for the profile's
     /// music button and the Playlist page.
     pub playlists: HashMap<i64, Playlist>,
+    /// Pinned collectibles per profile (by chat id), shown around its
+    /// avatar.
+    pub pinned_gifts:
+        HashMap<i64, crate::state::fetch::Fetch<Vec<crate::premium_hub::ReceivedGift>>>,
     /// Songs checked against the current user's saved music
     /// (`isProfileAudio`), by file id.
     pub profile_audio_ids: HashMap<i32, ProfileAudioMark>,
@@ -206,6 +210,7 @@ impl MediaState {
             map_thumbs: MapThumbs::default(),
             chat_media_counts: HashMap::new(),
             playlists: HashMap::new(),
+            pinned_gifts: HashMap::new(),
             profile_audio_ids: HashMap::new(),
             profile_thumbs_due: Vec::new(),
         }

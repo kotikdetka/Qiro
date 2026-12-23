@@ -7,6 +7,7 @@
 use super::app::QiroApp;
 use super::language_state::LanguageBox;
 use super::language_state::LanguageFile;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
 use crate::ui::status_note::StatusNote;
 use crate::ui::user_error::user_error_for;
 use gpui_kit::component::button::*;
@@ -568,9 +569,14 @@ impl QiroApp {
                     .flex_col()
                     .flex_1()
                     .min_w_0()
-                    .child(div().text_sm().child(name))
+                    .child(div().text_size(ROW_TITLE_SIZE).child(name))
                     .when(!detail.is_empty(), |col| {
-                        col.child(div().text_xs().text_color(muted).child(detail))
+                        col.child(
+                            div()
+                                .text_size(ROW_CAPTION_SIZE)
+                                .text_color(muted)
+                                .child(detail),
+                        )
                     }),
             );
         // TDLib's local packs (ids starting with `X`) have no link.
@@ -680,7 +686,7 @@ impl QiroApp {
                             .px_3()
                             .pt_1()
                             .pb_2()
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(muted)
                             .child(tr(keys::Q_LANGUAGE_BETA_ABOUT)),
                     )
@@ -690,7 +696,7 @@ impl QiroApp {
         div()
             .flex()
             .flex_col()
-            .gap_4()
+            .gap(px(crate::ui::settings_window::rows::CARD_GAP))
             .child(self.translate_settings_section(cx))
             .child(
                 Textarea::new(&search)
@@ -726,7 +732,7 @@ impl QiroApp {
                                         div()
                                             .id("language-load-error")
                                             .flex_1()
-                                            .text_sm()
+                                            .text_size(ROW_TITLE_SIZE)
                                             .text_color(super::danger())
                                             .child(tr(keys::Q_PREFS_COULDNT_LOAD)),
                                     )
@@ -744,7 +750,7 @@ impl QiroApp {
                                 div()
                                     .px_3()
                                     .py_2()
-                                    .text_sm()
+                                    .text_size(ROW_CAPTION_SIZE)
                                     .text_color(muted)
                                     .child(tr(keys::LANGUAGES_NONE)),
                             )

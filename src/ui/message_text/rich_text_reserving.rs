@@ -281,7 +281,7 @@ pub(super) fn inline_paragraph(
     })
     .spoilers(spoilers)
     .inline_emoji(inline_emoji)
-    .link_underline(link_flags, accent_info().into())
+    .link_underline(link_flags, message_link().into())
     .on_secondary_press(move |ix, position, _, cx| {
         if let Some(InlineAction::Link(link)) = press_actions.get(ix) {
             let link = link.clone();
@@ -719,9 +719,9 @@ fn preview_frame(
             .filter(|_| !preview.description.is_empty())
             .map(|line| measure(line, small))
             .collect(),
-        // The bubble's line height (`relative(1.4)`).
-        title_line: f32::from(font) * 1.4,
-        small_line: f32::from(small) * 1.4,
+        // The bubble's line height (`LINE_HEIGHT`).
+        title_line: f32::from(font) * super::LINE_HEIGHT,
+        small_line: f32::from(small) * super::LINE_HEIGHT,
     };
     let (w, h) = article_thumb(dims, &copy, preview_inner_max(room));
     ThumbFrame::Fixed(px(w as f32), px(h as f32))

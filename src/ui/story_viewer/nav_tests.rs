@@ -7,7 +7,7 @@ use crate::ui::app::QiroApp;
 use crate::ui::media_panel::PanelTab;
 use gpui_kit::{Entity, Modifiers, TestAppContext, VisualTestContext};
 use qiro::ids::{ChatId, FileId};
-use qiro::story_sibling_layout::sibling_layout;
+use qiro::story_sibling_layout::StoryLayout;
 use qiro::story_viewer::{STORY_PHOTO_DURATION, StoryOpenScope, StoryViewerItem, StoryViewerKind};
 use qiro::telegram::envelope::StoryListView;
 use std::time::Duration;
@@ -256,14 +256,16 @@ fn an_archived_poster_walks_the_archive(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_neighbour_sits_beside_the_panel_centred_on_the_story(cx: &mut TestAppContext) {
+fn the_neighbour_sits_beside_the_panel_centred_in_the_window(cx: &mut TestAppContext) {
     let (_app, mut vcx) = open_app(cx, "ready-story-viewer");
     let vcx = &mut vcx;
     let frame = vcx.debug_bounds("story-viewer-frame").expect("the story");
     let panel = vcx.debug_bounds("story-viewer-panel").expect("the panel");
     let right = vcx.debug_bounds("story-sibling-right").expect("Qiro News");
-    let window = f32::from(vcx.update(|window, _| window.viewport_size().width));
-    let layout = sibling_layout(window).expect("room beside the story");
+    let window = vcx.update(|window, _| window.viewport_size());
+    let layout = StoryLayout::for_window(window.width.into(), window.height.into())
+        .siblings
+        .expect("room beside the story");
     assert!((f32::from(right.size.width) - layout.width).abs() < 0.5);
     assert!((f32::from(right.origin.x) - layout.right_x).abs() < 0.5);
     assert!(
@@ -272,8 +274,9 @@ fn the_neighbour_sits_beside_the_panel_centred_on_the_story(cx: &mut TestAppCont
     );
     let centre = |b: gpui_kit::Bounds<gpui_kit::Pixels>| f32::from(b.origin.y + b.size.height / 2.);
     assert!(
-        (centre(right) - centre(frame)).abs() <= 1.,
-        "centred on the story: {right:?} {frame:?}"
+        (centre(right) - f32::from(window.height) / 2.).abs() <= 1.
+            && right.origin.y > frame.origin.y,
+        "centred in the window: {right:?} {frame:?}"
     );
 }
 
@@ -381,7 +384,7 @@ fn a_refused_story_reply_keeps_the_text_and_the_row(cx: &mut TestAppContext) {
     let (app, mut vcx) = open_app(cx, "ready-story-viewer");
     let vcx = &mut vcx;
     app.update_in(vcx, |app, window, cx| {
-        app.toggle_story_reply(cx);
+        app.open_story_reply(cx);
         app.stories
             .reply_input
             .update(cx, |input, cx| input.set_value("congrats!", window, cx));

@@ -447,7 +447,7 @@ impl QiroApp {
                 .child(tr(keys::Q_MEDIA_COVER_PREVIEW_LOADING))
                 .into_any_element(),
         };
-        let mut frames = div().flex().size_full().rounded(px(16.)).overflow_hidden();
+        let mut frames = div().flex().size_full().rounded(px(16.)).clip_rounded();
         for (index, frame) in cover.frames.iter().enumerate() {
             let tile = div()
                 .id(("story-cover-frame", index))

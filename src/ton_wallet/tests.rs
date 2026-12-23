@@ -422,3 +422,13 @@ fn no_forbidden_wallet_method_is_ever_built() {
     }
     assert!(scanned > 50, "the scan found the sources ({scanned})");
 }
+
+#[test]
+fn a_balance_shows_two_digits_after_the_mark() {
+    let mark = crate::lang::decimal_mark();
+    let parts = |nanos| super::balance_parts(nanos);
+    assert_eq!(parts(901_645_000), ("0".into(), format!("{mark}90")));
+    assert_eq!(parts(12_500_000_000), ("12".into(), format!("{mark}50")));
+    assert_eq!(parts(3_000_000_000), ("3".into(), String::new()));
+    assert_eq!(parts(5_000_000), ("0".into(), format!("{mark}005")));
+}

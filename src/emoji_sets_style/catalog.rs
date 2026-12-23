@@ -62,7 +62,7 @@ impl EmojiSetId {
         match self {
             Self::System => 0,
             Self::Apple => 9_733_885,
-            Self::Noto => 4_477_582,
+            Self::Noto => 4_429_737,
             Self::Twemoji => 3_126_471,
         }
     }
@@ -73,7 +73,7 @@ impl EmojiSetId {
         match self {
             Self::System => "",
             Self::Apple => "e79191d9b0497578c7720ea0c7b929c270beb2fdb5f75a221bc3195457e2df96",
-            Self::Noto => "5901f09e92fac8ebf905f9ff15de51e823bd590b26a9646605ee2a824a03ef92",
+            Self::Noto => "89741cd1564a8f2574c096bcdd63965b9574b1988b74e26ebf50267e958a7fb5",
             Self::Twemoji => "f767bf24fb1c3dc8fb1d1a4cf884599ae2e2b4b838397d27db4ea0ade0ea9b6f",
         }
     }

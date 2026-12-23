@@ -67,6 +67,8 @@ struct StateInner {
     items: SumTree<ListItem>,
     scroll_anchor: Option<ScrollAnchor>,
     alignment: ListAlignment,
+    /// Qiro: see [`ListState::rest_at_end`].
+    rest_at_end: bool,
     overdraw: Pixels,
     reset: bool,
     scroll_handler: Option<Box<dyn FnMut(&ListScrollEvent, &mut Window, &mut App)>>,
@@ -321,6 +323,7 @@ impl ListState {
             items: SumTree::default(),
             scroll_anchor: None,
             alignment,
+            rest_at_end: false,
             overdraw,
             scroll_handler: None,
             reset: false,
@@ -339,6 +342,14 @@ impl ListState {
     /// This is useful for ensuring that the scrollbar size is correct instead of based on only rendered elements.
     pub fn measure_all(self) -> Self {
         self.0.borrow_mut().measuring_behavior = ListMeasuringBehavior::Measure(false);
+        self
+    }
+
+    /// Qiro: items too few to fill the list are drawn against its bottom
+    /// edge and grow upward, as a chat's messages do. Scroll positions stay
+    /// those of the list's own alignment.
+    pub fn rest_at_end(self) -> Self {
+        self.0.borrow_mut().rest_at_end = true;
         self
     }
 
@@ -1365,6 +1376,26 @@ impl StateInner {
         }
     }
 
+    /// Qiro: the height left over when every item is laid out and they do
+    /// not fill the list.
+    fn empty_space(
+        &self,
+        layout: &LayoutItemsResponse,
+        available_height: Pixels,
+        padding: Edges<Pixels>,
+    ) -> Pixels {
+        if layout.item_layouts.len() < self.items.summary().count {
+            return px(0.);
+        }
+        let used = layout
+            .item_layouts
+            .iter()
+            .fold(padding.top + padding.bottom, |used, item| {
+                used + item.size.height
+            });
+        (available_height - used).max(px(0.))
+    }
+
     fn prepaint_items(
         &mut self,
         bounds: Bounds<Pixels>,
@@ -1399,6 +1430,9 @@ impl StateInner {
             if bounds.size.height > padding.top + padding.bottom {
                 let mut item_origin = bounds.origin + Point::new(padding.left, padding.top);
                 item_origin.y -= layout_response.scroll_top.offset_in_item;
+                if self.rest_at_end {
+                    item_origin.y += self.empty_space(&layout_response, bounds.size.height, padding);
+                }
                 for item in &mut layout_response.item_layouts {
                     window.with_content_mask(Some(ContentMask::rect(bounds)), |window| {
                         item.element.prepaint_at(item_origin, window, cx);

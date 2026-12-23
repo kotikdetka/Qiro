@@ -66,20 +66,12 @@ impl QiroApp {
         if moving {
             self.request_app_tick(60, cx);
         }
-        // A chat switch crosses the history alone (`chat_switch`): the
-        // pills drawn after it stay put.
         let rows = history
             .absolute()
             .top(shift - gutter)
             .bottom(-shift)
             .left_0()
-            .right_0()
-            .into_any_element();
-        let rows = slices.chat_switch.draw(
-            rows,
-            &super::chat_switch::CHAT_SWITCH,
-            cx.background_executor().now(),
-        );
+            .right_0();
         column
             .relative()
             // Rows end at the header card's top: none show in the gap

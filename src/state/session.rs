@@ -61,6 +61,8 @@ pub struct Session {
     /// Chat-level look and actions: backgrounds, themes, accents, action bars, deep links, reactions, send-as.
     /// Declared in `src/state/domains/chats/state.rs`.
     pub chats_state: Box<ChatsState>,
+    /// Read under Ghost: hidden from the server, taken off its counts.
+    pub private_reads: PrivateReads,
     pub histories: HashMap<i64, HistoryState>,
     /// Which closed chats and topics keep a history tail (`history_prune.rs`).
     pub history_pruning: HistoryPruning,

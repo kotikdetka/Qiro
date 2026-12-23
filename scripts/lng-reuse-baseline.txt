@@ -42,7 +42,6 @@ qro_chat_delete_chat
 qro_chat_delete_for_everyone
 qro_chat_discussion
 qro_chat_dismiss
-qro_chat_download
 qro_chat_forward
 qro_chat_frequent_contacts
 qro_chat_hide

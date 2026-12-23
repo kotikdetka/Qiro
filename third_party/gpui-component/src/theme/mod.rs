@@ -211,6 +211,11 @@ pub struct Theme {
     /// buttons are pills and ghost buttons round to `radius * 2`, the
     /// unchecked checkbox outlines in `muted_foreground`. Default false.
     pub filled_controls: bool,
+    /// qiro: colours of an icon-only ghost button, at rest and under the
+    /// pointer (Telegram Desktop `menuIconFg` / `menuIconFgOver`); the rest
+    /// colour is the fields' placeholder too. Default `None`: `foreground`
+    /// and `muted_foreground`.
+    pub quiet_icon: Option<(Hsla, Hsla)>,
     pub shadow: bool,
     /// Whether focused controls draw a ring outside their border, default true.
     ///
@@ -855,6 +860,7 @@ impl From<&ThemeColor> for Theme {
             radius_lg: px(8.),
             window_radius: px(0.),
             filled_controls: false,
+            quiet_icon: None,
             shadow: true,
             focus_ring: true,
             scrollbar_mode: ScrollbarMode::default(),

@@ -83,7 +83,7 @@ impl BuiltinTheme {
     pub fn accent(self) -> u32 {
         match self {
             BuiltinTheme::QiroLight => 0x2f6fe8,
-            BuiltinTheme::QiroDark => 0x0a84ff,
+            BuiltinTheme::QiroDark => 0x3e88f7,
             BuiltinTheme::Classic | BuiltinTheme::Day => 0x40a7e3,
             BuiltinTheme::Tinted => 0x5288c1,
             BuiltinTheme::Night => 0x3fc1b0,
@@ -114,7 +114,7 @@ impl BuiltinTheme {
     pub fn preview(self) -> [u32; 3] {
         match self {
             BuiltinTheme::QiroLight => [0xeef0f3, 0x2f6fe8, 0xffffff],
-            BuiltinTheme::QiroDark => [0x000000, 0x0a84ff, 0x2c2c2e],
+            BuiltinTheme::QiroDark => [0x000000, 0x2a64c8, 0x2c2c2e],
             BuiltinTheme::Classic => [0x9bd494, 0xeaffdc, 0xffffff],
             BuiltinTheme::Day => [0x7ec4ea, 0xd7f0ff, 0xffffff],
             BuiltinTheme::Tinted => [0x485761, 0x5ca7d4, 0x6b808d],
@@ -187,12 +187,13 @@ const QIRO_LIGHT: [u32; PaletteKey::COUNT] = [
 
 // Qiro's dark palette, mokaGram night: black chat (`background`), panels
 // and boxes #1c1c1d, menus and incoming bubbles #2c2c2e, field/hover
-// #303030, title #1a1a1a, accent #0a84ff; neutral grays, no blue cast.
+// #3a3a3c, title #1a1a1a, accent #3e88f7, outgoing bubbles #2a64c8;
+// neutral grays, no blue cast.
 const QIRO_DARK: [u32; PaletteKey::COUNT] = [
-    0x1c1c1dff, 0xffffffff, 0xffffffff, 0x8e8e93ff, 0x303030ff, 0x3a3a3aff, 0x0a84ffff, 0xffffffff,
-    0x0a84ffff, 0x0a84ffff, 0x2b95ffff, 0xffffffff, 0xff5f57ff, 0xff7a73ff, 0x2c2c2eff, 0x3a3a3aff,
-    0x3a3a3aff, 0x7c7c82ff, 0x1c1c1dff, 0x48484aff, 0xffffff53, 0x1a1a1aff, 0x1c1c1dff, 0x5a5a5fff,
-    0x2c2c2eff, 0x0a84ffff, 0xffffffff,
+    0x1c1c1dff, 0xffffffff, 0xffffffff, 0x98989eff, 0x3a3a3cff, 0x48484aff, 0x3e88f7ff, 0xffffffff,
+    0x3e88f7ff, 0x3e88f7ff, 0x2b62b4ff, 0xffffffff, 0xeb5545ff, 0xdc3d3dff, 0x2c2c2eff, 0x3d3d3dff,
+    0x3d3d3dff, 0x787878ff, 0x1c1c1dff, 0x626262ff, 0xffffff53, 0x1a1a1aff, 0x1c1c1dff, 0x545454ff,
+    0x2c2c2eff, 0x2a64c8ff, 0xffffffff,
 ];
 
 // Generated from tdesktop's palettes.

@@ -89,7 +89,7 @@ impl QiroApp {
             .chats_state
             .chat_looks
             .get(&chat_id.0)
-            .copied()
+            .cloned()
             .unwrap_or_default();
         Some(ChatAppearanceDraft {
             name_color_id: accent.accent_color_id,

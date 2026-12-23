@@ -19,6 +19,9 @@ use qiro::text::LinkTarget;
 /// scale; the panel is narrower).
 const TILE: f32 = 40.;
 
+/// The disc of a Music, Voice or round-video row (`overviewFileLayout`).
+const TRACK_TILE: f32 = 36.;
+
 impl QiroApp {
     /// A Music or Voice row's disc: pause while it plays, a cross while it
     /// downloads (a press cancels), play otherwise.
@@ -125,15 +128,17 @@ impl QiroApp {
                 .text_color(theme.secondary_foreground)
                 .text_base()
                 .child(lines.badge.clone()),
-            // A video message: its round thumbnail with a play mark (the
-            // accent circle until the thumbnail is on disk).
+            // A video message: its round thumbnail, dimmed as a whole
+            // under the mark (the accent circle until it is on disk).
             SharedMediaMeta::Voice { round: true, .. } if round_thumb.is_some() => tile
                 .relative()
+                .size(px(TRACK_TILE))
                 .rounded_full()
-                .overflow_hidden()
+                .clip_rounded()
                 .bg(theme.secondary)
                 .children(round_thumb.map(|path| {
                     img(path)
+                        .rounded_full()
                         .absolute()
                         .inset_0()
                         .size_full()
@@ -141,32 +146,20 @@ impl QiroApp {
                 }))
                 .child(
                     div()
-                        .size(px(22.))
+                        .absolute()
+                        .inset_0()
                         .rounded_full()
                         .flex()
                         .items_center()
                         .justify_center()
-                        .bg(gpui_kit::black().opacity(0.45))
-                        .child(
-                            Icon::new(IconName::Play)
-                                .size(px(12.))
-                                .text_color(gpui_kit::white()),
-                        ),
+                        .bg(gpui_kit::black().opacity(0.33))
+                        .child(track_mark(self.shared_track_icon(item))),
                 ),
-            SharedMediaMeta::Voice { round: true, .. } => tile.rounded_full().bg(accent()).child(
-                Icon::new(IconName::Play)
-                    .size(px(18.))
-                    .text_color(gpui_kit::white()),
-            ),
             SharedMediaMeta::Music { .. } | SharedMediaMeta::Voice { .. } => tile
+                .size(px(TRACK_TILE))
                 .rounded_full()
                 .bg(accent())
-                .text_color(gpui_kit::white())
-                .child(
-                    Icon::new(self.shared_track_icon(item))
-                        .size(px(18.))
-                        .text_color(gpui_kit::white()),
-                ),
+                .child(track_mark(self.shared_track_icon(item))),
             _ => tile
                 .rounded_full()
                 .bg(accent())
@@ -280,6 +273,11 @@ impl QiroApp {
         }))
         .into_any_element()
     }
+}
+
+/// The white mark on a track disc.
+fn track_mark(icon: IconName) -> Icon {
+    Icon::new(icon).size(px(18.)).text_color(gpui_kit::white())
 }
 
 #[cfg(test)]

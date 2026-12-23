@@ -8,6 +8,7 @@
 
 use super::app::QiroApp;
 use super::chat_look_ui::LookChange;
+use crate::ui::settings_window::rows::ROW_CAPTION_SIZE;
 use gpui_kit::component::button::*;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
@@ -115,13 +116,18 @@ impl QiroApp {
                         })),
                 ),
             )
-            .child(div().text_xs().text_color(muted).child(tr_with(
-                kind.pick(
-                    keys::Q_MISC_CHOOSE_A_CHAT_THEME_OR_CHANNEL,
-                    keys::Q_MISC_CHOOSE_A_CHAT_THEME_OR_GROUP,
-                ),
-                &[("theme_background", &levels.theme_background.to_string())],
-            )))
+            .child(
+                div()
+                    .text_size(ROW_CAPTION_SIZE)
+                    .text_color(muted)
+                    .child(tr_with(
+                        kind.pick(
+                            keys::Q_MISC_CHOOSE_A_CHAT_THEME_OR_CHANNEL,
+                            keys::Q_MISC_CHOOSE_A_CHAT_THEME_OR_GROUP,
+                        ),
+                        &[("theme_background", &levels.theme_background.to_string())],
+                    )),
+            )
             .into_any_element()
     }
 
@@ -189,7 +195,7 @@ impl QiroApp {
                 if loaded {
                     this.child(
                         div()
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(muted)
                             .child(tr(keys::Q_MISC_YOU_HAVE_NO_EMOJI_PACKS)),
                     )
@@ -201,7 +207,7 @@ impl QiroApp {
             })
             .child(
                 div()
-                    .text_xs()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_color(muted)
                     .child(tr(keys::Q_MISC_MEMBERS_CAN_USE_THESE_EMOJI)),
             )

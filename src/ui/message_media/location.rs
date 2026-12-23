@@ -25,7 +25,7 @@ fn map_tile(
         // A narrow bubble shrinks the tile, keeping its shape.
         .max_w_full()
         .aspect_ratio(MAP_TILE_WIDTH / MAP_TILE_HEIGHT)
-        .overflow_hidden()
+        .clip_rounded()
         .rounded(px(16.))
         .bg(fill_muted())
         .role(gpui_kit::Role::Button)

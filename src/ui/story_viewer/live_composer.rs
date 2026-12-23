@@ -19,8 +19,6 @@ use qiro::premium_hub::group_digits;
 use qiro::stat_chart::format_short;
 use qiro::state::Session;
 
-/// The row's width: the story frame's.
-const ROW_W: f32 = 360.;
 /// The buttons' height. tdesktop's are 42 in a wider column; 36 keeps
 /// room for "Comment for 1,000 Stars" in the story's 360.
 const BUTTON: f32 = 36.;
@@ -72,7 +70,7 @@ impl QiroApp {
                 .debug_selector(|| "live-story-composer".into())
                 .occlude()
                 .relative()
-                .w(px(ROW_W))
+                .w_full()
                 .flex()
                 .items_center()
                 .children(toggle.map(|toggle| div().flex_none().mr(px(SKIP)).child(toggle)))
@@ -96,6 +94,7 @@ impl QiroApp {
         Button::new("live-story-stars")
             .debug_selector(|| "live-story-stars".into())
             .custom(chrome::compose(cx))
+            .bg(chrome::compose_bg())
             .rounded_full()
             .size(px(BUTTON))
             // The kit's side padding would leave the total no room.
@@ -178,6 +177,7 @@ impl QiroApp {
         } else {
             Button::new("live-story-send")
                 .custom(chrome::compose(cx).foreground(chrome::blue()))
+                .bg(chrome::compose_bg())
                 .rounded_full()
                 .size(px(BUTTON))
                 .icon(IconName::Send)
@@ -268,6 +268,7 @@ impl QiroApp {
         let icon_button = |id: &'static str, icon: IconName, label: &'static str| {
             Button::new(id)
                 .custom(chrome::compose(cx))
+                .bg(chrome::compose_bg())
                 .rounded_full()
                 .size(px(32.))
                 .icon(icon)
@@ -358,6 +359,7 @@ impl QiroApp {
             Button::new("live-story-send-as")
                 .debug_selector(|| "live-story-send-as".into())
                 .custom(chrome::compose(cx))
+                .bg(chrome::compose_bg())
                 .rounded_full()
                 .size(px(BUTTON))
                 .flex_none()
@@ -420,6 +422,7 @@ fn comments_toggle(state: CommentsState, cx: &mut Context<QiroApp>) -> Option<An
         Button::new("live-story-comments-toggle")
             .debug_selector(|| "live-story-comments-toggle".into())
             .custom(chrome::compose(cx))
+            .bg(chrome::compose_bg())
             .rounded_full()
             .size(px(BUTTON))
             .icon(icon)

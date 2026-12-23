@@ -123,7 +123,7 @@ impl QiroApp {
         div()
             .flex()
             .flex_col()
-            .gap_6()
+            .gap(px(crate::ui::settings_window::rows::CARD_GAP))
             .w_full()
             .child(titled_card(tr(keys::MENU_SETTINGS), alerts, cx))
             .child(stack(chats))

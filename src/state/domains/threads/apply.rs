@@ -45,6 +45,12 @@ impl Session {
                     let mut topics = topics;
                     self.keep_dirty_topic_drafts(chat_id, &mut topics);
                     for topic in &mut topics {
+                        let shown = self.threads.forum_topics.get(&chat_id.0).and_then(|known| {
+                            known
+                                .iter()
+                                .find(|t| t.forum_topic_id == topic.forum_topic_id)
+                        });
+                        self.private_reads.topic(chat_id, shown, topic);
                         crate::state::session_subsection_tabs::settle_topic_unread(topic);
                         crate::state::session_subsection_tabs::trace_topic_unread(
                             "getForumTopics",

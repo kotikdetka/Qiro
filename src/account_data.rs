@@ -172,6 +172,7 @@ fn forget_folder_data(paths: &AccountPaths) {
     crate::story_drafts::forget(&paths.root);
     crate::story_privacy::forget(&paths.root);
     crate::state::forget_saved_documents(&paths.root);
+    crate::state::PrivateReads::forget(&paths.root);
 }
 
 const RECENT_HASHTAGS: &str = "recent_hashtags.json";
@@ -198,6 +199,7 @@ fn has_leftovers(app_root: &Path, paths: &AccountPaths, account: &str) -> bool {
         || crate::story_drafts::folder_in(&paths.root).exists()
         || crate::story_privacy::saved(&paths.root)
         || crate::state::has_saved_documents(&paths.root)
+        || crate::state::PrivateReads::saved(&paths.root)
         || widget_dir(app_root, account).exists()
         || webview_dir(app_root, account).exists()
 }

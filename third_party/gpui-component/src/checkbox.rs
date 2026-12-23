@@ -240,8 +240,8 @@ pub(crate) fn checkbox_check_icon(
         .map(|this| match size {
             Size::XSmall => this.size_2(),
             Size::Small => this.size_2p5(),
-            Size::Medium => this.size_3(),
             Size::Large => this.size_3p5(),
+            _ if cx.theme().filled_controls => this.size_4(),
             _ => this.size_3(),
         })
         .text_color(color)
@@ -266,8 +266,15 @@ impl RenderOnce for Checkbox {
             Size::XSmall => 0.75,
             Size::Small => 0.875,
             Size::Large => 1.125,
+            // qiro: `defaultCheck` of Telegram Desktop, 22 px.
+            _ if cx.theme().filled_controls => 1.375,
             _ => 1.,
         });
+        // Center on the first 1.25em line, including when the label wraps.
+        let indicator_offset = match self.size {
+            Size::XSmall | Size::Small | Size::Large => indicator_size * 0.125,
+            _ => (rems(1.25) - indicator_size) * 0.5,
+        };
 
         let base = self.base;
         let children = self.children;
@@ -331,9 +338,10 @@ impl RenderOnce for Checkbox {
             .rounded(cx.theme().radius * 0.5)
             // Ring only for keyboard focus: a dialog that focuses its first
             // checkbox on open must not light it up for a mouse user.
-            .when(is_focused && self.focus_ring_enabled && window.last_input_was_keyboard(), |this| {
-                this.focus_ring_style(window, cx)
-            })
+            .when(
+                is_focused && self.focus_ring_enabled && window.last_input_was_keyboard(),
+                |this| this.focus_ring_style(window, cx),
+            )
             .refine_style(&self.style)
             .child(
                 CheckboxIndicator::new()
@@ -341,8 +349,7 @@ impl RenderOnce for Checkbox {
                     .disabled(self.disabled)
                     .relative()
                     .size(indicator_size)
-                    // Center on the first 1.25em line, including when the label wraps.
-                    .when(has_content, |this| this.mt(indicator_size * 0.125))
+                    .when(has_content, |this| this.mt(indicator_offset))
                     .flex_shrink_0()
                     // qiro: Material 3 checkbox, a 2 px outline as the radio's.
                     .when(cx.theme().filled_controls, |this| this.border_2())

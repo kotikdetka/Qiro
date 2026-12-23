@@ -739,13 +739,13 @@ fn the_newest_row_rides_the_reply_bar_frame_by_frame(cx: &mut TestAppContext) {
             steps.iter().all(|s| *s <= 16.),
             "{what}: the row jumps: {log:?}"
         );
-        // The rows clear the height measured on the frame before, so each
-        // frame's row is set against the composer's last top.
-        let gaps: Vec<f32> = log.windows(2).map(|p| p[0].1 - p[1].0).collect();
-        let spread = gaps.iter().cloned().fold(f32::MIN, f32::max)
-            - gaps.iter().cloned().fold(f32::MAX, f32::min);
+        // The rows clear the height measured on the paint before: the last
+        // frame's composer, or this one's where a tick painted it twice.
+        let rest = log.last().map_or(0., |(bottom, top)| top - bottom);
+        let on_top = |bottom: f32, top: f32| (top - bottom - rest).abs() <= 2.;
         assert!(
-            spread <= 2.,
+            log.windows(2)
+                .all(|p| on_top(p[1].0, p[0].1) || on_top(p[1].0, p[1].1)),
             "{what}: the gap to the composer wobbles: {log:?}"
         );
     };

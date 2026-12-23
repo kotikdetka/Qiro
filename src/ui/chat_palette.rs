@@ -221,9 +221,17 @@ pub(crate) fn on_fill_text() -> Option<Rgba> {
         .map(|rgb| from_rgb(rgb, 1.))
 }
 
-/// A service pill background, toned by the wallpaper like tdesktop's
-/// `msgServiceBg`.
-pub(crate) fn service_bg(color: Hsla) -> Hsla {
+/// The fill of everything that lies on the wallpaper (day and service
+/// pills, cards, keyboard buttons): tdesktop's `msgServiceBg`, toned by the
+/// wallpaper.
+pub(crate) fn service_bg() -> Hsla {
+    toned(Hsla::from(super::chat_theme::bg_subtle()).opacity(SERVICE_ALPHA))
+}
+
+/// `msgServiceBg` alpha, 0xd5.
+const SERVICE_ALPHA: f32 = 0.835;
+
+fn toned(color: Hsla) -> Hsla {
     let Some(tone) = ACTIVE.with(Cell::get).and_then(|p| p.service_tone) else {
         return color;
     };
@@ -233,7 +241,7 @@ pub(crate) fn service_bg(color: Hsla) -> Hsla {
 
 #[cfg(test)]
 mod tests {
-    use super::{ChatPalette, OutgoingTone, on_fill_text, recolor, service_bg, with_palette};
+    use super::{ChatPalette, OutgoingTone, on_fill_text, recolor, toned, with_palette};
     use gpui_kit::{Hsla, Rgba};
     use qiro::telegram::envelope::{BackgroundFill, ThemeSettings};
 
@@ -316,9 +324,12 @@ mod tests {
     fn service_pills_take_the_wallpaper_tone() {
         let palette = ChatPalette::build(None, Some(0x2e7d32), false, 0x0969da);
         let pill: Hsla = rgba(0xdddddd).into();
-        let toned = with_palette(palette, false, || service_bg(pill));
-        assert_ne!(toned, pill);
-        assert!((toned.l - pill.l).abs() < 0.02, "keeps its lightness");
-        assert_eq!(service_bg(pill), pill);
+        let on_wallpaper = with_palette(palette, false, || toned(pill));
+        assert_ne!(on_wallpaper, pill);
+        assert!(
+            (on_wallpaper.l - pill.l).abs() < 0.02,
+            "keeps its lightness"
+        );
+        assert_eq!(toned(pill), pill);
     }
 }

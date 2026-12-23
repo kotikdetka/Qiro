@@ -11,6 +11,7 @@
 
 use super::app::QiroApp;
 use super::motion::{Glide, ease_out_circ};
+use super::profile_panels::action_row::ProfilePeer;
 use crate::ui::dismiss_layer::DismissLayer;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::*;
@@ -406,7 +407,17 @@ impl QiroApp {
         } else {
             (-f32::from(self.inline_members.scroll.offset().y) / PLATE_SCROLL).clamp(0., 1.)
         };
-        let plate = cx.theme().secondary.opacity(scrolled);
+        // White over a colored cover, until the plate comes in.
+        let peer = session_info_peer(self);
+        let ink = if !media && scrolled < 0.5 && peer.is_some_and(|peer| self.cover_tinted(peer)) {
+            gpui_kit::white()
+        } else {
+            cx.theme().foreground
+        };
+        let plate = cx
+            .theme()
+            .secondary
+            .opacity(if media { 1. } else { scrolled });
         let card = div()
             .id("profile-modal-card")
             .relative()
@@ -432,7 +443,7 @@ impl QiroApp {
                 card.child(
                     div().absolute().top(px(12.)).left(px(12.)).child(
                         Button::new("profile-modal-back")
-                            .icon(gpui_kit::assets::IconName::ArrowLeft)
+                            .icon(Icon::new(gpui_kit::assets::IconName::ArrowLeft).text_color(ink))
                             .ghost()
                             .rounded_full()
                             .bg(plate)
@@ -445,15 +456,20 @@ impl QiroApp {
             })
             // mokaGram's X in the top-right corner of the box.
             .child(
-                div().absolute().top(px(12.)).right(px(12.)).child(
-                    Button::new("profile-modal-close")
-                        .icon(gpui_kit::assets::IconName::Close)
-                        .ghost()
-                        .rounded_full()
-                        .bg(plate)
-                        .accessibility_label(qiro::lang::tr(qiro::lang::keys::CLOSE))
-                        .on_click(cx.listener(|this, _, _, cx| this.close_profile_modal(cx))),
-                ),
+                div()
+                    .absolute()
+                    .top(px(if media { 10. } else { 12. }))
+                    .right(px(12.))
+                    .child(
+                        Button::new("profile-modal-close")
+                            .icon(Icon::new(gpui_kit::assets::IconName::Close).text_color(ink))
+                            .ghost()
+                            .size(px(36.))
+                            .rounded_full()
+                            .bg(plate)
+                            .accessibility_label(qiro::lang::tr(qiro::lang::keys::CLOSE))
+                            .on_click(cx.listener(|this, _, _, cx| this.close_profile_modal(cx))),
+                    ),
             );
         Some(
             DismissLayer::new(
@@ -471,6 +487,15 @@ impl QiroApp {
             .content(card)
             .into_any_element(),
         )
+    }
+}
+
+/// Whose profile the info panel holds.
+fn session_info_peer(app: &QiroApp) -> Option<ProfilePeer> {
+    let session = app.session()?;
+    match session.users_state.open_info_panel? {
+        InfoPanelTarget::User(id) => Some(ProfilePeer::User(id)),
+        _ => session.info_panel_chat().map(ProfilePeer::Chat),
     }
 }
 

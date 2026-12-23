@@ -35,7 +35,7 @@ pub(in crate::ui) fn new_bot_thread_row(
     if **action != ServiceAction::NewBotThread {
         return None;
     }
-    let bg = crate::ui::chat_palette::service_bg(cx.theme().secondary.opacity(0.85));
+    let bg = crate::ui::chat_palette::service_bg();
     let fg = cx.theme().secondary_foreground;
     let line = div()
         .w_full()

@@ -7,6 +7,7 @@
 use super::super::QiroApp;
 use super::super::settings_window::rows::{card, card_note};
 use crate::ui::chrome::empty_state::empty_state;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
 use crate::ui::shell::{DialogKind, QiroShell};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::dialog::Dialog;
@@ -137,20 +138,25 @@ impl QiroApp {
                             div()
                                 .flex_1()
                                 .min_w_0()
-                                .text_sm()
+                                .text_size(ROW_TITLE_SIZE)
                                 .font_semibold()
                                 .truncate()
                                 .child(post.channel),
                         )
                         .child(
                             div()
-                                .text_xs()
+                                .text_size(ROW_CAPTION_SIZE)
                                 .text_color(muted)
                                 .flex_none()
                                 .child(qiro::extras::feed_date(post.date)),
                         ),
                 )
-                .child(div().text_sm().line_clamp(8).child(post.text))
+                .child(
+                    div()
+                        .text_size(ROW_TITLE_SIZE)
+                        .line_clamp(8)
+                        .child(post.text),
+                )
                 .child(
                     div()
                         .id(SharedString::from(format!(
@@ -161,7 +167,7 @@ impl QiroApp {
                         .aria_label(tr(keys::REPLY_SHOW_IN_CHAT))
                         .tab_index(0)
                         .cursor_pointer()
-                        .text_sm()
+                        .text_size(ROW_TITLE_SIZE)
                         .text_color(link)
                         .hover(|style| style.underline())
                         .child(tr(keys::REPLY_SHOW_IN_CHAT))

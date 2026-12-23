@@ -272,10 +272,17 @@ impl HistoryUi {
     #[cfg(test)]
     #[cfg(feature = "demo-capture")]
     pub(super) fn painted_row_center(&self, id: MessageId) -> Point<Pixels> {
-        let rows = self.hit_rows.borrow();
+        self.painted_row(id).center()
+    }
+
+    /// Where the last paint put the row holding message `id`, for tests.
+    #[cfg(test)]
+    #[cfg(feature = "demo-capture")]
+    pub(super) fn painted_row(&self, id: MessageId) -> Bounds<Pixels> {
+        let rows = self.hit_rows.try_borrow().expect("no paint is running");
         let first_id = |ix: usize| self.rows.get(ix).and_then(|row| row.first_id());
         let row = rows.iter().find(|(ix, _)| first_id(*ix) == Some(id));
-        row.expect("the row is painted").1.center()
+        row.expect("the row is painted").1
     }
 
     /// The rows must be built again on the next render (a setting that

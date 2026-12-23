@@ -275,6 +275,51 @@ fn view_messages_send_failure_unsticks_gate_and_retries() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Ghost: the chat is read here, the server hears nothing, its repeated
+/// count changes nothing, and the next start still shows the chat read.
+#[test]
+fn a_private_view_reads_the_chat_here_and_sends_nothing() {
+    let store = MemorySecretStore::new();
+    let (dir, prepared) = prepared_tmp(&store);
+    let root = prepared.paths.root.clone();
+    let dyn_sink: Arc<dyn DiagnosticSink> = Arc::new(MemorySink::new());
+    let sender = ViewCtlSender::new();
+    let session = Session::new(AccountKey::primary(), dyn_sink.clone());
+    let mut driver = ConnectDriver::new(session, sender.clone(), test_credentials(), prepared);
+    let seq = AtomicU64::new(0);
+    ready_private_chat(&mut driver, &seq, &dyn_sink);
+    let unread = |driver: &mut ConnectDriver<_>, count: i32| {
+        let json = format!(
+            r#"{{"@type":"updateChatReadInbox","chat_id":7,"last_read_inbox_message_id":5,"unread_count":{count}}}"#
+        );
+        driver
+            .ingest(copy_and_parse(&json, &seq, &dyn_sink).unwrap())
+            .unwrap();
+        driver.session.chats[&7].unread_count
+    };
+    assert_eq!(unread(&mut driver, 3), 3);
+    // 11 is the chat's last message: the count drops to 0, not by one.
+    driver
+        .ingest(
+            copy_and_parse(
+                r#"{"@type":"updateChatLastMessage","chat_id":7,"last_message":{"id":11,"chat_id":7,"is_outgoing":false,"content":{"@type":"messageText","text":{"@type":"formattedText","text":"hi","entities":[]}}},"positions":[]}"#,
+                &seq,
+                &dyn_sink,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    driver.view_privately(ChatId(7), &[MessageId(11)]);
+    assert_eq!(sender.view_count(), 0);
+    assert_eq!(driver.session.chats[&7].unread_count, 0);
+    assert_eq!(unread(&mut driver, 3), 0);
+    assert_eq!(unread(&mut driver, 4), 1);
+    driver.session.private_reads = crate::state::PrivateReads::load(&root);
+    driver.session.chats.clear();
+    assert_eq!(unread(&mut driver, 3), 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn view_messages_tdlib_error_unsticks_gate_and_retries() {
     let store = MemorySecretStore::new();

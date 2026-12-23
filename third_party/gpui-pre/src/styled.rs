@@ -550,7 +550,8 @@ pub trait Styled: Sized {
     /// Sets the text size to 'small'.
     /// [Docs](https://tailwindcss.com/docs/font-size#setting-the-font-size)
     fn text_sm(mut self) -> Self {
-        self.text_style().font_size = Some(rems(0.875).into());
+        // Qiro: 13 px, Telegram Desktop's one text size (`fsize`), not 14.
+        self.text_style().font_size = Some(rems(0.8125).into());
         self
     }
 

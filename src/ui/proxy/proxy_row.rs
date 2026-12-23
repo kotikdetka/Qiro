@@ -1,6 +1,7 @@
 //! The proxy list's rows (`parity:proxy-settings`, `parity:data-proxy-web`).
 
 use super::*;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
 use qiro::proxy_web::WebRowView;
 
 /// What the list row shows under the title: `SOCKS5 · available (ping:
@@ -61,7 +62,7 @@ impl QiroApp {
             Button::new(SharedString::from(format!("proxy-{name}-{id}")))
                 .icon(icon)
                 .ghost()
-                .xsmall()
+                .small()
                 .tooltip(tip)
                 .accessibility_label(tip)
         };
@@ -103,21 +104,21 @@ impl QiroApp {
                             .min_w_0()
                             .child(
                                 div()
-                                    .text_sm()
+                                    .text_size(ROW_TITLE_SIZE)
                                     .font_semibold()
                                     .truncate()
                                     .child(row_title(entry)),
                             )
                             .child(
                                 div()
-                                    .text_xs()
+                                    .text_size(ROW_CAPTION_SIZE)
                                     .text_color(status_color)
                                     .child(row_subtitle(entry, ping, web)),
                             )
                             .when(!switchable, |this| {
                                 this.child(
                                     div()
-                                        .text_xs()
+                                        .text_size(ROW_CAPTION_SIZE)
                                         .text_color(text_muted())
                                         .child(tr(keys::Q_PREFS_WEB_PROXIES_ARENT_SUPPORTED_YET)),
                                 )

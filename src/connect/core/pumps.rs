@@ -27,6 +27,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         let parameters = self.maybe_send_parameters();
         let membership = self.probe_membership_everywhere();
         self.claim_account_owner(now);
+        self.session.private_reads.save(&self.paths.root);
         call.and(group_call).and(parameters).and(membership)
     }
 
@@ -67,13 +68,16 @@ impl<S: JsonSender> ConnectDriver<S> {
         let owner_error = if retrying {
             crate::account_data::write_owner(app_root, &self.session.account, me).err()
         } else {
-            crate::account_data::claim(
+            let claimed = crate::account_data::claim(
                 app_root,
                 &self.session.account,
                 me,
                 self.session.sign_in_origin,
-            )
-            .owner_error
+            );
+            if claimed.dropped {
+                self.session.private_reads = Default::default();
+            }
+            claimed.owner_error
         };
         self.owner_claim = match owner_error {
             None => OwnerClaim::Saved(me),

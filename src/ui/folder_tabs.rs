@@ -221,10 +221,8 @@ impl QiroApp {
             let include_muted = session.settings.badge_prefs.include_muted_folders;
             for slot in &mut slots {
                 let pair = match slot.kind {
-                    FolderSlotKind::All => session.chat_list.unread_totals.main.chats,
-                    FolderSlotKind::Folder(id) => {
-                        session.chat_list.folder_unread_chats.get(&id).copied()
-                    }
+                    FolderSlotKind::All => session.shown_unread_totals(false).chats,
+                    FolderSlotKind::Folder(id) => session.shown_folder_unread(id),
                     FolderSlotKind::Unread | FolderSlotKind::Archived => None,
                 };
                 slot.badge = pair.and_then(|pair| pair.folder_badge(include_muted));
@@ -664,7 +662,7 @@ impl QiroApp {
         div()
             .flex()
             .flex_col()
-            .gap_4()
+            .gap(px(crate::ui::settings_window::rows::CARD_GAP))
             .child(self.setting_spot(&["folders.tabs_view"], view_group, cx))
             .child(self.setting_spot(&["folders.tabs_appearance"], mode_group, cx))
             .into_any_element()

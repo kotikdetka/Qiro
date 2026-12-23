@@ -135,9 +135,6 @@ impl QiroApp {
         });
         Some(
             div()
-                .absolute()
-                .right(px(10.))
-                .bottom(px(10.))
                 // A press on the disc is not the media's hold-to-pause.
                 .swallow_press()
                 .child(button)

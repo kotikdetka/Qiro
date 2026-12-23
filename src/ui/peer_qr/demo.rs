@@ -277,7 +277,11 @@ pub(super) fn demo_gift(index: usize) -> ThemeGift {
 
 impl QiroApp {
     fn demo_profile_screenshot(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
-        self.open_profile_screenshot(cx);
+        let user = match std::env::var("QIRO_DEMO_PEER_QR_SUBJECT").as_deref() {
+            Ok("friend") => FRIEND,
+            _ => ME,
+        };
+        self.open_profile_screenshot(user, cx);
     }
 
     fn demo_peer_qr(&mut self, _window: &mut Window, cx: &mut Context<Self>) {

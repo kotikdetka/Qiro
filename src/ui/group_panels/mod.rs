@@ -122,6 +122,8 @@ impl QiroApp {
                 InfoPanelTarget::User(user_id) => {
                     // The saved music behind the profile's music button.
                     let _ = live.driver.fetch_playlist(user_id, false);
+                    // A private chat's id is its user's.
+                    let _ = live.driver.fetch_pinned_gifts(ChatId(user_id));
                     let _ = live.driver.fetch_user_ton_wallet_address(user_id);
                     let _ = live.driver.ensure_private_chat(user_id);
                     // B10: the groups you share with the user, listed under
@@ -186,6 +188,7 @@ impl QiroApp {
                         // B10: similar channels (cached and deduped by the
                         // driver; best-effort, the section just stays out).
                         if is_channel {
+                            let _ = live.driver.fetch_pinned_gifts(chat_id);
                             let _ = live.driver.fetch_similar_chats(chat_id);
                         }
                         // Slice G2: welcome-message pack for admins who may

@@ -46,7 +46,8 @@ impl Styled for DialogDescription {
 impl RenderOnce for DialogDescription {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         self.base
-            .text_sm()
+            // Telegram Desktop `boxTextStyle`: 14, a step above the lists.
+            .text_size(gpui::rems(0.875))
             .text_color(cx.theme().muted_foreground)
             .refine_style(&self.style)
             .children(self.children)

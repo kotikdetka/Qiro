@@ -1,8 +1,8 @@
 use std::{rc::Rc, time::Duration};
 
 use crate::{
-    ActiveTheme, AxisExt, Sizable, Size, StyledExt,
-    h_flex, text::Text, tooltip::ComponentTooltip, v_flex,
+    ActiveTheme, AxisExt, Sizable, Size, StyledExt, h_flex, text::Text, tooltip::ComponentTooltip,
+    v_flex,
 };
 use crate::{StyleSized as _, ThemeStyled as _};
 use gpui::{
@@ -177,8 +177,15 @@ impl RenderOnce for Radio {
             Size::XSmall => 0.75,
             Size::Small => 0.875,
             Size::Large => 1.125,
+            // qiro: `defaultRadio` of Telegram Desktop, a ring of 20 px.
+            _ if cx.theme().filled_controls => 1.25,
             _ => 1.,
         });
+        // Center on the first 1.25em line, including when the label wraps.
+        let indicator_offset = match self.size {
+            Size::XSmall | Size::Small | Size::Large => indicator_size * 0.125,
+            _ => (rems(1.25) - indicator_size) * 0.5,
+        };
         let focus_handle = window
             .use_keyed_state(self.id.clone(), cx, |_, cx| cx.focus_handle())
             .read(cx)
@@ -235,8 +242,7 @@ impl RenderOnce for Radio {
                 div()
                     .relative()
                     .size(indicator_size)
-                    // Center on the first 1.25em line, including when the label wraps.
-                    .when(has_content, |this| this.mt(indicator_size * 0.125))
+                    .when(has_content, |this| this.mt(indicator_offset))
                     .flex_shrink_0()
                     .rounded_full()
                     // qiro: Material 3 radio, a ring with an inner dot when checked.
@@ -244,18 +250,15 @@ impl RenderOnce for Radio {
                     .border_color(if checked {
                         border_color
                     } else {
-                        cx.theme().muted_foreground.opacity(if disabled { 0.4 } else { 0.9 })
+                        cx.theme()
+                            .muted_foreground
+                            .opacity(if disabled { 0.4 } else { 0.9 })
                     })
                     .flex()
                     .items_center()
                     .justify_center()
                     .when(checked, |this| {
-                        this.child(
-                            div()
-                                .size(indicator_size * 0.5)
-                                .rounded_full()
-                                .bg(bg),
-                        )
+                        this.child(div().size(indicator_size * 0.5).rounded_full().bg(bg))
                     }),
             )
             .when(!self.children.is_empty() || self.label.is_some(), |this| {
@@ -415,21 +418,27 @@ impl RenderOnce for RadioGroup {
             .refine_style(&self.style)
             .child(
                 // QIRO: a column of choices reads as rows, not as one paragraph.
-                base.map(|this| if self.layout.is_vertical() { this.gap_4() } else { this.gap_3() })
-                    .children(self.radios.into_iter().enumerate().map(|(ix, mut radio)| {
-                        let checked = selected_ix == Some(ix);
+                base.map(|this| {
+                    if self.layout.is_vertical() {
+                        this.gap_4()
+                    } else {
+                        this.gap_3()
+                    }
+                })
+                .children(self.radios.into_iter().enumerate().map(|(ix, mut radio)| {
+                    let checked = selected_ix == Some(ix);
 
-                        radio.id = ix.into();
-                        radio.position_in_set = Some(ix + 1);
-                        radio.size_of_set = Some(total);
-                        let item_disabled = radio.disabled;
-                        radio
-                            .disabled(disabled || item_disabled)
-                            .checked(checked)
-                            .when_some(on_click.clone(), |this, on_click| {
-                                this.on_click(move |_, window, cx| on_click(&ix, window, cx))
-                            })
-                    })),
+                    radio.id = ix.into();
+                    radio.position_in_set = Some(ix + 1);
+                    radio.size_of_set = Some(total);
+                    let item_disabled = radio.disabled;
+                    radio
+                        .disabled(disabled || item_disabled)
+                        .checked(checked)
+                        .when_some(on_click.clone(), |this, on_click| {
+                            this.on_click(move |_, window, cx| on_click(&ix, window, cx))
+                        })
+                })),
             )
     }
 }

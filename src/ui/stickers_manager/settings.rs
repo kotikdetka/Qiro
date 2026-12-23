@@ -2,6 +2,7 @@
 //! an emoji (tdesktop `suggestStickersByEmoji`) and the entry to the
 //! manager box.
 use crate::ui::app::QiroApp;
+use crate::ui::settings_window::rows::ROW_CAPTION_SIZE;
 use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::component::*;
 use gpui_kit::*;
@@ -32,7 +33,7 @@ impl QiroApp {
             .p_3()
             .child(
                 div()
-                    .text_sm()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(keys::Q_MEDIA_SUGGEST_STICKERS_BY_EMOJI)),
             )

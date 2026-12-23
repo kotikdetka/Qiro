@@ -644,7 +644,9 @@ impl QiroApp {
                                 // the avatar's camera menu.
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     cx.stop_propagation();
-                                    this.open_profile_screenshot(cx);
+                                    if let Some(me) = this.session().and_then(|s| s.my_user_id) {
+                                        this.open_profile_screenshot(me, cx);
+                                    }
                                 })),
                         )
                         .child(

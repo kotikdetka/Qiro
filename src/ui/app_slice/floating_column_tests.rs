@@ -165,6 +165,12 @@ fn the_rows_ride_up_on_an_opening_reply_bar(cx: &mut TestAppContext) {
     for layout in [LayoutStyle::Classic, LayoutStyle::Floating] {
         let (app, mut vcx) = open(cx, "ready-text-entities", 1440., layout);
         let vcx = &mut vcx;
+        // Short enough for the rows to reach the composer.
+        vcx.simulate_resize(size(px(1440.), px(560.)));
+        for _ in 0..4 {
+            vcx.update(|window, cx| window.render_frame(cx));
+            vcx.run_until_parked();
+        }
         let clock = &crate::ui::surface_reveal::TEST_CLOCK;
         let mut now = std::time::Instant::now();
         clock.set(Some(now));

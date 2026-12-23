@@ -62,17 +62,18 @@ pub(crate) const READ_MAX_AREA: u64 = 12_032 * 9_024;
 pub(crate) const MAX_TEXTURE_EDGE: u32 = 8192;
 
 /// How large a decode should be.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct DecodeSize {
     /// The shorter side is scaled down to at most this many pixels
-    /// (`u32::MAX` keeps the file's own size). Never scaled up.
-    pub short_edge: u32,
+    /// (infinity keeps the file's own size). Never scaled up. A fraction
+    /// counts: it is what makes the longer side land on a whole frame.
+    pub short_edge: f32,
 }
 
 impl DecodeSize {
     /// The picture at its own size (still within [`MAX_TEXTURE_EDGE`]).
     pub(crate) const FULL: Self = Self {
-        short_edge: u32::MAX,
+        short_edge: f32::INFINITY,
     };
 
     /// The decoded size for a picture of `size` pixels.
@@ -82,7 +83,7 @@ impl DecodeSize {
         }
         let short = width.min(height);
         let long = width.max(height);
-        let by_short = f64::from(self.short_edge.max(1)) / f64::from(short);
+        let by_short = f64::from(self.short_edge.max(1.)) / f64::from(short);
         let by_long = f64::from(MAX_TEXTURE_EDGE) / f64::from(long);
         let scale = by_short.min(by_long);
         if scale >= 1.0 {

@@ -1,6 +1,7 @@
 //! Methods moved out of `security.rs` to keep files under 1000 lines.
 
 use super::*;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
 use crate::ui::status_note::StatusNote;
 use qiro::lang::{keys, tr, tr_with};
 
@@ -31,20 +32,23 @@ impl QiroApp {
                 .justify_between()
                 .child(
                     div()
-                        .font_semibold()
-                        .text_sm()
+                        .text_size(ROW_TITLE_SIZE)
                         .child(tr(keys::PROXY_BOX_STATUS)),
                 )
-                .child(div().text_sm().child(if state.has_password {
-                    tr(keys::SETTINGS_CLOUD_PASSWORD_ON)
-                } else {
-                    tr(keys::SETTINGS_CLOUD_PASSWORD_OFF)
-                })),
+                .child(
+                    div()
+                        .text_size(ROW_TITLE_SIZE)
+                        .child(if state.has_password {
+                            tr(keys::SETTINGS_CLOUD_PASSWORD_ON)
+                        } else {
+                            tr(keys::SETTINGS_CLOUD_PASSWORD_OFF)
+                        }),
+                ),
         );
         if state.has_password && !state.password_hint.is_empty() {
             body = body.child(
                 div()
-                    .text_xs()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_color(cx.theme().muted_foreground)
                     .child(tr_with(
                         keys::Q_PREFS_HINT,
@@ -65,15 +69,16 @@ impl QiroApp {
                 .justify_between()
                 .child(
                     div()
-                        .font_semibold()
-                        .text_sm()
+                        .text_size(ROW_TITLE_SIZE)
                         .child(tr(keys::SETTINGS_CLOUD_PASSWORD_EMAIL_TITLE)),
                 )
-                .child(div().text_sm().child(if state.has_recovery_email_address {
-                    tr(keys::Q_PREFS_SET)
-                } else {
-                    tr(keys::Q_PREFS_NOT_SET)
-                })),
+                .child(div().text_size(ROW_TITLE_SIZE).child(
+                    if state.has_recovery_email_address {
+                        tr(keys::Q_PREFS_SET)
+                    } else {
+                        tr(keys::Q_PREFS_NOT_SET)
+                    },
+                )),
         );
         if let Some(pending) = &state.pending_email {
             body = body.child(self.twofa_pending_email_block(cx, &pending.pattern, loading));
@@ -131,7 +136,7 @@ impl QiroApp {
         if loading {
             actions = actions.child(
                 div()
-                    .text_xs()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(keys::Q_PREFS_WORKING)),
             );
@@ -146,14 +151,14 @@ impl QiroApp {
         body.child(
             div()
                 .font_semibold()
-                .text_sm()
+                .text_size(ROW_TITLE_SIZE)
                 .child(tr(keys::Q_PREFS_SET_ADDITIONAL_PASSWORD)),
         )
         .child(
             div()
                 .mt_1()
                 .font_semibold()
-                .text_sm()
+                .text_size(ROW_TITLE_SIZE)
                 .child(tr(keys::Q_PREFS_NEW_PASSWORD)),
         )
         .child(
@@ -166,7 +171,7 @@ impl QiroApp {
             div()
                 .mt_1()
                 .font_semibold()
-                .text_sm()
+                .text_size(ROW_TITLE_SIZE)
                 .child(tr(keys::Q_PREFS_HINT_OPTIONAL)),
         )
         .child(
@@ -178,7 +183,7 @@ impl QiroApp {
             div()
                 .mt_1()
                 .font_semibold()
-                .text_sm()
+                .text_size(ROW_TITLE_SIZE)
                 .child(tr(keys::Q_PREFS_RECOVERY_EMAIL_OPTIONAL)),
         )
         .child(
@@ -188,7 +193,7 @@ impl QiroApp {
         )
         .child(
             div()
-                .text_xs()
+                .text_size(ROW_CAPTION_SIZE)
                 .text_color(cx.theme().muted_foreground)
                 .child(tr(keys::Q_PREFS_SENT_SECURELY_TO_TELEGRAM)),
         )
@@ -204,14 +209,14 @@ impl QiroApp {
         body.child(
             div()
                 .font_semibold()
-                .text_sm()
+                .text_size(ROW_TITLE_SIZE)
                 .child(tr(keys::SETTINGS_CLOUD_PASSWORD_MANAGE_PASSWORD_CHANGE)),
         )
         .child(
             div()
                 .mt_1()
                 .font_semibold()
-                .text_sm()
+                .text_size(ROW_TITLE_SIZE)
                 .child(tr(keys::Q_PREFS_CURRENT_PASSWORD)),
         )
         .child(
@@ -224,7 +229,7 @@ impl QiroApp {
             div()
                 .mt_1()
                 .font_semibold()
-                .text_sm()
+                .text_size(ROW_TITLE_SIZE)
                 .child(tr(keys::Q_PREFS_NEW_PASSWORD)),
         )
         .child(
@@ -237,7 +242,7 @@ impl QiroApp {
             div()
                 .mt_1()
                 .font_semibold()
-                .text_sm()
+                .text_size(ROW_TITLE_SIZE)
                 .child(tr(keys::Q_PREFS_HINT_OPTIONAL)),
         )
         .child(
@@ -247,7 +252,7 @@ impl QiroApp {
         )
         .child(
             div()
-                .text_xs()
+                .text_size(ROW_CAPTION_SIZE)
                 .text_color(cx.theme().muted_foreground)
                 .child(tr(keys::Q_PREFS_SENT_SECURELY_TO_TELEGRAM)),
         )
@@ -265,12 +270,12 @@ impl QiroApp {
         body.child(
             div()
                 .font_semibold()
-                .text_sm()
+                .text_size(ROW_TITLE_SIZE)
                 .child(tr(keys::Q_PREFS_TURN_OFF_TWO_STEP_VERIFICATION)),
         )
         .child(
             div()
-                .text_xs()
+                .text_size(ROW_CAPTION_SIZE)
                 .text_color(cx.theme().muted_foreground)
                 .child(tr(keys::Q_PREFS_YOU_WILL_NO_LONGER_BE)),
         )
@@ -278,7 +283,7 @@ impl QiroApp {
             div()
                 .mt_1()
                 .font_semibold()
-                .text_sm()
+                .text_size(ROW_TITLE_SIZE)
                 .child(tr(keys::Q_PREFS_CURRENT_PASSWORD)),
         )
         .child(
@@ -289,7 +294,7 @@ impl QiroApp {
         )
         .child(
             div()
-                .text_xs()
+                .text_size(ROW_CAPTION_SIZE)
                 .text_color(cx.theme().muted_foreground)
                 .child(tr(keys::Q_PREFS_SENT_SECURELY_TO_TELEGRAM)),
         )
@@ -307,14 +312,14 @@ impl QiroApp {
         body.child(
             div()
                 .font_semibold()
-                .text_sm()
+                .text_size(ROW_TITLE_SIZE)
                 .child(tr(keys::SETTINGS_CLOUD_PASSWORD_EMAIL_TITLE)),
         )
         .child(
             div()
                 .mt_1()
                 .font_semibold()
-                .text_sm()
+                .text_size(ROW_TITLE_SIZE)
                 .child(tr(keys::Q_PREFS_CURRENT_PASSWORD)),
         )
         .child(
@@ -327,7 +332,7 @@ impl QiroApp {
             div()
                 .mt_1()
                 .font_semibold()
-                .text_sm()
+                .text_size(ROW_TITLE_SIZE)
                 .child(tr(keys::Q_PREFS_NEW_RECOVERY_EMAIL)),
         )
         .child(
@@ -337,7 +342,7 @@ impl QiroApp {
         )
         .child(
             div()
-                .text_xs()
+                .text_size(ROW_CAPTION_SIZE)
                 .text_color(cx.theme().muted_foreground)
                 .child(tr(keys::Q_PREFS_THE_CHANGE_STAYS_PENDING_UNTIL)),
         )
@@ -366,7 +371,12 @@ impl QiroApp {
             .flex_col()
             .gap_2()
             .when_some(self.twofa.notice().cloned(), |this, note| {
-                this.child(div().text_xs().text_color(danger()).child(note))
+                this.child(
+                    div()
+                        .text_size(ROW_CAPTION_SIZE)
+                        .text_color(danger())
+                        .child(note),
+                )
             })
             .child(
                 div()
@@ -564,7 +574,7 @@ impl QiroApp {
             .bg(danger_bg())
             .child(
                 div()
-                    .text_sm()
+                    .text_size(ROW_TITLE_SIZE)
                     .font_medium()
                     .text_color(danger())
                     .child(question),
@@ -662,10 +672,10 @@ impl QiroApp {
                     .flex_col()
                     .flex_1()
                     .min_w_0()
-                    .child(div().text_sm().font_medium().child(title))
+                    .child(div().text_size(ROW_TITLE_SIZE).font_medium().child(title))
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(cx.theme().muted_foreground)
                             .child(sub.join("\n")),
                     ),

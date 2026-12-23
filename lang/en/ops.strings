@@ -721,7 +721,6 @@
 "qro_ops_new_supergroup" = "New supergroup";
 "qro_ops_new_welcome_message" = "New welcome message";
 "qro_ops_next_day" = "(Next day)";
-"qro_ops_next_month" = "Next month";
 "qro_ops_no_active_links" = "No active links.";
 "qro_ops_no_audio_call_engine_unavailable" = "No audio - call engine unavailable.";
 "qro_ops_no_audio_devices_found_the" = "No audio devices found - the engine reported none.";
@@ -788,7 +787,6 @@
 "qro_ops_please_enter_your_two_step" = "Please enter your Two-Step Verification password to complete the transfer.";
 "qro_ops_poll_results_dark_mode_wins" = "Poll results: dark mode wins by a mile.";
 "qro_ops_preset_message" = "Preset message";
-"qro_ops_previous_month" = "Previous month";
 "qro_ops_promoted_to_administrator" = "promoted {name} to administrator";
 "qro_ops_purchase_refused_review_the_quote" = "Purchase refused. Review the quote and comment length, then retry.";
 "qro_ops_quick_replies_are_a_telegram" = "Quick replies are a Telegram Premium feature.";

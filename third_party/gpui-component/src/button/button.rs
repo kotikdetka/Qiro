@@ -683,6 +683,13 @@ impl RenderOnce for Button {
         let selected_style = style.selected(outline, cx);
         let disabled_style = style.disabled(outline, cx);
         let icon_only = self.label.is_none() && children.is_empty();
+        // qiro: a bare icon is quiet until the pointer is on it. A caller's
+        // own colour stays.
+        let quiet_icon = cx
+            .theme()
+            .quiet_icon
+            .filter(|_| icon_only && style.is_ghost() && !outline)
+            .filter(|_| instance_style.text.color.is_none());
         let icon_size = self.icon_size.unwrap_or_else(|| match self.size {
             Size::Size(v) => Size::Size(v * 0.75),
             // qiro: one glyph size per kind of button (DESIGN.md «Размер
@@ -786,7 +793,7 @@ impl RenderOnce for Button {
             .when(!self.disabled && !selected, |this| {
                 this.border_color(normal_style.border)
                     .bg(normal_style.bg)
-                    .text_color(normal_style.fg)
+                    .text_color(quiet_icon.map_or(normal_style.fg, |(rest, _)| rest))
                     .when(normal_style.underline, |this| this.text_decoration_1())
                     // A loading button keeps its normal colors, but must not react
                     // to the pointer, it is not waiting for another click.
@@ -814,7 +821,7 @@ impl RenderOnce for Button {
                 let hover_style = style.hovered(outline, cx);
                 this.bg(hover_style.bg)
                     .border_color(hover_style.border)
-                    .text_color(hover_style.fg)
+                    .text_color(quiet_icon.map_or(hover_style.fg, |(_, over)| over))
             })
             .when(footer_pill, |this| {
                 this.h(gpui::px(44.))
@@ -1026,7 +1033,9 @@ impl ButtonVariant {
         match (self, state) {
             // qiro: a tonal pill (Qiro's PillLight), visible on any surface.
             (Self::Default, ButtonStyleState::Normal) => cx.theme().foreground.opacity(0.08).into(),
-            (Self::Default, ButtonStyleState::Hovered) => cx.theme().foreground.opacity(0.12).into(),
+            (Self::Default, ButtonStyleState::Hovered) => {
+                cx.theme().foreground.opacity(0.12).into()
+            }
             (Self::Default, ButtonStyleState::Active) => cx.theme().foreground.opacity(0.16).into(),
             (Self::Primary, ButtonStyleState::Normal) => {
                 cx.theme().tokens.primary.background.opacity(0.1)

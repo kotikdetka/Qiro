@@ -95,8 +95,8 @@ fn qiro_themes_are_the_defaults_and_keep_their_look() {
     assert_eq!(purple.rgb(PaletteKey::WindowBgActive), 0x8957e5);
     assert_eq!(
         purple.rgb(PaletteKey::MsgOutBg),
-        0x0a84ff,
-        "bubbles keep accent_strong"
+        BuiltinTheme::QiroDark.palette().rgb(PaletteKey::MsgOutBg),
+        "bubbles keep their own fill"
     );
     assert_eq!(
         purple.rgb(PaletteKey::WindowActiveTextFg),

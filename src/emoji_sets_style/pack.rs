@@ -189,6 +189,9 @@ pub fn unpack(zip: &[u8], dir: &Path) -> Result<(), UnpackError> {
 fn extract(zip: &[u8], dir: &Path) -> Result<(), UnpackError> {
     let mut archive =
         zip::ZipArchive::new(std::io::Cursor::new(zip)).map_err(|_| UnpackError::Invalid)?;
+    // The published Twemoji pack numbers its sheets from 0; on disk they
+    // always start at 1 (`sheet_path`).
+    let from_zero = archive.index_for_name("emoji_0.webp").is_some();
     for i in 0..archive.len() {
         let mut entry = archive.by_index(i).map_err(|_| UnpackError::Invalid)?;
         if entry.is_dir() {
@@ -211,7 +214,15 @@ fn extract(zip: &[u8], dir: &Path) -> Result<(), UnpackError> {
         if bytes.len() as u64 > MAX_ENTRY_BYTES {
             return Err(UnpackError::Invalid);
         }
-        std::fs::write(dir.join(&name), bytes)?;
+        let sheet = name
+            .strip_prefix("emoji_")
+            .and_then(|rest| rest.strip_suffix(".webp"))
+            .and_then(|n| n.parse::<u16>().ok());
+        let path = match sheet {
+            Some(n) if from_zero => sheet_path(dir, n),
+            _ => dir.join(&name),
+        };
+        std::fs::write(path, bytes)?;
     }
     Ok(())
 }
@@ -311,6 +322,21 @@ mod tests {
             .map(|e| e.unwrap().file_name())
             .collect();
         assert_eq!(left, ["noto"]);
+        let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+    }
+
+    #[test]
+    fn sheets_numbered_from_zero_are_renumbered() {
+        let dir = temp("zero").join("twemoji");
+        let cfg = config(r#""😀":[0,0]"#);
+        let zip = zip_of(&[
+            ("config.json", cfg.as_bytes()),
+            ("emoji_0.webp", b"x"),
+            ("emoji_1.webp", b"y"),
+        ]);
+        unpack(&zip, &dir).unwrap();
+        assert_eq!(std::fs::read(sheet_path(&dir, 0)).unwrap(), b"x");
+        assert_eq!(std::fs::read(sheet_path(&dir, 1)).unwrap(), b"y");
         let _ = std::fs::remove_dir_all(dir.parent().unwrap());
     }
 

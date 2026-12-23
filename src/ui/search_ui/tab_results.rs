@@ -162,14 +162,14 @@ impl QiroApp {
                     div()
                         .id(("search-media-month", index as u64))
                         .role(gpui_kit::Role::Heading)
-                        .aria_label(month.title())
+                        .aria_label(month.heading(qiro::local_time::now_unix()))
                         .px_2()
                         .pt_2()
                         .pb_1()
                         .text_xs()
                         .font_semibold()
                         .text_color(muted)
-                        .child(month.title()),
+                        .child(month.heading(qiro::local_time::now_unix())),
                 );
             }
             let chat_title = session

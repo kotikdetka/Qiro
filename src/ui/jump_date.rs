@@ -6,6 +6,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::QiroApp;
+use super::month_calendar::{self, MonthCalendar};
 use super::{DialogKind, QiroShell};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -13,23 +14,11 @@ use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::lang::{keys, tr, tr_with};
-use qiro::local_time::{now_unix, short_weekday_name};
-use qiro::search_filters::{SearchMediaKind, YearMonth, day_number, local_day_number};
+use qiro::local_time::now_unix;
+use qiro::search_filters::{SearchMediaKind, YearMonth, local_day_number};
+use qiro::state::{CalendarPage, HistoryCalendar};
 use std::cell::Cell;
 use std::rc::Rc;
-
-/// Telegram launched on 2013-08-14; nothing is older.
-const EARLIEST: YearMonth = YearMonth {
-    year: 2013,
-    month: 8,
-};
-const CELL: f32 = 36.;
-
-/// The seven weekday column headers: the pack's abbreviated names, never a
-/// byte slice of the full name (Cyrillic short names are two letters, not one).
-fn weekday_headers() -> [&'static str; 7] {
-    [0, 1, 2, 3, 4, 5, 6].map(short_weekday_name)
-}
 
 impl QiroApp {
     pub(super) fn open_jump_date_ui(&mut self, cx: &mut Context<Self>) {
@@ -65,6 +54,16 @@ impl QiroApp {
         cx.notify();
     }
 
+    fn jump_date_page(&mut self, page: CalendarPage, cx: &mut Context<Self>) {
+        if let Some(calendar) = self
+            .session_mut()
+            .and_then(|s| s.search.history_calendar.as_mut())
+        {
+            calendar.page = page;
+        }
+        cx.notify();
+    }
+
     fn jump_date_pick(&mut self, day: i64, cx: &mut Context<Self>) {
         if let Some(live) = self.live.as_mut() {
             // `Ok(None)`: the jump was refused locally (nothing sent), so
@@ -96,13 +95,12 @@ impl QiroApp {
                 this.close_jump_date_ui(cx);
             });
         app.update(cx, |this, cx| {
-            let body = this.jump_date_body(cx);
-            let body = Rc::new(Cell::new(Some(body)));
+            let body = Rc::new(Cell::new(Some(this.jump_date_body(cx))));
             dialog
                 .overlay(true)
-                .title(crate::ui::shell::dialog_title(tr(
-                    keys::Q_MISC_JUMP_TO_DATE,
-                )))
+                .close_button(false)
+                .w(px(month_calendar::WIDTH))
+                .p_0()
                 .content(move |content, _, _| {
                     let body = body.take().unwrap_or_else(|| div().into_any_element());
                     content.child(body)
@@ -118,147 +116,117 @@ impl QiroApp {
         else {
             return div().into_any_element();
         };
-        let today = local_day_number(now_unix());
-        let month = calendar.month;
-        let current = YearMonth::of(now_unix());
-        let can_prev = month > EARLIEST;
-        let can_next = month < current;
-        let theme = cx.theme().clone();
-
-        let header = div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .child(
-                Button::new("jump-date-prev")
-                    .icon(gpui_kit::assets::IconName::ChevronLeft)
-                    .ghost()
-                    .disabled(!can_prev)
-                    .tooltip(tr(keys::Q_MISC_PREVIOUS_MONTH))
-                    .accessibility_label(tr(keys::Q_MISC_PREVIOUS_MONTH))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.jump_date_month(month.prev(), cx);
-                    })),
-            )
-            .child(
-                div()
-                    .id("jump-date-title")
-                    .font_semibold()
-                    .role(Role::Heading)
-                    .aria_label(month.title())
-                    .child(month.title()),
-            )
-            .child(
-                Button::new("jump-date-next")
-                    .icon(gpui_kit::assets::IconName::ChevronRight)
-                    .ghost()
-                    .disabled(!can_next)
-                    .tooltip(tr(keys::Q_MISC_NEXT_MONTH))
-                    .accessibility_label(tr(keys::Q_MISC_NEXT_MONTH))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.jump_date_month(month.next(), cx);
-                    })),
-            );
-
-        let mut weekdays = div().flex();
-        for label in weekday_headers() {
-            weekdays = weekdays.child(
-                div()
-                    .w(px(CELL))
-                    .flex()
-                    .justify_center()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(label.to_string()),
-            );
+        match calendar.page {
+            CalendarPage::Days => self.jump_date_days(&calendar, cx),
+            CalendarPage::Choose(month) => self.jump_date_drums(month, cx),
         }
+    }
 
-        let mut grid = div().flex().flex_col().gap_0p5();
-        for week in month.grid() {
-            let mut row = div().flex();
-            for cell in week {
-                let Some(day) = cell else {
-                    row = row.child(div().size(px(CELL)));
-                    continue;
-                };
-                let dn = day_number(month.year, month.month, day);
-                let future = dn > today;
-                let marked = calendar.day(dn).is_some();
-                let label = if marked {
-                    tr_with(keys::Q_MISC_HAS_MESSAGES, &[("day", &day.to_string())])
-                } else {
-                    day.to_string()
-                };
-                let mut cell = div()
-                    .id(("jump-date-day", dn as u64))
-                    .size(px(CELL))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded_full()
-                    .text_sm()
-                    .role(Role::Button)
-                    .aria_label(label)
-                    .child(day.to_string());
-                if dn == today {
-                    cell = cell.border_1().border_color(theme.primary);
-                }
-                if future {
-                    cell = cell.text_color(theme.muted_foreground.opacity(0.4));
-                } else {
-                    cell = cell
-                        .cursor_pointer()
-                        .tab_index(0)
-                        .hover(|s| s.bg(theme.secondary_hover))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.jump_date_pick(dn, cx);
-                        }));
-                    if marked {
-                        cell = cell
-                            .bg(theme.primary.opacity(0.16))
-                            .text_color(theme.primary)
-                            .font_semibold();
-                    }
-                }
-                row = row.child(cell);
-            }
-            grid = grid.child(row);
-        }
-
+    fn jump_date_days(&self, calendar: &HistoryCalendar, cx: &mut Context<Self>) -> AnyElement {
         let hint = if calendar.is_loading() {
-            tr(keys::Q_MISC_LOADING_DAYS).to_string()
+            Some(tr(keys::Q_MISC_LOADING_DAYS).to_string())
         } else if calendar.media == SearchMediaKind::All {
-            tr(keys::Q_MISC_PICK_A_DAY_TO_SEE).to_string()
+            None
         } else {
-            tr_with(
+            Some(tr_with(
                 keys::Q_MISC_DAYS_WITH_ARE_HIGHLIGHTED,
-                &[(
-                    "to_lowercase",
-                    &(calendar.media.label().to_lowercase()).to_string(),
-                )],
-            )
+                &[("to_lowercase", &calendar.media.label().to_lowercase())],
+            ))
         };
         let note = self
             .session()
-            .and_then(|s| s.search.date_jump_note(s.view_in_place()));
+            .and_then(|s| s.search.date_jump_note(s.view_in_place()))
+            .or(hint);
+        let app = cx.entity().downgrade();
+        let (by_day, by_title) = (app.clone(), app.clone());
+        let days = MonthCalendar {
+            id: "jump-date",
+            month: calendar.month,
+            chosen: Some(local_day_number(now_unix())),
+            marked: calendar.days.keys().copied().collect(),
+            on_month: Rc::new(move |month, _, cx| {
+                let _ = app.update(cx, |this, cx| this.jump_date_month(month, cx));
+            }),
+            on_day: Rc::new(move |day, _, cx| {
+                let _ = by_day.update(cx, |this, cx| this.jump_date_pick(day, cx));
+            }),
+            on_title: Some(Rc::new(move |month, _, cx| {
+                let page = CalendarPage::Choose(month);
+                let _ = by_title.update(cx, |this, cx| this.jump_date_page(page, cx));
+            })),
+        };
         div()
-            .id("jump-date")
-            .mx_auto()
+            .id("jump-date-days")
+            .role(Role::Group)
+            .aria_label(tr(keys::Q_MISC_JUMP_TO_DATE))
+            .pt(px(4.))
             .flex()
             .flex_col()
-            .gap_2()
-            .w(px(CELL * 7.))
-            .child(header)
-            .child(weekdays)
-            .child(grid)
-            .child(
+            .child(days)
+            .children(note.map(|note| {
                 div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(note.unwrap_or(hint)),
+                    .px(px(28.))
+                    .pt(px(8.))
+                    .text_size(px(13.))
+                    .text_color(cx.theme().muted_foreground)
+                    .child(note)
+            }))
+            .child(
+                buttons().child(
+                    Button::new("jump-date-close")
+                        .label(tr(keys::CLOSE))
+                        .ghost()
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.close_jump_date_ui(cx);
+                            this.close_kit_dialog_if_done(DialogKind::JumpToDate, window, cx);
+                        })),
+                ),
             )
             .into_any_element()
     }
+
+    fn jump_date_drums(&self, month: YearMonth, cx: &mut Context<Self>) -> AnyElement {
+        let app = cx.entity().downgrade();
+        let turn = Rc::new(move |month, _: &mut Window, cx: &mut App| {
+            let page = CalendarPage::Choose(month);
+            let _ = app.update(cx, |this, cx| this.jump_date_page(page, cx));
+        });
+        div()
+            .pt(px(20.))
+            .flex()
+            .flex_col()
+            .child(month_calendar::month_drums(month, turn))
+            .child(
+                buttons()
+                    .child(
+                        Button::new("jump-date-cancel")
+                            .label(tr(keys::CANCEL))
+                            .ghost()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.jump_date_page(CalendarPage::Days, cx);
+                            })),
+                    )
+                    .child(
+                        Button::new("jump-date-show")
+                            .label(tr(keys::Q_MISC_SHOW))
+                            .ghost()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.jump_date_month(month, cx);
+                            })),
+                    ),
+            )
+            .into_any_element()
+    }
+}
+
+/// The row of buttons under the box.
+fn buttons() -> Div {
+    div()
+        .px(px(14.))
+        .py(px(12.))
+        .flex()
+        .justify_end()
+        .gap(px(8.))
 }
 
 crate::ui::shell::register_dialogs! {

@@ -105,15 +105,6 @@ impl QiroApp {
         )
     }
 
-    /// What the rows of `chat_id` sit on: its wallpaper, else the theme's
-    /// own background.
-    fn history_ground(&self, chat_id: ChatId, cx: &App) -> select_check::Ground {
-        match self.chat_look(Some(chat_id.0), cx).wallpaper {
-            Some(_) => select_check::Ground::Scene,
-            None => select_check::Ground::Surface,
-        }
-    }
-
     /// The mark of one album item (a photo, a video, a file): its own
     /// check fading in with selection mode, filled once it is picked.
     pub(super) fn tile_mark(
@@ -163,7 +154,6 @@ impl QiroApp {
         let forward = ids
             .iter()
             .find_map(|id| self.selection_forward_drag(chat_id, *id));
-        let ground = self.history_ground(chat_id, cx);
         let overlay = (mode > 0.).then(|| {
             // The check is centred in the gutter the bubble slides out
             // of, and slides in from the right edge while it fades.
@@ -220,7 +210,11 @@ impl QiroApp {
                         .child(
                             div()
                                 .debug_selector(move || format!("select-check-{}", message_id.0))
-                                .child(select_check::select_check(checked, ground, cx)),
+                                .child(select_check::select_check(
+                                    checked,
+                                    select_check::Ground::History,
+                                    cx,
+                                )),
                         ),
                 ))
                 .into_any_element()
@@ -234,7 +228,9 @@ impl QiroApp {
 
     /// The conversation header while selecting: Telegram Desktop swaps the
     /// top bar for "Forward N", "Delete N" and "Cancel", sliding the
-    /// buttons down over 150 ms (`toggleSelectedControls`).
+    /// buttons down over 150 ms (`toggleSelectedControls`). The header
+    /// leaves downwards as the bar arrives and is not drawn once it is in,
+    /// so nothing of it ("typing…") shows behind the buttons.
     pub(super) fn with_selection_bar(
         &self,
         chat_id: ChatId,
@@ -249,8 +245,16 @@ impl QiroApp {
         div()
             .relative()
             .overflow_hidden()
-            .child(header)
-            .child(bar)
+            .child(
+                div()
+                    .relative()
+                    .top(px(slide * super::conversation::header_view::HEADER_HEIGHT))
+                    .when(slide >= 1., |this| this.invisible())
+                    .child(header),
+            )
+            // The animation layer paints over the slice: the bar covers
+            // the header's moving parts there too.
+            .child(super::anim_layer::occluder(bar))
             .into_any_element()
     }
 

@@ -46,7 +46,7 @@ fn sniffs_signatures_and_brands() {
 
 #[test]
 fn decode_size_shrinks_the_short_side_and_caps_the_long_one() {
-    let thumb = DecodeSize { short_edge: 100 };
+    let thumb = DecodeSize { short_edge: 100. };
     assert_eq!(thumb.fit((400, 200)), (200, 100));
     assert_eq!(thumb.fit((50, 80)), (50, 80), "never enlarged");
     assert_eq!(DecodeSize::FULL.fit((4000, 3000)), (4000, 3000));
@@ -59,11 +59,11 @@ fn decode_size_shrinks_the_short_side_and_caps_the_long_one() {
     );
     // The chat's sized decodes (avatars, thumbnails).
     let edge = |short_edge| DecodeSize { short_edge };
-    assert_eq!(edge(92).fit((160, 160)), (92, 92));
-    assert_eq!(edge(200).fit((160, 160)), (160, 160));
-    assert_eq!(edge(36).fit((1280, 960)), (48, 36));
-    assert_eq!(edge(36).fit((40, 30)), (40, 30));
-    assert_eq!(edge(5).fit((0, 10)), (0, 10));
+    assert_eq!(edge(92.).fit((160, 160)), (92, 92));
+    assert_eq!(edge(200.).fit((160, 160)), (160, 160));
+    assert_eq!(edge(36.).fit((1280, 960)), (48, 36));
+    assert_eq!(edge(36.).fit((40, 30)), (40, 30));
+    assert_eq!(edge(5.).fit((0, 10)), (0, 10));
 }
 
 #[test]
@@ -101,7 +101,7 @@ fn imageio_decodes_heic_and_avif() {
         &decode_image(&fixture("halves.avif"), None, DecodeSize::FULL).unwrap(),
         "avif",
     );
-    let small = decode_image(&fixture("halves.heic"), None, DecodeSize { short_edge: 8 }).unwrap();
+    let small = decode_image(&fixture("halves.heic"), None, DecodeSize { short_edge: 8. }).unwrap();
     assert_eq!(small.dimensions(), (16, 8));
 }
 
@@ -137,7 +137,63 @@ fn display_p3_png_is_converted_to_srgb() {
     assert_eq!(pixel[3], 255);
 }
 
-fn assert_triangle_filtered<P>(
+/// A plain two-pass resize with the Hamming window (support 1), the
+/// textbook form of what `rust_codecs::shrink` asks the SIMD crate for.
+fn hamming_reference<P>(
+    source: &image::ImageBuffer<P, Vec<u8>>,
+    width: u32,
+    height: u32,
+) -> Vec<[f32; 4]>
+where
+    P: image::Pixel<Subpixel = u8> + 'static,
+{
+    fn weights(from: u32, to: u32, at: u32) -> Vec<(u32, f32)> {
+        let scale = from as f32 / to as f32;
+        let centre = (at as f32 + 0.5) * scale;
+        let raw: Vec<(u32, f32)> = (0..from)
+            .map(|ix| (ix, (ix as f32 + 0.5 - centre) / scale))
+            .filter(|(_, x)| x.abs() < 1.)
+            .map(|(ix, x)| {
+                let x = x * std::f32::consts::PI;
+                let sinc = if x == 0. { 1. } else { x.sin() / x };
+                (ix, sinc * (0.54 + 0.46 * x.cos()))
+            })
+            .collect();
+        let sum: f32 = raw.iter().map(|(_, weight)| weight).sum();
+        raw.into_iter().map(|(ix, w)| (ix, w / sum)).collect()
+    }
+    let blend = |parts: &[(u32, f32)], at: &dyn Fn(u32) -> [f32; 4]| {
+        parts.iter().fold([0.; 4], |mut sum, (ix, weight)| {
+            for (sum, part) in sum.iter_mut().zip(at(*ix)) {
+                *sum += part * weight;
+            }
+            sum
+        })
+    };
+    let columns: Vec<_> = (0..width)
+        .map(|x| weights(source.width(), width, x))
+        .collect();
+    let rows: Vec<[f32; 4]> = (0..source.height())
+        .flat_map(|y| {
+            columns.iter().map(move |parts| {
+                blend(parts, &|x| {
+                    source.get_pixel(x, y).to_rgba().0.map(f32::from)
+                })
+            })
+        })
+        .collect();
+    (0..height)
+        .flat_map(|y| {
+            let parts = weights(source.height(), height, y);
+            let rows = &rows;
+            (0..width)
+                .map(move |x| blend(&parts, &|row| rows[(row * width + x) as usize]))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+fn assert_hamming_filtered<P>(
     shrunk: &image::RgbaImage,
     source: &image::ImageBuffer<P, Vec<u8>>,
     tolerance: u8,
@@ -145,13 +201,12 @@ fn assert_triangle_filtered<P>(
     P: image::Pixel<Subpixel = u8> + 'static,
 {
     let (width, height) = shrunk.dimensions();
-    let filter = image::imageops::FilterType::Triangle;
-    let expected = image::imageops::resize(source, width, height, filter);
+    let expected = hamming_reference(source, width, height);
     for (x, y, pixel) in shrunk.enumerate_pixels() {
-        let expected = expected.get_pixel(x, y).to_rgba();
-        for (got, want) in pixel.0.iter().zip(expected.0) {
+        let expected = expected[(y * width + x) as usize];
+        for (got, want) in pixel.0.iter().zip(expected) {
             assert!(
-                got.abs_diff(want) <= tolerance,
+                (f32::from(*got) - want).abs() <= f32::from(tolerance),
                 "({x}, {y}): {pixel:?}, the filter gives {expected:?}"
             );
         }
@@ -175,25 +230,32 @@ fn busy_pixel(x: u32, y: u32) -> [u8; 3] {
 }
 
 #[test]
-fn a_shrunk_opaque_picture_matches_the_triangle_filter() {
+fn a_shrunk_opaque_picture_matches_the_hamming_filter() {
     let picture = image::RgbImage::from_fn(900, 600, |x, y| image::Rgb(busy_pixel(x, y)));
     let bytes = png(&image::DynamicImage::ImageRgb8(picture.clone()));
-    for short_edge in [400, 150, 37] {
-        let shrunk = decode_image(&bytes, None, DecodeSize { short_edge }).unwrap();
+    for short_edge in [400_u32, 150, 37] {
+        let shrunk = decode_image(
+            &bytes,
+            None,
+            DecodeSize {
+                short_edge: short_edge as f32,
+            },
+        )
+        .unwrap();
         assert_eq!(shrunk.height(), short_edge);
-        assert_triangle_filtered(&shrunk, &picture, 2);
+        assert_hamming_filtered(&shrunk, &picture, 2);
     }
 }
 
 #[test]
-fn a_shrunk_transparent_picture_matches_the_triangle_filter() {
+fn a_shrunk_transparent_picture_matches_the_hamming_filter() {
     let picture = image::RgbaImage::from_fn(900, 600, |x, y| {
         let [r, g, b] = busy_pixel(x, y);
         image::Rgba([r, g, b, (x / 4 + y / 4) as u8])
     });
     let bytes = png(&image::DynamicImage::ImageRgba8(picture.clone()));
-    let shrunk = decode_image(&bytes, None, DecodeSize { short_edge: 150 }).unwrap();
-    assert_triangle_filtered(&shrunk, &picture, 2);
+    let shrunk = decode_image(&bytes, None, DecodeSize { short_edge: 150. }).unwrap();
+    assert_hamming_filtered(&shrunk, &picture, 2);
 }
 
 #[test]
@@ -201,7 +263,7 @@ fn a_shrunk_checkerboard_stays_flat() {
     let board =
         image::GrayImage::from_fn(1280, 960, |x, y| image::Luma([((x + y) % 2 * 255) as u8]));
     let bytes = png(&image::DynamicImage::ImageLuma8(board));
-    let shrunk = decode_image(&bytes, None, DecodeSize { short_edge: 320 }).unwrap();
+    let shrunk = decode_image(&bytes, None, DecodeSize { short_edge: 320. }).unwrap();
     for pixel in shrunk.pixels() {
         assert!((124..=131).contains(&pixel.0[0]), "{pixel:?}");
     }

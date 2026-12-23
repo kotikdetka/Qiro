@@ -621,7 +621,7 @@ impl QiroApp {
                         div()
                             .flex()
                             .flex_col()
-                            .gap_6()
+                            .gap(px(crate::ui::settings_window::rows::CARD_GAP))
                             .w_full()
                             .max_w(px(PAGE_WIDTH))
                             .mx_auto()

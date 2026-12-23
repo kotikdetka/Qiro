@@ -1,6 +1,7 @@
 //! Connected websites dialog, moved out of `mod.rs` to keep files under 1000 lines.
 
 use super::*;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, section_heading};
 
 impl QiroApp {
     /// kit Phase 2 (redo): connected websites hosted in a kit `Dialog`
@@ -39,7 +40,7 @@ impl QiroApp {
             if let Some(line) = error {
                 body = body.child(
                     div()
-                        .text_xs()
+                        .text_size(ROW_CAPTION_SIZE)
                         .text_color(danger())
                         .child(tr_with(keys::Q_PREFS_ERROR, &[("line", &line.to_string())])),
                 );
@@ -52,7 +53,7 @@ impl QiroApp {
             } else if websites.is_empty() {
                 body = body.child(
                     div()
-                        .text_xs()
+                        .text_size(ROW_CAPTION_SIZE)
                         .text_color(cx.theme().muted_foreground)
                         .child(if has_websites {
                             tr(keys::Q_PREFS_NO_ACTIVE_LOGINS_YOU_CAN)
@@ -79,17 +80,11 @@ impl QiroApp {
                     )
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(cx.theme().muted_foreground)
                             .child(tr(keys::SETTINGS_LOGGED_IN_DESCRIPTION)),
                     )
-                    .child(
-                        div()
-                            .text_xs()
-                            .font_medium()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(tr(keys::SETTINGS_LOGGED_IN)),
-                    );
+                    .child(section_heading(tr(keys::SETTINGS_LOGGED_IN), cx));
                 // Phase 6: a one-column kit Table hosting the rich
                 // website rows (was: bare rows).
                 let mut websites_body = TableBody::new();
@@ -107,7 +102,7 @@ impl QiroApp {
                 );
                 body = body.child(
                     div()
-                        .text_xs()
+                        .text_size(ROW_CAPTION_SIZE)
                         .text_color(cx.theme().muted_foreground)
                         .child(tr(keys::Q_PREFS_TAP_TO_DISCONNECT_FROM_YOUR)),
                 );

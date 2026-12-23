@@ -48,7 +48,7 @@ impl QiroApp {
                     body = body.child(
                         div()
                             .id("folder-invite-error")
-                            .text_sm()
+                            .text_size(ROW_TITLE_SIZE)
                             .text_color(danger_dark())
                             .child(tr_with(
                                 keys::Q_LEFTOVERS_FOLDER_LINK_INVALID,
@@ -58,7 +58,7 @@ impl QiroApp {
                 } else {
                     body = body.child(
                         div()
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(muted)
                             .child(tr(keys::Q_CHATLIST_CHECKING_LINK)),
                     );
@@ -106,7 +106,7 @@ impl QiroApp {
                 body = body.child(
                     div()
                         .id("folder-invite-error")
-                        .text_sm()
+                        .text_size(ROW_TITLE_SIZE)
                         .text_color(danger_dark())
                         .child(tr_with(
                             keys::Q_CHATLIST_COULDN_T_ADD_THE_FOLDER,
@@ -114,7 +114,7 @@ impl QiroApp {
                         )),
                 );
             }
-            body = body.child(div().text_sm().child(intro));
+            body = body.child(div().text_size(ROW_TITLE_SIZE).child(intro));
             let missing = info.missing_chat_ids.clone();
             if !nothing_new {
                 let all_selected = missing.iter().all(|id| state.selected.contains(id));
@@ -126,7 +126,7 @@ impl QiroApp {
                         .justify_between()
                         .child(
                             div()
-                                .text_xs()
+                                .text_size(ROW_CAPTION_SIZE)
                                 .font_semibold()
                                 .text_color(muted)
                                 .child(trn(keys::FILTERS_BY_LINK_JOIN, missing.len())),
@@ -157,30 +157,32 @@ impl QiroApp {
                     .id("folder-invite-chats")
                     .flex()
                     .flex_col()
-                    .gap_1()
                     .max_h(px(240.))
                     .overflow_y_scroll();
                 for chat_id in missing.iter().copied() {
                     let checked = state.selected.contains(&chat_id);
-                    list = list.child(
-                        Checkbox::new(("folder-invite-chat", chat_id as u64))
-                            .checked(checked)
-                            .label(chat_title(this.session(), chat_id))
-                            .on_click(cx.listener(move |this, &on, _, cx| {
-                                if let Some(dialog) = this.folders.invite.as_mut() {
-                                    if on {
-                                        dialog.selected.insert(chat_id);
-                                    } else {
-                                        dialog.selected.remove(&chat_id);
-                                    }
+                    let title = chat_title(this.session(), chat_id);
+                    list = list.child(tick_row(
+                        ("folder-invite-chat", chat_id as u64),
+                        this.folder_avatar(chat_id, &title, PERSON_AVATAR),
+                        title,
+                        checked,
+                        cx.listener(move |this, &on, _, cx| {
+                            if let Some(dialog) = this.folders.invite.as_mut() {
+                                if on {
+                                    dialog.selected.insert(chat_id);
+                                } else {
+                                    dialog.selected.remove(&chat_id);
                                 }
-                                cx.notify();
-                            })),
-                    );
+                            }
+                            cx.notify();
+                        }),
+                        cx,
+                    ));
                 }
                 body = body.child(list).child(
                     div()
-                        .text_xs()
+                        .text_size(ROW_CAPTION_SIZE)
                         .text_color(muted)
                         .child(tr(keys::FILTERS_BY_LINK_ABOUT)),
                 );
@@ -188,7 +190,7 @@ impl QiroApp {
             if !info.added_chat_ids.is_empty() {
                 body = body.child(
                     div()
-                        .text_xs()
+                        .text_size(ROW_CAPTION_SIZE)
                         .text_color(muted)
                         .child(trn(keys::FILTERS_BY_LINK_IN, info.added_chat_ids.len())),
                 );

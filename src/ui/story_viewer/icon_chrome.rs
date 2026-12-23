@@ -1,10 +1,10 @@
 //! The story viewer's controls after tdesktop's `media/stories`
 //! (`media_stories_header.cpp`, `media_stories_controller.cpp`,
-//! `media_stories_recent_views.cpp`): icon buttons in the header (sound,
-//! pause, the ⋯ menu, close), the reply field with the heart and share
-//! icons under someone else's story, and the recent-views row under your
-//! own. Everything else the old row of text buttons held is a ⋯ menu entry
-//! with the same gates.
+//! `media_stories_recent_views.cpp`): pause and sound in the header, close
+//! in the window's top corner, save, share and the ⋮ menu in its bottom
+//! corner, the reply field with the heart under someone else's story, and
+//! the recent-views row under your own. Everything else the old row of text
+//! buttons held is a ⋮ menu entry with the same gates.
 #![deny(clippy::indexing_slicing)]
 
 use super::*;
@@ -15,11 +15,22 @@ use gpui_kit::component::button::ButtonCustomVariant;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use qiro::lang::{keys, tr};
 use qiro::story_extras::{can_save_story, can_share_story, hide_label, profile_label};
+use qiro::story_sibling_layout::CONTROLS_HEIGHT;
 
-/// Icon size inside the header and bottom buttons.
-const ICON: f32 = 18.;
-/// Square size of a chrome icon button.
-const BUTTON: f32 = 32.;
+/// Icon size inside the header's and the window's corner buttons.
+const ICON: f32 = 24.;
+/// The step buttons' size and icon.
+const STEP: f32 = 32.;
+const STEP_ICON: f32 = 18.;
+/// The header's buttons (`storiesPlayButton`, `storiesVolumeButton`).
+const HEADER_BUTTON: f32 = 40.;
+/// The window's corner buttons, the gap between them and their side of the
+/// window (`mediaviewIconSize` with its skips).
+const CORNER: f32 = 36.;
+const CORNER_GAP: f32 = 10.;
+const CORNER_EDGE: f32 = 4.;
+/// The bottom row's icons.
+const ROW_ICON: f32 = 20.;
 
 /// What a ⋯ menu entry does. Mirrors the old text buttons one to one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,114 +60,162 @@ pub(super) struct MenuEntry {
     disabled: bool,
 }
 
-fn icon_button(
+pub(super) fn icon_button(
     id: impl Into<ElementId>,
     icon: IconName,
     label: &str,
     variant: ButtonCustomVariant,
+    (size, icon_size): (f32, f32),
 ) -> Button {
     let label = SharedString::from(label.to_string());
     Button::new(id)
         .custom(variant)
-        .icon(Icon::new(icon).with_size(px(ICON)))
-        .size(px(BUTTON))
-        .rounded(px(BUTTON / 2.))
+        .icon(Icon::new(icon).with_size(px(icon_size)))
+        .size(px(size))
+        .rounded(px(size / 2.))
         .tooltip(label.clone())
         .accessibility_label(label)
 }
 
 impl QiroApp {
-    /// The icons at the header's right edge. A watched live stream keeps
-    /// its own controls and gets only the close icon.
-    pub(super) fn story_header_buttons(
-        &self,
-        live_watch: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let mut row = div().flex().flex_shrink_0().items_center().gap_1();
-        if !live_watch {
-            let is_video = self
-                .stories
-                .viewer
-                .current()
-                .is_some_and(|item| item.is_video());
-            if is_video {
-                let (icon, label) = if self.stories.muted {
-                    (IconName::VolumeX, tr(keys::Q_MEDIA_SOUND_OFF))
-                } else {
-                    (IconName::Volume2, tr(keys::Q_MEDIA_SOUND_ON))
-                };
-                row = row.child(
-                    icon_button("story-mute", icon, label, chrome::ghost(cx))
-                        .on_click(cx.listener(|this, _, _, cx| this.toggle_story_mute(cx))),
-                );
-            }
-            let (icon, label) = if self.stories.viewer_ui().pause.is_paused() {
-                (IconName::Play, tr(keys::Q_MEDIA_RESUME))
+    /// Pause, and the sound of a video, at the header's right edge.
+    pub(super) fn story_header_buttons(&self, cx: &mut Context<Self>) -> AnyElement {
+        let ghost = || chrome::ghost(cx).foreground(chrome::fg().opacity(0.65));
+        let size = (HEADER_BUTTON, ICON);
+        let (icon, label) = if self.stories.viewer_ui().pause.is_paused() {
+            (IconName::Play, tr(keys::Q_MEDIA_RESUME))
+        } else {
+            (IconName::Pause, tr(keys::Q_MEDIA_PAUSE))
+        };
+        let pause = icon_button("story-pause", icon, label, ghost(), size)
+            .debug_selector(|| "story-pause".into())
+            .on_click(cx.listener(|this, _, _, cx| this.toggle_story_pause(cx)));
+        let is_video = self
+            .stories
+            .viewer
+            .current()
+            .is_some_and(|item| item.is_video());
+        let mute = is_video.then(|| {
+            let (icon, label) = if self.stories.muted {
+                (IconName::VolumeX, tr(keys::Q_MEDIA_SOUND_OFF))
             } else {
-                (IconName::Pause, tr(keys::Q_MEDIA_PAUSE))
+                (IconName::Volume2, tr(keys::Q_MEDIA_SOUND_ON))
             };
-            row = row.child(
-                icon_button("story-pause", icon, label, chrome::ghost(cx))
-                    .debug_selector(|| "story-pause".into())
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_story_pause(cx))),
-            );
-            let entries = self.story_viewer_menu_entries();
-            let story = self.stories.viewer.current().map(StoryViewerItem::key);
-            if let Some(story) = story.filter(|_| !entries.is_empty()) {
-                let owner = cx.entity().downgrade();
-                let opened = owner.clone();
-                // The trigger is the story's: another story gets a fresh
-                // menu, built for it, and this one goes.
-                let id = format!("story-more-{}-{}", story.0.0, story.1);
-                row = row.child(
-                    icon_button(
-                        SharedString::from(id),
-                        IconName::Ellipsis,
-                        tr(keys::PROFILE_ACTION_SHORT_MORE),
-                        chrome::ghost(cx),
-                    )
-                    .debug_selector(|| "story-more".into())
-                    .dropdown_menu(move |mut menu, _, _| {
-                        for entry in &entries {
-                            let (owner, act) = (owner.clone(), entry.act);
-                            if matches!(act, MenuAct::Report | MenuAct::Delete) {
-                                menu = menu.separator();
-                            }
-                            menu = menu.item(
-                                PopupMenuItem::new(entry.label.clone())
-                                    .icon(entry.icon)
-                                    .disabled(entry.disabled)
-                                    .on_click(move |_, window, cx| {
-                                        let _ = owner.update(cx, |this, cx| {
-                                            this.run_story_menu(act, story, window, cx)
-                                        });
-                                    }),
-                            );
-                        }
-                        menu
-                    })
-                    // The story holds still while its menu is open.
-                    .on_open_change(move |open, _, cx| {
-                        let open = *open;
-                        let _ = opened.update(cx, |this, cx| {
-                            this.stories.with_viewer_ui(|ui| ui.menu.set(story, open));
-                            cx.notify();
-                        });
-                    }),
-                );
-            }
-        }
-        row.child(
-            icon_button(
-                "story-viewer-close",
-                IconName::Close,
-                tr(keys::Q_MEDIA_CLOSE_STORY_VIEWER),
-                chrome::ghost(cx),
+            icon_button("story-mute", icon, label, ghost(), size)
+                .on_click(cx.listener(|this, _, _, cx| this.toggle_story_mute(cx)))
+        });
+        div()
+            .flex()
+            .flex_shrink_0()
+            .items_center()
+            .gap_1()
+            .child(pause)
+            .children(mute)
+            .into_any_element()
+    }
+
+    /// Close, in the window's top corner.
+    pub(super) fn story_close_button(&self, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .absolute()
+            .top(px(CORNER_EDGE))
+            .right(px(CORNER_EDGE))
+            .child(
+                icon_button(
+                    "story-viewer-close",
+                    IconName::Close,
+                    tr(keys::Q_MEDIA_CLOSE_STORY_VIEWER),
+                    chrome::ghost(cx).foreground(chrome::corner_icon()),
+                    (CORNER, ICON),
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.close_story_viewer(cx))),
             )
-            .on_click(cx.listener(|this, _, _, cx| this.close_story_viewer(cx))),
-        )
-        .into_any_element()
+            .into_any_element()
+    }
+
+    /// Save, share and the ⋮ menu in the window's bottom corner, one over
+    /// the other where the reply row leaves no room for them side by side.
+    pub(super) fn story_corner_buttons(&self, cx: &mut Context<Self>) -> AnyElement {
+        let ghost = || chrome::ghost(cx).foreground(chrome::corner_icon());
+        let size = (CORNER, ICON);
+        let story = self.current_story();
+        let save = story.as_ref().is_some_and(can_save_story).then(|| {
+            icon_button(
+                "story-save",
+                IconName::Download,
+                tr(keys::SETTINGS_SAVE),
+                ghost(),
+                size,
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.save_story_media(cx)))
+        });
+        let share = story.as_ref().is_some_and(can_share_story).then(|| {
+            icon_button(
+                "story-share",
+                IconName::Forward,
+                tr(keys::Q_MEDIA_SHARE),
+                ghost(),
+                size,
+            )
+            .on_click(cx.listener(|this, _, window, cx| this.toggle_story_share(window, cx)))
+        });
+        let entries = self.story_viewer_menu_entries();
+        let shown = self.stories.viewer.current().map(StoryViewerItem::key);
+        let more = shown.filter(|_| !entries.is_empty()).map(|story| {
+            let owner = cx.entity().downgrade();
+            let opened = owner.clone();
+            // The trigger is the story's: another story gets a fresh menu,
+            // built for it, and this one goes.
+            let id = format!("story-more-{}-{}", story.0.0, story.1);
+            icon_button(
+                SharedString::from(id),
+                IconName::EllipsisVertical,
+                tr(keys::PROFILE_ACTION_SHORT_MORE),
+                ghost(),
+                size,
+            )
+            .debug_selector(|| "story-more".into())
+            .dropdown_menu_with_anchor(Anchor::BottomRight, move |mut menu, _, _| {
+                for entry in &entries {
+                    let (owner, act) = (owner.clone(), entry.act);
+                    if matches!(act, MenuAct::Report | MenuAct::Delete) {
+                        menu = menu.separator();
+                    }
+                    menu = menu.item(
+                        PopupMenuItem::new(entry.label.clone())
+                            .icon(entry.icon)
+                            .disabled(entry.disabled)
+                            .on_click(move |_, window, cx| {
+                                let _ = owner.update(cx, |this, cx| {
+                                    this.run_story_menu(act, story, window, cx)
+                                });
+                            }),
+                    );
+                }
+                menu
+            })
+            // The story holds still while its menu is open.
+            .on_open_change(move |open, _, cx| {
+                let open = *open;
+                let _ = opened.update(cx, |this, cx| {
+                    this.stories.with_viewer_ui(|ui| ui.menu.set(story, open));
+                    cx.notify();
+                });
+            })
+        });
+        let side_by_side = 3. * CORNER + 2. * CORNER_GAP + 2. * CORNER_EDGE;
+        let narrow = self.stories.layout.controls_x < side_by_side;
+        div()
+            .absolute()
+            .right(px(CORNER_EDGE))
+            .bottom(px(2.))
+            .flex()
+            .when(narrow, |row| row.flex_col())
+            .gap(px(CORNER_GAP))
+            .children(save)
+            .children(share)
+            .children(more)
+            .into_any_element()
     }
 
     /// The ⋯ menu's entries for the current story, gated as the text
@@ -369,7 +428,7 @@ impl QiroApp {
 
     /// tdesktop's reply placeholder: "Comment story..." in a group,
     /// "Reply privately..." everywhere else (`media_stories_reply.cpp`).
-    fn story_reply_placeholder(&self) -> &'static str {
+    pub(super) fn story_reply_placeholder(&self) -> &'static str {
         let group = self
             .stories
             .viewer
@@ -414,7 +473,7 @@ impl QiroApp {
                 tr(keys::Q_MEDIA_NEXT),
             )
         };
-        let edge = div().absolute().top(relative(0.5)).mt(px(-BUTTON / 2.));
+        let edge = div().absolute().top(relative(0.5)).mt(px(-STEP / 2.));
         let edge = if delta < 0 {
             edge.left(px(6.))
         } else {
@@ -423,7 +482,8 @@ impl QiroApp {
         Some(
             edge.child(
                 crate::ui::glass::media_glass_button(
-                    icon_button(id, icon, label, chrome::over_media(cx)),
+                    icon_button(id, icon, label, chrome::over_media(cx), (STEP, STEP_ICON))
+                        .bg(gpui_kit::black().opacity(0.4)),
                     cx,
                 )
                 .on_click(cx.listener(move |this, _, _, cx| this.step_story_viewer(delta, cx))),
@@ -432,138 +492,113 @@ impl QiroApp {
         )
     }
 
-    /// The row under the story: the reply field with the heart and share
-    /// icons for someone else's story, the recent views (eye and count,
-    /// reactions, forwards) with share for your own.
+    /// The row under the story: the reply field with the heart for someone
+    /// else's story, the recent views (eye and count, reactions, forwards)
+    /// for your own.
     pub(super) fn story_bottom_bar(&self, cx: &mut Context<Self>) -> AnyElement {
         let story = self.current_story();
-        let can_reply = story.as_ref().is_some_and(|s| s.can_be_replied);
-        let can_share = story.as_ref().is_some_and(can_share_story);
-        let interactions = story.as_ref().is_some_and(|s| s.can_get_interactions);
-        let chosen = story
-            .as_ref()
-            .and_then(|s| s.chosen_reaction_emoji().map(str::to_string));
-        let mut row = div().flex().w(px(360.)).items_center().gap_1();
-        let placeholder = self.story_reply_placeholder();
-        if interactions {
-            let info = story.as_ref().and_then(|s| s.interaction_info);
-            let views = info.map_or(0, |i| i.view_count);
-            let label = if views > 0 {
-                views.to_string()
+        let row = div().flex().w_full().items_center();
+        if !story.as_ref().is_some_and(|s| s.can_get_interactions) {
+            return if story.as_ref().is_some_and(|s| s.can_be_replied) {
+                self.story_reply_row(cx)
             } else {
-                tr(keys::Q_MEDIA_VIEWERS).to_string()
+                row.justify_end()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .rounded(px(CONTROLS_HEIGHT / 2.))
+                            .bg(chrome::compose_bg())
+                            .child(self.story_heart(cx)),
+                    )
+                    .into_any_element()
             };
-            row = row.child(
+        }
+        let info = story.as_ref().and_then(|s| s.interaction_info);
+        let views = info.map_or(0, |i| i.view_count);
+        let label = if views > 0 {
+            views.to_string()
+        } else {
+            tr(keys::Q_MEDIA_VIEWERS).to_string()
+        };
+        let stat = |id: &'static str, icon, count: i32| {
+            (count > 0).then(|| {
+                h_flex()
+                    .id(id)
+                    .gap_1()
+                    .px_2()
+                    .items_center()
+                    .text_size(px(13.))
+                    .font_semibold()
+                    .text_color(chrome::fg())
+                    .child(Icon::new(icon).with_size(px(ROW_ICON)))
+                    .child(count.to_string())
+            })
+        };
+        row.gap_1()
+            .child(
                 Button::new("story-viewers")
-                    .custom(chrome::ghost(cx))
-                    .icon(Icon::new(IconName::Eye).with_size(px(ICON)))
+                    .custom(chrome::ghost(cx).foreground(chrome::gray_text()))
+                    .icon(Icon::new(IconName::Eye).with_size(px(ROW_ICON)))
                     .label(label)
                     .selected(self.stories.viewer_ui().is_open(PanelKind::Viewers))
                     .tooltip(tr(keys::Q_MEDIA_VIEWERS))
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_story_viewers(cx))),
-            );
-            let stat = |id: &'static str, icon, count: i32| {
-                (count > 0).then(|| {
-                    h_flex()
-                        .id(id)
-                        .gap_1()
-                        .px_2()
-                        .items_center()
-                        .text_sm()
-                        .text_color(chrome::secondary())
-                        .child(Icon::new(icon).with_size(px(ICON - 2.)))
-                        .child(count.to_string())
-                })
-            };
-            row = row
-                .children(stat(
-                    "story-reaction-count",
-                    IconName::Heart,
-                    info.map_or(0, |i| i.reaction_count),
-                ))
-                .children(stat(
-                    "story-forward-count",
-                    IconName::Forward,
-                    info.map_or(0, |i| i.forward_count),
-                ))
-                .child(div().flex_1());
+            )
+            .child(div().flex_1())
+            .children(stat(
+                "story-reaction-count",
+                IconName::Heart,
+                info.map_or(0, |i| i.reaction_count),
+            ))
+            .children(stat(
+                "story-forward-count",
+                IconName::Forward,
+                info.map_or(0, |i| i.forward_count),
+            ))
+            .into_any_element()
+    }
+
+    /// The heart, red once you liked the story, with your other reaction
+    /// before it. A right click opens the picker, where tdesktop shows its
+    /// reaction strip on hover.
+    pub(super) fn story_heart(&self, cx: &mut Context<Self>) -> AnyElement {
+        let story = self.current_story();
+        let liked = story
+            .as_ref()
+            .and_then(|s| s.chosen_reaction_emoji())
+            .is_some_and(|emoji| emoji == "❤");
+        let color = if liked {
+            chrome::heart()
         } else {
-            if can_reply && !self.stories.viewer_ui().reply_open() {
-                row = row.child(
-                    div()
-                        .id("story-reply")
-                        .flex_1()
-                        .min_w_0()
-                        .h(px(36.))
-                        .px_4()
-                        .flex()
-                        .items_center()
-                        .rounded(px(18.))
-                        .bg(chrome::compose_bg())
-                        .text_color(chrome::gray_text())
-                        .cursor_text()
-                        .role(gpui_kit::Role::Button)
-                        .aria_label(tr(keys::Q_MEDIA_REPLY_TO_STORY))
-                        .tab_index(0)
-                        .hover(|style| style.bg(chrome::compose_bg_over()))
-                        .truncate()
-                        .child(placeholder)
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.stories.reply_input.update(cx, |input, cx| {
-                                input.set_placeholder(placeholder, window, cx)
-                            });
-                            this.toggle_story_reply(cx);
-                        })),
-                );
-            } else {
-                row = row.child(div().flex_1());
-            }
-            let liked = chosen.as_deref() == Some("❤");
-            let heart = if liked {
-                chrome::ghost(cx).foreground(chrome::heart())
-            } else {
-                chrome::ghost(cx)
-            };
-            row = row.child(
-                div()
-                    .id("story-quick-react-wrap")
-                    // Right-click opens the picker, where tdesktop shows its
-                    // reaction strip on hover.
-                    .on_mouse_down(
-                        MouseButton::Right,
-                        cx.listener(|this, _, _, cx| this.toggle_story_reaction_picker(cx)),
-                    )
-                    .child(
-                        icon_button(
-                            "story-quick-react",
-                            IconName::Heart,
-                            tr(keys::Q_MEDIA_REACT),
-                            heart,
-                        )
-                        .selected(liked)
-                        .on_click(cx.listener(|this, _, _, cx| this.quick_react_story(cx))),
-                    ),
-            );
-            if let Some(extra) = story.as_ref().and_then(|s| s.chosen_reaction_extra()) {
-                row = row.child(self.story_chosen_extra_badge(extra));
-            }
-        }
-        if can_share {
-            row = row.child(
+            chrome::gray_icon()
+        };
+        div()
+            .id("story-quick-react-wrap")
+            .flex()
+            .flex_none()
+            .items_center()
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|this, _, _, cx| this.toggle_story_reaction_picker(cx)),
+            )
+            .children(
+                story
+                    .as_ref()
+                    .and_then(|s| s.chosen_reaction_extra())
+                    .map(|extra| self.story_chosen_extra_badge(extra)),
+            )
+            .child(
                 icon_button(
-                    "story-share",
-                    IconName::Share2,
-                    tr(keys::Q_MEDIA_SHARE),
-                    chrome::ghost(cx),
+                    "story-quick-react",
+                    IconName::Heart,
+                    tr(keys::Q_MEDIA_REACT),
+                    chrome::ghost(cx).foreground(color),
+                    (CONTROLS_HEIGHT, ICON),
                 )
-                .on_click(cx.listener(|this, _, window, cx| this.toggle_story_share(window, cx))),
-            );
-        }
-        let mut column = div().flex().flex_col().gap_2().items_center();
-        if self.stories.viewer_ui().reply_open() && !interactions {
-            column = column.child(self.story_reply_row(cx));
-        }
-        column.child(row).into_any_element()
+                .on_click(cx.listener(|this, _, _, cx| this.quick_react_story(cx))),
+            )
+            .into_any_element()
     }
 
     /// The viewer's chosen custom-emoji or paid reaction, beside the heart.

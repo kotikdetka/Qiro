@@ -372,6 +372,19 @@ pub fn full_stamp(time: &CivilTime) -> String {
     )
 }
 
+/// "17 Feb at 17:17", with the year once it is needed: a date inside a
+/// sentence (tdesktop `langDateTime`).
+pub fn sentence_stamp(date: &CivilTime, now: &CivilTime) -> String {
+    let mut day = format!("{} {}", date.day, short_month_name(date.month));
+    if needs_year(date, now) {
+        day = format!("{day} {}", date.year);
+    }
+    tr_with(
+        keys::MEDIAVIEW_DATE_TIME,
+        &[("date", &day), ("time", &hhmm(date))],
+    )
+}
+
 /// The media viewer's date under the sender's name: "today at 14:05",
 /// "yesterday at 09:30", "March 12 at 21:42" this year and
 /// "March 12, 2025 at 21:42" earlier (Telegram Desktop `langDateTime`).

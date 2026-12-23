@@ -173,7 +173,7 @@ pub(super) fn paragraph_text(
                     action: InlineAction::RevealSpoiler(key),
                 });
             } else if let Some(link) = &run.link {
-                highlight.color = Some(accent_info().into());
+                highlight.color = Some(message_link().into());
                 targets.push(ClickTarget {
                     range: range.clone(),
                     action: InlineAction::Link(link.clone()),

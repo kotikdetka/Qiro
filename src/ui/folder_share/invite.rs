@@ -16,6 +16,33 @@ pub(super) fn folder_added_note(folder: &str, joined: usize) -> StatusNote {
 }
 
 impl QiroApp {
+    pub(super) fn folder_share_load_error(
+        &self,
+        error: String,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(
+                div()
+                    .id("folder-share-load-error")
+                    .text_size(ROW_CAPTION_SIZE)
+                    .text_color(danger_dark())
+                    .child(error),
+            )
+            .child(
+                div().flex().child(
+                    Button::new("folder-share-load-retry")
+                        .label(tr(keys::Q_MONEY_RETRY))
+                        .small()
+                        .on_click(cx.listener(|this, _, _, cx| this.retry_folder_share(cx))),
+                ),
+            )
+            .into_any_element()
+    }
+
     /// `addlist` link opened: show the box and check the link. A check that
     /// cannot be sent ends the box in the error, not in "Checking link...".
     pub(in crate::ui) fn open_folder_invite(&mut self, link: String, cx: &mut Context<Self>) {

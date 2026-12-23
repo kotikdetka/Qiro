@@ -5,7 +5,6 @@ use super::app::QiroApp;
 use super::calls_state::CallTick;
 use super::shell::{DialogKind, QiroShell};
 use super::*;
-use crate::ui::chrome::bars::BarLine;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
@@ -872,7 +871,7 @@ impl QiroApp {
                 .px_3()
                 .py_2()
                 .bg(cx.theme().accent.opacity(0.12))
-                .map(|this| self.strip_frame(this, BarLine::Under, cx))
+                .map(|this| self.tinted_tile_frame(this, cx))
                 .child(div().text_sm().flex_1().child(trn_with(
                     keys::Q_LEFTOVERS_MISSED_CALLS_BUSY,
                     declined.len(),

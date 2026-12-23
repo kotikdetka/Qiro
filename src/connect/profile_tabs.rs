@@ -13,6 +13,9 @@ use crate::telegram::requests_premium::get_received_gifts;
 
 /// Rows per page of the Stories and Gifts tabs and the playlist.
 const PROFILE_PAGE: i32 = 30;
+/// Six gifts float around an avatar, plus the worn one that is left out;
+/// the server lists pinned gifts first.
+const PINNED_GIFTS_PAGE: i32 = 7;
 
 impl<S: JsonSender> ConnectDriver<S> {
     /// The gifts owner of a chat, when its kind has gifts.
@@ -139,6 +142,31 @@ impl<S: JsonSender> ConnectDriver<S> {
             );
         }
         result
+    }
+
+    /// Ask for the pinned collectibles around a profile's avatar, on every
+    /// open of the profile (they change on other devices); the ones held
+    /// stay shown meanwhile.
+    pub fn fetch_pinned_gifts(&mut self, chat_id: ChatId) -> Result<(), ConnectSendError> {
+        if !self.chats_path_active() {
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        let Some(owner) = self.profile_owner(chat_id) else {
+            return Err(ConnectSendError::InvalidRequest);
+        };
+        let held = self.session.media.pinned_gifts.get(&chat_id.0);
+        if held.is_some_and(|gifts| gifts.is_loading()) {
+            return Ok(());
+        }
+        let extra = self.session.request(
+            RequestPurpose::Media(MediaPurpose::GetPinnedGifts),
+            Some(chat_id),
+        );
+        let json = get_received_gifts(extra, owner, "", PINNED_GIFTS_PAGE);
+        self.send_profile_request(extra, &json)?;
+        let gifts = &mut self.session.media.pinned_gifts;
+        gifts.entry(chat_id.0).or_default().begin_with(extra);
+        Ok(())
     }
 
     /// Fetch a user's saved music: the first page once, or the next page

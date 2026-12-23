@@ -14,7 +14,7 @@ fn chat_accent_update_stores_name_color_profile_color_and_icons() {
     let accent = session.chats_state.chat_accents[&-1001];
     assert_eq!(accent.accent_color_id, 9);
     assert_eq!(accent.background_custom_emoji_id, 555);
-    let look = session.chats_state.chat_looks[&-1001];
+    let look = &session.chats_state.chat_looks[&-1001];
     assert_eq!(look.profile_accent_color_id, 4);
     assert_eq!(look.profile_background_custom_emoji_id, 666);
     assert_eq!(look.emoji_status_id, 0);
@@ -36,7 +36,7 @@ fn chat_emoji_status_update_keeps_the_profile_color() {
         &sink,
         r#"{"@type":"updateChatEmojiStatus","chat_id":-1001,"emoji_status":{"@type":"emojiStatus","type":{"@type":"emojiStatusTypeCustomEmoji","custom_emoji_id":"321"},"expiration_date":0}}"#,
     );
-    let look = session.chats_state.chat_looks[&-1001];
+    let look = &session.chats_state.chat_looks[&-1001];
     assert_eq!(look.emoji_status_id, 321);
     assert_eq!(look.profile_accent_color_id, 2);
 
@@ -47,7 +47,7 @@ fn chat_emoji_status_update_keeps_the_profile_color() {
         &sink,
         r#"{"@type":"updateChatAccentColors","chat_id":-1001,"accent_color_id":1,"background_custom_emoji_id":"0","profile_accent_color_id":-1,"profile_background_custom_emoji_id":"0"}"#,
     );
-    let look = session.chats_state.chat_looks[&-1001];
+    let look = &session.chats_state.chat_looks[&-1001];
     assert_eq!(look.emoji_status_id, 321);
     assert_eq!(look.profile_accent_color_id, -1);
 

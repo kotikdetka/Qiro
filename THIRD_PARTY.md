@@ -60,7 +60,15 @@ Desktop Authors, licensed under the GNU GPL, version 3 or later
 | `src/ui/gift_confetti.rs` | `ui/effects/fireworks_animation.cpp` | Rewritten in Rust with fixed 16 ms steps; plays when a received gift comes on screen. |
 | `lang/ru/telegram.strings` | The official Russian language pack (translations.telegram.org) | Only the keys Qiro uses. |
 | `assets/icons/moka/*.svg`, `src/moka_icons.rs` | `Telegram/Resources/icons/**` and `Telegram/lib_ui/icons/**` (the stock masks mokaGram's default icon theme uses), chosen by mokaGram's `icon-themes/map.tsv` | Each @3x mask turned into a white PNG with the mask as its alpha, inside an SVG; each canvas cut to its middle 20 px (the filled profile icons too). Served in place of the Lucide icon of the same name, only where the mask means the same thing (131 icons; the rest stay Lucide). |
+| `src/peer_qr/motion.rs`, `src/ui/peer_qr/code_view.rs` | `ui/controls/peer_qr_surface.cpp` | Rewritten in Rust for GPUI: the plane, the bloom, the dust and the wave. No tilt, sway or dragging. |
+| `src/story_sibling_layout.rs` | `media/stories/media_stories_controller.cpp`, `media_stories_view.style` | The layout arithmetic, rewritten in Rust. |
+| `crates/webview-host/src/shell/icons.css` | `Telegram/Resources/icons/menu/` | The mini app menu's masks as embedded PNGs. |
 | `assets/animations/profile_muting.tgs`, `profile_unmuting.tgs` | `Telegram/Resources/animations/profile/` of mokaGram / Telegram Desktop | Unchanged; the bell on a profile's Mute tile (`src/ui/profile_panels/mute_bell.rs`). |
+| `assets/animations/collectible_username.tgs`, `collectible_phone.tgs` | `Telegram/Resources/animations/` | Unchanged; the icon of the collectible username and phone box (`src/ui/collectible_info_ui.rs`). |
+| `src/ui/wallet_card_view.rs`, `wallet_card_paint.rs` | `wallet/wallet_card_view.cpp`, `wallet_card_view_motion.cpp`, `wallet_card_gradient.cpp`, `wallet_content.cpp`, `wallet.style` | Rewritten in Rust for GPUI. No blur behind the card. |
+| `src/ui/month_calendar.rs`, `src/ui/drum.rs` | `ui/boxes/calendar_box.cpp`, `ui/widgets/vertical_drum_picker.cpp` | Sizes and layout, rewritten in Rust for GPUI. |
+| `src/ui/shared_media_profile.rs` (the gift ring), `src/ui/profile_cover/` | `info/profile/info_profile_top_bar.cpp`, `ui/top_background_gradient.cpp`, `ui/widgets/glare_tooltip.cpp` | The places, the glow and the glare, rewritten in Rust. |
+| `assets/icons/moka/ton-gem.svg` | `Telegram/Resources/icons/chat/mini_ton_bold.svg` | Unchanged but for the title. |
 
 ## Rust crates (compiled into the `qiro` binary)
 
@@ -129,13 +137,13 @@ the exact commits and a written offer in `LGPL-SOURCES.txt`
 |---|---|---|
 | Emoji list `assets/emoji/emoji-17.tsv` (compiled in) | Unicode-3.0 (`assets/emoji/LICENSE.txt`, shipped as `licenses/unicode-emoji/LICENSE.txt`) | Derived from Unicode 17.0 `emoji-test.txt`. |
 | English spellcheck word list `assets/spellcheck/en.txt` (compiled in) | CC BY-SA 4.0 (`licenses/spellcheck-wordlist.txt`) | Adapted from FrequencyWords by Hermit Dave (`content/2018/en/en_50k.txt`). The adapted list is also CC BY-SA 4.0; this applies to the word list only. |
-| Emoji set previews `assets/emoji/sets/emoji-set-noto-preview.png` (compiled in) and the downloadable Noto pack | Apache-2.0 (Noto Emoji, googlefonts/noto-emoji); flags from region-flags, public domain | Four faces per set for Settings → "Choose emoji set". The full pack is not shipped; it is downloaded on request from the `emoji-sets-v1` release and built by `qiro-tools/emoji-sets` (`docs/decisions/emoji-set-style.md`). The pack's `LICENSE.txt` has the full Apache-2.0 text, the region-flags notice and what Qiro changed. |
+| Emoji set previews `assets/emoji/sets/emoji-set-noto-preview.png` (compiled in) and the downloadable Noto pack | Apache-2.0 (Noto Emoji, googlefonts/noto-emoji); flags from region-flags, public domain | Four faces per set for Settings → "Choose emoji set". The full pack is not shipped; it is downloaded on request from the `emoji-sets-v1` release and built by `scripts/build-noto-emoji-set.py` (`docs/decisions/emoji-set-style.md`). The pack's `LICENSE.txt` has the full Apache-2.0 text, the OFL 1.1 text of the project's fonts, the region-flags notice and what Qiro changed. |
 | Emoji set preview `assets/emoji/sets/emoji-set-twemoji-preview.png` (compiled in) and the downloadable Twemoji pack | CC-BY 4.0 (Twemoji by Twitter, Inc. and contributors, jdecked/twemoji) | Attributed in the "Choose emoji set" box and in the pack's `LICENSE.txt`, which has the full CC-BY 4.0 text and says the art was resized and packed into sprite sheets. Downloaded on request like the Noto pack. |
 | three.js 0.170.0 (website only, loaded from jsDelivr by `site/mascot.js`) | MIT (mrdoob/three.js) | Draws the 3D mascot on the product page. Not used in the app. |
 | Built-in US keyboard map `third_party/gpui-pre-linux/src/linux/wayland/default_keymap.xkb` (compiled in, Linux) | xkeyboard-config's MIT/X11-style notices (`licenses/xkeyboard-config-COPYING.txt`, the 2.41 `COPYING`) | Compiled by libxkbcommon from xkeyboard-config 2.41 (https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config). Used on Wayland only when the compositor sends no usable keymap and the system has none. |
 | App and tray icons (`assets/icons/`) | Qiro project | Qiro's own design, a "Q" with a qiro feather (`docs/decisions/codex-app-icon.md`). It is not the Telegram logo. |
 | Call tones | Qiro project | Synthesized in code (`src/ui/call_tones.rs`); no audio files and none of Telegram's GPL sounds. |
-| Fonts | none bundled | Qiro uses the operating system's fonts. |
+| Adwaita Sans (`assets/fonts/adwaita-sans/`, a build of Inter) | SIL Open Font License 1.1 (`assets/fonts/adwaita-sans/LICENSE-Adwaita-Sans.txt`) | The interface font on Windows, compiled into the binary. macOS and Linux use the operating system's fonts. |
 
 ## Source not used
 

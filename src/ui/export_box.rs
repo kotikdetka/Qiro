@@ -7,6 +7,7 @@
 use super::app::QiroApp;
 use super::export_state::ExportBox;
 use super::folder_share::finish_dialog;
+use super::month_calendar::MonthCalendar;
 use super::shell::{DialogKind, QiroShell};
 use gpui_kit::component::button::*;
 use gpui_kit::component::checkbox::Checkbox;
@@ -25,8 +26,9 @@ use qiro::export::{ExportFormat, ExportSettings, MediaKind};
 use qiro::ids::ChatId;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::local_time::now_unix;
-use qiro::search_filters::{YearMonth, day_number, local_day_number};
+use qiro::search_filters::{YearMonth, local_day_number};
 use std::path::PathBuf;
+use std::rc::Rc;
 
 /// Which end of the date range the calendar is picking.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,13 +70,6 @@ pub(super) struct ChatExportDraft {
     error: Option<String>,
     folder: FolderPick,
 }
-
-/// Telegram launched on 2013-08-14; nothing is older.
-const EARLIEST: YearMonth = YearMonth {
-    year: 2013,
-    month: 8,
-};
-const CELL: f32 = 34.;
 
 pub(super) fn default_folder() -> PathBuf {
     qiro::file_prefs::configured_download_dir()
@@ -459,133 +454,41 @@ impl QiroApp {
         month: YearMonth,
         cx: &mut Context<Self>,
     ) -> (String, AnyElement, AnyElement) {
-        let theme = cx.theme().clone();
-        let today = local_day_number(now_unix());
-        let current = YearMonth::of(now_unix());
         let selected = match field {
             DateField::From => draft.settings.from,
             DateField::Till => draft.settings.till - 1,
         };
-        let selected_day = (selected > 0).then(|| local_day_number(selected));
-        let header = div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .child(
-                Button::new("chat-export-prev")
-                    .icon(gpui_kit::assets::IconName::ChevronLeft)
-                    .ghost()
-                    .disabled(month <= EARLIEST)
-                    .tooltip(tr(keys::Q_OPS_PREVIOUS_MONTH))
-                    .accessibility_label(tr(keys::Q_OPS_PREVIOUS_MONTH))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if let Some(draft) = this.dialogs.chat_export.draft_mut() {
-                            draft.page = ExportPage::Calendar {
-                                field,
-                                month: month.prev(),
-                            };
-                        }
-                        cx.notify();
-                    })),
-            )
-            .child(
-                div()
-                    .id("chat-export-month")
-                    .role(Role::Heading)
-                    .aria_label(month.title())
-                    .font_semibold()
-                    .child(month.title()),
-            )
-            .child(
-                Button::new("chat-export-next")
-                    .icon(gpui_kit::assets::IconName::ChevronRight)
-                    .ghost()
-                    .disabled(month >= current)
-                    .tooltip(tr(keys::Q_OPS_NEXT_MONTH))
-                    .accessibility_label(tr(keys::Q_OPS_NEXT_MONTH))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if let Some(draft) = this.dialogs.chat_export.draft_mut() {
-                            draft.page = ExportPage::Calendar {
-                                field,
-                                month: month.next(),
-                            };
-                        }
-                        cx.notify();
-                    })),
-            );
-        let mut weekdays = div().flex();
-        for weekday in 0..7u8 {
-            weekdays = weekdays.child(
-                div()
-                    .w(px(CELL))
-                    .flex()
-                    .justify_center()
-                    .text_size(px(13.))
-                    .text_color(theme.muted_foreground)
-                    .child(qiro::local_time::short_weekday_name(weekday).to_string()),
-            );
-        }
-        let mut grid = div().flex().flex_col().gap_0p5();
-        for week in month.grid() {
-            let mut row = div().flex();
-            for cell in week {
-                let Some(day) = cell else {
-                    row = row.child(div().size(px(CELL)));
-                    continue;
-                };
-                let dn = day_number(month.year, month.month, day);
-                let mut cell = div()
-                    .id(("chat-export-day", dn as u64))
-                    .size(px(CELL))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded_full()
-                    .text_sm()
-                    .role(Role::Button)
-                    .aria_label(day.to_string())
-                    .child(day.to_string());
-                if dn == today {
-                    cell = cell.border_1().border_color(theme.primary);
-                }
-                if dn > today {
-                    cell = cell.text_color(theme.muted_foreground.opacity(0.4));
-                } else {
-                    cell = cell
-                        .cursor_pointer()
-                        .tab_index(0)
-                        .hover(|s| s.bg(theme.secondary_hover))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            if let Some(draft) = this.dialogs.chat_export.draft_mut() {
-                                match field {
-                                    DateField::From => draft.settings.set_from_day(dn),
-                                    DateField::Till => draft.settings.set_till_day(dn),
-                                }
-                                draft.page = ExportPage::Options;
-                            }
-                            cx.notify();
-                        }));
-                    if selected_day == Some(dn) {
-                        cell = cell
-                            .bg(theme.primary)
-                            .text_color(theme.primary_foreground)
-                            .font_semibold();
+        let app = cx.entity().downgrade();
+        let by_day = app.clone();
+        let body = MonthCalendar {
+            id: "chat-export-calendar",
+            month,
+            chosen: (selected > 0).then(|| local_day_number(selected)),
+            marked: Default::default(),
+            on_month: Rc::new(move |month, _, cx| {
+                let _ = app.update(cx, |this, cx| {
+                    if let Some(draft) = this.dialogs.chat_export.draft_mut() {
+                        draft.page = ExportPage::Calendar { field, month };
                     }
-                }
-                row = row.child(cell);
-            }
-            grid = grid.child(row);
-        }
-        let body = div()
-            .id("chat-export-calendar")
-            .mx_auto()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .w(px(CELL * 7.))
-            .child(header)
-            .child(weekdays)
-            .child(grid);
+                    cx.notify();
+                });
+            }),
+            on_day: Rc::new(move |day, _, cx| {
+                let _ = by_day.update(cx, |this, cx| {
+                    if let Some(draft) = this.dialogs.chat_export.draft_mut() {
+                        match field {
+                            DateField::From => draft.settings.set_from_day(day),
+                            DateField::Till => draft.settings.set_till_day(day),
+                        }
+                        draft.page = ExportPage::Options;
+                    }
+                    cx.notify();
+                });
+            }),
+            on_title: None,
+        };
+        // The calendar has its own side margins.
+        let body = div().mx_auto().child(body);
         let footer = div().flex().justify_end().child(
             Button::new("chat-export-calendar-back")
                 .label(tr(keys::Q_OPS_BACK))

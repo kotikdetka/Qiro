@@ -18,7 +18,7 @@ use gpui_kit::{
 };
 
 /// The media frame's corners, as in the composer's preview.
-pub(in crate::ui) const MEDIA_RADIUS: f32 = 12.;
+pub(in crate::ui) const MEDIA_RADIUS: f32 = 20.;
 
 /// `mediaviewBg`: the window behind the story.
 pub(in crate::ui) fn backdrop() -> Hsla {
@@ -86,6 +86,30 @@ pub(in crate::ui) fn ghost(cx: &App) -> ButtonCustomVariant {
         .shadow(false)
 }
 
+/// The viewer window's corner icons (`mediaviewControlFg`).
+pub(in crate::ui) fn corner_icon() -> Hsla {
+    rgb(0xb8b8b8).into()
+}
+
+/// The shade under the text over the story's picture (`storiesShadowTop`,
+/// `storiesShadowBottom`).
+pub(in crate::ui) fn shade() -> Hsla {
+    hsla(0., 0., 0., 0.6)
+}
+
+/// A line of status over the story: small text on a dark plate, so it reads
+/// on any picture.
+pub(in crate::ui) fn note(color: Hsla, text: impl Into<SharedString>) -> gpui_kit::Div {
+    div()
+        .px_3()
+        .py_1()
+        .rounded(px(12.))
+        .bg(hsla(0., 0., 0., 0.7))
+        .text_xs()
+        .text_color(color)
+        .child(text.into())
+}
+
 /// A round icon button over the story's picture: a dark wash so it reads on
 /// any photo, white icon.
 pub(in crate::ui) fn over_media(cx: &App) -> ButtonCustomVariant {
@@ -97,7 +121,8 @@ pub(in crate::ui) fn over_media(cx: &App) -> ButtonCustomVariant {
         .shadow(false)
 }
 
-/// A composer button on `storiesComposeBg` with a gray icon.
+/// A composer button on `storiesComposeBg` with a gray icon. The kit thins
+/// a custom button's colour to 20 %, so callers also set the plate's `bg`.
 pub(in crate::ui) fn compose(cx: &App) -> ButtonCustomVariant {
     ButtonCustomVariant::new(cx)
         .color(compose_bg())

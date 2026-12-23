@@ -7,6 +7,7 @@ use super::accent;
 use super::app::QiroApp;
 use super::playlist_manage::PlaylistDrag;
 use super::pressable::{PressableDiv, action_row};
+use super::profile_panels::action_row::ProfilePeer;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -20,7 +21,7 @@ use qiro::state::{
     SharedMediaAction, SharedMediaItem, SharedMediaTab, SharedMediaVisual, playlist_message_id,
     track_name,
 };
-use qiro::telegram::envelope::{ChatKind, MessageSender, StickerContent};
+use qiro::telegram::envelope::{ChatKind, MessageSender};
 
 /// Tile side in the Stories grid (three per row in the panel).
 const TILE: f32 = 96.;
@@ -315,7 +316,7 @@ impl QiroApp {
             .size(px(TILE))
             .flex_none()
             .rounded_lg()
-            .overflow_hidden();
+            .clip_rounded();
         match &item.visual {
             SharedMediaVisual::Story {
                 thumbs,
@@ -454,41 +455,34 @@ impl QiroApp {
     // ---- Playlist ------------------------------------------------------
 
     /// Qiro (`TopBar::calculateGiftPosition`, `info_profile_top_bar.style`
-    /// `infoProfileTopBarGift*`): the person's pinned collectibles float
+    /// `infoProfileTopBarGift*`): the peer's pinned collectibles float
     /// around the cover avatar, up to six, each on a soft glow of its
     /// backdrop. The six places are dealt in an order of the person's own,
     /// so every profile looks different; the gifts fade in from the avatar
     /// (400 ms, easeOutQuint, staggered like Qiro) and play. A click
-    /// opens that gift. They come with the Gifts tab's first page, which
-    /// the profile fetches on open.
+    /// opens that gift. The profile asks for them on open
+    /// (`fetch_pinned_gifts`); the one worn as the emoji status stays out.
     pub(in crate::ui) fn pinned_gifts_around(
         &self,
-        user_id: i64,
+        peer: ProfilePeer,
         avatar: AnyElement,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let Some(session) = self.session() else {
-            return avatar;
+        // A person's private chat has the person's id.
+        let peer_id = match peer {
+            ProfilePeer::User(id) => id,
+            ProfilePeer::Chat(id) => id.0,
         };
-        let gifts: Vec<(usize, Option<(u32, u32)>, Option<StickerContent>)> = session
-            .media
-            .shared_media
-            .tab_at(SharedMediaTab::Gifts)
-            .filter(|_| session.media.shared_media.chat_id() == Some(qiro::ids::ChatId(user_id)))
-            .map(|tab| {
-                tab.items
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(index, item)| match &item.visual {
-                        SharedMediaVisual::Gift(g) if g.is_pinned && g.gift.upgraded => {
-                            Some((index, g.gift.backdrop, g.gift.sticker.clone()))
-                        }
-                        _ => None,
-                    })
-                    .take(RING_SLOTS)
-                    .collect()
-            })
-            .unwrap_or_default();
+        let worn = self.worn_gift(peer).map_or(0, |gift| gift.id);
+        let gifts: Vec<qiro::premium_hub::ReceivedGift> = self
+            .session()
+            .and_then(|session| session.media.pinned_gifts.get(&peer_id)?.data())
+            .into_iter()
+            .flatten()
+            .filter(|gift| worn == 0 || gift.gift.collectible.as_ref().is_none_or(|c| c.id != worn))
+            .take(RING_SLOTS)
+            .cloned()
+            .collect();
         if gifts.is_empty() {
             return avatar;
         }
@@ -497,14 +491,22 @@ impl QiroApp {
             .relative()
             .w_full()
             .h(px(RING_H))
+            // The avatar and the name stay where they are without gifts.
+            .my(px((RING_AVATAR - RING_H) / 2.))
             .flex()
             .items_center()
             .justify_center()
             .child(avatar);
-        let order = ring_order(user_id);
-        for (n, ((index, backdrop, sticker), place)) in gifts.into_iter().zip(order).enumerate() {
+        let order = ring_order(peer_id);
+        for (index, (gift, place)) in gifts.into_iter().zip(order).enumerate() {
             let slot = ring_slot(place);
-            let glow = backdrop.map(|(center, _)| rgb(center));
+            let glow = gift.gift.backdrop.map(|(center, _)| rgb(center));
+            let sticker = gift.gift.sticker.clone();
+            let label = format!(
+                "{}: {}",
+                tr(keys::PROFILE_ACTION_SHORT_GIFT),
+                gift.gift.title
+            );
             let gift = div()
                 .id(("profile-pinned-gift", index as u64))
                 .absolute()
@@ -516,8 +518,10 @@ impl QiroApp {
                 .justify_center()
                 .cursor_pointer()
                 .role(gpui_kit::Role::Button)
-                .aria_label(tr(keys::Q_MONEY_GIFTS))
-                .on_click(cx.listener(move |this, _, _, cx| this.open_profile_gift(index, cx)))
+                .aria_label(label)
+                .on_click(
+                    cx.listener(move |this, _, _, cx| this.open_received_gift(gift.clone(), cx)),
+                )
                 .when_some(glow, |this, color| {
                     // `CreateTopBgGradient`: the backdrop's centre fading out.
                     this.child(
@@ -547,7 +551,7 @@ impl QiroApp {
             let delay = slot.delay * 0.2;
             let pull = (slot.dx.signum() * -8., (RING_H / 2. - slot.y).signum() * 4.);
             let gift = gift.with_animation(
-                ("profile-pinned-gift-in", (user_id as u64) ^ (n as u64)),
+                ("profile-pinned-gift-in", (peer_id as u64) ^ (index as u64)),
                 Animation::new(std::time::Duration::from_millis(
                     400 + (delay * 400.) as u64,
                 )),

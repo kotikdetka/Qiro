@@ -10,6 +10,7 @@
 
 use crate::ui::app::QiroApp;
 use crate::ui::chat_theme::danger;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
 use crate::ui::shell::{DialogKind, QiroShell};
 use gpui_kit::TestSupportExt;
 use gpui_kit::assets::IconName;
@@ -240,7 +241,7 @@ impl QiroApp {
                 .child(
                     div()
                         .ml_2()
-                        .text_sm()
+                        .text_size(ROW_CAPTION_SIZE)
                         .text_color(cx.theme().muted_foreground)
                         .child(label),
                 )
@@ -411,14 +412,14 @@ impl QiroApp {
                     .flex_col()
                     .child(
                         div()
-                            .text_sm()
+                            .text_size(ROW_TITLE_SIZE)
                             .font_medium()
                             .truncate()
                             .child(title.clone()),
                     )
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(muted)
                             .truncate()
                             .child(passkey.date_line(civil_local, &now)),
@@ -469,7 +470,7 @@ impl QiroApp {
                 .child(header_icon(IconName::UserKey, cx))
                 .child(
                     div()
-                        .text_sm()
+                        .text_size(ROW_CAPTION_SIZE)
                         .text_center()
                         .text_color(muted)
                         .child(tr(ABOUT)),
@@ -485,7 +486,7 @@ impl QiroApp {
                     div()
                         .id("passkeys-error")
                         .role(Role::Status)
-                        .text_xs()
+                        .text_size(ROW_CAPTION_SIZE)
                         .text_color(danger())
                         .child(error),
                 );
@@ -514,14 +515,14 @@ impl QiroApp {
                     .flex_wrap()
                     .items_center()
                     .gap_1()
-                    .text_xs()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_color(muted)
                     .child(tr(BUTTON_ABOUT))
                     .child(
                         Button::new("passkeys-learn-more")
                             .label(tr(keys::Q_PREFS_LEARN_MORE))
                             .link()
-                            .xsmall()
+                            .small()
                             .on_click(cx.listener(|this, _, _, cx| this.open_passkeys_about(cx))),
                     ),
             );
@@ -569,7 +570,7 @@ impl QiroApp {
                     div()
                         .id("passkey-delete-error")
                         .role(Role::Status)
-                        .text_xs()
+                        .text_size(ROW_CAPTION_SIZE)
                         .text_color(danger())
                         .child(error),
                 );
@@ -636,8 +637,13 @@ impl QiroApp {
                             .flex()
                             .flex_col()
                             .gap_0p5()
-                            .child(div().text_sm().font_semibold().child(title))
-                            .child(div().text_sm().text_color(muted).child(about)),
+                            .child(div().text_size(ROW_TITLE_SIZE).font_semibold().child(title))
+                            .child(
+                                div()
+                                    .text_size(ROW_CAPTION_SIZE)
+                                    .text_color(muted)
+                                    .child(about),
+                            ),
                     )
             };
             let body = div()
@@ -661,7 +667,7 @@ impl QiroApp {
                         )
                         .child(
                             div()
-                                .text_sm()
+                                .text_size(ROW_TITLE_SIZE)
                                 .text_center()
                                 .text_color(muted)
                                 .child(tr(keys::SETTINGS_PASSKEYS_NONE_ABOUT)),
@@ -689,7 +695,7 @@ impl QiroApp {
                             .test_support()
                             .role(Role::Alert)
                             .aria_label(error.clone())
-                            .text_sm()
+                            .text_size(ROW_TITLE_SIZE)
                             .text_color(danger())
                             .child(error),
                     )
@@ -772,7 +778,7 @@ fn question(name: &str, emoji: Option<AnyElement>) -> impl IntoElement {
         .flex()
         .flex_wrap()
         .items_center()
-        .text_sm()
+        .text_size(ROW_TITLE_SIZE)
         .children(words(before));
     if let Some(bold) = bold {
         if let Some(emoji) = emoji {
@@ -786,7 +792,7 @@ fn question(name: &str, emoji: Option<AnyElement>) -> impl IntoElement {
         .flex_col()
         .gap_3()
         .child(line)
-        .child(div().text_sm().child(rest.to_string()))
+        .child(div().text_size(ROW_TITLE_SIZE).child(rest.to_string()))
 }
 
 crate::ui::shell::register_dialogs! {

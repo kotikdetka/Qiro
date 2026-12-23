@@ -81,6 +81,45 @@ fn a_gifts_page_asked_before_the_gallery_reopened_is_dropped() {
     assert_eq!(gifts.next_offset, "");
 }
 
+/// The gifts circling the avatar: only the pinned upgraded ones, and only
+/// from the request the profile is waiting for.
+#[test]
+fn only_pinned_upgraded_gifts_circle_the_avatar() {
+    let (mut session, sink) = session();
+    let seq = AtomicU64::new(1);
+    let ask = |session: &mut Session| {
+        let purpose = RequestPurpose::Media(MediaPurpose::GetPinnedGifts);
+        let request = session.request(purpose, Some(ChatId(6)));
+        let gifts = session.media.pinned_gifts.entry(6).or_default();
+        gifts.begin_with(request);
+        request
+    };
+    let answer = |session: &mut Session, request: RequestId| {
+        let gift = |id: &str, pinned: bool| {
+            format!(
+                r#"{{"received_gift_id":"{id}","is_pinned":{pinned},"date":1,"gift":{{"@type":"sentGiftUpgraded","gift":{{"@type":"upgradedGift","title":"{id}","number":1}}}}}}"#
+            )
+        };
+        let page = format!(
+            r#"{{"@type":"receivedGifts","@extra":"{}","total_count":2,"next_offset":"","gifts":[{},{}]}}"#,
+            request.0,
+            gift("pinned", true),
+            gift("loose", false),
+        );
+        apply_json(session, &seq, &sink, &page);
+    };
+    let late = ask(&mut session);
+    let current = ask(&mut session);
+    answer(&mut session, late);
+    let held = |session: &Session| {
+        let gifts = session.media.pinned_gifts.get(&6).and_then(|g| g.data());
+        gifts.map(|gifts| gifts.len())
+    };
+    assert_eq!(held(&session), None);
+    answer(&mut session, current);
+    assert_eq!(held(&session), Some(1));
+}
+
 #[test]
 fn a_stories_page_asked_before_the_gallery_reopened_is_dropped() {
     let (mut session, sink) = session();

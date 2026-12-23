@@ -70,6 +70,14 @@ impl Session {
                 call_request_error_line(err, tr(keys::Q_CORE_COULD_NOT_LOAD_THIS_TAB)),
             );
         }
+        // No ring around the avatar; the next open of the profile asks again.
+        if let Some(pending) = pending
+            && pending.purpose == RequestPurpose::Media(MediaPurpose::GetPinnedGifts)
+            && let Some(chat_id) = pending.chat_id
+            && let Some(gifts) = self.media.pinned_gifts.get_mut(&chat_id.0)
+        {
+            gifts.failed(Some(pending.id), error_reason(err), false);
+        }
         if let Some(RequestPurpose::Media(MediaPurpose::GetProfileAudios { .. })) =
             pending.map(|p| p.purpose)
             && let Some(user_id) = pending.and_then(|p| p.user_id())

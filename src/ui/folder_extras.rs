@@ -11,13 +11,16 @@ use super::context_menu_keys::context_menu_item;
 use super::folder_share::{chat_title, finish_dialog};
 use super::shell::{DialogKind, QiroShell};
 use super::*;
+use crate::ui::chrome::person_row::{PERSON_AVATAR, tick_row};
 use crate::ui::dismiss_layer::DismissLayer;
 use crate::ui::menu_surface::MenuSurface;
+use crate::ui::settings_window::rows::{
+    ROW_CAPTION_SIZE, ROW_TITLE_SIZE, card_note, section_heading,
+};
 use crate::ui::status_note::StatusNote;
 use crate::ui::user_error::user_error_for;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
@@ -305,9 +308,8 @@ impl QiroApp {
                 .pl_3()
                 .pr_1()
                 .py_1()
+                .map(crate::ui::chrome::bars::notice_tile)
                 .bg(cx.theme().accent.opacity(0.10))
-                .border_b_1()
-                .border_color(cx.theme().border)
                 .child(
                     div()
                         .id("folder-new-chats-open")
@@ -332,7 +334,7 @@ impl QiroApp {
                         )
                         .child(
                             div()
-                                .text_xs()
+                                .text_size(ROW_CAPTION_SIZE)
                                 .truncate()
                                 .text_color(cx.theme().muted_foreground)
                                 .child(subtitle),
@@ -513,14 +515,15 @@ impl QiroApp {
             let selected = state.still_offered(&chats).len();
             let joining = matches!(state.stage, JoinStage::Joining { .. });
             let select_ids = chats.clone();
-            let mut body = div()
-                .flex()
-                .flex_col()
-                .gap_3()
-                .child(div().text_sm().child(tr_with(
-                    keys::FILTERS_BY_LINK_MORE_SURE,
-                    &[("folder", &folder_name.to_string())],
-                )));
+            let mut body =
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_3()
+                    .child(div().text_size(ROW_TITLE_SIZE).child(tr_with(
+                        keys::FILTERS_BY_LINK_MORE_SURE,
+                        &[("folder", &folder_name.to_string())],
+                    )));
             body = body.child(
                 div()
                     .flex()
@@ -528,7 +531,7 @@ impl QiroApp {
                     .justify_between()
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .font_semibold()
                             .text_color(muted)
                             .child(trn(keys::FILTERS_BY_LINK_JOIN, chats.len())),
@@ -558,30 +561,32 @@ impl QiroApp {
                 .id("folder-new-chats-list")
                 .flex()
                 .flex_col()
-                .gap_1()
                 .max_h(px(240.))
                 .overflow_y_scroll();
             for chat_id in chats {
                 let checked = state.selected.contains(&chat_id);
-                list = list.child(
-                    Checkbox::new(("folder-new-chat", chat_id as u64))
-                        .checked(checked)
-                        .label(chat_title(this.session(), chat_id))
-                        .on_click(cx.listener(move |this, &on, _, cx| {
-                            if let Some(dialog) = this.folders.new_chats_dialog.as_mut() {
-                                if on {
-                                    dialog.selected.insert(chat_id);
-                                } else {
-                                    dialog.selected.remove(&chat_id);
-                                }
+                let title = chat_title(this.session(), chat_id);
+                list = list.child(tick_row(
+                    ("folder-new-chat", chat_id as u64),
+                    this.folder_avatar(chat_id, &title, PERSON_AVATAR),
+                    title,
+                    checked,
+                    cx.listener(move |this, &on, _, cx| {
+                        if let Some(dialog) = this.folders.new_chats_dialog.as_mut() {
+                            if on {
+                                dialog.selected.insert(chat_id);
+                            } else {
+                                dialog.selected.remove(&chat_id);
                             }
-                            cx.notify();
-                        })),
-                );
+                        }
+                        cx.notify();
+                    }),
+                    cx,
+                ));
             }
             body = body.child(list).child(
                 div()
-                    .text_xs()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_color(muted)
                     .child(tr(keys::FILTERS_BY_LINK_ABOUT)),
             );
@@ -722,11 +727,12 @@ impl QiroApp {
                 .unwrap_or((0, 0));
             let (title, message) = limit_box_text(kind, current, premium_value, premium);
             let muted = cx.theme().muted_foreground;
-            let mut body = div()
-                .flex()
-                .flex_col()
-                .gap_3()
-                .child(div().id("folder-limit-text").text_sm().child(message));
+            let mut body = div().flex().flex_col().gap_3().child(
+                div()
+                    .id("folder-limit-text")
+                    .text_size(ROW_TITLE_SIZE)
+                    .child(message),
+            );
             // Free versus Premium, as the bar of tdesktop's limit box.
             if kind != FolderLimitKind::Tags {
                 let pill = |label: &'static str, value: i32, active: bool, cx: &App| {
@@ -861,7 +867,7 @@ impl QiroApp {
         };
         let preview = if chosen < 0 {
             div()
-                .text_xs()
+                .text_size(ROW_CAPTION_SIZE)
                 .text_color(muted)
                 .child(tr(keys::FILTERS_TAG_COLOR_NO))
                 .into_any_element()
@@ -876,7 +882,12 @@ impl QiroApp {
             )
             .into_any_element()
         };
-        let mut row = div().id("folder-tag-colors").flex().items_center().gap_2();
+        let mut row = div()
+            .id("folder-tag-colors")
+            .flex()
+            .items_center()
+            .gap_2()
+            .px_4();
         for color_id in (0..TAG_COLOR_COUNT).chain(std::iter::once(-1)) {
             let selected = chosen == color_id;
             let fill = if color_id < 0 {
@@ -936,29 +947,19 @@ impl QiroApp {
             div()
                 .flex()
                 .flex_col()
-                .gap_1()
+                .gap_2()
                 .child(
                     div()
                         .flex()
                         .items_center()
                         .justify_between()
                         .gap_2()
-                        .child(
-                            div()
-                                .text_xs()
-                                .font_semibold()
-                                .text_color(muted)
-                                .child(tr(keys::FILTERS_TAG_COLOR_SUBTITLE)),
-                        )
+                        .pr_4()
+                        .child(section_heading(tr(keys::FILTERS_TAG_COLOR_SUBTITLE), cx))
                         .child(preview),
                 )
                 .child(row)
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(muted)
-                        .child(tr(keys::FILTERS_TAG_COLOR_ABOUT)),
-                )
+                .child(card_note(tr(keys::FILTERS_TAG_COLOR_ABOUT), cx))
                 .into_any_element(),
         )
     }

@@ -13,6 +13,7 @@
 
 mod art;
 mod card;
+mod code_view;
 mod entry;
 pub(in crate::ui) use entry::qr_row_button;
 mod export;

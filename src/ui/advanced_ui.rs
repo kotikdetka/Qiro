@@ -4,6 +4,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use crate::ui::settings_window::rows::ROW_CAPTION_SIZE;
 use crate::ui::settings_window::rows::{self, group, link_row, switch_row};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
@@ -41,7 +42,7 @@ impl QiroApp {
         div()
             .flex()
             .flex_col()
-            .gap_4()
+            .gap(px(crate::ui::settings_window::rows::CARD_GAP))
             .child(self.settings_page_links(cx))
             .child(self.performance_section(cx))
             .child(group(None, more))
@@ -178,7 +179,7 @@ impl QiroApp {
         let about = div()
             .id("experimental-about")
             .px_4()
-            .text_sm()
+            .text_size(ROW_CAPTION_SIZE)
             .text_color(cx.theme().muted_foreground)
             .child(experimental::ABOUT)
             .into_any_element();
@@ -190,7 +191,11 @@ impl QiroApp {
             about,
             cx,
         );
-        let mut page = div().flex().flex_col().gap_4().child(about);
+        let mut page = div()
+            .flex()
+            .flex_col()
+            .gap(px(crate::ui::settings_window::rows::CARD_GAP))
+            .child(about);
         if values.changed() {
             page = page.child(
                 self.setting_spot(

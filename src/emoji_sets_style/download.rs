@@ -177,7 +177,7 @@ mod tests {
     }
 }
 
-/// The real packs, built by `qiro-tools/emoji-sets`: set
+/// The real packs (Noto: `scripts/build-noto-emoji-set.py`): set
 /// `QIRO_EMOJI_PACKS` to the folder with the zips and run with
 /// `--ignored`.
 #[cfg(test)]

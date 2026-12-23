@@ -10,6 +10,7 @@ use super::app::QiroApp;
 use super::dialogs::GroupConfirmAction;
 use super::dismiss_layer::DismissLayer;
 use crate::ui::scroll_load::{load_due, loading_row, scrolled_near_end, watch};
+use crate::ui::settings_window::rows::{ROW_TITLE_SIZE, section_heading};
 use crate::ui::status_note::StatusNote;
 use crate::ui::user_error::user_error_for;
 use gpui_kit::TestSupportExt;
@@ -214,13 +215,7 @@ impl QiroApp {
             .flex()
             .flex_col()
             .gap_1()
-            .child(
-                div()
-                    .text_sm()
-                    .font_semibold()
-                    .px_1()
-                    .child(tr(keys::Q_PREFS_PAYMENTS)),
-            )
+            .child(section_heading(tr(keys::Q_PREFS_PAYMENTS), cx))
             .child(
                 self.setting_spot(
                     &["privacy.clear_payment"],
@@ -256,13 +251,7 @@ impl QiroApp {
             .flex()
             .flex_col()
             .gap_1()
-            .child(
-                div()
-                    .text_sm()
-                    .font_semibold()
-                    .px_1()
-                    .child(tr(keys::Q_PREFS_FREQUENT_CONTACTS)),
-            )
+            .child(section_heading(tr(keys::Q_PREFS_FREQUENT_CONTACTS), cx))
             .child(
                 self.setting_spot(
                     &["privacy.frequent_contacts"],
@@ -276,7 +265,7 @@ impl QiroApp {
                             div()
                                 .flex_1()
                                 .min_w_0()
-                                .text_sm()
+                                .text_size(ROW_TITLE_SIZE)
                                 .child(tr(keys::Q_PREFS_SUGGEST_FREQUENT_CONTACTS)),
                         )
                         .child(
@@ -337,7 +326,7 @@ impl QiroApp {
                                     .overflow_hidden()
                                     .whitespace_nowrap()
                                     .text_ellipsis()
-                                    .text_sm()
+                                    .text_size(ROW_TITLE_SIZE)
                                     .font_semibold()
                                     .child(tr(keys::Q_PREFS_BLOCKED_USERS)),
                             )
@@ -483,7 +472,7 @@ impl QiroApp {
                     .overflow_hidden()
                     .whitespace_nowrap()
                     .text_ellipsis()
-                    .text_sm()
+                    .text_size(ROW_TITLE_SIZE)
                     .child(name),
             );
         if confirming {
@@ -563,7 +552,7 @@ impl QiroApp {
                     .px_2()
                     .py_1()
                     .rounded(px(16.))
-                    .child(div().text_sm().child(row.name.clone()))
+                    .child(div().text_size(ROW_TITLE_SIZE).child(row.name.clone()))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.block_user(user_id, cx);
                     })),

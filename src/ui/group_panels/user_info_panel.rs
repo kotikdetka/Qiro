@@ -42,13 +42,18 @@ impl QiroApp {
     }
 
     /// The elements of a profile header's badges (`Info::Profile::Badge`);
-    /// an emoji status plays through `status_glyph` for `owner`.
+    /// an emoji status plays through `status_glyph`, a worn collectible
+    /// names itself over it.
     fn info_header_badges(
         &self,
         badges: Vec<qiro::peer_badge::TitleBadge>,
-        owner: i64,
+        peer: ProfilePeer,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
+        let owner = match peer {
+            ProfilePeer::User(id) => id,
+            ProfilePeer::Chat(id) => id.0,
+        };
         badges
             .into_iter()
             .map(|badge| {
@@ -61,7 +66,15 @@ impl QiroApp {
                     ),
                     _ => None,
                 };
-                crate::ui::chat_row::title_badge_element(badge, glyph, cx)
+                let element = crate::ui::chat_row::title_badge_element(badge, glyph, cx);
+                match (badge, self.worn_gift(peer)) {
+                    (qiro::peer_badge::TitleBadge::EmojiStatus(_), Some(gift))
+                        if !gift.title.is_empty() =>
+                    {
+                        crate::ui::profile_cover::with_worn_gift_pill(element, gift)
+                    }
+                    _ => element,
+                }
             })
             .collect()
     }
@@ -116,7 +129,7 @@ impl QiroApp {
         let has_photo = info.as_ref().is_some_and(|i| i.photo_id.is_some())
             || user.as_ref().is_some_and(|u| u.photo_small_file_id != 0);
         let avatar = self.user_cover_avatar(user_id, avatar, has_photo, cx);
-        let avatar = self.pinned_gifts_around(user_id, avatar, cx);
+        let avatar = self.pinned_gifts_around(ProfilePeer::User(user_id), avatar, cx);
         let name_for_copy = name.clone();
         let verify_icon = self.user_bot_verify_icon_path(user_id);
         // Verified check, Premium star or animated status after the name
@@ -131,7 +144,7 @@ impl QiroApp {
                 )
             })
             .unwrap_or_default();
-        let badges = self.info_header_badges(badges, user_id, cx);
+        let badges = self.info_header_badges(badges, ProfilePeer::User(user_id), cx);
         let header = div()
             .flex()
             .flex_col()
@@ -203,20 +216,38 @@ impl QiroApp {
             })
             .filter(|nanos| *nanos > 0)
             .map(|nanos| {
-                let amount = qiro::premium_hub::ton::gram_balance_short(nanos);
                 // The whole part 13 semibold, the fraction 11 (Qiro pill).
-                let (whole, fraction) = match amount.split_once('.') {
-                    Some((whole, fraction)) => (whole.to_string(), format!(",{fraction}")),
-                    None => (amount, String::new()),
+                let (whole, fraction) = qiro::ton_wallet::balance_parts(nanos);
+                // The gem: half way from the cover's color to white, the
+                // accent on a plain card.
+                let gem = match self.peer_cover_look(peer) {
+                    Some(look) => Hsla::from(rgb(look.edge)).blend(gpui_kit::white().opacity(0.5)),
+                    None => Hsla::from(crate::ui::chat_theme::accent_strong()),
                 };
                 crate::ui::profile_panels::profile_pill(
                     "profile-balance-pill",
                     None,
                     div()
                         .flex()
-                        .items_baseline()
-                        .child(format!("{}:", tr(keys::Q_MONEY_BALANCE)))
-                        .child(div().ml(px(3.)).mr(px(2.)).child("💎"))
+                        .items_center()
+                        .child(
+                            div()
+                                .text_color(if self.cover_tinted(peer) {
+                                    gpui_kit::white().opacity(0.75)
+                                } else {
+                                    cx.theme().muted_foreground
+                                })
+                                .child(format!("{}:", tr(keys::Q_MONEY_BALANCE))),
+                        )
+                        .child(
+                            gpui_kit::component::Icon::empty()
+                                .path("icons/ton-gem.svg")
+                                .size(px(15.))
+                                .flex_none()
+                                .ml(px(3.))
+                                .mr(px(2.))
+                                .text_color(gem),
+                        )
                         .child(div().font_semibold().child(whole))
                         .child(div().font_semibold().text_size(px(11.)).child(fraction)),
                     pill_fill,
@@ -582,11 +613,13 @@ impl QiroApp {
                     .map(|chat| s.chat_header_badges(chat))
             })
             .unwrap_or_default();
-        let badges = self.info_header_badges(badges, chat_id.0, cx);
+        let badges = self.info_header_badges(badges, ProfilePeer::Chat(chat_id), cx);
         let peer = ProfilePeer::Chat(chat_id);
         let tinted = self.cover_tinted(peer);
+        let avatar = self.chat_photo_avatar(chat_id, &title, photo.as_deref(), cx);
+        let avatar = self.pinned_gifts_around(peer, avatar, cx);
         self.paint_peer_cover(crate::ui::profile_panels::profile_top_card(cx), peer)
-            .child(self.chat_photo_avatar(chat_id, &title, photo.as_deref(), cx))
+            .child(avatar)
             .child(
                 div()
                     .flex()

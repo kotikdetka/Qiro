@@ -3,7 +3,7 @@
 //! closing one comes back here.
 #![deny(clippy::indexing_slicing)]
 
-use super::rows::{CARD_GAP, card, card_note, group, link_row, link_row_tinted};
+use super::rows::{CARD_GAP, ROW_TEXT_X, card, card_note, group, link_row, link_row_tinted};
 use super::{QiroApp, SubPage};
 use crate::ui::navigation::NavigationAction as Nav;
 use gpui_kit::assets::IconName;
@@ -27,7 +27,8 @@ pub(super) fn cards(sections: impl IntoIterator<Item = AnyElement>) -> Option<An
                     [div()
                         .flex()
                         .flex_col()
-                        .px(px(10.))
+                        .pl(px(ROW_TEXT_X))
+                        .pr(px(18.))
                         .py(px(8.))
                         .child(section)
                         .into_any_element()],

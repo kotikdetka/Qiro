@@ -71,9 +71,8 @@ impl QiroApp {
         qiro::layout_style::choice(self.appearance.layout, LayoutStyle::demo_override())
     }
 
-    /// How one page gives way to the next in this window (a chat switch,
-    /// a folder page): cut in Classic (chats fade there by
-    /// `layer_fade`), crossed in Floating.
+    /// How one page gives way to the next in this window (a folder
+    /// page): cut in Classic, crossed in Floating. Chats open at once in both.
     pub(in crate::ui) fn page_switch(&self) -> PageSwitch {
         match self.look() {
             Look::Lines => PageSwitch::Cut,
@@ -472,7 +471,8 @@ pub(in crate::ui) fn composer_pill(
         .min_w_0()
         .flex()
         .items_end()
-        .pl(px(14.))
+        // The kit field adds its own 16: the text starts 24 in.
+        .pl(px(8.))
         .pr(px(if tools.is_empty() { 14. } else { 4. }))
         .rounded(px(EXTRAS_BAR_RADIUS))
         .bg(cx.theme().sidebar)

@@ -13,7 +13,7 @@ use gpui_base::A11yDisabledExt as _;
 use std::time::Duration;
 
 /// Secondary text on the island (Qiro's artist line, `#8e8e93`).
-pub(super) const ISLAND_MUTED: u32 = 0x8e8e93;
+pub(super) const ISLAND_MUTED: u32 = 0x98989e;
 /// The closed pill (Qiro: 37 high, 150..260 wide, padding 7, cover 24).
 const PILL_H: f32 = 37.;
 const PILL_MIN_W: f32 = 150.;

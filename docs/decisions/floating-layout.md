@@ -553,9 +553,8 @@ Floating (`cut`). Where the window has no snapshots
 is not drawn. Both sides read `motion::elapsed_since`, so
 `QIRO_MOTION_HOLD_MS` holds a capture mid-run.
 
-The chat switch (`app_slice::chat_switch`, W11) is the main window's
-conversation slot, keyed by the open chat: the new chat arrives 200 px
-from the right and fades in over 200 ms on the standard curve.
+The chat switch (W11) was here too, 200 px over 200 ms. The owner had it
+removed in December 2026: a chat opens at once, in both layouts.
 
 The folder pages (`chat_list::folder_slide`, W7) are the chat rows keyed by
 the folder tab: the old page leaves and the new one arrives a page's width
@@ -564,20 +563,6 @@ the rows inside the list card.
 
 Deviations:
 
-- The old chat fades out where it is instead of leaving 200 px to the
-  left: its picture holds the window's wallpaper behind the chat, and
-  moving it showed a seam against the live wallpaper. The new chat still
-  travels 200 px.
-- The old chat's picture is taken at half scale. Two pane-sized pictures
-  pass the window's snapshot budget (1.25 windows); past it the new
-  chat's capture is refused and it painted in place. The old one only
-  fades, so half scale does not show.
-- Every chat switch runs forward. The plan's backward run belongs to the
-  header's back action, which in the wide layout does not open another
-  chat.
-- Chat windows hold one chat each and never cross.
-- A pane with glass in it cannot be taken from the last frame; then only
-  the new chat moves in.
 - Empty folder pages (the empty state, the loading skeleton) are drawn
   outside the stage and appear at once.
 
@@ -709,11 +694,6 @@ wallpapers, light and dark) found these, all fixed in Floating only:
   so it follows the layout: in Floating its list and page are cards over
   the window's wallpaper. The Glass effects description says the Floating
   cards turn to glass too.
-- **Chat switch.** While the bars float, only the history crosses
-  (`floating_column` draws the stage around it); the header and composer
-  pills stay where they are and show the new chat at once. The old
-  picture still holds the old pills, under the live ones, so where the
-  new header is shorter (no pinned bar) the old bar fades out below it.
 - **Classic glass menu.** The blue blob in a glass message menu over an
   outgoing bubble and the light seam at its right edge are on main too
   (same capture on a main build): the menu recipe's rim bends the bubble

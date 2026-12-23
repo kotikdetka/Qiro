@@ -136,7 +136,7 @@ pub(in crate::ui) fn story_card(
         .relative()
         .w(width)
         .h(height)
-        .overflow_hidden()
+        .clip_rounded()
         .rounded(px(16.))
         .bg(fill_muted())
         .role(gpui_kit::Role::Button)

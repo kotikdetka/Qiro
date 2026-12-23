@@ -23,7 +23,7 @@ pub(in crate::ui) fn sharing_request_row(
         return None;
     }
     let row_id = message.id.0 as u64;
-    let service_bg = crate::ui::chat_palette::service_bg(cx.theme().secondary.opacity(0.85));
+    let service_bg = crate::ui::chat_palette::service_bg();
     let fg = cx.theme().secondary_foreground;
     let title = if message.is_outgoing {
         StyledText::new(tr(keys::ACTION_NO_FORWARDS_REQUEST_YOU))

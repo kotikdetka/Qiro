@@ -84,7 +84,7 @@ impl QiroApp {
                         .max_w(px(ABOUT_MAX_WIDTH))
                         .flex()
                         .flex_col()
-                        .overflow_hidden()
+                        .clip_rounded()
                         .rounded(cx.theme().radius_2xl())
                         .bg(bubble)
                         .text_color(cx.theme().foreground)

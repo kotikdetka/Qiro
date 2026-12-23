@@ -52,6 +52,37 @@ pub fn signed_gram_amount(nanos: i64, received: bool) -> String {
     format!("{sign}{}", format_grams(nanos))
 }
 
+/// The balance in two parts, as the profile's pill and the wallet card
+/// draw it: `12` and `,50`. Two decimals, cut and not rounded; an amount
+/// under 0.01 shows its first digit that is not zero.
+pub fn balance_parts(nanos: i64) -> (String, String) {
+    let magnitude = nanos.unsigned_abs();
+    let (whole, rest) = (magnitude / NANOS_PER_GRAM, magnitude % NANOS_PER_GRAM);
+    let mark = crate::lang::decimal_mark();
+    let grouped = group_thousands(whole);
+    let grouped = match mark {
+        '.' => grouped,
+        _ => grouped.replace(',', "\u{a0}"),
+    };
+    if rest == 0 {
+        return (grouped, String::new());
+    }
+    let cent = NANOS_PER_GRAM / 100;
+    if whole > 0 || rest >= cent {
+        return (grouped, format!("{mark}{:02}", rest / cent));
+    }
+    let (mut zeros, mut step) = (2, cent / 10);
+    while rest < step {
+        zeros += 1;
+        step /= 10;
+    }
+    let mut digit = rest / step + u64::from(rest % step * 2 >= step);
+    if digit == 10 {
+        (digit, zeros) = (1, zeros - 1);
+    }
+    (grouped, format!("{mark}{}{digit}", "0".repeat(zeros)))
+}
+
 fn group_thousands(value: u64) -> String {
     let digits = value.to_string();
     let mut out = String::with_capacity(digits.len() + digits.len() / 3);

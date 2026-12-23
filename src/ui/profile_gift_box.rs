@@ -98,10 +98,15 @@ impl QiroApp {
             }
         });
         if let Some(gift) = gift {
-            self.payments.profile_gift = Some(gift);
-            self.open_box(DialogKind::ProfileGift);
-            cx.notify();
+            self.open_received_gift(*gift, cx);
         }
+    }
+
+    /// `gift` in its box.
+    pub(super) fn open_received_gift(&mut self, gift: ReceivedGift, cx: &mut Context<Self>) {
+        self.payments.profile_gift = Some(Box::new(gift));
+        self.open_box(DialogKind::ProfileGift);
+        cx.notify();
     }
 
     pub(super) fn close_profile_gift(&mut self, cx: &mut Context<Self>) {

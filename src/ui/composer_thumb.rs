@@ -112,7 +112,7 @@ impl QiroApp {
             this.size(px(size))
                 .flex_none()
                 .rounded(px(4.))
-                .overflow_hidden()
+                .clip_rounded()
                 .bg(cx.theme().muted)
         };
         let picture = match (path, sources.mini) {

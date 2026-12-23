@@ -59,8 +59,6 @@ pub(in crate::ui) struct WindowSlices {
     /// The composer height the rows are drawn against (`composer_glide`);
     /// `None` until the column first follows it.
     composer_glide: Cell<Option<super::composer_glide::ComposerGlide>>,
-    /// Floating's chat switch (`chat_switch`).
-    pub(super) chat_switch: super::super::page_cross::PageStage<ChatId>,
     /// A screen reader (or another accessibility client) reads this window:
     /// its history rows report the accessibility focus. Each window's
     /// frame writes its own (`per_window_upkeep`).

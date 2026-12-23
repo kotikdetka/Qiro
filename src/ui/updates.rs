@@ -7,6 +7,7 @@
 //! restarts itself.
 #![deny(clippy::indexing_slicing)]
 use super::QiroApp;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
 use crate::ui::settings_window::rows::{group, icon_row};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
@@ -342,7 +343,7 @@ impl QiroApp {
                     .id("qiro-updates-heading")
                     .role(Role::Heading)
                     .aria_label(tr(keys::Q_OPS_QIRO_UPDATES))
-                    .text_sm()
+                    .text_size(ROW_TITLE_SIZE)
                     .font_semibold()
                     .child(tr(keys::Q_OPS_QIRO_UPDATES)),
             )
@@ -351,7 +352,7 @@ impl QiroApp {
                     .id("qiro-update-status")
                     .role(Role::Label)
                     .aria_label(status.clone())
-                    .text_sm()
+                    .text_size(ROW_TITLE_SIZE)
                     .child(status),
             )
             .children(Self::update_progress_bar("qiro-update-progress", &control))
@@ -477,13 +478,13 @@ impl QiroApp {
                     div()
                         .id("qiro-release-notes")
                         .debug_selector(|| "qiro-release-notes".into())
-                        .text_sm()
+                        .text_size(ROW_TITLE_SIZE)
                         .child(notes),
                 )
                 .children(reason.map(|why| {
                     div()
                         .id("qiro-update-unavailable")
-                        .text_xs()
+                        .text_size(ROW_CAPTION_SIZE)
                         .text_color(cx.theme().muted_foreground)
                         .child(tr(why.hint()))
                 }))
@@ -527,7 +528,7 @@ impl QiroApp {
                     .aria_label(qiro::about::disclaimer())
                     .max_w(px(460.))
                     .mt_2()
-                    .text_xs()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_center()
                     .text_color(muted)
                     .child(qiro::about::disclaimer()),
@@ -595,7 +596,7 @@ impl QiroApp {
         div()
             .flex()
             .flex_col()
-            .gap_4()
+            .gap(px(crate::ui::settings_window::rows::CARD_GAP))
             .child(hero)
             .child(group(None, rows))
             .into_any_element()
@@ -627,7 +628,7 @@ impl QiroApp {
                 .flex()
                 .justify_center()
                 .gap_x_1()
-                .text_xs()
+                .text_size(ROW_CAPTION_SIZE)
                 .text_color(muted)
                 .child(label)
                 .child(link)
@@ -690,7 +691,7 @@ impl QiroApp {
                     .id("qiro-update-banner-message")
                     .role(Role::Label)
                     .aria_label(label.clone())
-                    .text_sm()
+                    .text_size(ROW_TITLE_SIZE)
                     .child(label),
             )
             .child(

@@ -198,7 +198,7 @@ pub(super) fn check_photo(path: &Path) -> MediaCheck {
     }
     // Not a format the header reader knows, whatever its name says.
     let decode = DecodeSize {
-        short_edge: PHOTO_SIDE_LARGE,
+        short_edge: PHOTO_SIDE_LARGE as f32,
     };
     let Ok(picture) = image_decode::decode_file(path, decode) else {
         return MediaCheck::FileOnly;

@@ -61,7 +61,9 @@ impl QiroApp {
             .gap(px(6.))
             .bg(cx.theme().muted);
         let card = match look {
-            Some(look) => super::profile_cover::paint_cover(card, look, pattern),
+            Some(look) => {
+                super::profile_cover::paint_cover(card, look, PREVIEW_AVATAR_CENTRE_Y, pattern)
+            }
             None => card,
         };
         card.child(

@@ -7,6 +7,7 @@
 
 use super::app::QiroApp;
 use super::*;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
 use gpui_kit::component::button::*;
 use gpui_kit::component::input::{Input, InputContentType, Textarea};
 use gpui_kit::component::*;
@@ -36,13 +37,13 @@ fn now_secs() -> i64 {
 
 fn muted_line(cx: &App, text: impl Into<SharedString>) -> Div {
     div()
-        .text_xs()
+        .text_size(ROW_CAPTION_SIZE)
         .text_color(cx.theme().muted_foreground)
         .child(text.into())
 }
 
 fn heading(text: &'static str) -> Div {
-    div().font_semibold().text_sm().child(text)
+    div().font_semibold().text_size(ROW_TITLE_SIZE).child(text)
 }
 
 impl QiroApp {
@@ -99,7 +100,12 @@ impl QiroApp {
                     .h(px(40.)),
             )
             .when_some(self.twofa.notice().cloned(), |this, note| {
-                this.child(div().text_xs().text_color(danger()).child(note))
+                this.child(
+                    div()
+                        .text_size(ROW_CAPTION_SIZE)
+                        .text_color(danger())
+                        .child(note),
+                )
             })
             .child(
                 div()
@@ -183,7 +189,7 @@ impl QiroApp {
                 .child(
                     div()
                         .font_semibold()
-                        .text_sm()
+                        .text_size(ROW_TITLE_SIZE)
                         .child(tr(keys::SETTINGS_CLOUD_LOGIN_EMAIL_SECTION_TITLE)),
                 )
                 .child(
@@ -191,7 +197,7 @@ impl QiroApp {
                         .flex()
                         .items_center()
                         .gap_2()
-                        .child(div().text_sm().child(shown))
+                        .child(div().text_size(ROW_TITLE_SIZE).child(shown))
                         .child(
                             Button::new("twofa-goto-login-email")
                                 .label(tr(keys::SETTINGS_CLOUD_LOGIN_EMAIL_BOX_OK))
@@ -242,7 +248,7 @@ impl QiroApp {
             let left = i64::from(state.pending_reset_date) - now_secs();
             if left > 0 {
                 body = body
-                    .child(div().text_sm().child(tr_with(
+                    .child(div().text_size(ROW_TITLE_SIZE).child(tr_with(
                         keys::SETTINGS_CLOUD_PASSWORD_RESET_IN,
                         &[("duration", &(format_reset_duration(left)).to_string())],
                     )))
@@ -259,7 +265,7 @@ impl QiroApp {
                 body = body
                     .child(
                         div()
-                            .text_sm()
+                            .text_size(ROW_TITLE_SIZE)
                             .child(tr(keys::Q_PREFS_THE_WAITING_PERIOD_IS_OVER)),
                     )
                     .child(
@@ -281,7 +287,7 @@ impl QiroApp {
         }
         if let Some(pattern) = code_sent_to {
             body = body
-                .child(div().text_sm().child(tr_with(
+                .child(div().text_size(ROW_TITLE_SIZE).child(tr_with(
                     keys::SIGNIN_RECOVER_DESC,
                     &[("email", &pattern.to_string())],
                 )))
@@ -294,7 +300,7 @@ impl QiroApp {
                     div()
                         .mt_1()
                         .font_semibold()
-                        .text_sm()
+                        .text_size(ROW_TITLE_SIZE)
                         .child(tr(keys::Q_PREFS_NEW_PASSWORD)),
                 )
                 .child(
@@ -313,7 +319,12 @@ impl QiroApp {
                     tr(keys::Q_PREFS_LEAVE_THE_PASSWORD_EMPTY_TO),
                 ))
                 .when_some(self.twofa.notice().cloned(), |this, note| {
-                    this.child(div().text_xs().text_color(danger()).child(note))
+                    this.child(
+                        div()
+                            .text_size(ROW_CAPTION_SIZE)
+                            .text_color(danger())
+                            .child(note),
+                    )
                 })
                 .child(
                     div()
@@ -356,7 +367,11 @@ impl QiroApp {
         }
         if state.has_recovery_email_address {
             body = body
-                .child(div().text_sm().child(tr(keys::Q_PREFS_WELL_SEND_A_CODE_TO)))
+                .child(
+                    div()
+                        .text_size(ROW_TITLE_SIZE)
+                        .child(tr(keys::Q_PREFS_WELL_SEND_A_CODE_TO)),
+                )
                 .child(
                     Button::new("twofa-send-recovery-code")
                         .label(tr(keys::Q_PREFS_SEND_CODE))
@@ -397,7 +412,12 @@ impl QiroApp {
     /// The notice line (a refused send), under a screen with no form.
     fn twofa_refusal_line(&self, body: Div) -> Div {
         body.when_some(self.twofa.notice().cloned(), |this, note| {
-            this.child(div().text_xs().text_color(danger()).child(note))
+            this.child(
+                div()
+                    .text_size(ROW_CAPTION_SIZE)
+                    .text_color(danger())
+                    .child(note),
+            )
         })
     }
 
@@ -450,7 +470,7 @@ impl QiroApp {
             .flex()
             .flex_col()
             .gap_2()
-            .child(div().text_sm().child(question))
+            .child(div().text_size(ROW_TITLE_SIZE).child(question))
             .child(
                 div()
                     .flex()
@@ -566,7 +586,7 @@ impl QiroApp {
             .is_some_and(|s| s.auth_state.password_state_loading());
         let body = if let Some(pattern) = code_sent_to {
             body.child(heading(tr(keys::SETTINGS_CLOUD_LOGIN_EMAIL_CODE_TITLE)))
-                .child(div().text_sm().child(tr_with(
+                .child(div().text_size(ROW_TITLE_SIZE).child(tr_with(
                     keys::SETTINGS_CLOUD_LOGIN_EMAIL_CODE_ABOUT,
                     &[("email", &pattern.to_string())],
                 )))
@@ -576,7 +596,12 @@ impl QiroApp {
                         .h(px(40.)),
                 )
                 .when_some(self.twofa.notice().cloned(), |this, note| {
-                    this.child(div().text_xs().text_color(danger()).child(note))
+                    this.child(
+                        div()
+                            .text_size(ROW_CAPTION_SIZE)
+                            .text_color(danger())
+                            .child(note),
+                    )
                 })
                 .child(
                     div()
@@ -615,7 +640,12 @@ impl QiroApp {
                         .h(px(40.)),
                 )
                 .when_some(self.twofa.notice().cloned(), |this, note| {
-                    this.child(div().text_xs().text_color(danger()).child(note))
+                    this.child(
+                        div()
+                            .text_size(ROW_CAPTION_SIZE)
+                            .text_color(danger())
+                            .child(note),
+                    )
                 })
                 .child(
                     Button::new("twofa-login-email-submit")

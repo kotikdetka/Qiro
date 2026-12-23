@@ -10,8 +10,8 @@
 
 use super::app::QiroApp;
 use super::chat_row::chat_avatar;
-use super::earn::ton_icon;
-use super::message_text::format_unix_date_time;
+use super::group_panels::format_phone;
+use super::lottie_once::LottieOnce;
 use super::shell::{DialogKind, QiroShell};
 use super::status_note::StatusNote;
 use crate::ui::os_open::open_link_in;
@@ -20,16 +20,96 @@ use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::collectible_info::{
-    CollectibleKind, CollectibleLookup, LookupSpec, copy_label, crypto_text, fiat_text,
-    format_entity, info_prefix, title_parts, word_range,
+    CollectibleInfo, CollectibleKind, CollectibleLookup, LookupSpec, copy_label, crypto_text,
+    fiat_text, format_entity, info_words, title, word_range,
 };
 use qiro::ids::ChatId;
-use qiro::lang::{keys, tr, tr_with};
+use qiro::lang::{keys, tr};
+use qiro::local_time::{civil_local, now_unix, sentence_stamp};
 use std::cell::Cell;
 use std::rc::Rc;
 
 /// The error text `COLLECTIBLE_NOT_FOUND` leaves in a failed lookup.
 const NOT_FOUND: &str = "COLLECTIBLE_NOT_FOUND";
+
+/// The box and its parts (mokaGram `collectible_info_box.cpp`,
+/// `collectibleInfo*` in `boxes.style`).
+const BOX_WIDTH: f32 = 364.;
+const ICON_CIRCLE: f32 = 72.;
+const ICON_SIZE: f32 = 64.;
+const PILL_HEIGHT: f32 = 32.;
+const BUTTON_HEIGHT: f32 = 36.;
+const BUTTON_RADIUS: f32 = 6.;
+
+const USERNAME_ANIMATION: &[u8] =
+    include_bytes!("../../assets/animations/collectible_username.tgs");
+const PHONE_ANIMATION: &[u8] = include_bytes!("../../assets/animations/collectible_phone.tgs");
+
+/// The entity as the box writes it: "@name" or "+888 0123 4567".
+fn shown_entity(lookup: &CollectibleLookup) -> String {
+    match lookup.kind {
+        CollectibleKind::Username => format_entity(lookup.kind, &lookup.entity),
+        CollectibleKind::Phone => format_phone(&lookup.entity),
+    }
+}
+
+/// The accent circle with the "@" or the handset playing once in it.
+fn animated_icon(kind: CollectibleKind, cx: &App) -> Div {
+    let (id, file, shift) = match kind {
+        CollectibleKind::Username => ("collectible-username-icon", USERNAME_ANIMATION, 0.),
+        CollectibleKind::Phone => ("collectible-phone-icon", PHONE_ANIMATION, 2.),
+    };
+    div()
+        .size(px(ICON_CIRCLE))
+        .rounded_full()
+        .bg(cx.theme().primary)
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(div().relative().top(px(shift)).child(LottieOnce {
+            id,
+            file,
+            size: px(ICON_SIZE),
+            color: gpui_kit::white(),
+        }))
+}
+
+/// "This username was bought on **Fragment** on {date} for {price}", word
+/// by word, so that the gem and the amounts stand in the line.
+fn info_line(kind: CollectibleKind, info: &CollectibleInfo, cx: &App) -> Div {
+    let date = sentence_stamp(&civil_local(info.purchase_date), &civil_local(now_unix()));
+    let words = info_words(kind, &date).into_iter().map(|word| {
+        if word.starts_with("{price}") {
+            let mut price = div().flex().items_center().gap(px(2.));
+            if info.crypto_currency == "TON" {
+                price = price.child(
+                    Icon::empty()
+                        .path("icons/ton-gem.svg")
+                        .size(px(16.))
+                        .text_color(cx.theme().foreground),
+                );
+            }
+            return price
+                .child(div().font_semibold().child(crypto_text(info)))
+                .child(div().pl(px(2.)).child(format!("({})", fiat_text(info))));
+        }
+        match word
+            .strip_prefix("**")
+            .and_then(|word| word.strip_suffix("**"))
+        {
+            Some(bold) => div().font_semibold().child(bold.to_string()),
+            None => div().child(word),
+        }
+    });
+    div()
+        .flex()
+        .flex_wrap()
+        .justify_center()
+        .gap_x(px(4.))
+        .text_size(px(13.))
+        .line_height(px(18.))
+        .children(words)
+}
 
 impl QiroApp {
     /// Ask for a tapped collectible item; the box opens with the answer.
@@ -102,7 +182,7 @@ impl QiroApp {
 
     /// The copy button and the header: tdesktop's `copyCallback`.
     fn copy_collectible(&mut self, lookup: &CollectibleLookup, link: bool, cx: &mut Context<Self>) {
-        let formatted = format_entity(lookup.kind, &lookup.entity);
+        let formatted = shown_entity(lookup);
         let text = if lookup.copy_text.is_empty() || !link {
             formatted
         } else {
@@ -136,7 +216,7 @@ impl QiroApp {
             let Some(info) = lookup.info().cloned() else {
                 return dialog.on_close(on_close);
             };
-            let formatted = format_entity(lookup.kind, &lookup.entity);
+            let entity = shown_entity(&lookup);
             let photo = lookup.owner_chat.and_then(|chat| {
                 let roots = this.media_display_roots();
                 this.session()
@@ -144,22 +224,18 @@ impl QiroApp {
                     .and_then(|path| qiro::local_path::sandboxed_display_path(path, &roots))
             });
 
-            // "{entity} is a collectible … that belongs to": the entity
-            // copies itself on a click.
-            let (before, after) = title_parts(lookup.kind);
-            let header_text = format!("{before}{formatted}{after}");
-            let range = before.len()..before.len() + formatted.len();
+            // The entity in the title copies itself on a click.
+            let heading = title(lookup.kind, &entity);
+            let range = word_range(&heading, &entity).unwrap_or_default();
+            let link = HighlightStyle {
+                color: Some(cx.theme().primary),
+                ..Default::default()
+            };
             let header_lookup = lookup.clone();
             let owner = cx.entity().downgrade();
             let header = InteractiveText::new(
                 "collectible-header",
-                StyledText::new(header_text).with_highlights(vec![(
-                    range.clone(),
-                    HighlightStyle {
-                        color: Some(cx.theme().primary),
-                        ..Default::default()
-                    },
-                )]),
+                StyledText::new(heading).with_highlights(vec![(range.clone(), link)]),
             )
             .on_click(vec![range], move |_, _, cx| {
                 let lookup = header_lookup.clone();
@@ -169,105 +245,122 @@ impl QiroApp {
             let pill = div()
                 .flex()
                 .items_center()
-                .gap_2()
-                .pl_1()
-                .pr_3()
-                .py_1()
+                .gap(px(6.))
+                .h(px(PILL_HEIGHT))
+                .pr(px(12.))
                 .rounded_full()
-                .bg(cx.theme().muted)
-                .child(chat_avatar(&lookup.owner_name, photo.as_deref(), 24.))
+                .bg(cx.theme().secondary)
+                .child(chat_avatar(
+                    &lookup.owner_name,
+                    photo.as_deref(),
+                    PILL_HEIGHT,
+                ))
                 .child(
                     div()
-                        .text_sm()
-                        .max_w(px(220.))
+                        .text_size(px(13.))
+                        .max_w(px(240.))
                         .truncate()
                         .child(lookup.owner_name.clone()),
                 );
 
-            // "This username was bought on Fragment on {date} for {price}".
-            let prefix = info_prefix(lookup.kind);
-            let date = format_unix_date_time(info.purchase_date);
-            let sentence = tr_with(
-                keys::Q_MONEY_FRAGMENT_ON_FOR,
-                &[("prefix", prefix), ("date", &date.to_string())],
-            );
-            let bold = HighlightStyle {
-                font_weight: Some(FontWeight::BOLD),
-                ..Default::default()
+            let plate = |id: &'static str, label: &'static str| {
+                div()
+                    .id(id)
+                    .w_full()
+                    .h(px(BUTTON_HEIGHT))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_size(px(14.))
+                    .font_semibold()
+                    .cursor_pointer()
+                    .role(Role::Button)
+                    .aria_label(label)
+                    .tab_index(0)
+                    .child(label)
             };
-            let highlights = word_range(
-                &sentence,
-                tr(keys::INFO_MOBILE_CONTEXT_MENU_FRAGMENT_ABOUT_LINK),
-            )
-            .map(|range| vec![(range, bold)])
-            .unwrap_or_default();
-            let sentence = StyledText::new(sentence).with_highlights(highlights);
-            let price_color = cx.theme().foreground;
-            let mut price = div().flex().items_center().justify_center().gap_1();
-            if info.crypto_currency == "TON" {
-                price = price.child(ton_icon(16., price_color));
-            }
-            price = price
-                .child(div().font_semibold().child(crypto_text(&info)))
-                .child(format!("({})", fiat_text(&info)));
-            let info_block = div()
+            let learn_url = info.url.clone();
+            let learn_app = app.downgrade();
+            let copy_lookup = lookup.clone();
+            let theme = cx.theme();
+            let (hover, active) = (theme.primary_hover, theme.secondary_hover);
+            let buttons = div()
+                .w_full()
+                .pt(px(12.))
                 .flex()
                 .flex_col()
-                .items_center()
-                .gap_1()
-                .text_sm()
-                .text_center()
-                .child(sentence)
-                .child(price);
-
-            let learn_url = info.url.clone();
-            let copy_lookup = lookup.clone();
+                .gap(px(12.))
+                .child(
+                    plate("collectible-learn-more", tr(keys::COLLECTIBLE_LEARN_MORE))
+                        .rounded(px(BUTTON_RADIUS))
+                        .bg(theme.primary)
+                        .text_color(theme.primary_foreground)
+                        .hover(move |s| s.bg(hover))
+                        .on_click(move |_, _, cx| open_link_in(&learn_app, &learn_url, cx)),
+                )
+                .child(
+                    plate("collectible-copy", copy_label(lookup.kind))
+                        .rounded(px(BUTTON_RADIUS))
+                        .bg(theme.secondary)
+                        .text_color(theme.primary)
+                        .hover(move |s| s.bg(active))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.copy_collectible(&copy_lookup, true, cx);
+                        })),
+                );
+            let close = Button::new("collectible-close")
+                .icon(gpui_kit::assets::IconName::Close)
+                .ghost()
+                .size(px(36.))
+                .rounded_full()
+                .accessibility_label(tr(keys::CLOSE))
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.close_collectible_info(cx);
+                    this.close_kit_dialog_if_done(DialogKind::CollectibleInfo, window, cx);
+                }));
             let body = div()
                 .id("collectible-info")
+                .relative()
                 .flex()
                 .flex_col()
                 .items_center()
-                .gap_3()
-                .child(div().text_sm().text_center().child(header))
-                .child(pill)
-                .child(info_block)
+                .px(px(24.))
+                .pt(px(32.))
+                .pb(px(24.))
+                .child(animated_icon(lookup.kind, cx))
                 .child(
-                    Button::new("collectible-learn-more")
-                        .label(tr(keys::COLLECTIBLE_LEARN_MORE))
-                        .ghost()
-                        .w_full()
-                        .on_click({
-                            let app = app.downgrade();
-                            move |_, _, cx| open_link_in(&app, &learn_url, cx)
-                        }),
+                    div()
+                        .pt(px(28.))
+                        .pb(px(12.))
+                        .text_size(px(16.))
+                        .line_height(px(21.))
+                        .font_semibold()
+                        .text_center()
+                        .child(header),
                 )
-                .child(
-                    Button::new("collectible-copy")
-                        .label(copy_label(lookup.kind))
-                        .primary()
-                        .w_full()
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.copy_collectible(&copy_lookup, true, cx);
-                            this.close_collectible_info(cx);
-                            this.close_kit_dialog_if_done(DialogKind::CollectibleInfo, window, cx);
-                        })),
-                )
+                .child(div().pt(px(4.)).pb(px(8.)).child(pill))
+                .child(div().py(px(12.)).child(info_line(lookup.kind, &info, cx)))
+                .child(buttons)
+                .child(div().absolute().top(px(12.)).right(px(12.)).child(close))
                 .into_any_element();
             // One-shot hand-over; `Cell::take` cannot panic on re-entry.
             let body = Rc::new(Cell::new(Some(body)));
             dialog
                 .overlay(true)
-                .title(crate::ui::shell::dialog_title(formatted))
-                .content(crate::ui::shell::scrollable_dialog_content(
-                    move |content, _, _| {
-                        let body = body.take().unwrap_or_else(|| div().into_any_element());
-                        content.child(body)
-                    },
-                ))
+                .close_button(false)
+                .w(px(BOX_WIDTH))
+                .p_0()
+                .content(move |content, _, _| {
+                    let body = body.take().unwrap_or_else(|| div().into_any_element());
+                    content.child(body)
+                })
                 .on_close(on_close)
         })
     }
 }
+
+#[cfg(feature = "demo-capture")]
+mod demo;
 
 crate::ui::shell::register_dialogs! {
     /// A collectible username or phone number bought on Fragment.

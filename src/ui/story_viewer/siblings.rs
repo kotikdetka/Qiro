@@ -7,7 +7,7 @@
 
 use super::*;
 use crate::ui::chat_row::chat_avatar;
-use qiro::story_sibling_layout::{SiblingLayout, sibling_layout};
+use qiro::story_sibling_layout::SiblingLayout;
 
 /// tdesktop `kSiblingUserpicSize`: the photo's size against the sibling.
 const SIBLING_PHOTO_SCALE: f32 = 0.3;
@@ -32,38 +32,29 @@ impl QiroApp {
         (!local && !busy && item.download_file_id.0 != 0).then_some(item.download_file_id)
     }
 
-    /// Both neighbours, positioned against the story frame they are
-    /// children of, for a window `window_width` wide. None while the reply
+    /// Both neighbours in window coordinates. None while the reply
     /// row's media panel is open: it sits over the right one.
-    pub(in crate::ui) fn story_sibling_layer(
-        &self,
-        window_width: f32,
-        cx: &mut Context<Self>,
-    ) -> Vec<AnyElement> {
+    pub(in crate::ui) fn story_sibling_layer(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         if self.story_reply_panel_active() {
             return Vec::new();
         }
-        let Some(layout) = sibling_layout(window_width) else {
+        let Some(layout) = self.stories.layout.siblings else {
             return Vec::new();
         };
-        [
-            (-1, layout.left_from_frame(window_width)),
-            (1, layout.right_from_frame(window_width)),
-        ]
-        .into_iter()
-        .filter_map(|(delta, left)| {
-            let preview = self.story_sibling_preview(delta, &layout, cx)?;
-            Some(
-                div()
-                    .absolute()
-                    .left(px(left))
-                    .top(relative(0.5))
-                    .mt(px(-layout.height / 2.))
-                    .child(preview)
-                    .into_any_element(),
-            )
-        })
-        .collect()
+        [(-1, layout.left_x), (1, layout.right_x)]
+            .into_iter()
+            .filter_map(|(delta, left)| {
+                let preview = self.story_sibling_preview(delta, &layout, cx)?;
+                Some(
+                    div()
+                        .absolute()
+                        .left(px(left))
+                        .top(px(layout.y))
+                        .child(preview)
+                        .into_any_element(),
+                )
+            })
+            .collect()
     }
 
     fn story_sibling_preview(
@@ -154,7 +145,7 @@ impl QiroApp {
                             div()
                                 .max_w_full()
                                 .truncate()
-                                .text_sm()
+                                .text_size(px((17. * self.stories.layout.height / 960.).max(13.)))
                                 .font_semibold()
                                 .text_color(chrome::fg())
                                 .child(title),

@@ -6,10 +6,11 @@
 use super::app::QiroApp;
 use super::shell::{DialogKind, QiroShell};
 use super::*;
+use crate::ui::chrome::person_row::{PERSON_AVATAR, tick_row};
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
 use crate::ui::status_note::StatusNote;
 use crate::ui::user_error::user_error_for;
 use gpui_kit::component::button::*;
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::Textarea;
 use gpui_kit::component::*;
@@ -463,29 +464,6 @@ impl QiroApp {
 
     /// A line and a Retry for a part of the Share Folder box that could
     /// not load.
-    fn folder_share_load_error(&self, error: String, cx: &mut Context<Self>) -> AnyElement {
-        div()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(
-                div()
-                    .id("folder-share-load-error")
-                    .text_xs()
-                    .text_color(danger_dark())
-                    .child(error),
-            )
-            .child(
-                div().flex().child(
-                    Button::new("folder-share-load-retry")
-                        .label(tr(keys::Q_MONEY_RETRY))
-                        .small()
-                        .on_click(cx.listener(|this, _, _, cx| this.retry_folder_share(cx))),
-                ),
-            )
-            .into_any_element()
-    }
-
     pub(super) fn build_folder_share_dialog(
         app: &Entity<QiroApp>,
         shell: &Entity<QiroShell>,
@@ -572,7 +550,7 @@ impl QiroApp {
             body = body.child(
                 div()
                     .id("folder-share-error")
-                    .text_xs()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_color(danger_dark())
                     .child(error),
             );
@@ -593,13 +571,22 @@ impl QiroApp {
         };
         if !folder_can_be_shared(&spec) {
             return body
-                .child(div().text_sm().child(tr(keys::FILTERS_LINK_CANT)))
+                .child(
+                    div()
+                        .text_size(ROW_TITLE_SIZE)
+                        .child(tr(keys::FILTERS_LINK_CANT)),
+                )
                 .into_any_element();
         }
-        body = body.child(div().text_xs().text_color(muted).child(tr_with(
-            keys::Q_CHATLIST_SHARE_ACCESS_TO_SOME_OF,
-            &[("folder_name", folder_name)],
-        )));
+        body = body.child(
+            div()
+                .text_size(ROW_CAPTION_SIZE)
+                .text_color(muted)
+                .child(tr_with(
+                    keys::Q_CHATLIST_SHARE_ACCESS_TO_SOME_OF,
+                    &[("folder_name", folder_name)],
+                )),
+        );
         let Some(links) = links else {
             if let Some(error) = links_error.or(chats_error.clone()) {
                 return body
@@ -655,9 +642,19 @@ impl QiroApp {
                                 .flex_col()
                                 .flex_1()
                                 .min_w_0()
-                                .child(div().text_sm().font_medium().truncate().child(label))
                                 .child(
-                                    div().text_xs().text_color(muted).truncate().child(subtitle),
+                                    div()
+                                        .text_size(ROW_TITLE_SIZE)
+                                        .font_medium()
+                                        .truncate()
+                                        .child(label),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(ROW_CAPTION_SIZE)
+                                        .text_color(muted)
+                                        .truncate()
+                                        .child(subtitle),
                                 ),
                         )
                         .child(
@@ -717,7 +714,11 @@ impl QiroApp {
                         .items_center()
                         .justify_between()
                         .gap_2()
-                        .child(div().text_xs().child(tr(keys::FILTERS_LINK_DELETE_SURE)))
+                        .child(
+                            div()
+                                .text_size(ROW_CAPTION_SIZE)
+                                .child(tr(keys::FILTERS_LINK_DELETE_SURE)),
+                        )
                         .child(
                             div()
                                 .flex()
@@ -766,7 +767,7 @@ impl QiroApp {
         } else if loaded && choices.is_empty() {
             body = body.child(
                 div()
-                    .text_xs()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_color(muted)
                     .child(tr(keys::FILTERS_LINK_NO_ABOUT)),
             );
@@ -801,7 +802,7 @@ impl QiroApp {
             body = body.child(
                 div()
                     .id("folder-link-form-error")
-                    .text_xs()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_color(danger_dark())
                     .child(error),
             );
@@ -817,7 +818,7 @@ impl QiroApp {
                     .justify_between()
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .font_semibold()
                             .text_color(muted)
                             .child(chats_count_label(form.selected.len())),
@@ -853,7 +854,7 @@ impl QiroApp {
             )
             .child(
                 div()
-                    .text_xs()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_color(muted)
                     .child(tr(keys::FILTERS_LINK_CHATS_ABOUT)),
             );
@@ -861,26 +862,28 @@ impl QiroApp {
             .id("folder-link-chats")
             .flex()
             .flex_col()
-            .gap_1()
             .max_h(px(260.))
             .overflow_y_scroll();
         for chat_id in choices {
             let checked = form.selected.contains(&chat_id);
-            list = list.child(
-                Checkbox::new(("folder-link-chat", chat_id as u64))
-                    .checked(checked)
-                    .label(chat_title(session, chat_id))
-                    .on_click(cx.listener(move |this, &on, _, cx| {
-                        if let Some(form) = this.folders.share.as_mut().and_then(|d| d.form_mut()) {
-                            if on {
-                                form.selected.insert(chat_id);
-                            } else {
-                                form.selected.remove(&chat_id);
-                            }
+            let title = chat_title(session, chat_id);
+            list = list.child(tick_row(
+                ("folder-link-chat", chat_id as u64),
+                self.folder_avatar(chat_id, &title, PERSON_AVATAR),
+                title,
+                checked,
+                cx.listener(move |this, &on, _, cx| {
+                    if let Some(form) = this.folders.share.as_mut().and_then(|d| d.form_mut()) {
+                        if on {
+                            form.selected.insert(chat_id);
+                        } else {
+                            form.selected.remove(&chat_id);
                         }
-                        cx.notify();
-                    })),
-            );
+                    }
+                    cx.notify();
+                }),
+                cx,
+            ));
         }
         body.child(list).into_any_element()
     }

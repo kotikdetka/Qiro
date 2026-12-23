@@ -27,6 +27,10 @@ use std::rc::Rc;
 use std::sync::Arc;
 use synthetic::MessageChrome;
 
+/// Lines of message text: 16 px at 13, the bundled font's own height, as
+/// Telegram Desktop sets them.
+pub(crate) const LINE_HEIGHT: f32 = 16. / 13.;
+
 mod demo_fixtures;
 pub(super) use demo_fixtures::{apply_ready_link_preview, apply_ready_text_entities};
 
@@ -66,6 +70,7 @@ pub(super) fn message_footer(
     date: i32,
     delivery: DeliveryView,
     drag: Option<qiro::forward_drag::ForwardDrag>,
+    alpha: f32,
 ) -> Option<AnyElement> {
     use gpui_kit::assets::IconName;
     let time = qiro::state::message_time_stamp(date)?;
@@ -81,7 +86,6 @@ pub(super) fn message_footer(
         DeliveryView::Sent => "sent",
         DeliveryView::Incoming => "",
     };
-    let outgoing = delivery.is_outgoing();
     let accessible = format!("{time} {status}");
     let footer = div()
         .id("message-time")
@@ -90,8 +94,8 @@ pub(super) fn message_footer(
         .flex()
         .items_center()
         .gap(px(3.))
-        .text_xs()
-        .opacity(footer_alpha(outgoing))
+        .text_sm()
+        .opacity(alpha)
         .child(time)
         .when_some(mark, |this, icon| {
             this.child(Icon::new(icon).size(px(14.)).flex_none())
@@ -154,17 +158,23 @@ pub(super) struct FooterMeta {
     pub(super) effect: Option<super::message_effect_badge::FooterEffect>,
     /// What pressing the time and moving carries to a chat row.
     pub(super) forward_drag: Option<qiro::forward_drag::ForwardDrag>,
+    /// Drawn on a picture's pill, not on the bubble's fill.
+    pub(super) on_picture: bool,
 }
 
 /// The time footer of a message: author signature, pin, view count (eye
 /// icon), "edited" / "imported" and the time/receipt, on one row.
 pub(super) fn message_footer_meta(meta: &FooterMeta) -> Option<AnyElement> {
-    let time = message_footer(meta.date, meta.delivery, meta.forward_drag.clone());
+    let alpha = if meta.on_picture {
+        1.
+    } else {
+        footer_alpha(meta.delivery.is_outgoing())
+    };
+    let time = message_footer(meta.date, meta.delivery, meta.forward_drag.clone(), alpha);
     if meta.plain() {
         return time;
     }
     let tooltip = meta.tooltip.clone();
-    let alpha = footer_alpha(meta.delivery.is_outgoing());
     let label = if meta.deleted {
         Some(tr(keys::Q_EXTRAS_DELETED_MARK))
     } else if meta.imported {
@@ -180,7 +190,7 @@ pub(super) fn message_footer_meta(meta: &FooterMeta) -> Option<AnyElement> {
             .flex()
             .items_center()
             .gap_2()
-            .text_xs()
+            .text_sm()
             .when_some(tooltip, |this, text| {
                 this.tooltip(move |window, cx| {
                     gpui_kit::component::tooltip::Tooltip::new(text.clone()).build(window, cx)
@@ -310,7 +320,12 @@ pub(super) fn message_chrome(
                 )
             }
         }),
-        footer: message_footer(date, DeliveryView::of(pending, receipt), None),
+        footer: message_footer(
+            date,
+            DeliveryView::of(pending, receipt),
+            None,
+            footer_alpha(DeliveryView::of(pending, receipt).is_outgoing()),
+        ),
         footer_inline: false,
         footer_overlay: false,
         footer_rebuild: None,
@@ -515,7 +530,7 @@ fn paint_text_run(
     }
     if let Some(link) = run.link.clone() {
         el = el
-            .text_color(accent_info())
+            .text_color(message_link())
             .underline()
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -808,12 +823,18 @@ mod rich_block_element;
 pub use rich_block_element::*;
 
 /// Opacity of the in-bubble time row (time, receipt ticks, views, edited).
-/// Incoming bubbles keep it quiet (0.7); on an outgoing bubble the text is
-/// light on the accent fill and anything below full opacity falls under
-/// WCAG AA (3.3:1 light, 3.1:1 dark at 0.7; the dark accent only reaches
-/// 4.6:1 with full white).
+/// Dark takes Telegram Desktop's own: `msgInDateFg` #7e7e7e on the incoming
+/// fill, `msgOutDateFg` white at 0xb8 on the outgoing one. The light theme
+/// keeps outgoing opaque (its lighter accent falls under WCAG AA below that),
+/// and high contrast keeps the stronger pair too.
 fn footer_alpha(outgoing: bool) -> f32 {
-    if outgoing { 1.0 } else { 0.7 }
+    use super::chat_theme::{high_contrast, is_dark_palette};
+    match (outgoing, is_dark_palette() && !high_contrast()) {
+        (true, true) => 0.72,
+        (false, true) => 0.39,
+        (true, false) => 1.0,
+        (false, false) => 0.7,
+    }
 }
 
 #[cfg(test)]
@@ -837,11 +858,9 @@ mod block_runs_tests {
 
 #[cfg(test)]
 mod footer_alpha_tests {
-    /// Outgoing meta is full opacity (AA on the accent fill); incoming
-    /// stays quiet.
+    /// Outgoing meta is always the stronger of the two.
     #[test]
-    fn outgoing_meta_is_opaque() {
-        assert_eq!(super::footer_alpha(true), 1.0);
-        assert!(super::footer_alpha(false) < 1.0);
+    fn incoming_meta_is_the_quieter() {
+        assert!(super::footer_alpha(false) < super::footer_alpha(true));
     }
 }

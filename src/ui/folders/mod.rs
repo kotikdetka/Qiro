@@ -4,12 +4,15 @@
 use super::app::QiroApp;
 use super::shell::{DialogKind, QiroShell};
 use super::*;
-use crate::ui::settings_window::rows::{card, group, switch_row};
+use crate::ui::chrome::person_row::{PERSON_AVATAR, tick_row};
+use crate::ui::settings_window::rows::{
+    CARD_GAP, ROW_CAPTION_SIZE, ROW_ICON_X, ROW_RADIUS, ROW_TITLE_SIZE, ROW_TITLE_X, card,
+    card_note, group, link_row_icon, section_heading, switch_row,
+};
 use crate::ui::status_note::StatusNote;
 use crate::ui::user_error::user_error_for;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::Textarea;
 use gpui_kit::component::*;
@@ -19,19 +22,41 @@ use qiro::ids::ChatId;
 use qiro::lang::{keys, tr, tr_with, trn};
 use qiro::telegram::envelope::ChatList;
 
+/// From a row's icon to its title.
+const ICON_GAP: f32 = ROW_TITLE_X - ROW_ICON_X - 24.;
+/// The editor's body: one height for the form and the chat picker, so
+/// the box stays put when one page takes the other's place.
+const EDITOR_HEIGHT: f32 = 600.;
+const PAGE_TURN: std::time::Duration = std::time::Duration::from_millis(200);
+
+/// One page of the editor sliding in: the picker from the right, the form
+/// back from the left.
+fn editor_page(page: AnyElement, picker: Option<PickerMode>, cx: &App) -> AnyElement {
+    let (key, from) = match picker {
+        None => (0u64, -24.),
+        Some(PickerMode::Include) => (1, 24.),
+        Some(PickerMode::Exclude) => (2, 24.),
+    };
+    let shell = div().relative().size_full().child(page);
+    if cx.reduce_motion() {
+        return shell.into_any_element();
+    }
+    shell
+        .with_animation(
+            ("folder-editor-page", key),
+            Animation::new(PAGE_TURN).with_easing(ease_out_quint()),
+            move |shell, t| shell.opacity(t).left(px(from * (1. - t))),
+        )
+        .into_any_element()
+}
+
 /// A folder form group: a small heading over its card.
 fn titled(title: &'static str, card: Div, cx: &App) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap_1()
-        .child(
-            div()
-                .text_xs()
-                .font_semibold()
-                .text_color(cx.theme().muted_foreground)
-                .child(title),
-        )
+        .gap_2()
+        .child(section_heading(title, cx))
         .child(card)
 }
 
@@ -56,7 +81,22 @@ impl QiroApp {
                 Some(_) => tr(keys::FILTERS_EDIT),
                 None => tr(keys::FILTERS_NEW),
             };
+            let picker = this.folder_editor_picker();
             let body = this.folder_editor_panel(cx);
+            let body = editor_page(
+                match picker {
+                    Some(_) => body,
+                    None => div()
+                        .id("folder-editor-form")
+                        .size_full()
+                        .overflow_y_scroll()
+                        .child(body)
+                        .into_any_element(),
+                },
+                picker,
+                cx,
+            );
+            let slot = std::rc::Rc::new(std::cell::Cell::new(Some(body)));
             let loading = this.folders.editor.as_ref().is_some_and(|d| {
                 !matches!(
                     d.load,
@@ -91,14 +131,43 @@ impl QiroApp {
                             this.close_kit_dialog_if_done(DialogKind::FolderEditor, window, cx);
                         })),
                 );
-            dialog
+            let dialog = dialog
                 .overlay(true)
-                .title(crate::ui::shell::dialog_title(title))
-                .content(crate::ui::shell::one_shot_dialog_content(
-                    body.into_any_element(),
+                .content(crate::ui::shell::scrollable_dialog_content(
+                    move |content, window, _| {
+                        let room = f32::from(window.viewport_size().height) - 188.;
+                        content.child(
+                            div()
+                                .h(px(room.clamp(80., EDITOR_HEIGHT)))
+                                .overflow_hidden()
+                                .children(slot.take()),
+                        )
+                    },
                 ))
-                .footer(footer)
-                .on_close(on_close)
+                .on_close(on_close);
+            match picker {
+                // The picker is the editor's next page: the arrow and Done
+                // go back to the form, which alone saves or cancels.
+                Some(mode) => dialog
+                    .title(crate::ui::shell::dialog_title_with_action(
+                        this.folder_picker_title(mode, cx),
+                        None,
+                        true,
+                    ))
+                    .on_back(cx.listener(|this, _, _, cx| this.close_folder_picker(cx)))
+                    .footer(
+                        div().flex().justify_end().child(
+                            Button::new("folder-picker-done")
+                                .label(tr(keys::BOX_DONE))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.close_folder_picker(cx);
+                                })),
+                        ),
+                    ),
+                None => dialog
+                    .title(crate::ui::shell::dialog_title(title))
+                    .footer(footer),
+            }
         })
     }
 
@@ -178,7 +247,7 @@ impl QiroApp {
                 let all_ticked = leaving == suggested.len();
                 let select_ids = suggested.clone();
                 body = body
-                    .child(div().text_sm().child(tr_with(
+                    .child(div().child(tr_with(
                         keys::FILTERS_BY_LINK_REMOVE_SURE,
                         &[("folder", &confirm.name.to_string())],
                     )))
@@ -189,7 +258,7 @@ impl QiroApp {
                             .justify_between()
                             .child(
                                 div()
-                                    .text_xs()
+                                    .text_size(ROW_CAPTION_SIZE)
                                     .font_semibold()
                                     .text_color(muted)
                                     .child(trn(keys::FILTERS_BY_LINK_QUIT, leaving)),
@@ -220,30 +289,32 @@ impl QiroApp {
                     .id("folder-delete-chats")
                     .flex()
                     .flex_col()
-                    .gap_1()
                     .max_h(px(220.))
                     .overflow_y_scroll();
                 for chat_id in suggested.iter().copied() {
                     let ticked = !confirm.keep.contains(&chat_id);
-                    list = list.child(
-                        Checkbox::new(("folder-delete-chat", chat_id as u64))
-                            .checked(ticked)
-                            .label(super::folder_share::chat_title(this.session(), chat_id))
-                            .on_click(cx.listener(move |this, &on, _, cx| {
-                                if let Some(confirm) = this.folders.delete_confirm.as_mut() {
-                                    if on {
-                                        confirm.keep.remove(&chat_id);
-                                    } else {
-                                        confirm.keep.insert(chat_id);
-                                    }
+                    let title = super::folder_share::chat_title(this.session(), chat_id);
+                    list = list.child(tick_row(
+                        ("folder-delete-chat", chat_id as u64),
+                        this.folder_avatar(chat_id, &title, PERSON_AVATAR),
+                        title,
+                        ticked,
+                        cx.listener(move |this, &on, _, cx| {
+                            if let Some(confirm) = this.folders.delete_confirm.as_mut() {
+                                if on {
+                                    confirm.keep.remove(&chat_id);
+                                } else {
+                                    confirm.keep.insert(chat_id);
                                 }
-                                cx.notify();
-                            })),
-                    );
+                            }
+                            cx.notify();
+                        }),
+                        cx,
+                    ));
                 }
                 body = body.child(list).child(
                     div()
-                        .text_xs()
+                        .text_size(ROW_CAPTION_SIZE)
                         .text_color(muted)
                         .child(tr(keys::FILTERS_BY_LINK_ABOUT_QUIT)),
                 );
@@ -262,7 +333,7 @@ impl QiroApp {
                         .child(
                             div()
                                 .id("folder-delete-chats-error")
-                                .text_xs()
+                                .text_size(ROW_CAPTION_SIZE)
                                 .text_color(danger_dark())
                                 .child(error),
                         )
@@ -377,34 +448,20 @@ impl QiroApp {
             // tdesktop `FilterRowButton`: icon, name and chat count; the
             // row opens the editor, the buttons on the right reorder,
             // share and delete.
-            let mut rows: Vec<AnyElement> = vec![
-                Button::new("folder-create")
-                    .ghost()
-                    .w_full()
-                    .h(px(40.))
-                    .accessibility_label(tr(keys::FILTERS_NEW))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_3()
-                            .w_full()
-                            .text_sm()
-                            .text_color(cx.theme().primary)
-                            .child(crate::ui::pressable::row_icon(IconName::Plus))
-                            .child(tr(keys::FILTERS_NEW)),
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_folder_create(window, cx);
-                    }))
-                    .into_any_element(),
-            ];
+            let mut rows: Vec<AnyElement> = vec![link_row_icon(
+                "folder-create",
+                Some(IconName::Plus),
+                tr(keys::FILTERS_NEW),
+                None,
+                cx.listener(|this, _, window, cx| this.open_folder_create(window, cx)),
+                cx,
+            )];
             if folders.is_empty() {
                 rows.push(
                     div()
-                        .px_3()
+                        .px(px(ROW_ICON_X))
                         .py_2()
-                        .text_xs()
+                        .text_size(ROW_CAPTION_SIZE)
                         .text_color(muted)
                         .child(tr(keys::Q_CHATLIST_NO_FOLDERS_YET_CREATE_ONE))
                         .into_any_element(),
@@ -426,15 +483,17 @@ impl QiroApp {
                 let chats = trn(keys::FILTERS_CHATS_COUNT, *count);
                 let open = Button::new(format!("folder-edit-{folder_id}"))
                     .ghost()
+                    .rounded(px(ROW_RADIUS))
                     .w_full()
                     .h_auto()
+                    .pl(px(ROW_ICON_X))
                     .tooltip(tr(keys::FILTERS_EDIT))
                     .accessibility_label(name.clone())
                     .child(
                         div()
                             .flex()
                             .items_center()
-                            .gap_3()
+                            .gap(px(ICON_GAP))
                             .w_full()
                             .py(px(6.))
                             .child(crate::ui::pressable::row_icon(glyph).text_color(muted))
@@ -443,8 +502,18 @@ impl QiroApp {
                                     .flex()
                                     .flex_col()
                                     .min_w_0()
-                                    .child(div().text_sm().truncate().child(name.clone()))
-                                    .child(div().text_xs().text_color(muted).child(chats)),
+                                    .child(
+                                        div()
+                                            .text_size(ROW_TITLE_SIZE)
+                                            .truncate()
+                                            .child(name.clone()),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(ROW_CAPTION_SIZE)
+                                            .text_color(muted)
+                                            .child(chats),
+                                    ),
                             ),
                     )
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -523,9 +592,10 @@ impl QiroApp {
                     div()
                         .flex()
                         .items_center()
-                        .gap_3()
-                        .px_3()
-                        .py_2()
+                        .gap(px(ICON_GAP))
+                        .pl(px(ROW_ICON_X))
+                        .pr_3()
+                        .py(px(6.))
                         .child(
                             crate::ui::pressable::row_icon(super::folder_glyphs::folder_glyph(
                                 &icon,
@@ -538,10 +608,10 @@ impl QiroApp {
                                 .flex_col()
                                 .flex_1()
                                 .min_w_0()
-                                .child(div().text_sm().truncate().child(name))
+                                .child(div().text_size(ROW_TITLE_SIZE).truncate().child(name))
                                 .child(
                                     div()
-                                        .text_xs()
+                                        .text_size(ROW_CAPTION_SIZE)
                                         .text_color(muted)
                                         .truncate()
                                         .child(description),
@@ -554,7 +624,6 @@ impl QiroApp {
                                 std::hash::Hasher::finish(&hasher)
                             }))
                             .label(tr(keys::FILTERS_RECOMMENDED_ADD))
-                            .outline()
                             .small()
                             .loading(adding)
                             .disabled(adding)
@@ -591,7 +660,7 @@ impl QiroApp {
             div()
                 .flex()
                 .flex_col()
-                .gap_4()
+                .gap(px(CARD_GAP))
                 .child(list)
                 .children(recommended_shown.then_some(recommended_section))
                 .child(this.setting_spot(&["folders.folder_tags"], group(None, [tags]), cx))
@@ -606,9 +675,12 @@ impl QiroApp {
         let Some(dialog) = self.folders.editor.as_ref() else {
             return div().into_any_element();
         };
+        if let Some(mode) = self.folder_editor_picker() {
+            return self.folder_chat_picker(mode, cx);
+        }
         // kit Phase 2 (redo): plain form content — the kit `Dialog`
         // provides the title, padding, and chrome via `.title()`.
-        let mut panel = div().flex().flex_col().gap_3();
+        let mut panel = div().flex().flex_col().gap_4();
         panel = panel.child(
             Textarea::new(&dialog.name_input).aria_label(tr(keys::Q_CHATLIST_CHAT_FOLDER_NAME)),
         );
@@ -616,7 +688,7 @@ impl QiroApp {
             panel = panel.child(
                 div()
                     .id("folder-editor-error")
-                    .text_xs()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_color(danger_dark())
                     .child(error),
             );
@@ -635,7 +707,7 @@ impl QiroApp {
                     .child(
                         div()
                             .id("folder-editor-load-error")
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(danger_dark())
                             .child(message.clone()),
                     )
@@ -652,31 +724,16 @@ impl QiroApp {
                     .into_any_element();
             }
         }
-        if let Some(mode) = dialog.picker {
-            return self.folder_chat_picker(mode, cx);
-        }
         // Icon picker (tdesktop `FilterIconPanel`): six per row. Until one
         // is chosen the folder shows the icon its rules produce.
         let chosen = dialog.editor.icon_name.clone();
         let default_icon = qiro::folder_icons::default_icon_name(&dialog.editor.to_spec());
-        let mut icon_header = div().flex().items_center().gap_2().child(
-            div()
-                .text_xs()
-                .font_semibold()
-                .text_color(cx.theme().muted_foreground)
-                .child(tr(keys::FILTERS_ICON_HEADER)),
-        );
-        if chosen.is_none() {
-            icon_header = icon_header.child(
-                div()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr_with(
-                        keys::Q_CHATLIST_DEFAULT,
-                        &[("default_icon", default_icon)],
-                    )),
-            );
-        }
+        let default_note = chosen.is_none().then(|| {
+            card_note(
+                &tr_with(keys::Q_CHATLIST_DEFAULT, &[("default_icon", default_icon)]),
+                cx,
+            )
+        });
         let mut icon_grid = card(cx).id("folder-editor-icons").gap_1().px_3().py_2();
         for (row_ix, names) in qiro::folder_icons::ICON_NAMES
             .chunks(qiro::folder_icons::ICONS_PER_ROW)
@@ -708,7 +765,15 @@ impl QiroApp {
             }
             icon_grid = icon_grid.child(row);
         }
-        panel = panel.child(icon_header).child(icon_grid);
+        panel = panel.child(
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(section_heading(tr(keys::FILTERS_ICON_HEADER), cx))
+                .child(icon_grid)
+                .children(default_note),
+        );
         // Folder tag colour (Premium, with folder tags on).
         if let Some(picker) = self.folder_tag_picker(cx) {
             panel = panel.child(picker);
@@ -825,6 +890,17 @@ impl QiroApp {
         }
         panel = panel.child(titled(tr(keys::Q_CHATLIST_EXCLUDE), exclude_row, cx));
         panel.into_any_element()
+    }
+
+    /// The chat picker that covers the form, once the folder is loaded.
+    fn folder_editor_picker(&self) -> Option<PickerMode> {
+        let dialog = self.folders.editor.as_ref()?;
+        match dialog.load {
+            FolderLoad::Loading(_) | FolderLoad::Failed(_) => None,
+            FolderLoad::Ready { .. } | FolderLoad::Merging(_) | FolderLoad::Saving(_) => {
+                dialog.picker
+            }
+        }
     }
 
     /// Making one more folder would pass the account's limit.

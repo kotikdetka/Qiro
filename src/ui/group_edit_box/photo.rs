@@ -72,7 +72,7 @@ impl QiroApp {
                 .size(px(PHOTO_PX))
                 .relative()
                 .rounded_full()
-                .overflow_hidden()
+                .clip_rounded()
                 .child(
                     img(ImageSource::Render(background))
                         .absolute()

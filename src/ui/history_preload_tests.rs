@@ -4,6 +4,7 @@
 //! (tdesktop `kPreloadHeightsCount`), measured on the kit scroller.
 
 use super::history_fx::preload_due;
+use gpui_kit::InteractiveElement as _;
 use gpui_kit::component::message_scroller::{MessageScroller, MessageScrollerState};
 use gpui_kit::{
     AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, Styled as _,
@@ -17,8 +18,11 @@ struct Harness {
 impl Render for Harness {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div().size(px(400.)).child(
-            MessageScroller::new("messages", self.state.clone(), |_, _, _| {
-                div().h(px(40.)).into_any_element()
+            MessageScroller::new("messages", self.state.clone(), |ix, _, _| {
+                div()
+                    .h(px(40.))
+                    .debug_selector(move || format!("row-{ix}"))
+                    .into_any_element()
             })
             .scrollbar(false)
             .jump_button(false),
@@ -66,6 +70,25 @@ fn distance_to_edges_counts_rows_not_laid_out_yet(cx: &mut TestAppContext) {
         (below - (30. * 72. - 720. - viewport)).abs() < 80.,
         "below: {below}"
     );
+}
+
+/// A chat with a few messages keeps them at the bottom and grows up.
+#[gpui_kit::test]
+fn a_short_history_rests_at_the_bottom(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let state = cx.new(|cx| MessageScrollerState::new(2, cx));
+    let (_, cx) = cx.add_window_view({
+        let state = state.clone();
+        move |_, _| Harness { state }
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        _ = window.draw(cx);
+    });
+    let first = cx.debug_bounds("row-0").expect("first row");
+    let last = cx.debug_bounds("row-1").expect("last row");
+    assert!(first.top() > px(200.), "first row: {first:?}");
+    assert!(last.bottom() > px(350.), "last row: {last:?}");
 }
 
 #[test]

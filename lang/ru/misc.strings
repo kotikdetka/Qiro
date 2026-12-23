@@ -352,7 +352,6 @@
 "qro_misc_photo" = "Фото";
 "qro_misc_photo_loaded_height_changed" = "Фото загружено (высота изменилась).";
 "qro_misc_photo_pending" = "Фото в ожидании…";
-"qro_misc_pick_a_day_to_see" = "Выберите день, чтобы увидеть его первое сообщение.";
 "qro_misc_pick_a_row_then_its" = "Выберите строку, затем её цвет. Изменения сразу отображаются во всём Qiro.";
 "qro_misc_picture_in_picture" = "Картинка в картинке";
 "qro_misc_pinned_topics_reordered" = "Порядок закреплённых тем изменён";

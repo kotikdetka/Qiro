@@ -601,8 +601,6 @@
 "qro_core_invalid_release_link_retry_the_check" = "Неверная ссылка на обновление. Повторите проверку.";
 "qro_core_invite_text" = "Привет, я в Telegram. Присоединяйся: https://telegram.org/dl";
 "qro_core_invoice" = "🧾 Счёт";
-"qro_core_is_a_collectible_phone_number_that_belongs" = " — коллекционный номер, который принадлежит";
-"qro_core_is_a_collectible_username_that_belongs_to" = " — коллекционное имя пользователя, которое принадлежит";
 "qro_core_is_now_yours" = "Теперь это ваше: {full_name}.";
 "qro_core_is_still_your_number" = "Ваш номер по-прежнему +{trim_start_matches}?";
 "qro_core_it_has_digits" = " Цифр в коде: {len}.";

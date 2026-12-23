@@ -153,7 +153,10 @@ impl QiroApp {
     /// breakdown (totals, per-type, per-chat), and clear cache.
     pub(crate) fn data_storage_body(&self, cx: &mut Context<Self>) -> Div {
         let session = self.session();
-        let mut body = div().flex().flex_col().gap_4();
+        let mut body = div()
+            .flex()
+            .flex_col()
+            .gap(px(crate::ui::settings_window::rows::CARD_GAP));
         // Failures surface here, never as toasts (the S3 pattern).
         if let Some(err) = session
             .as_ref()
@@ -202,7 +205,13 @@ impl QiroApp {
         let stats_error = session
             .and_then(|s| s.settings.storage_stats.error())
             .map(str::to_owned);
-        let mut usage = div().flex().flex_col().gap_2().px(px(18.)).py_2();
+        let mut usage = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .pl(px(crate::ui::settings_window::rows::ROW_TEXT_X))
+            .pr(px(18.))
+            .py_2();
         let has_stats = stats.is_some();
         usage = match stats {
             None if stats_error.is_some() => usage

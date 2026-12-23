@@ -436,7 +436,6 @@
 "qro_misc_photo" = "Photo";
 "qro_misc_photo_loaded_height_changed" = "Photo loaded (height changed).";
 "qro_misc_photo_pending" = "Photo pending…";
-"qro_misc_pick_a_day_to_see" = "Pick a day to see its first message.";
 "qro_misc_pick_a_row_then_its" = "Pick a row, then its color. Changes show across Qiro as you make them.";
 "qro_misc_picture_in_picture" = "Picture-in-Picture";
 "qro_misc_pinned_topics_reordered" = "pinned topics reordered";

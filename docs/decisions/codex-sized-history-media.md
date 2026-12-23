@@ -1,5 +1,12 @@
 # History media decodes at the size it is drawn
 
+> 2026-12-23: decodes are now exact. The size steps (`bucket_edge`) and the
+> reuse of decodes up to 1.5x larger (`pick_variant`) described below are gone:
+> the GPU scaled those pictures a second time, and small album tiles looked
+> blurred next to Telegram Desktop. The edge is kept in 1/256 px so both sides
+> of a covered frame land on whole pixels, and one size of a picture decodes at
+> a time, so dragging a window edge does not queue a decode per pixel.
+
 Follow-up to `codex-perf-round3` ("History photos still decode at file
 size"). Photos, posters, album tiles, link-preview images and sticker
 stills in the history now go through `image_budget::sized_media`: decoded on

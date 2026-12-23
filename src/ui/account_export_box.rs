@@ -12,6 +12,7 @@ use super::export_state::ExportBox;
 use super::folder_share::finish_dialog;
 use super::settings_window::rows;
 use super::shell::{DialogKind, QiroShell};
+use crate::ui::settings_window::rows::ROW_TITLE_SIZE;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
@@ -292,7 +293,7 @@ impl QiroApp {
                         .flex_1()
                         .child(Slider::new(&draft.size_slider).bg(cx.theme().primary)),
                 )
-                .child(div().text_sm().child(size_label));
+                .child(div().text_size(ROW_TITLE_SIZE).child(size_label));
             body = body.child(rows::group(
                 Some(tr(keys::EXPORT_HEADER_MEDIA)),
                 [media.into_any_element(), size.into_any_element()],
@@ -321,13 +322,13 @@ impl QiroApp {
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .text_sm()
+                    .text_size(ROW_TITLE_SIZE)
                     .child(settings.dir.display().to_string()),
             )
             .child(
                 Button::new("account-export-folder")
                     .label(tr(keys::Q_OPS_CHANGE))
-                    .outline()
+                    .secondary()
                     .small()
                     .accessibility_label(tr(keys::Q_OPS_CHOOSE_THE_EXPORT_FOLDER))
                     .on_click(cx.listener(|this, _, _, cx| this.choose_account_export_folder(cx))),

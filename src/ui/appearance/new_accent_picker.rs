@@ -1,6 +1,7 @@
 //! Methods moved out of `appearance.rs` to keep files under 1000 lines.
 
 use super::*;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TEXT_X, ROW_TITLE_SIZE};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::color_picker::ColorSelect;
 use qiro::lang::{keys, tr};
@@ -187,7 +188,7 @@ impl QiroApp {
             )
             .child(
                 div()
-                    .text_sm()
+                    .text_size(ROW_TITLE_SIZE)
                     .min_w(px(56.))
                     .text_center()
                     .child(format!("{size}px")),
@@ -246,14 +247,15 @@ impl QiroApp {
         on_change: impl Fn(&mut AppearancePrefs, bool) + 'static,
     ) -> AnyElement {
         // The settings switch row (`settings_window/rows.rs::switch_row`):
-        // 44 high, text from the card's 16 inset, the switch never pushed out.
+        // 44 high, text and switch on its insets.
         div()
             .flex()
             .items_center()
             .gap_3()
             .w_full()
             .min_h(px(44.))
-            .px(px(10.))
+            .pl(px(ROW_TEXT_X))
+            .pr(px(18.))
             .py_2()
             .child(
                 div()
@@ -261,11 +263,11 @@ impl QiroApp {
                     .flex_col()
                     .flex_1()
                     .min_w_0()
-                    .child(div().text_sm().child(title.to_string()))
+                    .child(div().text_size(ROW_TITLE_SIZE).child(title.to_string()))
                     .when(!hint.is_empty(), |this| {
                         this.child(
                             div()
-                                .text_xs()
+                                .text_size(ROW_CAPTION_SIZE)
                                 .text_color(cx.theme().muted_foreground)
                                 .child(hint.to_string()),
                         )
@@ -313,7 +315,7 @@ impl QiroApp {
             cx,
         ));
         let switches = super::super::settings_window::rows::card(cx)
-            .p(px(6.))
+            .p(px(4.))
             .child(self.setting_spot(
                 &["appearance.media_icons"],
                 self.appearance_switch_row(
@@ -479,7 +481,7 @@ impl QiroApp {
         };
         let control: AnyElement = match link_handler::control_kind() {
             ControlKind::Button if ours => div()
-                .text_sm()
+                .text_size(ROW_TITLE_SIZE)
                 .child(tr(keys::Q_PREFS_QIRO_IS_THE_DEFAULT))
                 .into_any_element(),
             ControlKind::Button => Button::new("general-link-handler-button")
@@ -575,10 +577,14 @@ impl QiroApp {
                     .flex_col()
                     .flex_1()
                     .min_w_0()
-                    .child(div().text_sm().child(tr(keys::Q_PREFS_CHECK_SPELLING)))
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(ROW_TITLE_SIZE)
+                            .child(tr(keys::Q_PREFS_CHECK_SPELLING)),
+                    )
+                    .child(
+                        div()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(cx.theme().muted_foreground)
                             .child(hint),
                     ),
@@ -674,12 +680,12 @@ impl QiroApp {
                     .min_w_0()
                     .child(
                         div()
-                            .text_sm()
+                            .text_size(ROW_TITLE_SIZE)
                             .child(tr(keys::SETTINGS_SYSTEM_TEXT_REPLACE)),
                     )
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(cx.theme().muted_foreground)
                             .child(tr(keys::Q_PREFS_USE_THE_SHORTCUTS_FROM_KEYBOARD)),
                     ),
@@ -715,12 +721,12 @@ impl QiroApp {
                     .min_w_0()
                     .child(
                         div()
-                            .text_sm()
+                            .text_size(ROW_TITLE_SIZE)
                             .child(tr(keys::Q_PREFS_SUGGEST_EMOJI_REPLACEMENTS)),
                     )
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(cx.theme().muted_foreground)
                             .child(tr(keys::Q_PREFS_TYPE_AND_A_NAME_IN)),
                     ),
@@ -751,12 +757,12 @@ impl QiroApp {
                     .min_w_0()
                     .child(
                         div()
-                            .text_sm()
+                            .text_size(ROW_TITLE_SIZE)
                             .child(tr(keys::Q_PREFS_HIGHLIGHT_EMOJI_WORDS)),
                     )
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(cx.theme().muted_foreground)
                             .child(tr(keys::Q_PREFS_HIGHLIGHT_EMOJI_WORDS_ABOUT)),
                     ),
@@ -785,12 +791,12 @@ impl QiroApp {
                     .min_w_0()
                     .child(
                         div()
-                            .text_sm()
+                            .text_size(ROW_TITLE_SIZE)
                             .child(tr(keys::Q_PREFS_REPLACE_EMOJI_AUTOMATICALLY)),
                     )
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(cx.theme().muted_foreground)
                             .child(tr(keys::Q_PREFS_TURN_AND_3_INTO_EMOJI)),
                     ),
@@ -829,10 +835,14 @@ impl QiroApp {
                     .flex_col()
                     .flex_1()
                     .min_w_0()
-                    .child(div().text_sm().child(tr(keys::Q_PREFS_LARGE_EMOJI)))
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(ROW_TITLE_SIZE)
+                            .child(tr(keys::Q_PREFS_LARGE_EMOJI)),
+                    )
+                    .child(
+                        div()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(cx.theme().muted_foreground)
                             .child(tr(keys::Q_PREFS_SHOW_A_MESSAGE_OF_ONE)),
                     ),

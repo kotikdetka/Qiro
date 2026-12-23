@@ -3,19 +3,36 @@
 use super::*;
 use crate::ui::chat_row::chat_avatar;
 use qiro::lang::{keys, tr, tr_with, trn};
+use qiro::story_sibling_layout::{CONTROLS_HEIGHT, StoryLayout};
+
+/// How far around the story and its reply row a click still keeps the
+/// viewer open.
+const PANEL_PAD: f32 = 12.;
+/// The shade under the header (`storiesShadowTop`).
+const SHADE_HEIGHT: f32 = 70.;
+/// How much of the story a long caption covers before it scrolls.
+const CAPTION_PART: f32 = 0.4;
+/// The poster's photo in the header and its text's line
+/// (`storiesHeaderPhoto`, `storiesHeaderDate`).
+const HEADER_PHOTO: f32 = 28.;
+const HEADER_LINE: f32 = 17.;
 
 impl QiroApp {
-    /// Phase 9.1: fullscreen story overlay, modeled on
-    /// `media_viewer_overlay`: the poster header (photo, name, position,
-    /// age, privacy badge), the
-    /// photo (video shows its thumbnail; live/unsupported show a
-    /// placeholder), the caption, and Prev / Next / Close controls. The
-    /// backdrop click and Escape (see `cancel_search`) close it.
+    /// The fullscreen story viewer, laid out by [`StoryLayout`]: the story
+    /// as tall as the window allows, with the progress line, the poster and
+    /// the sound and pause buttons over its top and the caption over its
+    /// bottom, the reply row under it, and save, share and the menu in the
+    /// window's corner. The backdrop click and Escape (see `cancel_search`)
+    /// close it.
     pub(in crate::ui) fn story_viewer_overlay(
         &mut self,
         window_width: f32,
+        window_height: f32,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        let layout = StoryLayout::for_window(window_width, window_height);
+        self.stories.layout = layout;
+        let (frame_w, frame_h) = (px(layout.width), px(layout.height));
         // The shared emoji / sticker / GIF panel while the reply row has it.
         let reply_panel = self.story_reply_panel_layer(cx);
         let item = self
@@ -71,16 +88,16 @@ impl QiroApp {
         } else if let Some(path) = path {
             img(path)
                 .id(("story-viewer-img", item.story_id as u64))
-                .w(px(360.))
-                .h(px(640.))
-                .aspect_ratio(px(360.) / px(640.))
+                .w(frame_w)
+                .h(frame_h)
+                .aspect_ratio(frame_w / frame_h)
                 .rounded(px(chrome::MEDIA_RADIUS))
                 .object_fit(ObjectFit::Contain)
                 .bg(chrome::frame_bg())
                 .with_fallback(move || {
                     div()
-                        .w(px(360.))
-                        .h(px(640.))
+                        .w(frame_w)
+                        .h(frame_h)
                         .rounded(px(chrome::MEDIA_RADIUS))
                         .bg(chrome::frame_bg())
                         .flex()
@@ -153,8 +170,8 @@ impl QiroApp {
             };
             div()
                 .id(("story-viewer-loading", item.story_id as u64))
-                .w(px(360.))
-                .h(px(640.))
+                .w(frame_w)
+                .h(frame_h)
                 .rounded(px(chrome::MEDIA_RADIUS))
                 .bg(chrome::frame_bg())
                 .flex()
@@ -163,7 +180,7 @@ impl QiroApp {
                 .child(body)
                 .into_any_element()
         };
-        // Phase 9.8: clickable story areas — chips over the 360x640 media
+        // Phase 9.8: clickable story areas — chips over the media
         // box, centered on the `areaPosition` x/y fractions
         // (`schema/td_api.tl:1184`; x/y are the rectangle's CENTER). The
         // media box is the positioning context (areas are media fractions)
@@ -179,16 +196,16 @@ impl QiroApp {
                 // `areaPosition` x/y are the rectangle's CENTER
                 // (`schema/td_api.tl:1184`): the chip's top-left is the
                 // center minus half the chip size.
-                let chip_w = (area.width * 360.0).max(48.0) as f32;
-                let chip_h = (area.height * 640.0).max(24.0) as f32;
+                let chip_w = (area.width as f32 * layout.width).max(48.0);
+                let chip_h = (area.height as f32 * layout.height).max(24.0);
                 div()
                     .id((
                         "story-area",
                         (item.story_id as u64).wrapping_mul(1000) + index as u64,
                     ))
                     .absolute()
-                    .left(px(area.x as f32 * 360.0 - chip_w / 2.0))
-                    .top(px(area.y as f32 * 640.0 - chip_h / 2.0))
+                    .left(px(area.x as f32 * layout.width - chip_w / 2.0))
+                    .top(px(area.y as f32 * layout.height - chip_h / 2.0))
                     .w(px(chip_w))
                     .h(px(chip_h))
                     .flex()
@@ -216,24 +233,31 @@ impl QiroApp {
                     .into_any_element()
             })
             .collect();
-        // B14: press-and-hold on the media pauses until release.
-        let paused_chip = self.stories.viewer_ui().pause.is_paused().then(|| {
-            div()
-                .absolute()
-                .left(px(8.))
-                .bottom(px(8.))
-                .px_2()
-                .py_1()
-                .rounded_md()
-                .bg(rgba(0x00000099))
-                .text_xs()
-                .text_color(rgb(0xffffff))
-                .child(tr(keys::Q_MEDIA_PAUSED))
+        // A live stream has no caption (tdesktop hides it for a video
+        // stream).
+        let caption: Option<AnyElement> = (!item.caption.is_empty() && !live_watch).then(|| {
+            rich_text_line(
+                &item.caption,
+                &item.caption_entities,
+                (item.chat_id.0, item.story_id as u64),
+                true,
+                &self.message_ui.revealed,
+                // Settings → Appearance: captions follow the message font size.
+                self.msg_font(),
+                // Captions don't resolve custom emoji in this slice (text fallback).
+                &HashMap::new(),
+                cx,
+            )
         });
-        let visual: AnyElement = div()
+        // B14: press-and-hold on the media pauses until release.
+        let frame: AnyElement = div()
             .id(("story-viewer-media", item.story_id as u64))
-            .relative()
-            .w(px(360.))
+            .debug_selector(|| "story-viewer-frame".into())
+            .absolute()
+            .left(px(layout.x))
+            .top(px(layout.y))
+            .w(frame_w)
+            .h(frame_h)
             .rounded(px(chrome::MEDIA_RADIUS))
             .overflow_hidden()
             .clip_rounded()
@@ -251,42 +275,32 @@ impl QiroApp {
             )
             .child(visual)
             .children(area_chips)
-            .children(paused_chip)
-            .children(self.story_music_disc(&item, cx))
-            .into_any_element();
-        // The neighbour posters hang off the frame, outside its clip, so
-        // they centre on it whatever the panel holds above and below. The
-        // frame still gives way, clipped, when the window is too short.
-        let visual: AnyElement = div()
-            .debug_selector(|| "story-viewer-frame".into())
-            .relative()
-            .flex()
-            .flex_col()
-            .min_h_0()
-            .child(visual)
-            .children(self.story_sibling_layer(window_width, cx))
+            .child(self.story_frame_top(&item, &poster, (position, total), now, live_watch, cx))
+            .children(self.story_frame_bottom(&item, caption, cx))
             .children(self.story_step_button(-1, cx))
             .children(self.story_step_button(1, cx))
             .into_any_element();
-        // A live stream has no caption, progress or reactions row
-        // (tdesktop hides them for a video stream).
-        let caption: Option<AnyElement> = (!item.caption.is_empty() && !live_watch).then(|| {
-            rich_text_line(
-                &item.caption,
-                &item.caption_entities,
-                (item.chat_id.0, item.story_id as u64),
-                true,
-                &self.message_ui.revealed,
-                // Settings → Appearance: captions follow the message font size.
-                self.msg_font(),
-                // Captions don't resolve custom emoji in this slice (text fallback).
-                &HashMap::new(),
-                cx,
-            )
+        let controls = match self.live_story_composer(cx) {
+            Some(composer) => composer,
+            None => self.story_bottom_bar(cx),
+        };
+        // What the menu and the reply row open lies over the story's lower
+        // part, wide enough for its cards.
+        let panels_w = (layout.width - 16.).max(360.);
+        let panels = (!live_watch).then(|| {
+            div()
+                .absolute()
+                .left(px((window_width - panels_w) / 2.))
+                .w(px(panels_w))
+                .bottom(px(window_height - layout.y - layout.height + 8.))
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap_2()
+                .child(div().occlude().child(self.story_more_row(cx)))
+                .child(div().occlude().child(self.story_action_row(cx)))
         });
-        let live_volume = self.live_story_volume(cx);
-        let live_header = self.live_story_header(live_volume, cx);
-        let live_composer = self.live_story_composer(cx);
+        let panel_x = layout.controls_x.min(layout.x) - PANEL_PAD;
         div()
             .id("story-viewer-overlay")
             .occlude()
@@ -295,9 +309,6 @@ impl QiroApp {
             .left_0()
             .right_0()
             .bottom_0()
-            .flex()
-            .items_center()
-            .justify_center()
             .child(
                 // click-through-ok: the story panel over it occludes.
                 div()
@@ -315,51 +326,162 @@ impl QiroApp {
                     })),
             )
             .child(
+                // The backdrop behind closes the viewer on click: a click on
+                // the story, its buttons or just beside them must not.
                 div()
                     .id("story-viewer-panel")
                     .debug_selector(|| "story-viewer-panel".into())
-                    // The backdrop behind closes the viewer on click: a
-                    // click on the story or its buttons must stop here.
                     .occlude()
+                    .absolute()
+                    .left(px(panel_x))
+                    .top(px(layout.y - PANEL_PAD))
+                    .w(px(window_width - 2. * panel_x))
+                    .h(px(
+                        layout.controls_y + CONTROLS_HEIGHT - layout.y + PANEL_PAD
+                    )),
+            )
+            .children(self.story_sibling_layer(cx))
+            .child(frame)
+            .child(
+                div()
+                    .absolute()
+                    .left(px(layout.controls_x))
+                    .top(px(layout.controls_y))
+                    .w(px(layout.controls_width))
+                    .h(px(CONTROLS_HEIGHT))
+                    .flex()
+                    .items_center()
+                    .child(controls),
+            )
+            .children(panels)
+            .when(!live_watch, |this| {
+                this.child(self.story_corner_buttons(cx))
+            })
+            .child(self.story_close_button(cx))
+            .children(reply_panel)
+            .children(self.story_stealth_toast())
+    }
+
+    /// Over the story's top edge: a shade, the progress line, then the
+    /// poster with the sound and pause buttons (a watched stream has its
+    /// own controls and no line).
+    fn story_frame_top(
+        &mut self,
+        item: &StoryViewerItem,
+        poster: &str,
+        (position, total): (usize, usize),
+        now: Instant,
+        live_watch: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let live_volume = self.live_story_volume(cx);
+        let live_header = self.live_story_header(live_volume, cx);
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .right_0()
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .h(px(SHADE_HEIGHT))
+                    .bg(linear_gradient(
+                        180.,
+                        linear_color_stop(chrome::shade(), 0.),
+                        linear_color_stop(chrome::shade().opacity(0.), 1.),
+                    )),
+            )
+            .child(
+                div()
+                    .relative()
                     .flex()
                     .flex_col()
-                    .items_center()
-                    .gap_2()
-                    .p_4()
-                    .flex_none()
-                    .w(px(qiro::story_sibling_layout::STORY_COLUMN_WIDTH))
-                    .max_h_full()
-                    .when(!live_watch, |this| {
-                        this.child(self.story_progress_bar(position, total, now))
-                    })
                     .child(
                         div()
+                            .h(px(15.))
+                            .px(px(8.))
+                            .pt(px(7.))
+                            .when(!live_watch, |this| {
+                                this.child(self.story_progress_bar(position, total, now))
+                            }),
+                    )
+                    .child(
+                        div()
+                            .occlude()
                             .flex()
-                            .w(px(360.))
-                            .items_center()
+                            .h(px(40.))
+                            .items_start()
                             .gap_2()
-                            .child(self.story_header_identity(&item, &poster, position, total, cx))
+                            .pl(px(12.))
+                            .pr(px(10.))
+                            .child(self.story_header_identity(item, poster, position, total, cx))
                             .children(
                                 live_header.map(|controls| div().flex_shrink_0().child(controls)),
                             )
-                            .child(self.story_header_buttons(live_watch, cx)),
-                    )
-                    .child(visual)
-                    .when_some(caption, |this, caption| {
-                        this.child(div().text_color(chrome::fg()).child(caption))
-                    })
-                    // Phase 9.5: "Reposted from ...", a link to the origin
-                    // ("edited" is in the header).
-                    .children(self.story_meta_row(cx))
-                    .when(!live_watch, |this| {
-                        this.child(self.story_bottom_bar(cx))
-                            .child(self.story_more_row(cx))
-                            .child(self.story_action_row(cx))
-                    })
-                    .children(live_composer),
+                            .when(!live_watch, |this| {
+                                this.child(self.story_header_buttons(cx))
+                            }),
+                    ),
             )
-            .children(reply_panel)
-            .children(self.story_stealth_toast())
+            .into_any_element()
+    }
+
+    /// Over the story's bottom edge: the song's disc, "Reposted from ..."
+    /// and the caption on a shade.
+    fn story_frame_bottom(
+        &self,
+        item: &StoryViewerItem,
+        caption: Option<AnyElement>,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let disc = self.story_music_disc(item, cx);
+        let repost = self.story_meta_row(cx);
+        let shaded = caption.is_some() || repost.is_some();
+        if disc.is_none() && !shaded {
+            return None;
+        }
+        Some(
+            div()
+                .absolute()
+                .bottom_0()
+                .left_0()
+                .right_0()
+                .flex()
+                .flex_col()
+                .children(disc.map(|disc| div().flex().justify_end().p(px(10.)).child(disc)))
+                .when(shaded, |this| {
+                    this.child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .items_start()
+                            .gap_1()
+                            .px(px(22.))
+                            .pt(px(28.))
+                            .pb(px(17.))
+                            .bg(linear_gradient(
+                                180.,
+                                linear_color_stop(chrome::shade().opacity(0.), 0.),
+                                linear_color_stop(chrome::shade(), 1.),
+                            ))
+                            .children(repost)
+                            .children(caption.map(|caption| {
+                                div()
+                                    .id("story-viewer-caption")
+                                    .occlude()
+                                    .w_full()
+                                    .max_h(px(self.stories.layout.height * CAPTION_PART))
+                                    .overflow_y_scroll()
+                                    .text_color(chrome::fg())
+                                    .child(caption)
+                            })),
+                    )
+                })
+                .into_any_element(),
+        )
     }
 
     /// tdesktop's story header (`media_stories_header.cpp`): the poster's
@@ -404,7 +526,8 @@ impl QiroApp {
         let second_line = match self.live_story_viewers() {
             Some(viewers) => Some(
                 crate::ui::video_player::controls::live_badge(viewers)
-                    .text_xs()
+                    .text_size(px(12.))
+                    .line_height(px(HEADER_LINE))
                     .text_color(chrome::fg())
                     .into_any_element(),
             ),
@@ -415,8 +538,9 @@ impl QiroApp {
                 }
                 div()
                     .debug_selector(|| "story-header-age".into())
-                    .text_xs()
-                    .text_color(chrome::secondary())
+                    .text_size(px(13.))
+                    .line_height(px(HEADER_LINE))
+                    .text_color(chrome::fg().opacity(0.8))
                     .truncate()
                     .child(detail)
                     .into_any_element()
@@ -432,8 +556,9 @@ impl QiroApp {
         let mut avatar = div()
             .relative()
             .flex_shrink_0()
-            .size(px(36.))
-            .child(chat_avatar(poster, photo.as_deref(), 36.));
+            .mt(px(4.))
+            .size(px(HEADER_PHOTO))
+            .child(chat_avatar(poster, photo.as_deref(), HEADER_PHOTO));
         if let (Some(badge), Some(about)) = (badge, about) {
             avatar = avatar.child(story_privacy_badge(badge, about));
         }
@@ -442,6 +567,8 @@ impl QiroApp {
             .items_baseline()
             .gap_1()
             .min_w_0()
+            .text_size(px(13.))
+            .line_height(px(HEADER_LINE))
             .child(
                 div()
                     .debug_selector(|| "story-header-name".into())
@@ -456,8 +583,7 @@ impl QiroApp {
                     .debug_selector(|| "story-header-counter".into())
                     .flex_shrink_0()
                     .whitespace_nowrap()
-                    .text_xs()
-                    .text_color(chrome::secondary())
+                    .text_color(chrome::fg())
                     .child(counter)
             }));
         div()
@@ -465,8 +591,8 @@ impl QiroApp {
             .debug_selector(|| "story-header-identity".into())
             .flex()
             .flex_1()
-            .items_center()
-            .gap_2()
+            .items_start()
+            .gap(px(10.))
             .min_w_0()
             .when(has_profile, |identity| {
                 identity
@@ -502,7 +628,7 @@ impl QiroApp {
         self.open_avatar_profile(sender, window, cx);
     }
 
-    /// The line under the caption: the repost label, a button that opens
+    /// The line over the caption: the repost label, a button that opens
     /// its origin.
     fn story_meta_row(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let label = self.story_repost_line()?;
@@ -515,9 +641,9 @@ impl QiroApp {
                 .tab_index(0)
                 .cursor_pointer()
                 .pressable(cx.theme())
+                .swallow_press()
                 .rounded_sm()
-                .px_1()
-                .text_xs()
+                .text_size(px(13.))
                 .text_color(chrome::fg())
                 .child(label)
                 .on_click(cx.listener(|this, _, window, cx| {
@@ -545,8 +671,8 @@ impl QiroApp {
         div()
             .id("story-viewer-progress")
             .flex()
-            .w(px(360.))
-            .gap_1()
+            .w_full()
+            .gap(px(4.))
             .children((0..total).map(|i| {
                 let fill = if i + 1 < position {
                     1.0
@@ -557,7 +683,7 @@ impl QiroApp {
                 };
                 div()
                     .flex_1()
-                    .h(px(3.))
+                    .h(px(2.))
                     .rounded_full()
                     .bg(rgba(0xffffff4d))
                     .child(

@@ -19,7 +19,7 @@ impl QiroApp {
         div()
             .flex()
             .flex_col()
-            .gap(px(12.))
+            .gap(px(crate::ui::settings_window::rows::CARD_GAP))
             .child(self.customize_look(cx))
             .child(self.customize_chats(cx))
             .into_any_element()

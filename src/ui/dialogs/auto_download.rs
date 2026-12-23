@@ -7,6 +7,7 @@
 
 use super::super::app::QiroApp;
 use super::super::index_sliders::StepSlider;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
 use crate::ui::settings_window::rows::{group, link_row, switch_row};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
@@ -216,6 +217,7 @@ impl QiroApp {
             .ghost()
             .flex_1()
             .h(px(40.))
+            .pl(px(crate::ui::settings_window::rows::ROW_TEXT_X))
             .disabled(paused)
             .accessibility_label(title)
             .child(
@@ -225,7 +227,14 @@ impl QiroApp {
                     .gap_3()
                     .w_full()
                     .child(crate::ui::pressable::row_icon(source_icon(source)).text_color(muted))
-                    .child(div().flex_1().min_w_0().text_sm().truncate().child(title))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_size(ROW_TITLE_SIZE)
+                            .truncate()
+                            .child(title),
+                    )
                     .child(Icon::new(IconName::ChevronRight).size_4().text_color(muted)),
             )
             .on_click(cx.listener(move |this, _, _, cx| this.open_auto_download(source, cx)));
@@ -370,7 +379,7 @@ impl QiroApp {
         div()
             .flex()
             .flex_col()
-            .gap_4()
+            .gap(px(crate::ui::settings_window::rows::CARD_GAP))
             .child(div().text_lg().font_semibold().child(source_title(source)))
             .child(group(Some(tr(keys::MEDIA_AUTO_TITLE)), download))
             .child(group(Some(tr(keys::MEDIA_AUTO_PLAY)), autoplay))
@@ -455,7 +464,7 @@ impl QiroApp {
                 div()
                     .px_3()
                     .py_2()
-                    .text_sm()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(keys::Q_AUTO_DOWNLOAD_NO_CHATS)),
             );
@@ -484,7 +493,7 @@ impl QiroApp {
         div()
             .flex()
             .flex_col()
-            .gap_4()
+            .gap(px(crate::ui::settings_window::rows::CARD_GAP))
             .child(
                 div()
                     .text_lg()

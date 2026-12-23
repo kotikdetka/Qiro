@@ -108,7 +108,7 @@ impl QiroApp {
         div()
             .flex()
             .flex_col()
-            .gap_6()
+            .gap(px(crate::ui::settings_window::rows::CARD_GAP))
             .w_full()
             .children(password_check)
             .child(group(Some(tr(keys::Q_SETTINGS_PRIVACY_SECURITY)), security))

@@ -9,9 +9,10 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::chat_theme::{accent, bg_canvas, bg_subtle, text_muted, warning};
+use super::chat_theme::{accent, bg_subtle, text_muted, warning};
 use super::paid_reaction_state::PaidBox;
 use super::shell::{DialogKind, QiroShell};
+use crate::ui::chrome::bars::BarLine;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
@@ -270,9 +271,7 @@ impl QiroApp {
                 .px_3()
                 .py_1()
                 .min_h(px(48.))
-                .border_b_1()
-                .border_color(cx.theme().border)
-                .bg(bg_canvas())
+                .map(|this| self.bar_frame(this, BarLine::Under, cx))
                 .child(super::earn::star_icon(22.))
                 .child(
                     div()

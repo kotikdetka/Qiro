@@ -4,10 +4,11 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::QiroApp;
-use super::rows::{danger_row, group, info_row, link_row, switch_row};
+use super::rows::{ROW_TITLE_SIZE, danger_row, group, info_row, link_row, switch_row};
 use crate::ui::dialogs::edit_profile::ProfileField;
 use crate::ui::navigation::NavigationAction as Nav;
 use crate::ui::profile_photo_sources::{PhotoTarget, SourceMode};
+use crate::ui::settings_window::rows::ROW_CAPTION_SIZE;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
@@ -208,7 +209,7 @@ impl QiroApp {
         div()
             .flex()
             .flex_col()
-            .gap_6()
+            .gap(px(crate::ui::settings_window::rows::CARD_GAP))
             .w_full()
             .child(self.setting_spot(&["account.photo"], self.account_header(&profile, cx), cx))
             .children(suggestion.map(|card| {
@@ -288,7 +289,7 @@ impl QiroApp {
                 .cursor_pointer()
                 .role(gpui_kit::Role::Button)
                 .hover(move |s| s.bg(hover))
-                .text_size(px(15.))
+                .text_size(ROW_TITLE_SIZE)
                 .font_medium()
         };
         let mut list = div().flex().flex_col();
@@ -413,7 +414,7 @@ impl QiroApp {
                 this.child(
                     div()
                         .px_1()
-                        .text_xs()
+                        .text_size(ROW_CAPTION_SIZE)
                         .text_color(cx.theme().muted_foreground)
                         .child(notice),
                 )
@@ -492,7 +493,7 @@ impl QiroApp {
             )
             .child(
                 div()
-                    .text_sm()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_color(cx.theme().muted_foreground)
                     .child(detail),
             )

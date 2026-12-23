@@ -471,8 +471,19 @@ impl Session {
             |topic| {
                 topic.is_pinned = update.is_pinned;
                 topic.notification_settings = update.notification_settings;
-                topic.unread_mention_count = update.unread_mention_count;
-                topic.unread_reaction_count = update.unread_reaction_count;
+                let (chat, id) = (update.chat_id, update.forum_topic_id);
+                topic.unread_mention_count = self.private_reads.mentions(
+                    chat,
+                    id,
+                    topic.unread_mention_count,
+                    update.unread_mention_count,
+                );
+                topic.unread_reaction_count = self.private_reads.reactions(
+                    chat,
+                    id,
+                    topic.unread_reaction_count,
+                    update.unread_reaction_count,
+                );
                 if update.last_read_inbox_message_id > topic.last_read_inbox_message_id {
                     topic.last_read_inbox_message_id = update.last_read_inbox_message_id;
                     settle_topic_unread(topic);
@@ -529,6 +540,12 @@ impl Session {
             return;
         }
         self.keep_dirty_topic_drafts(chat_id, std::slice::from_mut(&mut topic));
+        let shown = self.threads.forum_topics.get(&chat_id.0).and_then(|known| {
+            known
+                .iter()
+                .find(|t| t.forum_topic_id == topic.forum_topic_id)
+        });
+        self.private_reads.topic(chat_id, shown, &mut topic);
         settle_topic_unread(&mut topic);
         trace_topic_unread("getForumTopic", chat_id.0, &topic);
         self.threads.forum_topics.update(chat_id.0, |topics| {

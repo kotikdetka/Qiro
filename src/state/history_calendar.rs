@@ -65,6 +65,15 @@ pub enum CalendarPaging {
     Exhausted,
 }
 
+/// What the calendar box shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CalendarPage {
+    /// The days of the month it is on.
+    Days,
+    /// The month and year drums, on this month; Show or Cancel leaves it.
+    Choose(YearMonth),
+}
+
 /// One open calendar box.
 #[derive(Debug, Clone)]
 pub struct HistoryCalendar {
@@ -73,6 +82,7 @@ pub struct HistoryCalendar {
     /// filter), so only a media filter highlights days.
     pub media: SearchMediaKind,
     pub month: YearMonth,
+    pub page: CalendarPage,
     /// Local day number -> the first message of that day.
     pub days: BTreeMap<i64, CalendarDay>,
     /// `from_message_id` for the next older page.
@@ -89,6 +99,7 @@ impl HistoryCalendar {
             chat_id,
             media,
             month: YearMonth::of(now),
+            page: CalendarPage::Days,
             days: BTreeMap::new(),
             oldest_loaded: MessageId(0),
             paging: if media == SearchMediaKind::All {
@@ -184,6 +195,7 @@ impl HistoryCalendar {
 
     pub fn show_month(&mut self, month: YearMonth) {
         self.month = month;
+        self.page = CalendarPage::Days;
     }
 }
 

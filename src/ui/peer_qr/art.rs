@@ -6,19 +6,20 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::super::app::QiroApp;
+use super::code_view::{Before, Code, millis};
 use super::qr_path::{QrGrid, qr_svg};
 use gpui_kit::*;
-use qiro::peer_qr::appearance::{GRADIENT_RADIUS_TO_CARD, GRADIENT_STEPS, gradient_stops};
+use qiro::peer_qr::appearance::{
+    GRADIENT_RADIUS_TO_CARD, GRADIENT_STEPS, PeerQrColors, gradient_stops,
+};
 use qiro::peer_qr::color::Rgb;
 use qiro::peer_qr::layout::{CARD_WIDTH, card_layout};
+use qiro::peer_qr::motion::{Wave, mix_colors};
 use smallvec::SmallVec;
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-/// A new backdrop fades in over the old one (tdesktop animates the
-/// appearance change).
-pub(super) const BACKDROP_FADE: Duration = Duration::from_millis(220);
 /// The gradient is smooth, so it is made at half the logical size and
 /// drawn scaled up.
 const BACKDROP_SCALE: f64 = 0.5;
@@ -33,20 +34,21 @@ pub(super) fn backdrop_radius() -> f64 {
     f64::from(GRADIENT_RADIUS_TO_CARD) * CARD_WIDTH
 }
 
-enum Slot {
+enum Slot<T = Arc<RenderImage>> {
     /// Being made off the UI thread; dropping the slot cancels the work.
     Loading {
         _job: Task<()>,
     },
     Ready {
-        image: Arc<RenderImage>,
+        image: T,
+        /// When it came up, or came back up.
         at: Instant,
     },
     Failed,
 }
 
-impl Slot {
-    fn ready(&self) -> Option<(Arc<RenderImage>, Instant)> {
+impl<T: Clone> Slot<T> {
+    fn ready(&self) -> Option<(T, Instant)> {
         match self {
             Slot::Ready { image, at } => Some((image.clone(), *at)),
             Slot::Loading { .. } | Slot::Failed => None,
@@ -54,24 +56,45 @@ impl Slot {
     }
 }
 
+/// A code's picture and the modules it shows.
+type CodeArt = (Arc<RenderImage>, Arc<QrGrid>);
+
 /// The open box's pictures, newest last.
 #[derive(Default)]
 pub(super) struct Art {
     backdrops: Vec<((Rgb, Rgb), Slot)>,
-    codes: Vec<((String, Rgb), Slot)>,
+    codes: Vec<((String, Rgb), Slot<CodeArt>)>,
+    /// When the box got its first code.
+    began: Option<Instant>,
     stills: HashMap<String, Slot>,
 }
 
 /// Keep the shown picture and the one it replaces.
 const KEEP: usize = 2;
 
-fn trim<K>(list: &mut Vec<(K, Slot)>) {
+fn trim<K, T: Clone>(list: &mut Vec<(K, Slot<T>)>, picture: impl Fn(T) -> Arc<RenderImage>) {
     while list.len() > KEEP {
         let (_, slot) = list.remove(0);
-        if let Slot::Ready { image, .. } = slot {
-            super::super::image_budget::retire_all([image]);
+        if let Some((made, _)) = slot.ready() {
+            super::super::image_budget::retire_all([picture(made)]);
         }
     }
+}
+
+/// Whether `key` is in `list`. One that comes back up moves to the end, as
+/// if just made, so it takes over from the last one shown.
+fn bring_up<K: PartialEq, T>(list: &mut Vec<(K, Slot<T>)>, key: &K) -> bool {
+    let Some(index) = list.iter().position(|(k, _)| k == key) else {
+        return false;
+    };
+    if index + 1 < list.len() {
+        let (key, mut slot) = list.remove(index);
+        if let Slot::Ready { at, .. } = &mut slot {
+            *at = Instant::now();
+        }
+        list.push((key, slot));
+    }
+    true
 }
 
 impl Art {
@@ -80,10 +103,14 @@ impl Art {
         let images = self
             .backdrops
             .drain(..)
-            .map(|(_, slot)| slot)
-            .chain(self.codes.drain(..).map(|(_, slot)| slot))
-            .filter_map(|slot| slot.ready().map(|(image, _)| image))
+            .filter_map(|(_, slot)| slot.ready().map(|(image, _)| image))
+            .chain(
+                self.codes
+                    .drain(..)
+                    .filter_map(|(_, slot)| slot.ready().map(|((image, _), _)| image)),
+            )
             .collect::<Vec<_>>();
+        self.began = None;
         super::super::image_budget::retire_all(images);
         // Only the stills Qiro drew are here; a set's sprites stay in its atlas.
         let stills = std::mem::take(&mut self.stills);
@@ -165,6 +192,32 @@ fn rasterize(
         .ok()
 }
 
+/// The place of what to draw for `key`: its own picture, or the last one
+/// made while it is on its way. `None` when it failed.
+fn shown_index<K: PartialEq, T>(list: &[(K, Slot<T>)], key: &K) -> Option<usize> {
+    let ready = |slot: &Slot<T>| matches!(slot, Slot::Ready { .. });
+    match list.iter().position(|(k, _)| k == key) {
+        Some(index) if list.get(index).is_some_and(|(_, slot)| ready(slot)) => Some(index),
+        Some(index)
+            if list
+                .get(index)
+                .is_some_and(|(_, slot)| matches!(slot, Slot::Failed)) =>
+        {
+            None
+        }
+        _ => list.iter().rposition(|(_, slot)| ready(slot)),
+    }
+}
+
+/// One frame of the backdrop.
+pub(super) struct Backdrop {
+    pub(super) image: Option<Arc<RenderImage>>,
+    /// The one it spreads over, the wave, and how old that is.
+    pub(super) before: Option<(Arc<RenderImage>, Wave, f64)>,
+    /// The colors drawn over it.
+    pub(super) colors: PeerQrColors,
+}
+
 impl QiroApp {
     /// Start making what the open box draws and has not got yet: its
     /// backdrop, its code and the stills of the picked emoji.
@@ -200,7 +253,7 @@ impl QiroApp {
     fn ensure_qr_backdrop(&mut self, center: Rgb, edge: Rgb, cx: &mut Context<Self>) {
         let key = (center, edge);
         let art = &mut self.peer_qr.art;
-        if art.backdrops.iter().any(|(k, _)| *k == key) {
+        if bring_up(&mut art.backdrops, &key) {
             return;
         }
         let job = self.run_off_ui_held(
@@ -212,7 +265,7 @@ impl QiroApp {
                         image,
                         at: Instant::now(),
                     };
-                    trim(&mut art.backdrops);
+                    trim(&mut art.backdrops, |image| image);
                 }
                 cx.notify();
             },
@@ -227,7 +280,7 @@ impl QiroApp {
     fn ensure_qr_code(&mut self, link: &str, ink: Rgb, side: f64, cx: &mut Context<Self>) {
         let key = (link.to_string(), ink);
         let art = &mut self.peer_qr.art;
-        if art.codes.iter().any(|(k, _)| *k == key) {
+        if bring_up(&mut art.codes, &key) {
             return;
         }
         let renderer = cx.svg_renderer();
@@ -237,12 +290,9 @@ impl QiroApp {
         let job = self.run_off_ui_held(
             move || {
                 let grid = QrGrid::encode(&link)?;
-                rasterize(
-                    &renderer,
-                    &qr_svg(&grid, side, ink.to_hex()),
-                    pixels,
-                    pixels,
-                )
+                let svg = qr_svg(&grid, side, ink.to_hex());
+                let image = rasterize(&renderer, &svg, pixels, pixels)?;
+                Some((image, Arc::new(grid)))
             },
             move |this, image, cx| {
                 let art = &mut this.peer_qr.art;
@@ -254,7 +304,8 @@ impl QiroApp {
                         },
                         None => Slot::Failed,
                     };
-                    trim(&mut art.codes);
+                    trim(&mut art.codes, |(image, _)| image);
+                    art.began.get_or_insert_with(Instant::now);
                 }
                 cx.notify();
             },
@@ -297,55 +348,68 @@ impl QiroApp {
             .insert(emoji.to_string(), Slot::Loading { _job: job });
     }
 
-    /// The backdrop layers to draw, bottom first, each with its opacity:
-    /// the previous backdrop under a new one while it fades in.
-    pub(super) fn qr_backdrops(
+    /// The backdrop now: the one for `(center, edge)`, or the one it
+    /// replaces until it is made. A new one spreads from the card over
+    /// `farthest` points.
+    pub(super) fn qr_backdrop_frame(
         &self,
         center: Rgb,
         edge: Rgb,
+        farthest: f64,
         now: Instant,
-    ) -> Vec<(Arc<RenderImage>, f32)> {
-        let key = (center, edge);
-        let ready: Vec<_> = self
-            .peer_qr
-            .art
-            .backdrops
-            .iter()
-            .filter_map(|(k, slot)| slot.ready().map(|ready| (*k == key, ready)))
-            .collect();
-        let wanted = ready.iter().find(|(current, _)| *current);
-        let older = ready.iter().rev().find(|(current, _)| !*current);
-        let mut layers = Vec::new();
-        match (wanted, older) {
-            (Some((_, (image, at))), Some((_, (old, _)))) => {
-                let shown = now.duration_since(*at).as_secs_f32() / BACKDROP_FADE.as_secs_f32();
-                if shown < 1. {
-                    layers.push((old.clone(), 1.));
-                }
-                layers.push((image.clone(), shown.clamp(0., 1.)));
-            }
-            (Some((_, (image, _))), None) => layers.push((image.clone(), 1.)),
-            (None, Some((_, (old, _)))) => layers.push((old.clone(), 1.)),
-            (None, None) => {}
+        animate: bool,
+    ) -> Backdrop {
+        let list = &self.peer_qr.art.backdrops;
+        let shown = shown_index(list, &(center, edge));
+        let entry = |index: usize| {
+            let ((center, edge), slot) = list.get(index)?;
+            let (image, at) = slot.ready()?;
+            Some((image, at, PeerQrColors::compute(*center, *edge)))
+        };
+        let Some((image, at, colors)) = shown.and_then(entry) else {
+            return Backdrop {
+                image: None,
+                before: None,
+                colors: PeerQrColors::compute(center, edge),
+            };
+        };
+        let wave = Wave::at(millis(at, now), farthest).filter(|_| animate);
+        let before = shown
+            .and_then(|index| (0..index).rev().find_map(entry))
+            .zip(wave);
+        Backdrop {
+            image: Some(image),
+            colors: before.as_ref().map_or(colors, |((_, _, from), wave)| {
+                mix_colors(from, &colors, wave.blend)
+            }),
+            before: before.map(|((image, _, _), wave)| (image, wave, millis(at, now))),
         }
-        layers
     }
 
     /// The code for `link` in `ink`, or the one it replaces while the new
     /// one is made. A code that failed draws nothing: the old one is
     /// another link's, and Copy and Share carry the new link.
-    pub(super) fn qr_code_image(&self, link: &str, ink: Rgb) -> Option<Arc<RenderImage>> {
+    pub(super) fn qr_code(&self, link: &str, ink: Rgb) -> Option<Code> {
         let codes = &self.peer_qr.art.codes;
-        let wanted = codes.iter().find(|(k, _)| k.0 == link && k.1 == ink);
-        match wanted.map(|(_, slot)| slot) {
-            Some(Slot::Ready { image, .. }) => Some(image.clone()),
-            Some(Slot::Failed) => None,
-            Some(Slot::Loading { .. }) | None => codes
-                .iter()
-                .rev()
-                .find_map(|(_, slot)| slot.ready())
-                .map(|(image, _)| image),
-        }
+        let index = shown_index(codes, &(link.to_string(), ink))?;
+        let ((link, _), slot) = codes.get(index)?;
+        let ((image, grid), shown) = slot.ready()?;
+        let before = codes
+            .iter()
+            .take(index)
+            .rev()
+            .find_map(|((old, _), slot)| slot.ready().map(|(made, _)| (old, made)));
+        Some(Code {
+            image,
+            grid,
+            shown,
+            began: self.peer_qr.art.began?,
+            before: match before {
+                None => Before::Nothing,
+                Some((old, (image, _))) if old == link => Before::Ink(image),
+                Some((_, (image, grid))) => Before::Link(image, grid),
+            },
+        })
     }
 
     /// The picture of `emoji` in the pattern: the emoji set's sprite, or

@@ -532,7 +532,7 @@ pub(super) mod tests {
                 assert_eq!(word.len(), 1, "{word:?}");
                 let width = word[0].size.width;
                 assert!(
-                    (width - px(4. * 8.4)).abs() < px(0.5),
+                    (width - px(4. * 7.8)).abs() < px(0.5),
                     "four letters wide: {width:?}"
                 );
                 assert!(
@@ -553,8 +553,8 @@ pub(super) mod tests {
                 let split = input.read(cx).range_to_rects(&(from..hello + 3));
                 assert_eq!(split.len(), 2, "{split:?}");
                 assert!(split[0].right() < split[1].left());
-                assert!((split[0].size.width - px(3. * 8.4)).abs() < px(0.5));
-                assert!((split[1].size.width - px(2. * 8.4)).abs() < px(0.5));
+                assert!((split[0].size.width - px(3. * 7.8)).abs() < px(0.5));
+                assert!((split[1].size.width - px(2. * 7.8)).abs() < px(0.5));
             })
             .unwrap();
         });

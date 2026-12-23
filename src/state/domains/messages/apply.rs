@@ -159,6 +159,9 @@ impl Session {
                     .chats
                     .get(&chat_id.0)
                     .map_or(0, |chat| chat.unread_reaction_count);
+                let unread_reaction_count =
+                    self.private_reads
+                        .reactions(chat_id.0, 0, previous, unread_reaction_count);
                 self.chats
                     .entry(chat_id.0)
                     .or_insert_with(|| placeholder_chat(chat_id))

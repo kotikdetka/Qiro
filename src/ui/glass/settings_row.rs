@@ -4,6 +4,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use crate::ui::QiroApp;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::tag::Tag;
 use gpui_kit::component::theme::ActiveTheme;
@@ -62,17 +63,20 @@ impl QiroApp {
                     .min_w_0()
                     .gap_0p5()
                     .child(
-                        h_flex().gap_2().child(div().text_sm().child(label)).child(
-                            Tag::secondary()
-                                .outline()
-                                .small()
-                                .child(tr(keys::Q_PREFS_GLASS_EXPERIMENTAL)),
-                        ),
+                        h_flex()
+                            .gap_2()
+                            .child(div().text_size(ROW_TITLE_SIZE).child(label))
+                            .child(
+                                Tag::secondary()
+                                    .outline()
+                                    .small()
+                                    .child(tr(keys::Q_PREFS_GLASS_EXPERIMENTAL)),
+                            ),
                     )
                     .child(
                         div()
                             .debug_selector(|| "appearance-glass-caption".into())
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(cx.theme().muted_foreground)
                             .when(paused, |this| this.text_color(cx.theme().foreground))
                             .child(tr(caption(look))),

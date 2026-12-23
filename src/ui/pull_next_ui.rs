@@ -603,7 +603,7 @@ impl QiroApp {
         let palette = self.history.palette.get();
         let (bg, fg) = super::chat_palette::with_palette(palette, false, || {
             (
-                super::chat_palette::service_bg(cx.theme().secondary),
+                super::chat_palette::service_bg(),
                 cx.theme().secondary_foreground,
             )
         });

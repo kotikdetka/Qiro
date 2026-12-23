@@ -114,7 +114,7 @@ fn photo_tile(
         .size(side)
         .flex_none()
         .rounded_full()
-        .overflow_hidden()
+        .clip_rounded()
         .bg(fill_muted())
         .role(gpui_kit::Role::Button)
         .aria_label(tr(keys::Q_MISC_OPEN_PHOTO))

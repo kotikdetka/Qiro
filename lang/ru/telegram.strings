@@ -715,6 +715,10 @@
 "lng_cloud_password_wrong" = "Неверный облачный пароль";
 "lng_collectible_learn_more" = "Подробнее";
 "lng_collectible_phone_copied" = "Телефон скопирован в буфер обмена.";
+"lng_collectible_phone_info" = "Этот номер приобретён на платформе **Fragment** {date} за {price}";
+"lng_collectible_phone_title" = "{phone} — коллекционный номер телефона, принадлежащий";
+"lng_collectible_username_info" = "Это имя приобретено на платформе **Fragment** {date} за {price}";
+"lng_collectible_username_title" = "{username} — коллекционное имя пользователя, принадлежащее";
 "lng_comments_header#one" = "{count} комментарий";
 "lng_comments_header#few" = "{count} комментария";
 "lng_comments_header#many" = "{count} комментариев";

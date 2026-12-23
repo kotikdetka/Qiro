@@ -892,3 +892,9 @@ The blend between the base and hover fills is a premultiplied lerp
 (`blend_hover_fill`): a transparent base (often transparent white) would
 otherwise tint the fade and flash lighter than the end colour. Test:
 `hover_fade_tests` (the crate's own test target does not build here; the math was checked separately).
+
+## A short list at the bottom
+
+`elements/list.rs`: `ListState::rest_at_end` lays a list that is shorter than
+its viewport against the bottom edge; a long one is unchanged. Test:
+`src/ui/history_preload_tests.rs`.

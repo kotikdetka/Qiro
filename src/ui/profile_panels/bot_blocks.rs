@@ -152,7 +152,8 @@ fn mini_app_terms(cx: &mut Context<QiroApp>) -> AnyElement {
     let app = cx.entity().downgrade();
     div()
         .px_4()
-        .text_xs()
+        .text_sm()
+        .text_center()
         .text_color(cx.theme().muted_foreground)
         .child(
             InteractiveText::new(

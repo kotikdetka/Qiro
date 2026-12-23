@@ -6,6 +6,7 @@
 
 use super::app::QiroApp;
 use super::group_panels::format_phone;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
 use gpui_kit::component::button::*;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
@@ -52,13 +53,13 @@ impl QiroApp {
                 .bg(fill)
                 .child(
                     div()
-                        .text_sm()
+                        .text_size(ROW_TITLE_SIZE)
                         .font_semibold()
                         .child(qiro::phone_suggestion::title(&phone)),
                 )
                 .child(
                     div()
-                        .text_xs()
+                        .text_size(ROW_CAPTION_SIZE)
                         .text_color(muted)
                         .child(qiro::phone_suggestion::about()),
                 )
@@ -96,7 +97,7 @@ impl QiroApp {
                     this.child(
                         div()
                             .pt_1()
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .child(qiro::phone_suggestion::change_note()),
                     )
                 })

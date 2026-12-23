@@ -94,7 +94,7 @@ fn settings_fade_in_and_out_and_leave_no_picture(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn another_chat_fades_in_the_lines_look(cx: &mut TestAppContext) {
+fn another_chat_opens_at_once(cx: &mut TestAppContext) {
     let _prefs = own_appearance_prefs("qiro-layer-fade-chat");
     let (app, mut vcx) = new_app(cx);
     let vcx = &mut vcx;
@@ -107,8 +107,6 @@ fn another_chat_fades_in_the_lines_look(cx: &mut TestAppContext) {
         cx.notify();
     });
     frames(vcx);
-    assert!(fading(&app, vcx));
-    pass(vcx, ENTER);
     assert!(!fading(&app, vcx));
 }
 

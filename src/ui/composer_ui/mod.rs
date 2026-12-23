@@ -27,9 +27,11 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 use std::time::Duration;
 /// The composer's icon buttons (attach, emoji): a ghost button whose look
-/// doesn't change under the pointer or on press (user's call).
+/// has no plate; only the icon brightens under the pointer.
 pub(in crate::ui) fn still_icon_button(cx: &App) -> ButtonCustomVariant {
-    ButtonCustomVariant::new(cx).foreground(cx.theme().secondary_foreground)
+    ButtonCustomVariant::new(cx)
+        .foreground(crate::ui::chat_theme::text_faint().into())
+        .hover_foreground(crate::ui::chat_theme::icon_over().into())
 }
 
 pub(super) fn apply_ready_stickers(session: &mut Session, sink: &Arc<MemorySink>, seq: &AtomicU64) {
@@ -476,13 +478,13 @@ impl QiroApp {
     }
 }
 
-/// A Qiro attach-menu row: the shared row icon, 14px label, 32 tall.
+/// A Qiro attach-menu row: the shared row icon, 13px label, 32 tall.
 fn attach_menu_row(label: impl Into<SharedString>, icon: Icon) -> impl IntoElement {
     h_flex()
         .h(px(32.))
         .gap(px(12.))
         .items_center()
-        .text_size(px(14.))
+        .text_size(px(13.))
         .child(super::pressable::row_icon(icon))
         .child(label.into())
 }

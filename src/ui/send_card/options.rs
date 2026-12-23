@@ -165,7 +165,6 @@ impl QiroApp {
             ));
             let remember = Checkbox::new("send-card-remember")
                 .label(tr(keys::Q_CHAT_REMEMBER_CHOICE))
-                .small()
                 .checked(choices.remember)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.toggle_remember_media_grouping(cx);

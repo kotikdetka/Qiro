@@ -3,18 +3,20 @@
 //! `wallet/wallet_card_view_motion.cpp`): the window dims, the card slides
 //! out of the pill on its side, then turns upright with a small spring
 //! while it glides to the middle and grows to full size. The line about
-//! the balance fades in above it and, on your own profile, "Open My
-//! Wallet" under it. The card itself is painted in `wallet_card_paint`.
+//! the balance fades in above it and, under it, "Open My Wallet" on your
+//! own profile or "Send Money" on another's. The card itself is painted in `wallet_card_paint`.
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
 use super::dismiss_layer::DismissLayer;
 use super::motion::interface_animations_off;
 use super::wallet_card_paint::{CARD_H, CARD_W, Face, Pose, paint_card};
-use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::{ActiveTheme, Icon};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use qiro::lang::{keys, tr, tr_with};
+use qiro::ton_wallet::WalletSurface;
 use std::time::Duration;
 
 /// `walletCardViewSkip`: label to card, card to button.
@@ -97,11 +99,8 @@ fn group_address(address: &str) -> Option<(SharedString, SharedString)> {
 
 /// The balance as whole and fraction (`12` and `,5`).
 fn balance_parts(nano: i64) -> (SharedString, SharedString) {
-    let amount = qiro::premium_hub::ton::gram_balance_short(nano);
-    match amount.split_once('.') {
-        Some((whole, fraction)) => (whole.to_string().into(), format!(",{fraction}").into()),
-        None => (amount.into(), SharedString::default()),
-    }
+    let (whole, fraction) = qiro::ton_wallet::balance_parts(nano);
+    (whole.into(), fraction.into())
 }
 
 /// The pill the card comes out of (`ComputeSlot`): the card's height
@@ -233,7 +232,6 @@ impl QiroApp {
             .map(|user| user.display_name())
             .unwrap_or_default()
             .into();
-        let amount = qiro::premium_hub::ton::gram_balance_short(view.balance_nano);
         let address = session.and_then(|s| {
             if is_self {
                 s.ton_wallet.own.data().map(|w| w.address.as_str())
@@ -242,6 +240,11 @@ impl QiroApp {
             }
         });
         let (whole, fraction) = balance_parts(view.balance_nano);
+        let amount = format!("{whole}{fraction}");
+        // Money goes to a wallet we know the address of.
+        let can_send = !is_self
+            && session.is_some_and(|s| s.ton_wallet.profile_address(view.user_id).is_some());
+        let has_button = is_self || can_send;
         let face = Face {
             name: name.clone(),
             whole,
@@ -260,7 +263,7 @@ impl QiroApp {
 
         let viewport = window.viewport_size();
         let (win_w, win_h) = (f32::from(viewport.width), f32::from(viewport.height));
-        let below = if is_self {
+        let below = if has_button {
             SKIP + BUTTON_H + BUTTON_OUTLINE
         } else {
             0.
@@ -273,7 +276,7 @@ impl QiroApp {
         let (scrim, plate, muted, outline) = (
             theme.overlay,
             theme.background.opacity(0.85),
-            theme.foreground,
+            theme.muted_foreground,
             theme.background,
         );
 
@@ -324,14 +327,14 @@ impl QiroApp {
                 div()
                     .px(px(12.))
                     .py(px(6.))
-                    .rounded(px(16.))
+                    .rounded(px(24.))
                     .bg(plate)
                     .text_center()
                     .text_size(px(13.))
                     .text_color(muted)
                     .child(label),
             );
-        let button_el = is_self.then(|| {
+        let button_el = has_button.then(|| {
             div()
                 .absolute()
                 .top(px(LABEL_H + SKIP + CARD_H + SKIP - BUTTON_OUTLINE))
@@ -345,14 +348,26 @@ impl QiroApp {
                         .bg(outline)
                         .child(
                             Button::new("wallet-card-open")
-                                .label(tr(keys::WALLET_DETAILS_OPEN_WALLET))
+                                .label(tr(if is_self {
+                                    keys::WALLET_DETAILS_OPEN_WALLET
+                                } else {
+                                    keys::WALLET_PROFILE_SEND_MONEY
+                                }))
+                                .when(!is_self, |button| {
+                                    button
+                                        .icon(Icon::empty().path("icons/ton-gem.svg").size(px(18.)))
+                                })
                                 .primary()
                                 .rounded_full()
                                 .h(px(BUTTON_H))
                                 .px(px(24.))
-                                .on_click(cx.listener(|this, _, _, cx| {
+                                .on_click(cx.listener(move |this, _, _, cx| {
                                     this.close_wallet_card(cx);
-                                    this.open_grams(cx);
+                                    if is_self {
+                                        this.open_grams(cx);
+                                    } else {
+                                        this.show_wallet_notice(WalletSurface::SendMoney, cx);
+                                    }
                                 })),
                         ),
                 )

@@ -198,18 +198,16 @@ fn the_comments_sit_over_the_lower_half_of_the_picture(cx: &mut TestAppContext) 
     let (_app, mut vcx) = open_live(cx, "ready-live-story");
     let vcx = &mut vcx;
     let frame = find(vcx, "live-story-frame").expect("the stream frame");
-    assert_eq!(frame.size.width, px(360.));
-    assert_eq!(frame.size.height, px(640.));
     let comments = find(vcx, "live-story-comments").expect("the comments");
     // tdesktop: 8 px in from the left, the frame's width less 16, at most
     // half its height, ending 8 px above its bottom.
     assert_eq!(comments.left(), frame.left() + px(8.));
-    assert_eq!(comments.size.width, px(344.));
-    assert!(comments.size.height <= px(320.));
+    assert_eq!(comments.size.width, frame.size.width - px(16.));
+    assert!(comments.size.height <= frame.size.height / 2.);
     assert_eq!(comments.bottom(), frame.bottom() - px(8.));
-    // The paid comment is pinned at the top; the composer sits below.
+    // The paid comment is pinned under the header; the composer sits below.
     let pinned = find(vcx, "live-story-pinned-strip").expect("the pinned strip");
-    assert!(pinned.top() < frame.top() + px(20.));
+    assert_eq!(pinned.top(), frame.top() + px(64.));
     let composer = find(vcx, "live-story-composer").expect("the comment row");
     assert!(composer.top() >= frame.bottom());
 }

@@ -775,14 +775,14 @@ impl Session {
             && let Some(user) = self.user(user_id)
         {
             ids.push(user.profile_background_custom_emoji_id);
-            ids.extend(user.worn_gift.map(|gift| gift.pattern_id));
+            ids.extend(user.worn_gift.as_ref().map(|gift| gift.pattern_id));
         }
         if let Some(look) = self
             .info_panel_chat()
             .and_then(|id| self.chats_state.chat_looks.get(&id.0))
         {
             ids.push(look.profile_background_custom_emoji_id);
-            ids.extend(look.worn_gift.map(|gift| gift.pattern_id));
+            ids.extend(look.worn_gift.as_ref().map(|gift| gift.pattern_id));
         }
         // Your own status after your name in the main menu header, and
         // your cover's emoji (the color box previews it).

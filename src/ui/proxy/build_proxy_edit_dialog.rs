@@ -1,6 +1,7 @@
 //! Methods moved out of `proxy.rs` to keep files under 1000 lines.
 
 use super::*;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
 use qiro::lang::{keys, tr, tr_with};
 
 impl QiroApp {
@@ -58,13 +59,16 @@ impl QiroApp {
             // tdesktop shows the sponsor warning for MTProto and the web
             // warning for WEB right under the type radios.
             if matches!(kind, ProxyKind::Mtproto | ProxyKind::Web) {
-                body = body.child(div().text_xs().text_color(text_muted()).child(
-                    if kind == ProxyKind::Web {
-                        tr(keys::PROXY_WEB_WARNING)
-                    } else {
-                        tr(keys::PROXY_SPONSOR_WARNING)
-                    },
-                ));
+                body = body.child(
+                    div()
+                        .text_size(ROW_CAPTION_SIZE)
+                        .text_color(text_muted())
+                        .child(if kind == ProxyKind::Web {
+                            tr(keys::PROXY_WEB_WARNING)
+                        } else {
+                            tr(keys::PROXY_SPONSOR_WARNING)
+                        }),
+                );
             }
             if kind == ProxyKind::Web {
                 body = body.child(Self::editor_field(
@@ -118,7 +122,12 @@ impl QiroApp {
                     ));
             }
             if let Some(error) = error {
-                body = body.child(div().text_xs().text_color(danger()).child(error));
+                body = body.child(
+                    div()
+                        .text_size(ROW_CAPTION_SIZE)
+                        .text_color(danger())
+                        .child(error),
+                );
             }
             let mut footer = div().flex().items_center().gap_2();
             if let Some(id) = editing {
@@ -190,14 +199,14 @@ impl QiroApp {
             .child(
                 div()
                     .flex_none()
-                    .text_sm()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_color(cx.theme().muted_foreground)
                     .child(label),
             )
             .child(
                 div()
                     .min_w_0()
-                    .text_sm()
+                    .text_size(ROW_TITLE_SIZE)
                     .font_semibold()
                     .text_right()
                     .child(value),
@@ -282,7 +291,7 @@ impl QiroApp {
                         }
                     };
                     div()
-                        .text_sm()
+                        .text_size(ROW_TITLE_SIZE)
                         .font_semibold()
                         .text_color(color)
                         .child(text)
@@ -291,7 +300,7 @@ impl QiroApp {
                     Button::new("proxy-link-check")
                         .label(tr(keys::PROXY_BOX_CHECK_STATUS))
                         .ghost()
-                        .xsmall()
+                        .small()
                         .on_click(cx.listener(|this, _, _, cx| this.check_link_proxy(cx))),
                 ),
             };
@@ -305,7 +314,7 @@ impl QiroApp {
                         .gap_4()
                         .child(
                             div()
-                                .text_sm()
+                                .text_size(ROW_CAPTION_SIZE)
                                 .text_color(cx.theme().muted_foreground)
                                 .child(tr(keys::PROXY_BOX_STATUS)),
                         )
@@ -321,14 +330,14 @@ impl QiroApp {
                         .gap_2()
                         .child(
                             div()
-                                .text_xs()
+                                .text_size(ROW_CAPTION_SIZE)
                                 .text_color(text_muted())
                                 .child(tr(keys::PROXY_CHECK_IP_WARNING)),
                         )
                         .child(
                             Button::new("proxy-link-proceed")
                                 .label(tr(keys::PROXY_CHECK_IP_PROCEED))
-                                .xsmall()
+                                .small()
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.confirm_link_ip_warning(cx);
                                 })),
@@ -336,13 +345,16 @@ impl QiroApp {
                 );
             }
             if matches!(draft.kind, ProxyKind::Mtproto | ProxyKind::Web) {
-                body = body.child(div().text_xs().text_color(text_muted()).child(
-                    if draft.kind == ProxyKind::Web {
-                        tr(keys::PROXY_WEB_WARNING)
-                    } else {
-                        tr(keys::PROXY_SPONSOR_WARNING)
-                    },
-                ));
+                body = body.child(
+                    div()
+                        .text_size(ROW_CAPTION_SIZE)
+                        .text_color(text_muted())
+                        .child(if draft.kind == ProxyKind::Web {
+                            tr(keys::PROXY_WEB_WARNING)
+                        } else {
+                            tr(keys::PROXY_SPONSOR_WARNING)
+                        }),
+                );
             }
             let footer = div()
                 .flex()

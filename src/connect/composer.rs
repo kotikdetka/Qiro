@@ -405,17 +405,20 @@ impl<S: JsonSender> ConnectDriver<S> {
         self.maybe_view_messages_for(chat_id)
     }
 
+    /// Read `ids` for this account only: nothing is sent.
+    pub(crate) fn view_privately(&mut self, chat_id: ChatId, ids: &[MessageId]) {
+        self.session.read_privately(chat_id, ids);
+        self.session.mark_viewed(chat_id, ids);
+        self.session.private_reads.save(&self.paths.root);
+    }
+
     /// [`Self::maybe_view_open_messages`] for a chat on screen: the open
     /// chat or one shown in its own window.
     pub fn maybe_view_messages_for(
         &mut self,
         chat_id: ChatId,
     ) -> Result<Option<RequestId>, ConnectSendError> {
-        // Ghost: no read receipts; the chat stays unread here too.
-        if !self.chats_path_active()
-            || !self.session.chat_is_shown(chat_id)
-            || !crate::extras::read_allowed_in(chat_id.0)
-        {
+        if !self.chats_path_active() || !self.session.chat_is_shown(chat_id) {
             return Ok(None);
         }
         if !self
@@ -435,6 +438,12 @@ impl<S: JsonSender> ConnectDriver<S> {
         }
         let ids = self.session.message_ids_to_view(chat_id);
         if ids.is_empty() {
+            return Ok(None);
+        }
+        // Ghost: the rows are read here only. They count as viewed, so
+        // turning Ghost off with the chat open does not report them.
+        if !crate::extras::read_allowed_in(chat_id.0) {
+            self.view_privately(chat_id, &ids);
             return Ok(None);
         }
         let extra = self

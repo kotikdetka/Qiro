@@ -8,7 +8,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use crate::ids::{ChatId, RequestId};
-use crate::lang::{keys, tr};
+use crate::lang::{decimal_mark, keys, tr, tr_with};
 use serde_json::Value;
 
 /// A username or a phone number.
@@ -45,7 +45,8 @@ pub struct CollectibleInfo {
 
 /// `collectibleItemInfo` as TDLib sends it.
 pub fn parse_collectible_info(value: &Value) -> CollectibleInfo {
-    let int = |key: &str| value.get(key).and_then(Value::as_i64).unwrap_or(0);
+    // int64 amounts come as strings, int53 ones as numbers.
+    let int = |key: &str| crate::telegram::envelope::int53_or_zero(value.get(key));
     let text = |key: &str| {
         value
             .get(key)
@@ -202,26 +203,27 @@ pub fn format_entity(kind: CollectibleKind, entity: &str) -> String {
     }
 }
 
-/// `lng_collectible_*_title` around the already formatted entity.
-pub fn title_parts(kind: CollectibleKind) -> (&'static str, &'static str) {
+/// `lng_collectible_*_title`: "{entity} is a collectible … that belongs to".
+pub fn title(kind: CollectibleKind, entity: &str) -> String {
     match kind {
-        CollectibleKind::Username => (
-            "",
-            tr(keys::Q_CORE_IS_A_COLLECTIBLE_USERNAME_THAT_BELONGS_TO),
-        ),
-        CollectibleKind::Phone => (
-            "",
-            tr(keys::Q_CORE_IS_A_COLLECTIBLE_PHONE_NUMBER_THAT_BELONGS),
-        ),
+        CollectibleKind::Username => {
+            tr_with(keys::COLLECTIBLE_USERNAME_TITLE, &[("username", entity)])
+        }
+        CollectibleKind::Phone => tr_with(keys::COLLECTIBLE_PHONE_TITLE, &[("phone", entity)]),
     }
 }
 
-/// `lng_collectible_*_info` up to the date: "This username was bought on ".
-pub fn info_prefix(kind: CollectibleKind) -> &'static str {
-    match kind {
-        CollectibleKind::Username => tr(keys::Q_MONEY_COLLECTIBLE_USERNAME_BOUGHT),
-        CollectibleKind::Phone => tr(keys::Q_MONEY_COLLECTIBLE_PHONE_BOUGHT),
-    }
+/// `lng_collectible_*_info` with the date in place, as words: `**bold**`
+/// marks kept, `{price}` left for the caller to draw.
+pub fn info_words(kind: CollectibleKind, date: &str) -> Vec<String> {
+    let key = match kind {
+        CollectibleKind::Username => keys::COLLECTIBLE_USERNAME_INFO,
+        CollectibleKind::Phone => keys::COLLECTIBLE_PHONE_INFO,
+    };
+    tr_with(key, &[("date", date), ("price", "{price}")])
+        .split_whitespace()
+        .map(str::to_owned)
+        .collect()
 }
 
 /// The byte range of `word` in `sentence`, or `None` when a translation
@@ -267,13 +269,18 @@ pub fn crypto_text(info: &CollectibleInfo) -> String {
         minor.pop();
         chopped += 1;
     }
-    format!("{major}.{minor}")
+    format!("{major}{}{minor}", decimal_mark())
 }
 
-/// The fiat part, "(USD 12.34)": tdesktop writes it with the currency
-/// symbol; Qiro keeps the currency code its checkout uses.
+/// The fiat part, "$12.34": the currency's sign, or its code.
 pub fn fiat_text(info: &CollectibleInfo) -> String {
-    crate::telegram::envelope::format_payment_price(&info.currency, info.amount)
+    let code = info.currency.as_str();
+    let price = crate::telegram::envelope::format_payment_price(code, info.amount);
+    let sign = crate::ton_wallet::fiat::currency_symbol(code);
+    match price.strip_prefix(code).map(str::trim_start) {
+        Some(amount) if sign != code => format!("{sign}{amount}"),
+        _ => price,
+    }
 }
 
 #[cfg(test)]
@@ -301,12 +308,12 @@ mod tests {
         let info = parse_collectible_info(&json!({
             "@type": "collectibleItemInfo", "purchase_date": 1_700_000_000,
             "currency": "USD", "amount": 1234, "cryptocurrency": "TON",
-            "cryptocurrency_amount": 5_500_000_000_i64, "url": "https://fragment.com/username/x",
+            "cryptocurrency_amount": "5500000000", "url": "https://fragment.com/username/x",
         }));
         assert_eq!(info.purchase_date, 1_700_000_000);
         assert_eq!(info.url, "https://fragment.com/username/x");
         assert_eq!(crypto_text(&info), "5.50");
-        assert_eq!(fiat_text(&info), "USD 12.34");
+        assert_eq!(fiat_text(&info), "$12.34");
     }
 
     #[test]

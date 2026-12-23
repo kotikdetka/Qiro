@@ -346,7 +346,6 @@
 "qro_media_paste" = "Вставить";
 "qro_media_paste_from_the_clipboard" = "Вставить из буфера обмена?";
 "qro_media_pause" = "Пауза";
-"qro_media_paused" = "Приостановлено";
 "qro_media_photo" = "Фото {file_name}";
 "qro_media_pick_at_least_one_user" = "Выберите хотя бы одного пользователя для «Выбранных пользователей»";
 "qro_media_pin_stories" = "закрепить истории";

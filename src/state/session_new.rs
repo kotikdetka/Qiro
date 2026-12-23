@@ -17,6 +17,7 @@ impl Session {
             chat_order_sync: Default::default(),
             chat_list: Box::new(ChatListState::new()),
             chats_state: Box::new(ChatsState::new()),
+            private_reads: PrivateReads::default(),
             histories: HashMap::new(),
             history_pruning: HistoryPruning::default(),
             revision: 0,

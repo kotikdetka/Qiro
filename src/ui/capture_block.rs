@@ -14,7 +14,6 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use crate::ui::chrome::bars::BarLine;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::lang::{keys, tr};
@@ -144,7 +143,7 @@ impl QiroApp {
                 .gap_2()
                 .px_3()
                 .py_2()
-                .map(|this| self.tinted_bar_frame(this, BarLine::Under, cx))
+                .map(|this| self.tinted_tile_frame(this, cx))
                 .bg(cx.theme().secondary)
                 .text_xs()
                 .text_color(cx.theme().muted_foreground)

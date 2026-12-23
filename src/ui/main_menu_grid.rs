@@ -875,7 +875,7 @@ crate::ui::screenshot_demo::register_demos![
 /// `dialogs_menu_unread_dot`: 6 across, centre 24.8,9.8 of the 32 icon).
 /// `Some(muted)` draws the dot.
 fn burger_glyph(dot: Option<bool>) -> Div {
-    use crate::ui::chat_theme::{accent_strong, bg_badge_muted, text_muted, text_primary};
+    use crate::ui::chat_theme::{accent_strong, bg_badge_muted, icon_over, text_faint};
     let bar = |top: f32, width: f32| {
         div()
             .absolute()
@@ -884,8 +884,8 @@ fn burger_glyph(dot: Option<bool>) -> Div {
             .w(px(width))
             .h(px(1.5))
             .rounded_full()
-            .bg(text_muted())
-            .group_hover("main-menu", |style| style.bg(text_primary()))
+            .bg(text_faint())
+            .group_hover("main-menu", |style| style.bg(icon_over()))
     };
     div()
         .relative()

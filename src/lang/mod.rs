@@ -133,6 +133,19 @@ pub fn is_rtl() -> bool {
     with_current(|snapshot| snapshot.is_some_and(Snapshot::is_rtl))
 }
 
+/// The sign between a number's whole and decimal parts in the current
+/// language: "." where English writes one, "," elsewhere.
+pub fn decimal_mark() -> char {
+    const POINT: [&str; 9] = ["en", "zh", "ja", "ko", "he", "hi", "th", "ms", "fil"];
+    with_current(|snapshot| {
+        let point = snapshot.is_none_or(|s| {
+            let code = s.plural_code().split(['-', '_']).next().unwrap_or("en");
+            code.is_empty() || POINT.contains(&code)
+        });
+        if point { '.' } else { ',' }
+    })
+}
+
 /// The current pack's id; `"en"` for the built-in English.
 pub fn current_pack_id() -> String {
     with_current(|snapshot| snapshot.map_or_else(|| "en".to_string(), |s| s.pack_id().into()))

@@ -6,6 +6,7 @@ use crate::ui::app::QiroApp;
 use crate::ui::keybindings::bind_keys;
 use crate::ui::menu_states::MessageMenuState;
 use crate::ui::screenshot_demo::ScreenshotDemo;
+use crate::ui::selection_bar::SelectionExtra;
 use crate::ui::shell::QiroShell;
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt;
@@ -378,9 +379,10 @@ fn a_secret_chat_selection_offers_no_forward(cx: &mut TestAppContext) {
     make_secret(&app, vcx);
     select_message(&app, vcx);
     assert!(has(vcx, "selection-delete"));
-    assert!(has(vcx, "selection-copy"));
+    let extras = app.read_with(vcx, |app, _| app.selection_extras(CHAT));
+    assert!(extras.contains(&SelectionExtra::Copy));
     assert!(!has(vcx, "selection-forward"));
-    assert!(!has(vcx, "selection-report"));
+    assert!(!extras.contains(&SelectionExtra::Report));
 }
 
 fn select_message(app: &Entity<QiroApp>, cx: &mut VisualTestContext) {

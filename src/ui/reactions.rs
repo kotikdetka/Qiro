@@ -316,9 +316,10 @@ impl QiroApp {
             .child(strip)
             .child(
                 div()
-                    .text_xs()
+                    .text_size(super::settings_window::rows::ROW_CAPTION_SIZE)
                     .text_color(muted)
-                    .px_3()
+                    .pl(px(super::settings_window::rows::ROW_TEXT_X))
+                    .pr(px(18.))
                     .child(tr(keys::Q_MISC_USED_WHEN_DOUBLE_CLICK_IS)),
             )
             .into_any_element()

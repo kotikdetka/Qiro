@@ -2,7 +2,7 @@
 "qro_extras_ghost" = "Ghost";
 "qro_extras_ghost_about" = "Read chats without others seeing that you were online or read them.";
 "qro_extras_ghost_read" = "Don't mark as read";
-"qro_extras_ghost_read_about" = "No read receipts. The chat also stays unread on your side until you mark it read.";
+"qro_extras_ghost_read_about" = "No read receipts. On your side the chat becomes read and stays that way.";
 "qro_extras_ghost_online" = "Hide that I'm online";
 "qro_extras_ghost_online_about" = "Qiro keeps you offline while it is open.";
 "qro_extras_ghost_typing" = "Hide \"typing\"";

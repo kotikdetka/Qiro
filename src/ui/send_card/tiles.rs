@@ -518,7 +518,7 @@ impl QiroApp {
                         .flex_none()
                         .size(px(FILE_THUMB))
                         .rounded_md()
-                        .overflow_hidden()
+                        .clip_rounded()
                         .flex()
                         .items_center()
                         .justify_center()

@@ -39,9 +39,7 @@ pub(in crate::ui) fn intro_bubble(
         .pt(px(16.))
         .pb(px(16.))
         .rounded_xl()
-        .bg(crate::ui::chat_palette::service_bg(
-            theme.secondary.opacity(0.85),
-        ))
+        .bg(crate::ui::chat_palette::service_bg())
         .text_color(theme.secondary_foreground)
         .text_sm()
         .text_center()

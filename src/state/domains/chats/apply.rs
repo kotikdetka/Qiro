@@ -373,8 +373,9 @@ impl Session {
                     .chats
                     .entry(chat_id.0)
                     .or_insert_with(|| placeholder_chat(chat_id));
-                chat.last_read_inbox_message_id = last_read_inbox_message_id;
-                chat.unread_count = unread_count;
+                self.private_reads
+                    .chat_read(chat, last_read_inbox_message_id, unread_count);
+                let unread_count = chat.unread_count;
                 // Read here or on another device: whatever toast we showed
                 // for the chat is stale (tdesktop `clearFromHistory`).
                 if unread_count == 0 {
@@ -387,19 +388,31 @@ impl Session {
                 chat_id,
                 unread_mention_count,
             } => {
-                self.chats
+                let chat = self
+                    .chats
                     .entry(chat_id.0)
-                    .or_insert_with(|| placeholder_chat(chat_id))
-                    .unread_mention_count = unread_mention_count;
+                    .or_insert_with(|| placeholder_chat(chat_id));
+                chat.unread_mention_count = self.private_reads.mentions(
+                    chat_id.0,
+                    0,
+                    chat.unread_mention_count,
+                    unread_mention_count,
+                );
             }
             ChatsPayload::UpdateChatUnreadReactionCount {
                 chat_id,
                 unread_reaction_count,
             } => {
-                self.chats
+                let chat = self
+                    .chats
                     .entry(chat_id.0)
-                    .or_insert_with(|| placeholder_chat(chat_id))
-                    .unread_reaction_count = unread_reaction_count;
+                    .or_insert_with(|| placeholder_chat(chat_id));
+                chat.unread_reaction_count = self.private_reads.reactions(
+                    chat_id.0,
+                    0,
+                    chat.unread_reaction_count,
+                    unread_reaction_count,
+                );
             }
             // B15: poll-vote badge count (schema 1.8.67, lines 10457/10573).
             ChatsPayload::UpdateChatUnreadPollVoteCount {

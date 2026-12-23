@@ -1,6 +1,6 @@
 //! A profile's chosen cover (Telegram `profile_accent_color_id` and
-//! `profile_background_custom_emoji_id`): the color as a top-to-bottom
-//! gradient and the emoji repeated over it. The profile panel and the
+//! `profile_background_custom_emoji_id`): the color as a glow around the
+//! avatar and the emoji repeated over it. The profile panel and the
 //! color box's preview draw it the same way.
 #![deny(clippy::indexing_slicing)]
 
@@ -11,13 +11,14 @@ use gpui_kit::*;
 use qiro::telegram::envelope::WornGift;
 use qiro::theme_colorize::contrast;
 use std::path::PathBuf;
+use std::sync::Arc;
 
-/// The cover's colors (`0xRRGGBB`, top and bottom) and the emoji over it
+/// The cover's colors (`0xRRGGBB`, around the avatar and at the edges) and the emoji over it
 /// (0: none).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(in crate::ui) struct CoverLook {
-    pub(in crate::ui) top: u32,
-    pub(in crate::ui) bottom: u32,
+    center: u32,
+    pub(in crate::ui) edge: u32,
     emoji_id: i64,
     ink: PatternInk,
 }
@@ -44,7 +45,7 @@ impl PatternInk {
 
     /// Over a worn gift: its symbol color, darkened where that stands out
     /// more from the backdrop.
-    fn gift(gift: WornGift, dark: bool) -> Self {
+    fn gift(gift: &WornGift, dark: bool) -> Self {
         let keep = if dark { 115 } else { 95 };
         let shade = |shift: u32| ((gift.symbol >> shift & 0xff) * keep / 255) << shift;
         let darker = shade(16) | shade(8) | shade(0);
@@ -124,22 +125,23 @@ impl QiroApp {
             .profile_accent_colors
             .iter()
             .find(|color| color.id == color_id)?;
-        let (top, bottom) = color.cover_rgb(is_dark_palette())?;
+        // The first color lies at the edges, the second behind the avatar.
+        let (edge, center) = color.cover_rgb(is_dark_palette())?;
         Some(CoverLook {
-            top,
-            bottom,
+            center,
+            edge,
             emoji_id,
             ink: PatternInk::COLORED,
         })
     }
 
     /// The cover `peer` chose; a worn gift's backdrop wins over it.
-    fn peer_cover_look(&self, peer: ProfilePeer) -> Option<CoverLook> {
+    pub(in crate::ui) fn peer_cover_look(&self, peer: ProfilePeer) -> Option<CoverLook> {
         let (gift, color_id, emoji_id) = self.peer_cover_choice(peer)?;
         match gift {
             Some(gift) => Some(CoverLook {
-                top: gift.center,
-                bottom: gift.edge,
+                center: gift.center,
+                edge: gift.edge,
                 emoji_id: gift.pattern_id,
                 ink: PatternInk::gift(gift, is_dark_palette()),
             }),
@@ -148,24 +150,29 @@ impl QiroApp {
     }
 
     /// The worn gift, the profile color and the profile emoji of `peer`.
-    fn peer_cover_choice(&self, peer: ProfilePeer) -> Option<(Option<WornGift>, i32, i64)> {
+    fn peer_cover_choice(&self, peer: ProfilePeer) -> Option<(Option<&WornGift>, i32, i64)> {
         let session = self.session()?;
         match peer {
             ProfilePeer::User(id) => session.user(id).map(|user| {
                 (
-                    user.worn_gift,
+                    user.worn_gift.as_ref(),
                     user.profile_accent_color_id,
                     user.profile_background_custom_emoji_id,
                 )
             }),
             ProfilePeer::Chat(id) => session.chats_state.chat_looks.get(&id.0).map(|look| {
                 (
-                    look.worn_gift,
+                    look.worn_gift.as_ref(),
                     look.profile_accent_color_id,
                     look.profile_background_custom_emoji_id,
                 )
             }),
         }
+    }
+
+    /// The collectible `peer` wears as their emoji status.
+    pub(in crate::ui) fn worn_gift(&self, peer: ProfilePeer) -> Option<&WornGift> {
+        self.peer_cover_choice(peer)?.0
     }
 
     /// The peer's cover is colored: by a gift or by their profile color.
@@ -177,7 +184,12 @@ impl QiroApp {
     /// emoji shows, grey on the plain card.
     pub(in crate::ui) fn paint_peer_cover(&self, card: Div, peer: ProfilePeer) -> Div {
         if let Some(look) = self.peer_cover_look(peer) {
-            return paint_cover(card, look, self.cover_pattern(look, PANEL_AVATAR_CENTRE_Y));
+            return paint_cover(
+                card,
+                look,
+                PANEL_AVATAR_CENTRE_Y,
+                self.cover_pattern(look, PANEL_AVATAR_CENTRE_Y),
+            );
         }
         let emoji_id = self.peer_cover_choice(peer).map_or(0, |(_, _, id)| id);
         let ink = PatternInk::bare(is_dark_palette());
@@ -248,17 +260,67 @@ impl QiroApp {
     }
 }
 
-/// `card` painted with the cover: its gradient, white text, and the
-/// pattern under everything else it holds.
-pub(in crate::ui) fn paint_cover(card: Div, look: CoverLook, pattern: Option<AnyElement>) -> Div {
+/// The glow behind the avatar reaches this far from its centre.
+/// shortcut: a fixed size, Telegram Desktop takes half the header's height.
+const GLOW_RADIUS: u32 = 140;
+
+/// `center` fading into `edge` (`Ui::CreateTopBgGradient`), cached per pair:
+/// GPUI has no radial gradient of its own.
+fn cover_glow(center: u32, edge: u32) -> Option<Arc<RenderImage>> {
+    use super::super::lru::Lru;
+    use std::cell::RefCell;
+    thread_local! {
+        static CACHE: RefCell<Lru<(u32, u32), Arc<RenderImage>>> = RefCell::new(Lru::new(8));
+    }
+    let key = (center, edge);
+    if let Some(hit) = CACHE.with(|cache| cache.try_borrow_mut().ok()?.get(&key)) {
+        return Some(hit);
+    }
+    let radius = GLOW_RADIUS as f32;
+    let mut image = image::RgbaImage::new(2 * GLOW_RADIUS, 2 * GLOW_RADIUS);
+    for (x, y, pixel) in image.enumerate_pixels_mut() {
+        let away = (x as f32 + 0.5 - radius).hypot(y as f32 + 0.5 - radius);
+        let t = (away / radius).min(1.);
+        let mix = |shift: u32| {
+            let (a, b) = (center >> shift & 0xff, edge >> shift & 0xff);
+            (a as f32 + (b as f32 - a as f32) * t).round() as u8
+        };
+        // BGRA for GPUI.
+        *pixel = image::Rgba([mix(0), mix(8), mix(16), 255]);
+    }
+    let glow = Arc::new(RenderImage::new(smallvec::SmallVec::from_buf([
+        image::Frame::new(image),
+    ])));
+    // Retired once the borrow is over: that calls into another module.
+    let evicted = CACHE.with(|cache| cache.try_borrow_mut().ok()?.insert(key, glow.clone()));
+    if let Some(old) = evicted {
+        super::super::image_budget::retire_all([old]);
+    }
+    Some(glow)
+}
+
+/// `card` painted with the cover: the glow around the avatar whose centre
+/// is `centre_y` px from the top, white text, and the pattern under
+/// everything else it holds.
+pub(in crate::ui) fn paint_cover(
+    card: Div,
+    look: CoverLook,
+    centre_y: f32,
+    pattern: Option<AnyElement>,
+) -> Div {
+    let radius = GLOW_RADIUS as f32;
     card.relative()
         .overflow_hidden()
         .text_color(gpui_kit::white())
-        .bg(linear_gradient(
-            180.,
-            linear_color_stop(rgb(look.top), 0.),
-            linear_color_stop(rgb(look.bottom), 1.),
-        ))
+        .bg(rgb(look.edge))
+        .children(cover_glow(look.center, look.edge).map(|glow| {
+            img(glow)
+                .absolute()
+                .left(relative(0.5))
+                .ml(px(-radius))
+                .top(px(centre_y - radius))
+                .size(px(2. * radius))
+        }))
         .children(pattern)
 }
 
@@ -283,8 +345,11 @@ mod tests {
             edge,
             symbol: 0x808080,
             pattern_id: 1,
+            id: 0,
+            title: String::new(),
+            text: 0,
         };
-        assert_eq!(PatternInk::gift(gift(0xffffff), true).rgb, 0x393939);
-        assert_eq!(PatternInk::gift(gift(0x000000), true).rgb, 0x808080);
+        assert_eq!(PatternInk::gift(&gift(0xffffff), true).rgb, 0x393939);
+        assert_eq!(PatternInk::gift(&gift(0x000000), true).rgb, 0x808080);
     }
 }

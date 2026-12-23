@@ -4,10 +4,14 @@
 use crate::ui::app::QiroApp;
 use crate::ui::bidi_line::name_line;
 use crate::ui::message_text::kit_avatar_element;
-use gpui_kit::component::{ActiveTheme, skeleton::Skeleton};
+use crate::ui::pressable::PressableDiv;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::{ActiveTheme, Icon, StyledExt, skeleton::Skeleton};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
+use qiro::lang::{keys, tr};
 use qiro::local_path::sandboxed_display_path;
+use std::time::Duration;
 
 /// The avatar in a dialog's people list.
 pub(in crate::ui) const PERSON_AVATAR: f32 = 40.;
@@ -39,7 +43,13 @@ pub(in crate::ui) fn person_row(
                 .flex_col()
                 .flex_1()
                 .min_w_0()
-                .child(div().text_size(px(15.)).truncate().child(name_line(name)))
+                .child(
+                    div()
+                        .text_size(px(13.))
+                        .font_semibold()
+                        .truncate()
+                        .child(name_line(name)),
+                )
                 .when(!status.is_empty(), |column| {
                     column.child(
                         div()
@@ -50,6 +60,83 @@ pub(in crate::ui) fn person_row(
                     )
                 }),
         )
+}
+
+/// The accent check on the corner of a chosen row's avatar.
+const CHECK: f32 = 20.;
+const CHECK_POP: Duration = Duration::from_millis(160);
+
+/// An avatar `size` across, with the accent check of a chosen row on its
+/// corner; the check pops in.
+pub(in crate::ui) fn avatar_with_check(
+    id: impl Into<ElementId>,
+    avatar: AnyElement,
+    size: f32,
+    checked: bool,
+    cx: &App,
+) -> Div {
+    let theme = cx.theme();
+    let (primary, on_primary, ring) = (theme.primary, theme.primary_foreground, theme.background);
+    let reduce_motion = cx.reduce_motion();
+    div()
+        .relative()
+        .flex_none()
+        .size(px(size))
+        .child(avatar)
+        .when(checked, |this| {
+            let check = div()
+                .absolute()
+                .right(px(-3.))
+                .bottom(px(-3.))
+                .size(px(CHECK))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_full()
+                .border_2()
+                .border_color(ring)
+                .bg(primary)
+                .child(
+                    Icon::new(IconName::Check)
+                        .size(px(11.))
+                        .text_color(on_primary),
+                );
+            if reduce_motion {
+                return this.child(check);
+            }
+            this.child(check.with_animation(
+                id,
+                Animation::new(CHECK_POP).with_easing(ease_out_quint()),
+                |check, t| check.opacity(t).size(px(CHECK * (0.55 + 0.45 * t))),
+            ))
+        })
+}
+
+/// A row that is chosen by a click anywhere on it: the check stands on
+/// the avatar. `on_click` gets the new state.
+pub(in crate::ui) fn tick_row(
+    id: (&'static str, u64),
+    avatar: AnyElement,
+    name: impl Into<SharedString>,
+    ticked: bool,
+    on_click: impl Fn(&bool, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> Stateful<Div> {
+    let name = name.into();
+    let avatar = avatar_with_check(("tick-pop", id.1), avatar, PERSON_AVATAR, ticked, cx);
+    person_row(id, avatar.into_any_element(), name.clone(), "", cx)
+        .role(Role::CheckBox)
+        .aria_label(format!(
+            "{name}, {}",
+            tr(if ticked {
+                keys::Q_OPS_SELECTED
+            } else {
+                keys::Q_OPS_NOT_SELECTED
+            })
+        ))
+        .tab_index(0)
+        .pressable(cx.theme())
+        .on_click(move |_, window, cx| on_click(&!ticked, window, cx))
 }
 
 /// The rows of a people list still on their way.

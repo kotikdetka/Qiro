@@ -6,6 +6,7 @@
 use super::{PickerDraft, Recipients, View};
 use crate::ui::app::QiroApp;
 use crate::ui::chat_row::chat_avatar;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
 use crate::ui::settings_window::rows::{card, card_note, section_heading};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
@@ -217,7 +218,7 @@ impl QiroApp {
             .child(
                 div()
                     .pt_2()
-                    .text_xs()
+                    .text_size(ROW_CAPTION_SIZE)
                     .font_semibold()
                     .text_color(muted)
                     .child(title),
@@ -374,7 +375,7 @@ impl QiroApp {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .text_sm()
+                    .text_size(ROW_TITLE_SIZE)
                     .truncate()
                     .child(crate::ui::bidi_line::name_line(title.clone())),
             )
@@ -408,13 +409,11 @@ impl QiroApp {
         };
         let chosen: BusinessChats = picker.chats.clone();
         let query = picker.search.read(cx).value().to_string();
-        let mut types = div().flex().flex_col().gap_1().child(
-            div()
-                .text_xs()
-                .font_semibold()
-                .text_color(muted)
-                .child(tr(keys::Q_OPS_CHAT_TYPES)),
-        );
+        let mut types = div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(section_heading(tr(keys::Q_OPS_CHAT_TYPES), cx));
         for kind in ChatType::ALL {
             types = types.child(
                 Checkbox::new(SharedString::from(format!(
@@ -443,7 +442,7 @@ impl QiroApp {
             list = list.child(
                 div()
                     .py_3()
-                    .text_sm()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_color(muted)
                     .child(tr(keys::Q_OPS_NO_CHATS_FOUND_2)),
             );
@@ -494,17 +493,11 @@ impl QiroApp {
                     .flex()
                     .items_baseline()
                     .justify_between()
-                    .child(
-                        div()
-                            .text_xs()
-                            .font_semibold()
-                            .text_color(muted)
-                            .child(tr(keys::RECENT_CHATS)),
-                    )
+                    .child(section_heading(tr(keys::RECENT_CHATS), cx))
                     .child(
                         div()
                             .id("business-picker-counter")
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(muted)
                             .child(picker_counter(
                                 chosen.chat_ids.len(),

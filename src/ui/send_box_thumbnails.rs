@@ -141,7 +141,7 @@ fn write_file_thumbnail(source: &Path, dir: &Path) -> Option<FileThumbnail> {
     // Decoded with its short side at 320 px (no bigger than needed), then
     // fitted to 320 px on the long side.
     let decode = DecodeSize {
-        short_edge: FILE_THUMBNAIL_SIDE,
+        short_edge: FILE_THUMBNAIL_SIDE as f32,
     };
     let picture = image_decode::decode_file(source, decode).ok()?;
     let (width, height) = picture.dimensions();

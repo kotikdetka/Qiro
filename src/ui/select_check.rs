@@ -4,7 +4,8 @@
 //! Empty it is a ring; picked it is a disc in the chat's accent with a
 //! tick. What it sits on ([`Ground`]) decides how it keeps its contrast: a
 //! photo or wallpaper gets a white ring over a soft halo, a bubble gets the
-//! theme's own tones.
+//! theme's own tones, and a history row gets Telegram Desktop's
+//! `msgSelectionCheck`.
 #![deny(clippy::indexing_slicing)]
 
 use gpui_kit::component::ActiveTheme;
@@ -14,6 +15,8 @@ use gpui_kit::*;
 /// Diameter, ring included.
 pub(crate) const SIZE: f32 = qiro::chat_wide::MSG_SELECTION_CHECK_SIZE;
 const RING: f32 = 1.5;
+/// The ring of a history row's check (`msgSelectionCheck` width).
+const HISTORY_RING: f32 = 2.;
 const TICK: f32 = 2.;
 /// The accent ring inside a picked photo's edge.
 const TILE_RING: f32 = 3.;
@@ -28,6 +31,8 @@ const SWELL: f32 = 0.08;
 pub(crate) enum Ground {
     /// Pixels nobody chose: a wallpaper, a photo, a video.
     Scene,
+    /// The history beside a message: its wallpaper or its plain ground.
+    History,
     /// A neutral theme surface: an incoming bubble, a list row.
     Surface,
     /// A surface in the accent colour: an outgoing bubble.
@@ -39,6 +44,7 @@ pub(crate) enum Ground {
 struct Look {
     /// The ring, empty and picked.
     ring: (Hsla, Hsla),
+    ring_width: f32,
     /// Inside the empty ring.
     well: Hsla,
     disc: Hsla,
@@ -55,6 +61,7 @@ impl Look {
         match ground {
             Ground::Scene => Self {
                 ring: (white(), white()),
+                ring_width: RING,
                 // The halo's own body is the well.
                 well: transparent_black(),
                 disc: accent,
@@ -62,8 +69,20 @@ impl Look {
                 halo: Some(black().opacity(0.25)),
                 ring_stays: true,
             },
+            // `msgSelectionCheck` (`chat.style`): the ring in the window's
+            // own tone, a service-plate well, an accent disc, no halo.
+            Ground::History => Self {
+                ring: (theme.popover, theme.popover),
+                ring_width: HISTORY_RING,
+                well: crate::ui::chat_palette::service_bg(),
+                disc: accent,
+                tick: white(),
+                halo: None,
+                ring_stays: true,
+            },
             Ground::Surface => Self {
                 ring: (theme.muted_foreground.opacity(0.85), accent),
+                ring_width: RING,
                 well: transparent_black(),
                 disc: accent,
                 tick: theme.primary_foreground,
@@ -74,6 +93,7 @@ impl Look {
                 let on_fill = theme.primary_foreground;
                 Self {
                     ring: (on_fill.opacity(0.8), on_fill),
+                    ring_width: RING,
                     well: transparent_black(),
                     disc: on_fill,
                     tick: accent,
@@ -193,7 +213,7 @@ pub(crate) fn picked_file(mark: Mark, ground: Ground, cx: &App) -> Option<Div> {
     let theme = cx.theme();
     let wash = match ground {
         Ground::Accent => theme.primary_foreground.opacity(0.16),
-        Ground::Scene | Ground::Surface => {
+        Ground::Scene | Ground::History | Ground::Surface => {
             crate::ui::chat_palette::themed(theme.primary).opacity(0.16)
         }
     };
@@ -234,12 +254,12 @@ fn paint(bounds: Bounds<Pixels>, frame: Frame, look: Look, window: &mut Window) 
         whole,
         px(radius),
         look.well,
-        px(RING),
+        px(look.ring_width),
         if picked { look.ring.1 } else { look.ring.0 },
         BorderStyle::Solid,
     ));
     if frame.disc > 0. {
-        let inset = if look.ring_stays { RING } else { 0. };
+        let inset = if look.ring_stays { look.ring_width } else { 0. };
         let disc = (radius - inset) * frame.disc;
         window.paint_quad(fill(disc_at(disc), look.disc).corner_radii(px(disc)));
     }

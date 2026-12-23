@@ -83,7 +83,7 @@ impl QiroApp {
             .px_4()
             .py_4()
             .rounded_xl()
-            .bg(super::chat_palette::service_bg(cx.theme().secondary))
+            .bg(super::chat_palette::service_bg())
             .text_color(cx.theme().secondary_foreground)
             .child(
                 div()

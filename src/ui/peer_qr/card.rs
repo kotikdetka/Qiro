@@ -3,12 +3,12 @@
 //! an open panel.
 #![deny(clippy::indexing_slicing)]
 
+use super::code_view::{CodeFrame, code_canvas};
 use gpui_kit::*;
 use qiro::peer_qr::color::Rgb;
 use qiro::peer_qr::layout::{
     CardLayout, SHADOW_ALPHA, SHADOW_RADIUS, SHADOW_SHIFT, USERNAME_SKIP, UsernameFit, fit_username,
 };
-use std::sync::Arc;
 
 /// Line height over font size for the name.
 pub(super) const LINE: f64 = 1.2;
@@ -56,7 +56,7 @@ pub(super) fn hsla(color: Rgb) -> Hsla {
 pub(super) fn card(
     layout: &CardLayout,
     scale: f64,
-    code: Option<Arc<RenderImage>>,
+    code: Option<CodeFrame>,
     ink: Rgb,
     name: Option<&UsernameFit>,
 ) -> Stateful<Div> {
@@ -79,11 +79,12 @@ pub(super) fn card(
         .shadow(vec![shadow]);
     if let Some(code) = code {
         card = card.child(
-            img(ImageSource::Render(code))
+            div()
                 .absolute()
                 .left(at(scaled.qr.x))
                 .top(at(scaled.qr.y))
-                .size(at(scaled.qr.width)),
+                .size(at(scaled.qr.width))
+                .child(code_canvas(code)),
         );
     }
     if let Some(name) = name {

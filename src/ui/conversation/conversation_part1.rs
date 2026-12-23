@@ -1,7 +1,6 @@
 //! Methods moved out of `conversation.rs` to keep files under 1000 lines.
 
 use super::*;
-use crate::ui::chrome::bars::BarLine;
 use crate::ui::chrome::frame::ConversationFrame;
 use qiro::lang::{keys, tr};
 
@@ -233,7 +232,7 @@ impl QiroApp {
             .id("composer-note")
             .px_3()
             .py(px(self.density().composer_inset_y))
-            .map(|this| self.bar_frame(this, BarLine::Over, cx))
+            .map(|this| self.footer_bar_frame(this, cx))
             .text_sm()
             .text_color(cx.theme().muted_foreground)
             .text_center()
@@ -275,6 +274,14 @@ impl QiroApp {
         let suggest_bar = self.suggest_bar_panel(cx);
         let preview_chip = self.preview_chip(cx);
         let options_row = (!boxed).then(|| self.composer_options_row(cx)).flatten();
+        // Selecting in the open chat: the header carries the buttons.
+        let forward_banner = self.forward_draft().is_some()
+            && !self.share.forward.picker_open()
+            && !self.forward_bar_here()
+            && !self
+                .session()
+                .and_then(|s| s.open_chat_id())
+                .is_some_and(|chat| self.selecting_in(chat));
         // Qiro splits the bare composer into circles and a field pill;
         // any bar over the row (reply, edit, forward, link preview, ...)
         // or a bot's Menu button keeps one bubble.
@@ -285,7 +292,7 @@ impl QiroApp {
             && !self.recording_here()
             && self.chat_ui.reply().is_none()
             && !self.forward_bar_here()
-            && self.forward_draft().is_none()
+            && !forward_banner
             && self.open_chat_force_reply().is_none()
             && self.open_chat_custom_keyboard().is_none()
             && !self.chat_ui.rich.editor_open()
@@ -376,21 +383,11 @@ impl QiroApp {
             .when_some(self.chat_ui.forward_result.clone(), |this, result| {
                 this.child(self.forward_success_banner(&result, cx))
             })
-            .when(
-                self.forward_draft().is_some()
-                    && !self.share.forward.picker_open()
-                    && !self.forward_bar_here()
-                    // Selecting here: the header carries the buttons.
-                    && !self
-                        .session()
-                        .and_then(|s| s.open_chat_id())
-                        .is_some_and(|chat| self.selecting_in(chat)),
-                |this| {
-                    this.when_some(self.forward_draft(), |this, draft| {
-                        this.child(self.forward_selection_banner(&draft, cx))
-                    })
-                },
-            )
+            .when(forward_banner, |this| {
+                this.when_some(self.forward_draft(), |this, draft| {
+                    this.child(self.forward_selection_banner(&draft, cx))
+                })
+            })
             .children(self.forward_bar_slot(cx))
             // Phase S2: inline-bot warning banner for secret chats.
             // Gated on the open chat still being one: a pending
@@ -512,7 +509,8 @@ impl QiroApp {
                         // countdown while the chat is rate-limited.
                         .child({
                             let send = self.composer_send_button(show_attach, sendable, cx);
-                            slot(surface(send, cx))
+                            // The split circle is already as high as the field.
+                            if split { surface(send, cx) } else { slot(send) }
                         })
                         // Emoji for `:word` or a pointed-at word,
                         // as wide as the row.
@@ -669,7 +667,7 @@ impl QiroApp {
             )
             .into_any_element()
         };
-        let service_pill = super::chat_palette::service_bg(cx.theme().secondary);
+        let service_pill = super::chat_palette::service_bg();
         let service_text = cx.theme().secondary_foreground;
         let bubble = move |content: AnyElement| {
             super::chrome::history_parts::pane_bubble(content, service_pill, service_text)

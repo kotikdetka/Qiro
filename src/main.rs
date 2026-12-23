@@ -274,6 +274,7 @@ fn ui_main(args: &[String]) {
         gpui_kit::init(cx);
         // Hover fills fade over 120 ms like tdesktop (universalDuration).
         gpui_kit::gpui::set_hover_fade(true);
+        ui::text_look::install(cx);
         apply_snapshot_switch(cx);
         // kit Phase 8: the kit defaults to its light theme on init;
         // Qiro boots dark (kit dialogs match the app from here on).
@@ -680,6 +681,7 @@ fn run_screenshot_demo(demo: (ui::ScreenshotDemo, std::path::PathBuf)) {
             gpui_kit::base::LayoutDirection::Ltr.set_global(cx);
             gpui_kit::init(cx);
             gpui_kit::gpui::set_hover_fade(true);
+            ui::text_look::install(cx);
             apply_snapshot_switch(cx);
             // kit Phase 8: the kit defaults to its light theme on init;
             // Qiro boots dark (kit dialogs match the app from here on).

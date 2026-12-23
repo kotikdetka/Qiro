@@ -100,7 +100,7 @@ impl QiroApp {
             GridRow::Header(month) => div()
                 .id(("shared-media-month", ix as u64))
                 .role(gpui_kit::Role::Heading)
-                .aria_label(month.title())
+                .aria_label(month.heading(qiro::local_time::now_unix()))
                 .h(px(row.height(layout)))
                 .flex()
                 .items_end()
@@ -119,7 +119,7 @@ impl QiroApp {
                             .text_color(cx.theme().muted_foreground)
                     }
                 })
-                .child(month.title())
+                .child(month.heading(qiro::local_time::now_unix()))
                 .into_any_element(),
             GridRow::Tiles { start, end } => {
                 let items = self

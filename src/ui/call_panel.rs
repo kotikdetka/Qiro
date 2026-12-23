@@ -292,7 +292,7 @@ impl QiroApp {
         };
         Some(
             div()
-                // square: a full-width strip; the Cards look rounds it (tinted_tile_frame).
+                // square: tinted_tile_frame rounds it.
                 .id("call-bar")
                 .h(px(38.))
                 .map(|this| self.tinted_tile_frame(this, cx))

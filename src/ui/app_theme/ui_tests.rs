@@ -102,7 +102,7 @@ fn qiro_themes_are_the_defaults_and_look_as_before(cx: &mut TestAppContext) {
             (
                 qiro::settings::ThemeChoice::Dark,
                 BuiltinTheme::QiroDark,
-                0x0a84ff,
+                0x3e88f7,
             ),
         ] {
             app.appearance = qiro::settings::AppearancePrefs {

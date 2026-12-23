@@ -172,6 +172,11 @@ impl QiroApp {
         let chat = target.chat;
         let user = target.user;
         match entry {
+            E::ProfileScreenshot => {
+                if let Some(id) = user {
+                    self.open_profile_screenshot(id, cx);
+                }
+            }
             // The picker carries its chat, so it opens over the profile
             // (tdesktop `AutoDeleteSettingsBox`) whatever chat is on screen.
             E::AutoDelete => {
@@ -391,6 +396,7 @@ fn extras_row(icon: IconName, label: &'static str, danger: bool, cx: &App) -> Di
 fn entry_label(entry: ProfileMenuEntry) -> (&'static str, IconName) {
     use ProfileMenuEntry as E;
     match entry {
+        E::ProfileScreenshot => (tr(keys::Q_EXTRAS_PROFILE_SCREENSHOT), IconName::Camera),
         E::AutoDelete => (tr(keys::MANAGE_MESSAGES_TTL_MENU), IconName::Timer),
         E::AddContact => (tr(keys::INFO_ADD_AS_CONTACT), IconName::UserPlus),
         E::ShareContact => (tr(keys::INFO_SHARE_CONTACT), IconName::Share2),

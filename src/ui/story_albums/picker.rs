@@ -366,7 +366,7 @@ impl QiroApp {
             .w(px(TILE_WIDTH))
             .h(px(TILE_HEIGHT))
             .rounded(px(16.))
-            .overflow_hidden()
+            .clip_rounded()
             .bg(cx.theme().secondary)
             .cursor_pointer()
             .aria_label(name.clone())

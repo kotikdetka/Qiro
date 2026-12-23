@@ -5,6 +5,7 @@ use super::app::QiroApp;
 use super::demo::{demo_sessions, demo_storage_stats, demo_websites};
 use super::shell::{DialogKind, QiroShell};
 use super::*;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE, section_heading};
 use crate::ui::settings_window::rows::{danger_row, group, link_row_tinted};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
@@ -55,14 +56,14 @@ impl QiroApp {
                         .id("twofa-notice")
                         .role(Role::Status)
                         .aria_label(line.clone())
-                        .text_sm()
+                        .text_size(ROW_TITLE_SIZE)
                         .child(line),
                 );
             }
             if let Some(line) = error {
                 body = body.child(
                     div()
-                        .text_xs()
+                        .text_size(ROW_CAPTION_SIZE)
                         .text_color(danger())
                         .child(tr_with(keys::Q_PREFS_ERROR, &[("line", &line.to_string())])),
                 );
@@ -73,7 +74,7 @@ impl QiroApp {
                 }
                 (TwofaView::Status, None) => body.child(
                     div()
-                        .text_xs()
+                        .text_size(ROW_CAPTION_SIZE)
                         .text_color(cx.theme().muted_foreground)
                         .child(tr(keys::Q_PREFS_NO_TWO_STEP_VERIFICATION_DATA)),
                 ),
@@ -138,14 +139,17 @@ impl QiroApp {
                 .collect();
             others.sort_by_key(|a| std::cmp::Reverse(a.last_active_date));
 
-            let mut body = div().flex().flex_col().gap_4();
+            let mut body = div()
+                .flex()
+                .flex_col()
+                .gap(px(crate::ui::settings_window::rows::CARD_GAP));
             if let Some(notice) = this.device_link_notice() {
                 body = body.child(
                     div()
                         .id("device-link-notice")
                         .role(Role::Status)
                         .aria_label(notice)
-                        .text_sm()
+                        .text_size(ROW_TITLE_SIZE)
                         .child(notice),
                 );
             }
@@ -239,7 +243,7 @@ impl QiroApp {
             if let Some(line) = error {
                 body = body.child(
                     div()
-                        .text_xs()
+                        .text_size(ROW_CAPTION_SIZE)
                         .text_color(danger())
                         .child(tr_with(keys::Q_PREFS_ERROR, &[("line", &line.to_string())])),
                 );
@@ -258,7 +262,7 @@ impl QiroApp {
                             "devices.terminate_others",
                         ],
                         div()
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(cx.theme().muted_foreground)
                             .map(|list| {
                                 if loading {
@@ -274,7 +278,10 @@ impl QiroApp {
                 // tdesktop `SessionsContent`: this device with "Terminate
                 // all other sessions" under it, the incomplete login
                 // attempts, then the other devices, each a group of rows.
-                let mut list = div().flex().flex_col().gap_4();
+                let mut list = div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(crate::ui::settings_window::rows::CARD_GAP));
                 // A terminate just landed: the old list stays visible while
                 // the authoritative refetch is in flight (never an optimistic
                 // delete).
@@ -325,7 +332,8 @@ impl QiroApp {
                         ))
                         .child(
                             div()
-                                .text_xs()
+                                .px_4()
+                                .text_size(ROW_CAPTION_SIZE)
                                 .text_color(cx.theme().muted_foreground)
                                 .child(tr(keys::Q_PREFS_THESE_DEVICES_HAVE_NO_ACCESS)),
                         );
@@ -415,13 +423,7 @@ impl QiroApp {
             .pt_2()
             .border_t_1()
             .border_color(cx.theme().border)
-            .child(
-                div()
-                    .text_xs()
-                    .font_semibold()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr(keys::Q_PREFS_ENCRYPTION_KEY)),
-            );
+            .child(section_heading(tr(keys::Q_PREFS_ENCRYPTION_KEY), cx));
         match pixels {
             Some(pixels) => {
                 let mut grid = div().flex().flex_col();
@@ -454,7 +456,7 @@ impl QiroApp {
                             tr(keys::Q_PREFS_YOUR_CONTACT),
                         );
                         div()
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(cx.theme().muted_foreground)
                             .child(tr_with(
                                 keys::Q_CHAT_ENCRYPTION_KEY_NOTE,
@@ -465,7 +467,7 @@ impl QiroApp {
             None => {
                 body = body.child(
                     div()
-                        .text_xs()
+                        .text_size(ROW_CAPTION_SIZE)
                         .text_color(cx.theme().muted_foreground)
                         .child(tr(keys::Q_PREFS_ENCRYPTION_KEY_STILL_LOADING)),
                 );

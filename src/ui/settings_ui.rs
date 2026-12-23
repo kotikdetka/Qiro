@@ -6,6 +6,7 @@ use super::privacy::PrivacyEditorTarget;
 use super::settings_state::SettingsBox;
 use super::settings_window::rows::{card, card_note, section_heading, switch_row, titled_card};
 use super::shell::{DialogKind, QiroShell};
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
 use crate::ui::{status_note::StatusNote, user_error::user_error_for};
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
@@ -169,7 +170,7 @@ impl QiroApp {
                 body = body
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(cx.theme().muted_foreground)
                             .child(tr(keys::Q_PREFS_COULD_NOT_LOAD_ARCHIVE_SETTINGS)),
                     )
@@ -342,10 +343,10 @@ impl QiroApp {
                         .min_w_0()
                         .flex()
                         .flex_col()
-                        .child(div().text_sm().child(title))
+                        .child(div().text_size(ROW_TITLE_SIZE).child(title))
                         .child(
                             div()
-                                .text_xs()
+                                .text_size(ROW_CAPTION_SIZE)
                                 .text_color(cx.theme().muted_foreground)
                                 .child(caption),
                         ),
@@ -423,12 +424,12 @@ impl QiroApp {
                             .flex_col()
                             .child(
                                 div()
-                                    .text_sm()
+                                    .text_size(ROW_TITLE_SIZE)
                                     .child(tr(keys::Q_PREFS_USE_LESS_DATA_FOR_CALLS)),
                             )
                             .child(
                                 div()
-                                    .text_xs()
+                                    .text_size(ROW_CAPTION_SIZE)
                                     .text_color(cx.theme().muted_foreground)
                                     .child(tr(keys::Q_PREFS_LOWER_DATA_USAGE_DURING_TELEGRAM)),
                             ),
@@ -492,8 +493,16 @@ impl QiroApp {
         } else {
             privacy_group("call-privacy-p2p", p2p, PrivacySettingKey::PeerToPeer).into_any_element()
         };
-        let inset =
-            |el: AnyElement| vec![div().px(px(16.)).py(px(12.)).child(el).into_any_element()];
+        let inset = |el: AnyElement| {
+            vec![
+                div()
+                    .pl(px(26.))
+                    .pr(px(22.))
+                    .py(px(12.))
+                    .child(el)
+                    .into_any_element(),
+            ]
+        };
         div()
             .flex()
             .flex_col()
@@ -530,7 +539,7 @@ impl QiroApp {
             .px_2()
             .child(
                 div()
-                    .text_xs()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(keys::Q_PREFS_COULDN_T_LOAD_PRIVACY_SETTINGS)),
             )
@@ -747,7 +756,7 @@ impl QiroApp {
                         div()
                             .id("archive-privacy-note")
                             .px_2()
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(cx.theme().muted_foreground)
                             .flex()
                             .flex_col()

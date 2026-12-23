@@ -187,7 +187,7 @@ pub(crate) struct BubbleLook {
 
 impl BubbleLook {
     /// Fill of an outgoing bubble: the chat theme's (its mean when it is
-    /// a gradient), else the accent.
+    /// a gradient), else the palette's own.
     pub(crate) fn outgoing_fill(&self) -> Rgba {
         super::bubble_theme::outgoing_bubble_color(self.out_fill)
     }
@@ -220,7 +220,7 @@ impl BubbleLook {
     /// Pre-login synthetic placeholder: today's fixed look.
     pub(crate) fn demo() -> Self {
         Self {
-            font: px(14.),
+            font: px(13.),
             plain: false,
             text: Hsla::from(rgb(0xffffff)),
             joined_above: false,
@@ -596,7 +596,7 @@ fn message_bubble_with_quote(
                         this.cursor_pointer().on_click(click)
                     })
                     .pb_0p5()
-                    .text_size(look.font * 0.93)
+                    .text_size(look.font)
                     .font_weight(FontWeight::SEMIBOLD)
                     .when_some(sender_color, |this, color| this.text_color(color))
                     .when_some(sender_status, |this, status| {
@@ -654,7 +654,7 @@ fn message_bubble_with_quote(
         // a narrow history (`BubbleRoom`). A wide monospace block lifts it
         // (`monospaceMaxWidth`); the kit bubble's 80% share caps that one.
         .max_w(max_width.unwrap_or(px(room.outer() as f32)))
-        .line_height(relative(1.4))
+        .line_height(relative(super::message_text::LINE_HEIGHT))
         .when(media_led && !look.plain, |this| this.p_0())
         .when_some(media_width, |this, width| {
             this.w(super::message_media::bubble_outer_width(

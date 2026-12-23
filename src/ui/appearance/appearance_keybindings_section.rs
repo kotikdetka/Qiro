@@ -1,6 +1,7 @@
 //! Methods moved out of `appearance.rs` to keep files under 1000 lines.
 
 use super::*;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
 use qiro::lang::{keys, tr};
 
 impl QiroApp {
@@ -69,7 +70,13 @@ impl QiroApp {
                 .justify_between()
                 .gap_2()
                 .py(px(6.))
-                .child(div().flex_1().min_w_0().text_sm().child(label))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_size(ROW_TITLE_SIZE)
+                        .child(label),
+                )
                 .child(
                     div()
                         .flex()
@@ -82,7 +89,7 @@ impl QiroApp {
                                 .flex_col()
                                 .items_end()
                                 .mr_1()
-                                .text_xs()
+                                .text_size(ROW_CAPTION_SIZE)
                                 .font_family(super::super::message_text::MONO_FONT)
                                 .px_2()
                                 .py_1()
@@ -171,7 +178,7 @@ impl QiroApp {
                     .child(row)
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(super::super::danger())
                             .child(message),
                     )

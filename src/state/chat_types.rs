@@ -926,6 +926,14 @@ pub struct FolderBadge {
 }
 
 impl UnreadPair {
+    /// This count without `read`, never below zero.
+    pub(crate) fn less(self, read: UnreadPair) -> UnreadPair {
+        UnreadPair {
+            all: (self.all - read.all).max(0),
+            unmuted: (self.unmuted - read.unmuted).max(0),
+        }
+    }
+
     /// Folder tab badge from this list's unread-chat pair. With
     /// `include_muted` off only the unmuted chats count; with it on, the
     /// badge is muted-styled when all counted chats are muted. `None` when

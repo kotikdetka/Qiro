@@ -163,6 +163,7 @@ fn contact_menu_follows_the_tdesktop_order() {
     assert_eq!(
         profile_menu_entries(&f),
         [
+            M::ProfileScreenshot,
             M::AutoDelete,
             M::ShareContact,
             M::EditContact,
@@ -211,7 +212,7 @@ fn own_profile_has_no_contact_entries() {
         blocked: Some(false),
         ..menu(USER)
     });
-    assert_eq!(entries, [M::ShareContact]);
+    assert_eq!(entries, [M::ProfileScreenshot, M::ShareContact]);
 }
 
 #[test]
@@ -283,6 +284,7 @@ fn qiro_call_entries_sit_after_the_contact_entries() {
     assert_eq!(
         entries,
         [
+            M::ProfileScreenshot,
             M::EditContact,
             M::VideoCall,
             M::SecretChat,

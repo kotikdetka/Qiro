@@ -629,6 +629,27 @@ impl Session {
         }
     }
 
+    /// The gifts a profile keeps around its avatar: its pinned collectibles.
+    pub(crate) fn apply_pinned_gifts(&mut self, page: GiftsPage, pending: &PendingRequest) {
+        let Some(chat_id) = pending.chat_id else {
+            return;
+        };
+        let pinned: Vec<_> = page
+            .gifts
+            .into_iter()
+            .filter(|gift| gift.is_pinned && gift.gift.upgraded)
+            .collect();
+        let files: Vec<_> = pinned
+            .iter()
+            .flat_map(|gift| gift.gift.files.iter().cloned())
+            .collect();
+        self.remember_files(&files);
+        self.want_profile_thumbs(files.iter().map(|file| file.id));
+        if let Some(gifts) = self.media.pinned_gifts.get_mut(&chat_id.0) {
+            gifts.answered(Some(pending.id), pinned);
+        }
+    }
+
     /// A `getUserProfileAudios` page for the user's playlist.
     pub(crate) fn apply_profile_audios(
         &mut self,

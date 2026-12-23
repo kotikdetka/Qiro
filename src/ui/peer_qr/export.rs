@@ -345,8 +345,8 @@ impl QiroApp {
             return None;
         }
         let profile = self.qr_profile_face(&view, window, cx);
-        // The profile screenshot is a picture of you, with your link when
-        // you have one; the code's checks are for a code.
+        // The profile screenshot is a picture of a person, with their link when
+        // they have one; the code's checks are for a code.
         let shown = match (
             &profile,
             open.state.check_share(view.shown.clone(), now_unix()),

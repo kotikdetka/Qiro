@@ -71,16 +71,13 @@ impl QiroApp {
     }
 
     /// Qiro's «Скриншот профиля» (`ShowProfileShareBox`): the QR box
-    /// with your profile card in place of the code.
-    pub(in crate::ui) fn open_profile_screenshot(&mut self, cx: &mut Context<Self>) {
-        let Some(me) = self.session().and_then(|session| session.my_user_id) else {
-            return;
-        };
+    /// with a person's profile card in place of the code.
+    pub(in crate::ui) fn open_profile_screenshot(&mut self, user_id: i64, cx: &mut Context<Self>) {
         if let Some(live) = self.live.as_mut() {
-            let _ = live.driver.ensure_user_full_info(me);
+            let _ = live.driver.ensure_user_full_info(user_id);
         }
         self.open_qr_box_as(
-            QrSubject::Peer(QrPeer::User(me)),
+            QrSubject::Peer(QrPeer::User(user_id)),
             super::QrFace::Profile,
             cx,
         );

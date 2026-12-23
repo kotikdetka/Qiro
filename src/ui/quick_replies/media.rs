@@ -125,7 +125,7 @@ impl QiroApp {
                 .w(px(PICTURE_WIDTH))
                 .h(px(picture_height(picture.size)))
                 .rounded(px(12.))
-                .overflow_hidden()
+                .clip_rounded()
                 .bg(cx.theme().muted)
                 .children(image)
                 .when_some(picture.video, |this, seconds| {

@@ -13,6 +13,7 @@ use super::chat_theme::{set_high_contrast, set_theme_mode};
 use super::pressable::PressableDiv;
 use super::settings_window::rows::{card, card_note, section_heading};
 use super::synthetic::BubbleLook;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TEXT_X, ROW_TITLE_SIZE};
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::color_picker::{ColorPickerEvent, ColorPickerState};
 use gpui_kit::component::radio::{Radio, RadioGroup};
@@ -228,6 +229,12 @@ impl QiroApp {
             // zooms whole windows instead (below), so scaling rems too
             // would apply it twice.
             theme.filled_controls = !hc;
+            theme.quiet_icon = (!hc).then(|| {
+                (
+                    super::chat_theme::text_faint().into(),
+                    super::chat_theme::icon_over().into(),
+                )
+            });
             theme.font_size = px(BASE_REM_PX);
             theme.font_family = family.into();
         });
@@ -373,7 +380,13 @@ impl QiroApp {
             .when(!title.is_empty(), |this| {
                 this.child(section_heading(title, cx))
             })
-            .child(card(cx).px(px(16.)).py(px(12.)).child(control))
+            .child(
+                card(cx)
+                    .pl(px(ROW_TEXT_X + 4.))
+                    .pr(px(22.))
+                    .py(px(12.))
+                    .child(control),
+            )
             .when(!hint.is_empty(), |this| this.child(card_note(hint, cx)))
             .into_any_element()
     }
@@ -400,11 +413,11 @@ impl QiroApp {
                     .flex_1()
                     .min_w_0()
                     .gap_0p5()
-                    .child(div().text_sm().child(title.to_string()))
+                    .child(div().text_size(ROW_TITLE_SIZE).child(title.to_string()))
                     .when(!hint.is_empty(), |this| {
                         this.child(
                             div()
-                                .text_xs()
+                                .text_size(ROW_CAPTION_SIZE)
                                 .text_color(cx.theme().muted_foreground)
                                 .child(hint.to_string()),
                         )
@@ -412,7 +425,8 @@ impl QiroApp {
             )
             .child(div().flex_none().child(control));
         card(cx)
-            .px(px(16.))
+            .pl(px(ROW_TEXT_X + 4.))
+            .pr(px(22.))
             .py(px(10.))
             .child(row)
             .switch_row()
@@ -449,7 +463,7 @@ impl QiroApp {
             .focus_ring_visible(theme)
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, _, cx| on_click(this, cx)))
-            .child(div().text_sm().child(label))
+            .child(div().text_size(ROW_TITLE_SIZE).child(label))
             .into_any_element()
     }
 
@@ -496,7 +510,7 @@ impl QiroApp {
                         Hsla::from(rgba(0x00000000))
                     }),
             )
-            .child(div().text_xs().child(name.to_string()))
+            .child(div().text_size(ROW_CAPTION_SIZE).child(name.to_string()))
             .into_any_element()
     }
 
@@ -522,7 +536,13 @@ impl QiroApp {
                         cx.listener(move |this, _, _, cx| this.bump_night_time(cx, is_start, -30)),
                     ),
             )
-            .child(div().text_sm().min_w(px(48.)).text_center().child(label))
+            .child(
+                div()
+                    .text_size(ROW_TITLE_SIZE)
+                    .min_w(px(48.))
+                    .text_center()
+                    .child(label),
+            )
             .child(
                 Button::new(format!("{id_prefix}-up"))
                     .label("+")
@@ -664,19 +684,24 @@ impl QiroApp {
         if current == AutoNight::Scheduled {
             body = body.child(
                 card(cx)
-                    .px(px(16.))
+                    .pl(px(ROW_TEXT_X + 4.))
+                    .pr(px(22.))
                     .py(px(12.))
                     .flex_row()
                     .items_center()
                     .gap_3()
-                    .child(div().text_sm().child(tr(keys::Q_PREFS_FROM)))
+                    .child(
+                        div()
+                            .text_size(ROW_TITLE_SIZE)
+                            .child(tr(keys::Q_PREFS_FROM)),
+                    )
                     .child(self.appearance_time_stepper(
                         "night-start",
                         self.appearance.night_start_minutes,
                         true,
                         cx,
                     ))
-                    .child(div().text_sm().child(tr(keys::Q_PREFS_TO)))
+                    .child(div().text_size(ROW_TITLE_SIZE).child(tr(keys::Q_PREFS_TO)))
                     .child(self.appearance_time_stepper(
                         "night-end",
                         self.appearance.night_end_minutes,
@@ -688,7 +713,7 @@ impl QiroApp {
         if current == AutoNight::System {
             body = body.child(
                 div()
-                    .text_xs()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(keys::Q_PREFS_FOLLOWS_THE_OS_LIGHT_DARK)),
             );

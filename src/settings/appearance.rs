@@ -70,9 +70,12 @@ pub enum AutoNight {
 
 /// Message text size bounds, in px. The default 14px matches the
 /// previous hardcoded `text_sm()` at the 16px rem base.
+/// Raised when a default changes and old files must follow it once
+/// (`load_appearance_prefs`). 1: message text 13 px, as Telegram Desktop.
+pub const LOOK_VERSION: u8 = 1;
 pub const FONT_SIZE_MIN: u8 = 12;
 pub const FONT_SIZE_MAX: u8 = 20;
-pub const FONT_SIZE_DEFAULT: u8 = 15;
+pub const FONT_SIZE_DEFAULT: u8 = 13;
 
 /// Clamp a font size into the supported range (the stepper can't
 /// produce out-of-range values, but prefs files are user-editable).
@@ -163,6 +166,10 @@ impl From<WallpaperSource> for WallpaperFile {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AppearancePrefs {
+    /// Which default look the file was written under ([`LOOK_VERSION`]);
+    /// 0 for files from before it existed.
+    #[serde(default)]
+    pub look_version: u8,
     /// Manual theme choice; auto-night overrides it while active.
     #[serde(default)]
     pub theme: ThemeChoice,
@@ -337,6 +344,7 @@ fn default_preview_lines() -> u8 {
 impl Default for AppearancePrefs {
     fn default() -> Self {
         Self {
+            look_version: LOOK_VERSION,
             theme: ThemeChoice::Dark,
             auto_night: AutoNight::Off,
             night_start_minutes: default_night_start(),
@@ -442,6 +450,14 @@ impl AppearancePrefs {
 
 pub fn load_appearance_prefs(paths: &AccountPaths) -> AppearancePrefs {
     let mut prefs: AppearancePrefs = load_json_prefs(paths, "appearance_prefs.json");
+    if prefs.look_version < LOOK_VERSION {
+        // The file always holds a size, so 14 and 15, the old defaults, are
+        // what a user who never touched the setting has.
+        if matches!(prefs.font_size_px, 14 | 15) {
+            prefs.font_size_px = FONT_SIZE_DEFAULT;
+        }
+        prefs.look_version = LOOK_VERSION;
+    }
     prefs.font_size_px = clamp_font_size(prefs.font_size_px);
     prefs.interface_scale_pct = clamp_interface_scale(prefs.interface_scale_pct);
     prefs.font_family = crate::font_choice::clean_family(&prefs.font_family);
@@ -560,6 +576,7 @@ mod tests {
         );
 
         let prefs = AppearancePrefs {
+            look_version: LOOK_VERSION,
             theme: ThemeChoice::Dark,
             auto_night: AutoNight::Scheduled,
             night_start_minutes: 23 * 60,
@@ -603,6 +620,26 @@ mod tests {
         save_appearance_prefs(&paths, &prefs);
         assert_eq!(load_appearance_prefs(&paths), prefs);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A file with an old default size follows the new one once; a size the
+    /// user picked, and 14 picked since, both stay.
+    #[test]
+    fn old_default_text_size_moves_once() {
+        let dir = std::env::temp_dir().join(format!("qiro-look-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let paths = AccountPaths::for_root(&dir, &AccountKey::primary());
+        fs::create_dir_all(&paths.root).unwrap();
+        for (json, size) in [
+            (r#"{"font_size_px":14}"#, FONT_SIZE_DEFAULT),
+            (r#"{"font_size_px":15}"#, FONT_SIZE_DEFAULT),
+            (r#"{"font_size_px":17}"#, 17),
+            (r#"{"look_version":1,"font_size_px":14}"#, 14),
+        ] {
+            fs::write(paths.root.join("appearance_prefs.json"), json).unwrap();
+            assert_eq!(load_appearance_prefs(&paths).font_size_px, size, "{json}");
+        }
+        let _ = fs::remove_dir_all(&dir);
     }
 
     /// Prefs written before "Use monochrome icon" existed keep it on, as

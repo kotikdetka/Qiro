@@ -7,7 +7,7 @@ use super::*;
 use qiro::lang::{keys, tr};
 
 /// Qiro `topBarHeight`.
-pub(super) const HEADER_HEIGHT: f32 = 54.;
+pub(in crate::ui) const HEADER_HEIGHT: f32 = 54.;
 /// Whether the header leads with the chat's photo. Off, as in mokaGram,
 /// whose top bar shows only the name and the status line.
 const HEADER_SHOWS_PHOTO: bool = false;
@@ -118,6 +118,10 @@ impl QiroApp {
                     .flex()
                     .flex_col()
                     .min_w_0()
+                    // tdesktop `HistoryView::TopBarWidget`: name and status
+                    // are both 13, their middles 22 apart.
+                    .text_sm()
+                    .line_height(px(22.))
                     .when_some(self.density().line_height, |identity, line| {
                         identity.line_height(px(line))
                     })
@@ -215,7 +219,6 @@ fn conversation_status_line(
         .id("conversation-status")
         .flex()
         .items_center()
-        .text_xs()
         .text_color(if accent {
             cx.theme().primary
         } else {

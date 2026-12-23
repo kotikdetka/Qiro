@@ -1,27 +1,24 @@
 //! The "Set Status for..." box (tdesktop `PickUntilBox` over
 //! `Ui::TimePickerBox`): a drum of durations with the chosen one between
 //! two lines, Set Status and Cancel. The wheel, a click and the arrow keys
-//! move the drum. The kit has no drum picker, so this is drawn here.
+//! move the drum (`crate::ui::drum`).
 #![deny(clippy::indexing_slicing)]
 
 use super::*;
+use crate::ui::drum::Drum;
 use crate::ui::shell::{DialogKind, QiroShell};
 use gpui_kit::component::dialog::Dialog;
 use qiro::emoji_status_selector::{format_mute_for, picker_start_index, time_picker_values};
 use std::cell::Cell;
+use std::rc::Rc;
 
-/// `st::historyMessagesTTLPickerHeight` and `...ItemHeight`.
-const DRUM_HEIGHT: f32 = 200.;
-const ITEM_HEIGHT: f32 = 40.;
-/// Rows each side of the chosen one.
-const SIDE_ROWS: isize = 2;
+/// Rows Page Up and Page Down turn.
+const PAGE_ROWS: isize = 2;
 
 /// The box while it is open: the status it sets and the drum's row.
 pub(in crate::ui) struct StatusUntil {
     id: i64,
     pub(super) index: usize,
-    /// Wheel movement not yet worth a row.
-    wheel: f32,
     focus: FocusHandle,
 }
 
@@ -37,7 +34,6 @@ impl QiroApp {
         self.pickers.media_panel.until = Some(StatusUntil {
             id,
             index: picker_start_index(&time_picker_values(), 0),
-            wheel: 0.,
             focus,
         });
         cx.notify();
@@ -84,60 +80,20 @@ impl QiroApp {
         let Some(until) = self.pickers.media_panel.until.as_ref() else {
             return div().into_any_element();
         };
-        let values = time_picker_values();
-        let chosen = until.index;
-        let mut items = div()
-            .flex()
-            .flex_col()
-            .size_full()
-            .items_center()
-            .justify_center();
-        for offset in -SIDE_ROWS..=SIDE_ROWS {
-            let row = chosen.checked_add_signed(offset);
-            let value = row.and_then(|row| values.get(row).map(|secs| (row, *secs)));
-            let Some((row, secs)) = value else {
-                items = items.child(div().h(px(ITEM_HEIGHT)));
-                continue;
-            };
-            let near = offset == 0;
-            items = items.child(
-                div()
-                    .id(("status-drum-row", row))
-                    .h(px(ITEM_HEIGHT))
-                    .w_full()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .cursor_pointer()
-                    .text_color(cx.theme().foreground)
-                    .opacity(match offset.abs() {
-                        0 => 1.,
-                        1 => 0.7,
-                        _ => 0.45,
-                    })
-                    .when(near, |this| this.font_semibold())
-                    .role(gpui_kit::Role::Button)
-                    .aria_selected(near)
-                    .on_click(cx.listener(move |this, _, _, cx| this.set_status_drum(row, cx)))
-                    .child(format_mute_for(secs)),
-            );
-        }
-        let line = |top: f32| {
-            div()
-                .absolute()
-                .left_0()
-                .right_0()
-                .top(px(top))
-                .h(px(1.))
-                .bg(cx.theme().primary)
+        let app = cx.entity().downgrade();
+        let drum = Drum {
+            id: "status-drum",
+            chosen: until.index,
+            count: time_picker_values().len(),
+            label: Rc::new(|row| {
+                format_mute_for(time_picker_values().get(row).copied().unwrap_or(0))
+            }),
+            on_pick: Rc::new(move |row, _, cx| {
+                let _ = app.update(cx, |this, cx| this.set_status_drum(row, cx));
+            }),
         };
-        let middle = (DRUM_HEIGHT - ITEM_HEIGHT) / 2.;
         div()
-            .id("status-drum")
-            .relative()
-            .w_full()
-            .h(px(DRUM_HEIGHT))
-            .overflow_hidden()
+            .id("status-drum-box")
             .role(gpui_kit::Role::Group)
             .aria_label(tr(keys::Q_EMOJI_STATUS_TIME_PICKER))
             .track_focus(&until.focus)
@@ -145,28 +101,14 @@ impl QiroApp {
                 match event.keystroke.key.as_str() {
                     "up" => this.step_status_drum(-1, cx),
                     "down" => this.step_status_drum(1, cx),
-                    "pageup" => this.step_status_drum(-SIDE_ROWS, cx),
-                    "pagedown" => this.step_status_drum(SIDE_ROWS, cx),
+                    "pageup" => this.step_status_drum(-PAGE_ROWS, cx),
+                    "pagedown" => this.step_status_drum(PAGE_ROWS, cx),
                     "home" => this.set_status_drum(0, cx),
                     "end" => this.set_status_drum(usize::MAX, cx),
                     _ => {}
                 }
             }))
-            .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
-                let moved = event.delta.pixel_delta(px(ITEM_HEIGHT)).y;
-                let Some(until) = this.pickers.media_panel.until.as_mut() else {
-                    return;
-                };
-                until.wheel -= f32::from(moved);
-                let rows = (until.wheel / ITEM_HEIGHT).trunc();
-                until.wheel -= rows * ITEM_HEIGHT;
-                if rows != 0. {
-                    this.step_status_drum(rows as isize, cx);
-                }
-            }))
-            .child(items)
-            .child(line(middle))
-            .child(line(middle + ITEM_HEIGHT))
+            .child(drum)
             .into_any_element()
     }
 

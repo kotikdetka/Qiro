@@ -507,7 +507,6 @@
 "qro_media_paste" = "Paste";
 "qro_media_paste_from_the_clipboard" = "Paste from the clipboard?";
 "qro_media_pause" = "Pause";
-"qro_media_paused" = "Paused";
 "qro_media_photo" = "Photo {file_name}";
 "qro_media_pick_at_least_one_user" = "Pick at least one user for \"Selected users\"";
 "qro_media_pin_stories" = "pin stories";

@@ -6,6 +6,7 @@ use super::super::settings_window::rows::{
     CARD_GAP, ROW_TEXT_X, danger_row, detail_row, group, stepper_row,
 };
 use crate::ui::QiroApp;
+use crate::ui::settings_window::rows::ROW_CAPTION_SIZE;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::*;
 use gpui_kit::prelude::*;
@@ -119,7 +120,7 @@ impl QiroApp {
                 div()
                     .px(px(ROW_TEXT_X))
                     .py(px(12.))
-                    .text_sm()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(keys::Q_EXTRAS_KEPT_NONE))
                     .into_any_element(),
@@ -147,7 +148,7 @@ impl QiroApp {
                 div()
                     .px(px(ROW_TEXT_X))
                     .py(px(8.))
-                    .text_xs()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_color(cx.theme().muted_foreground)
                     .child(counts)
                     .into_any_element(),

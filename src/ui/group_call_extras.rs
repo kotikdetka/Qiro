@@ -8,6 +8,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
@@ -376,10 +377,14 @@ impl QiroApp {
                     .min_w_0()
                     .flex()
                     .flex_col()
-                    .child(div().text_sm().child(tr(keys::Q_AV_PUSH_TO_TALK)))
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(ROW_TITLE_SIZE)
+                            .child(tr(keys::Q_AV_PUSH_TO_TALK)),
+                    )
+                    .child(
+                        div()
+                            .text_size(ROW_CAPTION_SIZE)
                             .text_color(muted)
                             .child(tr(keys::Q_AV_HOLD_A_KEY_TO_TALK)),
                     ),
@@ -417,11 +422,11 @@ impl QiroApp {
                             .flex()
                             .items_center()
                             .justify_between()
+                            .min_h(px(40.))
                             .px_2()
                             .child(
                                 div()
-                                    .text_xs()
-                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_size(ROW_TITLE_SIZE)
                                     .child(tr(keys::Q_AV_SHORTCUT)),
                             )
                             .child(
@@ -445,12 +450,16 @@ impl QiroApp {
                     self.ptt_delay_row(config.release_delay_ms, cx),
                     cx,
                 ))
-                .child(div().text_xs().text_color(muted).px_2().child(
-                    qiro::calls::ptt_global::status_note(
-                        self.group_call.global_ptt.hook.state(),
-                        qiro::calls::ptt_global::static_limit().as_deref(),
-                    ),
-                ));
+                .child(
+                    div()
+                        .text_size(ROW_CAPTION_SIZE)
+                        .text_color(muted)
+                        .px_2()
+                        .child(qiro::calls::ptt_global::status_note(
+                            self.group_call.global_ptt.hook.state(),
+                            qiro::calls::ptt_global::static_limit().as_deref(),
+                        )),
+                );
             // tdesktop shows this box when enabling the shortcut without
             // access; here it sits under the shortcut instead of a dialog.
             if needs_permission {

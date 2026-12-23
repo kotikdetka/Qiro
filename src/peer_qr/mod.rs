@@ -10,6 +10,7 @@ pub mod gift_pattern;
 pub mod gift_tiles;
 pub mod layout;
 pub mod link;
+pub mod motion;
 pub mod pattern;
 pub mod requests;
 pub mod session;

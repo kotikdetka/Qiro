@@ -34,9 +34,24 @@ const PINNED_CARD_FOOT: f32 = 4.;
 /// How far a tinted bar sits in from its card's edge.
 const TINT_INSET: f32 = 6.;
 
+/// A coloured strip with no card round it: the header's own corners
+/// (`EXTRAS_BAR_RADIUS`) less the inset.
+const TILE_RADIUS: f32 = super::EXTRAS_BAR_RADIUS - TINT_INSET;
+
 fn tile<E: Styled>(this: E, metrics: &ChromeMetrics, theme: &Theme) -> E {
-    this.m(px(TINT_INSET))
-        .rounded((card_in(metrics, theme) - px(TINT_INSET)).max(px(0.)))
+    match metrics.look {
+        Look::Lines => notice_tile(this),
+        Look::Cards => this
+            .m(px(TINT_INSET))
+            .rounded((card_in(metrics, theme) - px(TINT_INSET)).max(px(0.))),
+    }
+}
+
+/// A coloured strip across a pane (a notice, a warning): a rounded tile
+/// inset from its edges, never a square band. It takes the pane's width by
+/// itself; no `w_full`, the inset would push it past the edge.
+pub(in crate::ui) fn notice_tile<E: Styled>(this: E) -> E {
+    this.m(px(TINT_INSET)).rounded(px(TILE_RADIUS))
 }
 
 /// The hairline between two rows of a card, inset by the card's padding.
@@ -101,28 +116,14 @@ impl QiroApp {
         }
     }
 
-    /// A bar that keeps its own colour (a call, a notice): Classic's line,
-    /// or a rounded tile inset in its card, concentric with the card's
-    /// corners, so its colour never reaches past the card's round ends.
-    pub(in crate::ui) fn tinted_bar_frame<E: Styled>(&self, this: E, at: BarLine, cx: &App) -> E {
-        let metrics = self.chrome_metrics();
-        match metrics.look {
-            Look::Lines => line(this, at, cx.theme()),
-            Look::Cards => tile(this, metrics, cx.theme()),
-        }
-    }
-
-    /// A coloured bar with no line in Classic (the call bars): as it is,
-    /// or the rounded tile in its card.
+    /// A bar that keeps its own colour (a call, a notice): a rounded tile
+    /// inset in the header's block, or in its card and concentric with the
+    /// card's corners, so its colour never reaches past the round ends.
     pub(in crate::ui) fn tinted_tile_frame<E: Styled>(&self, this: E, cx: &App) -> E {
-        let metrics = self.chrome_metrics();
-        match metrics.look {
-            Look::Lines => this,
-            Look::Cards => tile(this, metrics, cx.theme()),
-        }
+        tile(this, self.chrome_metrics(), cx.theme())
     }
 
-    /// A strip over the composer (the bottom tab strip, the busy banner):
+    /// A strip over the composer (the bottom tab strip):
     /// Classic's line, or a row of the composer's card with the hairline
     /// under it, towards the composer.
     pub(in crate::ui) fn strip_frame<E: Styled + ParentElement + FluentBuilder>(

@@ -475,9 +475,11 @@ impl Render for QiroApp {
             .when(self.stories.viewer.is_open(), |this| {
                 match self.story_slot() {
                     Some(slot) => this.child(slot),
-                    None => this.child(
-                        self.story_viewer_overlay(f32::from(window.viewport_size().width), cx),
-                    ),
+                    None => this.child(self.story_viewer_overlay(
+                        f32::from(window.viewport_size().width),
+                        f32::from(window.viewport_size().height),
+                        cx,
+                    )),
                 }
             })
             // The story editor, and the composer (the send box) over it

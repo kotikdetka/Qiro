@@ -111,7 +111,7 @@ impl QiroApp {
                 .child(
                     Button::new("ask-question-faq")
                         .label(tr(keys::SETTINGS_FAQ_BUTTON))
-                        .outline()
+                        .secondary()
                         .rounded_full()
                         .w_full()
                         .h(px(42.))

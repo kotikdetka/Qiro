@@ -738,6 +738,7 @@ pub(in crate::ui) fn session_history_row(
     let extra_media = extra_media.map(|media| {
         crate::ui::forward_drag_source::media_block(session, message, media, media_led)
     });
+    let footer_meta = footer_meta.on_picture(footer_overlay || media_tail || bubbleless);
     // Bubble-less media carries its time itself, so reactions under it
     // don't push the pill off the picture.
     let extra_media = extra_media.map(|media| {

@@ -215,6 +215,10 @@ impl Session {
                 {
                     self.apply_profile_gifts(page, p);
                 } else if let Some(p) = pending
+                    && p.purpose == RequestPurpose::Media(MediaPurpose::GetPinnedGifts)
+                {
+                    self.apply_pinned_gifts(page, p);
+                } else if let Some(p) = pending
                     && p.purpose == RequestPurpose::Payments(PaymentsPurpose::GetWearableGifts)
                 {
                     let files: Vec<ParsedFile> = page

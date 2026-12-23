@@ -5,6 +5,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::{QiroApp, rows};
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -366,7 +367,7 @@ impl QiroApp {
                                         .when(empty, |this| {
                                             this.text_base().text_center().max_w(px(280.))
                                         })
-                                        .when(!empty, |this| this.text_sm())
+                                        .when(!empty, |this| this.text_size(ROW_TITLE_SIZE))
                                         .text_color(cx.theme().muted_foreground)
                                         .child(heading),
                                 ),
@@ -423,12 +424,12 @@ impl QiroApp {
                             .items_start()
                             .w_full()
                             .min_w_0()
-                            .child(div().text_sm().child(styled))
+                            .child(div().text_size(ROW_TITLE_SIZE).child(styled))
                             .child(
                                 div()
                                     .w_full()
                                     .truncate()
-                                    .text_xs()
+                                    .text_size(ROW_CAPTION_SIZE)
                                     .text_color(cx.theme().muted_foreground)
                                     .child(path),
                             ),

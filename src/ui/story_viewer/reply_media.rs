@@ -8,9 +8,10 @@
 //! story, and the sticker, GIF, emoji and recording sends route here instead
 //! of to the open chat.
 
+use super::icon_chrome::icon_button;
 use super::*;
 use crate::ui::composer_field::{emoji_token, field_doc};
-use crate::ui::media_panel::PanelTab;
+use crate::ui::media_panel::{PANEL_WIDTH, PanelTab};
 use crate::ui::recording::RecordMode;
 use crate::ui::recording_state::CaptureFor;
 use crate::ui::status_note::StatusNote;
@@ -18,6 +19,7 @@ use crate::ui::stories_state::PanelKind;
 use gpui_base::input::InputContent;
 use gpui_kit::assets::IconName;
 use qiro::lang::{keys, tr, tr_with};
+use qiro::story_sibling_layout::CONTROLS_HEIGHT;
 use qiro::telegram::requests::{AnimationSend, StickerSend};
 
 /// The story the reply row is open on: `(poster chat, story id)`.
@@ -40,6 +42,11 @@ pub(in crate::ui) fn reply_row_ends(open: Option<(ChatId, i32)>, replied: (ChatI
 pub(in crate::ui) fn picks_go_to_story(reply_open: bool, panel_for_story: bool) -> bool {
     reply_open && panel_for_story
 }
+
+/// The icon on the row's round plates and the field's text
+/// (`historyComposeField`).
+const PLATE_ICON: f32 = 24.;
+const FIELD_TEXT: f32 = 13.;
 
 impl QiroApp {
     /// The story the reply row is replying to.
@@ -120,30 +127,25 @@ impl QiroApp {
         }
     }
 
-    /// The reply row: the field with the emoji / GIF buttons and the mic or
-    /// Send, or the recording bar while a voice message is recorded.
+    /// The reply row (tdesktop `ComposeControls` in the story viewer): the
+    /// field with the heart inside it, then emoji and the mic or Send on
+    /// their own round plates; or the recording bar while a voice message is
+    /// recorded. The field opens on a press, and the story holds then.
     pub(in crate::ui) fn story_reply_row(&self, cx: &mut Context<Self>) -> AnyElement {
         if self.story_reply_recording_active() {
-            return div()
-                .w(px(360.))
-                .child(self.record_bar(cx))
-                .into_any_element();
+            return div().w_full().child(self.record_bar(cx)).into_any_element();
         }
-        let has_text = !self.stories.reply_input.read(cx).value().trim().is_empty();
-        let panel = self.story_reply_panel_active();
-        let action = if has_text {
-            Button::new("story-reply-send")
-                .label(tr(keys::Q_MEDIA_SEND))
-                .on_click(cx.listener(|this, _, window, cx| {
-                    this.send_story_reply(window, cx);
-                }))
-                .into_any_element()
-        } else {
+        let input = &self.stories.reply_input;
+        let text = input.read(cx).value();
+        let placeholder = self.story_reply_placeholder();
+        let open = self.stories.viewer_ui().reply_open();
+        let plate = (CONTROLS_HEIGHT, PLATE_ICON);
+        let action = if text.trim().is_empty() {
             let video = self.record_mode() == RecordMode::Video;
-            let label = if video {
-                tr(keys::Q_MEDIA_RECORD_A_VIDEO_MESSAGE)
+            let (icon, label) = if video {
+                (IconName::Video, tr(keys::Q_MEDIA_RECORD_A_VIDEO_MESSAGE))
             } else {
-                tr(keys::Q_MEDIA_RECORD_A_VOICE_MESSAGE)
+                (IconName::Mic, tr(keys::Q_MEDIA_RECORD_A_VOICE_MESSAGE))
             };
             // Right-click flips voice / video, as on the composer's mic.
             div()
@@ -153,46 +155,123 @@ impl QiroApp {
                     cx.listener(|this, _, _, cx| this.toggle_record_mode(cx)),
                 )
                 .child(
-                    Button::new("story-reply-mic")
-                        .icon(if video {
-                            IconName::Video
-                        } else {
-                            IconName::Mic
-                        })
-                        .ghost()
-                        .tooltip(label)
-                        .accessibility_label(label)
+                    icon_button("story-reply-mic", icon, label, chrome::compose(cx), plate)
+                        .rounded_full()
+                        .bg(chrome::compose_bg())
                         .on_click(cx.listener(|this, _, _, cx| {
+                            this.open_story_reply(cx);
                             this.start_story_reply_recording(cx);
                         })),
                 )
                 .into_any_element()
+        } else {
+            icon_button(
+                "story-reply-send",
+                IconName::Send,
+                tr(keys::Q_MEDIA_SEND),
+                chrome::compose(cx).foreground(chrome::blue()),
+                plate,
+            )
+            .bg(chrome::compose_bg())
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.open_story_reply(cx);
+                this.send_story_reply(window, cx);
+            }))
+            .into_any_element()
+        };
+        // The placeholder in `storiesComposeGrayText` (the kit's takes the
+        // app theme's muted color).
+        let hint = text.is_empty().then(|| {
+            div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .left(px(18.))
+                .right_0()
+                .flex()
+                .items_center()
+                .truncate()
+                .text_color(chrome::gray_text())
+                .child(placeholder)
+        });
+        let field = div().relative().flex_1().min_w_0().h(px(CONTROLS_HEIGHT));
+        let field = if open {
+            field
+                .pl(px(16.))
+                .child(
+                    Textarea::new(input)
+                        .appearance(false)
+                        .bordered(false)
+                        .text_color(chrome::fg())
+                        .aria_label(placeholder)
+                        .token(self.field_token_renderer(input, cx))
+                        .h(px(CONTROLS_HEIGHT)),
+                )
+                .children(hint)
+                .into_any_element()
+        } else {
+            // A draft left in the closed field still shows, on one line.
+            let draft = text.lines().next().unwrap_or_default().to_owned();
+            field
+                .id("story-reply")
+                .debug_selector(|| "story-reply".into())
+                .pl(px(18.))
+                .flex()
+                .items_center()
+                .cursor_text()
+                .role(gpui_kit::Role::Button)
+                .aria_label(tr(keys::Q_MEDIA_REPLY_TO_STORY))
+                .tab_index(0)
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.open_story_reply(cx);
+                    this.stories
+                        .reply_input
+                        .update(cx, |input, cx| input.focus(window, cx));
+                }))
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .text_color(chrome::fg())
+                        .child(draft),
+                )
+                .children(hint)
+                .into_any_element()
         };
         div()
             .flex()
-            .gap_1()
+            .w_full()
             .items_center()
-            .w(px(360.))
             .child(
-                Button::new("story-reply-emoji")
-                    .icon(IconName::FaceSlightlySmiling)
-                    .ghost()
-                    .selected(panel)
-                    .tooltip(tr(keys::Q_MEDIA_EMOJI_STICKERS_AND_GIFS))
-                    .accessibility_label(tr(keys::Q_MEDIA_EMOJI_STICKERS_AND_GIFS))
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .items_center()
+                    .rounded(px(CONTROLS_HEIGHT / 2.))
+                    .bg(chrome::compose_bg())
+                    .text_size(px(FIELD_TEXT))
+                    .child(field)
+                    .child(self.story_heart(cx)),
+            )
+            .child(
+                div().ml(px(8.)).flex_none().child(
+                    icon_button(
+                        "story-reply-emoji",
+                        IconName::FaceSlightlySmiling,
+                        tr(keys::Q_MEDIA_EMOJI_STICKERS_AND_GIFS),
+                        chrome::compose(cx),
+                        plate,
+                    )
+                    .bg(chrome::compose_bg())
+                    .selected(self.story_reply_panel_active())
                     .on_click(cx.listener(|this, _, _, cx| {
+                        this.open_story_reply(cx);
                         this.toggle_story_reply_panel(PanelTab::Emoji, cx);
                     })),
-            )
-            .child(
-                div().flex_1().min_w_0().child(
-                    Textarea::new(&self.stories.reply_input)
-                        .aria_label(tr(keys::Q_MEDIA_REPLY_TO_STORY))
-                        .token(self.field_token_renderer(&self.stories.reply_input, cx))
-                        .h(px(40.)),
                 ),
             )
-            .child(action)
+            .child(div().ml(px(2.)).flex_none().child(action))
             .into_any_element()
     }
 
@@ -206,13 +285,18 @@ impl QiroApp {
             return None;
         }
         let panel = self.media_panel(cx);
+        // Beside the story, or over it where the window has no room there.
+        let layout = self.stories.layout;
+        let window_width = layout.width + 2. * layout.x;
+        let left = (layout.controls_x + layout.controls_width + 8.)
+            .min(window_width - PANEL_WIDTH - 8.)
+            .max(0.);
         Some(
             div()
                 .id("story-reply-panel")
                 .absolute()
-                .left(relative(0.5))
-                .ml(px(204.))
-                .bottom(px(24.))
+                .left(px(left))
+                .bottom(px(48.))
                 .child(crate::ui::anim_layer::occluder(panel))
                 .into_any_element(),
         )

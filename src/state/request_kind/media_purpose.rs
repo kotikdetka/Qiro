@@ -11,6 +11,7 @@ impl MediaPurpose {
             | Self::SearchDiskPausedDownloads
             | Self::GetSharedMediaMore { .. }
             | Self::GetProfileGifts { .. }
+            | Self::GetPinnedGifts
             | Self::GetProfileAudios { .. }
             | Self::IsProfileAudio { .. }
             | Self::GetMapThumbnailFile

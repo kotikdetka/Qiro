@@ -7,8 +7,8 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use super::selection_bar::{action_pill, light_pill};
 use super::status_note::StatusNote;
-use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::*;
 use gpui_kit::*;
@@ -336,9 +336,6 @@ impl QiroApp {
                 .gap_2()
                 .px_3()
                 .py_2()
-                .border_b_1()
-                .border_color(cx.theme().border)
-                .bg(cx.theme().background)
                 .child(
                     div()
                         .flex_1()
@@ -349,19 +346,19 @@ impl QiroApp {
                         .child(tab.selection_title(count)),
                 )
                 .child(
-                    Button::new("shared-media-forward")
-                        .label(tr(keys::CONTEXT_FORWARD_MSG))
-                        .primary()
-                        .small()
-                        .disabled(!can_forward)
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.forward_shared_media_selection(window, cx);
-                        })),
+                    action_pill(
+                        "shared-media-forward",
+                        tr(keys::CONTEXT_FORWARD_MSG),
+                        None,
+                        cx,
+                    )
+                    .disabled(!can_forward)
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.forward_shared_media_selection(window, cx);
+                    })),
                 )
                 .child(
-                    Button::new("shared-media-delete")
-                        .label(tr(keys::BOX_DELETE))
-                        .small()
+                    action_pill("shared-media-delete", tr(keys::BOX_DELETE), None, cx)
                         .disabled(!can_delete)
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.delete_shared_media_selection(window, cx);
@@ -371,13 +368,11 @@ impl QiroApp {
                     div()
                         .debug_selector(|| "shared-media-clear".to_owned())
                         .child(
-                            Button::new("shared-media-clear")
-                                .label(tr(keys::Q_OPS_CLEAR))
-                                .ghost()
-                                .small()
-                                .on_click(cx.listener(|this, _, _, cx| {
+                            light_pill("shared-media-clear", tr(keys::Q_OPS_CLEAR), cx).on_click(
+                                cx.listener(|this, _, _, cx| {
                                     this.clear_shared_media_selection(cx);
-                                })),
+                                }),
+                            ),
                         ),
                 )
                 .into_any_element(),

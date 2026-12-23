@@ -6,6 +6,7 @@
 use super::*;
 use crate::ui::confirm_boxes::{Ask, confirm_box};
 use crate::ui::format_helpers::format_session_last_active;
+use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE, section_heading};
 use crate::ui::settings_window::rows::{group, switch_row};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenu, PopupMenuItem};
@@ -109,7 +110,7 @@ impl QiroApp {
             .gap(px(1.))
             .child(
                 div()
-                    .text_size(px(15.))
+                    .text_size(crate::ui::settings_window::rows::ROW_TITLE_SIZE)
                     .font_semibold()
                     .truncate()
                     .child(title.clone()),
@@ -155,7 +156,7 @@ impl QiroApp {
                     Button::new(format!("terminate-session-{session_id}"))
                         .icon(Icon::new(IconName::X).text_color(cx.theme().muted_foreground))
                         .ghost()
-                        .xsmall()
+                        .small()
                         .tooltip(tr(keys::SESSIONS_TERMINATE))
                         .accessibility_label(tr(keys::SESSIONS_TERMINATE))
                         .disabled(mutating)
@@ -208,8 +209,13 @@ impl QiroApp {
             .gap_3()
             .w_full()
             .min_h(px(40.))
-            .px_3()
-            .child(div().text_sm().child(tr(keys::Q_PREFS_IF_INACTIVE_FOR)))
+            .pl(px(crate::ui::settings_window::rows::ROW_TEXT_X))
+            .pr(px(18.))
+            .child(
+                div()
+                    .text_size(ROW_TITLE_SIZE)
+                    .child(tr(keys::Q_PREFS_IF_INACTIVE_FOR)),
+            )
             .child(period)
             .into_any_element();
         div()
@@ -219,12 +225,18 @@ impl QiroApp {
             .child(group(Some(tr(keys::Q_PREFS_TERMINATE_OLD_SESSIONS)), [row]))
             .child(
                 div()
-                    .text_xs()
+                    .px_4()
+                    .text_size(ROW_CAPTION_SIZE)
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(keys::SELF_DESTRUCT_SESSIONS_DESCRIPTION)),
             )
             .when_some(error, |this, line| {
-                this.child(div().text_xs().text_color(danger()).child(line))
+                this.child(
+                    div()
+                        .text_size(ROW_CAPTION_SIZE)
+                        .text_color(danger())
+                        .child(line),
+                )
             })
             .into_any_element()
     }
@@ -273,7 +285,12 @@ impl QiroApp {
                         .text_center()
                         .child(session_title(s)),
                 )
-                .child(div().text_sm().text_color(muted).child(date)),
+                .child(
+                    div()
+                        .text_size(ROW_CAPTION_SIZE)
+                        .text_color(muted)
+                        .child(date),
+                ),
         );
         let app = joined([&s.application_name, &s.application_version], " ");
         let app = if s.is_official_application && !app.is_empty() {
@@ -306,13 +323,11 @@ impl QiroApp {
                 format_session_last_active(s.log_in_date),
             ));
         }
-        let mut info = div().flex().flex_col().gap_2().child(
-            div()
-                .text_xs()
-                .font_medium()
-                .text_color(muted)
-                .child(tr(keys::SESSIONS_INFO)),
-        );
+        let mut info = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(section_heading(tr(keys::SESSIONS_INFO), cx));
         for (icon, label, value) in rows.into_iter().filter(|row| !row.2.is_empty()) {
             info = info.child(
                 div()
@@ -326,14 +341,20 @@ impl QiroApp {
                             .flex()
                             .flex_col()
                             .min_w_0()
-                            .child(div().text_sm().child(value))
-                            .child(div().text_xs().text_color(muted).child(label)),
+                            .child(div().text_size(ROW_TITLE_SIZE).child(value))
+                            .child(
+                                div()
+                                    .text_size(ROW_CAPTION_SIZE)
+                                    .text_color(muted)
+                                    .child(label),
+                            ),
                     ),
             );
         }
         body = body.child(info).child(
             div()
-                .text_xs()
+                .px_4()
+                .text_size(ROW_CAPTION_SIZE)
                 .text_color(muted)
                 .child(tr(keys::SESSIONS_LOCATION_ABOUT)),
         );
@@ -348,13 +369,7 @@ impl QiroApp {
                 div()
                     .flex()
                     .flex_col()
-                    .child(
-                        div()
-                            .text_xs()
-                            .font_medium()
-                            .text_color(muted)
-                            .child(tr(keys::Q_PREFS_SESSION_ACCEPTS)),
-                    )
+                    .child(section_heading(tr(keys::Q_PREFS_SESSION_ACCEPTS), cx))
                     .child(
                         div()
                             .flex()

@@ -114,6 +114,9 @@ pub(super) fn history_skeleton() -> impl IntoElement {
         .id("history-skeleton")
         .flex()
         .flex_col()
+        // At the bottom, where the messages land.
+        .size_full()
+        .justify_end()
         .gap_3()
         .p_4()
         .child(Skeleton::new().w(px(220.)).h(px(52.)).rounded(px(16.)))
@@ -331,11 +334,12 @@ pub(super) fn album_history_row(
         chrome.avatar = Some(link.wrap(avatar));
     }
     chrome.sender_status = sender_status;
+    chrome.footer_overlay = !has_caption && chip_row.is_none() && reply_bar.is_none();
+    let footer_meta = footer_meta.on_picture(chrome.footer_overlay || bubbleless);
     chrome.footer = message_footer_meta(&footer_meta);
     chrome.media_led = true;
     chrome.bubbleless = bubbleless;
     chrome.media_width = Some(media_content_width(px(box_w as f32), px(0.), media_max));
-    chrome.footer_overlay = !has_caption && chip_row.is_none() && reply_bar.is_none();
     // Bubble-less, the time stays on the picture with reactions under it;
     // in a bubble it moves to the reactions' line.
     let pill = (bubbleless && chip_row.is_some())
@@ -514,9 +518,9 @@ pub(super) fn service_pill(
             .pt(px(qiro::bubble_layout::SERVICE_PADDING.top as f32))
             .pb(px(qiro::bubble_layout::SERVICE_PADDING.bottom as f32))
             .rounded_xl()
-            .bg(cx.theme().secondary.opacity(0.85))
-            .text_xs()
-            .font_medium()
+            .bg(super::chat_palette::service_bg())
+            .text_sm()
+            .font_semibold()
             .text_center()
             .text_color(cx.theme().secondary_foreground)
             .child(text.into()),

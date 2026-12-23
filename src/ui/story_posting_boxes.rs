@@ -60,7 +60,7 @@ impl QiroApp {
             .flex_none()
             .size(px(THUMB))
             .rounded_md()
-            .overflow_hidden()
+            .clip_rounded()
             .bg(cx.theme().muted)
             .flex()
             .items_center()

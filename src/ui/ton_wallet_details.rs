@@ -117,7 +117,7 @@ pub(super) fn nft_thumb(
         .items_center()
         .justify_center()
         .rounded(px(if side > 64. { 22. } else { 12. }))
-        .overflow_hidden()
+        .clip_rounded()
         .bg(cx.theme().secondary);
     let path = nft.thumbnail.as_ref().and_then(|thumb| {
         let file = session.media.files.get(&thumb.id.0).unwrap_or(thumb);

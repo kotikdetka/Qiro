@@ -87,8 +87,6 @@
 "qro_money_choose_when_winners_of_your_group" = "Выберите, когда случайно выберут победителей вашей группы. Не позднее чем через {max_days} дн.";
 "qro_money_collect_your_reward_using_fragment" = "Получите вознаграждение через Fragment — стороннюю платформу, которую рекламодатели используют для оплаты рекламы.";
 "qro_money_collectible_gift_name_e_g" = "Название коллекционного подарка, например PlushPepe-123";
-"qro_money_collectible_phone_bought" = "Этот номер телефона куплен на ";
-"qro_money_collectible_username_bought" = "Это имя пользователя куплено на ";
 "qro_money_collectibles" = "Коллекционные подарки";
 "qro_money_collection_name" = "Название коллекции";
 "qro_money_collections" = "Коллекции";
@@ -208,7 +206,6 @@
 "qro_money_for_stars" = "{amount} за {star_count} ⭐";
 "qro_money_for_publishing_anytime" = " — публикация в любое время.";
 "qro_money_forgot_password" = "Забыли пароль?";
-"qro_money_fragment_on_for" = "{prefix}Fragment {date} за";
 "qro_money_free" = "Бесплатно";
 "qro_money_free_paid_by_telegram" = "Бесплатно (оплачивает Telegram)";
 "qro_money_from" = "От";

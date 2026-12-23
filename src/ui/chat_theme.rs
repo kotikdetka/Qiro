@@ -206,21 +206,37 @@ pub(crate) fn base_accent_hex() -> u32 {
     if let Some(rgba) = super::app_theme::installed(K::WindowBgActive) {
         return rgba >> 8;
     }
-    if dark() { 0x0a84ff } else { 0x2f6fe8 }
+    if dark() { 0x3e88f7 } else { 0x2f6fe8 }
 }
 
 // --- accent ---
 #[inline]
 pub fn accent() -> Rgba {
-    pick_key(K::WindowActiveTextFg, 0x0a84ff, 0x2f6fe8, Some(0xffd60a))
+    pick_key(K::WindowActiveTextFg, 0x3e88f7, 0x2f6fe8, Some(0xffd60a))
 }
 #[inline]
 pub fn accent_strong() -> Rgba {
-    pick_key(K::WindowBgActive, 0x0a84ff, 0x2f6fe8, Some(0xb3d91))
+    pick_key(K::WindowBgActive, 0x3e88f7, 0x2f6fe8, Some(0xb3d91))
 }
 #[inline]
 pub fn accent_info() -> Rgba {
-    pick_key(K::WindowActiveTextFg, 0xa8c8ff, 0x2f6fe8, Some(0xffd60a))
+    pick_key(K::WindowActiveTextFg, 0x6cb7ff, 0x2f6fe8, Some(0xffd60a))
+}
+/// A link in message text (night `historyLinkInFg` / `historyLinkOutFg`):
+/// the accent of an incoming bubble does not read on an outgoing one.
+#[inline]
+pub fn message_link() -> Rgba {
+    if super::chat_palette::painting_outgoing() {
+        pick_key(K::WindowActiveTextFg, 0x8fe0ff, 0xd6eaff, Some(0xffd60a))
+    } else {
+        accent_info()
+    }
+}
+/// Outgoing bubbles without a chat theme's fill (night `msgOutBg`): a step
+/// darker than the accent, so white text and links stay easy to read.
+#[inline]
+pub fn bg_bubble_outgoing() -> Rgba {
+    pick_key(K::MsgOutBg, 0x2a64c8, 0x2f6fe8, Some(0x0b3d91))
 }
 
 // --- text ---
@@ -273,33 +289,39 @@ pub fn text_muted() -> Rgba {
         let rgb = readable_cached(fg >> 8, bg >> 8);
         return super::chat_palette::recolor(hex_a((rgb << 8) | (fg & 0xff)));
     }
-    pick_key(K::WindowSubTextFg, 0x8e8e93, 0x6c6c72, Some(0xd9d9d9))
+    pick_key(K::WindowSubTextFg, 0x98989e, 0x6c6c72, Some(0xd9d9d9))
 }
 #[inline]
 pub fn text_faint() -> Rgba {
-    pick_key(K::PlaceholderFg, 0x7c7c82, 0x8e8e93, Some(0xd9d9d9))
+    pick_key(K::PlaceholderFg, 0x787878, 0x8e8e93, Some(0xd9d9d9))
+}
+/// A quiet icon under the pointer (`menuIconFgOver`); at rest it is
+/// `text_faint`.
+#[inline]
+pub fn icon_over() -> Rgba {
+    pick_key(K::WindowFg, 0xdcdcdc, 0x3c3c43, Some(0xffffff))
 }
 #[inline]
 pub fn text_menu() -> Rgba {
-    pick_key(K::WindowFg, 0xececee, 0x1c1c1e, Some(0xffffff))
+    pick_key(K::WindowFg, 0xffffff, 0x1c1c1e, Some(0xffffff))
 }
 
 // --- danger ---
 #[inline]
 pub fn danger() -> Rgba {
-    pick_key(K::AttentionButtonFg, 0xff5f57, 0xd92d20, None)
+    pick_key(K::AttentionButtonFg, 0xeb5545, 0xd92d20, None)
 }
 #[inline]
 pub fn danger_soft() -> Rgba {
-    pick_key(K::BoxTextFgError, 0xe17076, 0xd1242c, None)
+    pick_key(K::BoxTextFgError, 0xeb5545, 0xd1242c, None)
 }
 #[inline]
 pub fn danger_bright() -> Rgba {
-    pick_key(K::BoxTextFgError, 0xff7b72, 0xcf222e, None)
+    pick_key(K::BoxTextFgError, 0xeb5545, 0xcf222e, None)
 }
 #[inline]
 pub fn danger_pale() -> Rgba {
-    pick_key(K::BoxTextFgError, 0xff8a8a, 0xa40e26, None)
+    pick_key(K::BoxTextFgError, 0xeb5545, 0xa40e26, None)
 }
 #[inline]
 pub fn danger_dark() -> Rgba {
@@ -452,7 +474,7 @@ pub fn bg_bubble_outgoing_selected() -> Rgba {
 #[inline]
 pub fn bg_badge_muted() -> Rgba {
     // Mid-gray badge fill with white text works in both modes.
-    pick_key(K::DialogsUnreadBgMuted, 0x5a5a5f, 0x8e8e93, Some(0x6e7681))
+    pick_key(K::DialogsUnreadBgMuted, 0x545454, 0x8e8e93, Some(0x6e7681))
 }
 // 0x444c56 doubles as a muted fill and (once) a spoiler-mask text color.
 #[inline]
@@ -463,7 +485,7 @@ pub fn fill_muted() -> Rgba {
 // --- borders ---
 #[inline]
 pub fn border() -> Rgba {
-    pick_key(K::InputBorderFg, 0x3a3a3c, 0xd5d8dd, Some(0xffffff))
+    pick_key(K::InputBorderFg, 0x3d3d3d, 0xd5d8dd, Some(0xffffff))
 }
 
 // --- scrims (modal dims) ---
@@ -508,11 +530,11 @@ mod tests {
         assert_eq!(accent(), hex(0xffd60a));
         // …while fills keep dark values white text stays legible on.
         assert_eq!(accent_strong(), hex(0x0b3d91));
-        assert_eq!(danger(), hex(0xff5f57));
+        assert_eq!(danger(), hex(0xeb5545));
         assert_eq!(success(), hex(0x34c27a));
         set_high_contrast(false);
         assert_eq!(bg_canvas(), hex(0x1c1c1d));
         assert_eq!(text_primary(), hex(0xffffff));
-        assert_eq!(accent(), hex(0x0a84ff));
+        assert_eq!(accent(), hex(0x3e88f7));
     }
 }
