@@ -92,9 +92,45 @@ pub fn exported_launcher(info: &str, id: &str) -> Option<PathBuf> {
     Some(Path::new(installation).join("exports/bin").join(id))
 }
 
+/// The AppImage file this process runs from. `exe` is then inside a mount
+/// that goes away with the process, so a saved command names the file.
+pub fn appimage(exe: &Path) -> Option<PathBuf> {
+    let env = |key| std::env::var_os(key).map(PathBuf::from);
+    appimage_of(exe, env("APPIMAGE"), env("APPDIR"))
+}
+
+/// What a desktop entry should run to start this copy of Qiro again.
+pub fn launch_target(exe: &Path) -> PathBuf {
+    appimage(exe).unwrap_or_else(|| exe.to_path_buf())
+}
+
+/// Another program's AppImage passes both variables on to what it starts, so
+/// they count only when `exe` is inside `appdir`.
+fn appimage_of(exe: &Path, image: Option<PathBuf>, appdir: Option<PathBuf>) -> Option<PathBuf> {
+    let appdir = appdir.filter(|dir| dir.is_absolute())?;
+    image.filter(|image| image.is_absolute() && exe.starts_with(appdir))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Unix paths: "/tmp" is not absolute on Windows.
+    #[cfg(unix)]
+    #[test]
+    fn an_appimage_counts_only_for_the_program_inside_it() {
+        let image = || Some(PathBuf::from("/home/a/Qiro.AppImage"));
+        let mount = || Some(PathBuf::from("/tmp/.mount_qiroAb"));
+        let inside = Path::new("/tmp/.mount_qiroAb/qiro");
+        assert_eq!(appimage_of(inside, image(), mount()), image());
+        assert_eq!(
+            appimage_of(Path::new("/opt/qiro/qiro"), image(), mount()),
+            None
+        );
+        assert_eq!(appimage_of(inside, None, mount()), None);
+        assert_eq!(appimage_of(inside, image(), None), None);
+        assert_eq!(appimage_of(inside, image(), Some(PathBuf::new())), None);
+    }
 
     #[test]
     fn flatpak_id_is_used_only_inside_flatpak() {

@@ -62,6 +62,18 @@ PACKAGES = [
         "kind": "tarball",
     },
     {
+        "id": "linux-x86_64-appimage",
+        "asset": "qiro-linux-x86_64.AppImage",
+        "label": "Linux x86_64 (AppImage)",
+        "kind": "appimage",
+    },
+    {
+        "id": "linux-aarch64-appimage",
+        "asset": "qiro-linux-aarch64.AppImage",
+        "label": "Linux arm64 (AppImage)",
+        "kind": "appimage",
+    },
+    {
         "id": "windows-x86_64-setup",
         "asset": "qiro-windows-x86_64-setup.exe",
         "label": "Windows 10 or later, x86_64 (installer)",
@@ -101,6 +113,10 @@ unpack it with `tar -xzf`, then run `qiro-linux-<arch>/qiro` in place or
 `qiro-linux-<arch>/install.sh`, which installs it under `~/.local` with a
 desktop entry (pass a prefix to install elsewhere). Qiro can update this
 package in place from Settings.
+
+`qiro-linux-<arch>.AppImage` is the same app in one file, with nothing to
+unpack: allow it to run (`chmod +x`) and open it. It does not update itself:
+download the new file from the release page.
 """
 
 NO_MACOS = """\

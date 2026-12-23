@@ -127,10 +127,10 @@ pub enum Unavailable {
     Translocated,
     /// The app runs from a mounted disk image.
     DiskImage,
-    /// The volume is read-only.
+    /// The volume is read-only, or this is an AppImage.
     ReadOnly,
     /// A package manager or sandbox owns the install (apt, Flatpak, Snap,
-    /// AppImage, winget, Scoop, Homebrew).
+    /// winget, Scoop, Homebrew).
     PackageManager,
     /// The folder cannot be written without elevation.
     NotWritable,
@@ -374,6 +374,9 @@ fn installable(exe: &Path) -> Result<(), Unavailable> {
     let layout = Layout::of(exe).ok_or(Unavailable::NotPackaged)?;
     #[cfg(target_os = "macos")]
     macos::check_location(exe, &layout.install)?;
+    if crate::desktop_app_id::appimage(exe).is_some() {
+        return Err(Unavailable::ReadOnly);
+    }
     if swap::distro_managed(&layout.install) {
         return Err(Unavailable::PackageManager);
     }

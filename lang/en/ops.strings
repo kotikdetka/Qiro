@@ -651,7 +651,7 @@
 "qro_ops_self_update_not_packaged" = "This copy of Qiro cannot update itself. Download new versions from GitHub.";
 "qro_ops_self_update_translocated" = "macOS opened Qiro from a temporary copy. Move Qiro.app to your Applications folder and open it from there.";
 "qro_ops_self_update_disk_image" = "Qiro is running from a disk image. Drag Qiro.app to your Applications folder and open it from there.";
-"qro_ops_self_update_read_only" = "Qiro is on a read-only disk, so it cannot replace itself.";
+"qro_ops_self_update_read_only" = "Qiro runs from an AppImage or a read-only disk, so it cannot replace itself. Download the new version from GitHub.";
 "qro_ops_self_update_package_manager" = "A package manager installed this copy of Qiro and installs its updates.";
 "qro_ops_self_update_not_writable" = "You do not have permission to change the folder Qiro is installed in.";
 "qro_ops_self_update_owned_by_another" = "Another user installed this copy of Qiro, so it cannot replace itself.";

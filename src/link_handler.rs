@@ -151,15 +151,6 @@ pub fn linux_application_dirs(
     roots.into_iter().map(|r| r.join("applications")).collect()
 }
 
-/// The executable a desktop entry should launch: the AppImage file when
-/// running from one (the mounted binary disappears on exit), else `exe`.
-pub fn linux_launch_target(exe: &std::path::Path, appimage: Option<&str>) -> std::path::PathBuf {
-    match appimage.map(str::trim).filter(|a| !a.is_empty()) {
-        Some(image) => std::path::PathBuf::from(image),
-        None => exe.to_path_buf(),
-    }
-}
-
 /// Content of the per-user `qiro.desktop` that makes Qiro selectable for
 /// `tg:` links. `%u` receives the link; `StartupWMClass` is the window app_id
 /// so the shell groups the window with its launcher and icon.
@@ -875,7 +866,7 @@ fn platform_make_default() -> Result<(), String> {
         eprintln!("qiro: could not find the executable: {e}");
         tr(keys::Q_PREFS_DEFAULT_APP_COULD_NOT_FIND_QIRO).to_string()
     })?;
-    let target = linux_launch_target(&exe, env("APPIMAGE").as_deref());
+    let target = crate::desktop_app_id::launch_target(&exe);
     ensure_linux_desktop_entry(&dirs, &target).map_err(|e| {
         eprintln!("qiro: could not write the desktop entry: {e}");
         tr(keys::Q_PREFS_DEFAULT_APP_COULD_NOT_WRITE_ENTRY).to_string()
@@ -913,9 +904,9 @@ pub fn release() -> Result<(), String> {
 mod tests {
     use super::{
         LinkHandlerState, WINDOWS_COMMAND_KEY, app_bundle_of_exe, ensure_linux_desktop_entry,
-        is_qiro_command, linux_application_dirs, linux_desktop_entry, linux_launch_target,
-        linux_query_args, linux_set_args, macos_state, parse_xdg_default, status_text,
-        windows_scheme_entries, windows_state,
+        is_qiro_command, linux_application_dirs, linux_desktop_entry, linux_query_args,
+        linux_set_args, macos_state, parse_xdg_default, status_text, windows_scheme_entries,
+        windows_state,
     };
     use std::path::Path;
     use std::time::Instant;
@@ -1182,17 +1173,6 @@ mod tests {
         assert!(plain.contains("StartupWMClass=org.kotikdetka.qiro\n"));
         let spaced = linux_desktop_entry(Path::new("/home/a b/Qiro/qiro"));
         assert!(spaced.contains("Exec=\"/home/a b/Qiro/qiro\" %u\n"));
-    }
-
-    #[test]
-    fn appimage_path_wins_over_the_mounted_binary() {
-        let exe = Path::new("/tmp/.mount_Qiro/usr/bin/qiro");
-        assert_eq!(
-            linux_launch_target(exe, Some("/home/a/Qiro.AppImage")),
-            Path::new("/home/a/Qiro.AppImage")
-        );
-        assert_eq!(linux_launch_target(exe, Some(" ")), exe);
-        assert_eq!(linux_launch_target(exe, None), exe);
     }
 
     fn temp_dir(name: &str) -> std::path::PathBuf {

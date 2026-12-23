@@ -63,7 +63,7 @@ class WithoutMacos(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.assemble()
         manifest, notes = self.assemble("--without-macos")
-        self.assertEqual(len(manifest["platforms"]), 4)
+        self.assertEqual(len(manifest["platforms"]), 6)
         self.assertNotIn("qiro-macos", notes)
         self.assertIn("no Mac build", notes)
         self.assertIn("**Windows (x86_64", notes)

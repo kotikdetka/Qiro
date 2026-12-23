@@ -614,8 +614,6 @@ pub fn distro_managed(path: &Path) -> bool {
         .replace('\\', "/")
         .to_lowercase();
     PREFIXES.iter().any(|prefix| path.starts_with(prefix))
-        // AppImage runtime mounts are read-only squashfs images.
-        || path.to_string_lossy().starts_with("/tmp/.mount_")
         || WINDOWS_MANAGED.iter().any(|part| normalized.contains(part))
 }
 

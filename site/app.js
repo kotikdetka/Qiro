@@ -257,6 +257,8 @@
     $("#heroVersion").textContent = `Версия ${rel.tag.replace(/^v/, "")} · ${noMac ? "Windows, Linux" : "Windows, macOS, Linux"} · бесплатно`;
     macTag = d.mac_tag;
     btn.href = hero.href = assetUrl(os);
+    if (sizes["qiro-linux-x86_64.AppImage"])
+      OS.linux.steps[0] = "Скачайте архив: белая кнопка на этой странице. Есть и AppImage, один файл без установки, но обновлять его нужно вручную. Он и сборки для ARM лежат на странице выпуска.";
     const o = OS[os];
     if (sizes[o.asset]) file.textContent = `${o.asset}, ${mb(sizes[o.asset])}`;
   }).catch(() => { /* the static links still work */ });

@@ -391,7 +391,6 @@ fn writable_probe_and_managed_paths() {
     assert!(!dir_writable(&root.join("missing")));
     assert_eq!(fs::read_dir(&root).unwrap().count(), 0);
     assert!(distro_managed(Path::new("/usr/lib/qiro")));
-    assert!(distro_managed(Path::new("/tmp/.mount_Qiro1/usr")));
     assert!(!distro_managed(Path::new("/home/me/.local/opt/qiro")));
     assert!(distro_managed(Path::new(
         r"C:\Users\me\AppData\Local\Microsoft\WinGet\Packages\kotikdetka.Qiro_abc\qiro"

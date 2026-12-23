@@ -262,6 +262,8 @@ jobs:
           for f in "${macos[@]}" \
                    in/linux-x86_64/linux/qiro-linux-x86_64-bundle.tar.gz \
                    in/linux-aarch64/linux/qiro-linux-aarch64-bundle.tar.gz \
+                   in/linux-x86_64/linux/qiro-linux-x86_64.AppImage \
+                   in/linux-aarch64/linux/qiro-linux-aarch64.AppImage \
                    in/windows/qiro-windows-x86_64.zip in/windows/qiro-windows-x86_64-setup.exe; do
             # The Windows .sha256 file has CRLF line endings.
             (cd "$(dirname "$f")" && tr -d '\r' < "$(basename "$f").sha256" | sha256sum -c -)
@@ -328,6 +330,7 @@ jobs:
         run: |
           expected=(LGPL-SOURCES.txt SHA256SUMS.txt latest.json qiro-linux-x86_64
                     qiro-linux-x86_64-bundle.tar.gz qiro-linux-aarch64 qiro-linux-aarch64-bundle.tar.gz
+                    qiro-linux-x86_64.AppImage qiro-linux-aarch64.AppImage
                     qiro-windows-x86_64.zip qiro-windows-x86_64-setup.exe)
           [ "$SKIP_MACOS" = true ] || expected+=(qiro-macos-aarch64.zip qiro-macos-aarch64.dmg)
           signed=false

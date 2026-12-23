@@ -265,6 +265,7 @@ fn set_enabled_with(
     let path = autostart_path_with(home, xdg_config, platform);
     if enabled {
         let exe = std::env::current_exe().map_err(|e| AutostartError::Io(e.to_string()))?;
+        let exe = crate::desktop_app_id::launch_target(&exe);
         write_file(&path, platform, &exe).map_err(|e| AutostartError::Io(e.to_string()))
     } else if path.exists() {
         std::fs::remove_file(&path).map_err(|e| AutostartError::Io(e.to_string()))

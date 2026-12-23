@@ -74,7 +74,7 @@ jobs:
             libwebkit2gtk-4.1-dev libsoup-3.0-dev \
             libwayland-dev libxcb1-dev libx11-xcb-dev libxcb-xkb-dev libfontconfig-dev \
             libfreetype-dev libasound2-dev libpulse-dev libvulkan-dev libdbus-1-dev libclang-dev nasm \
-            libxcomposite1 libxdamage1 libxrandr2 libxtst6
+            libxcomposite1 libxdamage1 libxrandr2 libxtst6 squashfs-tools fuse3
       - name: restore TDLib build
         id: tdlib-cache
         uses: actions/cache/restore@v6
@@ -172,6 +172,14 @@ jobs:
             --expect-encoder mpeg4 --expect-encoder aac --expect-encoder mjpeg --expect-encoder png
           grep -q "^Exec=$RUNNER_TEMP/prefix/opt/qiro/qiro" "$RUNNER_TEMP/prefix/share/applications/org.kotikdetka.qiro.desktop"
           grep -qx "Exec=$RUNNER_TEMP/prefix/opt/qiro/qiro --quit" "$RUNNER_TEMP/prefix/share/applications/org.kotikdetka.qiro.desktop"
+      - name: AppImage
+        run: |
+          bash scripts/linux-appimage.sh dist/linux/qiro-linux-${{ matrix.arch }}
+          app="$PWD/dist/linux/qiro-linux-${{ matrix.arch }}.AppImage"
+          test "$("$app" --version)" = "$(dist/linux/qiro-linux-${{ matrix.arch }}/qiro --version)"
+          "$app" --video-probe "$PWD/tests/fixtures/clip-h264-aac.mp4"
+          # Without FUSE the runtime unpacks itself instead of mounting.
+          "$app" --appimage-extract-and-run --version
       # The in-app updater (src/updater.rs) downloads the bare executable named
       # qiro-linux-<arch> and swaps it in place inside the package directory,
       # so ship the packaged binary (RUNPATH $ORIGIN/lib) under that name.
@@ -186,5 +194,7 @@ jobs:
           path: |
             dist/linux/qiro-linux-${{ matrix.arch }}-bundle.tar.gz
             dist/linux/qiro-linux-${{ matrix.arch }}-bundle.tar.gz.sha256
+            dist/linux/qiro-linux-${{ matrix.arch }}.AppImage
+            dist/linux/qiro-linux-${{ matrix.arch }}.AppImage.sha256
             dist/update/qiro-linux-${{ matrix.arch }}
           if-no-files-found: error

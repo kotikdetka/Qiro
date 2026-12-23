@@ -26,7 +26,7 @@ Qiro's loaders previously searched beside the executable and in `Frameworks`/`..
 - zlib (`libz.so.1`), libstdc++/libgcc_s and glibc are system libraries: universal, ABI-stable.
 - The GPUI/tray stack (Vulkan loader, X11/xcb/xkbcommon/Wayland, fontconfig, freetype, GTK3, ALSA) is system-provided. These talk to GPU drivers, the compositor and the session, so bundling them would be wrong or impossible.
 - The build host is `ubuntu-22.04` (glibc 2.35) to keep the glibc floor low; the package runs on distros with glibc >= 2.35.
-- AppImage and `.deb` are not done. An AppImage would need `linuxdeploy` and a decision about bundling GTK; the tarball + `install.sh` is the minimal honest artifact. Follow-up.
+- `.deb` is not done. The AppImage (`scripts/linux-appimage.sh`) is the package directory as a squashfs image behind the pinned type-2 runtime, so it has the same system requirements as the tarball: GTK and the GPU stack are not bundled. It does not update itself (`Unavailable::ReadOnly` points at the release page); autostart and the `tg:` entry name the AppImage file, not its mount (`desktop_app_id::launch_target`).
 
 ## Checker: `scripts/check-bundle-elf.sh <dir>`
 
@@ -47,5 +47,5 @@ Not verified (no GPU, display or Telegram account on the runner): window creatio
 ## Follow-ups
 
 - Windows: same shape (`qiro.exe` + DLLs in one directory, `dumpbin /dependents` checker); `vendor-ntgcalls.sh` and `package-update-binary.sh` need Windows support.
-- AppImage/.deb; aarch64 (ntgcalls vendor script is x86_64-only on Linux).
+- .deb; aarch64 (ntgcalls vendor script is x86_64-only on Linux).
 - Self-update of `lib/` (OpenSSL security updates).
