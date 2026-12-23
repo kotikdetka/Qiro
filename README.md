@@ -101,7 +101,7 @@ Each script downloads the latest release and checks it against the release's SHA
 
 </div>
 
-Qiro runs on your computer and keeps its data there. The local database is encrypted with a key held in Windows DPAPI, the macOS keychain, or a private file on Linux. Besides Telegram, Qiro only contacts GitHub to check for updates, and you can turn that off in Settings.
+Qiro runs on your computer and keeps its data there. The local database is encrypted with a key held in Windows DPAPI, the macOS keychain, or the Linux password store (a private file when there is none). There is no Qiro server and no analytics. What is stored where, every address Qiro connects to, and how to check that a download was built from this code: [SECURITY.md](SECURITY.md).
 
 <div align="center" id="build-from-source">
 

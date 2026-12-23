@@ -309,6 +309,10 @@ written offer for the corresponding source.
 
 If Qiro is useful to you, a star on the [repository](https://github.com/{repo}) helps more people find it, and bugs and ideas go to [its issues](https://github.com/{repo}/issues).
 
+## Check a download
+
+GitHub signs a record of which commit and workflow built each file: `gh attestation verify FILE -R {repo}`. More in [SECURITY.md](https://github.com/{repo}/blob/main/SECURITY.md).
+
 ## Checksums (SHA-256)
 
 ```

@@ -39,7 +39,7 @@ pub const RETRY_EVERY: Duration = Duration::from_secs(10);
 const DBUS_LIMIT: Duration = crate::child_timeout::DESKTOP_QUERY_LIMIT;
 
 /// Run `step` on this thread, or `None` when it has not finished within `limit`.
-fn within<T>(limit: Duration, step: impl Future<Output = T>) -> Option<T> {
+pub(crate) fn within<T>(limit: Duration, step: impl Future<Output = T>) -> Option<T> {
     async_io::block_on(futures_lite::future::or(
         async { Some(step.await) },
         async {

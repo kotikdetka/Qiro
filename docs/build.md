@@ -136,7 +136,7 @@ The loader searches, in order: `QIRO_TDJSON_PATH`, then paths relative to the ex
 
 Provide **your own** `api_id` / `api_hash` from https://my.telegram.org (never commit them) and a local tdjson build:
 
-- macOS Keychain (or Linux `FileSecretStore` under the account app-data dir, mode 0600) holds the per-account database encryption key; `MemorySecretStore` is tests-only
+- macOS Keychain (or the Linux password store, else `FileSecretStore` under the account app-data dir, mode 0600) holds the per-account database encryption key; `MemorySecretStore` is tests-only
 - `setTdlibParameters` uses the pinned signature with `use_secret_chats=false`
 - First request after `td_create_client_id` is `getAuthorizationState` so updates start
 - Phone submit sends `setAuthenticationPhoneNumber`; WaitCode / WaitPassword UI send `checkAuthenticationCode` / `checkAuthenticationPassword`

@@ -43,8 +43,14 @@ talk names for notifications, Mutter's idle monitor and the tray watcher.
 | `--system-talk-name=org.freedesktop.GeoClue2` | sending the current location; GeoClue asks the user |
 | `--system-talk-name=org.bluez` | passkey sign-in with a phone (FIDO hybrid over Bluetooth LE) |
 
-Not requested: `org.freedesktop.secrets` (Linux keeps the database key in a
-0600 file in the data folder, which is inside `~/.var/app`), home or host
+Quick saves ("Save" with no question where) go straight to the Downloads
+folder, which is why `--filesystem=xdg-download` stays: without it they would
+land in a folder that vanishes with the sandbox, or every save would have to
+ask.
+
+Not requested: `org.freedesktop.secrets` (it would open every password of the
+desktop to Qiro; in Flatpak the database key stays a 0600 file in the data
+folder, which is inside `~/.var/app`), home or host
 filesystem access, and `com.canonical.Unity` (the launcher badge is a signal
 Qiro emits, not a call; whether the bus proxy passes it to the dock is
 untested).

@@ -153,6 +153,8 @@ jobs:
     environment: update-signing
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ inputs.tag }}
@@ -172,6 +174,10 @@ jobs:
           name: qiro-flatpak-signatures
           path: bundles/*.sig
           if-no-files-found: error
+      - name: Attest the bundles
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: bundles/*.flatpak
       - name: Attach the bundles to the draft
         run: |
           [ "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true ] \

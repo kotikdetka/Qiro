@@ -50,6 +50,7 @@ Research snapshot 2026-09-16, pin recheck **2026-09-17**.
 - **Problem:** `bootstrap_connect` used process-local `MemorySecretStore` on Linux. First live run minted a TDLib DB encryption key, then lost it on quit → `MissingKeyAgainstExistingDb` on the next launch.
 - **Decision:** `FileSecretStore` under the account-scoped app data dir (`directories` ProjectDirs / `Qiro`), file `db-encryption.key`, `0600`, atomic write (temp + rename), zeroize the read buffer after constructing `DatabaseKey`. Wired as the Linux live-connect store; macOS stays Keychain.
 - **Tests:** round-trip across a new store instance (simulates restart); `MissingAgainstExistingDb` when the key file is absent but `tdlib/` already exists; mode `0600` asserted on Unix.
+- **Since 2026-12-24** the key goes to the desktop's password store (Secret Service) when there is one that is unlocked, and an old key file moves there; the file is the fallback, and stays the store inside Flatpak (`src/platform/linux_keyring.rs`). An older Qiro cannot find a key that moved.
 
 ## Licenses
 

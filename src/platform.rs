@@ -1,8 +1,9 @@
 //! OS credential store for the TDLib database encryption key.
 //!
-//! macOS uses Keychain. Linux uses a 0600 file under the account-scoped app data
-//! directory (`FileSecretStore`). `MemorySecretStore` remains for unit tests only
-//! and must not be the live-connect path on Linux.
+//! macOS uses Keychain. Linux uses the desktop's password store
+//! (`linux_keyring`), or without one a 0600 file under the account-scoped app
+//! data directory (`FileSecretStore`). `MemorySecretStore` remains for unit
+//! tests only and must not be the live-connect path on Linux.
 //! A missing or locked item must never be replaced silently against an existing DB.
 #![deny(clippy::indexing_slicing)]
 
@@ -15,6 +16,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use thiserror::Error;
 use zeroize::{Zeroize, ZeroizeOnDrop};
+
+#[cfg(any(
+    test,
+    all(target_os = "linux", feature = "ui", not(feature = "test-support"))
+))]
+mod linux_keyring;
 
 pub const KEYCHAIN_SERVICE: &str = "org.kotikdetka.qiro";
 
@@ -150,7 +157,7 @@ impl SecretStore for MemorySecretStore {
     }
 }
 
-/// Persistent file-backed store for Linux (and other non-Keychain hosts in tests).
+/// Persistent file-backed store for Windows, for Linux without a password store (and other non-Keychain hosts in tests).
 ///
 /// Key path: `{app_root}/accounts/{account}/db-encryption.key`, mode `0600`.
 /// Bytes read from disk are zeroized after copying into `DatabaseKey`.
@@ -406,8 +413,8 @@ const ERR_SEC_INTERACTION_NOT_ALLOWED: i32 = -25308;
 const ERR_SEC_NOT_AVAILABLE: i32 = -25291;
 
 /// Secret store used by live connect (GPUI and `--connect-smoke`).
-/// macOS Keychain; Linux file store under the app data dir; Windows the same
-/// file store with the key sealed by DPAPI for the current user. Memory is
+/// macOS Keychain; Linux the desktop's password store, else a file under the
+/// app data dir; Windows the same file store with the key sealed by DPAPI for the current user. Memory is
 /// only for any other host.
 pub fn live_secret_store() -> Box<dyn SecretStore> {
     let inner = os_secret_store();
@@ -435,6 +442,16 @@ pub fn os_secret_store() -> Box<dyn SecretStore> {
         // home for the database key — every operation errors instead of
         // falling back to a committable ./qiro-data.
         match crate::settings::safe_app_root() {
+            // Flatpak is not allowed to talk to the password store
+            // (docs/decisions/flatpak.md), and tests must not write to it.
+            #[cfg(all(
+                target_os = "linux",
+                feature = "ui",
+                not(any(test, feature = "test-support"))
+            ))]
+            Some(root) if !crate::desktop_app_id::in_flatpak() => Box::new(
+                linux_keyring::KeyringStore::new(root, linux_keyring::SecretService),
+            ),
             Some(root) => Box::new(FileSecretStore::new(root)),
             None => Box::new(UnavailableSecretStore),
         }

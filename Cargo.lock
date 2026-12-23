@@ -7383,6 +7383,7 @@ dependencies = [
  "objc2-user-notifications",
  "object 0.41.0",
  "ogg",
+ "oo7",
  "opus-decoder",
  "p256",
  "pbkdf2 0.13.0",

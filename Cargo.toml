@@ -92,6 +92,7 @@ ui = [
     "dep:objc2-core-location",
     "dep:async-io",
     "dep:futures-lite",
+    "dep:oo7",
 ]
 # Development only: `--screenshot-demo` also rasterizes the window in-process
 # when QIRO_DEMO_CAPTURE=<file.png> is set (no screen-recording permission).
@@ -254,6 +255,9 @@ zbus = { version = "5", optional = true }
 # waits on D-Bus signals with a timeout. Both already in the lockfile via zbus.
 async-io = { version = "2", optional = true }
 futures-lite = { version = "2", optional = true }
+# The database key in the desktop's password store (src/platform/linux_keyring.rs).
+# The version and features GPUI's Linux backend already links.
+oo7 = { version = "0.6", optional = true, default-features = false, features = ["async-std", "native_crypto"] }
 # System-wide push-to-talk (docs/decisions/codex-ptt-global.md): the X11 RECORD
 # extension. Same x11rb 0.13 GPUI already links; only the `record` feature is new. `screensaver` (MIT-SCREEN-SAVER QueryInfo)
 # gives OS idle time on X11 sessions (src/passcode/idle.rs).
