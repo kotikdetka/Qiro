@@ -1,6 +1,6 @@
 # kotikdetka/homebrew-tap
 
-Homebrew casks for [Qiro](https://kotikdetka.github.io/Qiro/), an independent,
+Homebrew casks for [Qiro](https://qirogram.com/), an independent,
 unofficial Telegram client for macOS, Windows and Linux.
 
 ```sh

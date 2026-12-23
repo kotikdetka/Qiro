@@ -76,7 +76,7 @@ try {
         # The tag and its checksums come from the website, which only main can
         # deploy and which lists only releases whose signatures verify;
         # GitHub's "latest" release is not trusted (docs/decisions/release-secrets.md).
-        $site = 'https://kotikdetka.github.io/Qiro/data'
+        $site = 'https://qirogram.com/data'
         $tag = $env:QIRO_VERSION
         if (-not $tag) {
             try { $tag = (Get-Url "$site/release-tag.txt").Trim() } catch { Fail "couldn't fetch the current release ($($_.Exception.Message))" }

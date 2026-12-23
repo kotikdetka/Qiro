@@ -5,7 +5,7 @@ cask "qiro-app" do
   url "https://github.com/kotikdetka/Qiro/releases/download/v#{version}/qiro-macos-aarch64.zip"
   name "Qiro"
   desc "Unofficial Telegram client"
-  homepage "https://kotikdetka.github.io/Qiro/"
+  homepage "https://qirogram.com/"
 
   livecheck do
     url :url

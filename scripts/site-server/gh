@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""The two `gh api` calls scripts/site-release-data.py makes, without a login:
+
+    gh api [--paginate --slurp] PATH
+    gh api markdown --input -        (JSON body on stdin)
+"""
+import json
+import re
+import sys
+import urllib.error
+import urllib.request
+
+args = sys.argv[1:]
+if not args or args.pop(0) != "api":
+    sys.exit("gh stand-in: only `gh api` works here")
+slurp = "--slurp" in args
+body = sys.stdin.buffer.read() if "--input" in args else None
+path = next(a for a in args if not a.startswith("-"))
+url, pages = f"https://api.github.com/{path}", []
+try:
+    while url:
+        req = urllib.request.Request(url, data=body, headers={"User-Agent": "qiro-site"})
+        for last in (False, False, True):
+            try:
+                with urllib.request.urlopen(req, timeout=15) as res:
+                    pages.append(res.read().decode())
+                    nxt = re.search(r'<([^>]+)>; rel="next"', res.headers.get("Link") or "")
+                break
+            except urllib.error.HTTPError:
+                raise
+            except OSError:
+                if last:
+                    raise
+        url = nxt[1] if nxt and "--paginate" in args else None
+except urllib.error.HTTPError as e:
+    sys.exit(f"gh stand-in: {path}: HTTP {e.code} {e.reason}")
+except OSError as e:
+    sys.exit(f"gh stand-in: {path}: {e}")
+print(json.dumps([json.loads(p) for p in pages]) if slurp else pages[0])

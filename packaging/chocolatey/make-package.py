@@ -34,7 +34,7 @@ NUSPEC = """<?xml version="1.0" encoding="utf-8"?>
     <title>Qiro</title>
     <authors>Qiro contributors</authors>
     <owners>kotikdetka</owners>
-    <projectUrl>https://kotikdetka.github.io/Qiro/</projectUrl>
+    <projectUrl>https://qirogram.com/</projectUrl>
     <iconUrl>{icon_url}</iconUrl>
     <copyright>Copyright (c) 2026 kotikdetka</copyright>
     <licenseUrl>https://github.com/{repo}/blob/main/LICENSE</licenseUrl>

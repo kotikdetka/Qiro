@@ -45,7 +45,7 @@ release and asks the site to rebuild. The Pages job runs
 `scripts/site-flatpak-repo.sh`: it imports the latest release's bundles into a
 fresh OSTree repo signed with `FLATPAK_GPG_KEY`, and publishes
 
-- `https://kotikdetka.github.io/Qiro/flatpak/repo/`, the repo,
+- `https://qirogram.com/flatpak/repo/`, the repo,
 - `qiro.flatpakref`, which installs Qiro and the GNOME runtime it needs,
 - `qiro.flatpakrepo`, which adds the repo only,
 - `qiro.gpg`, the public key (also in `qiro-repo.gpg` here).

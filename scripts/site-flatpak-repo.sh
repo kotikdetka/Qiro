@@ -17,7 +17,7 @@ set -euo pipefail
 OUT="${1:?usage: site-flatpak-repo.sh OUT_DIR}"
 REPO_SLUG="${GITHUB_REPOSITORY:-kotikdetka/Qiro}"
 APP_ID=io.github.kotikdetka.Qiro
-SITE_URL="https://kotikdetka.github.io/Qiro/flatpak"
+SITE_URL="https://qirogram.com/flatpak"
 
 if [[ -z "${FLATPAK_GPG_KEY:-}" ]]; then
   echo "::notice::FLATPAK_GPG_KEY is not set; the site has no Flatpak repo"
@@ -87,9 +87,9 @@ cat > "$OUT/qiro.flatpakrepo" <<EOF
 [Flatpak Repo]
 Title=Qiro
 Url=$SITE_URL/repo/
-Homepage=https://kotikdetka.github.io/Qiro/
+Homepage=https://qirogram.com/
 Comment=Qiro, an open-source Telegram client
-Icon=https://kotikdetka.github.io/Qiro/img/icon-256.png
+Icon=https://qirogram.com/img/icon-256.png
 GPGKey=$pubkey
 EOF
 

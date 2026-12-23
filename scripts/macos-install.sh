@@ -49,7 +49,7 @@ else
   # The tag and its checksums come from the website, which only main can
   # deploy and which lists only releases whose signatures verify; GitHub's
   # "latest" release is not trusted (docs/decisions/release-secrets.md).
-  site="https://kotikdetka.github.io/Qiro/data"
+  site="https://qirogram.com/data"
   tag="${QIRO_VERSION:-}"
   if [ -z "$tag" ]; then
     tag="$(curl -fsSL "$site/release-tag.txt" | tr -d '[:space:]')" || die "couldn't fetch the current release"

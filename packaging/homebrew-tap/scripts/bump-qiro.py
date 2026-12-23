@@ -63,7 +63,7 @@ def retry_wait(e: urllib.error.HTTPError, attempt: int) -> int:
 # The website (deployed only from main) names the newest release whose
 # signatures verify and serves its checksums; GitHub's "latest" release is not
 # trusted (docs/decisions/release-secrets.md in kotikdetka/Qiro).
-SITE = "https://kotikdetka.github.io/Qiro/data"
+SITE = "https://qirogram.com/data"
 tag = get(f"{SITE}/release-tag.txt").decode().strip()
 version = tag.removeprefix("v")
 if not re.fullmatch(r"\d{4}\.\d{3,4}\.\d+", version):

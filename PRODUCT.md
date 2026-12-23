@@ -31,7 +31,7 @@ Visitors compare Qiro to the official Telegram Desktop app and to other unoffici
 - Builds are not signed with paid Apple or Microsoft certificates; browser downloads need a one-time first-launch confirmation.
 - No analytics in the app. The website counts visits with GoatCounter (cookieless) and says so. Besides Telegram, the app only contacts GitHub to check for updates, and that can be switched off.
 - Release data (version, assets, notes) is injected at deploy time from GitHub Releases into `site/data/release.json`.
-- Hosted on GitHub Pages at https://kotikdetka.github.io/Qiro/ (static files only, no server).
+- Hosted at https://qirogram.com/ as static files; the web server pulls them from `main` (`scripts/site-server/`).
 
 ## Brand Commitments
 

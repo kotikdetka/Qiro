@@ -27,7 +27,7 @@ A from-scratch redesign (a "QSL card" look with ultramarine, vermilion and Archi
 - **Page metadata:** the title, description, canonical URL, Open Graph and Twitter tags are new.
 - **JSON-LD graph:** `SoftwareApplication`, `Organization`, `WebSite` and `FAQPage`. Google retired FAQ rich results, so the FAQ markup only describes the visible questions.
 - **`site/sitemap.xml` and `site/llms.txt`:** the second is a plain-text summary with the measured numbers and their method.
-- **No robots.txt:** crawlers only read it at a domain's root, and `kotikdetka.github.io/Qiro/` is a subpath, so a robots file here would do nothing.
+- **No robots.txt:** the site moved to `qirogram.com` and has nothing to hide from crawlers.
 
 ## Visit counting
 

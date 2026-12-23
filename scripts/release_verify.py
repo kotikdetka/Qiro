@@ -92,8 +92,14 @@ def gh_json(path: str):
 
 def fetch(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "qiro-release-verify"})
-    with urllib.request.urlopen(req, timeout=60) as res:
-        return res.read(4096)
+    # One stalled connection must not make a whole release look unsigned.
+    for last in (False, False, True):
+        try:
+            with urllib.request.urlopen(req, timeout=15) as res:
+                return res.read(4096)
+        except OSError:
+            if last:
+                raise
 
 
 def version_key(tag: str):

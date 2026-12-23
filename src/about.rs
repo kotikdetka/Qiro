@@ -26,7 +26,7 @@ pub const NOTICES_FILE: &str = "THIRD_PARTY.md";
 pub const NOTICES_URL: &str = "https://github.com/kotikdetka/Qiro/blob/main/THIRD_PARTY.md";
 
 /// The Qiro website: what "Share Qiro" copies.
-pub const WEBSITE_URL: &str = "https://kotikdetka.github.io/Qiro/";
+pub const WEBSITE_URL: &str = "https://qirogram.com/";
 
 /// Qiro's source repository.
 pub const SOURCE_URL: &str = "https://github.com/kotikdetka/Qiro";
