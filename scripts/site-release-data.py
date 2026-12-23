@@ -9,6 +9,9 @@ data/sums/<tag>.txt for every verified release, which the install scripts
 trust instead of the release itself. Before the first
 signed release the page falls back to "latest" and writes neither file.
 
+data/release-tag-macos.txt (and "mac_tag") names the newest verified release
+with a Mac build: a release can go out without one.
+
 Run in the Pages workflow with GH_TOKEN set. The release body is rendered
 by GitHub's Markdown API (which sanitizes it), so the page can insert the
 HTML as is. With no published release the file says {"release": null}.
@@ -82,18 +85,24 @@ def main():
         )
         (out_dir / "SHA256SUMS.txt").write_text(sums)
         (out_dir / "release-tag.txt").write_text(release["tag"] + "\n")
+    mac_tag = None
     # Every verified release's sums, for installs of a named version.
     sums_dir = out_dir / "sums"
     sums_dir.mkdir(parents=True, exist_ok=True)
     for r in releases:
         if r.get("draft") or not release_verify.signed(r) or release_verify.failures(key, r):
             continue
+        names = {a["name"] for a in r.get("assets", [])}
+        if release_verify.stable([r]) and "qiro-macos-aarch64.dmg" in names:
+            mac_tag = max(mac_tag or r["tag_name"], r["tag_name"], key=release_verify.version_key)
         (sums_dir / f"{r['tag_name']}.txt").write_text("".join(
             f"{a['digest'].removeprefix('sha256:')}  {a['name']}\n"
             for a in r.get("assets", []) if not a["name"].endswith(".sig")
         ))
+    if mac_tag:
+        (out_dir / "release-tag-macos.txt").write_text(mac_tag + "\n")
     with open(OUT, "w") as f:
-        json.dump({"release": release}, f, indent=2)
+        json.dump({"release": release, "mac_tag": mac_tag}, f, indent=2)
         f.write("\n")
     print(f"wrote {OUT}: {release['tag'] if release else 'no release'}")
 

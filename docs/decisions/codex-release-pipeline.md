@@ -53,6 +53,12 @@ is on `main`.
 | `latest.json` | machine-readable manifest |
 | `SHA256SUMS.txt` | SHA-256 of every other asset |
 
+When GitHub has no free macOS runners, run `release.yml` with `skip_macos`:
+the release goes out with the Windows and Linux files only. Published releases
+are immutable, so Mac users get the next release that has a Mac build. The
+site's Mac link and `scripts/macos-install.sh` then use the newest release
+that has one (`data/release-tag-macos.txt`, `mac_tag`).
+
 Names carry no version, so `https://github.com/kotikdetka/Qiro/releases/latest/download/<name>`
 is a stable link for the site.
 

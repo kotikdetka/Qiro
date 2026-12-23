@@ -3,7 +3,7 @@
 
     scripts/release-assemble.py --assets DIR --version X.Y.Z --repo OWNER/NAME \
         --changes CHANGES.md [--curated release-notes/vX.Y.Z.md] \
-        [--previous-tag vA.B.C] --credentials embedded|none --notes-out NOTES.md
+        [--previous-tag vA.B.C] [--without-macos] --credentials embedded|none --notes-out NOTES.md
     scripts/release-assemble.py --defuse NOTES.md
 
 --defuse rewrites a hand-written release body in place so that Telegram
@@ -103,6 +103,18 @@ desktop entry (pass a prefix to install elsewhere). Qiro can update this
 package in place from Settings.
 """
 
+NO_MACOS = """\
+**macOS.** This release has no Mac build. The newest one is in an earlier
+release on the [releases page](https://github.com/{repo}/releases).
+"""
+
+
+def install_section(repo: str, macos: bool) -> str:
+    if macos:
+        return INSTALL
+    start, end = INSTALL.index("**macOS"), INSTALL.index("**Windows")
+    return INSTALL[:start] + NO_MACOS.format(repo=repo) + "\n" + INSTALL[end:]
+
 
 def sha256(path: Path) -> str:
     h = hashlib.sha256()
@@ -178,7 +190,8 @@ def build(args: argparse.Namespace) -> None:
     files = sorted(p for p in assets.iterdir() if p.is_file())
     info = {p.name: {"size": p.stat().st_size, "sha256": sha256(p)} for p in files}
 
-    missing = [p["asset"] for p in PACKAGES if p["asset"] not in info]
+    packages = [p for p in PACKAGES if args.macos or not p["id"].startswith("macos-")]
+    missing = [p["asset"] for p in packages if p["asset"] not in info]
     missing += [n for n in UPDATE_BINARIES.values() if n not in info]
     if missing:
         sys.exit(f"release-assemble: missing assets: {', '.join(missing)}")
@@ -218,7 +231,7 @@ def build(args: argparse.Namespace) -> None:
         "credentials_embedded": embedded,
         "platforms": {
             p["id"]: {"label": p["label"], "kind": p["kind"], **entry(p["asset"])}
-            for p in PACKAGES
+            for p in packages
         },
         "update_binaries": {k: entry(v) for k, v in UPDATE_BINARIES.items()},
         "sources": [
@@ -251,7 +264,7 @@ def build(args: argparse.Namespace) -> None:
 
     rows = "\n".join(
         f"| {p['label']} | [`{p['asset']}`]({base}/{p['asset']}) | {human(info[p['asset']]['size'])} |"
-        for p in PACKAGES
+        for p in packages
     )
     checksum_lines = "\n".join(f"{info[n]['sha256']}  {n}" for n in sorted(info))
     body = f"""{whats_new}
@@ -265,7 +278,7 @@ def build(args: argparse.Namespace) -> None:
 `qiro-linux-x86_64` and `qiro-linux-aarch64` are the bare executables the in-app
 updater installs into an existing Linux package. `latest.json` is a machine-readable summary of this release.
 
-{INSTALL}
+{install_section(repo, args.macos)}
 ## Telegram API credentials
 
 {cred}
@@ -308,6 +321,7 @@ def main() -> None:
     ap.add_argument("--changes", required=True)
     ap.add_argument("--curated")
     ap.add_argument("--previous-tag")
+    ap.add_argument("--without-macos", dest="macos", action="store_false")
     ap.add_argument("--credentials", choices=("embedded", "none"), required=True)
     ap.add_argument("--date")
     ap.add_argument("--notes-out", required=True)

@@ -52,7 +52,9 @@ else
   site="https://qirogram.com/data"
   tag="${QIRO_VERSION:-}"
   if [ -z "$tag" ]; then
-    tag="$(curl -fsSL "$site/release-tag.txt" | tr -d '[:space:]')" || die "couldn't fetch the current release"
+    # A release can go out without a Mac build; this file names the newest with one.
+    tag="$(curl -fsSL "$site/release-tag-macos.txt" 2>/dev/null || curl -fsSL "$site/release-tag.txt")" || die "couldn't fetch the current release"
+    tag="$(printf '%s' "$tag" | tr -d '[:space:]')"
   fi
   case "$tag" in v[0-9]*.[0-9]*.[0-9]*) ;; *) die "not a release tag: $tag" ;; esac
   base="https://github.com/$REPO/releases/download/$tag"

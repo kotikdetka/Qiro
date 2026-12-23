@@ -226,12 +226,17 @@
     if (reduced) b.classList.remove("pop");
     return reduced ? 0 : 700;
   });
+  // The Mac build can be missing from the newest release: then the link names
+  // the newest release that has one.
+  let macTag, noMac = false;
+  const assetUrl = (key) => key !== "mac" || !noMac ? `${REPO}/releases/latest/download/${OS[key].asset}`
+    : macTag ? `${REPO}/releases/download/${macTag}/${OS.mac.asset}` : `${REPO}/releases`;
   const installRun = () => runners.get(byId("install"))[0];
   const showOs = (key) => {
     os = key;
     const o = OS[key];
     document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.os === key)));
-    btn.href = `${REPO}/releases/latest/download/${o.asset}`;
+    btn.href = assetUrl(key);
     btn.textContent = `Скачать ${o.label}`;
     file.textContent = sizes[o.asset] ? `${o.asset}, ${mb(sizes[o.asset])}` : o.asset;
     box.replaceChildren(); k = 0;
@@ -239,7 +244,7 @@
   };
   onEnter.set(byId("install"), () => { box.replaceChildren(); k = 0; });
   document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => showOs(b.dataset.os)));
-  hero.href = `${REPO}/releases/latest/download/${OS[os].asset}`;
+  hero.href = assetUrl(os);
   hero.textContent = `Скачать ${OS[os].label}`;
   showOs(os);
 
@@ -248,7 +253,10 @@
     const rel = d && d.release;
     if (!rel) return;
     for (const a of rel.assets || []) sizes[a.name] = a.size;
-    $("#heroVersion").textContent = `Версия ${rel.tag.replace(/^v/, "")} · Windows, macOS, Linux · бесплатно`;
+    noMac = !sizes[OS.mac.asset];
+    $("#heroVersion").textContent = `Версия ${rel.tag.replace(/^v/, "")} · ${noMac ? "Windows, Linux" : "Windows, macOS, Linux"} · бесплатно`;
+    macTag = d.mac_tag;
+    btn.href = hero.href = assetUrl(os);
     const o = OS[os];
     if (sizes[o.asset]) file.textContent = `${o.asset}, ${mb(sizes[o.asset])}`;
   }).catch(() => { /* the static links still work */ });

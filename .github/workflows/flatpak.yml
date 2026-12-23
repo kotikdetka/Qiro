@@ -147,7 +147,7 @@ jobs:
   publish:
     name: sign and attach the bundles to the draft release
     needs: flatpak
-    if: inputs.artifact != ''
+    if: ${{ !cancelled() && needs.flatpak.result == 'success' && inputs.artifact != '' }}
     runs-on: ubuntu-latest
     # UPDATE_SIGNING_KEY; the caller passes `secrets: inherit`.
     environment: update-signing

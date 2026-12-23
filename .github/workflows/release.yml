@@ -43,6 +43,11 @@ on:
         required: false
         default: false
         type: boolean
+      skip_macos:
+        description: 'Leave macOS out (no free macOS runner); Mac users keep the previous release'
+        required: false
+        default: false
+        type: boolean
       embed_credentials:
         description: 'Dry runs only: embed the Telegram credential secrets'
         required: false
@@ -144,6 +149,7 @@ jobs:
     uses: ./.github/workflows/qiro-calls.yml
     with:
       mode: test
+      targets: ${{ inputs.skip_macos && 'linux-x86_64 linux-aarch64 windows-x86_64' || '' }}
 
   linux:
     name: linux
@@ -168,6 +174,7 @@ jobs:
   macos:
     name: macos
     needs: prepare
+    if: ${{ !inputs.skip_macos }}
     # The signing and notarization secrets live in the `release` environment,
     # which package-macos.yml's job uses; that job waits for the owner's
     # approval. A called job only sees environment secrets with `inherit`.
@@ -197,6 +204,12 @@ jobs:
   release:
     name: assemble release
     needs: [prepare, calls-tests, linux, windows, macos, sources]
+    # Spelled out: a skipped macos job would otherwise skip this one, and a
+    # macos job GitHub cancelled must still stop the release.
+    if: >-
+      ${{ !cancelled() && needs.prepare.result == 'success' && needs.calls-tests.result == 'success'
+      && needs.linux.result == 'success' && needs.windows.result == 'success' && needs.sources.result == 'success'
+      && (needs.macos.result == 'success' || inputs.skip_macos) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # UPDATE_SIGNING_KEY signs the in-app update packages. The environment
@@ -212,11 +225,13 @@ jobs:
       CREDENTIALS: ${{ needs.prepare.outputs.credentials }}
       PUBLISH: ${{ needs.prepare.outputs.publish }}
       PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+      SKIP_MACOS: ${{ inputs.skip_macos && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: actions/download-artifact@v8
+        if: ${{ !inputs.skip_macos }}
         with:
           name: qiro-macos-aarch64
           path: in/macos
@@ -242,7 +257,9 @@ jobs:
         run: |
           mkdir -p release-out
           # Check each package against the checksum its build job wrote.
-          for f in in/macos/qiro-macos-aarch64.zip in/macos/qiro-macos-aarch64.dmg \
+          macos=(in/macos/qiro-macos-aarch64.zip in/macos/qiro-macos-aarch64.dmg)
+          [ "$SKIP_MACOS" = true ] && macos=()
+          for f in "${macos[@]}" \
                    in/linux-x86_64/linux/qiro-linux-x86_64-bundle.tar.gz \
                    in/linux-aarch64/linux/qiro-linux-aarch64-bundle.tar.gz \
                    in/windows/qiro-windows-x86_64.zip in/windows/qiro-windows-x86_64-setup.exe; do
@@ -281,6 +298,7 @@ jobs:
                 --credentials "$CREDENTIALS" --notes-out release-notes.md)
           [ -f "release-notes/$TAG.md" ] && args+=(--curated "release-notes/$TAG.md")
           [ -n "$PREV" ] && args+=(--previous-tag "$PREV")
+          [ "$SKIP_MACOS" = true ] && args+=(--without-macos)
           python3 -I scripts/release-assemble.py "${args[@]}"
           {
             echo "## Qiro $VERSION ($([ "$PUBLISH" = true ] && echo 'draft release' || echo 'dry run, no release'))"
@@ -310,8 +328,8 @@ jobs:
         run: |
           expected=(LGPL-SOURCES.txt SHA256SUMS.txt latest.json qiro-linux-x86_64
                     qiro-linux-x86_64-bundle.tar.gz qiro-linux-aarch64 qiro-linux-aarch64-bundle.tar.gz
-                    qiro-macos-aarch64.zip qiro-macos-aarch64.dmg
                     qiro-windows-x86_64.zip qiro-windows-x86_64-setup.exe)
+          [ "$SKIP_MACOS" = true ] || expected+=(qiro-macos-aarch64.zip qiro-macos-aarch64.dmg)
           signed=false
           compgen -G 'release-out/*.sig' >/dev/null && signed=true
           if [ "$signed" = true ]; then
@@ -381,7 +399,7 @@ jobs:
   flatpak:
     name: flatpak
     needs: [prepare, release]
-    if: needs.prepare.outputs.publish == 'true'
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.prepare.outputs.publish == 'true' }}
     permissions:
       contents: write
     uses: ./.github/workflows/flatpak.yml
