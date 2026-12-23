@@ -23,6 +23,12 @@ REPO=kotikdetka/Qiro
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'qiro install: %s\n' "$*" >&2; exit 1; }
+# Some networks lose the second packet of the large post-quantum TLS hello
+# that new OpenSSL sends to the website, so retry with a classic key.
+site_get() {
+  curl -fsSL --connect-timeout 10 "$1" 2>/dev/null \
+    || curl -fsSL --connect-timeout 20 --curves X25519 "$1"
+}
 
 [ "$(uname -s)" = Linux ] || die "this installer is for Linux"
 [ "$(id -u)" != 0 ] || [ -n "${QIRO_PREFIX:-}" ] \
@@ -65,7 +71,7 @@ else
   site="https://qirogram.com/data"
   tag="${QIRO_VERSION:-}"
   if [ -z "$tag" ]; then
-    tag="$(curl -fsSL "$site/release-tag.txt" | tr -d '[:space:]')" || die "couldn't fetch the current release"
+    tag="$(site_get "$site/release-tag.txt" | tr -d '[:space:]')" || die "couldn't fetch the current release"
   fi
   case "$tag" in v[0-9]*.[0-9]*.[0-9]*) ;; *) die "not a release tag: $tag" ;; esac
   base="https://github.com/$REPO/releases/download/$tag"
@@ -76,7 +82,7 @@ fi
 want="${QIRO_SHA256:-}"
 if [ -z "$want" ] && [ -n "$sums_url" ]; then
   # Read before the big download, so a missing build fails fast.
-  sums="$(curl -fsSL "$sums_url")" || die "couldn't fetch the release checksums"
+  sums="$(site_get "$sums_url")" || die "couldn't fetch the release checksums"
   want="$(printf '%s\n' "$sums" | awk -v f="$asset" '$2 == f {print $1}')"
   [ -n "$want" ] || die "this release has no build for $arch Linux yet"
 fi
