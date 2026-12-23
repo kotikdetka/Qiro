@@ -228,6 +228,7 @@ const WINDOWS_APP_KEY: &str = "Software\\Qiro\\Capabilities";
 const WINDOWS_APPS_KEY: &str = "Software\\RegisteredApplications";
 const WINDOWS_APP_NAME: &str = "Qiro";
 /// The page of Windows Settings where the user picks what Qiro opens.
+#[cfg(windows)]
 const WINDOWS_SETTINGS_PAGE: &str = "ms-settings:defaultapps?registeredAppUser=Qiro";
 
 /// The values (subkeys under `HKCU`) that put Qiro in the system's list of
