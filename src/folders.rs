@@ -229,8 +229,9 @@ impl FolderEditor {
     }
 
     /// Schema doc on `chatFolderName` (`schema/td_api.tl:3458`): "1-12
-    /// characters without line feeds", and a folder needs rules of its own.
-    /// Returns the validation error, if any.
+    /// characters without line feeds". A folder must also include a chat or
+    /// a chat type: TDLib refuses an empty one with a bare 400. Returns the
+    /// validation error, if any.
     pub fn validate(&self) -> Option<&'static str> {
         let name = self.name.trim();
         if name.is_empty() {
@@ -242,27 +243,13 @@ impl FolderEditor {
         if name.contains(['\n', '\r']) {
             return Some(tr(keys::Q_CORE_FOLDER_NAMES_CANT_CONTAIN_LINE_BREAKS));
         }
-        // tdesktop `EditFilterBox`: Telegram takes neither a folder that
-        // holds nothing nor one that is the whole chat list again.
-        let types = [
-            self.include_contacts,
-            self.include_non_contacts,
-            self.include_groups,
-            self.include_channels,
-            self.include_bots,
-        ];
-        if self.included.is_empty() && self.pinned.is_empty() {
-            if !types.contains(&true) {
-                return Some(tr(keys::FILTERS_EMPTY));
-            }
-            if !types.contains(&false)
-                && self.exclude_archived
-                && !self.exclude_muted
-                && !self.exclude_read
-                && self.excluded.is_empty()
-            {
-                return Some(tr(keys::FILTERS_DEFAULT));
-            }
+        let includes_type = self.include_contacts
+            || self.include_non_contacts
+            || self.include_bots
+            || self.include_groups
+            || self.include_channels;
+        if !includes_type && self.included.is_empty() && self.pinned.is_empty() {
+            return Some(tr(keys::FILTERS_EMPTY));
         }
         None
     }
@@ -506,24 +493,32 @@ mod tests {
         editor.name = "This name is way too long".into();
         assert!(editor.validate().is_some());
         editor.name = "Work".into();
-        editor.toggle_included(12);
+        editor.include_groups = true;
         assert_eq!(editor.validate(), None);
     }
 
     #[test]
-    fn a_folder_needs_rules_of_its_own() {
-        let mut editor = FolderEditor::new();
-        editor.name = "Work".into();
-        assert_eq!(editor.validate(), Some(tr(keys::FILTERS_EMPTY)));
-        editor.include_groups = true;
-        assert_eq!(editor.validate(), None);
-        editor.include_contacts = true;
-        editor.include_non_contacts = true;
-        editor.include_channels = true;
-        editor.include_bots = true;
-        editor.exclude_archived = true;
-        assert_eq!(editor.validate(), Some(tr(keys::FILTERS_DEFAULT)));
+    fn editor_needs_a_chat_or_a_chat_type() {
+        let named = || FolderEditor {
+            name: "Нейросети".into(),
+            ..FolderEditor::new()
+        };
+        let empty = Some("Please choose at least one chat for this folder.");
+        assert_eq!(named().validate(), empty);
+        // Exclusions alone include nothing.
+        let mut editor = named();
         editor.exclude_muted = true;
+        editor.toggle_excluded(12);
+        assert_eq!(editor.validate(), empty);
+
+        let mut editor = named();
+        editor.toggle_included(12);
+        assert_eq!(editor.validate(), None);
+        let mut editor = named();
+        editor.pinned = vec![12];
+        assert_eq!(editor.validate(), None);
+        let mut editor = named();
+        editor.include_channels = true;
         assert_eq!(editor.validate(), None);
     }
 
