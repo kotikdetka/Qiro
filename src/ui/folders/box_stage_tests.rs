@@ -16,6 +16,7 @@ use crate::ui::shell::QiroShell;
 use gpui_kit::component::Root;
 use gpui_kit::{AppContext, Entity, TestAppContext, VisualTestContext, px, size};
 use qiro::ids::RequestId;
+use qiro::lang::{keys, tr};
 use qiro::state::RequestPurpose;
 use qiro::telegram::client::copy_and_parse;
 use std::sync::Arc;
@@ -334,6 +335,33 @@ fn a_limit_box_leaves_the_folder_editor_without_an_error_line(cx: &mut TestAppCo
             FolderLoad::ready(),
             "Save works again, with no line: the limit box says it alone"
         );
+    });
+}
+
+#[gpui_kit::test]
+fn a_new_folder_with_only_a_name_says_to_choose_a_chat(cx: &mut TestAppContext) {
+    let (app, mut vcx) = open(cx);
+    app.update_in(&mut vcx, |app, window, cx| {
+        app.open_folder_create(window, cx);
+        let name = app
+            .folders
+            .editor
+            .as_ref()
+            .expect("open")
+            .name_input
+            .clone();
+        name.update(cx, |input, cx| input.set_value("Нейросети", window, cx));
+        app.save_folder_editor(cx);
+        let dialog = app.folders.editor.as_mut().expect("still open");
+        assert_eq!(
+            dialog.load,
+            FolderLoad::refused(tr(keys::FILTERS_EMPTY)),
+            "TDLib refuses a folder with no chats: the form says so, nothing is sent"
+        );
+        // A chat type is enough, and the same name saves.
+        dialog.editor.include_channels = true;
+        app.save_folder_editor(cx);
+        assert!(app.folders.editor.is_none(), "saved: closed");
     });
 }
 
