@@ -207,6 +207,15 @@ impl QiroApp {
                 (false, duration) => duration,
             }
         };
+        let (dw, dh) = if round {
+            (tile.width, tile.height)
+        } else {
+            qiro::album::tile_picture_size(
+                self.send_card_tile_size(index),
+                (tile.width, tile.height),
+            )
+        };
+        let fills = (dw, dh) == (tile.width, tile.height);
         let theme = cx.theme();
         let (muted_bg, muted_fg) = (theme.muted, theme.muted_foreground);
         let icon = match attachment.kind {
@@ -227,10 +236,12 @@ impl QiroApp {
                 Some(path) => this.child(
                     img(path)
                         .absolute()
-                        .inset_0()
-                        .size_full()
+                        .left(px((tile.width - dw) as f32 / 2.))
+                        .top(px((tile.height - dh) as f32 / 2.))
+                        .w(px(dw as f32))
+                        .h(px(dh as f32))
                         .object_fit(ObjectFit::Cover)
-                        .map(|this| corners.round(this, round)),
+                        .when(fills, |this| corners.round(this, round)),
                 ),
                 None => this.child(
                     div()

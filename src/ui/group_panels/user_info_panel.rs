@@ -4,6 +4,7 @@ use super::*;
 use crate::ui::profile_panels::action_row::ProfilePeer;
 use gpui_kit::TestSupportExt;
 use qiro::lang::{keys, tr, tr_with};
+use qiro::premium_hub::premium_box::StatusOf;
 
 impl QiroApp {
     /// A group or channel's info-panel avatar; with a photo it opens the
@@ -48,6 +49,7 @@ impl QiroApp {
         &self,
         badges: Vec<qiro::peer_badge::TitleBadge>,
         peer: ProfilePeer,
+        name: &str,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         let owner = match peer {
@@ -66,7 +68,15 @@ impl QiroApp {
                     ),
                     _ => None,
                 };
-                let element = crate::ui::chat_row::title_badge_element(badge, glyph, cx);
+                let mut element = crate::ui::chat_row::title_badge_element(badge, glyph, cx);
+                if let Some(emoji) = badge.premium_status() {
+                    let of = StatusOf {
+                        peer: owner,
+                        name: name.to_string(),
+                        emoji,
+                    };
+                    element = self.status_click("profile-status", element, of, cx);
+                }
                 match (badge, self.worn_gift(peer)) {
                     (qiro::peer_badge::TitleBadge::EmojiStatus(_), Some(gift))
                         if !gift.title.is_empty() =>
@@ -144,7 +154,7 @@ impl QiroApp {
                 )
             })
             .unwrap_or_default();
-        let badges = self.info_header_badges(badges, ProfilePeer::User(user_id), cx);
+        let badges = self.info_header_badges(badges, ProfilePeer::User(user_id), &name, cx);
         let header = div()
             .flex()
             .flex_col()
@@ -310,22 +320,12 @@ impl QiroApp {
             body = body.child(rows);
         }
         let groups_in_common = info.as_ref().map_or(0, |i| i.extras.groups_in_common);
-        // B10: the group rows replace the bare count once the list is
-        // loaded; until then the count row stays.
-        let groups_loaded = session.is_some_and(|s| {
-            !s.profile_chat_list(ProfileChatsKind::GroupsInCommon, user_id)
-                .is_empty()
-        });
         if let Some(section) = self.media_counts_section(
-            if groups_loaded { 0 } else { groups_in_common },
+            groups_in_common,
             info.as_ref().map_or(0, |i| i.extras.gift_count),
             cx,
         ) {
             body = body.child(section);
-        }
-        if let Some(section) = self.groups_in_common_section(user_id, groups_in_common, cx) {
-            // Qiro: the groups sit in a card like every other block.
-            body = body.child(crate::ui::pressable::panel_card(cx).child(section));
         }
         // Share, Edit and Delete contact, then Block, one card after the
         // media (tdesktop `ActionsFiller::fillUserActions`); a bot's Report
@@ -613,7 +613,7 @@ impl QiroApp {
                     .map(|chat| s.chat_header_badges(chat))
             })
             .unwrap_or_default();
-        let badges = self.info_header_badges(badges, ProfilePeer::Chat(chat_id), cx);
+        let badges = self.info_header_badges(badges, ProfilePeer::Chat(chat_id), &title, cx);
         let peer = ProfilePeer::Chat(chat_id);
         let tinted = self.cover_tinted(peer);
         let avatar = self.chat_photo_avatar(chat_id, &title, photo.as_deref(), cx);
@@ -797,9 +797,9 @@ impl QiroApp {
             crate::ui::pressable::panel_card(cx)
                 .child(
                     div()
-                        .px_2()
-                        .py_1()
-                        .text_sm()
+                        .px(px(24.))
+                        .py(px(10.))
+                        .text_size(px(13.))
                         .text_color(cx.theme().muted_foreground)
                         .child(tr_with(key, &[("date", &date)])),
                 )

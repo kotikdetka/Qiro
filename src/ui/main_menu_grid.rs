@@ -680,7 +680,7 @@ impl QiroApp {
         let badge = match entry {
             Entry::Accounts => self
                 .other_accounts_unread()
-                .map(|unread| super::background_accounts::chrome::accounts_unread_pill(unread, cx)),
+                .map(|unread| super::background_accounts::chrome::accounts_unread_pill(unread)),
             _ => None,
         };
         let over = hover_fill(theme);
@@ -875,7 +875,7 @@ crate::ui::screenshot_demo::register_demos![
 /// `dialogs_menu_unread_dot`: 6 across, centre 24.8,9.8 of the 32 icon).
 /// `Some(muted)` draws the dot.
 fn burger_glyph(dot: Option<bool>) -> Div {
-    use crate::ui::chat_theme::{accent_strong, bg_badge_muted, icon_over, text_faint};
+    use crate::ui::chat_theme::{icon_over, text_faint, unread_bg};
     let bar = |top: f32, width: f32| {
         div()
             .absolute()
@@ -902,11 +902,7 @@ fn burger_glyph(dot: Option<bool>) -> Div {
                     .top(px(-2.95))
                     .size(px(6.))
                     .rounded_full()
-                    .bg(if muted {
-                        bg_badge_muted()
-                    } else {
-                        accent_strong()
-                    }),
+                    .bg(unread_bg(muted)),
             )
         })
 }

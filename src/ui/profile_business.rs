@@ -123,14 +123,7 @@ impl QiroApp {
             address.clone()
         };
         // A details-card row: no divider inside Qiro cards.
-        div()
-            .id("info-business-location")
-            .flex()
-            .flex_col()
-            .pl(px(24.))
-            .pr(px(16.))
-            .pt(px(6.))
-            .pb(px(4.))
+        super::pressable::labeled_row("info-business-location")
             .rounded(px(18.))
             .cursor_pointer()
             .role(gpui_kit::Role::Button)
@@ -140,13 +133,8 @@ impl QiroApp {
             ))
             .tab_index(0)
             .hover(move |style| style.bg(hover))
-            .child(super::bidi_line::aligned_block(value).text_sm())
-            .child(
-                div()
-                    .text_size(px(13.))
-                    .text_color(muted)
-                    .child(tr(keys::INFO_LOCATION_LABEL)),
-            )
+            .child(super::bidi_line::aligned_block(value))
+            .child(div().text_color(muted).child(tr(keys::INFO_LOCATION_LABEL)))
             .on_click(cx.listener(move |this, _, _, cx| match &url {
                 Some(url) => {
                     this.open_web_link(url, tr(keys::Q_PEOPLE_COULDNT_OPEN_THE_MAP), cx);
@@ -209,14 +197,7 @@ impl QiroApp {
         } else {
             tr(keys::INFO_HOURS_LOCAL_TIME)
         };
-        let mut column = div()
-            .id("info-business-hours")
-            .flex()
-            .flex_col()
-            .pl(px(24.))
-            .pr(px(16.))
-            .pt(px(6.))
-            .pb(px(4.))
+        let mut column = super::pressable::labeled_row("info-business-hours")
             .rounded(px(18.))
             .cursor_pointer()
             .role(gpui_kit::Role::Button)
@@ -240,7 +221,6 @@ impl QiroApp {
                     .flex()
                     .justify_between()
                     .gap_2()
-                    .text_sm()
                     .child(div().when_some(state, |this, state| {
                         this.text_color(state_color).child(state)
                     }))
@@ -251,7 +231,6 @@ impl QiroApp {
                     .flex()
                     .justify_between()
                     .items_center()
-                    .text_size(px(13.))
                     .text_color(muted)
                     .child(tr(keys::INFO_HOURS_LABEL))
                     .when(distinct, |this| {
@@ -273,7 +252,7 @@ impl QiroApp {
                     }),
             );
         if expanded {
-            let mut list = div().flex().flex_col().gap_1().pt_2().text_sm();
+            let mut list = div().flex().flex_col().gap_1().pt_2();
             for (index, day) in days.iter().enumerate() {
                 let bold = index == today;
                 list = list.child(

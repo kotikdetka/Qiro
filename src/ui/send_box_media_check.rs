@@ -179,7 +179,8 @@ fn check_video(path: &Path) -> MediaCheck {
 }
 
 /// tdesktop `CheckForImage` and `ValidPhotoForAlbum`: a picture that decodes,
-/// is at most 64 MiB, is not animated, and is not too narrow.
+/// is at most 64 MiB and is not animated. Telegram takes no photo thinner than
+/// 20 to 1 and tdesktop sends those as files; Qiro adds margins instead.
 pub(super) fn check_photo(path: &Path) -> MediaCheck {
     let too_big = std::fs::metadata(path).map_or(true, |meta| meta.len() > READ_BYTES_LIMIT as u64);
     if too_big || is_animated_webp(path) {
@@ -188,21 +189,21 @@ pub(super) fn check_photo(path: &Path) -> MediaCheck {
     if !photo_needs_jpeg(path)
         && let Ok(size) = image::image_dimensions(path)
     {
-        return if media_dimensions_valid(size.0, size.1)
-            && image_decode::area_allowed(size.0, size.1).is_ok()
-        {
-            MediaCheck::AsIs
-        } else {
-            MediaCheck::FileOnly
-        };
+        if image_decode::area_allowed(size.0, size.1).is_err() {
+            return MediaCheck::FileOnly;
+        }
+        if media_dimensions_valid(size.0, size.1) {
+            return MediaCheck::AsIs;
+        }
     }
-    // Not a format the header reader knows, whatever its name says.
+    // A strip, or not a format the header reader knows, whatever its name says.
     let decode = DecodeSize {
         short_edge: PHOTO_SIDE_LARGE as f32,
     };
     let Ok(picture) = image_decode::decode_file(path, decode) else {
         return MediaCheck::FileOnly;
     };
+    let picture = with_margins(picture);
     let (width, height) = picture.dimensions();
     if !media_dimensions_valid(width, height) {
         return MediaCheck::FileOnly;
@@ -213,6 +214,29 @@ pub(super) fn check_photo(path: &Path) -> MediaCheck {
     write_jpeg(&fitted, &dir).map_or(MediaCheck::FileOnly, |jpeg| {
         MediaCheck::Jpeg(TempFile::new(jpeg))
     })
+}
+
+/// A strip thinner than Telegram takes, centred on margins of its corner's
+/// colour; any other picture as it is.
+fn with_margins(picture: image::RgbaImage) -> image::RgbaImage {
+    let (width, height) = picture.dimensions();
+    if width == 0 || height == 0 || media_dimensions_valid(width, height) {
+        return picture;
+    }
+    // 19 to 1, so scaling down later cannot round it past the limit.
+    let (full_w, full_h) = (
+        width.max(height.div_ceil(19)),
+        height.max(width.div_ceil(19)),
+    );
+    let fill = picture
+        .pixels()
+        .next()
+        .copied()
+        .unwrap_or(image::Rgba([0; 4]));
+    let mut padded = image::RgbaImage::from_pixel(full_w, full_h, fill);
+    let (x, y) = ((full_w - width) / 2, (full_h - height) / 2);
+    image::imageops::replace(&mut padded, &picture, x.into(), y.into());
+    padded
 }
 
 fn is_animated_webp(path: &Path) -> bool {
@@ -274,7 +298,11 @@ mod tests {
 
         let narrow = dir.join("narrow.png");
         image::RgbaImage::new(210, 10).save(&narrow).expect("a PNG");
-        assert!(matches!(check_photo(&narrow), MediaCheck::FileOnly));
+        let MediaCheck::Jpeg(padded) = check_photo(&narrow) else {
+            panic!("a strip goes as a photo with margins");
+        };
+        let size = image::image_dimensions(padded.path()).expect("a JPEG");
+        assert_eq!(size, (210, 12));
 
         let broken = dir.join("broken.jpg");
         std::fs::write(&broken, b"not a picture").expect("a file");

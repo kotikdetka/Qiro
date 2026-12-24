@@ -91,6 +91,16 @@ impl TitleBadge {
             _ => None,
         }
     }
+
+    /// The status a click on the badge opens the Premium page with: the
+    /// custom emoji, 0 for the bare star.
+    pub fn premium_status(self) -> Option<i64> {
+        match self {
+            TitleBadge::EmojiStatus(id) => Some(id),
+            TitleBadge::PremiumStar => Some(0),
+            TitleBadge::Verified | TitleBadge::Scam | TitleBadge::Fake => None,
+        }
+    }
 }
 
 /// Whether a group or channel row shows the active-video-chat badge on its

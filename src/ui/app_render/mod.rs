@@ -137,10 +137,11 @@ impl Render for QiroApp {
             return self.locked_root(outer_scope, cx);
         }
         self.settle_layers(true, window, cx);
-        let auth_state = self.current_auth();
+        let auth_state = self.signin_shown_auth();
         let auth = view_for(&auth_state);
         let inputs_live =
-            (self.live.is_some() || self.auth_demo.demo_inputs) && !self.shows_disk_screen();
+            (self.live.is_some() || self.auth_demo.demo_inputs || self.phone_restarting())
+                && !self.shows_disk_screen();
         let show_phone = inputs_live && matches!(auth.action, AuthAction::EnterPhone);
         let show_code = inputs_live && matches!(auth.action, AuthAction::EnterCode);
         let show_password = inputs_live && matches!(auth.action, AuthAction::EnterPassword);

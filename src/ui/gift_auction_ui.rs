@@ -7,6 +7,7 @@
 
 use super::app::QiroApp;
 use super::chat_theme::success;
+use super::gift_backdrop::Place;
 use super::gift_manage_ui::hint;
 use super::gift_market_state::MarketBox;
 use super::gift_market_ui::{BoxView, feature_row, two_line_button};
@@ -61,20 +62,18 @@ fn auction_cover(
         .and_then(Fetch::data);
     // tdesktop cycles random model / backdrop / symbol sets every second.
     let cover = preview.and_then(|preview| preview.cover(now_unix().max(0) as u64));
-    let backdrop = match cover {
-        Some((_, _, backdrop)) => div().bg(linear_gradient(
-            180.,
-            linear_color_stop(rgb(backdrop.center), 0.),
-            linear_color_stop(rgb(backdrop.edge), 1.),
-        )),
+    let look = cover.and_then(|(_, symbol, backdrop)| app.gift_look(symbol, backdrop, cx));
+    let on_backdrop = look.is_some();
+    let backdrop = match look {
+        Some(look) => div().child(look.layer(Place::Card, Corners::all(px(16.)))),
         None => div().bg(cx.theme().secondary),
     };
     let sticker = cover
         .and_then(|(model, _, _)| model.sticker.as_ref())
         .or(state.gift.sticker.as_ref());
-    let on_backdrop = cover.is_some();
     backdrop
-        .rounded_lg()
+        .relative()
+        .rounded(px(16.))
         .py_4()
         .flex()
         .flex_col()

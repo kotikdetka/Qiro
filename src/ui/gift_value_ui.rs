@@ -3,8 +3,8 @@
 //! unique gift box, `MakeUniqueGiftValueValue` in
 //! `boxes/gift_premium_box.cpp`).
 //!
-//! The row shows the estimate ("~$2,487.50") with a "learn more" pill; the
-//! pill asks `getUpgradedGiftValueInfo` and spins until the answer opens
+//! The row shows the estimate ("~$2,487.50") with a "learn more" link; the
+//! link asks `getUpgradedGiftValueInfo` and spins until the answer opens
 //! the box. A failure shows under the row. The box: the gift's sticker,
 //! the price in an accent pill, why it is that price, the sale table and
 //! the "for sale on Telegram / Fragment" links.
@@ -41,11 +41,30 @@ const BOX_WIDTH: f32 = 420.;
 /// The gift's sticker at the top of the box.
 const STICKER: f32 = 96.;
 
-/// The "Value" row of the unique gift box: the estimate and "learn more",
-/// a spinner on the pill while the value loads, the error under it when
-/// the request failed. `None` when the gift has no estimate (tdesktop
-/// shows the row only then).
+/// The "Value" row of a gift's page: the label and [`gift_value_cell`].
 pub(super) fn gift_value_row(
+    session: &Session,
+    gift: &Collectible,
+    cx: &mut Context<QiroApp>,
+) -> Option<AnyElement> {
+    let cell = gift_value_cell(session, gift, cx)?;
+    let muted = cx.theme().muted_foreground;
+    Some(
+        div()
+            .flex()
+            .justify_between()
+            .gap_3()
+            .text_sm()
+            .child(div().text_color(muted).child(tr(keys::GIFT_UNIQUE_VALUE)))
+            .child(cell)
+            .into_any_element(),
+    )
+}
+
+/// The value itself: the estimate and "learn more" as a link, a spinner
+/// while the value loads, the error under it when the request failed.
+/// `None` when the gift has no estimate (tdesktop shows the row only then).
+pub(super) fn gift_value_cell(
     session: &Session,
     gift: &Collectible,
     cx: &mut Context<QiroApp>,
@@ -59,18 +78,18 @@ pub(super) fn gift_value_row(
         .filter(|lookup| lookup.name == gift.name);
     let loading = lookup.is_some_and(|lookup| lookup.is_loading());
     let error = lookup.and_then(|lookup| lookup.error().map(str::to_string));
-    let muted = cx.theme().muted_foreground;
     let target = GiftValueLookup::new(gift);
     let learn_more = Button::new("gift-value-learn-more")
         .label(tr(keys::GIFT_UNIQUE_VALUE_LEARN_MORE))
+        .link()
         .xsmall()
-        .secondary()
-        .rounded(px(10.))
+        .p_0()
+        .h_auto()
         .loading(loading)
         .on_click(cx.listener(move |this, _, _, cx| {
             this.open_gift_value(target.clone(), cx);
         }));
-    let row = div()
+    let cell = div()
         .id("gift-value-row")
         .debug_selector(|| "gift-value-row".to_string())
         .flex()
@@ -80,29 +99,20 @@ pub(super) fn gift_value_row(
             div()
                 .flex()
                 .items_center()
-                .justify_between()
-                .gap_3()
-                .text_sm()
-                .child(div().text_color(muted).child(tr(keys::GIFT_UNIQUE_VALUE)))
+                .gap_2()
+                .child(value)
+                // The link is inert while loading; the spinner says why.
+                .when(loading, |cell| {
+                    cell.child(
+                        div()
+                            .debug_selector(|| "gift-value-spinner".to_string())
+                            .child(gpui_kit::component::spinner::Spinner::new().xsmall()),
+                    )
+                })
                 .child(
                     div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .child(div().font_medium().child(value))
-                        // The pill is inert while loading; the spinner says why.
-                        .when(loading, |cell| {
-                            cell.child(
-                                div()
-                                    .debug_selector(|| "gift-value-spinner".to_string())
-                                    .child(gpui_kit::component::spinner::Spinner::new().xsmall()),
-                            )
-                        })
-                        .child(
-                            div()
-                                .debug_selector(|| "gift-value-learn-more".to_string())
-                                .child(learn_more),
-                        ),
+                        .debug_selector(|| "gift-value-learn-more".to_string())
+                        .child(learn_more),
                 ),
         )
         .when_some(error, |row, error| {
@@ -111,12 +121,11 @@ pub(super) fn gift_value_row(
                     .id("gift-value-error")
                     .debug_selector(|| "gift-value-error".to_string())
                     .text_xs()
-                    .text_right()
                     .text_color(cx.theme().danger)
                     .child(error),
             )
         });
-    Some(row.into_any_element())
+    Some(cell.into_any_element())
 }
 
 /// `text` with `bold` (its first occurrence) in bold.

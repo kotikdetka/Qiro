@@ -659,7 +659,7 @@ impl QiroApp {
 
         Some(
             div()
-                // square: a full-width bar; bar_frame rounds it in the Cards look.
+                // square: a full-width bar; top_block fills and rounds it.
                 .id("player-bar")
                 .flex_none()
                 .flex()

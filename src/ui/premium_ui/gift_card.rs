@@ -1,9 +1,7 @@
 //! The card under a gift or giveaway service message.
 
 use super::*;
-use crate::ui::sticker_player::{ViewAsk, panel_sticker_head};
-use qiro::sticker_playback::Tint;
-use qiro::sticker_playback::player::PlayMode;
+use crate::ui::gift_backdrop::{GiftLook, eighth_turn};
 use std::sync::Arc;
 
 const CARD_WIDTH: f32 = 250.;
@@ -195,14 +193,7 @@ fn ribbon(edge: u32) -> impl IntoElement {
             let middle = px((RIBBON_FAR + RIBBON_NEAR) / 4.);
             let centre = point(right - middle, top + middle);
             let origin = centre - point(line.width / 2., height / 2.);
-            let pivot = centre.scale(window.scale_factor());
-            let turn = TransformationMatrix::unit()
-                .translate(pivot)
-                .rotate(radians(std::f32::consts::FRAC_PI_4))
-                .translate(point(
-                    ScaledPixels::from(0.) - pivot.x,
-                    ScaledPixels::from(0.) - pivot.y,
-                ));
+            let turn = eighth_turn(centre, window);
             let painted = window.with_sprite_transformation(turn, |window| {
                 line.paint(origin, height, TextAlign::Left, None, window, cx)
             });
@@ -242,16 +233,7 @@ impl QiroApp {
     ) -> Option<Arc<RenderImage>> {
         let (_, card) = gift_card_of(content)?;
         let (sticker, color) = card.symbol.as_ref()?;
-        let [_, r, g, b] = color.to_be_bytes();
-        let ask = ViewAsk::sticker(
-            sticker.file_id,
-            sticker.format,
-            panel_sticker_head(sticker.file_id),
-            PlayMode::At(std::time::Duration::ZERO),
-            SYMBOL_SIDE,
-        )
-        .tinted(Some(Tint::Fill([b, g, r])));
-        self.sticker_view(ask, cx)?.frame_now()
+        self.gift_symbol_still(sticker, *color, cx)
     }
 }
 
@@ -312,11 +294,15 @@ pub(in crate::ui) fn gift_card_element(
         GiftCardKind::Giveaway | GiftCardKind::GiveawayWinners
     );
     let base = match card.backdrop {
-        Some((center, edge)) => div().bg(linear_gradient(
-            180.,
-            linear_color_stop(rgb(center), 0.),
-            linear_color_stop(rgb(edge), 1.),
-        )),
+        Some((center, edge)) => {
+            let look = GiftLook {
+                center,
+                edge,
+                ink: edge,
+                symbol: None,
+            };
+            div().child(look.layer(Place::Card, Corners::all(px(CARD_RADIUS))))
+        }
         None => div().bg(cx.theme().secondary.opacity(0.85)),
     };
     let facts = match card.kind {

@@ -37,11 +37,12 @@ impl QiroApp {
     /// A sign-in submit is out: Enter in a field must not send a second one
     /// (the buttons are disabled by the same answer).
     pub(super) fn auth_submit_busy(&self) -> bool {
-        self.live.as_ref().is_some_and(|live| {
-            self.auth_ui
-                .submit
-                .is_out(&live.driver.session.requests, self.screen.epoch)
-        })
+        self.phone_restarting()
+            || self.live.as_ref().is_some_and(|live| {
+                self.auth_ui
+                    .submit
+                    .is_out(&live.driver.session.requests, self.screen.epoch)
+            })
     }
 
     pub(super) fn cycle_auth(&mut self, cx: &mut Context<Self>) {
@@ -144,7 +145,9 @@ impl QiroApp {
         let allowed = match live.driver.session.auth {
             AuthorizationState::WaitPhoneNumber => true,
             // "Log in by phone number" under the QR.
-            AuthorizationState::WaitOtherDeviceConfirmation { .. } => self.auth_ui.signin.by_phone,
+            AuthorizationState::WaitOtherDeviceConfirmation { .. } => {
+                self.auth_ui.signin.over_qr.shows_phone()
+            }
             // "Wrong number?" re-sends from the code step.
             AuthorizationState::WaitCode { .. } => {
                 matches!(self.auth_ui.signin.phone_step, PhoneStep::Editing { .. })
@@ -154,13 +157,28 @@ impl QiroApp {
         if !allowed || matches!(self.auth_ui.signin.phone_step, PhoneStep::Sending { .. }) {
             return;
         }
+        let over_qr = matches!(
+            live.driver.session.auth,
+            AuthorizationState::WaitOtherDeviceConfirmation { .. }
+        );
         let Some((number, shown)) = self.signin_checked_phone(cx) else {
             return;
         };
+        if over_qr {
+            self.restart_with_phone(number, shown, cx);
+        } else {
+            self.send_phone(&number, shown, cx);
+        }
+        let _ = window;
+    }
+
+    /// Ask for the code to be sent to `number` (E.164; `shown` is its
+    /// grouped text).
+    pub(super) fn send_phone(&mut self, number: &str, shown: String, cx: &mut Context<Self>) {
         let Some(live) = self.live.as_mut() else {
             return;
         };
-        let result = live.driver.submit_phone(&number);
+        let result = live.driver.submit_phone(number);
         self.screen.auth_ui.submit.sent(&result, self.screen.epoch);
         match result {
             Ok(request) => {
@@ -183,7 +201,6 @@ impl QiroApp {
                 )));
             }
         }
-        let _ = window;
         cx.notify();
     }
 

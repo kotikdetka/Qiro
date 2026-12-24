@@ -28,7 +28,7 @@ fn title() -> &'static str {
 }
 
 /// Muted unread counter (`PaintUnreadBadge` with `muted = true`).
-fn muted_badge(text: String, cx: &App) -> AnyElement {
+fn muted_badge(text: String) -> AnyElement {
     div()
         .id("archive-unread")
         .flex_none()
@@ -39,7 +39,7 @@ fn muted_badge(text: String, cx: &App) -> AnyElement {
         .flex()
         .items_center()
         .justify_center()
-        .bg(cx.theme().muted_foreground.opacity(0.55))
+        .bg(bg_badge_muted())
         .text_color(text_on_fill())
         .text_xs()
         .font_semibold()
@@ -183,9 +183,7 @@ impl QiroApp {
                                     .items_center()
                                     .gap_2()
                                     .child(names_line(&summary, cx))
-                                    .when_some(badge, |this, text| {
-                                        this.child(muted_badge(text, cx))
-                                    }),
+                                    .when_some(badge, |this, text| this.child(muted_badge(text))),
                             ),
                     ),
             )
@@ -225,7 +223,7 @@ impl QiroApp {
                 }),
             )
             .child(div().text_sm().font_semibold().child(title()))
-            .when_some(badge, |this, text| this.child(muted_badge(text, cx)))
+            .when_some(badge, |this, text| this.child(muted_badge(text)))
             .map(|row| self.chat_list_nav_row(row, ListRow::Archive, false, cx))
             .into_any_element()
     }

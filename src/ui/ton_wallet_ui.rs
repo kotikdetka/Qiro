@@ -108,14 +108,7 @@ impl QiroApp {
                 cx,
             ))
         });
-        let row = div()
-            .id("info-ton-wallet")
-            .flex()
-            .flex_col()
-            .pl(px(14.))
-            .pr(px(16.))
-            .pt(px(6.))
-            .pb(px(4.))
+        let row = super::pressable::labeled_row("info-ton-wallet")
             .rounded(px(18.))
             .cursor_pointer()
             .role(gpui_kit::Role::Button)
@@ -126,22 +119,15 @@ impl QiroApp {
             .tab_index(0)
             .hover(move |style| style.bg(hover))
             .debug_selector(|| "info-ton-wallet".to_string())
+            .child(div().font_family(MONO_FONT).child(group_address(&address)))
             .child(
                 div()
-                    .text_sm()
-                    .font_family(MONO_FONT)
-                    .child(group_address(&address)),
-            )
-            .child(
-                div()
-                    .text_xs()
                     .text_color(muted)
                     .child(tr(keys::Q_MONEY_WALLET_ADDRESS_2)),
             )
             .when_some(balance, |row, nanos| {
                 row.child(
                     div()
-                        .text_xs()
                         .text_color(muted)
                         .debug_selector(|| "info-ton-wallet-balance".to_string())
                         .child(tr_with(

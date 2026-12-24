@@ -12,6 +12,7 @@
 use super::app::QiroApp;
 use super::motion::{Glide, ease_out_circ};
 use super::profile_panels::action_row::ProfilePeer;
+use super::profile_panels::list_pages::{is_list_page, list_page_body};
 use crate::ui::dismiss_layer::DismissLayer;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::*;
@@ -324,7 +325,7 @@ impl QiroApp {
             InfoPanelTarget::User(_)
                 | InfoPanelTarget::Supergroup(_)
                 | InfoPanelTarget::BasicGroup(_)
-        );
+        ) || is_list_page(target);
         if !shown || !profile || modal.fade.is_closing() {
             self.dialogs.profile_modal = None;
             return;
@@ -360,6 +361,43 @@ impl QiroApp {
         }
     }
 
+    /// A page of the box: Qiro `infoLayerTopBar` (56 high, 16 at the
+    /// sides, clear of the X) with the way back, then the list.
+    fn profile_modal_page(
+        &self,
+        title: &'static str,
+        body: AnyElement,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap_1()
+                    .h(px(56.))
+                    .pl(px(16.))
+                    .pr(px(54.))
+                    .child(
+                        Button::new("profile-modal-back")
+                            .icon(gpui_kit::assets::IconName::ArrowLeft)
+                            .ghost()
+                            .accessibility_label(qiro::lang::tr(qiro::lang::keys::Q_CHAT_BACK))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.profile_modal_back(window, cx);
+                            })),
+                    )
+                    .child(div().font_semibold().truncate().child(title)),
+            )
+            .child(body)
+            .into_any_element()
+    }
+
     /// The modal layer, above the window content.
     pub(super) fn profile_modal_overlay(
         &self,
@@ -393,8 +431,14 @@ impl QiroApp {
         }
         let (top, max_height) = super::settings_window::window_place(window, cx);
         let media = self.profile_modal_shows_media();
+        // A list of the profile (similar channels, groups in common): a
+        // page with a header of its own, like the gallery.
+        let page = (!media && is_list_page(modal.target)).then_some(modal.target);
         let body = if media {
             self.shared_media_view(true, cx)?
+        } else if let Some(page) = page {
+            let (title, content) = self.info_panel_parts(cx)?;
+            self.profile_modal_page(title, list_page_body(page, content), cx)
         } else {
             let (_title, content) = self.info_panel_parts(cx)?;
             self.profile_scroll_body("profile-modal-body", content, cx)
@@ -402,14 +446,15 @@ impl QiroApp {
         };
         // Bare over the cover; scrolled content under the corner buttons
         // brings their plate in with the scroll.
-        let scrolled = if media {
+        let framed = media || page.is_some();
+        let scrolled = if framed {
             0.
         } else {
             (-f32::from(self.inline_members.scroll.offset().y) / PLATE_SCROLL).clamp(0., 1.)
         };
         // White over a colored cover, until the plate comes in.
         let peer = session_info_peer(self);
-        let ink = if !media && scrolled < 0.5 && peer.is_some_and(|peer| self.cover_tinted(peer)) {
+        let ink = if !framed && scrolled < 0.5 && peer.is_some_and(|peer| self.cover_tinted(peer)) {
             gpui_kit::white()
         } else {
             cx.theme().foreground
@@ -417,7 +462,7 @@ impl QiroApp {
         let plate = cx
             .theme()
             .secondary
-            .opacity(if media { 1. } else { scrolled });
+            .opacity(if framed { 1. } else { scrolled });
         let card = div()
             .id("profile-modal-card")
             .relative()
@@ -427,8 +472,8 @@ impl QiroApp {
                 f32::from(window.viewport_size().width) - 2. * MODAL_MARGIN,
             )))
             .max_h(max_height)
-            // The gallery fills the box: its lists scroll inside it.
-            .when(media, |card| card.h(max_height))
+            // A page fills the box: its list scrolls inside it.
+            .when(framed, |card| card.h(max_height))
             .flex()
             .flex_col()
             // Qiro: the box is radius 28 on the window colour, no title
@@ -439,7 +484,7 @@ impl QiroApp {
             // The rounded corners cut what scrolls under them.
             .clip_rounded()
             .child(body)
-            .when(!media && !modal.back.is_empty(), |card| {
+            .when(!framed && !modal.back.is_empty(), |card| {
                 card.child(
                     div().absolute().top(px(12.)).left(px(12.)).child(
                         Button::new("profile-modal-back")
@@ -458,7 +503,7 @@ impl QiroApp {
             .child(
                 div()
                     .absolute()
-                    .top(px(if media { 10. } else { 12. }))
+                    .top(px(if framed { 10. } else { 12. }))
                     .right(px(12.))
                     .child(
                         Button::new("profile-modal-close")

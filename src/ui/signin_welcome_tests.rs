@@ -6,6 +6,7 @@ use crate::ui::app::QiroApp;
 use crate::ui::keybindings::bind_keys;
 use crate::ui::screenshot_demo::ScreenshotDemo;
 use crate::ui::shell::QiroShell;
+use crate::ui::signin_restart::OverQr;
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
@@ -59,7 +60,7 @@ fn the_start_page_leads_on_and_back_step_by_step(cx: &mut TestAppContext) {
     assert_eq!(at(&mut vcx), (Welcome::Passed, Some(SignInBack::Welcome)));
 
     // The phone form over the code: back to the QR code, then to the start.
-    vcx.update(|_, cx| app.update(cx, |app, _| app.auth_ui.signin.by_phone = true));
+    vcx.update(|_, cx| app.update(cx, |app, _| app.auth_ui.signin.over_qr = OverQr::PhoneForm));
     frames(&mut vcx);
     assert_eq!(at(&mut vcx).1, Some(SignInBack::Qr));
     click(&mut vcx, "signin-back");

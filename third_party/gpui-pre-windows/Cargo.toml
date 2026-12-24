@@ -205,6 +205,9 @@ features = [
     "Win32_UI_Input_Pointer",
 ]
 
+[target.'cfg(target_os = "windows")'.dependencies.swash]
+version = "0.2.6"
+
 [target.'cfg(target_os = "windows")'.dependencies.windows-core]
 version = "0.62"
 

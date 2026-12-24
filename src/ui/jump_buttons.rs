@@ -260,7 +260,7 @@ pub(super) fn count_badge(count: i32) -> Div {
                 .flex()
                 .items_center()
                 .justify_center()
-                .bg(super::accent_strong())
+                .bg(super::chat_theme::unread_bg(false))
                 .text_color(super::text_on_fill())
                 .text_xs()
                 .font_semibold()

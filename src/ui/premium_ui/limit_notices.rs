@@ -293,14 +293,16 @@ impl QiroApp {
         Some(
             v_flex()
                 .w_full()
-                .gap_2()
-                .pt_2()
+                // `similarChannelsLockPadding`.
+                .p_3()
+                .gap_3()
                 .items_center()
                 .child(
                     Button::new("similar-unlock")
                         .debug_selector(|| "similar-unlock".into())
                         .primary()
                         .w_full()
+                        .h(px(44.))
                         .accessibility_label(label)
                         .child(div().font_semibold().child(label))
                         .child(Icon::new(IconName::Lock).with_size(px(16.)))

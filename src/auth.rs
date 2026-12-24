@@ -366,22 +366,22 @@ mod tests {
             (
                 RequestPurpose::RequestAuthenticationPasswordRecovery,
                 ErrorClass::Invalid,
-                "couldn't send the recovery code",
+                "Couldn't send the recovery code",
             ),
             (
                 RequestPurpose::RequestAuthenticationPasswordRecovery,
                 ErrorClass::Flood,
-                "too many recovery requests — wait and try again",
+                "Too many recovery requests — wait and try again",
             ),
             (
                 RequestPurpose::RecoverAuthenticationPassword,
                 ErrorClass::Invalid,
-                "recovery code not accepted",
+                "Recovery code not accepted",
             ),
             (
                 RequestPurpose::RecoverAuthenticationPassword,
                 ErrorClass::Flood,
-                "too many recovery attempts — wait and try again",
+                "Too many recovery attempts — wait and try again",
             ),
         ] {
             let err = AuthRequestError {
@@ -405,7 +405,7 @@ mod tests {
         };
         assert_eq!(
             err.user_message(),
-            "too many code attempts — try again in 30 seconds"
+            "Too many code attempts — try again in 30 seconds"
         );
         let err = AuthRequestError {
             purpose: RequestPurpose::CheckAuthenticationCode,
@@ -414,7 +414,7 @@ mod tests {
         };
         assert_eq!(
             err.user_message(),
-            "too many code attempts — wait and try again"
+            "Too many code attempts — wait and try again"
         );
     }
 

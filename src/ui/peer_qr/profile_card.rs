@@ -57,6 +57,8 @@ pub(super) struct ProfileFace {
     pub(super) bio: Vec<(String, f64)>,
     pub(super) photo: Option<PathBuf>,
     pub(super) initials: String,
+    /// The circle behind the initials, top to bottom.
+    pub(super) circle: (u32, u32),
     /// The box's center color, which tints the veil and the bio footer.
     pub(super) backdrop: Rgb,
     /// The card itself (`windowBg`).
@@ -316,6 +318,7 @@ impl QiroApp {
             bio,
             photo,
             initials: crate::ui::message_text::avatar_initials(&display),
+            circle: crate::ui::message_text::initials_gradient(&display),
             backdrop: view.appearance.center,
             surface: to_rgb(theme.background),
             empty: to_rgb(theme.secondary),
@@ -515,7 +518,7 @@ pub(super) fn profile_svg(face: &ProfileFace, left: f64, top: f64, font: &str) -
             ));
         }
         None => {
-            let (from, till) = crate::ui::message_text::initials_gradient(&face.initials);
+            let (from, till) = face.circle;
             let radius = AVATAR / 2.;
             let (cx, cy) = (left + w / 2., top + face.avatar_top() + radius);
             svg.push_str(&format!(
@@ -583,6 +586,7 @@ mod tests {
             bio: (0..bio).map(|row| (format!("row {row}"), 80.)).collect(),
             photo: None,
             initials: "AL".into(),
+            circle: (0x10_1010, 0x20_2020),
             backdrop: Rgb::hex(0x22_3344),
             surface: Rgb::hex(0x10_1010),
             empty: Rgb::hex(0x20_2020),

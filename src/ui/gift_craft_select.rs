@@ -26,7 +26,7 @@ fn corner_badge(text: String) -> Div {
     div()
         .absolute()
         .top_1()
-        .right_1()
+        .left_1()
         .px_1p5()
         .rounded_full()
         .bg(gpui_kit::black().opacity(0.35))

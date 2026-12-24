@@ -17,7 +17,6 @@ use qiro::lang::{keys, tr};
 use qiro::local_path::sandboxed_display_path;
 use qiro::premium_limits::PremiumLimitKind;
 use qiro::state::{InfoPanelTarget, Session, SimilarTile};
-use qiro::telegram::envelope::ChatKind;
 use std::path::PathBuf;
 
 /// tdesktop `chatSimilarChannelPhoto`.
@@ -219,8 +218,8 @@ impl QiroApp {
         self.select_listed_chat(similar, window, cx);
     }
 
-    /// "More Channels" / "View all": the channel's info panel lists every
-    /// similar channel; without Premium the locked tile explains the cap
+    /// "More Channels" / "View all": the info panel lists every similar
+    /// channel; without Premium the locked tile explains the cap
     /// with tdesktop's Premium toast (`lng_similar_channels_premium_all`).
     fn open_more_similar_channels(
         &mut self,
@@ -233,16 +232,7 @@ impl QiroApp {
             self.show_premium_limit(PremiumLimitKind::SimilarChats, 0, cx);
             return;
         }
-        let supergroup_id = self
-            .session()
-            .and_then(|session| session.chats.get(&chat_id.0))
-            .and_then(|chat| match chat.kind {
-                ChatKind::Supergroup { supergroup_id, .. } => Some(supergroup_id),
-                _ => None,
-            });
-        if let Some(supergroup_id) = supergroup_id {
-            self.open_info_panel_target(InfoPanelTarget::Supergroup(supergroup_id), window, cx);
-        }
+        self.open_info_panel_target(InfoPanelTarget::SimilarChannels(chat_id.0), window, cx);
     }
 
     /// Clicking the joined notice collapses or expands the strip (tdesktop

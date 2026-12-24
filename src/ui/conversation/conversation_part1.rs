@@ -550,6 +550,7 @@ impl QiroApp {
             }
             ConversationFrame::Floating(_) => (None, Vec::new()),
         };
+        let over_wallpaper = !self.chats_list_in_pane(forum_on_screen);
         let body = self.history_body(tabs_left, forum_on_screen, cx);
         div()
             .id("conversation-history")
@@ -558,7 +559,7 @@ impl QiroApp {
             .flex_1()
             .min_h_0()
             .min_w_0()
-            .map(|this| self.history_head(this, header, bars, cx))
+            .map(|this| self.history_head(this, header, bars, over_wallpaper, cx))
             .child(body)
     }
 
@@ -749,8 +750,7 @@ impl QiroApp {
                 );
                 self.history.rows_key = Some(key);
                 let list = super::older_retry::with_older_retry(list, failed, cx);
-                let list = super::older_retry::with_newer_retry(list, newer, cx);
-                self.thread_history_pane(list, cx)
+                super::older_retry::with_newer_retry(list, newer, cx)
             } else if is_forum
                 && open_topic.is_none()
                 && !tabs_used
@@ -868,24 +868,6 @@ impl QiroApp {
                 super::older_retry::with_newer_retry(list, newer, cx)
             },
         )
-    }
-
-    /// A reply thread's history under its root bar and info card.
-    #[inline(never)]
-    fn thread_history_pane(&mut self, list: AnyElement, cx: &mut Context<Self>) -> AnyElement {
-        // Floating: the two bars float with the others (`history_bars`).
-        if let ConversationFrame::Floating(_) = self.conversation_frame() {
-            return list;
-        }
-        div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_h_0()
-            .min_w_0()
-            .children(self.thread_bars(cx))
-            .child(list)
-            .into_any_element()
     }
 }
 

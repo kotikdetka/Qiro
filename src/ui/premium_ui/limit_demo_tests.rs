@@ -109,7 +109,7 @@ fn the_similar_unlock_shows_for_a_free_account_only(cx: &mut TestAppContext) {
     set_premium(&app, vcx, false);
     app.update_in(vcx, |app, window, cx| {
         app.open_info_panel_target(
-            InfoPanelTarget::Supergroup(-SIMILAR_SOURCE_CHANNEL - 1_000_000_000_000),
+            InfoPanelTarget::SimilarChannels(SIMILAR_SOURCE_CHANNEL),
             window,
             cx,
         );

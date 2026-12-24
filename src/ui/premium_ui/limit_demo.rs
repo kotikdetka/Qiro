@@ -81,7 +81,7 @@ impl QiroApp {
             }
             "similar-unlock" => {
                 self.open_info_panel_target(
-                    InfoPanelTarget::Supergroup(-SIMILAR_SOURCE_CHANNEL - 1_000_000_000_000),
+                    InfoPanelTarget::SimilarChannels(SIMILAR_SOURCE_CHANNEL),
                     window,
                     cx,
                 );

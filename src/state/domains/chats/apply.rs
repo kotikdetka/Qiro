@@ -62,6 +62,7 @@ impl Session {
                 profile_look,
             } => {
                 self.chats_state.chat_accents.insert(chat_id, accent);
+                self.remember_chat_colour(chat_id);
                 let look = self.chats_state.chat_looks.entry(chat_id).or_default();
                 look.profile_accent_color_id = profile_look.profile_accent_color_id;
                 look.profile_background_custom_emoji_id =
@@ -173,6 +174,7 @@ impl Session {
                     extra,
                     seq,
                 );
+                self.remember_chat_colour(chat_id.0);
                 if let Some(chat) = self.chats.get_mut(&chat_id.0) {
                     chat.unread_poll_vote_count = unread_poll_vote_count;
                 }
@@ -363,6 +365,7 @@ impl Session {
                     .entry(chat_id.0)
                     .or_insert_with(|| placeholder_chat(chat_id))
                     .title = title;
+                self.remember_chat_colour(chat_id.0);
             }
             ChatsPayload::UpdateChatReadInbox {
                 chat_id,

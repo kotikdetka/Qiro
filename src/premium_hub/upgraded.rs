@@ -127,6 +127,14 @@ pub struct Collectible {
     pub symbol: GiftAttribute,
     pub backdrop: GiftBackdrop,
     pub owner: Option<MessageSender>,
+    /// Who owns it when no account does: a name, or a blockchain address.
+    pub owner_name: String,
+    pub owner_address: String,
+    /// The chat that published the original gift; 0 when none did.
+    pub publisher_chat_id: i64,
+    /// How many were upgraded so far, and at most.
+    pub total_upgraded: i64,
+    pub max_upgraded: i64,
     /// Non-empty once exported to the blockchain.
     pub gift_address: String,
     /// The chance this gift adds to a craft, per mille; 0 = not craftable.
@@ -192,6 +200,11 @@ pub fn parse_collectible(gift: &Value) -> Option<Collectible> {
             .unwrap_or_else(|| GiftAttribute::parse(&Value::Null)),
         backdrop: GiftBackdrop::parse(gift.get("backdrop").unwrap_or(&Value::Null)),
         owner: sender_of(gift.get("owner_id")),
+        owner_name: text_of(gift, "owner_name"),
+        owner_address: text_of(gift, "owner_address"),
+        publisher_chat_id: int(gift.get("publisher_chat_id")),
+        total_upgraded: int(gift.get("total_upgraded_count")).max(0),
+        max_upgraded: int(gift.get("max_upgraded_count")).max(0),
         gift_address: text_of(gift, "gift_address"),
         craft_per_mille: int(gift.get("craft_probability_per_mille")).clamp(0, 1000) as i32,
         is_crafted: flag(gift, "is_crafted"),

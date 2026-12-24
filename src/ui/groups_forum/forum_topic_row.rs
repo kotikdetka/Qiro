@@ -38,7 +38,7 @@ impl QiroApp {
         let muted_fg = if selected {
             selected_secondary_fg(cx.theme().foreground)
         } else {
-            cx.theme().muted_foreground
+            crate::ui::chat_theme::list_preview().into()
         };
         let name = if topic.name.is_empty() {
             tr_with(
@@ -74,7 +74,6 @@ impl QiroApp {
             has_reactions,
             has_mentions,
             1.,
-            cx,
         );
         let label = if draft_reply.is_some() {
             tr_with(

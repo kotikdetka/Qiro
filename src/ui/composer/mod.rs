@@ -699,7 +699,8 @@ impl QiroApp {
             ImageFormat::Ico => "ico",
             ImageFormat::Pnm => "pnm",
         };
-        match qiro::composer::clipboard_image_attachment(&image.bytes, extension) {
+        let (bytes, extension) = super::clipboard_files::pasted_picture(&image.bytes, extension);
+        match qiro::composer::clipboard_image_attachment(&bytes, extension) {
             // B5: a pasted image replaces the edited message's media.
             Some(att) if self.chat_ui.is_editing() => {
                 self.attach_dropped_files(std::slice::from_ref(&att.path), cx);

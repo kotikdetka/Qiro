@@ -1,13 +1,14 @@
-//! One gift from a profile's Gifts grid, in its own box (Qiro's
-//! unique gift box, `boxes/star_gift_box.cpp` `ShowUniqueGiftWearBox` /
-//! `AddUniqueGiftCover` + `AddUniqueGiftPropertyRows`): the backdrop with
-//! the playing sticker, the name and the model, then a table of owner,
-//! model, symbol, backdrop and value, and OK. A plain gift shows who sent
-//! it, when and what it is worth. The box shows and reads; managing your
-//! own gifts stays in the received-gifts list.
+//! One gift in its own box (tdesktop `boxes/star_gift_cover_box.cpp`
+//! `AddUniqueGiftCover` and `AddUniqueGiftPropertyRows`): the cover with
+//! the backdrop, its pattern and the playing sticker, the name with its
+//! number, then a table of owner, model, symbol, backdrop, quantity and
+//! value, and OK. A plain gift shows who sent it, when and what it is
+//! worth. The box shows and reads; managing your own gifts stays in the
+//! received-gifts list.
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use super::gift_backdrop::Place;
 use super::message_text::format_unix_date_time;
 use super::premium_ui::sticker_tile;
 use super::shell::{DialogKind, QiroShell};
@@ -16,22 +17,23 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::*;
-use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
+use qiro::ids::ChatId;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::power_saving;
-use qiro::premium_hub::upgraded::Rarity;
+use qiro::premium_hub::upgraded::{Collectible, Rarity};
 use qiro::premium_hub::{ReceivedGift, group_digits};
-use qiro::state::{SharedMediaTab, SharedMediaVisual};
+use qiro::state::{InfoPanelTarget, Session, SharedMediaTab, SharedMediaVisual};
 use qiro::telegram::envelope::{MessageSender, StickerContent, StickerFormat};
 use std::path::PathBuf;
 
-/// Qiro `boxWideWidth`.
-const BOX_WIDTH: f32 = 380.;
-/// The sticker on the cover (`uniqueGiftModelTop` area, measured on
-/// Qiro's box at 100%).
-const COVER_STICKER: f32 = 140.;
-/// Owner avatar in the table (Qiro `giftBoxUserpicSize`).
+/// tdesktop `boxWideWidth`.
+const BOX_WIDTH: f32 = 364.;
+/// The box's own corners, which the cover follows.
+const BOX_RADIUS: f32 = 28.;
+/// The sticker on the cover.
+const COVER_STICKER: f32 = 120.;
+/// Owner avatar in the table (tdesktop `giftBoxUserpicSize`).
 const OWNER_USERPIC: f32 = 24.;
 
 impl QiroApp {
@@ -137,6 +139,8 @@ impl QiroApp {
                 .label(tr(keys::BOX_OK))
                 .primary()
                 .w_full()
+                .h(px(42.))
+                .rounded(px(21.))
                 .on_click(move |_, window, cx| {
                     ok_app.update(cx, |this, cx| {
                         this.close_profile_gift(cx);
@@ -154,7 +158,9 @@ impl QiroApp {
                             .flex()
                             .flex_col()
                             .gap_4()
-                            .p_4()
+                            .px(px(24.))
+                            .pt(px(16.))
+                            .pb(px(22.))
                             .children(table)
                             .child(ok),
                     )
@@ -174,8 +180,9 @@ impl QiroApp {
         })
     }
 
-    /// The cover: the backdrop (or a quiet fill for a plain gift), the
-    /// playing sticker, the title and the model under it, ✕ in the corner.
+    /// The cover: the backdrop with its pattern (a quiet fill for a plain
+    /// gift), the playing sticker, the title with the number, the line
+    /// under it, ✕ in the corner.
     fn profile_gift_cover(
         &self,
         gift: &ReceivedGift,
@@ -184,60 +191,57 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) -> Div {
         let collectible = gift.gift.collectible.as_deref();
-        let (fill, fg) = match gift.gift.backdrop {
-            Some((center, edge)) => (
-                Some(linear_gradient(
-                    180.,
-                    linear_color_stop(rgb(center), 0.),
-                    linear_color_stop(rgb(edge), 1.),
-                )),
-                gpui_kit::white(),
-            ),
-            None => (None, cx.theme().foreground),
+        let look = self.gift_info_look(&gift.gift, cx);
+        let fg = match look {
+            Some(_) => gpui_kit::white(),
+            None => cx.theme().foreground,
         };
-        let title = match collectible {
-            Some(c) if c.number > 0 => {
-                format!("{} #{}", c.title, group_digits(i64::from(c.number)))
-            }
-            _ => gift.headline(),
-        };
-        let subtitle = collectible.map(|c| c.model.name.clone());
+        let title = collectible
+            .map(|c| c.title.clone())
+            .filter(|title| !title.is_empty())
+            .unwrap_or_else(|| gift.headline());
+        let number = collectible.filter(|c| c.number > 0 && !c.title.is_empty());
+        let subtitle = collectible.map(|c| self.gift_cover_subtitle(c, cx));
         let close = div()
             .id("profile-gift-close")
             .absolute()
-            .top(px(12.))
-            .right(px(12.))
-            .size(px(32.))
+            .top(px(8.))
+            .right(px(8.))
+            .size(px(36.))
             .rounded_full()
             .flex()
             .items_center()
             .justify_center()
             .cursor_pointer()
-            .bg(fg.opacity(0.14))
-            .hover(|s| s.opacity(0.85))
+            .hover(|s| s.bg(fg.opacity(0.14)))
             .role(gpui_kit::Role::Button)
             .aria_label(tr(keys::CLOSE))
-            .child(Icon::new(IconName::Close).size(px(16.)).text_color(fg))
+            .child(Icon::new(IconName::Close).size(px(18.)).text_color(fg))
             .on_click(move |_, window, cx| {
                 close_app.update(cx, |this, cx| {
                     this.close_profile_gift(cx);
                     this.close_kit_dialog_if_done(DialogKind::ProfileGift, window, cx);
                 });
             });
-        div()
-            .relative()
+        let cover = div().relative().rounded_t(px(BOX_RADIUS));
+        let cover = match look {
+            Some(look) => cover.child(look.layer(
+                Place::Cover(cx.theme().tokens.background.color),
+                Corners {
+                    top_left: px(BOX_RADIUS),
+                    top_right: px(BOX_RADIUS),
+                    ..Corners::default()
+                },
+            )),
+            None => cover.bg(cx.theme().secondary),
+        };
+        cover
             .flex()
             .flex_col()
             .items_center()
-            .pt(px(28.))
-            .pb(px(20.))
+            .pt(px(20.))
+            .pb(px(14.))
             .px_4()
-            .gap_1()
-            .rounded_t(px(28.))
-            .map(|this| match fill {
-                Some(fill) => this.bg(fill),
-                None => this.bg(cx.theme().secondary),
-            })
             .text_color(fg)
             .child(self.gift_sticker(
                 ("profile-gift-sticker", 0),
@@ -248,112 +252,198 @@ impl QiroApp {
             ))
             .child(
                 div()
-                    .mt_2()
-                    .text_size(px(20.))
+                    .max_w_full()
+                    .flex()
+                    .items_baseline()
+                    .justify_center()
+                    .gap(px(5.))
                     .font_semibold()
-                    .text_center()
-                    .child(title),
+                    .child(div().min_w_0().truncate().text_size(px(17.)).child(title))
+                    .children(number.map(|c| {
+                        div()
+                            .flex_none()
+                            .text_size(px(13.))
+                            .text_color(rgb(c.backdrop.text))
+                            .child(format!("#{}", group_digits(i64::from(c.number))))
+                    })),
             )
-            .when_some(subtitle, |this, model| {
-                this.child(div().text_sm().opacity(0.7).child(model))
-            })
+            .children(subtitle)
             .child(close)
     }
 
-    /// The table under the cover: label on the left, value on the right,
-    /// rows split by hairlines in one rounded card (Qiro's gift box).
-    fn profile_gift_table(&self, gift: &ReceivedGift, cx: &mut Context<Self>) -> Option<Div> {
+    /// The line under a collectible's name: its price while it is on
+    /// sale, else who released it, else its model.
+    fn gift_cover_subtitle(&self, gift: &Collectible, cx: &mut Context<Self>) -> AnyElement {
+        let ink = rgb(gift.backdrop.text);
+        let pill = div()
+            .mt(px(6.))
+            .px(px(8.))
+            .py(px(2.))
+            .rounded_full()
+            .bg(rgb(gift.backdrop.symbol).opacity(0.5))
+            .text_size(px(11.))
+            .text_color(ink);
+        if let Some(price) = qiro::gift_market::listing_price(gift, false) {
+            return pill
+                .child(tr_with(
+                    keys::GIFT_ON_SALE_FOR,
+                    &[("price", &price.label())],
+                ))
+                .into_any_element();
+        }
+        let publisher = self
+            .session()
+            .filter(|_| gift.publisher_chat_id != 0)
+            .and_then(|session| publisher_name(session, ChatId(gift.publisher_chat_id)));
+        if let Some(name) = publisher {
+            let chat = gift.publisher_chat_id;
+            return pill
+                .id("profile-gift-publisher")
+                .cursor_pointer()
+                .hover(|s| s.opacity(0.85))
+                .child(tr_with(keys::GIFT_RELEASED_BY, &[("name", &name)]))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.open_gift_peer(MessageSender::Chat { chat_id: chat }, window, cx);
+                }))
+                .into_any_element();
+        }
+        div()
+            .mt(px(4.))
+            .text_size(px(13.))
+            .text_color(ink)
+            .child(gift.model.name.clone())
+            .into_any_element()
+    }
+
+    /// The box gives way to the profile of someone it names.
+    fn open_gift_peer(&mut self, who: MessageSender, window: &mut Window, cx: &mut Context<Self>) {
+        let target = match who {
+            MessageSender::User { user_id } => Some(InfoPanelTarget::User(user_id)),
+            MessageSender::Chat { chat_id } => self
+                .session()
+                .and_then(|session| session.chat_info_target(ChatId(chat_id))),
+        };
+        let Some(target) = target else {
+            return;
+        };
+        self.close_profile_gift(cx);
+        self.close_kit_dialog_if_done(DialogKind::ProfileGift, window, cx);
+        self.open_info_panel_target(target, window, cx);
+    }
+
+    /// The table under the cover.
+    fn profile_gift_table(
+        &self,
+        gift: &ReceivedGift,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement> {
         let session = self.session()?;
-        let mut rows: Vec<(SharedString, AnyElement)> = Vec::new();
+        let mut rows: Vec<(String, AnyElement)> = Vec::new();
         match gift.gift.collectible.as_deref() {
             Some(c) => {
-                if let Some(owner) = c.owner {
+                if let Some(owner) = owner_value(session, c, cx) {
+                    rows.push((tr(keys::GIFT_UNIQUE_OWNER).to_string(), owner));
+                }
+                for (label, name, rarity) in [
+                    (keys::GIFT_RESALE_MODEL, &c.model.name, c.model.rarity),
+                    (keys::GIFT_RESALE_SYMBOL, &c.symbol.name, c.symbol.rarity),
+                    (
+                        keys::GIFT_RESALE_BACKDROP,
+                        &c.backdrop.name,
+                        c.backdrop.rarity,
+                    ),
+                ] {
+                    rows.push((tr(label).to_string(), rarity_cell(name, rarity, cx)));
+                }
+                if c.total_upgraded > 0 && c.max_upgraded > 0 {
                     rows.push((
-                        tr(keys::GIFT_UNIQUE_OWNER).into(),
-                        owner_cell(session, owner, cx),
+                        tr(keys::Q_MONEY_AUCTION_QUANTITY).to_string(),
+                        text_cell(tr_with(
+                            keys::GIFT_UNIQUE_AVAILABILITY,
+                            &[
+                                ("count", &group_digits(c.total_upgraded)),
+                                ("amount", &group_digits(c.max_upgraded)),
+                            ],
+                        )),
                     ));
                 }
-                rows.push((
-                    tr(keys::GIFT_RESALE_MODEL).into(),
-                    rarity_cell(&c.model.name, c.model.rarity, cx),
-                ));
-                rows.push((
-                    tr(keys::GIFT_RESALE_SYMBOL).into(),
-                    rarity_cell(&c.symbol.name, c.symbol.rarity, cx),
-                ));
-                rows.push((
-                    tr(keys::GIFT_RESALE_BACKDROP).into(),
-                    rarity_cell(&c.backdrop.name, c.backdrop.rarity, cx),
-                ));
-                if let Some(value) = super::gift_value_ui::gift_value_row(session, c, cx) {
-                    // The value row draws its own label: it spans the card.
-                    rows.push((SharedString::default(), value));
+                if let Some(value) = super::gift_value_ui::gift_value_cell(session, c, cx) {
+                    rows.push((tr(keys::GIFT_UNIQUE_VALUE).to_string(), value));
                 }
             }
             None => {
                 if let Some(sender) = gift.sender.filter(|_| !gift.is_private) {
                     rows.push((
-                        tr(keys::Q_MONEY_FROM).into(),
-                        owner_cell(session, sender, cx),
+                        tr(keys::Q_MONEY_FROM).to_string(),
+                        peer_cell(session, sender, cx),
                     ));
                 }
                 rows.push((
-                    tr(keys::GIFT_RESALE_DATE).into(),
-                    div()
-                        .child(format_unix_date_time(i64::from(gift.date)))
-                        .into_any_element(),
+                    tr(keys::GIFT_RESALE_DATE).to_string(),
+                    text_cell(format_unix_date_time(i64::from(gift.date))),
                 ));
                 if gift.gift.star_count > 0 {
                     rows.push((
-                        tr(keys::Q_MONEY_VALUE).into(),
-                        div()
-                            .child(tr_with(
-                                keys::Q_MONEY_STARS_3,
-                                &[("star_count", &group_digits(gift.gift.star_count))],
-                            ))
-                            .into_any_element(),
+                        tr(keys::Q_MONEY_VALUE).to_string(),
+                        text_cell(tr_with(
+                            keys::Q_MONEY_STARS_3,
+                            &[("star_count", &group_digits(gift.gift.star_count))],
+                        )),
                     ));
                 }
             }
         }
-        let border = cx.theme().border;
-        let muted = cx.theme().muted_foreground;
-        let card = rows.into_iter().enumerate().fold(
-            div()
-                .flex()
-                .flex_col()
-                .rounded(px(14.))
-                .border_1()
-                .border_color(border)
-                .overflow_hidden(),
-            |card, (index, (label, value))| {
-                let row = div()
-                    .flex()
-                    .items_center()
-                    .gap_3()
-                    .px_3()
-                    .py(px(10.))
-                    .text_sm()
-                    .when(index > 0, |row| row.border_t_1().border_color(border));
-                let row = if label.is_empty() {
-                    row.child(div().flex_1().child(value))
-                } else {
-                    row.child(div().w(px(96.)).flex_none().text_color(muted).child(label))
-                        .child(div().flex_1().min_w_0().child(value))
-                };
-                card.child(row)
-            },
-        );
-        Some(card)
+        Some(
+            super::ton_wallet_details::facts(rows)
+                .label_width(px(104.))
+                .cell_padding(px(13.), px(8.)),
+        )
     }
 }
 
-/// An avatar and the name, as a link-coloured value.
-fn owner_cell(session: &qiro::state::Session, who: MessageSender, cx: &App) -> AnyElement {
+/// "@name" of the chat that released a gift, else its title; `None` for a
+/// chat this session does not know.
+fn publisher_name(session: &Session, chat: ChatId) -> Option<String> {
+    let username = session
+        .chat_usernames(chat)
+        .and_then(|names| names.active.first())
+        .map(|name| format!("@{name}"));
+    username.or_else(|| {
+        let title = session.chats.get(&chat.0)?.title.clone();
+        (!title.is_empty()).then_some(title)
+    })
+}
+
+/// Who owns a collectible: the account, else the name or the blockchain
+/// address it is kept under.
+fn owner_value(
+    session: &Session,
+    gift: &Collectible,
+    cx: &mut Context<QiroApp>,
+) -> Option<AnyElement> {
+    if let Some(owner) = gift.owner {
+        return Some(peer_cell(session, owner, cx));
+    }
+    [&gift.owner_name, &gift.owner_address]
+        .into_iter()
+        .find(|name| !name.is_empty())
+        .map(|name| text_cell(name.clone()))
+}
+
+fn text_cell(text: String) -> AnyElement {
+    div().min_w_0().truncate().child(text).into_any_element()
+}
+
+/// An avatar and the name; a click opens the profile.
+fn peer_cell(session: &Session, who: MessageSender, cx: &mut Context<QiroApp>) -> AnyElement {
     div()
+        .id("profile-gift-peer")
+        .min_w_0()
         .flex()
         .items_center()
         .gap_2()
+        .cursor_pointer()
+        .hover(|s| s.opacity(0.85))
         .child(super::shared_media_profile::gift_sender_avatar_sized(
             session,
             who,
@@ -361,28 +451,27 @@ fn owner_cell(session: &qiro::state::Session, who: MessageSender, cx: &App) -> A
         ))
         .child(
             div()
+                .min_w_0()
                 .truncate()
                 .text_color(cx.theme().link)
                 .child(session.sender_label(who)),
         )
+        .on_click(cx.listener(move |this, _, window, cx| this.open_gift_peer(who, window, cx)))
         .into_any_element()
 }
 
-/// "Black Panther  2.5%": the name, then the rarity in an accent pill.
+/// "Black Panther  2.5%": the name, then the rarity.
 fn rarity_cell(name: &str, rarity: Rarity, cx: &App) -> AnyElement {
     div()
+        .min_w_0()
         .flex()
         .items_center()
         .gap_2()
-        .child(div().truncate().child(name.to_string()))
+        .child(div().min_w_0().truncate().child(name.to_string()))
         .child(
             div()
                 .flex_none()
-                .px_1p5()
-                .rounded_full()
-                .bg(cx.theme().accent)
-                .text_size(px(13.))
-                .text_color(cx.theme().accent_foreground)
+                .text_color(cx.theme().link)
                 .child(rarity.label()),
         )
         .into_any_element()

@@ -5,6 +5,7 @@
 
 use super::*;
 use qiro::lang::{keys, tr};
+use qiro::premium_hub::premium_box::StatusOf;
 
 /// Qiro `topBarHeight`.
 pub(in crate::ui) const HEADER_HEIGHT: f32 = 54.;
@@ -69,6 +70,7 @@ impl QiroApp {
             .session()
             .and_then(|s| s.open_chat_id())
             .is_some_and(|chat| self.selection_motion(chat, cx).1 > 0.);
+        let name = title.to_string();
         let title_row = div()
             .flex()
             .items_center()
@@ -96,7 +98,18 @@ impl QiroApp {
                     ),
                     _ => None,
                 };
-                super::super::chat_row::title_badge_element(badge, emoji, cx)
+                let element = super::super::chat_row::title_badge_element(badge, emoji, cx);
+                match badge.premium_status() {
+                    Some(emoji) => {
+                        let of = StatusOf {
+                            peer: status_owner,
+                            name: name.clone(),
+                            emoji,
+                        };
+                        self.status_click("header-status", element, of, cx)
+                    }
+                    None => element,
+                }
             }));
         div()
             .id("conversation-identity")

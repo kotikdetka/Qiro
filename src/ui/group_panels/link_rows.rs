@@ -85,24 +85,18 @@ impl QiroApp {
         let tapped = link.clone();
         let menu_link = link.clone();
         let qr_peer = qiro::peer_qr::state::QrPeer::Chat(chat_id.0);
-        div()
-            .id("group-link")
-            .relative()
-            .flex()
-            .flex_col()
-            // A details-card row (`profile_details_card`), room for the QR.
-            .pl(px(24.))
-            .pr(px(44.))
-            .pt(px(6.))
-            .pb(px(4.))
+        crate::ui::pressable::labeled_row("group-link")
             .rounded(px(18.))
+            .relative()
+            // Room for the QR.
+            .pr(px(44.))
             .cursor_pointer()
             .role(gpui_kit::Role::Button)
             .aria_label(format!("{label}: {shown}"))
             .tab_index(0)
             .hover(move |style| style.bg(hover))
-            .child(div().text_sm().text_color(cx.theme().link).child(shown))
-            .child(div().text_xs().text_color(muted).child(label))
+            .child(div().text_color(cx.theme().link).child(shown))
+            .child(div().text_color(muted).child(label))
             .child(
                 div()
                     .absolute()

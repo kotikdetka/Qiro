@@ -15,7 +15,7 @@
 
 use super::GroupConfirmAction;
 use super::app::QiroApp;
-use super::chat_theme::{accent, accent_strong, text_on_fill};
+use super::chat_theme::{accent, text_on_fill};
 use super::folder_tabs_fit::{RevealKey, needs_reveal};
 use super::pressable::PressableDiv;
 use super::subsection_tabs_fit::{LABEL_MAX_WIDTH, label_may_be_cut, selected_child};
@@ -323,7 +323,7 @@ impl QiroApp {
                     })
             })
             .when(unread != TopicBadge::None, |this| {
-                this.child(badge_pill(unread, muted, cx))
+                this.child(badge_pill(unread, muted))
             })
             .when(active, |this| {
                 this.child(
@@ -399,7 +399,7 @@ impl QiroApp {
                                 .absolute()
                                 .top(px(-6.))
                                 .left(px(ICON_SIZE - 12.))
-                                .child(badge_pill(unread, muted, cx)),
+                                .child(badge_pill(unread, muted)),
                         )
                     }),
             )
@@ -797,15 +797,11 @@ fn tab_element_id(prefix: &'static str, tab: Tab) -> ElementId {
 
 /// A tab's unread mark: the counter, or a small dot when the count isn't
 /// known (`TopicBadge::Dot`).
-pub(super) fn badge_pill(badge: TopicBadge, muted: bool, cx: &App) -> AnyElement {
+pub(super) fn badge_pill(badge: TopicBadge, muted: bool) -> AnyElement {
     match badge {
-        TopicBadge::Count(count) => count_pill(count, muted, cx).into_any_element(),
+        TopicBadge::Count(count) => count_pill(count, muted).into_any_element(),
         TopicBadge::Dot => {
-            let bg = if muted {
-                cx.theme().muted_foreground.opacity(0.55)
-            } else {
-                Hsla::from(accent_strong())
-            };
+            let bg = Hsla::from(crate::ui::chat_theme::unread_bg(muted));
             div()
                 .flex_none()
                 .size(px(9.))
@@ -819,12 +815,8 @@ pub(super) fn badge_pill(badge: TopicBadge, muted: bool, cx: &App) -> AnyElement
 
 /// The unread counter (`chatTabs` badges): accent, or muted gray for a
 /// muted topic.
-fn count_pill(count: i32, muted: bool, cx: &App) -> impl IntoElement {
-    let bg = if muted {
-        cx.theme().muted_foreground.opacity(0.55)
-    } else {
-        Hsla::from(accent_strong())
-    };
+fn count_pill(count: i32, muted: bool) -> impl IntoElement {
+    let bg = Hsla::from(crate::ui::chat_theme::unread_bg(muted));
     div()
         .flex_none()
         .h(px(18.))

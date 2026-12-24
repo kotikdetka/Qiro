@@ -374,7 +374,7 @@ fn auth_code_error_is_classified_without_native_message() {
         .expect("classified auth error");
     assert_eq!(err.purpose, RequestPurpose::CheckAuthenticationCode);
     assert_eq!(err.class, ErrorClass::Invalid);
-    assert_eq!(err.user_message(), "code not accepted");
+    assert_eq!(err.user_message(), "Code not accepted");
     let logs = sink.rendered();
     assert!(!logs.contains("CANARY_CODE"));
     assert!(!logs.contains("PHONE_CODE_INVALID"));

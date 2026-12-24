@@ -10,6 +10,7 @@
 
 use super::app::QiroApp;
 use super::chat_theme::fill_muted;
+use super::gift_backdrop::Place;
 use super::gift_owner_actions::{gift_action, gift_form};
 use super::message_text::format_unix_date_time;
 use super::scroll_load::{loading_row, watch};
@@ -666,12 +667,13 @@ fn gift_tile(
     cx: &mut Context<QiroApp>,
 ) -> AnyElement {
     let id = gift.id.clone();
-    let bg = match gift.gift.backdrop {
-        Some((center, edge)) => div().bg(linear_gradient(
-            180.,
-            linear_color_stop(rgb(center), 0.),
-            linear_color_stop(rgb(edge), 1.),
-        )),
+    let look = app.gift_info_look(&gift.gift, cx);
+    let on_backdrop = look.is_some();
+    let plate = look
+        .as_ref()
+        .map_or(gpui_kit::black().opacity(0.35), |look| rgb(look.ink).into());
+    let bg = match look {
+        Some(look) => div().child(look.layer(Place::Tile, Corners::all(px(16.)))),
         None => div().bg(fill_muted().opacity(0.35)),
     };
     bg.id(("gift-tile", ix as u64))
@@ -700,8 +702,17 @@ fn gift_tile(
                     .absolute()
                     .top_1()
                     .left_1()
-                    .text_xs()
-                    .child("\u{1F4CC}"),
+                    .size(px(24.))
+                    .rounded_full()
+                    .bg(plate)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        Icon::new(IconName::Pin)
+                            .size(px(14.))
+                            .text_color(gpui_kit::white()),
+                    ),
             )
         })
         .when(mine && !gift.is_saved, |t| {
@@ -729,7 +740,7 @@ fn gift_tile(
             div()
                 .text_xs()
                 .font_semibold()
-                .text_color(if gift.gift.backdrop.is_some() {
+                .text_color(if on_backdrop {
                     gpui_kit::white()
                 } else {
                     cx.theme().foreground
@@ -750,9 +761,16 @@ fn gift_details(
 ) -> AnyElement {
     let hub = &session.payments.hub;
     let busy = hub.received.op.is_mutating();
+    let head = div().relative().rounded(px(rows::CARD_RADIUS));
+    let head = match app.gift_info_look(&gift.gift, cx) {
+        Some(look) => head
+            .py(px(16.))
+            .text_color(gpui_kit::white())
+            .child(look.layer(Place::Card, Corners::all(px(rows::CARD_RADIUS)))),
+        None => head,
+    };
     let mut col = div().flex().flex_col().gap(px(rows::CARD_GAP)).child(
-        div()
-            .flex()
+        head.flex()
             .flex_col()
             .items_center()
             .gap_1()
@@ -912,6 +930,7 @@ fn convert_part(
 
 use crate::ui::status_note::StatusNote;
 pub(super) use gift_card::{CARD_STICKER, gift_card_element, gift_card_of};
+mod feature_icons;
 mod gift_card;
 #[cfg(test)]
 #[cfg(feature = "demo-capture")]
@@ -936,3 +955,4 @@ mod star_model;
 mod star_motion;
 mod stars_cover;
 mod stars_spending;
+mod status_page;

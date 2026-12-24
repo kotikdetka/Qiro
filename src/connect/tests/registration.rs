@@ -82,7 +82,7 @@ fn registration_requires_current_terms_and_valid_names_without_auto_acceptance()
             .last_auth_error
             .unwrap()
             .user_message(),
-        "registration not accepted — check your name"
+        "Registration not accepted — check your name"
     );
     driver
         .register_user("Alice", "Last", Some(&accepted), true)

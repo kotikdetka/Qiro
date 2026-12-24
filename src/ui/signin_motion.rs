@@ -136,10 +136,13 @@ impl QiroApp {
         if self.pane_mode() != PaneMode::Connecting || !matches!(self.first_run, FirstRun::Done) {
             return None;
         }
-        let state = self.current_auth();
+        let mut state = self.signin_shown_auth();
         let form = if self.welcome_visible(&state) {
             SignInForm::Welcome
         } else if self.signin_phone_visible(&state) {
+            // One page, whichever state it is over: the restart from the
+            // QR step does not dissolve it into itself.
+            state = AuthorizationState::WaitPhoneNumber;
             SignInForm::Phone
         } else if self.recovery_code_step() {
             SignInForm::Recovery

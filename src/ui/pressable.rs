@@ -174,6 +174,23 @@ pub(super) fn profile_row(
         .child(div().min_w_0().truncate().child(label))
 }
 
+/// A profile card row of a value over its label (mokaGram
+/// `infoProfileLabeledPadding`): 58 high with one line of each, so the
+/// rows of a card stand apart. The caller rounds it (18).
+pub(in crate::ui) fn labeled_row(id: impl Into<ElementId>) -> gpui_kit::Stateful<Div> {
+    div()
+        .id(id)
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+        .pl(px(24.))
+        .pr(px(16.))
+        .pt(px(10.))
+        .pb(px(8.))
+        .text_size(px(13.))
+        .line_height(px(19.))
+}
+
 /// A filled, rounded card that groups panel rows (DESIGN.md: layers by
 /// tone, card radius 22 as Qiro's), the same surface as a settings group.
 pub(super) fn panel_card(cx: &App) -> Div {

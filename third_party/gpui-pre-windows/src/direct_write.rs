@@ -8,7 +8,7 @@ use std::{
 use anyhow::{Context, Result};
 use collections::HashMap;
 use gpui_util::{ResultExt, maybe};
-use parking_lot::{RwLock, RwLockUpgradableReadGuard};
+use parking_lot::{Mutex, RwLock, RwLockUpgradableReadGuard};
 use smallvec::SmallVec;
 use windows::{
     Win32::{
@@ -22,6 +22,7 @@ use windows::{
 };
 use windows_numerics::Vector2;
 
+use crate::fitted_text::FittedFace;
 use crate::*;
 use gpui::*;
 
@@ -32,6 +33,8 @@ struct FontInfo {
     features: IDWriteTypography,
     fallbacks: Option<IDWriteFontFallback>,
     font_collection: IDWriteFontCollection1,
+    /// QIRO: set when the letters are fitted to the pixel grid here.
+    fitted: Option<FittedFace>,
 }
 
 pub(crate) struct DirectWriteTextSystem {
@@ -66,6 +69,9 @@ struct DirectWriteState {
     font_to_font_id: HashMap<Font, FontId>,
     font_info_cache: HashMap<usize, FontId>,
     layout_line_scratch: Vec<u16>,
+    /// QIRO: the files the app brought, each with its renderer key.
+    bundled_fonts: Vec<(&'static [u8], swash::CacheKey)>,
+    fit_context: Mutex<swash::scale::ScaleContext>,
 }
 
 impl DirectWriteTextSystem {
@@ -117,6 +123,8 @@ impl DirectWriteTextSystem {
                 font_to_font_id: HashMap::default(),
                 font_info_cache: HashMap::default(),
                 layout_line_scratch: Vec::new(),
+                bundled_fonts: Vec::new(),
+                fit_context: Mutex::new(swash::scale::ScaleContext::new()),
             }),
         })
     }
@@ -206,7 +214,7 @@ impl DirectWriteState {
         font: &Font,
     ) -> Option<FontId> {
         let select_font = |this: &mut DirectWriteState, font: &Font| -> Option<FontId> {
-            let info = [&this.custom_font_collection, &this.system_font_collection]
+            let mut info = [&this.custom_font_collection, &this.system_font_collection]
                 .into_iter()
                 .find_map(|font_collection| unsafe {
                     DirectWriteState::make_font_from_font_collection(
@@ -217,6 +225,8 @@ impl DirectWriteState {
                         &components.system_ui_font_name,
                     )
                 })?;
+
+            info.fitted = this.fitted_face(&info.font_face);
 
             let font_id = FontId(this.fonts.len());
             let font_face_key = info.font_face.cast::<IUnknown>().unwrap().as_raw().addr();
@@ -246,6 +256,64 @@ impl DirectWriteState {
         Some(font_id)
     }
 
+    /// QIRO: the face to draw here when its file is one the app brought.
+    /// Slanted and thickened copies DirectWrite makes up stay with it.
+    fn fitted_face(&self, face: &IDWriteFontFace3) -> Option<FittedFace> {
+        if unsafe { face.GetSimulations() } != DWRITE_FONT_SIMULATIONS_NONE {
+            return None;
+        }
+        let mut count = 1;
+        let mut file = None;
+        unsafe { face.GetFiles(&mut count, Some(&mut file)) }.ok()?;
+        let file = file?;
+        let mut key = std::ptr::null_mut();
+        let mut key_size = 0;
+        let stream = unsafe {
+            file.GetReferenceKey(&mut key, &mut key_size).ok()?;
+            file.GetLoader()
+                .ok()?
+                .CreateStreamFromKey(key, key_size)
+                .ok()?
+        };
+        let size = unsafe { stream.GetFileSize() }.ok()?;
+        let &(data, key) = self.bundled_fonts.iter().find(|(data, _)| {
+            data.len() as u64 == size && stream_holds(&stream, data).unwrap_or(false)
+        })?;
+        let axes = face
+            .cast::<IDWriteFontFace5>()
+            .ok()
+            .map_or_else(Vec::new, |face| unsafe {
+                let mut values =
+                    vec![DWRITE_FONT_AXIS_VALUE::default(); face.GetFontAxisValueCount() as usize];
+                match face.GetFontAxisValues(&mut values) {
+                    Ok(()) => values
+                        .iter()
+                        .map(|axis| swash::Setting {
+                            // DirectWrite keeps the tag's letters low byte first.
+                            tag: axis.axisTag.0.swap_bytes(),
+                            value: axis.value,
+                        })
+                        .collect(),
+                    Err(_) => Vec::new(),
+                }
+            });
+        FittedFace::new(data, unsafe { face.GetIndex() }, key, axes)
+    }
+
+    /// QIRO: the letter fitted to the pixel grid, or `None` where
+    /// DirectWrite draws it.
+    fn fitted_glyph(&self, params: &RenderGlyphParams) -> Option<swash::scale::image::Image> {
+        if params.is_emoji || params.subpixel_rendering {
+            return None;
+        }
+        self.fonts.get(params.font_id.0)?.fitted.as_ref()?.render(
+            &mut self.fit_context.lock(),
+            params.glyph_id.0.try_into().ok()?,
+            params.font_size.as_f32() * params.scale_factor,
+            params.subpixel_variant.x as f32 / SUBPIXEL_VARIANTS_X as f32,
+        )
+    }
+
     fn add_fonts(
         &mut self,
         components: &DirectWriteComponents,
@@ -263,6 +331,7 @@ impl DirectWriteState {
                             None,
                         )?;
                     components.builder.AddFontFile(&font_file)?;
+                    self.bundled_fonts.push((data, swash::CacheKey::new()));
                 },
                 Cow::Owned(data) => unsafe {
                     let font_file = components
@@ -400,6 +469,7 @@ impl DirectWriteState {
                     features: direct_write_features,
                     fallbacks,
                     font_collection: collection.clone(),
+                    fitted: None,
                 };
                 Some(font_info)
             });
@@ -816,6 +886,13 @@ impl DirectWriteState {
         components: &DirectWriteComponents,
         params: &RenderGlyphParams,
     ) -> Result<Bounds<DevicePixels>> {
+        if let Some(image) = self.fitted_glyph(params) {
+            let place = image.placement;
+            return Ok(bounds(
+                point(place.left.into(), (-place.top).into()),
+                size((place.width as i32).into(), (place.height as i32).into()),
+            ));
+        }
         let color_layers = if params.is_emoji {
             self.color_layers(components, params)
                 .context("Failed to measure color glyph layers")
@@ -898,6 +975,9 @@ impl DirectWriteState {
         params: &RenderGlyphParams,
         glyph_bounds: Bounds<DevicePixels>,
     ) -> Result<Vec<u8>> {
+        if let Some(image) = self.fitted_glyph(params) {
+            return Ok(image.data);
+        }
         let glyph_analysis = self.glyph_analysis(components, params)?;
         if !params.subpixel_rendering {
             let mut bitmap_data =
@@ -1063,6 +1143,18 @@ impl DirectWriteState {
             &components.locale,
         ));
         result
+    }
+}
+
+/// QIRO: whether a font file's stream holds `data`.
+fn stream_holds(stream: &IDWriteFontFileStream, data: &[u8]) -> Result<bool> {
+    let mut start = std::ptr::null_mut();
+    let mut context = std::ptr::null_mut();
+    unsafe {
+        stream.ReadFileFragment(&mut start, 0, data.len() as u64, &mut context)?;
+        let same = std::slice::from_raw_parts(start.cast::<u8>(), data.len()) == data;
+        stream.ReleaseFileFragment(context);
+        Ok(same)
     }
 }
 

@@ -150,6 +150,30 @@ fn a_profile_opened_from_the_modal_steps_back_and_statistics_replace_it(cx: &mut
     assert_eq!(info_panel(&app, vcx), Some(statistics));
 }
 
+/// The groups in common are a page of the profile: the box keeps its way
+/// back, and Escape returns to the profile, not out.
+#[gpui_kit::test]
+fn the_common_groups_are_a_page_of_the_profile(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx);
+    let vcx = &mut vcx;
+    open_modal(&app, vcx);
+    let page = InfoPanelTarget::CommonGroups(11);
+    app.update_in(vcx, |app, window, cx| {
+        app.inline_members
+            .scroll
+            .set_offset(gpui_kit::point(px(0.), px(-40.)));
+        app.open_info_panel_target(page, window, cx);
+    });
+    assert_eq!(info_panel(&app, vcx), Some(page));
+    app.read_with(vcx, |app, _| assert!(app.profile_modal_active()));
+    app.update_in(vcx, |app, window, cx| {
+        app.profile_modal_back(window, cx);
+        assert_eq!(app.inline_members.scroll.offset().y, px(-40.));
+    });
+    assert_eq!(info_panel(&app, vcx), Some(InfoPanelTarget::User(11)));
+    app.read_with(vcx, |app, _| assert!(app.profile_modal_active()));
+}
+
 /// Going to another account with the modal open gives the session its
 /// column back: on return the member's profile is not the info column.
 #[gpui_kit::test]

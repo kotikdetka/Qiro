@@ -38,6 +38,6 @@ impl QiroApp {
 }
 
 /// The other accounts' counter on the main menu's "Accounts" tile.
-pub(in crate::ui) fn accounts_unread_pill(unread: AccountUnread, cx: &App) -> AnyElement {
-    super::account_row::counter_pill("accounts-menu", unread, cx)
+pub(in crate::ui) fn accounts_unread_pill(unread: AccountUnread) -> AnyElement {
+    super::account_row::counter_pill("accounts-menu", unread)
 }

@@ -264,11 +264,11 @@ pub(super) fn kit_avatar_element(
 }
 
 /// Initials fallback avatar (tdesktop `EmptyUserpic`): a top-to-bottom
-/// peer-colour gradient keyed by the initials and white initials at ~40%
+/// gradient of the peer's own colour and white initials at ~40%
 /// of the size. The kit's own fallback sizes its text box, not its font.
 fn initials_circle(name: &str, size: Pixels) -> AnyElement {
     let initials = avatar_initials(name);
-    let (top, bottom) = initials_gradient(&initials);
+    let (top, bottom) = initials_gradient(name);
     div()
         .size(size)
         .flex_none()

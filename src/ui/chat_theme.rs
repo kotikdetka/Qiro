@@ -295,6 +295,29 @@ pub fn text_muted() -> Rgba {
 pub fn text_faint() -> Rgba {
     pick_key(K::PlaceholderFg, 0x787878, 0x8e8e93, Some(0xd9d9d9))
 }
+/// A chat's name in the list (`dialogsNameFg`): a touch softer than titles.
+#[inline]
+pub fn list_name() -> Rgba {
+    pick_key(K::WindowBoldFg, 0xf5f5f5, 0x111113, Some(0xffffff))
+}
+/// The list's preview line (`dialogsTextFg`).
+#[inline]
+pub fn list_preview() -> Rgba {
+    list_grey(0x929292)
+}
+/// The list's time (`dialogsDateFg`).
+#[inline]
+pub fn list_date() -> Rgba {
+    list_grey(0x979797)
+}
+/// Qiro's own dark palette gives the list its own greys; an applied theme
+/// has one secondary text colour.
+fn list_grey(dark_hex: u32) -> Rgba {
+    if super::app_theme::installed(K::WindowSubTextFg).is_some() {
+        return text_muted();
+    }
+    pick(dark_hex, 0x6c6c72, Some(0xd9d9d9))
+}
 /// A quiet icon under the pointer (`menuIconFgOver`); at rest it is
 /// `text_faint`.
 #[inline]
@@ -417,11 +440,20 @@ pub fn chat_header_bg() -> Option<Rgba> {
     (dark() && !high_contrast() && super::app_theme::installed(K::WindowBg).is_none())
         .then(|| super::chat_palette::recolor(hex(0x212121)))
 }
-/// The pinned bar under it: a step darker, #181818 (measured on
-/// mokaGram); else the panel fill.
+/// The bars under it (pinned, translate, ...): a step darker than the
+/// header in a dark theme, as `topBarBg.darker(135)` (#212121 to #181818),
+/// so the header's round corners show; the header's own fill in a light one.
 #[inline]
-pub fn pinned_bar_bg() -> Rgba {
-    pick_key(K::FilterInputInactiveBg, 0x181818, 0xffffff, Some(0x0))
+pub fn header_bars_bg(header: Rgba) -> Rgba {
+    if !dark() {
+        return header;
+    }
+    Rgba {
+        r: header.r / 1.35,
+        g: header.g / 1.35,
+        b: header.b / 1.35,
+        a: header.a,
+    }
 }
 #[inline]
 pub fn bg_subtle() -> Rgba {
@@ -471,6 +503,15 @@ pub fn bg_bubble_incoming_selected() -> Rgba {
 pub fn bg_bubble_outgoing_selected() -> Rgba {
     pick(0x1f4f9f, 0x1f4f9f, Some(0x1f4f9f))
 }
+/// The fill of an unread counter or dot (`dialogsUnreadBg`, grey for muted
+/// chats): deeper than the accent, so the white number reads.
+#[inline]
+pub fn unread_bg(muted: bool) -> Rgba {
+    if muted {
+        return bg_badge_muted();
+    }
+    pick_key(K::WindowBgActive, 0x0b67f1, 0x2f6fe8, Some(0xb3d91))
+}
 #[inline]
 pub fn bg_badge_muted() -> Rgba {
     // Mid-gray badge fill with white text works in both modes.
@@ -510,6 +551,14 @@ pub fn peer_name_color(accent_color_id: i32) -> gpui_kit::Hsla {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_bars_under_a_dark_header_are_a_step_darker() {
+        let (got, want) = (header_bars_bg(hex(0x212121)), hex(0x181818));
+        for (got, want) in [(got.r, want.r), (got.g, want.g), (got.b, want.b)] {
+            assert!((got - want).abs() < 1. / 255.);
+        }
+    }
 
     /// stories-high-contrast: the palette contract — surfaces go pure
     /// black, text/borders go white, semantic hues keep their dark

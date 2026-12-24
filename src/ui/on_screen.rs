@@ -447,7 +447,9 @@ impl QiroApp {
         // So is the status line's note: a restart set "Connecting" before
         // the deferred replacement runs (`screen_leaves_later`).
         let note = self.connection.note().text().to_string();
-        self.screen = OnScreen::new(epoch, &self.chat_prefs, note, window, cx);
+        let new = OnScreen::new(epoch, &self.chat_prefs, note, window, cx);
+        let mut old = std::mem::replace(&mut self.screen, new);
+        self.keep_phone_restart(&mut old);
         // The new screen's 2FA box is closed: the session's recovery flow
         // (code wait, notice) must not outlive the box that showed it.
         self.twofa_forget_flow();

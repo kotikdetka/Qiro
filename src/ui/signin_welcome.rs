@@ -6,6 +6,7 @@
 use super::app::QiroApp;
 use super::first_run_state::FirstRun;
 use super::signin_motion::SignInForm;
+use super::signin_restart::OverQr;
 use super::signin_ui::PhoneStep;
 use gpui_kit::component::button::*;
 use gpui_kit::component::*;
@@ -54,7 +55,7 @@ pub(super) enum SignInBack {
     Account,
 }
 
-fn picks_a_way_in(state: &AuthorizationState) -> bool {
+pub(super) fn picks_a_way_in(state: &AuthorizationState) -> bool {
     matches!(
         state,
         AuthorizationState::WaitPhoneNumber
@@ -139,7 +140,7 @@ impl QiroApp {
         if self.auth_ui.signin.welcome != Welcome::Showing {
             return;
         }
-        self.auth_ui.signin.by_phone = false;
+        self.auth_ui.signin.over_qr = OverQr::Nothing;
         let asked = matches!(self.current_auth(), AuthorizationState::WaitPhoneNumber)
             .then(|| self.request_qr_login(cx))
             .flatten();
@@ -178,13 +179,19 @@ impl QiroApp {
         if self.signin_page().is_none() || self.auth_ui.signin.picker_open {
             return None;
         }
-        let state = self.current_auth();
+        let state = self.signin_shown_auth();
         let signin = &self.auth_ui.signin;
         if self.welcome_visible(&state) {
             return None;
         }
         match state {
-            AuthorizationState::WaitOtherDeviceConfirmation { .. } if signin.by_phone => {
+            // The QR step is being dropped: only the added account's way out.
+            _ if matches!(signin.over_qr, OverQr::Restarting(_)) => self
+                .added_account_on_screen()
+                .then_some(SignInBack::Account),
+            AuthorizationState::WaitOtherDeviceConfirmation { .. }
+                if signin.over_qr.shows_phone() =>
+            {
                 Some(SignInBack::Qr)
             }
             AuthorizationState::WaitCode { .. }
@@ -208,7 +215,7 @@ impl QiroApp {
         };
         let signin = &mut self.auth_ui.signin;
         match back {
-            SignInBack::Qr => signin.by_phone = false,
+            SignInBack::Qr => signin.over_qr = OverQr::Nothing,
             SignInBack::Code => {
                 if let PhoneStep::Editing { sent_to } = &mut signin.phone_step {
                     signin.phone_step = PhoneStep::CodeSentTo(std::mem::take(sent_to));

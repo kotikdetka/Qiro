@@ -150,7 +150,7 @@ impl QiroApp {
                 )
                 .then(|| self.session().and_then(|s| s.chat_story_ring(chat.id.0)))
                 .flatten();
-                let muted_fg = cx.theme().muted_foreground;
+                let muted_fg = list_preview().into();
                 let video = self.chat_row_userpic(
                     chat.id,
                     &chat.kind,

@@ -381,6 +381,8 @@ impl Session {
             InfoPanelTarget::SavedMessages
             | InfoPanelTarget::Statistics(_)
             | InfoPanelTarget::Community(_)
+            | InfoPanelTarget::SimilarChannels(_)
+            | InfoPanelTarget::CommonGroups(_)
             | InfoPanelTarget::Earn(_) => None,
         }
     }

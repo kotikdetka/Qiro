@@ -28,7 +28,7 @@ impl QiroApp {
             (chat_id.0, 0),
             false,
             &self.message_ui.revealed,
-            gpui_kit::px(14.0),
+            gpui_kit::px(13.0),
             &HashMap::new(),
             cx,
         );
@@ -36,19 +36,11 @@ impl QiroApp {
         let copy = text.to_string();
         // The text, then its label under it (Qiro, value over label),
         // padded as a details-card row.
-        div()
-            .id("info-about")
-            .flex()
-            .flex_col()
-            .pl(px(24.))
-            .pr(px(16.))
-            .pt(px(6.))
-            .pb(px(4.))
-            .gap_0p5()
-            .child(div().text_sm().child(body))
+        crate::ui::pressable::labeled_row("info-about")
+            .rounded(px(18.))
+            .child(body)
             .child(
                 div()
-                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(keys::INFO_ABOUT_LABEL)),
             )

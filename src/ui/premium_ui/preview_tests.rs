@@ -8,6 +8,7 @@ use crate::ui::shell::QiroShell;
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext, Entity, TestAppContext, VisualTestContext, px, size};
+use qiro::premium_hub::premium_box::StatusOf;
 use qiro::premium_hub::promo::{PreviewOpen, PromoFeature, PromoPage};
 use qiro::premium_hub::{BusinessFeature, PremiumFeature, parse_premium_features};
 
@@ -216,4 +217,35 @@ fn a_pending_preview_request_goes_with_the_account_on_screen(cx: &mut TestAppCon
             "the request does not wait for the account to come back"
         );
     });
+}
+
+/// tdesktop `ShowEmojiStatusPremium`: a click on someone's status opens the
+/// Premium page about them; a feature preview and Back keep it.
+#[gpui_kit::test]
+fn a_status_opens_the_premium_page_about_its_owner(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx);
+    let vcx = &mut vcx;
+    let of = StatusOf {
+        peer: 77,
+        name: "Ann".into(),
+        emoji: 0,
+    };
+    open(&app, vcx, |app, cx| app.open_premium_status(of.clone(), cx));
+    assert_eq!(
+        premium(&app, vcx),
+        Some((PromoPage::Overview, "profile_:77".into()))
+    );
+    let whose = |app: &Entity<QiroApp>, vcx: &mut VisualTestContext| {
+        app.read_with(vcx, |app, _| {
+            app.session()?.payments.hub.premium_status().cloned()
+        })
+    };
+    let limits = PromoPage::Limits;
+    open(&app, vcx, |app, cx| app.set_promo_page(limits, cx));
+    open(&app, vcx, |app, cx| {
+        app.set_promo_page(PromoPage::Overview, cx)
+    });
+    assert_eq!(whose(&app, vcx), Some(of));
+    open(&app, vcx, |app, cx| app.open_premium(cx));
+    assert_eq!(whose(&app, vcx), None, "the plain page is about no one");
 }

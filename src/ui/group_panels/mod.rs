@@ -4,6 +4,7 @@
 use super::app::QiroApp;
 use super::chat_row::initials_avatar;
 use super::chat_row::{chat_avatar, compact_count};
+use super::profile_panels::list_pages::{is_list_page, list_page_body};
 use super::profile_panels::{CopyAction, copy_menu};
 use super::*;
 use crate::ui::status_note::StatusNote;
@@ -17,8 +18,8 @@ use gpui_kit::*;
 use qiro::ids::ChatId;
 use qiro::lang::{keys, tr, tr_with, trn, trn_with};
 use qiro::local_path::sandboxed_display_path;
+use qiro::state::Session;
 use qiro::state::{InfoPanelTarget, SupergroupMembersFetch};
-use qiro::state::{ProfileChatsKind, Session};
 use qiro::telegram::envelope::ChatKind;
 use std::path::PathBuf;
 /// Parity slice: data for the channel/supergroup conversation header —
@@ -71,10 +72,24 @@ impl QiroApp {
         }) {
             return;
         }
+        // Another profile starts at its top; the one a list page belongs to
+        // is found where it was left.
+        let list_page = is_list_page(target);
+        let keeps_scroll = list_page
+            || self.session().is_some_and(|session| {
+                session.users_state.open_info_panel.is_some_and(|open| {
+                    open == target || session.info_list_page_parent(open) == Some(target)
+                })
+            });
+        if !keeps_scroll {
+            self.inline_members.scroll.set_offset(Point::default());
+        }
         self.profile_modal_replaced_by(target);
         self.forget_emoji_access_shown();
-        if let InfoPanelTarget::User(user_id) = target {
+        if let InfoPanelTarget::CommonGroups(user_id) = target {
             self.reset_common_groups_search(user_id, window, cx);
+        } else {
+            self.common_groups.close();
         }
         // Phase D3a: resolve the chat for a supergroup info-panel target
         // before the live driver is borrowed mutably below.
@@ -108,12 +123,14 @@ impl QiroApp {
             let _ = live.driver.ensure_earn_app_config();
             // Shared-media counts for the open chat (Telegram Desktop's
             // "N photos · N videos …" rows).
-            if !matches!(
-                target,
-                InfoPanelTarget::Statistics(_)
-                    | InfoPanelTarget::Community(_)
-                    | InfoPanelTarget::Earn(_)
-            ) && let Some(chat_id) = live.driver.session.open_chat_id()
+            if !list_page
+                && !matches!(
+                    target,
+                    InfoPanelTarget::Statistics(_)
+                        | InfoPanelTarget::Community(_)
+                        | InfoPanelTarget::Earn(_)
+                )
+                && let Some(chat_id) = live.driver.session.open_chat_id()
             {
                 let _ = live.driver.fetch_chat_media_counts(chat_id);
             }
@@ -218,6 +235,13 @@ impl QiroApp {
                     .driver
                     .get_community_full_info(community_id)
                     .map(|_| ()),
+                // Cached and deduped by the driver, asked with the profile.
+                InfoPanelTarget::SimilarChannels(chat_id) => {
+                    live.driver.fetch_similar_chats(ChatId(chat_id)).map(|_| ())
+                }
+                InfoPanelTarget::CommonGroups(user_id) => {
+                    live.driver.fetch_groups_in_common(user_id).map(|_| ())
+                }
                 // Loaded below, once the driver borrow ends.
                 InfoPanelTarget::Earn(_) => Ok(()),
             };
@@ -355,7 +379,9 @@ impl QiroApp {
                 .is_some_and(|count| *count > 0);
             rows.insert(usize::from(has_stories), gifts);
         }
-        if groups_in_common > 0 {
+        if groups_in_common > 0
+            && let Some(InfoPanelTarget::User(user_id)) = self.shown_info_target()
+        {
             rows.push(
                 crate::ui::pressable::profile_row(
                     "info-groups-in-common",
@@ -364,6 +390,9 @@ impl QiroApp {
                     false,
                     cx,
                 )
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.open_info_panel_target(InfoPanelTarget::CommonGroups(user_id), window, cx);
+                }))
                 .into_any_element(),
             );
         }
@@ -477,6 +506,12 @@ impl QiroApp {
         // Earn pages open in their own layer (`earn_layer`).
         self.drawn_panels().info?;
         let (title, content) = self.info_panel_parts(cx)?;
+        let body = match self.shown_info_target().filter(|page| is_list_page(*page)) {
+            Some(page) => list_page_body(page, content),
+            None => self
+                .profile_scroll_body("info-panel-body", content, cx)
+                .into_any_element(),
+        };
         // Its width is the shell's (`shell_layout`).
         Some(
             div()
@@ -508,7 +543,15 @@ impl QiroApp {
                                 cx.theme(),
                             )
                         })
-                        .child(div().font_semibold().child(title))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_1()
+                                .min_w_0()
+                                .children(self.list_page_back(cx))
+                                .child(div().font_semibold().truncate().child(title)),
+                        )
                         .child(
                             div()
                                 .flex()
@@ -533,7 +576,7 @@ impl QiroApp {
                 // height.
                 .child(
                     self.info_body_frame(
-                        self.profile_scroll_body("info-panel-body", content, cx),
+                        div().flex().flex_col().flex_1().min_h_0().child(body),
                         cx,
                     ),
                 )
@@ -597,6 +640,14 @@ impl QiroApp {
             InfoPanelTarget::Community(community_id) => (
                 tr(keys::Q_PEOPLE_COMMUNITY_INFO),
                 self.community_info_panel(community_id, cx),
+            ),
+            InfoPanelTarget::SimilarChannels(chat_id) => (
+                tr(keys::SIMILAR_CHANNELS_TITLE),
+                self.similar_channels_page(chat_id, cx),
+            ),
+            InfoPanelTarget::CommonGroups(user_id) => (
+                tr(keys::PROFILE_COMMON_GROUPS_SECTION),
+                self.common_groups_page(user_id, cx),
             ),
             InfoPanelTarget::Earn(panel) => (
                 panel.title(),

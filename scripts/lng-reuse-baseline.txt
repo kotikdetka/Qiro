@@ -385,7 +385,6 @@ qro_people_send
 qro_people_send_messages
 qro_people_set_photo_button
 qro_people_show
-qro_people_similar_channels
 qro_people_statistics
 qro_people_stickers
 qro_people_subscribers

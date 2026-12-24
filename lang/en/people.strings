@@ -113,6 +113,9 @@
 "lng_profile_bot_settings" = "Bot Settings";
 "lng_profile_common_groups#one" = "{count} group in common";
 "lng_profile_common_groups#other" = "{count} groups in common";
+"lng_profile_common_groups_section" = "Groups in common";
+"lng_profile_similar_channels#one" = "{count} similar channel";
+"lng_profile_similar_channels#other" = "{count} similar channels";
 "lng_profile_copy_phone" = "Copy Phone Number";
 "lng_profile_delete_channel" = "Delete channel";
 "lng_profile_delete_group" = "Delete group";
@@ -585,7 +588,6 @@
 "qro_people_show_a_channel_on_your" = "Show a channel on your profile. Only channels you own are listed.";
 "qro_people_show_chats" = "Show chats";
 "qro_people_shown_in_the_communities_hub" = "Shown in the communities hub and info panel";
-"qro_people_similar_channels" = "Similar channels";
 "qro_people_some_reactions" = "Some reactions";
 "qro_people_sorry_this_link_is_taken" = "Sorry, this link is taken. But it's available for purchase. ";
 "qro_people_statistics" = "Statistics";

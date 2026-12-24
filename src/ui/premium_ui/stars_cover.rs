@@ -17,6 +17,8 @@ use std::time::Instant;
 const STAR_W: f32 = 84.;
 const STAR_H: f32 = 81.;
 const STAR_TOP: f32 = 39.;
+/// The status emoji that stands in for the star.
+pub(super) const EMOJI_SIDE: f32 = 112.;
 /// The cover's own height; the sparkles fly past it.
 const FIELD_H: f32 = STAR_TOP + STAR_H + 24.;
 /// `kStar3dScale`: the 3D star's widget is twice the star's box.
@@ -38,6 +40,8 @@ struct CoverLook {
     spark_to: u32,
     /// The golden set: a star glyph among the sparkles, sizes 8, 9, 10.
     glyph: bool,
+    /// The 3D star itself; a status emoji takes its place.
+    shown: bool,
 }
 
 /// `premium_top_bar.cpp` `star3dGolden` colours.
@@ -50,6 +54,7 @@ const GOLD: CoverLook = CoverLook {
     spark_from: 0xFA5416,
     spark_to: 0xFFC837,
     glyph: true,
+    shown: true,
 };
 
 /// The Premium star: `ButtonGradientStops` front and middle
@@ -63,6 +68,7 @@ const PREMIUM: CoverLook = CoverLook {
     spark_from: 0xA767FF,
     spark_to: 0xA767FF,
     glyph: false,
+    shown: true,
 };
 
 struct Cover {
@@ -234,6 +240,10 @@ fn paint_cover(
     for spark in sparks {
         paint_spark(center, spark, look, window);
     }
+    if !look.shown {
+        window.request_animation_frame();
+        return;
+    }
     if let Some(model) = star_model::model() {
         let scale = window.scale_factor();
         let (w, h) = (
@@ -286,6 +296,33 @@ pub(super) fn star_cover_art() -> AnyElement {
 /// The Premium star at the top of the Premium page.
 pub(super) fn premium_cover_art() -> AnyElement {
     cover_art("premium-cover-art", PREMIUM)
+}
+
+/// Someone's status emoji among the Premium sparkles.
+pub(super) fn emoji_cover_art(emoji: ImageSource) -> AnyElement {
+    let look = CoverLook {
+        shown: false,
+        ..PREMIUM
+    };
+    div()
+        .relative()
+        .w_full()
+        .child(cover_art("premium-status-cover", look))
+        .child(
+            div()
+                .absolute()
+                .top(px(STAR_TOP + (STAR_H - EMOJI_SIDE) / 2.))
+                .left_0()
+                .right_0()
+                .flex()
+                .justify_center()
+                .child(
+                    img(emoji)
+                        .size(px(EMOJI_SIDE))
+                        .object_fit(ObjectFit::Contain),
+                ),
+        )
+        .into_any_element()
 }
 
 /// The cover, `FIELD_H` tall and as wide as its parent.

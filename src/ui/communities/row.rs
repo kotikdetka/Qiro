@@ -310,7 +310,7 @@ fn names_line(summary: &CommunityRowSummary, cx: &App) -> AnyElement {
 }
 
 /// The unread-chats counter, grey when every unread chat is muted.
-fn unread_badge(text: String, muted: bool, cx: &App) -> AnyElement {
+fn unread_badge(text: String, muted: bool) -> AnyElement {
     div()
         .id("community-unread")
         .flex_none()
@@ -321,13 +321,7 @@ fn unread_badge(text: String, muted: bool, cx: &App) -> AnyElement {
         .flex()
         .items_center()
         .justify_center()
-        .map(|badge| {
-            if muted {
-                badge.bg(cx.theme().muted_foreground.opacity(0.55))
-            } else {
-                badge.bg(crate::ui::chat_theme::accent())
-            }
-        })
+        .bg(crate::ui::chat_theme::unread_bg(muted))
         .text_color(crate::ui::chat_theme::text_on_fill())
         .text_xs()
         .font_semibold()
@@ -452,7 +446,7 @@ impl QiroApp {
                                     .child(names_line(&summary, cx))
                                     .when(mentioned, |line| line.child(mention_badge()))
                                     .when_some(badge, |line, text| {
-                                        line.child(unread_badge(text, summary.badge_muted, cx))
+                                        line.child(unread_badge(text, summary.badge_muted))
                                     }),
                             ),
                     ),

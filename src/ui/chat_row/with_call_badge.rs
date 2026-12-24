@@ -212,14 +212,12 @@ pub(super) fn unread_pill(
     ink: BadgeInk,
     // 0..1 scale-in progress (1 = settled); see `qiro::row_fx`.
     scale: f32,
-    cx: &App,
 ) -> AnyElement {
     let (bg, fg) = match (ink, muted) {
-        (BadgeInk::Own, true) => (
-            cx.theme().muted_foreground.opacity(0.55),
+        (BadgeInk::Own, muted) => (
+            Hsla::from(crate::ui::chat_theme::unread_bg(muted)),
             Hsla::from(text_on_fill()),
         ),
-        (BadgeInk::Own, false) => (Hsla::from(accent_strong()), Hsla::from(text_on_fill())),
         (BadgeInk::OnFill { fill, text }, true) => (text.opacity(0.7), fill),
         (BadgeInk::OnFill { fill, text }, false) => (text, fill),
     };
@@ -290,7 +288,7 @@ pub(in crate::ui) fn unread_badge(anchor: AnyElement, count: i32, dot: bool) -> 
         Badge::new().count(count.max(0) as usize).max(99)
     };
     badge
-        .color(accent_strong())
+        .color(crate::ui::chat_theme::unread_bg(false))
         .child(anchor)
         .into_any_element()
 }

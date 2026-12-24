@@ -13,7 +13,37 @@
 //!   of existing files (GNOME Files).
 #![deny(clippy::indexing_slicing)]
 
+use std::borrow::Cow;
 use std::path::PathBuf;
+
+/// The bytes and extension a pasted picture is attached with. Windows puts
+/// pictures on the clipboard as BMP, which people would get as a file; those
+/// and the other formats nobody sends become PNG, the rest stay as they are.
+// shortcut: runs on the UI thread, move it to the background if pasting a
+// screenshot of several monitors is ever slow.
+pub(super) fn pasted_picture<'a>(
+    bytes: &'a [u8],
+    extension: &'static str,
+) -> (Cow<'a, [u8]>, &'static str) {
+    if !matches!(extension, "bmp" | "tiff" | "ico" | "pnm") {
+        return (Cow::Borrowed(bytes), extension);
+    }
+    match as_png(bytes) {
+        Some(png) => (Cow::Owned(png), "png"),
+        None => (Cow::Borrowed(bytes), extension),
+    }
+}
+
+fn as_png(bytes: &[u8]) -> Option<Vec<u8>> {
+    use super::image_decode::{DecodeSize, decode_image};
+    use image::codecs::png::{CompressionType, FilterType, PngEncoder};
+    let picture = decode_image(bytes, None, DecodeSize::FULL).ok()?;
+    let mut png = Vec::new();
+    let encoder =
+        PngEncoder::new_with_quality(&mut png, CompressionType::Fast, FilterType::Adaptive);
+    picture.write_with_encoder(encoder).ok()?;
+    Some(png)
+}
 
 /// Local paths of the files on the clipboard, if it holds copied files.
 // Tests leave the machine's real pasteboard alone: a file copied in Finder
@@ -134,6 +164,24 @@ mod tests {
     }
 
     #[cfg(not(windows))]
+    #[test]
+    fn a_pasted_bmp_becomes_a_png() {
+        let mut bmp = std::io::Cursor::new(Vec::new());
+        image::RgbImage::from_pixel(30, 2, image::Rgb([9, 8, 7]))
+            .write_to(&mut bmp, image::ImageFormat::Bmp)
+            .expect("a bmp");
+        let (bytes, extension) = pasted_picture(bmp.get_ref(), "bmp");
+        assert_eq!(extension, "png");
+        let back = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
+            .expect("a png")
+            .to_rgb8();
+        assert_eq!(back.dimensions(), (30, 2));
+        assert_eq!(back.get_pixel(0, 0).0, [9, 8, 7]);
+
+        assert_eq!(pasted_picture(b"broken", "bmp").1, "bmp");
+        assert_eq!(pasted_picture(b"jpeg", "jpg").1, "jpg");
+    }
+
     #[test]
     fn decodes_uri_list_with_comments_and_crlf() {
         let text = "# files\r\nfile:///home/u/a%20b.txt\r\nfile://localhost/tmp/%C3%A9.png\r\n";

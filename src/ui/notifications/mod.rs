@@ -498,7 +498,7 @@ impl QiroApp {
                 keys::Q_PREFS_FAILED_TO_SEND_TDLIB_REQUEST,
             )));
         } else if progressed {
-            if let Some(err) = err {
+            if let Some(err) = err.filter(|_| !self.signin_error_inline()) {
                 self.set_note(StatusNote::error(err.user_message()));
             } else if new_auth != prev_auth {
                 self.set_note(StatusNote::silent(live_status_for(&new_auth)));

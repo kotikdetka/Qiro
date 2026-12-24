@@ -539,9 +539,50 @@ pub fn album_message_ids(
     ids
 }
 
+/// The part of a `width` x `height` tile its picture fills: the picture
+/// covers the tile, but a small one is never stretched more than twice, so
+/// it stays sharp with the tile's fill around it (Telegram Desktop
+/// `GetImageScaleSizeForGeometry`).
+pub fn tile_picture_size(picture: (i32, i32), (width, height): (i32, i32)) -> (i32, i32) {
+    let (pw, ph) = (i64::from(picture.0), i64::from(picture.1));
+    let (w, h) = (i64::from(width), i64::from(height));
+    if pw <= 0 || ph <= 0 || w <= 0 || h <= 0 {
+        return (width, height);
+    }
+    let (mut tw, mut th) = (pw, ph);
+    if pw * h > ph * w {
+        if ph > h || pw * h < 2 * ph * w {
+            (tw, th) = (h * pw / ph, h);
+        } else if pw < w {
+            (tw, th) = (w, w * ph / pw);
+        }
+    } else if pw > w || ph * w < 2 * pw * h {
+        (tw, th) = (w, w * ph / pw);
+    } else if ph < h {
+        (tw, th) = (h * pw / ph, h);
+    }
+    let side =
+        |drawn: i64, tile: i32| i32::try_from(drawn).map_or(tile, |drawn| drawn.clamp(1, tile));
+    (side(tw, width), side(th, height))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tile_picture_covers_unless_it_is_small_and_of_another_shape() {
+        // Large pictures and near shapes cover the tile.
+        assert_eq!(tile_picture_size((1280, 720), (200, 200)), (200, 200));
+        assert_eq!(tile_picture_size((90, 100), (200, 200)), (200, 200));
+        // A small strip keeps its shape inside the tile.
+        assert_eq!(tile_picture_size((150, 50), (200, 200)), (200, 66));
+        assert_eq!(tile_picture_size((50, 150), (200, 200)), (66, 200));
+        // Wider than the tile but low: its own height, cropped at the sides.
+        assert_eq!(tile_picture_size((900, 40), (200, 200)), (200, 40));
+        // Unknown size: the whole tile.
+        assert_eq!(tile_picture_size((0, 0), (200, 100)), (200, 100));
+    }
 
     #[test]
     fn two_squares_sit_side_by_side() {

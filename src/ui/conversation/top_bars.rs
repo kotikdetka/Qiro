@@ -3,7 +3,6 @@
 //! the same order (docs/decisions/floating-layout.md).
 
 use super::*;
-use crate::ui::chrome::frame::ConversationFrame;
 use qiro::lang::{keys, tr};
 
 impl QiroApp {
@@ -68,8 +67,28 @@ impl QiroApp {
         card.into_any_element()
     }
 
-    /// A reply thread's root bar and, when shown, its info card: over the
-    /// thread's list, or in the header card when the bars float.
+    /// The pane holds a list of chats (topics, saved chats), the one body
+    /// that does not stand on the chat's wallpaper (`history_body`).
+    pub(super) fn chats_list_in_pane(&self, forum_on_screen: bool) -> bool {
+        let Some(session) = self.session() else {
+            return false;
+        };
+        let Some(chat_id) = session.open_chat_id() else {
+            return false;
+        };
+        self.saved_mode() == Some(crate::ui::saved_sublists::SavedMode::Sublists)
+            || (!forum_on_screen
+                && session
+                    .chats
+                    .get(&chat_id.0)
+                    .is_some_and(|chat| chat.is_forum_chat())
+                && session.open_forum_topic().is_none()
+                && session.thread_for_chat(chat_id).is_none()
+                && !session.subsection_tabs_used_for(chat_id)
+                && session.chat_views_as_topics(chat_id))
+    }
+
+    /// A reply thread's root bar and, when shown, its info card.
     pub(super) fn thread_bars(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let card = self
             .chat_ui
@@ -131,11 +150,7 @@ impl QiroApp {
         if chat_search_open && !self.sidebar_hosts_chat_search() {
             bars.push(self.chat_search_bar(cx).into_any_element());
         }
-        // A reply thread's root bar and info card sit over its list
-        // (`thread_history_pane`); floating, they join the bars.
-        if let (ConversationFrame::Floating(_), true) =
-            (self.conversation_frame(), self.thread_shown())
-        {
+        if self.thread_shown() {
             bars.extend(self.thread_bars(cx));
         }
         let header = self.with_island(header, cx);

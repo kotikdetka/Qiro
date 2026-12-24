@@ -5,6 +5,7 @@
 use super::app::QiroApp;
 use super::signin_motion::{LOGO, START_LOGO, appearing};
 use super::signin_qr::QR_LOGO;
+use super::signin_restart::OverQr;
 use super::signin_welcome::{FORM_WIDTH, link_action, primary_action};
 use gpui_kit::component::alert::Alert;
 use gpui_kit::component::input::Textarea;
@@ -33,7 +34,7 @@ impl QiroApp {
         show_qr: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let state = self.current_auth();
+        let state = self.signin_shown_auth();
         let disk_full = self.disk_full_view();
         let signin_open = disk_full.is_none();
         let auth = &disk_full.unwrap_or_else(|| self.signin_view(auth, &state));
@@ -43,12 +44,12 @@ impl QiroApp {
         let show_phone = (show_phone || editing_phone) && !welcome;
         let show_code = show_code && !editing_phone;
         // "Log in by phone number" put the phone form over the QR.
-        let show_qr = show_qr && !self.auth_ui.signin.by_phone && !welcome;
+        let show_qr = show_qr && !self.auth_ui.signin.over_qr.shows_phone() && !welcome;
         let busy = self.auth_submit_busy();
         let can_qr = signin_open
             && !welcome
-            && qiro::auth::can_request_qr_login(&self.current_auth())
-            && (self.live.is_some() || self.auth_demo.demo_inputs);
+            && qiro::auth::can_request_qr_login(&state)
+            && (self.live.is_some() || self.auth_demo.demo_inputs || self.phone_restarting());
         let live_or_demo = self.live.is_some() || self.auth_demo.demo_inputs;
         let show_retry = matches!(auth.action, AuthAction::StartupFailed)
             || (matches!(auth.action, AuthAction::Closed)
@@ -192,7 +193,7 @@ impl QiroApp {
                 .child(
                     link_action("qr-by-phone", tr(keys::Q_MISC_QR_BY_PHONE)).on_click(cx.listener(
                         |this, _, _, cx| {
-                            this.auth_ui.signin.by_phone = true;
+                            this.auth_ui.signin.over_qr = OverQr::PhoneForm;
                             cx.notify();
                         },
                     )),
@@ -204,7 +205,7 @@ impl QiroApp {
             }
         }
         // Back to the QR from the phone form it covered.
-        if self.auth_ui.signin.by_phone
+        if self.auth_ui.signin.over_qr.shows_phone()
             && matches!(
                 state,
                 AuthorizationState::WaitOtherDeviceConfirmation { .. }
@@ -213,7 +214,7 @@ impl QiroApp {
             form = form.child(
                 link_action("qr-login", tr(keys::Q_MISC_SIGN_IN_WITH_QR_CODE)).on_click(
                     cx.listener(|this, _, _, cx| {
-                        this.auth_ui.signin.by_phone = false;
+                        this.auth_ui.signin.over_qr = OverQr::Nothing;
                         cx.notify();
                     }),
                 ),

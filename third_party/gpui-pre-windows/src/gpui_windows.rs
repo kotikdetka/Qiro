@@ -15,6 +15,7 @@ mod directx_renderer;
 mod dispatcher;
 mod display;
 mod events;
+mod fitted_text;
 mod frame_idle;
 mod gpui_message;
 pub mod hdr_output;

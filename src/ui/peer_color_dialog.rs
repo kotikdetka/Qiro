@@ -8,6 +8,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use super::gift_backdrop::Place;
 use super::pressable::PressableDiv;
 use super::shell::{DialogKind, QiroShell};
 use super::*;
@@ -746,12 +747,8 @@ impl QiroApp {
             };
             count += 1;
             let selected = worn == colors.id;
-            let backdrop = match gift.gift.backdrop {
-                Some((center, edge)) => div().bg(linear_gradient(
-                    180.,
-                    linear_color_stop(rgb(center), 0.),
-                    linear_color_stop(rgb(edge), 1.),
-                )),
+            let backdrop = match self.gift_info_look(&gift.gift, cx) {
+                Some(look) => div().child(look.layer(Place::Tile, Corners::all(px(14.)))),
                 None => div().bg(cx.theme().muted),
             };
             row = row.child(
@@ -759,7 +756,8 @@ impl QiroApp {
                     .id(("peer-color-gift", ix))
                     .w(px(110.))
                     .h(px(92.))
-                    .rounded_lg()
+                    .relative()
+                    .rounded(px(16.))
                     .border_2()
                     .border_color(if selected {
                         cx.theme().primary

@@ -301,19 +301,10 @@ impl QiroApp {
             let copy = row.copy.clone();
             let action = row.action.clone();
             let owner_name = user.display_name();
-            let base = div()
-                .id(row.id)
-                .flex()
-                .flex_col()
-                // Qiro `infoProfileLabeledPadding` less the card's 4.
-                .pl(px(24.))
-                // The QR button stands over the end of its row.
-                .pr(px(if qr_row == Some(row.id) { 44. } else { 16. }))
-                .pt(px(6.))
-                .pb(px(4.))
+            let base = crate::ui::pressable::labeled_row(row.id)
                 .rounded(px(18.))
-                .text_size(px(13.))
-                .line_height(px(19.))
+                // The QR button stands over the end of its row.
+                .when(qr_row == Some(row.id), |this| this.pr(px(44.)))
                 .when(interactive, |this| {
                     this.cursor_pointer()
                         .role(gpui_kit::Role::Button)
@@ -364,7 +355,6 @@ impl QiroApp {
                         )
                     } else {
                         div()
-                            .mt(px(2.))
                             .text_color(muted)
                             .child(row.label.clone())
                             .into_any_element()

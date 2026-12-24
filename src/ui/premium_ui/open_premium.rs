@@ -58,6 +58,8 @@ impl QiroApp {
         if let Some(hub) = self.hub_mut() {
             hub.open_premium_box(PromoPage::default(), start_ref);
         }
+        // Opened anew: from the top, not where the last one was left.
+        self.payments.premium_scroll = ScrollHandle::new();
         self.open_box(DialogKind::PremiumFeatures);
         let sent = self.live.as_mut().map(|live| {
             // The subscribe button needs `premium_bot_username` / `premium_invoice_slug`.
@@ -126,22 +128,32 @@ impl QiroApp {
                 this.close_premium(cx);
             });
         app.update(cx, |this, cx| {
-            let title = this.promo_title();
-            let dialog = dialog
-                .overlay(true)
-                .title(crate::ui::shell::dialog_title(title));
+            let overview = this.promo_page() == PromoPage::Overview;
+            let status = this
+                .session()
+                .is_some_and(|session| session.payments.hub.premium_status().is_some());
+            let dialog = dialog.overlay(true);
+            let dialog = if overview && status {
+                dialog.title(this.status_dialog_title())
+            } else {
+                dialog.title(crate::ui::shell::dialog_title(this.promo_title()))
+            };
             if this.session().is_none() {
                 return dialog.on_close(on_close);
             }
             let body = this.premium_promo_body(cx);
             dialog
-                .content(crate::ui::shell::scrollable_dialog_content({
-                    let body = Rc::new(std::cell::Cell::new(Some(body.into_any_element())));
-                    move |content, _, _| {
-                        let body = body.take().unwrap_or_else(|| div().into_any_element());
-                        content.child(body)
-                    }
-                }))
+                .content(crate::ui::shell::scrollable_dialog_content_tracked(
+                    // Back from a feature returns to the same place.
+                    overview.then(|| this.payments.premium_scroll.clone()),
+                    {
+                        let body = Rc::new(std::cell::Cell::new(Some(body.into_any_element())));
+                        move |content, _, _| {
+                            let body = body.take().unwrap_or_else(|| div().into_any_element());
+                            content.child(body)
+                        }
+                    },
+                ))
                 .when(promo_page_has_back(this), |dialog| {
                     dialog.on_back(cx.listener(|this, _, _, cx| {
                         this.set_promo_page(PromoPage::Overview, cx);

@@ -46,7 +46,7 @@ fn email_login_transitions_errors_resend_and_transport_retry() {
             .last_auth_error
             .unwrap()
             .user_message(),
-        "too many email attempts — try again in 10 seconds"
+        "Too many email attempts — try again in 10 seconds"
     );
     let old = driver.submit_email("alice@example.com").unwrap();
     ingest(
@@ -81,7 +81,7 @@ fn email_login_transitions_errors_resend_and_transport_retry() {
             .last_auth_error
             .unwrap()
             .user_message(),
-        "code not accepted"
+        "Code not accepted"
     );
     let resend = driver.resend_code().unwrap();
     assert_eq!(

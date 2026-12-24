@@ -4,7 +4,7 @@
 //! cover of the Saved Messages chat. What shows is `qiro::profile_cover`.
 #![deny(clippy::indexing_slicing)]
 
-mod look;
+pub(super) mod look;
 mod rating_box;
 mod show_or_premium_box;
 #[cfg(test)]

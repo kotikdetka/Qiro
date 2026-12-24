@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::ui::status_note::StatusNote;
-use crate::ui::{accent_strong, text_on_fill};
+use crate::ui::text_on_fill;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::*;
@@ -49,7 +49,7 @@ impl QiroApp {
                     .into_any_element(),
             ),
             RowBadge::Unread(unread) => {
-                Some(counter_pill(&format!("account-unread-{key}"), unread, cx))
+                Some(counter_pill(&format!("account-unread-{key}"), unread))
             }
             RowBadge::Nothing => None,
         }
@@ -146,12 +146,8 @@ impl QiroApp {
 
 /// The counter pill: accent while something unmuted is unread, grey when
 /// every counted chat is muted (like the folder tab counters).
-pub(super) fn counter_pill(id: &str, unread: AccountUnread, cx: &App) -> AnyElement {
-    let bg = if unread.muted {
-        cx.theme().muted_foreground.opacity(0.55)
-    } else {
-        Hsla::from(accent_strong())
-    };
+pub(super) fn counter_pill(id: &str, unread: AccountUnread) -> AnyElement {
+    let bg = Hsla::from(crate::ui::chat_theme::unread_bg(unread.muted));
     let label = if unread.count > 999 {
         format!("{}K", unread.count / 1000)
     } else {

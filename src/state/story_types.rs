@@ -369,6 +369,11 @@ pub enum InfoPanelTarget {
     /// `getCommunityFullInfo` fetch fires on open; name edits go
     /// through `TextPromptKind::CommunityName`.
     Community(i64),
+    /// The channels similar to a channel, keyed by its chat id: a page of
+    /// that channel's profile (`Session::info_list_page_parent`).
+    SimilarChannels(i64),
+    /// The groups shared with a user: a page of that user's profile.
+    CommonGroups(i64),
     /// Revenue and affiliate pages (`crate::earn`).
     Earn(crate::earn::EarnPanel),
 }

@@ -708,3 +708,11 @@ polychrome flags divides the sample by its alpha.
   `WM_RENDERFORMAT`, so a copy decodes nothing on the UI thread unless an
   app pastes it; `WM_RENDERALLFORMATS` renders it on quit and
   `WM_DESTROYCLIPBOARD` drops it (`ClipboardRender::{Idle, Pending}`).
+
+- `src/fitted_text.rs` (new), `src/direct_write.rs`, `Cargo.toml` (`swash`,
+  already used by `gpui-pre-wgpu`): grey letters of a font the app added with
+  `add_fonts` and that has no hints of its own are rasterized by `swash`,
+  whose autohinter is FreeType's, so their heights land on whole pixels.
+  DirectWrite still lays the line out and draws every other font.
+- `src/shaders.hlsl` `monochrome_sprite_fragment_impl`: no contrast or
+  gamma on grey text and icons; the coverage is the alpha.

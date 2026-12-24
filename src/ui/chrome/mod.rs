@@ -167,15 +167,32 @@ impl QiroApp {
 
     /// The header and the bars under it (pinned, translate, ...) at the
     /// history's head: one block with round lower corners in Classic.
+    /// `over_wallpaper`: what is under the block stands on the chat's
+    /// wallpaper, so the corners show it too.
     pub(in crate::ui) fn history_head<E: ParentElement>(
         &self,
         this: E,
         header: Option<AnyElement>,
         bars: Vec<AnyElement>,
+        over_wallpaper: bool,
         cx: &App,
     ) -> E {
         match self.look() {
-            Look::Lines if header.is_some() => this.child(top_block(header, bars, cx)),
+            Look::Lines if header.is_some() => {
+                let behind = div().relative().flex_none();
+                let behind = if over_wallpaper {
+                    let look = self.chat_look(self.viewed_chat().map(|chat| chat.0), cx);
+                    super::wallpaper::paint_wallpaper(
+                        behind,
+                        look.wallpaper.as_ref(),
+                        look.dimming,
+                        super::wallpaper_cache::Slot::Head,
+                    )
+                } else {
+                    behind
+                };
+                this.child(behind.child(top_block(header, bars, cx)))
+            }
             Look::Lines | Look::Cards => this.children(header).children(bars),
         }
     }
@@ -494,17 +511,32 @@ pub(in crate::ui) fn composer_pill(
         .into_any_element()
 }
 
-/// Classic's header with the bars under it, as Qiro draws them: one
-/// block on the card fill whose lower corners round off (22).
+/// Classic's header with the bars under it, as Telegram Desktop's forks
+/// draw them: the bars are a darker strip that comes out from under the
+/// header, and both round off below (22).
 fn top_block(header: Option<AnyElement>, bars: Vec<AnyElement>, cx: &App) -> AnyElement {
+    use crate::ui::chat_theme::{chat_header_bg, header_bars_bg};
+    let fill = chat_header_bg().unwrap_or_else(|| cx.theme().sidebar.into());
+    let strip = if bars.is_empty() {
+        fill
+    } else {
+        header_bars_bg(fill)
+    };
     div()
+        .relative()
         .flex_none()
         .flex()
         .flex_col()
-        .bg(crate::ui::chat_theme::chat_header_bg().map_or(cx.theme().sidebar, Hsla::from))
+        .bg(strip)
         .rounded_b(px(EXTRAS_BAR_RADIUS))
         .overflow_hidden()
-        .children(header)
+        .children(header.map(|header| {
+            div()
+                .flex_none()
+                .bg(fill)
+                .rounded_b(px(EXTRAS_BAR_RADIUS))
+                .child(header)
+        }))
         .children(bars)
         .into_any_element()
 }

@@ -5,6 +5,7 @@
 
 use super::accent;
 use super::app::QiroApp;
+use super::gift_backdrop::Place;
 use super::playlist_manage::PlaylistDrag;
 use super::pressable::{PressableDiv, action_row};
 use super::profile_panels::action_row::ProfilePeer;
@@ -353,18 +354,18 @@ impl QiroApp {
                     .h(px(GIFT_TILE_H))
                     .rounded(px(GIFT_RADIUS))
                     .overflow_hidden();
-                let backdrop = match gift.gift.backdrop {
-                    Some((center, edge)) => base.bg(linear_gradient(
-                        180.,
-                        linear_color_stop(rgb(center), 0.),
-                        linear_color_stop(rgb(edge), 1.),
-                    )),
+                let look = self.gift_info_look(&gift.gift, cx);
+                let corners = Corners::all(px(GIFT_RADIUS));
+                let ribbon = look
+                    .as_ref()
+                    .filter(|_| gift.gift.number > 0)
+                    .map(|look| look.ribbon(gift.gift.number, corners));
+                let plate = look
+                    .as_ref()
+                    .map_or(gpui_kit::black().opacity(0.35), |look| rgb(look.ink).into());
+                let backdrop = match look {
+                    Some(look) => base.child(look.layer(Place::Tile, corners)),
                     None => base.bg(cx.theme().secondary.opacity(0.6)),
-                };
-                let fg = if gift.gift.backdrop.is_some() {
-                    gpui_kit::white()
-                } else {
-                    cx.theme().foreground
                 };
                 // Qiro (`GiftButton::Mode::Minimal`): the sticker alone,
                 // centred, no price; a plain gift shows who sent it in the
@@ -393,33 +394,22 @@ impl QiroApp {
                                 .child(gift_sender_avatar(session, sender)),
                         )
                     })
-                    .when(gift.gift.upgraded && gift.gift.number > 0, |this| {
-                        this.child(
-                            div()
-                                .absolute()
-                                .top(px(4.))
-                                .right(px(6.))
-                                .text_size(px(10.))
-                                .font_semibold()
-                                .text_color(fg.opacity(0.85))
-                                .child(format!("#{}", gift.gift.number)),
-                        )
-                    })
+                    .children(ribbon)
                     .when(gift.is_pinned, |this| {
                         this.child(
                             div()
                                 .absolute()
                                 .top(px(4.))
                                 .left(px(4.))
-                                .size(px(18.))
+                                .size(px(24.))
                                 .rounded_full()
-                                .bg(gpui_kit::black().opacity(0.35))
+                                .bg(plate)
                                 .flex()
                                 .items_center()
                                 .justify_center()
                                 .child(
                                     Icon::new(IconName::Pin)
-                                        .size(px(11.))
+                                        .size(px(14.))
                                         .text_color(gpui_kit::white()),
                                 ),
                         )

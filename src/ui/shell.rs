@@ -453,9 +453,14 @@ impl QiroShell {
                             .back_button(true)
                     } else if matches!(
                         spec.kind,
-                        DialogKind::PeerQr | DialogKind::CollectibleInfo | DialogKind::JumpToDate
+                        DialogKind::PeerQr
+                            | DialogKind::CollectibleInfo
+                            | DialogKind::JumpToDate
+                            | DialogKind::ProfileGift
+                            | DialogKind::GiftValue
                     ) {
-                        // Drawn at one fixed width: narrower cuts it.
+                        // Drawn at one fixed width: narrower cuts it. They
+                        // stand in the middle, over whatever is behind.
                         dialog.centered()
                     } else if dialog.is_bare(super::confirm_boxes::CONFIRM_WIDTH) {
                         // A question keeps its own 320 over any page: stretched
@@ -476,8 +481,8 @@ impl QiroShell {
                         // A box over the profile card, the same way.
                         let w = px(super::profile_modal::MODAL_WIDTH);
                         super::settings_window::as_nested_box(dialog, w, window, cx)
-                    } else if matches!(spec.kind.0, "SendBox" | "ProfileGift") {
-                        // mokaGram stands these in the middle.
+                    } else if spec.kind.0 == "SendBox" {
+                        // Stands in the middle.
                         dialog
                     } else {
                         // Every other window hangs from the top and grows

@@ -13,6 +13,20 @@ impl Session {
         }
     }
 
+    /// The chat's avatar circle takes the chat's own colour (`name_accent`).
+    pub(crate) fn remember_chat_colour(&self, chat_id: i64) {
+        if let (Some(chat), Some(accent)) = (
+            self.chats.get(&chat_id),
+            self.chats_state.chat_accents.get(&chat_id),
+        ) {
+            crate::telegram::name_accent::remember_name(
+                &self.account,
+                &chat.title,
+                accent.accent_color_id,
+            );
+        }
+    }
+
     /// Words the stored titles that follow the interface language again:
     /// after `replies_bot_chat_id` arrives (the chat may have loaded
     /// first) and after a language pack is installed.

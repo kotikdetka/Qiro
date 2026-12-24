@@ -4,7 +4,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::{ChatListFilter, QiroApp};
-use super::chat_theme::{accent, accent_strong, bg_subtle, text_on_fill};
+use super::chat_theme::{accent, accent_strong, bg_subtle, text_on_fill, unread_bg};
 use super::folder_glyphs::folder_glyph;
 use super::folder_tabs_drag::folder_tab_drag;
 use super::folder_tabs_fit::{FADE_WIDTH, FadeEdges, RevealKey, fade_edges, needs_reveal};
@@ -101,14 +101,10 @@ pub(super) fn selected_slot(
 /// The unread-chats counter on a folder tab: accent when something unmuted
 /// is unread, muted gray when every counted chat is muted. On the solid
 /// accent pill of the selected tab it inverts, or it would vanish into it.
-fn folder_badge_pill(badge: FolderBadge, on_accent: bool, cx: &App) -> AnyElement {
+fn folder_badge_pill(badge: FolderBadge, on_accent: bool) -> AnyElement {
     let (bg, fg) = match (on_accent, badge.muted) {
         (true, _) => (Hsla::from(text_on_fill()), Hsla::from(accent_strong())),
-        (false, true) => (
-            cx.theme().muted_foreground.opacity(0.55),
-            Hsla::from(text_on_fill()),
-        ),
-        (false, false) => (Hsla::from(accent_strong()), Hsla::from(text_on_fill())),
+        (false, muted) => (Hsla::from(unread_bg(muted)), Hsla::from(text_on_fill())),
     };
     let label = if badge.count > 999 {
         format!("{}K", badge.count / 1000)
@@ -164,7 +160,7 @@ fn folder_tab(
         _ => tab,
     };
     if let Some(badge) = slot.badge {
-        tab = tab.suffix(folder_badge_pill(badge, on_accent, cx));
+        tab = tab.suffix(folder_badge_pill(badge, on_accent));
     }
     // Right-click: Edit / Mark as read / Remove (the All tab:
     // Mark all as read / Edit folders).
@@ -562,7 +558,7 @@ impl QiroApp {
                             .absolute()
                             .top(px(2.))
                             .right(px(6.))
-                            .child(folder_badge_pill(badge, false, cx)),
+                            .child(folder_badge_pill(badge, false)),
                     )
                 });
             list = list.child(

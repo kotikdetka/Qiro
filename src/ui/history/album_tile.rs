@@ -221,19 +221,29 @@ fn plain_tile(
         }
         _ => return div().into_any_element(),
     };
+    // A small picture of another shape stays sharp inside the tile.
+    let tile = (f32::from(w) as i32, f32::from(h) as i32);
+    let drawn = dims.map_or(tile, |dims| qiro::album::tile_picture_size(dims, tile));
+    let fills = drawn == tile;
+    let (dw, dh) = if fills {
+        (w, h)
+    } else {
+        (px(drawn.0 as f32), px(drawn.1 as f32))
+    };
     let picture = path.map(|path| {
         img(super::super::image_budget::sized_media(
             &path,
-            (w, h),
+            (dw, dh),
             dims,
             super::super::image_budget::Fit::Cover,
         ))
         .id(("album-picture", row_id))
         .absolute()
-        .inset_0()
-        .w(w)
-        .h(h)
-        .map(|this| corners.round(this))
+        .left((w - dw) / 2.)
+        .top((h - dh) / 2.)
+        .w(dw)
+        .h(dh)
+        .when(fills, |this| corners.round(this))
         .object_fit(ObjectFit::Cover)
     });
     // The inline preview, soft like a blur, until the picture is local.
@@ -243,9 +253,11 @@ fn plain_tile(
         .map(|mini| {
             img(super::super::mini_image::mini_image(mini))
                 .absolute()
-                .inset_0()
-                .size_full()
-                .map(|this| corners.round(this))
+                .left((w - dw) / 2.)
+                .top((h - dh) / 2.)
+                .w(dw)
+                .h(dh)
+                .when(fills, |this| corners.round(this))
                 .object_fit(ObjectFit::Cover)
         });
     div()

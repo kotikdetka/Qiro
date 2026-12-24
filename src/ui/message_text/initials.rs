@@ -1,28 +1,30 @@
 //! Initials avatar colours and letters, shared by the avatar fallback and
 //! the profile screenshot card.
 
-use gpui_kit::SharedString;
-
 /// tdesktop `EmptyUserpic::UserpicColor`: the seven peer colours (red,
 /// orange, violet, green, cyan, blue, pink) as `historyPeerNUserpicBg` →
-/// `…Bg2`, the same in every theme (DESIGN.md, the fixed-colour exceptions).
+/// `…Bg2` (DESIGN.md, the fixed-colour exceptions).
 const USERPIC_GRADIENTS: [(u32, u32); 7] = [
-    (0xff885e, 0xff516a),
-    (0xffcd6a, 0xffa85c),
-    (0x82b1ff, 0x665fff),
-    (0xa0de7e, 0x54cb68),
-    (0x53edd6, 0x28c9b7),
-    (0x72d5fd, 0x2a9ef1),
-    (0xe0a2f3, 0xd669ed),
+    (0xff845e, 0xd45246),
+    (0xfebb5b, 0xf68136),
+    (0xb694f9, 0x6c61df),
+    (0x9ad164, 0x46ba43),
+    (0x5bcbe3, 0x359ad4),
+    (0x5caffa, 0x408acf),
+    (0xff8aac, 0xd95574),
 ];
 
-/// The top and bottom colours of the initials circle for `initials`.
-pub(in crate::ui) fn initials_gradient(initials: &str) -> (u32, u32) {
-    let index = (gpui_kit::hash(&SharedString::from(initials.to_string())) % 7) as usize;
-    USERPIC_GRADIENTS
-        .get(index)
-        .copied()
-        .unwrap_or((0x72d5fd, 0x2a9ef1))
+/// Cyan and blue in the dark theme: one flat blue, as in its palette.
+const DARK_BLUE: (u32, u32) = (0x3c86f6, 0x3c86f6);
+
+/// The top and bottom colours of the photo-less circle for `name`: the
+/// colour of the person or chat with that name.
+pub(in crate::ui) fn initials_gradient(name: &str) -> (u32, u32) {
+    let index = qiro::telegram::name_accent::avatar_color_index(name);
+    if matches!(index, 4 | 5) && crate::ui::chat_theme::is_dark_palette() {
+        return DARK_BLUE;
+    }
+    USERPIC_GRADIENTS.get(index).copied().unwrap_or(DARK_BLUE)
 }
 
 /// Up to two initials: first letters of the first two words, or the first

@@ -40,6 +40,16 @@ impl Session {
             .map(|chat| chat.id)
     }
 
+    /// The profile a list page belongs to (Back leads there); `None` for
+    /// any other panel.
+    pub fn info_list_page_parent(&self, page: InfoPanelTarget) -> Option<InfoPanelTarget> {
+        match page {
+            InfoPanelTarget::SimilarChannels(chat) => self.info_panel_target_for_chat(ChatId(chat)),
+            InfoPanelTarget::CommonGroups(user) => Some(InfoPanelTarget::User(user)),
+            _ => None,
+        }
+    }
+
     /// Whether sharing is disabled in the private chat with another person
     /// (`toggleChatHasProtectedContent`); `None` for other chats, bots
     /// and Saved Messages, where it cannot be toggled.

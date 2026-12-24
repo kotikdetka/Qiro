@@ -337,6 +337,10 @@ pub(super) fn album_history_row(
     chrome.footer_overlay = !has_caption && chip_row.is_none() && reply_bar.is_none();
     let footer_meta = footer_meta.on_picture(chrome.footer_overlay || bubbleless);
     chrome.footer = message_footer_meta(&footer_meta);
+    // The time ends the caption's last line, as under a single photo.
+    chrome.footer_inline = has_caption && chip_row.is_none() && reply_bar.is_none();
+    let caption_reserve = (chrome.footer_inline && chrome.footer.is_some())
+        .then(|| footer_meta.reserve(footer_reserve(first.is_outgoing)));
     chrome.media_led = true;
     chrome.bubbleless = bubbleless;
     chrome.media_width = Some(media_content_width(px(box_w as f32), px(0.), media_max));
@@ -388,7 +392,7 @@ pub(super) fn album_history_row(
                         look.font,
                         &emoji,
                         &layered,
-                        None,
+                        caption_reserve,
                         cx,
                     )),
             )

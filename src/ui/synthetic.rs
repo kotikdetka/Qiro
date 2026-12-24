@@ -668,7 +668,15 @@ fn message_bubble_with_quote(
             Some(footer) if footer_inline => {
                 this.child(div().absolute().right(px(12.)).bottom(px(7.)).child(footer))
             }
-            Some(footer) => this.child(div().flex().justify_end().mt_0p5().child(footer)),
+            Some(footer) => this.child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .mt_0p5()
+                    // Media-led bubbles have no padding of their own.
+                    .when(media_led && !look.plain, |line| line.px_2().pb_1())
+                    .child(footer),
+            ),
             None => this,
         })
         .when_some(bottom_bar, |this, bar| {

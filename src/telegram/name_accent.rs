@@ -14,6 +14,7 @@
 use crate::locks::RwLockExt;
 use serde_json::Value;
 use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{LazyLock, RwLock};
 
 /// Number of built-in accent ids (red, orange, violet, green, cyan, blue, pink).
@@ -22,8 +23,9 @@ pub const BUILT_IN_COUNT: i32 = 7;
 const BUILT_IN_LIGHT: [u32; 7] = [
     0xcc5049, 0xd67722, 0x955cdb, 0x40a920, 0x309eba, 0x368ad1, 0xc7508b,
 ];
+// Telegram Desktop's night palette (`historyPeer1NameFg` and on).
 const BUILT_IN_DARK: [u32; 7] = [
-    0xff8a80, 0xffab5e, 0xc29bff, 0x7ad46d, 0x5cd0e8, 0x6fb7ff, 0xff86c2,
+    0xfb6169, 0xfaa357, 0xb48bf2, 0x85de85, 0x62d4e3, 0x3c86f6, 0xff5694,
 ];
 
 /// One `accentColor` entry.
@@ -95,12 +97,54 @@ pub fn set_palette(account: &crate::ids::AccountKey, colors: &[NameAccentColor])
     }
 }
 
+/// Each account's avatar colour by shown name (hashed): the photo-less
+/// circle is drawn from a name in a hundred places, and takes the colour of
+/// the person or chat it belongs to, like their name.
+// shortcut: two peers with the same name share the later one's colour; pass
+// the accent id to the avatar if that is ever seen.
+static BY_NAME: LazyLock<RwLock<HashMap<String, HashMap<u64, u8>>>> =
+    LazyLock::new(|| RwLock::new(HashMap::new()));
+
+fn name_key(name: &str) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    name.trim().hash(&mut hasher);
+    hasher.finish()
+}
+
+/// `account` learnt that `name` is painted with accent `id`.
+pub fn remember_name(account: &crate::ids::AccountKey, name: &str, id: i32) {
+    if let (Ok(mut names), Ok(index)) =
+        (BY_NAME.write(), u8::try_from(id.rem_euclid(BUILT_IN_COUNT)))
+    {
+        names
+            .entry(account.0.clone())
+            .or_default()
+            .insert(name_key(name), index);
+    }
+}
+
+/// The built-in colour (0..=6) of the avatar for `name` on the account on
+/// screen; a name no update brought gets a steady one of its own.
+pub fn avatar_color_index(name: &str) -> usize {
+    avatar_color_index_of(&active_account(), name)
+}
+
+fn avatar_color_index_of(account: &str, name: &str) -> usize {
+    let key = name_key(name);
+    BY_NAME
+        .read_or_recover()
+        .get(account)
+        .and_then(|names| names.get(&key).copied())
+        .map_or((key % BUILT_IN_COUNT as u64) as usize, usize::from)
+}
+
 /// `account` logged out or was removed: its palette goes, and the screen no
 /// longer reads it, so a later sign-in under the same key starts empty.
 pub fn forget_account(account: &crate::ids::AccountKey) {
     if let Ok(mut palettes) = PALETTES.write() {
         palettes.remove(&account.0);
     }
+    BY_NAME.write_or_recover().remove(&account.0);
     let mut active = ACTIVE.write_or_recover();
     if active.as_deref() == Some(account.0.as_str()) {
         *active = None;
@@ -117,11 +161,14 @@ pub fn set_active_account(account: &crate::ids::AccountKey) {
 /// lists the id, else the built-in (the entry's `built_in_id`, or `id`
 /// folded onto the seven built-ins).
 pub fn name_color_rgb(id: i32, dark: bool) -> u32 {
-    let account = ACTIVE
+    name_color_rgb_of(&active_account(), id, dark)
+}
+
+fn active_account() -> String {
+    ACTIVE
         .read_or_recover()
         .clone()
-        .unwrap_or_else(|| crate::ids::AccountKey::primary().0);
-    name_color_rgb_of(&account, id, dark)
+        .unwrap_or_else(|| crate::ids::AccountKey::primary().0)
 }
 
 fn name_color_rgb_of(account: &str, id: i32, dark: bool) -> u32 {
@@ -244,6 +291,19 @@ mod tests {
         let unknown = super::name_color_rgb_of("palette-none", 9001, false);
         assert_ne!(unknown, 0x111111);
         assert_ne!(unknown, 0x333333);
+    }
+
+    #[test]
+    fn an_avatar_takes_the_colour_of_its_owner() {
+        use crate::ids::AccountKey;
+        let a = AccountKey::new("avatar-a").unwrap();
+        super::remember_name(&a, "Leo Park", 5);
+        super::remember_name(&a, "News", 9);
+        assert_eq!(super::avatar_color_index_of(&a.0, "Leo Park"), 5);
+        assert_eq!(super::avatar_color_index_of(&a.0, "News"), 2);
+        assert!(super::avatar_color_index_of(&a.0, "Nobody") < 7);
+        super::remember_name(&a, "Leo Park", 1);
+        assert_eq!(super::avatar_color_index_of(&a.0, "Leo Park"), 1);
     }
 
     #[test]

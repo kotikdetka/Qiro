@@ -280,10 +280,6 @@ impl QiroApp {
                 .py(px(m.pinned_inset_y))
                 .bg(bg_canvas())
                 .map(|this| self.bar_frame(this, BarLine::Under, cx))
-                // Qiro Dark: a step darker than the header (mokaGram).
-                .when(crate::ui::chat_theme::chat_header_bg().is_some(), |this| {
-                    this.bg(crate::ui::chat_theme::pinned_bar_bg())
-                })
                 .map(|this| self.pinned_bar_frame(this))
                 .child(
                     div()

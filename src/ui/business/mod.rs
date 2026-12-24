@@ -15,6 +15,7 @@
 
 use crate::ui::status_note::StatusNote;
 mod build;
+pub(in crate::ui) use build::tile_color;
 mod chat_links;
 mod chatbots;
 mod hours;

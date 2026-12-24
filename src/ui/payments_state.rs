@@ -64,6 +64,8 @@ pub(crate) struct PaymentUi {
     /// The same for the Stars, received-gifts and Gram dialogs
     /// (`premium_ui/paging.rs`).
     pub(super) stars_scroll: ScrollHandle,
+    /// The Premium page's scroll region.
+    pub(super) premium_scroll: ScrollHandle,
     pub(super) gifts_scroll: ScrollHandle,
     pub(super) grams_scroll: ScrollHandle,
     /// The list length each paged dialog last asked at on its own, so a
@@ -238,6 +240,7 @@ impl PaymentUi {
             pick_scroll: ScrollHandle::new(),
             subs_scroll: ScrollHandle::new(),
             stars_scroll: ScrollHandle::new(),
+            premium_scroll: ScrollHandle::new(),
             gifts_scroll: ScrollHandle::new(),
             grams_scroll: ScrollHandle::new(),
             subs_asked: Default::default(),

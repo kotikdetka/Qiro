@@ -387,12 +387,12 @@ impl QiroApp {
 
     /// The colors of the pinned chats panel.
     pub(crate) fn touch_bar_palette(cx: &App) -> Palette {
-        use super::chat_theme::{accent, accent_strong, bg_badge_muted, text_on_fill};
+        use super::chat_theme::{accent, bg_badge_muted, text_on_fill, unread_bg};
         Palette {
             accent: accent(),
             archive: bg_badge_muted(),
             on_fill: text_on_fill(),
-            badge: accent_strong(),
+            badge: unread_bg(false),
             badge_muted: bg_badge_muted(),
             online: cx.theme().success.to_rgb(),
         }

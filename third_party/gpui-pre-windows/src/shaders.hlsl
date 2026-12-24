@@ -1413,14 +1413,15 @@ MonochromeSpriteFragmentInput monochrome_sprite_vertex(uint vertex_id: SV_Vertex
 
 float4 monochrome_sprite_fragment_impl(MonochromeSpriteFragmentInput input){
     float sample = t_sprite.Sample(s_sprite, input.tile_position).r;
-    float alpha_corrected = apply_contrast_and_gamma_correction(sample, input.color.rgb, grayscale_enhanced_contrast, gamma_ratios);
+    // QIRO: grey text and icons take their coverage as it is, like Qt.
+    // DirectWrite's contrast and gamma made light text on dark heavier.
     // An `if`, not `?:`, which HLSL evaluates on both sides.
     float mask_coverage = 1.0;
     if (input.rounded != 0u) {
         mask_coverage = rounded_mask_coverage(
             input.position.xy, mono_sprites[input.sprite_id].content_mask.rounded);
     }
-    return float4(input.color.rgb, input.color.a * alpha_corrected * mask_coverage);
+    return float4(input.color.rgb, input.color.a * sample * mask_coverage);
 }
 
 MonochromeSpriteFragmentInput subpixel_sprite_vertex(uint vertex_id: SV_VertexID, uint instance_id: SV_InstanceID) {

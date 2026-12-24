@@ -7,7 +7,10 @@
 
 use super::app::QiroApp;
 use super::signin_clock::{ErrorClock, StepClock, Ticker};
-use super::signin_welcome::{FIELD_HEIGHT, FORM_WIDTH, Welcome, link_action, primary_action};
+use super::signin_restart::OverQr;
+use super::signin_welcome::{
+    FIELD_HEIGHT, FORM_WIDTH, Welcome, link_action, picks_a_way_in, primary_action,
+};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea};
@@ -98,13 +101,13 @@ pub(super) struct SignInUi {
     pub(super) touched: bool,
     pub(super) step_clock: StepClock,
     pub(super) error_clock: ErrorClock,
-    ticker: Ticker,
+    pub(super) ticker: Ticker,
     /// Demo-only fixtures (no live TDLib to ask).
     pub(super) demo_countries: Vec<Country>,
     pub(super) demo_guess: Option<String>,
     pub(super) demo_error: Option<AuthRequestError>,
-    /// "Log in by phone number" under the QR: the phone form over the QR.
-    pub(super) by_phone: bool,
+    /// "Log in by phone number" under the QR.
+    pub(super) over_qr: OverQr,
     pub(super) entrance: super::signin_motion::Entrance,
     pub(super) logo: super::signin_motion::LogoSpot,
     /// The start page, and the focus of a page with no field.
@@ -160,7 +163,7 @@ impl SignInUi {
             demo_countries: Vec::new(),
             demo_guess: None,
             demo_error: None,
-            by_phone: false,
+            over_qr: OverQr::default(),
             entrance: Default::default(),
             logo: Default::default(),
             welcome: Welcome::default(),
@@ -213,7 +216,11 @@ pub(super) fn demo_country_fixtures() -> Vec<Country> {
 }
 
 impl QiroApp {
-    fn signin_countries(&self) -> Vec<Country> {
+    pub(super) fn signin_countries(&self) -> Vec<Country> {
+        // The next client has no list yet.
+        if let OverQr::Restarting(restart) = &self.auth_ui.signin.over_qr {
+            return restart.countries.clone();
+        }
         match self.live.as_ref() {
             Some(live) => live
                 .driver
@@ -247,11 +254,12 @@ impl QiroApp {
         let window_id = window.window_handle().window_id();
         super::chrome::menu_shape::note_drawn_window(window_id, self.look(), cx);
         let auth = self.current_auth();
+        self.sync_phone_restart(&auth, cx);
         // The two phone-screen lookups (country list, IP default) are
         // asked once: each fetch holds its own stage, and a refused send
         // or an error leaves it failed, not idle, so a frame never asks
         // again (the picker's Retry does, for the list).
-        if matches!(auth, AuthorizationState::WaitPhoneNumber)
+        if picks_a_way_in(&auth)
             && let Some(live) = self.live.as_mut()
         {
             let _ = live.driver.fetch_countries();
@@ -269,12 +277,7 @@ impl QiroApp {
         self.auth_ui.signin.step_clock.follow(&auth);
         self.sync_phone_step(&auth);
         self.apply_login_code_link(&auth, window, cx);
-        let phone_screen = matches!(auth, AuthorizationState::WaitPhoneNumber)
-            || (self.auth_ui.signin.by_phone
-                && matches!(auth, AuthorizationState::WaitOtherDeviceConfirmation { .. }))
-            || (self.auth_ui.signin.phone_step.is_editing()
-                && matches!(auth, AuthorizationState::WaitCode { .. }));
-        if phone_screen
+        if self.signin_phone_visible(&auth)
             && !self.auth_ui.signin.touched
             && self.auth_ui.signin.phone_text.is_empty()
             && let Some(iso) = self.signin_guess_iso()
@@ -525,7 +528,7 @@ impl QiroApp {
                 view.body = tr(keys::PHONE_DESC).to_string();
             }
             AuthorizationState::WaitOtherDeviceConfirmation { .. }
-                if self.auth_ui.signin.by_phone =>
+                if self.auth_ui.signin.over_qr.shows_phone() =>
             {
                 view.title = tr(keys::Q_OPS_YOUR_PHONE_NUMBER);
                 view.body = tr(keys::PHONE_DESC).to_string();
@@ -542,7 +545,7 @@ impl QiroApp {
 
     pub(super) fn signin_phone_visible(&self, state: &AuthorizationState) -> bool {
         matches!(state, AuthorizationState::WaitPhoneNumber)
-            || (self.auth_ui.signin.by_phone
+            || (self.auth_ui.signin.over_qr.shows_phone()
                 && matches!(
                     state,
                     AuthorizationState::WaitOtherDeviceConfirmation { .. }

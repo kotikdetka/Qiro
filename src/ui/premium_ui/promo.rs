@@ -5,6 +5,7 @@
 //! `StartPremiumPayment` (`purchase.rs`); the feature previews are in
 //! `preview.rs`.
 
+use super::feature_icons::feature_icon;
 use super::*;
 use gpui_kit::assets::IconName;
 use qiro::ids::FileId;
@@ -13,15 +14,6 @@ use qiro::premium_hub::PremiumFeature;
 use qiro::premium_hub::promo::{
     PreviewOpen, PromoFeature, PromoPage, animation_for, button_plan, limit_lines, subscribe_label,
 };
-
-/// Tint of the feature icons, cycled down the list.
-const ICON_TINTS: [(u32, u32); 5] = [
-    (0x6b93ff, 0x8f7cff),
-    (0x8f7cff, 0xc66cd8),
-    (0xc66cd8, 0xe46a9a),
-    (0xe4806a, 0xe4a46a),
-    (0x4cb8a0, 0x4c9fe0),
-];
 
 /// Text and icons on the promo's gradients. The gradients are fixed brand
 /// colours, so the foreground is a fixed white too and never follows a
@@ -86,57 +78,6 @@ pub(super) fn preview_downloads(hub: &qiro::premium_hub::PremiumHub) -> Vec<(i32
             Vec::new()
         };
     clip.into_iter().chain(stickers).chain(others).collect()
-}
-
-/// Each feature's own glyph, so the list reads at a glance.
-fn feature_glyph(feature: PremiumFeature) -> IconName {
-    use PremiumFeature as F;
-    match feature {
-        F::IncreasedLimits => IconName::Gauge,
-        F::IncreasedUploadFileSize => IconName::FileText,
-        F::ImprovedDownloadSpeed | F::ChatBoost => IconName::Zap,
-        F::VoiceRecognition => IconName::AudioLines,
-        F::DisabledAds => IconName::Ban,
-        F::UniqueReactions => IconName::Heart,
-        F::UniqueStickers => IconName::Sticker,
-        F::CustomEmoji | F::EmojiStatus | F::MessageEffects => IconName::Sparkles,
-        F::AdvancedChatManagement => IconName::Settings2,
-        F::ProfileBadge => IconName::BadgeCheck,
-        F::AnimatedProfilePhoto => IconName::Video,
-        F::ForumTopicIcon => IconName::MessageCircle,
-        F::AppIcons => IconName::AppWindow,
-        F::RealTimeChatTranslation => IconName::Languages,
-        F::UpgradedStories => IconName::Camera,
-        F::AccentColor => IconName::Palette,
-        F::BackgroundForBoth => IconName::Image,
-        F::SavedMessagesTags => IconName::Tag,
-        F::MessagePrivacy => IconName::Lock,
-        F::LastSeenTimes => IconName::Eye,
-        F::Business => IconName::Briefcase,
-        F::PaidMessages => IconName::Coins,
-        F::ProtectPrivateChatContent => IconName::Shield,
-        F::Checklists | F::TextComposition | F::RichMessages => IconName::FileText,
-    }
-}
-
-fn feature_icon(index: usize, glyph: IconName) -> Div {
-    let (from, to) = ICON_TINTS
-        .get(index % ICON_TINTS.len())
-        .copied()
-        .unwrap_or_default();
-    div()
-        .flex_none()
-        .size(px(32.))
-        .rounded(px(10.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .bg(linear_gradient(
-            135.,
-            linear_color_stop(rgb(from), 0.),
-            linear_color_stop(rgb(to), 1.),
-        ))
-        .child(Icon::new(glyph).with_size(px(16.)).text_color(on_brand()))
 }
 
 impl QiroApp {
@@ -246,7 +187,8 @@ impl QiroApp {
             .map(|s| s.text.clone())
             .filter(|t| !t.is_empty());
         let mut body = div().flex().flex_col().gap_3();
-        body = body.child(
+        let status = hub.premium_status().map(|of| self.status_cover(of, cx));
+        body = body.child(status.unwrap_or_else(|| {
             div()
                 .flex()
                 .flex_col()
@@ -269,8 +211,8 @@ impl QiroApp {
                         (true, None) => tr(keys::Q_MONEY_THANK_YOU_FOR_SUBSCRIBING_TO).into(),
                         (false, _) => tr(keys::Q_MONEY_GO_BEYOND_THE_LIMITS_AND).into(),
                     },
-                )),
-        );
+                ))
+        }));
         if let Some(err) = hub.premium.error() {
             body = body.child(div().text_sm().child(err.to_string()));
         }
@@ -280,7 +222,7 @@ impl QiroApp {
             ));
         }
         if let Some(info) = hub.premium.data() {
-            let mut list = div().flex().flex_col().gap_1();
+            let mut list = rows::card(cx);
             for (index, &feature) in info.features.iter().enumerate() {
                 let target = PromoPage::for_feature(feature.into(), PreviewOpen::Overview);
                 let row = div()
@@ -291,7 +233,7 @@ impl QiroApp {
                     .px_2()
                     .py_1p5()
                     .rounded(px(16.))
-                    .child(feature_icon(index, feature_glyph(feature)))
+                    .child(feature_icon(index, info.features.len(), feature))
                     .child(
                         div()
                             .flex_1()
@@ -302,8 +244,14 @@ impl QiroApp {
                             .child(div().text_xs().text_color(muted).child(feature.about())),
                     )
                     .cursor_pointer()
+                    .role(Role::Button)
+                    .aria_label(feature.title())
                     .hover(|s| s.bg(fill_muted()))
-                    .child(Icon::new(IconName::ChevronRight).with_size(px(16.)))
+                    .child(
+                        Icon::new(IconName::ChevronRight)
+                            .with_size(px(16.))
+                            .text_color(muted),
+                    )
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.set_promo_page(target, cx);
                     }));

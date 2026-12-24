@@ -371,7 +371,12 @@ pub(super) fn session_chat_row(
     };
     let muted_fg = ink.secondary;
     // mokaGram draws the group/channel mark in the name's colour.
-    let kind_fg = ink.title.unwrap_or(cx.theme().foreground);
+    let kind_fg = ink.title.unwrap_or(list_name().into());
+    let date_fg = if selected {
+        muted_fg
+    } else {
+        list_date().into()
+    };
     let stamp = match promotion.as_ref() {
         Some(badge) => Some((RowStatusIcon::None, badge.label.clone())),
         None => row_stamp(chat),
@@ -474,7 +479,6 @@ pub(super) fn session_chat_row(
         has_reactions,
         has_mentions,
         fx.badge,
-        cx,
     )
     .into_any_element();
     // Qiro: a bot with a main mini app carries an "Open" pill at the
@@ -574,7 +578,7 @@ pub(super) fn session_chat_row(
                 .active(move |s| s.bg(pressed))
         })
         .bg(ink.fill)
-        .when_some(ink.title, |this, title| this.text_color(title))
+        .text_color(kind_fg)
         .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
             // Slice CL3: in multi-select mode a row click toggles the
             // check instead of opening the chat.
@@ -682,7 +686,7 @@ pub(super) fn session_chat_row(
                 // mokaGram's narrow list: only the photo, its unread count on
                 // the photo's corner.
                 .when_some(unread_indicator.filter(|_| narrow), |this, (count, dot)| {
-                    let bg = if badge_muted { muted_fg } else { cx.theme().primary };
+                    let bg = crate::ui::chat_theme::unread_bg(badge_muted).into();
                     this.relative().child(narrow_badge::narrow_unread_badge(count, dot, bg))
                 })
                 .when(!narrow, |this| this.child(
@@ -751,7 +755,7 @@ pub(super) fn session_chat_row(
                                             .gap_0p5()
                                             // Qiro `dialogsDateFont`: 13.
                                             .text_size(px(13.))
-                                            .text_color(muted_fg)
+                                            .text_color(date_fg)
                                             .when(status != RowStatusIcon::None, |this| {
                                                 this.child(row_status_mark(status, ink.title, cx))
                                             })

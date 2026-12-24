@@ -33,7 +33,7 @@ pub(super) fn price_text(price: GiftPrice) -> String {
     }
 }
 
-/// One attribute row: label, name and the rarity tag.
+/// One attribute row: label, name and the rarity.
 pub(super) fn attribute_row(label: &'static str, name: &str, rarity: Rarity, cx: &App) -> Div {
     div()
         .flex()
@@ -48,15 +48,7 @@ pub(super) fn attribute_row(label: &'static str, name: &str, rarity: Rarity, cx:
                 .items_center()
                 .gap_2()
                 .child(div().font_medium().child(name.to_string()))
-                .child(
-                    div()
-                        .px_1p5()
-                        .rounded_full()
-                        .bg(cx.theme().accent)
-                        .text_xs()
-                        .text_color(cx.theme().accent_foreground)
-                        .child(rarity.label()),
-                ),
+                .child(div().text_color(cx.theme().link).child(rarity.label())),
         )
 }
 

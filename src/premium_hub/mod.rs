@@ -56,17 +56,9 @@ pub(crate) fn sender_of(value: Option<&Value>) -> Option<MessageSender> {
     }
 }
 
-/// Group digits in threes: `1234567` -> `1,234,567`.
+/// `1234567` grouped in threes with the language's own separator.
 pub fn group_digits(n: i64) -> String {
-    let digits = n.unsigned_abs().to_string();
-    let mut out = String::new();
-    for (i, ch) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(ch);
-    }
-    if n < 0 { format!("-{out}") } else { out }
+    crate::lang::format::group_digits(n)
 }
 
 /// `starAmount`: whole Stars plus nanostars (1e-9 Star).
@@ -288,7 +280,15 @@ pub fn parse_gift_info(gift: &Value) -> GiftInfo {
     if gift.get("@type").and_then(Value::as_str) == Some("upgradedGift") {
         let number = int(gift.get("number")) as i32;
         let title = text_of(gift, "title");
-        let (sticker, files) = sticker_content(gift.get("model").and_then(|m| m.get("sticker")));
+        let (sticker, mut files) =
+            sticker_content(gift.get("model").and_then(|m| m.get("sticker")));
+        let collectible = upgraded::parse_collectible(gift).map(Box::new);
+        // The symbol is drawn as the backdrop's pattern.
+        files.extend(
+            collectible
+                .iter()
+                .flat_map(|collectible| collectible.symbol.files.iter().cloned()),
+        );
         let backdrop = gift
             .get("backdrop")
             .and_then(|b| b.get("colors"))
@@ -308,7 +308,7 @@ pub fn parse_gift_info(gift: &Value) -> GiftInfo {
             colors: gift
                 .get("colors")
                 .and_then(crate::gift_colors::parse_upgraded_gift_colors),
-            collectible: upgraded::parse_collectible(gift).map(Box::new),
+            collectible,
             limited: false,
         };
     }
@@ -669,12 +669,18 @@ impl PremiumHub {
         self.premium_box.as_ref()?.requested.as_ref()
     }
 
+    /// Whose status the Premium dialog was opened from.
+    pub fn premium_status(&self) -> Option<&premium_box::StatusOf> {
+        self.premium_box.as_ref()?.status_of.as_ref()
+    }
+
     /// Open the Premium dialog on `page` with the ref it was opened with.
     pub fn open_premium_box(&mut self, page: promo::PromoPage, start_ref: &str) {
         self.premium_box = Some(premium_box::PremiumBox {
             page,
             start_ref: start_ref.to_string(),
             requested: None,
+            status_of: None,
         });
     }
 

@@ -10,7 +10,8 @@
 //!
 //! Where the content is built inside a slice with an animation layer (the
 //! chat list, the conversation) the animation is drawn by that layer, so its
-//! frames never rebuild the slice. Anywhere else the status stays a still.
+//! frames never rebuild the slice. The profile redraws with its own frames;
+//! anywhere else the status stays a still.
 #![deny(clippy::indexing_slicing)]
 
 use super::anim_layer;
@@ -18,7 +19,9 @@ use super::app::QiroApp;
 use super::sticker_player::{HeadId, Part, StickerView, ViewAsk};
 use gpui_kit::*;
 use qiro::power_saving;
+use qiro::premium_hub::premium_box::StatusOf;
 use qiro::sticker_playback::player::PlayMode;
+use qiro::telegram::envelope::MessageSender;
 use std::path::PathBuf;
 
 /// tdesktop `kPlayStatusLimit`.
@@ -38,6 +41,8 @@ pub(super) enum StatusSurface {
     Profile,
     /// Your name in the main menu drawer (owner: you).
     MainMenu,
+    /// The big status on top of the Premium page (owner: the page).
+    PremiumPage,
 }
 
 impl StatusSurface {
@@ -47,7 +52,7 @@ impl StatusSurface {
     /// which tdesktop builds again for the next one.
     fn part(self) -> Part {
         match self {
-            Self::ListRow | Self::MainMenu => Part::Chrome,
+            Self::ListRow | Self::MainMenu | Self::PremiumPage => Part::Chrome,
             Self::Header | Self::MessageName | Self::Profile => Part::Chat,
         }
     }
@@ -59,6 +64,9 @@ pub(super) enum StatusGlyph {
     Layered(StickerView),
     /// A still image.
     Still(PathBuf),
+    /// The frame due now, where no layer draws (the profile): the view
+    /// asks for its own redraws while it plays.
+    Frame(ImageSource),
 }
 
 impl QiroApp {
@@ -72,6 +80,11 @@ impl QiroApp {
         id: i64,
         cx: &mut Context<Self>,
     ) -> Option<StatusGlyph> {
+        if surface == StatusSurface::Profile && anim_layer::current().is_none() {
+            return self
+                .status_image(surface, owner, id, STATUS_SIZE, cx)
+                .map(StatusGlyph::Frame);
+        }
         let item = self
             .session()?
             .stickers
@@ -123,6 +136,29 @@ impl QiroApp {
         side: f32,
         cx: &mut Context<Self>,
     ) -> Option<ImageSource> {
+        let head = status_head(surface, owner, id);
+        self.status_frame(head, id, PlayMode::Loops(PLAY_LOOPS), side, cx)
+    }
+
+    /// Status `id` big on the Premium page, where it plays on and on.
+    pub(super) fn status_cover_image(
+        &self,
+        id: i64,
+        side: f32,
+        cx: &mut Context<Self>,
+    ) -> Option<ImageSource> {
+        let head = status_head(StatusSurface::PremiumPage, 0, id);
+        self.status_frame(head, id, PlayMode::Loop, side, cx)
+    }
+
+    fn status_frame(
+        &self,
+        head: HeadId,
+        id: i64,
+        mode: PlayMode,
+        side: f32,
+        cx: &mut Context<Self>,
+    ) -> Option<ImageSource> {
         let item = self
             .session()?
             .stickers
@@ -131,13 +167,7 @@ impl QiroApp {
             .iter()
             .find(|item| item.custom_emoji_id == Some(id))?
             .clone();
-        let ask = ViewAsk::emoji(
-            item.file_id,
-            item.format,
-            status_head(surface, owner, id),
-            PlayMode::Loops(PLAY_LOOPS),
-            side,
-        );
+        let ask = ViewAsk::emoji(item.file_id, item.format, head, mode, side);
         (!power_saving::on(power_saving::Flag::EmojiStatus))
             .then(|| self.sticker_view(ask, cx)?.frame_now())
             .flatten()
@@ -160,6 +190,7 @@ impl QiroApp {
         &self,
         sender: Option<&super::history_row::SenderLabel>,
         message: qiro::ids::ChatMessage,
+        from: Option<MessageSender>,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let label = sender?;
@@ -172,10 +203,21 @@ impl QiroApp {
         let glyph = (id != 0)
             .then(|| self.status_glyph(StatusSurface::MessageName, message, id, cx))
             .flatten();
-        Some(match glyph {
+        let badge = match glyph {
             Some(glyph) => status_element(glyph),
             None => status_star(color),
-        })
+        };
+        let peer = match from {
+            Some(MessageSender::User { user_id }) => user_id,
+            Some(MessageSender::Chat { chat_id }) => chat_id,
+            None => return Some(badge),
+        };
+        let of = StatusOf {
+            peer,
+            name: label.name.clone(),
+            emoji: id,
+        };
+        Some(self.status_click("sender-status", badge, of, cx))
     }
 }
 
@@ -197,15 +239,20 @@ pub(super) fn status_element(glyph: StatusGlyph) -> AnyElement {
         StatusGlyph::Layered(clip) => mark_box()
             .child(anim_layer::frames(clip).size(px(STATUS_SIZE)))
             .into_any_element(),
-        StatusGlyph::Still(path) => mark_box()
-            .child(
-                img(path)
-                    .size(px(STATUS_SIZE))
-                    .aspect_square()
-                    .object_fit(ObjectFit::Contain),
-            )
-            .into_any_element(),
+        StatusGlyph::Still(path) => still_mark(path.into()),
+        StatusGlyph::Frame(frame) => still_mark(frame),
     }
+}
+
+fn still_mark(source: ImageSource) -> AnyElement {
+    mark_box()
+        .child(
+            img(source)
+                .size(px(STATUS_SIZE))
+                .aspect_square()
+                .object_fit(ObjectFit::Contain),
+        )
+        .into_any_element()
 }
 
 /// The Premium star, as big as the status it stands for.

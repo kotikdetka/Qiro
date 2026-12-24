@@ -1221,6 +1221,7 @@
 "lng_filters_create_button" = "Создать";
 "lng_filters_delete_sure" = "Удалить эту папку? После удаления все пригласительные ссылки на неё перестанут работать.";
 "lng_filters_edit" = "Настроить папку";
+"lng_filters_default" = "Измените хотя бы одно правило для этой папки.";
 "lng_filters_empty" = "Необходимо выбрать хотя бы один чат для папки.";
 "lng_filters_enable_tags" = "Теги для чатов";
 "lng_filters_horizontal" = "Над чатами";
@@ -1402,6 +1403,9 @@
 "lng_gift_transfer_via_blockchain" = "Отправить через блокчейн";
 "lng_gift_transferred_about" = "Вы передали {name} новому владельцу — {recipient}.";
 "lng_gift_transferred_title" = "Подарок передан";
+"lng_gift_on_sale_for" = "В продаже за {price}";
+"lng_gift_released_by" = "выпущен {name}";
+"lng_gift_unique_availability" = "{count}, выпущено {amount}";
 "lng_gift_unique_owner" = "Владелец";
 "lng_gift_unique_upgrade" = "Улучшить";
 "lng_gift_unique_value" = "Ценность";
@@ -2255,6 +2259,9 @@
 "lng_premium_gift_duration_months#few" = "на {count} месяца";
 "lng_premium_gift_duration_months#many" = "на {count} месяцев";
 "lng_premium_gift_duration_months#other" = "на {count} месяца";
+"lng_premium_emoji_status_about" = "Эмодзи-статусы доступны только с подпиской **Telegram Premium**. Другие преимущества подписки:";
+"lng_premium_emoji_status_title" = "{user}: установил(а) этот эмодзи из набора {link} в качестве статуса.";
+"lng_premium_emoji_status_title_colored" = "{user}: установил(а) этот эмодзи в качестве статуса.";
 "lng_premium_gift_per" = "{cost} в месяц";
 "lng_premium_gift_title" = "Подарить Telegram Premium";
 "lng_premium_more_about" = "О Telegram Premium";
@@ -2265,6 +2272,8 @@
 "lng_premium_summary_subtitle_gifts" = "Подарки в Telegram";
 "lng_premium_summary_title" = "Telegram Premium";
 "lng_premium_summary_title_subscribed" = "Всё готово!";
+"lng_premium_summary_user_about" = "Подписчикам Telegram Premium доступны дополнительные возможности.";
+"lng_premium_summary_user_title" = "У {user} есть подписка Telegram Premium.";
 "lng_premium_unlock_emoji" = "Получить анимированные эмодзи";
 "lng_premium_unlock_reactions" = "Получить уникальные реакции";
 "lng_premium_unlock_status" = "Получить эмодзи-статусы";
@@ -2375,6 +2384,11 @@
 "lng_profile_common_groups#few" = "{count} общие группы";
 "lng_profile_common_groups#many" = "{count} общих групп";
 "lng_profile_common_groups#other" = "{count} общих групп";
+"lng_profile_common_groups_section" = "Общие группы";
+"lng_profile_similar_channels#one" = "{count} похожий канал";
+"lng_profile_similar_channels#few" = "{count} похожих канала";
+"lng_profile_similar_channels#many" = "{count} похожих каналов";
+"lng_profile_similar_channels#other" = "{count} похожих каналов";
 "lng_profile_copy_phone" = "Копировать телефон";
 "lng_profile_delete_channel" = "Удалить канал";
 "lng_profile_delete_conversation" = "Удалить чат";

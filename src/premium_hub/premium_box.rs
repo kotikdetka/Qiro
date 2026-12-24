@@ -16,6 +16,17 @@ pub struct PremiumBox {
     /// The locked sticker whose click opened the stickers preview; it leads
     /// the preview (tdesktop `Descriptor::requestedSticker`).
     pub requested: Option<StickerItem>,
+    /// Whose status or star the click that opened the dialog was on.
+    pub status_of: Option<StatusOf>,
+}
+
+/// Someone's emoji status or Premium star (tdesktop `Ref::EmojiStatus`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct StatusOf {
+    pub peer: i64,
+    pub name: String,
+    /// The custom emoji; 0 for the bare star.
+    pub emoji: i64,
 }
 
 #[cfg(test)]

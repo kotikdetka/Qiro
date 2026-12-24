@@ -91,11 +91,12 @@ fn wrong_number_resubmits_the_phone_from_the_code_step() {
         has_recovery_email: false,
     };
     assert!(driver.submit_phone("+15550100196").is_err());
-    // "Log in by phone number" from the QR step.
+    // Nor from the QR step, where TDLib refuses it: `restart_sign_in`
+    // drops that step first.
     driver.session.auth = AuthorizationState::WaitOtherDeviceConfirmation {
         link: String::new(),
     };
-    assert!(driver.submit_phone("+15550100195").is_ok());
+    assert!(driver.submit_phone("+15550100195").is_err());
 }
 
 #[test]
@@ -202,7 +203,7 @@ fn email_reset_only_where_tdlib_offers_it() {
     );
     let err = driver.session.auth_state.last_auth_error.unwrap();
     assert_eq!(err.class, ErrorClass::TaskAlreadyExists);
-    assert_eq!(err.user_message(), "an email reset is already pending");
+    assert_eq!(err.user_message(), "An email reset is already pending");
 }
 
 #[test]

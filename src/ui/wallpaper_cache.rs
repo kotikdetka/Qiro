@@ -57,6 +57,9 @@ pub(super) enum Slot {
     /// the window id). It is shown however far past the budget it goes:
     /// a window-wide picture on a large display can pass it alone.
     Window(EntityId),
+    /// Behind the round lower corners of the chat's header (the canvas
+    /// adds the window id): the part of the history's picture there.
+    Head,
     /// The wallpaper preview in a dialog (the canvas adds the window id).
     Preview,
     /// A gallery thumbnail: fixed size, never replaced or delayed.
@@ -67,7 +70,7 @@ impl Slot {
     /// What this area's wallpaper is fitted to.
     fn fit(self) -> Fit {
         match self {
-            Slot::History(_) | Slot::Window(_) => Fit::Window,
+            Slot::History(_) | Slot::Window(_) | Slot::Head => Fit::Window,
             Slot::Preview | Slot::Thumb => Fit::Area,
         }
     }
@@ -739,7 +742,7 @@ pub(super) fn wallpaper_layer(
             slot.hash(&mut hasher);
             // A history and a preview are one per window: the same slot in
             // two windows must not replace each other's job.
-            if let Slot::History(_) | Slot::Window(_) | Slot::Preview = slot {
+            if let Slot::History(_) | Slot::Window(_) | Slot::Head | Slot::Preview = slot {
                 window
                     .window_handle()
                     .window_id()

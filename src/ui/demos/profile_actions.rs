@@ -206,12 +206,28 @@ impl QiroApp {
             .begin_with(gifts);
         let path = crate::ui::demo::demo_media_allowlist().join("demo-gift-model.tgs");
         let file = crate::ui::demo::demo_file_json(7_310, &path.to_string_lossy(), true);
-        let colors = [0x3E7CB8, 0xB85C3E, 0x5CA05A, 0x8A5CB8, 0xB8983E, 0x3EA8A0];
+        let path = crate::ui::demo::demo_media_allowlist().join("demo-gift-symbol.tgs");
+        let symbol = crate::ui::demo::demo_file_json(7_311, &path.to_string_lossy(), true);
+        // Centre, edge, symbol and text of six real backdrops' kind.
+        let colors = [
+            (0x9A5ED2, 0x5E3E9E, 0x4A2C86, 0xDDC3F5),
+            (0xE07B4A, 0xA3472A, 0x7E2F18, 0xFFD9C2),
+            (0x6FB868, 0x3B7D46, 0x26592F, 0xD3F2CD),
+            (0x4F94DC, 0x2D5FA3, 0x1C4580, 0xCBE2FA),
+            (0xCFAE4C, 0x8E6F22, 0x664D10, 0xFAEBB8),
+            (0x4DB8AE, 0x237B76, 0x125652, 0xC4F1EC),
+        ];
         let list: Vec<String> = (1..)
             .zip(colors)
-            .map(|(n, center)| {
+            .map(|(n, (center, edge, ink, text))| {
+                let sticker = |file: &str| {
+                    format!(
+                        r#"{{"@type":"sticker","id":"{n}","set_id":"0","width":512,"height":512,"emoji":"⭐","format":{{"@type":"stickerFormatTgs"}},"full_type":{{"@type":"stickerFullTypeRegular"}},"thumbnail":null,"sticker":{file}}}"#
+                    )
+                };
+                let (model, symbol) = (sticker(&file), sticker(&symbol));
                 format!(
-                    r#"{{"received_gift_id":"g{n}","is_pinned":true,"date":1760000000,"gift":{{"@type":"sentGiftUpgraded","gift":{{"@type":"upgradedGift","id":"{n}","title":"Low Rider","number":{n},"model":{{"name":"Demo","sticker":{{"@type":"sticker","id":"{n}","set_id":"0","width":512,"height":512,"emoji":"⭐","format":{{"@type":"stickerFormatTgs"}},"full_type":{{"@type":"stickerFullTypeRegular"}},"thumbnail":null,"sticker":{file}}}}},"backdrop":{{"colors":{{"center_color":{center},"edge_color":{center}}}}}}}}}}}"#
+                    r#"{{"received_gift_id":"g{n}","is_pinned":true,"date":1760000000,"gift":{{"@type":"sentGiftUpgraded","gift":{{"@type":"upgradedGift","id":"{n}","title":"Low Rider","name":"LowRider-{n}","number":1000{n},"total_upgraded_count":23557,"max_upgraded_count":23950,"owner_id":{{"@type":"messageSenderUser","user_id":{PROFILE_USER}}},"value_currency":"USD","value_amount":9600,"model":{{"name":"Chevy 1964","rarity":{{"@type":"upgradedGiftAttributeRarityPerMille","per_mille":30}},"sticker":{model}}},"symbol":{{"name":"Star","rarity":{{"@type":"upgradedGiftAttributeRarityPerMille","per_mille":5}},"sticker":{symbol}}},"backdrop":{{"id":{n},"name":"Amethyst","rarity":{{"@type":"upgradedGiftAttributeRarityPerMille","per_mille":15}},"colors":{{"center_color":{center},"edge_color":{edge},"symbol_color":{ink},"text_color":{text}}}}}}}}}}}"#
                 )
             })
             .collect();

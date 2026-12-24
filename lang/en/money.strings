@@ -209,6 +209,9 @@
 "lng_gift_transfer_via_blockchain" = "Send via Blockchain";
 "lng_gift_transferred_about" = "{name} was successfully transferred to {recipient}.";
 "lng_gift_transferred_title" = "Gift Transferred";
+"lng_gift_on_sale_for" = "On sale for {price}";
+"lng_gift_released_by" = "released by {name}";
+"lng_gift_unique_availability" = "{count} of {amount} issued";
 "lng_gift_unique_upgrade" = "Upgrade";
 "lng_gift_unique_value" = "Value";
 "lng_gift_unique_value_learn_more" = "learn more";
@@ -292,6 +295,9 @@
 "lng_payments_payment_method" = "Payment Method";
 "lng_payments_total_label" = "Total";
 "lng_premium_free" = "Free";
+"lng_premium_emoji_status_about" = "Emoji status is a premium feature. Other features included in **Telegram Premium**:";
+"lng_premium_emoji_status_title" = "{user} set this emoji from {link} as their current status.";
+"lng_premium_emoji_status_title_colored" = "{user} set this emoji as their current status.";
 "lng_premium_gift_per" = "{cost} / month";
 "lng_premium_gift_title" = "Gift Telegram Premium";
 "lng_premium_more_about" = "About Telegram Premium";
@@ -299,6 +305,8 @@
 "lng_premium_summary_about_gifts" = "Gifts are collectible items you can trade or showcase on your profile.";
 "lng_premium_summary_subtitle_filter_tags" = "Tag Your Chats";
 "lng_premium_summary_subtitle_gifts" = "Telegram Gifts";
+"lng_premium_summary_user_about" = "Owners of Telegram Premium accounts have exclusive access to multiple additional features.";
+"lng_premium_summary_user_title" = "{user} is a subscriber of Telegram Premium.";
 "lng_premium_unlock_emoji" = "Unlock Animated Emoji";
 "lng_premium_unlock_reactions" = "Unlock Premium Reactions";
 "lng_premium_unlock_status" = "Unlock Emoji Status";

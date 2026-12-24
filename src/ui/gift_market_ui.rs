@@ -8,6 +8,7 @@
 
 use super::app::QiroApp;
 use super::chat_theme::fill_muted;
+use super::gift_backdrop::Place;
 use super::gift_market_state::{MarketBox, OpeningFrom};
 use super::shell::{DialogKind, QiroShell};
 use crate::ui::status_note::StatusNote;
@@ -496,7 +497,8 @@ pub(super) fn collectible_grid() -> Div {
 pub(super) const GRID_TILE: f32 = 114.;
 pub(super) const GRID_TILE_HEIGHT: f32 = 118.;
 
-/// A collectible on its backdrop: the model sticker and the number.
+/// A collectible on its backdrop: the model sticker and the number
+/// on a ribbon in the right corner (the left one is free for a badge).
 pub(super) fn collectible_tile(
     app: &QiroApp,
     id: (&'static str, u64),
@@ -505,15 +507,12 @@ pub(super) fn collectible_tile(
     side: f32,
     cx: &mut Context<QiroApp>,
 ) -> Div {
-    let backdrop = &gift.backdrop;
-    let tile = if backdrop.center == 0 && backdrop.edge == 0 {
-        div().bg(fill_muted().opacity(0.35))
-    } else {
-        div().bg(linear_gradient(
-            180.,
-            linear_color_stop(rgb(backdrop.center), 0.),
-            linear_color_stop(rgb(backdrop.edge), 1.),
-        ))
+    let corners = Corners::all(px(16.));
+    let look = app.gift_look(&gift.symbol, &gift.backdrop, cx);
+    let ribbon = look.as_ref().map(|look| look.ribbon(gift.number, corners));
+    let tile = match look {
+        Some(look) => div().child(look.layer(Place::Tile, corners)),
+        None => div().bg(fill_muted().opacity(0.35)),
     };
     tile.relative()
         .w(px(side))
@@ -526,16 +525,7 @@ pub(super) fn collectible_tile(
         .pb_2()
         .gap_1()
         .child(app.gift_sticker(id, gift.model.sticker.as_ref(), side * 0.6, roots, cx))
-        .child(
-            div()
-                .absolute()
-                .top_1()
-                .left_1p5()
-                .text_xs()
-                .font_semibold()
-                .text_color(gpui_kit::white().opacity(0.85))
-                .child(format!("#{}", group_digits(i64::from(gift.number)))),
-        )
+        .children(ribbon)
 }
 
 /// One row of an explainer box: an accent icon, a title and its text

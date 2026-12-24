@@ -68,6 +68,10 @@ Desktop Authors, licensed under the GNU GPL, version 3 or later
 | `src/ui/wallet_card_view.rs`, `wallet_card_paint.rs` | `wallet/wallet_card_view.cpp`, `wallet_card_view_motion.cpp`, `wallet_card_gradient.cpp`, `wallet_content.cpp`, `wallet.style` | Rewritten in Rust for GPUI. No blur behind the card. |
 | `src/ui/month_calendar.rs`, `src/ui/drum.rs` | `ui/boxes/calendar_box.cpp`, `ui/widgets/vertical_drum_picker.cpp` | Sizes and layout, rewritten in Rust for GPUI. |
 | `src/ui/shared_media_profile.rs` (the gift ring), `src/ui/profile_cover/` | `info/profile/info_profile_top_bar.cpp`, `ui/top_background_gradient.cpp`, `ui/widgets/glare_tooltip.cpp` | The places, the glow and the glare, rewritten in Rust. |
+| `src/ui/gift_backdrop.rs`, `src/ui/profile_gift_box.rs` | `boxes/star_gift_cover_box.cpp`, `ui/top_background_gradient.cpp`, `info/peer_gifts/info_peer_gifts_common.cpp` | The pattern's places, the gradient, the number ribbon and the box's sizes, rewritten in Rust for GPUI. |
+| `src/ui/premium_ui/status_page.rs`, `feature_icons.rs` | `settings/sections/settings_premium.cpp`, `ui/effects/premium_top_bar.cpp` | The page opened from someone's emoji status and the coloured feature tiles, rewritten in Rust for GPUI. |
+| `assets/icons/telegram/premium_*.png`, `business_*.png` | `Telegram/Resources/icons/settings/premium/` | Each mask turned into a white PNG with the mask as its alpha. |
+| `src/album.rs` (`tile_picture_size`) | `ui/grouped_layout.cpp` (`GetImageScaleSizeForGeometry`) | Rewritten in Rust. |
 | `assets/icons/moka/ton-gem.svg` | `Telegram/Resources/icons/chat/mini_ton_bold.svg` | Unchanged but for the title. |
 
 ## Rust crates (compiled into the `qiro` binary)

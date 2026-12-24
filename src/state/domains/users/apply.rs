@@ -21,6 +21,11 @@ impl Session {
                     self.remember_files(std::slice::from_ref(&file));
                 }
                 let is_bot = user.is_bot;
+                crate::telegram::name_accent::remember_name(
+                    &self.account,
+                    &user.display_name(),
+                    user.accent_color_id,
+                );
                 if self.users.get(&user_id.0).map(|known| known.photo_id) != Some(user.photo_id) {
                     self.forget_user_photos(user_id.0);
                 }

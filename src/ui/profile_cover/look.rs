@@ -276,10 +276,28 @@ fn cover_glow(center: u32, edge: u32) -> Option<Arc<RenderImage>> {
     if let Some(hit) = CACHE.with(|cache| cache.try_borrow_mut().ok()?.get(&key)) {
         return Some(hit);
     }
-    let radius = GLOW_RADIUS as f32;
-    let mut image = image::RgbaImage::new(2 * GLOW_RADIUS, 2 * GLOW_RADIUS);
+    let glow = glow_image(center, edge, 2 * GLOW_RADIUS, 0.);
+    // Retired once the borrow is over: that calls into another module.
+    let evicted = CACHE.with(|cache| cache.try_borrow_mut().ok()?.insert(key, glow.clone()));
+    if let Some(old) = evicted {
+        super::super::image_budget::retire_all([old]);
+    }
+    Some(glow)
+}
+
+/// A `side` px square with `center` in its middle fading into `edge` at
+/// `margin` px from its sides.
+pub(in crate::ui) fn glow_image(
+    center: u32,
+    edge: u32,
+    side: u32,
+    margin: f32,
+) -> Arc<RenderImage> {
+    let middle = side as f32 / 2.;
+    let radius = middle - margin;
+    let mut image = image::RgbaImage::new(side, side);
     for (x, y, pixel) in image.enumerate_pixels_mut() {
-        let away = (x as f32 + 0.5 - radius).hypot(y as f32 + 0.5 - radius);
+        let away = (x as f32 + 0.5 - middle).hypot(y as f32 + 0.5 - middle);
         let t = (away / radius).min(1.);
         let mix = |shift: u32| {
             let (a, b) = (center >> shift & 0xff, edge >> shift & 0xff);
@@ -288,15 +306,9 @@ fn cover_glow(center: u32, edge: u32) -> Option<Arc<RenderImage>> {
         // BGRA for GPUI.
         *pixel = image::Rgba([mix(0), mix(8), mix(16), 255]);
     }
-    let glow = Arc::new(RenderImage::new(smallvec::SmallVec::from_buf([
+    Arc::new(RenderImage::new(smallvec::SmallVec::from_buf([
         image::Frame::new(image),
-    ])));
-    // Retired once the borrow is over: that calls into another module.
-    let evicted = CACHE.with(|cache| cache.try_borrow_mut().ok()?.insert(key, glow.clone()));
-    if let Some(old) = evicted {
-        super::super::image_budget::retire_all([old]);
-    }
-    Some(glow)
+    ])))
 }
 
 /// `card` painted with the cover: the glow around the avatar whose centre

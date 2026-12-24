@@ -4,12 +4,13 @@
 //! has more (tdesktop pages it as you scroll, `info_common_groups`).
 #![deny(clippy::indexing_slicing)]
 
+use super::list_pages::ListRow;
 use super::*;
 use gpui_kit::TestSupportExt;
 use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
 use qiro::state::{GROUPS_IN_COMMON_SEARCH_MIN, MorePage};
 
-/// The search field above the list, made when the profile opens.
+/// The search field above the list, made when the page opens.
 #[derive(Default)]
 pub(in crate::ui) struct CommonGroupsUi {
     search: Option<CommonGroupsSearch>,
@@ -33,8 +34,8 @@ impl CommonGroupsUi {
 }
 
 impl CommonGroupsUi {
-    /// The profile closed: its search field goes with it (opening a
-    /// profile makes a fresh, empty one).
+    /// The page closed: its search field goes with it (opening the page
+    /// makes a fresh, empty one).
     pub(in crate::ui) fn close(&mut self) {
         self.search = None;
     }
@@ -70,39 +71,22 @@ impl QiroApp {
         });
     }
 
-    /// The titled list of groups shared with `user_id`: rows, the search
-    /// field and the Load more row.
-    pub(in crate::ui) fn groups_in_common_section(
+    /// The «Groups in common» page: rows, the search field and the Load
+    /// more row.
+    pub(in crate::ui) fn common_groups_page(
         &self,
         user_id: i64,
-        total: i32,
         cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        let session = self.session()?;
+    ) -> AnyElement {
         let key = ProfileChatsKind::GroupsInCommon;
+        let Some(session) = self
+            .session()
+            .filter(|session| !session.profile_chat_list(key, user_id).is_empty())
+        else {
+            return self.list_page_unloaded(key, user_id, "info-common-groups-retry", cx);
+        };
         let ids = session.profile_chat_list(key, user_id);
-        if ids.is_empty() {
-            // Loading shows nothing yet; a failed fetch offers Retry.
-            return self.profile_chat_list_section(
-                key,
-                user_id,
-                trn(keys::PROFILE_COMMON_GROUPS, total.max(0)),
-                "info-common-group",
-                "info-common-groups-retry",
-                cx,
-            );
-        }
         let more_page = session.common_groups_more(user_id);
-        let count = i64::try_from(ids.len()).unwrap_or(i64::MAX);
-        let heading = div()
-            .px_2()
-            .text_xs()
-            .font_semibold()
-            .text_color(cx.theme().muted_foreground)
-            .child(trn(
-                keys::PROFILE_COMMON_GROUPS,
-                i64::from(total.max(0)).max(count),
-            ));
         let search =
             self.common_groups.search.as_ref().filter(|search| {
                 search.user_id == user_id && ids.len() > GROUPS_IN_COMMON_SEARCH_MIN
@@ -119,7 +103,7 @@ impl QiroApp {
                         .get(id)
                         .is_some_and(|chat| qiro::lang::search::matches(&query, &[&chat.title]))
             })
-            .filter_map(|id| self.profile_chat_row("info-common-group", *id, cx))
+            .filter_map(|id| self.profile_chat_row(ListRow::Group, *id, cx))
             .collect();
         let empty_search = rows.is_empty() && !query.trim().is_empty();
         let more = (more_page != MorePage::Exhausted).then(|| {
@@ -141,42 +125,39 @@ impl QiroApp {
                 .into_any_element()
             }
         });
-        Some(
-            div()
-                .flex()
-                .flex_col()
-                .w_full()
-                .gap_0p5()
-                .pt_2()
-                .child(heading)
-                .children(search.map(|search| {
-                    div()
-                        .id("info-common-groups-search")
-                        .px_2()
-                        .child(
-                            Textarea::new(&search.input)
-                                .aria_label(tr(keys::PARTICIPANT_FILTER))
-                                .h(px(40.)),
-                        )
-                        .test_support()
-                }))
-                .children(rows)
-                .when(empty_search, |column| {
-                    column.child(
-                        div()
-                            .id("info-common-groups-empty")
-                            .aria_label(tr(keys::BOT_GROUPS_NOT_FOUND))
-                            .test_support()
-                            .px_2()
-                            .py_1p5()
-                            .text_sm()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(tr(keys::BOT_GROUPS_NOT_FOUND)),
+        div()
+            .flex()
+            .flex_col()
+            .w_full()
+            .children(search.map(|search| {
+                div()
+                    .id("info-common-groups-search")
+                    .px_3()
+                    .pt_2()
+                    .pb_1()
+                    .child(
+                        Textarea::new(&search.input)
+                            .aria_label(tr(keys::PARTICIPANT_FILTER))
+                            .h(px(40.)),
                     )
-                })
-                .children(more)
-                .into_any_element(),
-        )
+                    .test_support()
+            }))
+            .children(rows)
+            .when(empty_search, |column| {
+                column.child(
+                    div()
+                        .id("info-common-groups-empty")
+                        .aria_label(tr(keys::BOT_GROUPS_NOT_FOUND))
+                        .test_support()
+                        .px(px(18.))
+                        .py_2()
+                        .text_sm()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(tr(keys::BOT_GROUPS_NOT_FOUND)),
+                )
+            })
+            .children(more.map(|more| div().px_2().child(more)))
+            .into_any_element()
     }
 
     /// Ask for the next page of groups in common.

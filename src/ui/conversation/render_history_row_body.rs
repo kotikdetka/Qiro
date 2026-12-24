@@ -49,6 +49,7 @@ impl QiroApp {
                     self.sender_status_element(
                         chrome.sender.as_ref(),
                         qiro::ids::ChatMessage::new(first.chat_id, first.id),
+                        first.sender,
                         cx,
                     )
                 });
@@ -165,6 +166,7 @@ impl QiroApp {
                 let sender_status = self.sender_status_element(
                     chrome.sender.as_ref(),
                     qiro::ids::ChatMessage::new(message.chat_id, message.id),
+                    message.sender,
                     cx,
                 );
                 let avatar = self.history_sender_avatar(chrome, message.sender, cx);

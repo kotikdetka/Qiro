@@ -68,7 +68,7 @@ impl QiroApp {
             self.demo_ui.seq.store(session.last_seq, Ordering::SeqCst);
             apply_common_groups(session, &self.demo_ui.sink, &self.demo_ui.seq);
         }
-        self.open_info_panel_target(InfoPanelTarget::User(USER), window, cx);
+        self.open_info_panel_target(InfoPanelTarget::CommonGroups(USER), window, cx);
         self.set_note(StatusNote::silent("screenshot demo — 45 groups in common"));
         cx.notify();
     }

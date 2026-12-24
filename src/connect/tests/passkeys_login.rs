@@ -264,3 +264,40 @@ mod with_webauthn {
         assert!(p.driver.finish_login(&assertion(b"2:1")).is_err());
     }
 }
+
+/// TDLib takes no phone number on the QR step: the step is dropped, and
+/// the next client is asked for the number.
+#[test]
+fn a_phone_number_over_the_qr_step_drops_the_step_first() {
+    let mut p = on_qr_screen();
+    assert!(p.driver.submit_phone("+15550100000").is_err());
+    assert_eq!(count(&p.recorder, "setAuthenticationPhoneNumber"), 0);
+
+    let first = p.driver.restart_sign_in().unwrap();
+    // A second press answers with the one already out.
+    assert_eq!(p.driver.restart_sign_in(), Ok(first));
+    assert_eq!(count(&p.recorder, "logOut"), 1);
+
+    // Refused: the step is still there and can be dropped again.
+    answer(
+        &mut p,
+        "logOut",
+        json!({"@type": "error", "code": 500, "message": "unit-test"}),
+    );
+    assert!(p.driver.session.take_logout_refusal().is_some());
+    assert!(p.driver.restart_sign_in().is_ok());
+    assert_eq!(count(&p.recorder, "logOut"), 2);
+}
+
+#[test]
+fn only_the_qr_step_is_dropped_for_a_phone_number() {
+    let mut p = on_qr_screen();
+    for state in [
+        "authorizationStateWaitPhoneNumber",
+        "authorizationStateReady",
+    ] {
+        auth(&mut p, json!({"@type": state}));
+        assert!(p.driver.restart_sign_in().is_err(), "{state}");
+    }
+    assert_eq!(count(&p.recorder, "logOut"), 0);
+}

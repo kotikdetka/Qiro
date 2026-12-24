@@ -82,7 +82,7 @@ const TILE_STOPS: [(f32, u32); 5] = [
 ];
 
 /// The tile colour at `at` (0 = first row, 1 = last).
-fn tile_color(at: f32) -> Hsla {
+pub(in crate::ui) fn tile_color(at: f32) -> Hsla {
     let at = at.clamp(0., 1.);
     let channel = |c: u32, shift: u32| ((c >> shift) & 0xff) as f32;
     let mut prev = (0.0_f32, 0xf38926_u32);

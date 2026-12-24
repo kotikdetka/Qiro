@@ -17,7 +17,6 @@ pub(in crate::ui) fn row_badges(
     has_reactions: bool,
     has_mentions: bool,
     badge_scale: f32,
-    cx: &App,
 ) -> impl IntoElement + use<> {
     div()
         .flex()
@@ -27,9 +26,7 @@ pub(in crate::ui) fn row_badges(
         .when(has_reactions, |this| this.child(reaction_badge(muted, ink)))
         .when(has_mentions, |this| this.child(mention_badge(ink)))
         .map(|this| match unread_indicator {
-            Some((count, dot)) => {
-                this.child(unread_pill(id, count, dot, muted, ink, badge_scale, cx))
-            }
+            Some((count, dot)) => this.child(unread_pill(id, count, dot, muted, ink, badge_scale)),
             None if pinned && !has_mentions && !has_reactions => {
                 this.child(row_glyph(IconName::Pin, muted_fg))
             }
