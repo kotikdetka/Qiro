@@ -115,8 +115,7 @@ impl DocOrigin {
 
 /// A document row (tdesktop `HistoryDocument`): a round action disc —
 /// download, progress ring with cancel, open, or retry — then the name and
-/// a compact meta line ("450 KB · PDF", "1.2 MB of 3.4 MB") carrying the
-/// secondary actions (Show in folder, Pause/Resume).
+/// its size ("450 KB", "1.2 MB of 3.4 MB") with Retry or Pause/Resume.
 pub(in crate::ui) fn document_chip(
     row_id: u64,
     doc: &qiro::telegram::envelope::DocumentContent,
@@ -160,7 +159,6 @@ pub(in crate::ui) fn document_chip(
     let progress = file.and_then(|f| f.download_progress());
     let size = file.map(|f| f.display_size()).unwrap_or(0);
     let size_label = format_bytes(size);
-    let kind = document_kind_label(&doc.file_name, &doc.mime_type);
     let meta = if downloading_now {
         let done = file.map(|f| f.local.downloaded_size()).unwrap_or(0);
         let mut text = match (done > 0, size_label.is_empty()) {
@@ -180,11 +178,7 @@ pub(in crate::ui) fn document_chip(
     } else if failed_now {
         tr(keys::Q_MISC_DOWNLOAD_FAILED).to_string()
     } else {
-        [size_label.as_str(), kind.as_str()]
-            .into_iter()
-            .filter(|part| !part.is_empty())
-            .collect::<Vec<_>>()
-            .join(" · ")
+        size_label.clone()
     };
     let name = if doc.file_name.is_empty() {
         tr(keys::ATTACH_DOCUMENT).to_string()
@@ -197,20 +191,20 @@ pub(in crate::ui) fn document_chip(
         (cx.theme().primary, gpui_kit::white())
     };
     let (disc_icon, disc_label) = if ready {
-        (gpui_kit::assets::IconName::File, tr(keys::Q_MISC_OPEN))
+        (document_glyph(), tr(keys::Q_MISC_OPEN))
     } else if downloading_now {
         (
-            gpui_kit::assets::IconName::X,
+            Icon::new(gpui_kit::assets::IconName::X).size(px(20.)),
             tr(keys::Q_MISC_CANCEL_DOWNLOAD),
         )
     } else if failed_now {
         (
-            gpui_kit::assets::IconName::RotateCcw,
+            Icon::new(gpui_kit::assets::IconName::RotateCcw).size(px(20.)),
             tr(keys::Q_MISC_RETRY_DOWNLOAD),
         )
     } else {
         (
-            gpui_kit::assets::IconName::ArrowDown,
+            Icon::new(gpui_kit::assets::IconName::ArrowDown).size(px(20.)),
             tr(keys::MEDIA_DOWNLOAD),
         )
     };
@@ -249,7 +243,7 @@ pub(in crate::ui) fn document_chip(
                 ),
             )
         })
-        .child(Icon::new(disc_icon).size(px(20.)).text_color(disc_fg))
+        .child(disc_icon.text_color(disc_fg))
         .on_click(cx.listener(move |this, _, _, cx| primary_action(this, cx)));
     let link_color = (!outgoing).then_some(cx.theme().primary);
     let link = |id: (&'static str, u64), label: &'static str| {
@@ -319,14 +313,6 @@ pub(in crate::ui) fn document_chip(
                         .gap_x_2()
                         .text_xs()
                         .child(div().opacity(0.7).child(meta))
-                        .when(ready, |this| {
-                            this.child(
-                                link(("doc-action", row_id), tr(keys::Q_MISC_SHOW_IN_FOLDER))
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.reveal_downloaded_file(file_id, cx);
-                                    })),
-                            )
-                        })
                         .when(failed_now, |this| {
                             this.child(
                                 link(("doc-action", row_id), tr(keys::Q_MISC_RETRY)).on_click(
@@ -352,22 +338,9 @@ pub(in crate::ui) fn document_chip(
         .into_any_element()
 }
 
-/// Short type tag for a document row: the file extension ("PDF", "ZIP"),
-/// else the MIME subtype, else nothing.
-pub(in crate::ui) fn document_kind_label(file_name: &str, mime_type: &str) -> String {
-    let ext = std::path::Path::new(file_name)
-        .extension()
-        .and_then(|ext| ext.to_str())
-        .filter(|ext| !ext.is_empty() && ext.len() <= 6);
-    match ext {
-        Some(ext) => ext.to_ascii_uppercase(),
-        None => mime_type
-            .split('/')
-            .nth(1)
-            .filter(|sub| !sub.is_empty() && sub.len() <= 12)
-            .map(str::to_ascii_uppercase)
-            .unwrap_or_default(),
-    }
+/// The filled sheet of a loaded file (`historyFileInDocument`, 32 px).
+pub(in crate::ui) fn document_glyph() -> Icon {
+    Icon::empty().path("icons/document-fill.svg").size(px(32.))
 }
 
 /// MED3: display name for a downloads-manager row — the document's
@@ -403,27 +376,7 @@ pub(in crate::ui) fn download_display_name(session: &Session, file_id: i32) -> S
 pub(in crate::ui) fn format_bytes(n: i64) -> String {
     if n <= 0 {
         String::new()
-    } else if n < 1024 {
-        tr_with(keys::Q_MISC_B, &[("n", &n.to_string())])
-    } else if n < 1024 * 1024 {
-        tr_with(keys::Q_MISC_KB, &[("n_1024", &(n / 1024).to_string())])
     } else {
-        tr_with(
-            keys::Q_CORE_MB_3,
-            &[("n", &format!("{:.1}", n as f64 / (1024.0 * 1024.0)))],
-        )
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::document_kind_label;
-
-    #[test]
-    fn document_kind_prefers_extension_then_mime_subtype() {
-        assert_eq!(document_kind_label("report.pdf", "application/pdf"), "PDF");
-        assert_eq!(document_kind_label("notes", "text/plain"), "PLAIN");
-        assert_eq!(document_kind_label("", ""), "");
-        assert_eq!(document_kind_label("weird.verylongext", ""), "");
+        qiro::telegram::envelope::format_size_text(n)
     }
 }

@@ -277,16 +277,18 @@ impl QiroApp {
                 div()
                     .flex()
                     .items_center()
-                    .gap_3()
+                    .gap(px(16.))
                     .flex_none()
-                    .h(px(52.))
+                    .h(px(56.))
                     .px_1()
                     .child(crate::ui::chat_row::chat_avatar(
                         &name,
                         photo.as_deref(),
-                        40.,
+                        42.,
                     ))
-                    .child(div().flex_1().min_w_0().text_base().truncate().child(name))
+                    .child(crate::ui::chrome::person_row::person_lines(
+                        name, "", false, cx,
+                    ))
                     .child(
                         Button::new(format!("gc-invite-{uid}"))
                             .label(tr(keys::GROUP_CALL_INVITE_BUTTON))

@@ -208,8 +208,8 @@ impl QiroApp {
                     .id(("send-as-row", index))
                     .flex()
                     .items_center()
-                    .gap_3()
-                    .h(px(48.))
+                    .gap(px(16.))
+                    .h(px(56.))
                     .px_2()
                     .rounded(px(16.))
                     .role(gpui_kit::Role::MenuItemRadio)
@@ -226,22 +226,16 @@ impl QiroApp {
                     .child(div().when(locked, |d| d.opacity(0.6)).child(chat_avatar(
                         &title,
                         photo.as_deref(),
-                        36.,
+                        42.,
                     )))
                     .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .flex()
-                            .flex_col()
-                            .when(locked, |d| d.opacity(0.6))
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .font_medium()
-                                    .child(super::bidi_line::name_line(title)),
-                            )
-                            .child(div().text_xs().text_color(muted).child(status)),
+                        crate::ui::chrome::person_row::person_lines(
+                            title,
+                            status.to_string(),
+                            false,
+                            cx,
+                        )
+                        .when(locked, |d| d.opacity(0.6)),
                     )
                     .when(locked, |row| {
                         row.child(

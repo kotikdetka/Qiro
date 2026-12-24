@@ -266,9 +266,9 @@ fn message_centre(
         hits.iter()
             .find_map(|(ix, bounds)| match app.history.rows.get(*ix) {
                 Some(crate::ui::HistoryRow::Single(inputs)) if inputs.message.id == id => {
-                    // Off the bubble, low in the row, clear of the hover toolbar
+                    // Off the bubble, low in the row: a day label may top it
                     // and where the selection overlay takes the press.
-                    let y = bounds.bottom() - px(35.);
+                    let y = bounds.bottom() - px(10.);
                     Some(if inputs.message.is_outgoing {
                         point(bounds.left() + px(6.), y)
                     } else {

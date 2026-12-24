@@ -163,6 +163,8 @@ pub(super) static ESC_LAYERS: &[EscLayer] = &[
             cx.notify();
         }
     ),
+    layer!("music", |app| app.music.is_open(), |app, window, cx| app
+        .step_out_of_music(window, cx)),
     // The gallery inside the profile box: Esc goes back to the profile first.
     layer!(
         "profile-modal-media",
@@ -346,17 +348,6 @@ pub(super) static ESC_LAYERS: &[EscLayer] = &[
         |app| app.share.forward.is_some(),
         |app, window, cx| app.clear_forward(window, cx)
     ),
-    layer!(
-        "forward-result",
-        |app| app.chat_ui.forward_result.is_some(),
-        |app, _, cx| {
-            app.chat_ui.forward_result = None;
-            app.set_note(StatusNote::silent(tr(
-                keys::Q_MISC_FORWARD_RESULT_DISMISSED,
-            )));
-            cx.notify();
-        }
-    ),
     // Side panels beside the conversation go last: they are not modal.
     layer!(
         "downloads-panel",
@@ -479,7 +470,6 @@ pub(super) static WINDOW_LAYERS: &[&str] = &[
     "pending-reply",
     "pending-edit",
     "pending-forward",
-    "forward-result",
 ];
 
 /// The layers drawn in a call window: the screen privacy box (over the
@@ -497,7 +487,6 @@ const BEHIND_SETTINGS: &[&str] = &[
     "pending-reply",
     "pending-edit",
     "pending-forward",
-    "forward-result",
     "downloads-panel",
     "info-panel",
 ];

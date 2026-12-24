@@ -14,6 +14,7 @@
 //! Cloudflare relays on third parties' domains are left out on purpose.
 #![deny(clippy::indexing_slicing)]
 
+pub mod fallback;
 mod pump;
 mod routes;
 #[cfg(test)]

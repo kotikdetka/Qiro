@@ -21,7 +21,7 @@ pub(super) struct HeaderIdentity {
     /// Messages (the bookmark instead of a photo).
     pub(super) avatar: Option<(ChatId, bool)>,
     pub(super) title: String,
-    pub(super) verify_icon: Option<PathBuf>,
+    pub(super) verify_icon: Option<ImageSource>,
     pub(super) badges: Vec<qiro::peer_badge::TitleBadge>,
     /// The chat whose emoji status the badges draw.
     pub(super) status_owner: i64,

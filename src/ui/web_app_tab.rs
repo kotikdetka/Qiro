@@ -4,7 +4,6 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::search_ui::search_result_row;
 use gpui_kit::component::button::*;
 use gpui_kit::component::*;
 use gpui_kit::*;
@@ -85,36 +84,33 @@ impl QiroApp {
             .data()
             .map(|ids| self.rows_matching(ids, query))
             .unwrap_or_default();
-        let mut block = div().id("search-apps").flex().flex_col().gap_2();
+        let mut block = div().id("search-apps").flex().flex_col();
         let section =
             |heading: &str, rows: Vec<AppRow>, prefix: &'static str, cx: &mut Context<Self>| {
                 let mut section = div()
                     .flex()
                     .flex_col()
-                    .gap_1()
-                    .child(div().text_xs().font_semibold().child(heading.to_string()));
+                    .mx(-px(self.density().sidebar_inset_x))
+                    .child(crate::ui::search_ui::search_section_heading(
+                        heading.to_string(),
+                        cx,
+                    ));
                 for row in rows {
+                    // A bot's chat id is its user id.
                     let bot_id = row.bot_id;
-                    let open = self.mini_app_open_for(bot_id);
-                    let photo = self.chat_photo_for_row(ChatId(bot_id));
-                    let subtitle = if open {
+                    let status = if self.mini_app_open_for(bot_id) {
                         tr(keys::Q_MEDIA_OPEN_NOW).to_string()
                     } else {
                         row.subtitle
                     };
-                    section = section.child(
-                        search_result_row(
-                            (prefix, bot_id as u64),
-                            row.title,
-                            subtitle,
-                            None,
-                            query,
-                            photo,
-                            self.list_row_corners(cx),
-                            cx,
-                            move |this, _, cx| this.open_main_web_app(bot_id, "", cx),
-                        ), // A bot's chat id is its user id.,
-                    );
+                    section = section.child(self.search_peer_row(
+                        (prefix, bot_id as u64),
+                        ChatId(bot_id),
+                        row.title,
+                        Some(status),
+                        cx,
+                        move |this, _, cx| this.open_main_web_app(bot_id, "", cx),
+                    ));
                 }
                 section
             };

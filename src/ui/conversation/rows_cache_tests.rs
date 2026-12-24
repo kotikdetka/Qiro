@@ -77,10 +77,14 @@ fn compact_spacing_remeasures_the_open_history_without_replacing_rows(cx: &mut T
         frames(&mut vcx);
         let now = heights(&mut vcx);
         if density == Density::Compact {
+            // Only the space between messages shrinks, so a row may keep
+            // its height.
             assert!(
-                now.iter()
-                    .zip(&initial)
-                    .all(|(compact, standard)| compact < standard),
+                now != initial
+                    && now
+                        .iter()
+                        .zip(&initial)
+                        .all(|(compact, standard)| compact <= standard),
                 "{now:?} vs {initial:?}"
             );
         } else {

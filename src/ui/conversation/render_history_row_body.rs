@@ -22,6 +22,8 @@ impl QiroApp {
         &self,
         row: &HistoryRow,
         corner: crate::ui::history::CornerActions,
+        // Settings → Appearance: font size + bubble/plain style.
+        look: BubbleLook,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let shared = &self.history.shared;
@@ -32,11 +34,10 @@ impl QiroApp {
         let session = self.session();
         let files = session.map_or(&no_files, |s| &s.media.files);
         let downloading = session.map_or(&no_ids, |s| &s.media.downloads);
-        // Settings → Appearance: font size + bubble/plain style.
-        let look = self.bubble_look(cx);
         match row {
             HistoryRow::Album {
                 album_id,
+                run_start,
                 messages,
                 chrome,
                 ..
@@ -141,9 +142,17 @@ impl QiroApp {
                         cx,
                     )
                 };
-                match frame {
+                let row = match frame {
                     Some(frame) => self.album_row_frame(frame, row, cx),
                     None => row,
+                };
+                if *run_start {
+                    div()
+                        .pt(px(self.density().sender_gap))
+                        .child(row)
+                        .into_any_element()
+                } else {
+                    row
                 }
             }
             HistoryRow::Single(inputs) => {

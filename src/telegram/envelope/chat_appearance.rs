@@ -26,6 +26,8 @@ pub struct WornGift {
     pub id: i64,
     /// Its name with the number ("Low Rider #10003").
     pub title: String,
+    /// Its unique name ("LowRider-10003"), which `getUpgradedGift` takes.
+    pub name: String,
     pub text: u32,
     pub center: u32,
     pub edge: u32,
@@ -46,6 +48,11 @@ impl WornGift {
             id: int64(kind.get("upgraded_gift_id")).unwrap_or(0),
             title: kind
                 .get("gift_title")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string(),
+            name: kind
+                .get("gift_name")
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_string(),
@@ -128,7 +135,7 @@ mod tests {
         );
         let gift = ChatProfileLook::parse(&json!({
             "emoji_status": {"type": {"@type": "emojiStatusTypeUpgradedGift", "upgraded_gift_id": "41",
-                "gift_title": "Low Rider #10003", "model_custom_emoji_id": "9",
+                "gift_title": "Low Rider #10003", "gift_name": "LowRider-10003", "model_custom_emoji_id": "9",
                 "symbol_custom_emoji_id": "12", "backdrop_colors": {"@type": "upgradedGiftBackdropColors",
                 "center_color": 1, "edge_color": 2, "symbol_color": 3, "text_color": 4}}}
         }));
@@ -138,6 +145,7 @@ mod tests {
             Some(WornGift {
                 id: 41,
                 title: "Low Rider #10003".to_string(),
+                name: "LowRider-10003".to_string(),
                 text: 4,
                 center: 1,
                 edge: 2,

@@ -117,7 +117,7 @@ pub(in crate::ui) fn location_row(
         body = body.child(
             div()
                 .text_xs()
-                .text_color(accent())
+                .text_color(crate::ui::message_text::quote_ink())
                 .child(live.status_label()),
         );
     } else if location.accuracy_m > 0 {
@@ -143,7 +143,7 @@ pub(in crate::ui) fn location_row(
         div()
             .id(("location-open-map", row_id))
             .text_sm()
-            .text_color(accent())
+            .text_color(crate::ui::message_text::quote_ink())
             .role(gpui_kit::Role::Button)
             .aria_label(tr(keys::Q_MISC_OPEN_LOCATION_IN_MAPS))
             .tab_index(0)
@@ -210,7 +210,7 @@ pub(in crate::ui) fn venue_row(
             div()
                 .id(("venue-open-map", row_id))
                 .text_sm()
-                .text_color(accent())
+                .text_color(crate::ui::message_text::quote_ink())
                 .role(gpui_kit::Role::Button)
                 .aria_label(tr(keys::Q_MISC_OPEN_VENUE_IN_MAPS))
                 .tab_index(0)

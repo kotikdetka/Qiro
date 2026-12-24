@@ -512,7 +512,22 @@ impl<S: JsonSender> ConnectDriver<S> {
                         reply_to.as_ref(),
                         &send_options,
                     ),
-                    None => send_text(extra, chat_id, topic_id, caption, reply_to, &send_options),
+                    None => {
+                        let json =
+                            send_text(extra, chat_id, topic_id, caption, reply_to, &send_options);
+                        let ghost = snapshot
+                            .reply_to
+                            .as_ref()
+                            // Secret chats have no quotes.
+                            .filter(|_| !is_secret)
+                            .and_then(|reply| {
+                                crate::ghost_reply::GhostQuote::of(&self.session, reply)
+                            });
+                        match ghost {
+                            Some(quote) => quote.before(json),
+                            None => json,
+                        }
+                    }
                 }
             }
             _ => {

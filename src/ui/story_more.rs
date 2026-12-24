@@ -756,7 +756,7 @@ impl QiroApp {
                     .text_center()
                     .text_sm()
                     .text_color(chrome::secondary())
-                    .child(tr(keys::Q_MEDIA_NO_CHATS_FOUND)),
+                    .child(tr(keys::BOT_CHATS_NOT_FOUND)),
             );
         }
         for (chat_id, title, avatar) in rows {

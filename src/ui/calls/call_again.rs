@@ -312,7 +312,9 @@ impl QiroApp {
                 div()
                     .flex()
                     .flex_col()
-                    .gap_0p5()
+                    .gap(px(3.))
+                    .text_size(px(13.))
+                    .line_height(px(18.))
                     .min_w_0()
                     .flex_1()
                     .child(
@@ -342,7 +344,6 @@ impl QiroApp {
                             .flex()
                             .items_center()
                             .gap_1()
-                            .text_sm()
                             .text_color(cx.theme().muted_foreground)
                             .child(Icon::new(arrow).size(px(14.)).text_color(arrow_color))
                             .child(div().truncate().child(status)),

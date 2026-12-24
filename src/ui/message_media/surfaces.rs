@@ -293,12 +293,49 @@ thread_local! {
     static BLURRED: std::cell::RefCell<OffRender<(u64, u64), Arc<RenderImage>>> = std::cell::RefCell::new(
         OffRender::new(256, |old| crate::ui::image_budget::retire_all([old])),
     );
+    static BLURRED_FILES: std::cell::RefCell<OffRender<PathBuf, Arc<RenderImage>>> = std::cell::RefCell::new(
+        OffRender::new(32, |old| crate::ui::image_budget::retire_all([old])),
+    );
+}
+
+/// The picture file at `path`, blurred like [`blurred_preview`] off the UI
+/// thread. Telegram Desktop scales it to 40 px first.
+pub(in crate::ui) fn blurred_file(path: PathBuf) -> ImageSource {
+    use crate::ui::image_decode::{DecodeSize, decode_file};
+    ImageSource::Custom(Arc::new(move |window, cx| {
+        let file = path.clone();
+        let make = move || blur_small(&decode_file(&file, DecodeSize { short_edge: 40. }).ok()?);
+        made_or_start(&BLURRED_FILES, path.clone(), make, window, cx).map(Ok)
+    }))
+}
+
+/// What fills a frame around a picture shown whole in it: its `blurred`
+/// copy, darkened (`FillBlurredBackground`).
+pub(super) fn blurred_under(blurred: ImageSource, corners: MediaCorners) -> Div {
+    div()
+        .absolute()
+        .inset_0()
+        .child(
+            img(blurred)
+                .absolute()
+                .inset_0()
+                .size_full()
+                .map(|this| corners.round(this))
+                .object_fit(ObjectFit::Cover),
+        )
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .map(|this| corners.round(this))
+                .bg(gpui_kit::black().opacity(48. / 255.)),
+        )
 }
 
 /// The minithumbnail scaled up and Gaussian-blurred off the UI thread,
 /// cached per message and minithumbnail: an edit that replaces the media
 /// gets a new one.
-fn blurred_preview(row_id: u64, jpeg: Arc<[u8]>) -> ImageSource {
+pub(in crate::ui) fn blurred_preview(row_id: u64, jpeg: Arc<[u8]>) -> ImageSource {
     let key = (row_id, content_hash(&jpeg));
     ImageSource::Custom(Arc::new(move |window, cx| {
         let jpeg = jpeg.clone();
@@ -314,11 +351,15 @@ fn content_hash(bytes: &[u8]) -> u64 {
 }
 
 fn blur(jpeg: &[u8]) -> Option<Arc<RenderImage>> {
-    let small = image::load_from_memory(jpeg).ok()?.to_rgba8();
+    blur_small(&image::load_from_memory(jpeg).ok()?.to_rgba8())
+}
+
+/// A picture already scaled down (about 40 px), scaled up and blurred.
+fn blur_small(small: &image::RgbaImage) -> Option<Arc<RenderImage>> {
     let (w, h) = small.dimensions();
     let scale = 160.0 / w.max(h).max(1) as f32;
     let large = image::imageops::resize(
-        &small,
+        small,
         ((w as f32 * scale) as u32).max(1),
         ((h as f32 * scale) as u32).max(1),
         image::imageops::FilterType::Triangle,

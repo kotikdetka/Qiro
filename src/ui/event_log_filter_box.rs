@@ -17,7 +17,7 @@ use qiro::lang::{keys, tr};
 use qiro::telegram::envelope::MessageSender;
 
 /// Side of an administrator's photo in the filter.
-const ADMIN_AVATAR: f32 = 28.;
+const ADMIN_AVATAR: f32 = 42.;
 
 /// The open filter box: the choices so far and the administrators offered.
 #[derive(Debug, Clone, PartialEq)]
@@ -276,7 +276,9 @@ impl QiroApp {
                                 photo.as_deref(),
                                 px(ADMIN_AVATAR),
                             ))
-                            .child(super::bidi_line::name_line(name)),
+                            .child(crate::ui::chrome::person_row::person_lines(
+                                name, "", false, cx,
+                            )),
                     )
                     .on_click(cx.listener(move |this, &on, _, cx| {
                         this.edit_event_log_filter(cx, |draft, _| draft.toggle_admin(user_id, on));

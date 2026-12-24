@@ -155,10 +155,60 @@ impl QiroApp {
         })
     }
 
+    /// The words, or how they are doing.
+    fn lyrics_body(
+        &self,
+        text: &LyricsText,
+        track: ChatMessage,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let pos_ms = (self.active_position_secs().unwrap_or(0.).max(0.) * 1000.) as u64;
+        let (ink, muted) = (cx.theme().foreground, cx.theme().muted_foreground);
+        match text {
+            LyricsText::Ready(lyrics) if lyrics.synced => {
+                synced_lines(lyrics.clone(), pos_ms, ink, cx)
+            }
+            LyricsText::Ready(lyrics) => plain_lines(lyrics, ink),
+            LyricsText::Failed => status_line(tr(keys::Q_AV_LYRICS_FAILED), muted)
+                .id("lyrics-retry")
+                .cursor_pointer()
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.ask_lyrics(track, cx);
+                    cx.notify();
+                }))
+                .into_any_element(),
+            LyricsText::Missing => {
+                status_line(tr(keys::Q_AV_LYRICS_MISSING), muted).into_any_element()
+            }
+            LyricsText::Loading => {
+                status_line(tr(keys::Q_AV_LYRICS_LOADING), muted).into_any_element()
+            }
+        }
+    }
+
+    /// The words beside the cover in the music player, asked for by
+    /// themselves.
+    pub(in crate::ui) fn lyrics_column(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if matches!(self.playback.player.lyrics, LyricsPanel::Closed)
+            && self.demo_session.is_none()
+            && self.active_playback_kind() == PlaybackKind::Audio
+            && let Some(track) = self.active_playback_key()
+        {
+            self.ask_lyrics(track, cx);
+        }
+        let shown = self.lyrics_shown(cx)?;
+        Some(self.lyrics_body(&shown.text, shown.track, cx))
+    }
+
     /// The panel over the history's right side, while it is open and music
     /// plays. It slides in from the edge and back out.
     pub(in crate::ui) fn lyrics_panel(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let state = self.lyrics_shown(cx);
+        // The open music player shows the words itself.
+        let state = if self.music.is_open() {
+            None
+        } else {
+            self.lyrics_shown(cx)
+        };
         let now = surface_reveal::now();
         let animate = surface_reveal::animate(cx);
         let presence = &mut self.frame.surfaces.lyrics;
@@ -173,7 +223,6 @@ impl QiroApp {
             subtitle,
             text,
         } = value;
-        let pos_ms = (self.active_position_secs().unwrap_or(0.).max(0.) * 1000.) as u64;
         let insets = self.conversation_frame().insets();
         let theme = cx.theme();
         let ink = theme.foreground;
@@ -234,26 +283,7 @@ impl QiroApp {
                     }),
             );
 
-        let body = match &text {
-            LyricsText::Ready(lyrics) if lyrics.synced => {
-                synced_lines(lyrics.clone(), pos_ms, ink, cx)
-            }
-            LyricsText::Ready(lyrics) => plain_lines(lyrics, ink),
-            LyricsText::Failed => status_line(tr(keys::Q_AV_LYRICS_FAILED), muted)
-                .id("lyrics-retry")
-                .cursor_pointer()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.ask_lyrics(track, cx);
-                    cx.notify();
-                }))
-                .into_any_element(),
-            LyricsText::Missing => {
-                status_line(tr(keys::Q_AV_LYRICS_MISSING), muted).into_any_element()
-            }
-            LyricsText::Loading => {
-                status_line(tr(keys::Q_AV_LYRICS_LOADING), muted).into_any_element()
-            }
-        };
+        let body = self.lyrics_body(&text, track, cx);
 
         Some(
             div()

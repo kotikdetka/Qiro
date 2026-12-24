@@ -79,6 +79,18 @@ impl Session {
         })
     }
 
+    /// The kept deleted message, as stored or as its row still shows it.
+    pub(crate) fn ghost_copy(&self, chat_id: ChatId, message_id: MessageId) -> Option<KeptCopy> {
+        kept_history::deleted_in(chat_id.0)
+            .into_iter()
+            .find(|copy| copy.message_id == message_id.0)
+            .map(|copy| self.named(copy))
+            .or_else(|| {
+                self.reply_target(chat_id, message_id)
+                    .map(|message| self.kept_copy(chat_id.0, message))
+            })
+    }
+
     /// Of the `ids` TDLib deleted, the ones to drop from the views: a
     /// message someone else wrote is kept as a copy and stays.
     pub(crate) fn keep_deleted_rows(

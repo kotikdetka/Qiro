@@ -35,11 +35,13 @@
   source chat's draft and is not restored later. The reply bar is kept only
   while the target chat is open (and back in the source chat); opening any
   other chat drops it.
-- Reply bar: a "Reply options" menu with Update Quote, Reply in Another Chat,
-  Show in Chat and Do Not Reply (`reply_options.rs`). The title names the
+- Reply bar: a click opens "Reply to Message" (`DialogKind::ReplyOptions`,
+  `src/ui/reply_options_ui.rs`) with the message on top and Reply in Another
+  Chat, Show in Chat and Do Not Reply under it (`reply_options.rs`). Save keeps
+  the picked quote, Cancel puts back the earlier one. The title names the
   source chat when it differs from the open one ("Reply to Maya Chen from
   Studio standup").
-- Update Quote: Qiro has no selectable text inside a bar, so the picker lists
+- Update Quote: Qiro has no selectable text inside a dialog, so the bubble shows
   the message split into lines and sentences (`quote_segments`, UTF-16
   positions, 1024 character cap). One click sets the quote, another click on
   the chosen part clears it.
@@ -71,7 +73,7 @@ platform specific.
   quote, schema constructors), the reply model, the driver send, quote
   segmentation, option lists, the footer wording and the pack lookup.
 - Demo captures with English fixtures: `ready-reply-elsewhere` (the chooser),
-  `ready-reply-quote` (the quote picker) and `ready-reply-external` (the reply
+  `ready-reply-elsewhere` with `QIRO_DEMO_REPLY=options` (the options) and `ready-reply-external` (the reply
   bar in the target chat).
 
 Not verified: a live send of an external reply, since no real messages are

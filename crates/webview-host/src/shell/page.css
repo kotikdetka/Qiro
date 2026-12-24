@@ -149,7 +149,6 @@ html:not(.overlay-mode) #popup-backdrop {
 html.keys .icon-button:focus-visible,
 html.keys .bottom-button:focus-visible,
 html.keys .error-button:focus-visible,
-html.keys .menu-item:focus-visible,
 html.keys .popup-button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;

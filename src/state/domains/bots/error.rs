@@ -139,16 +139,14 @@ impl Session {
                 }
             }
             // Bots slice: a failed `@botname` lookup lands on the entry
-            // that waits for this request, so the composer shows an honest
-            // hint; an entry replaced since (a newer lookup) is untouched.
+            // that waits for this request, so the next edit asks
+            // again; an entry replaced since (a newer lookup) is untouched.
             Some(RequestPurpose::Bots(BotsPurpose::ResolveInlineBot)) => {
                 if let Some(asked) = pending
                     && let Some(username) = self.bots.inline_bot_asked(asked.id).map(str::to_string)
                 {
-                    self.bots.set_inline_bot(InlineBotResolve::Failed {
-                        reason: format!("could not find @{username} (error {})", err.code),
-                        username,
-                    });
+                    self.bots
+                        .set_inline_bot(InlineBotResolve::Failed { username });
                 }
             }
             _ => {}

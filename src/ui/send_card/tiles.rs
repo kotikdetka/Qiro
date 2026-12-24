@@ -1,20 +1,18 @@
 //! The send card's previews: each photo and video message drawn the way it
 //! will be sent (tdesktop's album preview in the send box), with its
-//! controls on a dark pill that reads over any picture, and the files as
-//! rows with a thumbnail, name and size.
-//!
-//! A tile's controls are buttons, one click each: Edit, the spoiler toggle,
-//! the cover, Remove. Only a tile too narrow for them folds them into one
-//! menu, and a video with a cover has a menu for changing or clearing it.
+//! controls on a dark pill that reads over any picture (⋮ with everything a
+//! picture does, ✕ beside it), and the files as rows with a thumbnail, name
+//! and size.
 #![deny(clippy::indexing_slicing)]
 
-use super::layout::{MESSAGE_GAP, MOSAIC_WIDTH, TrayLayout, message_tiles};
+use super::layout::{MESSAGE_GAP, TrayLayout, album_tiles, lone_picture, lone_plate};
+use super::options::timer_label;
+use super::spoiler::hidden_picture;
 use crate::ui::app::QiroApp;
 use crate::ui::composer_sends::TrayItem;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenu, PopupMenuItem};
-use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
@@ -23,20 +21,17 @@ use gpui_kit::{black, white};
 use qiro::album::{AlbumRect, layout_bounds};
 use qiro::composer::{AttachmentKind, ComposerAttachment, is_gif_path, session_allows_cover};
 use qiro::lang::{keys, tr, tr_with};
+use qiro::telegram::requests::SelfDestructSend;
 
-/// Rounding of a tile; a mosaic's tiles share it.
-const TILE_RADIUS: f32 = 14.;
+/// Rounding of a plate and of a mosaic's outer corners.
+const TILE_RADIUS: f32 = 6.;
+/// What stands over a picture: the controls, the length, the timer
+/// (Telegram Desktop `roundedBg`, `#00000056`).
+const OVER_PICTURE: f32 = 86. / 255.;
 /// The corners a mosaic's tiles share with each other.
 const INNER_RADIUS: f32 = 2.;
 /// A file row's thumbnail.
 const FILE_THUMB: f32 = 40.;
-/// The room one control takes on a tile's pill, and the room the pill
-/// keeps around them: its own padding, its inset from the tile's edge and
-/// some of the picture left in view beside it.
-#[cfg(test)]
-const CONTROL_WIDTH: i32 = 22;
-#[cfg(test)]
-const PILL_CHROME: i32 = 32;
 
 /// One thing a tile's controls do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,6 +45,8 @@ pub(super) enum TileAction {
     Cover {
         chosen: bool,
     },
+    /// The self-destruct timer, with the one in effect.
+    Timer(Option<SelfDestructSend>),
     Remove,
 }
 
@@ -59,89 +56,73 @@ pub(super) enum EditKind {
     Video,
 }
 
-#[cfg(test)]
-/// How a tile `width` wide shows `actions`: each on its own button, or all
-/// in one menu when they don't fit (a menu of one is that one button).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum TileControls {
-    Buttons,
-    Menu,
-}
-
-#[cfg(test)]
-impl TileControls {
-    pub(super) fn for_tile(width: i32, actions: usize) -> Self {
-        let needed = PILL_CHROME + CONTROL_WIDTH * i32::try_from(actions).unwrap_or(i32::MAX / 64);
-        if actions < 2 || width >= needed {
-            Self::Buttons
-        } else {
-            Self::Menu
-        }
-    }
-}
-
 impl QiroApp {
     #[inline(never)]
     pub(super) fn send_card_media(
         &self,
         layout: &TrayLayout,
-        max_height: i32,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         if layout.media.is_empty() {
             return None;
         }
-        let max_width = layout.max_width();
-        // Messages that do not fit beside each other wrap: the box scrolls
-        // down, never sideways.
-        let mut strip = div()
+        // One message under another, each as wide as the previews.
+        let mut stack = div()
+            .relative()
             .flex()
-            .flex_wrap()
-            .justify_center()
-            .items_start()
-            .gap(px(MESSAGE_GAP as f32))
-            .max_w(px(MOSAIC_WIDTH as f32));
+            .flex_col()
+            .items_center()
+            .gap(px(MESSAGE_GAP as f32));
         for message in &layout.media {
-            let sizes: Vec<(i32, i32)> = message
-                .iter()
-                .map(|index| self.send_card_tile_size(*index))
-                .collect();
-            let tiles = message_tiles(&sizes, max_height, max_width);
+            let mut drawn: Vec<(usize, AlbumRect, (i32, i32))> = Vec::with_capacity(message.len());
+            if let [index] = message.as_slice() {
+                let grows = self
+                    .pending_attachments()
+                    .get(*index)
+                    .is_some_and(|attachment| attachment.kind != AttachmentKind::Photo);
+                let picture = lone_picture(self.send_card_tile_size(*index), grows);
+                drawn.push((*index, lone_plate(picture), picture));
+            } else {
+                let sizes: Vec<(i32, i32)> = message
+                    .iter()
+                    .map(|index| self.send_card_tile_size(*index).unwrap_or((4, 3)))
+                    .collect();
+                for ((tile, index), size) in
+                    album_tiles(&sizes).into_iter().zip(message).zip(&sizes)
+                {
+                    let picture = qiro::album::tile_picture_size(*size, (tile.width, tile.height));
+                    drawn.push((*index, tile, picture));
+                }
+            }
+            let tiles: Vec<AlbumRect> = drawn.iter().map(|(_, tile, _)| *tile).collect();
             let (width, height) = layout_bounds(&tiles);
+            let first = message.first().copied().unwrap_or_default();
             let mut block = div()
+                .debug_selector(move || format!("send-card-message-{first}"))
                 .relative()
                 .flex_none()
                 .w(px(width as f32))
                 .h(px(height as f32));
-            for (tile, index) in tiles.iter().zip(message) {
-                let corners = TileCorners::of(tile, (width, height));
-                block = block.child(self.send_card_tile(*index, tile, corners, cx));
+            for (index, tile, picture) in drawn {
+                let corners = TileCorners::of(&tile, (width, height));
+                block = block.child(self.send_card_tile(index, &tile, picture, corners, cx));
             }
-            let first = message.first().copied().unwrap_or_default();
-            // An album taller than its room scrolls (`narrowest_album`). The
-            // scroll area fills what it is given, so it is given the
-            // message's own size.
-            strip = strip.child(
-                div()
-                    .id(("send-card-message", first as u64))
-                    .debug_selector(move || format!("send-card-message-{first}"))
-                    .flex_none()
-                    .w(px(width as f32))
-                    .h(px(height.min(max_height) as f32))
-                    .rounded(px(TILE_RADIUS))
-                    .child(block)
-                    .overflow_y_scrollbar(),
-            );
+            stack = stack.child(block);
         }
-        Some(strip.into_any_element())
+        let stars = self.pending_send().paid_stars;
+        Some(
+            stack
+                .when(self.tray_paid_price_set(), |stack| {
+                    stack.child(price_tag(stars))
+                })
+                .into_any_element(),
+        )
     }
 
-    /// The picture size a tile is laid out by: the photo's, the video's
-    /// first frame, or a guess while it is read.
-    fn send_card_tile_size(&self, index: usize) -> (i32, i32) {
-        let Some(attachment) = self.pending_attachments().get(index) else {
-            return (4, 3);
-        };
+    /// The picture size a tile is laid out by: the photo's or the video's
+    /// first frame; `None` while it is read.
+    fn send_card_tile_size(&self, index: usize) -> Option<(i32, i32)> {
+        let attachment = self.pending_attachments().get(index)?;
         let size = match attachment.kind {
             AttachmentKind::VideoNote => Some((1, 1)),
             AttachmentKind::Video => self
@@ -153,7 +134,7 @@ impl QiroApp {
                 .map(|frame| (frame.width, frame.height)),
             _ => self.tray_photo_size(attachment),
         };
-        size.map_or((4, 3), |(width, height)| {
+        size.map(|(width, height)| {
             (
                 i32::try_from(width).unwrap_or(i32::MAX),
                 i32::try_from(height).unwrap_or(i32::MAX),
@@ -166,6 +147,7 @@ impl QiroApp {
         &self,
         index: usize,
         tile: &AlbumRect,
+        (dw, dh): (i32, i32),
         corners: TileCorners,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -207,15 +189,14 @@ impl QiroApp {
                 (false, duration) => duration,
             }
         };
-        let (dw, dh) = if round {
-            (tile.width, tile.height)
-        } else {
-            qiro::album::tile_picture_size(
-                self.send_card_tile_size(index),
-                (tile.width, tile.height),
-            )
-        };
         let fills = (dw, dh) == (tile.width, tile.height);
+        let (left, top) = ((tile.width - dw) / 2, (tile.height - dh) / 2);
+        // Media for a price is hidden whole (tdesktop `hasPrice()`).
+        let hidden = attachment.spoiler || self.tray_paid_price_set();
+        let timer = self
+            .self_destruct_picker_visible()
+            .then(|| self.pending_send().self_destruct)
+            .flatten();
         let theme = cx.theme();
         let (muted_bg, muted_fg) = (theme.muted, theme.muted_foreground);
         let icon = match attachment.kind {
@@ -230,18 +211,28 @@ impl QiroApp {
             .w(px(tile.width as f32))
             .h(px(tile.height as f32))
             .overflow_hidden()
-            .map(|this| corners.round(this, round))
-            .bg(muted_bg)
+            .map(|this| corners.round(this))
+            // A round video stands on the box itself.
+            .when(!round, |this| this.bg(muted_bg))
             .map(|this| match picture {
                 Some(path) => this.child(
-                    img(path)
+                    div()
                         .absolute()
-                        .left(px((tile.width - dw) as f32 / 2.))
-                        .top(px((tile.height - dh) as f32 / 2.))
+                        .left(px(left as f32))
+                        .top(px(top as f32))
                         .w(px(dw as f32))
                         .h(px(dh as f32))
-                        .object_fit(ObjectFit::Cover)
-                        .when(fills, |this| corners.round(this, round)),
+                        .overflow_hidden()
+                        .clip_rounded()
+                        .when(fills, |this| corners.round(this))
+                        .when(round, |this| this.rounded_full())
+                        .map(|this| {
+                            if hidden {
+                                this.child(hidden_picture(path))
+                            } else {
+                                this.child(img(path).size_full().object_fit(ObjectFit::Cover))
+                            }
+                        }),
                 ),
                 None => this.child(
                     div()
@@ -253,9 +244,16 @@ impl QiroApp {
                         .child(crate::ui::pressable::row_icon(icon).text_color(muted_fg)),
                 ),
             })
-            .when(attachment.spoiler, |this| {
-                this.child(spoiler_veil(corners, round))
-            })
+            .when_some(
+                timer.filter(|_| dw > 2 * TIMER_BADGE && dh > 2 * TIMER_BADGE),
+                |this, timer| {
+                    this.child(
+                        timer_badge(timer)
+                            .left(px((left + 4) as f32))
+                            .top(px((top + 4) as f32)),
+                    )
+                },
+            )
             .when(reading, |this| {
                 this.child(
                     div()
@@ -277,13 +275,11 @@ impl QiroApp {
                 this.child(
                     div()
                         .absolute()
-                        // Clear of the tile's rounded corner (14), so the
-                        // corner never clips the length.
                         .bottom(px(8.))
                         .left(px(8.))
                         .px_1p5()
                         .rounded_full()
-                        .bg(black().opacity(0.55))
+                        .bg(black().opacity(OVER_PICTURE))
                         .text_xs()
                         .font_medium()
                         .text_color(white())
@@ -319,7 +315,7 @@ impl QiroApp {
             .items_center()
             .p(px(1.))
             .rounded_full()
-            .bg(black().opacity(0.55));
+            .bg(black().opacity(OVER_PICTURE));
         // Qiro: everything a tile does sits behind ⋮, Remove beside it.
         let menu_actions: Vec<TileAction> = actions
             .iter()
@@ -351,8 +347,15 @@ impl QiroApp {
                         }
                     })
                     .tooltip(tr(keys::Q_CHAT_MORE))
-                    .dropdown_menu(move |popup, _, _| {
-                        tile_menu(popup, menu_item.clone(), &menu_actions, owner.clone())
+                    .dropdown_menu(move |popup, window, cx| {
+                        tile_menu(
+                            popup,
+                            menu_item.clone(),
+                            &menu_actions,
+                            owner.clone(),
+                            window,
+                            cx,
+                        )
                     }),
             )
         })
@@ -400,6 +403,9 @@ impl QiroApp {
             actions.push(TileAction::Cover {
                 chosen: attachment.extras.cover.is_some(),
             });
+        }
+        if self.self_destruct_picker_visible() {
+            actions.push(TileAction::Timer(self.pending_send().self_destruct));
         }
         actions.push(TileAction::Remove);
         actions
@@ -482,8 +488,6 @@ impl QiroApp {
                 .flex_col()
                 .gap_1()
                 .w_full()
-                .max_h(px(4. * (FILE_THUMB + 8.)))
-                .overflow_y_scroll()
                 .children(rows)
                 .into_any_element(),
         )
@@ -512,11 +516,7 @@ impl QiroApp {
             || self.composer_sends.reads.media.is_reading(&attachment.path);
         let meta = self.send_card_file_meta(attachment);
         let theme = cx.theme();
-        let (accent_bg, accent_fg, muted) = (
-            theme.primary.opacity(0.12),
-            theme.primary,
-            theme.muted_foreground,
-        );
+        let (disc, muted) = (theme.primary, theme.muted_foreground);
         Some(
             div()
                 .id(("send-card-file", index as u64))
@@ -533,15 +533,14 @@ impl QiroApp {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .bg(accent_bg)
+                        // The disc of the file it will be in the chat.
+                        .when(picture.is_none(), |this| this.rounded_full().bg(disc))
                         .map(|this| match picture {
                             Some(path) => {
                                 this.child(img(path).size_full().object_fit(ObjectFit::Cover))
                             }
                             None => this.child(
-                                Icon::new(IconName::File)
-                                    .size(px(20.))
-                                    .text_color(accent_fg),
+                                crate::ui::message_media::document_glyph().text_color(white()),
                             ),
                         }),
                 )
@@ -581,28 +580,17 @@ impl QiroApp {
         )
     }
 
-    /// "PDF · 1.2 MB" (tdesktop's file row: extension and size).
+    /// "1,2 MB", as the sent file will say.
     fn send_card_file_meta(&self, attachment: &ComposerAttachment) -> String {
-        let size = self
-            .composer_sends
+        self.composer_sends
             .reads
             .file_sizes
             .done(&attachment.path)
             .copied()
-            .flatten();
-        let extension = attachment
-            .path
-            .extension()
-            .and_then(|ext| ext.to_str())
-            .map(str::to_uppercase);
-        let size = size
-            .and_then(|bytes| i64::try_from(bytes).ok())
-            .map(qiro::telegram::envelope::format_size_text);
-        [extension, size]
-            .into_iter()
             .flatten()
-            .collect::<Vec<_>>()
-            .join(" · ")
+            .and_then(|bytes| i64::try_from(bytes).ok())
+            .map(qiro::telegram::envelope::format_size_text)
+            .unwrap_or_default()
     }
 }
 
@@ -628,10 +616,7 @@ impl TileCorners {
         }
     }
 
-    fn round<E: Styled>(self, element: E, full: bool) -> E {
-        if full {
-            return element.rounded_full();
-        }
+    fn round<E: Styled>(self, element: E) -> E {
         let radius = |outer: bool| px(if outer { TILE_RADIUS } else { INNER_RADIUS });
         element
             .rounded_tl(radius(self.tl))
@@ -651,26 +636,63 @@ fn on_media(button: Button, cx: &App) -> Button {
     button.custom(style).small().rounded_full()
 }
 
-/// A hidden spoiler: darkened under tdesktop's drifting specks, the way
-/// the chat will show it.
-fn spoiler_veil(corners: TileCorners, round: bool) -> AnyElement {
+/// The side of the smallest timer badge: a picture under twice that shows
+/// none.
+const TIMER_BADGE: i32 = 20;
+
+/// The self-destruct timer over the picture's corner: "30s", or a 1 in a
+/// dashed ring for one view (`PaintMediaTtlBadge`).
+fn timer_badge(timer: SelfDestructSend) -> Div {
+    let badge = div()
+        .absolute()
+        .h(px(TIMER_BADGE as f32))
+        .min_w(px(TIMER_BADGE as f32))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .bg(black().opacity(OVER_PICTURE))
+        .text_size(px(13.))
+        .text_color(white());
+    match timer {
+        SelfDestructSend::Immediately => badge
+            .child(
+                Icon::new(IconName::CircleDashed)
+                    .absolute()
+                    .size(px(16.))
+                    .text_color(white()),
+            )
+            .child(div().text_size(px(9.)).font_semibold().child("1")),
+        SelfDestructSend::Timer(seconds) => badge
+            .px(px(8.))
+            .child(qiro::media_viewer::seconds_tiny(i64::from(seconds))),
+    }
+}
+
+/// "Unlock for 50 Stars" in the middle of the hidden media (`paidTagLabel`,
+/// 16 and 6 around it).
+fn price_tag(stars: i64) -> impl IntoElement {
     div()
         .absolute()
         .inset_0()
-        .map(|this| corners.round(this, round))
-        .bg(black().opacity(0.45))
+        .flex()
+        .items_center()
+        .justify_center()
         .child(
-            crate::ui::anim_layer::painter(
-                crate::ui::spoiler_fx::specks_fps(),
-                |bounds, window| {
-                    crate::ui::spoiler_fx::paint_media_specks(bounds, window);
-                },
-            )
-            .absolute()
-            .inset_0()
-            .size_full(),
+            div()
+                .debug_selector(|| "send-card-price-tag".to_string())
+                .px(px(16.))
+                .py(px(6.))
+                .rounded_full()
+                .bg(black().opacity(OVER_PICTURE))
+                .text_size(px(14.))
+                .font_semibold()
+                .text_color(white())
+                .child(tr_with(
+                    keys::Q_OPS_UNLOCK_FOR_STARS,
+                    &[("stars", &stars.to_string())],
+                )),
         )
-        .into_any_element()
 }
 
 impl EditKind {
@@ -690,12 +712,14 @@ fn spoiler_label(hidden: bool) -> &'static str {
     }
 }
 
-/// Everything a narrow tile does, in one menu.
+/// Everything a tile does, in one menu.
 fn tile_menu(
     mut menu: PopupMenu,
     item: TrayItem,
     actions: &[TileAction],
     owner: WeakEntity<QiroApp>,
+    window: &mut Window,
+    cx: &mut Context<PopupMenu>,
 ) -> PopupMenu {
     for action in actions {
         let owner = owner.clone();
@@ -726,6 +750,13 @@ fn tile_menu(
                     }),
             ),
             TileAction::Cover { chosen } => cover_items(menu, item, chosen, owner),
+            TileAction::Timer(current) => menu.submenu_with_icon(
+                Some(IconName::Timer.into()),
+                tr(keys::TTL_PERIOD_MENU),
+                window,
+                cx,
+                move |menu, _, _| timer_items(menu, current, owner.clone()),
+            ),
             TileAction::Remove => menu.separator().item(
                 PopupMenuItem::new(tr(keys::BOX_REMOVE))
                     .icon(IconName::X)
@@ -772,4 +803,28 @@ fn cover_items(
                 });
             }),
     )
+}
+
+/// The timer's values and what they mean (`FillMediaTtlMenu`).
+fn timer_items(
+    menu: PopupMenu,
+    current: Option<SelfDestructSend>,
+    owner: WeakEntity<QiroApp>,
+) -> PopupMenu {
+    QiroApp::SELF_DESTRUCT_CHOICES
+        .into_iter()
+        .fold(menu, |menu, choice| {
+            let owner = owner.clone();
+            menu.item(
+                PopupMenuItem::new(timer_label(choice))
+                    .checked(choice == current)
+                    .on_click(move |_, _, cx| {
+                        let _ = owner.update(cx, |this, cx| {
+                            this.set_composer_self_destruct(choice, cx);
+                        });
+                    }),
+            )
+        })
+        .separator()
+        .label(tr(keys::TTL_PERIOD_HINT))
 }

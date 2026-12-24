@@ -15,10 +15,13 @@ use qiro::composer::ComposerSnapshot;
 use qiro::ids::ChatId;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::share_box::{ChatSend, ShareSend, share_done_label};
+use qiro::state::{ChatSummary, Session};
 use qiro::telegram::envelope::ChatKind;
 
 use super::forward_stage::ForwardStage;
 use super::reply_options_ui::ReplyPanel;
+use super::shell::DialogKind;
+
 impl QiroApp {
     pub(super) fn toggle_share_destination(&mut self, id: ChatId, cx: &mut Context<Self>) {
         self.share.toggle_tick(id);
@@ -38,25 +41,75 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// Enter in the share box search toggles the first match, which is the
-    /// only result once the query narrows the list (tdesktop
-    /// `ShareBox::Inner::selectActive`). Ctrl/Cmd+Enter sends instead
-    /// (`setSubmittedCallback`), see `submit_share_from_search`.
-    pub(super) fn activate_first_forward_destination(&mut self, cx: &mut Context<Self>) {
+    /// A click on a row (`rowClicked` in `ShowForwardMessagesBox`): with
+    /// nothing ticked the chat is taken at once, Saved Messages by sending
+    /// there and any other chat by opening it with the forward bar. With
+    /// something ticked it ticks or unticks the row.
+    pub(super) fn pick_share_destination(
+        &mut self,
+        id: ChatId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.share.tick_count() > 0 {
+            self.toggle_share_destination(id, cx);
+            return;
+        }
+        self.share.toggle_tick(id);
+        if self.session().is_some_and(|s| s.is_saved_messages(id)) {
+            // A comment typed before everything was unticked is out of
+            // sight, so it must not go along.
+            self.share
+                .comment_input
+                .update(cx, |input, cx| input.set_value("", window, cx));
+            self.submit_share(ShareSend::Normal, window, cx);
+        } else {
+            self.share_continue_in_chat(window, cx);
+        }
+        // Refused: the box stays as it was, with nothing ticked.
+        if self.share.is_ticked(id) {
+            self.share.toggle_tick(id);
+        }
+        self.close_kit_dialog_if_done(DialogKind::ForwardBox, window, cx);
+    }
+
+    /// Enter in the share box search does what a click on the first row
+    /// does. Ctrl/Cmd+Enter sends instead (`setSubmittedCallback`), see
+    /// `submit_share_from_search`.
+    pub(super) fn activate_first_forward_destination(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let query = self.share.search_input.read(cx).value().to_string();
         let first = self
             .session()
-            .and_then(|session| session.share_destinations(&query).into_iter().next())
+            .and_then(|session| self.share_box_chats(session, &query).into_iter().next())
             .map(|chat| chat.id);
         if let Some(first) = first {
-            self.toggle_share_destination(first, cx);
+            self.pick_share_destination(first, window, cx);
         }
     }
 
-    /// Ctrl/Cmd+Enter in the share box search: send to the ticked chats.
+    /// The chats the box lists: the search's while something is typed,
+    /// else the folder tab's.
+    pub(super) fn share_box_chats<'a>(
+        &self,
+        session: &'a Session,
+        query: &str,
+    ) -> Vec<&'a ChatSummary> {
+        match self.share.forward.folder() {
+            Some(folder) if query.trim().is_empty() => session.share_folder_destinations(folder),
+            _ => session.share_destinations(query),
+        }
+    }
+
+    /// Ctrl/Cmd+Enter in the share box search, Enter in its comment: send
+    /// to the ticked chats.
     pub(super) fn submit_share_from_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.share.tick_count() > 0 {
             self.submit_share(ShareSend::Normal, window, cx);
+            self.close_kit_dialog_if_done(DialogKind::ForwardBox, window, cx);
         }
     }
 
@@ -333,24 +386,20 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// "Hide captions" (`remove_caption`), which only copies can drop.
+    /// "Hide captions" (`remove_caption`). Only copies can drop them, so
+    /// hiding them hides the names too; showing them leaves the names.
     pub(super) fn toggle_forward_remove_caption(&mut self, cx: &mut Context<Self>) {
-        if let Some(draft) = self.share.forward.draft_mut()
-            && draft.send_copy
-        {
-            draft.remove_caption.toggle();
+        if let Some(draft) = self.share.forward.draft_mut() {
+            draft.remove_caption = !draft.remove_caption;
+            draft.send_copy |= draft.remove_caption;
         }
         cx.notify();
     }
 
-    /// "Change recipient": reopen the share box with the current chat
-    /// ticked; Cancel there returns to the bar.
+    /// "Change recipient": reopen the share box; Cancel there returns to
+    /// the bar.
     pub(super) fn change_forward_recipient(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let dest = self.share.forward.bar_shown();
         self.open_forward_picker(window, cx);
-        if let Some(dest) = dest {
-            self.share.toggle_tick(dest);
-        }
         cx.notify();
     }
 }

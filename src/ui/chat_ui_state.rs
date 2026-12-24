@@ -245,10 +245,6 @@ pub(crate) struct ChatUi {
     /// "Save as HTML" with "Ask where to save" on: the folder picker of
     /// this chat's selection, while it is open.
     pub(super) html_save: super::selection_html::HtmlSave,
-    /// The banner for the last `forwardMessages` answer of this chat's
-    /// forward (Dismiss or Esc ends it). The chat's own: another chat starts
-    /// without it, and a window that does not show the chat draws none.
-    pub(super) forward_result: Option<qiro::state::ForwardResult>,
     /// "Save Selected": waiting for the folder the user picks. The picker's
     /// task lives in the stage, so a chat change drops it with the selection.
     pub(super) save_selection: super::selection_mode::SaveSelection,
@@ -405,7 +401,7 @@ impl ChatUi {
             Some(bar)
                 if (bar.reply.chat_id, bar.reply.message_id) == (next.chat_id, next.message_id) =>
             {
-                bar.panel
+                bar.panel.clone()
             }
             _ => ReplyPanel::None,
         };
@@ -423,7 +419,7 @@ impl ChatUi {
     pub(super) fn reply_panel(&self) -> ReplyPanel {
         self.pending_reply
             .as_ref()
-            .map_or(ReplyPanel::None, |bar| bar.panel)
+            .map_or(ReplyPanel::None, |bar| bar.panel.clone())
     }
 
     /// Open `panel` for the reply shown, in place of the one open (one

@@ -1,6 +1,6 @@
-//! The forward panel follows tdesktop's share box: Enter toggles the first
-//! match and Send exists only while a chat is ticked (needs the
-//! `demo-capture` feature for gpui-kit's test support).
+//! The forward box follows tdesktop's `ShowForwardMessagesBox`: Enter and a
+//! click take the chat at once, or tick it while others are ticked (needs
+//! the `demo-capture` feature for gpui-kit's test support).
 use crate::ui::app::QiroApp;
 use crate::ui::keybindings::bind_keys;
 use crate::ui::screenshot_demo::ScreenshotDemo;
@@ -34,7 +34,7 @@ fn new_app(cx: &mut TestAppContext) -> (Entity<QiroApp>, Entity<QiroShell>, Visu
 }
 
 #[gpui_kit::test]
-fn enter_toggles_the_first_match_and_does_not_send(cx: &mut TestAppContext) {
+fn enter_ticks_the_first_match_beside_other_ticks_and_never_sends(cx: &mut TestAppContext) {
     let (app, _shell, mut vcx) = new_app(cx);
     let vcx = &mut vcx;
     app.update_in(vcx, |app, window, cx| {
@@ -56,15 +56,39 @@ fn enter_toggles_the_first_match_and_does_not_send(cx: &mut TestAppContext) {
             );
         app.open_forward_picker(window, cx);
         assert_eq!(app.share.tick_count(), 0);
-        app.activate_first_forward_destination(cx);
-        assert_eq!(app.share.tick_count(), 1);
-        // A second Enter unticks it again (selectActive toggles); it never sends.
-        app.activate_first_forward_destination(cx);
-        assert_eq!(app.share.tick_count(), 0);
-        assert!(app.share.forward.picker_open());
         // Ctrl+Enter with nothing ticked does nothing.
         app.submit_share_from_search(window, cx);
         assert!(app.share.forward.picker_open());
+        let chats: Vec<ChatId> = {
+            let session = app.demo_session.as_ref().expect("demo session");
+            app.share_box_chats(session, "")
+                .iter()
+                .map(|chat| chat.id)
+                .collect()
+        };
+        app.share.toggle_tick(chats[1]);
+        app.activate_first_forward_destination(window, cx);
+        assert!(app.share.is_ticked(chats[0]));
+        app.activate_first_forward_destination(window, cx);
+        assert!(!app.share.is_ticked(chats[0]));
+        assert!(app.share.forward.picker_open());
+        // With nothing ticked Enter takes the chat: its forward bar waits.
+        app.share.toggle_tick(chats[1]);
+        let target = chats
+            .iter()
+            .copied()
+            .find(|id| {
+                !app.demo_session
+                    .as_ref()
+                    .is_some_and(|session| session.is_saved_messages(*id))
+            })
+            .expect("a chat to forward to");
+        app.pick_share_destination(target, window, cx);
+        assert!(!app.share.forward.picker_open());
+        assert!(matches!(
+            app.share.forward,
+            crate::ui::forward_stage::ForwardStage::Bar { dest, .. } if dest == target
+        ));
     });
 }
 

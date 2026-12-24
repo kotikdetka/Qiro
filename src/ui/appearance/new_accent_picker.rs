@@ -455,8 +455,8 @@ impl QiroApp {
         }));
     }
 
-    /// "Open Telegram links with Qiro": opt-in default handler for `tg:`
-    /// links (`qiro::link_handler`). Qiro never claims it on its own.
+    /// "Open Telegram links with Qiro": default handler for `tg:` links
+    /// (`qiro::link_handler`), taken at start until switched off here.
     /// Windows/Linux get a switch; macOS cannot hand the scheme back to
     /// another app, so it gets a one-way "Make default" button.
     pub(in crate::ui) fn general_link_handler_section(
@@ -502,6 +502,7 @@ impl QiroApp {
                 .disabled(unavailable)
                 .accessibility_label(tr(keys::Q_PREFS_OPEN_TELEGRAM_LINKS_WITH_QIRO))
                 .on_click(cx.listener(|this, &on, _, cx| {
+                    this.set_chat_prefs(cx, |prefs| prefs.open_telegram_links = on);
                     let result = if on {
                         link_handler::make_default()
                     } else {

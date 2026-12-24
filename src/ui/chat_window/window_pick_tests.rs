@@ -82,6 +82,7 @@ fn a_sticker_picked_in_a_chat_window_skips_the_business_start_page(cx: &mut Test
         thumb_file_id: None,
         thumb_width: 0,
         thumb_height: 0,
+        needs_repainting: false,
         premium: None,
     };
     let taken = scoped(&h, Some(OTHER), cx, |app, cx| {

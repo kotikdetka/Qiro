@@ -186,6 +186,7 @@ mod update_batch;
 mod voice_restricted;
 mod web_apps;
 mod widgets;
+mod worn_gift;
 
 pub(crate) use calls::{READY_CALL_JSON, group_call_test_driver};
 pub(crate) use drafts_polls::{POLL_CLOSED_JSON, POLL_OPEN_JSON};

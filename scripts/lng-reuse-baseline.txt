@@ -162,7 +162,6 @@ qro_misc_connection_connecting
 qro_misc_copy
 qro_misc_corners_none
 qro_misc_custom
-qro_misc_dismiss
 qro_misc_forward_to
 qro_misc_game
 qro_misc_hide
@@ -277,7 +276,6 @@ qro_ops_call_incoming
 qro_ops_call_outgoing
 qro_ops_call_voice
 qro_ops_change_recipient
-qro_ops_chats_selected
 qro_ops_checking
 qro_ops_clear
 qro_ops_clear_all
@@ -294,7 +292,6 @@ qro_ops_export_photos
 qro_ops_export_stickers
 qro_ops_export_videos
 qro_ops_failed
-qro_ops_forward_to
 qro_ops_from
 qro_ops_group_call
 qro_ops_hanging_up

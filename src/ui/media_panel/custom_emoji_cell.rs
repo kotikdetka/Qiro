@@ -18,7 +18,6 @@ impl QiroApp {
         // drawn at its cell's pixel size by the sticker player. Rows the list
         // built beyond the viewport (overdraw) hold still and do not ask
         // the frame clock for redraws.
-        let file_id = item.file_id;
         // The reaction selector is this panel in reaction mode, with its own
         // switch (tdesktop `EmojiListWidget::powerSavingFlag`).
         let flag = if self.pickers.media_panel.reaction().is_some() {
@@ -26,6 +25,7 @@ impl QiroApp {
         } else {
             qiro::power_saving::Flag::EmojiPanel
         };
+        let ink = crate::ui::chat_theme::text_primary().into();
         // Battery and animations: the emoji panel shows stills.
         let saving = qiro::power_saving::on(flag);
         let layered = self
@@ -33,13 +33,8 @@ impl QiroApp {
             .filter(|_| on_screen && !saving)
             .and_then(|layer| {
                 crate::ui::anim_layer::with_layer(Some(&layer), || {
-                    let view = self.custom_emoji_view(
-                        file_id,
-                        item.format,
-                        CUSTOM_EMOJI_SIZE,
-                        Part::Chrome,
-                        cx,
-                    )?;
+                    let view =
+                        self.custom_emoji_view(&item, ink, CUSTOM_EMOJI_SIZE, Part::Chrome, cx)?;
                     let frames = crate::ui::anim_layer::frames(view);
                     Some(frames.size(px(CUSTOM_EMOJI_SIZE)).into_any_element())
                 })
@@ -47,15 +42,9 @@ impl QiroApp {
         let animated = if saving || layered.is_some() {
             None
         } else if on_screen {
-            self.custom_emoji_image(file_id, item.format, CUSTOM_EMOJI_SIZE, Part::Chrome, cx)
+            self.custom_emoji_image(&item, ink, CUSTOM_EMOJI_SIZE, Part::Chrome, cx)
         } else {
-            self.custom_emoji_image_parked(
-                file_id,
-                item.format,
-                CUSTOM_EMOJI_SIZE,
-                Part::Chrome,
-                cx,
-            )
+            self.custom_emoji_image_parked(&item, ink, CUSTOM_EMOJI_SIZE, Part::Chrome, cx)
         };
         let still = self.panel_still(&item);
         let premium = self.session().is_some_and(|s| s.my_is_premium());

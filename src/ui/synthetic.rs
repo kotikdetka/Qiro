@@ -761,7 +761,6 @@ fn message_bubble_with_quote(
         .id(("row", row.id))
         .group(MEDIA_TIME_GROUP)
         .w_full()
-        .py_0p5()
         .child(message)
         .into_any_element()
 }

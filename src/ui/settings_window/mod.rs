@@ -107,8 +107,8 @@ impl SubPage {
 
 /// Where a window over the chats starts and how tall it may grow: under
 /// the title bar with mokaGram's gap (`layer_top`), the same gap below.
-/// Windows hang from there and grow down with their content; only
-/// questions stand in the middle.
+/// Cards with pages (Settings, the profile, Stars) hang from there and grow
+/// down with their content; every other window stands in the middle.
 pub(in crate::ui) fn window_place(window: &Window, cx: &App) -> (Pixels, Pixels) {
     let height = window.viewport_size().height;
     let gap = px(crate::ui::earn::layer_top(f32::from(height)));
@@ -124,20 +124,21 @@ pub(in crate::ui) fn settings_card_size(window: &Window, cx: &App) -> (Pixels, P
     (w, window_place(window, cx).1.min(px(900.)))
 }
 
-/// A box over an open card (Settings, the profile): `BOX_INSET` in from
-/// the card's top and sides, so that the card shows around it.
+/// A box over an open card (Settings, the profile): in the middle of the
+/// window, `BOX_INSET` in from the card's sides, so that the card shows
+/// around it.
 pub(in crate::ui) fn as_nested_box(
     dialog: gpui_kit::component::dialog::Dialog,
     card_width: Pixels,
     window: &Window,
     cx: &App,
 ) -> gpui_kit::component::dialog::Dialog {
-    let (top, room) = window_place(window, cx);
+    let (_, room) = window_place(window, cx);
     let w = card_width - px(2. * BOX_INSET);
     dialog
         .w(w)
         .max_w(w)
-        .margin_top(top + px(BOX_INSET))
+        .centered()
         .max_h(room - px(2. * BOX_INSET))
 }
 

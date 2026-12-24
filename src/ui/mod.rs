@@ -207,6 +207,7 @@ mod history_row;
 mod keybindings;
 mod keyboard_home;
 mod menu_states;
+mod music;
 mod playback;
 mod player_bar;
 
@@ -338,6 +339,7 @@ pub mod early_connect;
 mod edit_media_tools;
 mod emoji_bar;
 mod emoji_effect;
+mod emoji_ink;
 mod emoji_sets;
 mod emoji_sprites;
 mod emoji_style_demo;

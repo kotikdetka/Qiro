@@ -1,4 +1,4 @@
-//! The edit, reply and forward bars above the composer sliding open and
+//! The edit, reply, forward and link bars above the composer sliding open and
 //! shut (`surface_reveal`), so the composer grows and shrinks instead of
 //! jumping. Telegram Desktop shows its field header at once
 //! (`FieldHeader::updateVisible`, `history_view_compose_controls.cpp`);
@@ -8,14 +8,14 @@
 
 use crate::ui::app::QiroApp;
 use crate::ui::surface_reveal::{self, Attached, Presence, slide_open};
+use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
-/// A bar's height until it was laid out once: icon row plus two lines.
-const BAR_GUESS: Pixels = px(46.);
-/// The forward bar: a title, two lines and the option checkboxes.
-const FORWARD_BAR_GUESS: Pixels = px(110.);
-/// The composer column's `gap_2`.
-const COLUMN_GAP: Pixels = px(8.);
+/// A bar's height until it was laid out once.
+const BAR_GUESS: Pixels = px(super::BAR_HEIGHT);
+/// A circle of the split row and the gap to the field pill.
+const FIELD_INSET: f32 =
+    crate::ui::chrome::EXTRAS_COMPOSER_SIDE + crate::ui::chrome::EXTRAS_COMPOSER_GAP;
 
 impl QiroApp {
     /// The surface's scope: the open chat, so a bar never slides out of
@@ -50,71 +50,64 @@ impl QiroApp {
         drawn
     }
 
-    /// The edit bar, sliding open over the composer when an edit starts
-    /// and shut when it ends.
-    pub(in crate::ui) fn composer_edit_bar_slot(
+    /// The bars over the composer's row, each sliding open when it comes and
+    /// shut when it goes. `split`: the row is circles around a field pill
+    /// and the bars are as wide as that pill, from its left edge (`button`:
+    /// one stands before it).
+    pub(in crate::ui) fn composer_bars(
         &self,
+        split: bool,
+        button: bool,
         cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        let drawn = self.follow_bar(
-            &self.frame.surfaces.edit_bar,
-            self.chat_ui
-                .pending_edit()
-                .map(qiro::composer::ComposerEdit::for_display),
-            cx,
-        )?;
-        let content = self
-            .composer_edit_banner(&drawn.value, cx)
-            .into_any_element();
-        Some(slide_open(
-            content,
-            drawn.shown,
-            self.frame.surfaces.edit_bar_size.height.clone(),
-            BAR_GUESS,
-            COLUMN_GAP,
-            Attached::Bottom,
-        ))
-    }
-
-    /// The reply bar, likewise.
-    pub(in crate::ui) fn composer_reply_bar_slot(
-        &self,
-        cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        let drawn = self.follow_bar(
-            &self.frame.surfaces.reply_bar,
-            self.chat_ui.reply().cloned(),
-            cx,
-        )?;
-        let content = self
-            .composer_reply_banner(&drawn.value, cx)
-            .into_any_element();
-        Some(slide_open(
-            content,
-            drawn.shown,
-            self.frame.surfaces.reply_bar_size.height.clone(),
-            BAR_GUESS,
-            COLUMN_GAP,
-            Attached::Bottom,
-        ))
-    }
-
-    /// The forward bar, likewise. Its content comes from the forward
-    /// draft, which is still there while the bar slides shut.
-    pub(in crate::ui) fn forward_bar_slot(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let drawn = self.follow_bar(
-            &self.frame.surfaces.forward_bar,
+    ) -> Vec<AnyElement> {
+        let surfaces = &self.frame.surfaces;
+        let mut bars: Vec<AnyElement> = Vec::new();
+        let gap = self.composer_bar_gap();
+        let mut add = |content: AnyElement, shown: f32, size: &surface_reveal::Measured| {
+            let content = div()
+                .flex()
+                .flex_col()
+                .when(split, |this| {
+                    let side = px(FIELD_INSET);
+                    this.mr(side).when(button, |this| this.ml(side))
+                })
+                .child(content);
+            bars.push(slide_open(
+                content.into_any_element(),
+                shown,
+                size.height.clone(),
+                BAR_GUESS,
+                gap,
+                Attached::Bottom,
+            ));
+        };
+        // The forward bar's lines come from the forward draft, which is
+        // still there while the bar slides shut.
+        if let Some(drawn) = self.follow_bar(
+            &surfaces.forward_bar,
             self.forward_bar_here().then_some(()),
             cx,
-        )?;
-        let content = self.forward_bar(cx).into_any_element();
-        Some(slide_open(
-            content,
-            drawn.shown,
-            self.frame.surfaces.forward_bar_size.height.clone(),
-            FORWARD_BAR_GUESS,
-            COLUMN_GAP,
-            Attached::Bottom,
-        ))
+        ) {
+            let bar = self.forward_bar(cx).into_any_element();
+            add(bar, drawn.shown, &surfaces.forward_bar_size);
+        }
+        let edit = self
+            .chat_ui
+            .pending_edit()
+            .map(qiro::composer::ComposerEdit::for_display);
+        if let Some(drawn) = self.follow_bar(&surfaces.edit_bar, edit, cx) {
+            let bar = self.composer_edit_banner(&drawn.value, cx);
+            add(bar, drawn.shown, &surfaces.edit_bar_size);
+        }
+        let reply = self.chat_ui.reply().cloned();
+        if let Some(drawn) = self.follow_bar(&surfaces.reply_bar, reply, cx) {
+            let bar = self.composer_reply_banner(&drawn.value, cx);
+            add(bar, drawn.shown, &surfaces.reply_bar_size);
+        }
+        if let Some(drawn) = self.follow_bar(&surfaces.link_bar, self.link_bar(cx), cx) {
+            let bar = self.link_bar_view(&drawn.value, cx);
+            add(bar, drawn.shown, &surfaces.link_bar_size);
+        }
+        bars
     }
 }

@@ -776,7 +776,6 @@ impl<S: JsonSender> ConnectDriver<S> {
                 self.session.requests.take(extra);
                 self.session.bots.set_inline_bot(InlineBotResolve::Failed {
                     username: username.to_string(),
-                    reason: tr(keys::Q_CORE_COULD_NOT_LOOK_UP_THE_BOT).to_string(),
                 });
                 Err(err)
             }

@@ -8,7 +8,7 @@ use crate::ui::shell::QiroShell;
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext, Entity, Focusable, TestAppContext, VisualTestContext, px, size};
-use qiro::composer::{BarAction, BarKind, ComposerReplyTo};
+use qiro::composer::{BarKind, ComposerReplyTo};
 use qiro::ids::{ChatId, MessageId};
 
 const GROUP: ChatId = ChatId(-2002);
@@ -96,8 +96,12 @@ fn set_field(app: &Entity<QiroApp>, cx: &mut VisualTestContext, text: &str) {
     cx.update(|window, cx| {
         app.update(cx, |app, cx| {
             app.composer.update(cx, |input, cx| {
-                input.set_value(text.to_string(), window, cx)
+                input.set_value(text.to_string(), window, cx);
+                input.set_selected_range(text.len()..text.len(), cx);
             });
+            // Typing tells the menus; a value set here does not.
+            app.sync_mention_menu(cx);
+            app.sync_inline_mode(cx);
         });
     });
     frames(cx);
@@ -291,9 +295,9 @@ fn the_quote_picker_and_the_reply_chooser_are_never_open_together(cx: &mut TestA
         app.read_with(vcx, |app, _| app.chat_ui.reply_panel())
     };
     app.update_in(vcx, |app, window, cx| {
-        app.apply_reply_option(ReplyOption::UpdateQuote, window, cx);
+        app.open_reply_options(window, cx);
     });
-    assert_eq!(panel(&app, vcx), ReplyPanel::QuotePicker);
+    assert_eq!(panel(&app, vcx), ReplyPanel::Options { before: None });
     app.update_in(vcx, |app, window, cx| {
         app.apply_reply_option(ReplyOption::ReplyInAnotherChat, window, cx);
     });
@@ -301,11 +305,11 @@ fn the_quote_picker_and_the_reply_chooser_are_never_open_together(cx: &mut TestA
         matches!(panel(&app, vcx), ReplyPanel::Chooser(_)),
         "the chooser is open"
     );
-    assert!(app.read_with(vcx, |app, _| !app.reply_quote_open()));
+    assert!(app.read_with(vcx, |app, _| !app.reply_options_open()));
     app.update_in(vcx, |app, window, cx| {
-        app.apply_reply_option(ReplyOption::UpdateQuote, window, cx);
+        app.open_reply_options(window, cx);
     });
-    assert_eq!(panel(&app, vcx), ReplyPanel::QuotePicker);
+    assert_eq!(panel(&app, vcx), ReplyPanel::Options { before: None });
     assert!(app.read_with(vcx, |app, _| !app.reply_chooser_open()));
     app.update_in(vcx, |app, window, cx| app.close_reply_panels(window, cx));
     assert_eq!(panel(&app, vcx), ReplyPanel::None);
@@ -341,24 +345,17 @@ fn the_forward_box_and_the_reply_chooser_are_never_open_together(cx: &mut TestAp
 }
 
 #[gpui_kit::test]
-fn clicking_the_reply_bar_opens_the_quote_picker(cx: &mut TestAppContext) {
+fn clicking_the_reply_bar_opens_its_options(cx: &mut TestAppContext) {
     let (app, mut vcx) = new_app(cx);
     let vcx = &mut vcx;
     reply_to_ada(&app, vcx);
     let kind = app.read_with(vcx, |app, _| {
         app.chat_ui.reply().map(|reply| app.reply_bar_kind(reply))
     });
-    assert!(matches!(
-        kind,
-        Some(BarKind::Reply {
-            has_text: true,
-            same_chat: true,
-            ..
-        })
-    ));
+    assert_eq!(kind, Some(BarKind::Reply { same_chat: true }));
     vcx.update(|window, cx| window.click(("composer-reply-quote", 1usize), cx));
     frames(vcx);
-    assert!(app.read_with(vcx, |app, _| app.reply_quote_open()));
+    assert!(app.read_with(vcx, |app, _| app.reply_options_open()));
 }
 
 #[gpui_kit::test]
@@ -371,7 +368,7 @@ fn right_clicking_the_reply_bar_jumps_to_the_replied_message(cx: &mut TestAppCon
     frames(vcx);
     assert!(jump_ready(&app, vcx, MessageId(10)));
     assert!(
-        !app.read_with(vcx, |app, _| app.reply_quote_open()),
+        !app.read_with(vcx, |app, _| app.reply_options_open()),
         "a right click does not open the picker"
     );
 }
@@ -392,14 +389,36 @@ fn clicking_the_edit_bar_jumps_to_the_edited_message(cx: &mut TestAppContext) {
     assert!(editing(&app, vcx), "jumping leaves the edit open");
 }
 
+/// The quote picked in the options stays with Save and goes with Cancel.
 #[gpui_kit::test]
-fn the_bar_handler_for_a_media_reply_offers_another_chat(cx: &mut TestAppContext) {
+fn cancelling_the_reply_options_puts_the_quote_back(cx: &mut TestAppContext) {
+    use crate::ui::reply_options_ui::ReplyPanel;
     let (app, mut vcx) = new_app(cx);
     let vcx = &mut vcx;
     reply_to_ada(&app, vcx);
-    let clicks = app.update(vcx, |app, cx| app.bar_clicks(BarKind::Edit, None, cx));
-    vcx.update(|window, cx| (clicks.run)(BarAction::ReplyElsewhere, window, cx));
-    assert!(app.read_with(vcx, |app, _| app.reply_chooser_open()));
+    let quoted = |app: &Entity<QiroApp>, vcx: &mut VisualTestContext| {
+        app.read_with(vcx, |app, _| {
+            app.chat_ui
+                .reply()
+                .is_some_and(|reply| reply.quote.is_some())
+        })
+    };
+    app.update_in(vcx, |app, window, cx| app.open_reply_options(window, cx));
+    frames(vcx);
+    vcx.update(|window, cx| window.click(("reply-quote-part", 0u64), cx));
+    frames(vcx);
+    assert!(quoted(&app, vcx), "the part is picked");
+    assert!(app.read_with(vcx, |app, _| app.reply_options_open()));
+    app.update_in(vcx, |app, window, cx| app.close_reply_panels(window, cx));
+    assert!(!quoted(&app, vcx), "Cancel put the whole message back");
+    app.update_in(vcx, |app, window, cx| app.open_reply_options(window, cx));
+    frames(vcx);
+    vcx.update(|window, cx| window.click(("reply-quote-part", 0u64), cx));
+    frames(vcx);
+    app.update_in(vcx, |app, window, cx| {
+        app.show_reply_panel(ReplyPanel::None, window, cx);
+    });
+    assert!(quoted(&app, vcx), "Save kept it");
 }
 
 fn supergroup_status(app: &Entity<QiroApp>, cx: &mut VisualTestContext, status: &str) {
@@ -618,7 +637,7 @@ fn the_quote_picker_does_not_outlive_its_reply(cx: &mut TestAppContext) {
     reply_to_ada(&app, vcx);
     vcx.update(|window, cx| window.click(("composer-reply-quote", 1usize), cx));
     frames(vcx);
-    assert!(app.read_with(vcx, |app, _| app.reply_quote_open()));
+    assert!(app.read_with(vcx, |app, _| app.reply_options_open()));
     app.update(vcx, |app, cx| {
         app.chat_ui
             .set_reply(Some(ComposerReplyTo::new(GROUP, MessageId(11))));
@@ -626,18 +645,18 @@ fn the_quote_picker_does_not_outlive_its_reply(cx: &mut TestAppContext) {
     });
     frames(vcx);
     assert!(
-        !app.read_with(vcx, |app, _| app.reply_quote_open()),
+        !app.read_with(vcx, |app, _| app.reply_options_open()),
         "another message's reply has no picker"
     );
     reply_to_ada(&app, vcx);
     vcx.update(|window, cx| window.click(("composer-reply-quote", 1usize), cx));
     frames(vcx);
-    assert!(app.read_with(vcx, |app, _| app.reply_quote_open()));
+    assert!(app.read_with(vcx, |app, _| app.reply_options_open()));
     app.update(vcx, |app, cx| app.consume_sent_reply(GROUP, cx));
     frames(vcx);
     reply_to_ada(&app, vcx);
     assert!(
-        !app.read_with(vcx, |app, _| app.reply_quote_open()),
+        !app.read_with(vcx, |app, _| app.reply_options_open()),
         "the next reply to the same message opens no picker"
     );
 }
@@ -652,7 +671,7 @@ fn a_text_send_closes_the_quote_picker(cx: &mut TestAppContext) {
     reply_to_ada(&app, vcx);
     vcx.update(|window, cx| window.click(("composer-reply-quote", 1usize), cx));
     frames(vcx);
-    assert!(app.read_with(vcx, |app, _| app.reply_quote_open()));
+    assert!(app.read_with(vcx, |app, _| app.reply_options_open()));
     vcx.update(|window, cx| {
         app.update(cx, |app, cx| {
             app.set_composer_markup("thanks", window, cx);
@@ -666,7 +685,7 @@ fn a_text_send_closes_the_quote_picker(cx: &mut TestAppContext) {
     );
     reply_to_ada(&app, vcx);
     assert!(
-        !app.read_with(vcx, |app, _| app.reply_quote_open()),
+        !app.read_with(vcx, |app, _| app.reply_options_open()),
         "the next reply to the same message opens no picker"
     );
 }
@@ -1348,4 +1367,38 @@ fn a_released_menu_command_clears_its_reply_and_token(cx: &mut TestAppContext) {
     app.read_with(vcx, |app, _| {
         assert_eq!(app.chat_ui.reply(), Some(&other));
     });
+}
+
+#[gpui_kit::test]
+fn a_whole_username_offers_its_owner_and_an_inline_bot_its_results(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx);
+    let vcx = &mut vcx;
+    open_chat(&app, vcx, PAID_USER);
+    let json = r#"{"@type":"updateUser","user":{"id":77,"first_name":"Mira","usernames":{"active_usernames":["mira_test"]},"type":{"@type":"userTypeRegular"}}}"#;
+    app.update(vcx, |app, _| apply_json(app, json));
+    let offered = |app: &Entity<QiroApp>, cx: &mut VisualTestContext| {
+        app.update(cx, |app, cx| {
+            app.mention_menu_items(cx)
+                .into_iter()
+                .map(|(id, _, _)| id)
+                .collect::<Vec<_>>()
+        })
+    };
+    set_field(&app, vcx, "@mira_test");
+    assert_eq!(offered(&app, vcx), [77]);
+    escape(&app, vcx);
+    assert!(offered(&app, vcx).is_empty(), "Esc puts it away");
+    set_field(&app, vcx, "hi @mira_test");
+    assert_eq!(offered(&app, vcx), [77], "anywhere in the text");
+    app.update(vcx, |app, _| {
+        let bot = qiro::state::InlineBotResolve::Resolved {
+            username: "gifbot".into(),
+            user_id: 61,
+            is_inline: Some(true),
+        };
+        let session = app.demo_session.as_mut().expect("demo session");
+        session.bots.set_inline_bot(bot);
+    });
+    set_field(&app, vcx, "@gifbot");
+    assert!(offered(&app, vcx).is_empty(), "its results show instead");
 }

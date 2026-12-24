@@ -280,7 +280,6 @@
 "lng_view_button_call" = "Join call";
 "lng_welcome_messages_title" = "Welcome Message";
 "qro_ops_0_b" = "0 B";
-"qro_ops_1_chat_selected" = "1 chat selected";
 "qro_ops_1_invite_link" = "1 invite link";
 "qro_ops_1_joined" = "1 joined";
 "qro_ops_1_second" = "1 second";
@@ -321,7 +320,6 @@
 "qro_ops_are_you_sure_you_want_2" = "Are you sure you want to delete the secret chat with {name}? This action cannot be undone.";
 "qro_ops_are_you_sure_you_want_3" = "Are you sure you want to delete the secret chat with {name}? All chat history will be deleted forever. This action cannot be undone.";
 "qro_ops_as_a_premium_subscriber_you" = "As a Premium subscriber, you don't see any ads on Telegram, but you can turn them on, for example, to view your own ads that you launched on the";
-"qro_ops_ask_for_stars_to_see" = "Ask for Stars to see the media";
 "qro_ops_ask_where_to_save_each" = "Ask where to save each file";
 "qro_ops_audio_connected" = "Audio connected";
 "qro_ops_audio_device_selected" = "Audio device selected";
@@ -386,8 +384,6 @@
 "qro_ops_chat_types" = "Chat types";
 "qro_ops_chats_could_not_be_read" = "{failed_chats} chats could not be read and have no messages in the export.";
 "qro_ops_chats_stopped_early" = "{partial_chats} chats stopped early and have only the messages saved before the error.";
-"qro_ops_chats_selected#one" = "{count} chat selected";
-"qro_ops_chats_selected#other" = "{count} chats selected";
 "qro_ops_chats_with_protected_content_were" = "{protected_chats} chats with protected content were left out.";
 "qro_ops_check_for_updates" = "Check for updates";
 "qro_ops_checking" = "Checking…";
@@ -396,7 +392,6 @@
 "qro_ops_choose_a_folder_every_time" = "Choose a folder every time you save a photo, video or file.";
 "qro_ops_choose_a_private_chat_or" = "Choose a private chat or channel and enter a valid collectible gift name. Wait for pending gift requests before reloading.";
 "qro_ops_choose_folder" = "Choose folder…";
-"qro_ops_choose_one_or_more_chats" = "Choose one or more chats";
 "qro_ops_choose_sticker" = "Choose Sticker";
 "qro_ops_choose_the_date" = "Choose the {to_lowercase} date";
 "qro_ops_choose_the_export_folder" = "Choose the export folder";
@@ -608,7 +603,6 @@
 "qro_ops_for" = "{noun} for {when}, {repeat_period_text}";
 "qro_ops_format" = "Format";
 "qro_ops_forward_bar_ready_press_send" = "Forward bar ready — press Send";
-"qro_ops_forward_to" = "Forward to…";
 "qro_ops_forwarding" = "Forwarding…";
 "qro_ops_france" = "France";
 "qro_ops_from" = "From";
@@ -727,14 +721,11 @@
 "qro_ops_no_audio_was_carried" = "No audio was carried.";
 "qro_ops_no_camera_available" = "No camera available";
 "qro_ops_no_camera_found" = "No camera found.";
-"qro_ops_no_chats_found" = "No chats found";
-"qro_ops_no_chats_found_2" = "No chats found.";
 "qro_ops_no_communities_yet_create_one" = "No communities yet — create one from the side menu.";
 "qro_ops_no_contacts_with_a_phone" = "No contacts with a phone number match.";
 "qro_ops_no_downloads_yet" = "No downloads yet.";
 "qro_ops_no_found" = "No {to_lowercase} found.";
 "qro_ops_no_limit" = "No limit";
-"qro_ops_no_matching_chats" = "No matching chats.";
 "qro_ops_no_network_usage_data_yet" = "No network usage data yet.";
 "qro_ops_no_pending_requests" = "No pending requests";
 "qro_ops_no_recent_calls" = "No recent calls.";
@@ -755,7 +746,6 @@
 "qro_ops_only_if_offline" = "Only if Offline";
 "qro_ops_only_selected_chats" = "Only Selected Chats";
 "qro_ops_open" = "Open";
-"qro_ops_open_chat" = "Open chat";
 "qro_ops_open_file" = "Open file";
 "qro_ops_open_fragment" = "Open Fragment";
 "qro_ops_open_link" = "Open Link";
@@ -783,7 +773,6 @@
 "qro_ops_personal_comment" = "Personal comment";
 "qro_ops_phone_number" = "Phone number";
 "qro_ops_pick_a_date_and_time" = "Pick a date and time";
-"qro_ops_pick_the_part_to_quote" = "Pick the part to quote";
 "qro_ops_please_enter_your_two_step" = "Please enter your Two-Step Verification password to complete the transfer.";
 "qro_ops_poll_results_dark_mode_wins" = "Poll results: dark mode wins by a mile.";
 "qro_ops_preset_message" = "Preset message";
@@ -800,7 +789,6 @@
 "qro_ops_installing_update" = "Installing update…";
 "qro_ops_update_ready_restart" = "Qiro {release_version} is ready. Restart to apply.";
 "qro_ops_quote" = "Quote";
-"qro_ops_quote_part_of_message" = "Quote Part of Message";
 "qro_ops_quoted" = "Quoted";
 "qro_ops_random" = "Random";
 "qro_ops_recent" = "Recent";
@@ -817,7 +805,7 @@
 "qro_ops_remove_from_channel" = "Remove from channel";
 "qro_ops_removed_as_administrator" = "removed {name} as administrator";
 "qro_ops_replies_from_another_chat_cant" = "Replies from another chat can't go to secret chats.";
-"qro_ops_reply_options" = "Reply options";
+"qro_ops_reply_options" = "Reply to Message";
 "qro_ops_replying_from_another_chat" = "Replying from another chat";
 "qro_ops_report_not_available_for_this" = "Report not available for this row";
 "qro_ops_report_sent" = "Report sent…";
@@ -869,7 +857,6 @@
 "qro_ops_secret_chat_closed" = "🔒 Secret chat closed";
 "qro_ops_secret_chats" = "🔒 Secret chats";
 "qro_ops_security_check" = "Security check";
-"qro_ops_select_a_chat" = "Select a chat";
 "qro_ops_select_a_chat_to_browse" = "Select a chat to browse its shared media";
 "qro_ops_select_chats" = "Select Chats";
 "qro_ops_select_country" = "Select country";

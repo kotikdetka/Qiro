@@ -272,7 +272,8 @@ impl QiroApp {
             None
         };
         let suggest_bar = self.suggest_bar_panel(cx);
-        let preview_chip = self.preview_chip(cx);
+        let replacement_chip = self.edit_replacement_chip(cx);
+        let caption_bar = self.caption_bar(cx);
         let options_row = (!boxed).then(|| self.composer_options_row(cx)).flatten();
         // Selecting in the open chat: the header carries the buttons.
         let forward_banner = self.forward_draft().is_some()
@@ -282,22 +283,21 @@ impl QiroApp {
                 .session()
                 .and_then(|s| s.open_chat_id())
                 .is_some_and(|chat| self.selecting_in(chat));
-        // Qiro splits the bare composer into circles and a field pill;
-        // any bar over the row (reply, edit, forward, link preview, ...)
-        // or a bot's Menu button keeps one bubble.
+        // Qiro splits the composer into circles and a field pill, with the
+        // reply, edit, forward and link bars as pills over it; a bot's Menu
+        // button or a row without a fill of its own keeps one bubble.
         let split = self.composer_splits()
-            && show_attach
+            && matches!(mode, PaneMode::Ready)
             && bot_menu.is_none()
             && rich_preview.is_none()
             && !self.recording_here()
-            && self.chat_ui.reply().is_none()
-            && !self.forward_bar_here()
             && !forward_banner
             && self.open_chat_force_reply().is_none()
             && self.open_chat_custom_keyboard().is_none()
             && !self.chat_ui.rich.editor_open()
             && suggest_bar.is_none()
-            && preview_chip.is_none()
+            && replacement_chip.is_none()
+            && caption_bar.is_none()
             && options_row.is_none();
         let surface = |el: AnyElement, cx: &mut Context<Self>| {
             if split {
@@ -322,7 +322,10 @@ impl QiroApp {
         } else {
             self.composer_field(cx).into_any_element()
         };
-        let field_tools = self.composer_field_tools(show_attach, sendable, boxed, cx);
+        let field_tools = self.composer_field_tools(show_attach, sendable, cx);
+        let ai_button = (!show_attach).then(|| self.ai_compose_button(cx)).flatten();
+        // The bars are as wide as the field pill, so they start where it does.
+        let bars = self.composer_bars(split, show_attach || ai_button.is_some(), cx);
         div()
             .id("composer-file-drop")
             .relative()
@@ -355,11 +358,16 @@ impl QiroApp {
                         .child(super::anim_layer::occluder(circle)),
                 )
             })
-            // The bot's command list pops up over the history from the
-            // Menu button's corner, like the attach menu; the composer
-            // keeps its height (Qiro).
+            // The `/`, `@` and `#` lists pop up over the history; the
+            // composer keeps its height (tdesktop `FieldAutocomplete`).
             .when_some(
-                (!boxed).then(|| self.command_menu_dropdown(cx)).flatten(),
+                (!boxed)
+                    .then(|| {
+                        self.command_menu_dropdown(cx)
+                            .or_else(|| self.mention_menu_dropdown(cx))
+                            .or_else(|| self.suggest_menu_dropdown(cx))
+                    })
+                    .flatten(),
                 |this, panel| {
                     this.child(
                         div()
@@ -372,165 +380,154 @@ impl QiroApp {
                     )
                 },
             )
-            .px_3()
-            .py(px(self.density().composer_inset_y))
-            .map(|this| self.composer_frame(this, split, cx))
-            // The one-bubble bar floats over the history too (split pills block on their own).
-            .when(!split, |this| this.block_mouse_except_scroll())
-            .flex()
-            .flex_col()
-            .gap_2()
-            .when_some(self.chat_ui.forward_result.clone(), |this, result| {
-                this.child(self.forward_success_banner(&result, cx))
-            })
-            .when(forward_banner, |this| {
-                this.when_some(self.forward_draft(), |this, draft| {
-                    this.child(self.forward_selection_banner(&draft, cx))
-                })
-            })
-            .children(self.forward_bar_slot(cx))
-            // Phase S2: inline-bot warning banner for secret chats.
-            // Gated on the open chat still being one: a pending
-            // alert from a previous chat never renders elsewhere.
-            .when(
-                self.chat_ui.bot_alert.is_pending() && self.open_chat_is_secret(),
-                |this| this.child(self.inline_bot_alert_banner(cx)),
-            )
-            .children(self.composer_edit_bar_slot(cx))
-            .children(self.composer_reply_bar_slot(cx))
-            .when_some(suggest_bar, |this, bar| this.child(bar))
-            .when_some(self.reply_quote_panel(cx), |this, panel| this.child(panel))
-            // Force-reply keyboard bar (`replyMarkupForceReply`)
-            // above the composer.
-            .when_some(self.force_reply_panel(cx), |this, panel| this.child(panel))
-            // Phase 3.3: `/` command menu above the composer.
-            .when_some(
-                (!boxed).then(|| self.mention_menu_dropdown(cx)).flatten(),
-                |this, panel| this.child(panel),
-            )
-            .when_some(
-                (!boxed).then(|| self.suggest_menu_dropdown(cx)).flatten(),
-                |this, panel| this.child(panel),
-            )
-            // Bots slice: `@bot` inline-results dropdown above
-            // the composer (mutually exclusive with the `/`
-            // menu — see `sync_command_menu`).
-            .when_some(
-                (!boxed).then(|| self.inline_results_dropdown(cx)).flatten(),
-                |this, panel| this.child(panel),
-            )
-            .when_some(
-                (!boxed).then(|| self.sticker_suggestions_row(cx)).flatten(),
-                |this, row| this.child(row),
-            )
-            .when_some(
-                (!boxed)
-                    .then(|| self.animated_emoji_suggestion(cx))
-                    .flatten(),
-                |this, row| this.child(row),
-            )
-            // Phase A1: slow-mode countdown. The composer stays
-            // usable (typing is fine) but sends are blocked
-            // until the wait expires; the send button shows the
-            // remaining time (`composer_send_button`) and
-            // the button asks the frame clock for a frame a second.
-            // Non-default send options as clearable chips; the
-            // schedule picker opens above the input.
-            // Pickers open directly above the input, next to the
-            // buttons that summon them.
-            // The share box's schedule step shows inside its dialog.
-            .when(!boxed && self.chat_ui.schedule_popup_shown(), |this| {
-                this.child(self.schedule_popup(cx))
-            })
-            .when_some(self.paid_messages_notice(cx), |this, row| this.child(row))
-            .when_some(options_row, |this, row| this.child(row))
-            // MED4: detected-URL chip (send-time preview
-            // control) and caption bar (above/below toggle
-            // while editing a caption, n / max counter).
-            .when_some(preview_chip, |this, chip| this.child(chip))
-            .when_some(self.edit_replacement_chip(cx), |this, chip| {
-                this.child(chip)
-            })
-            .when_some(self.caption_bar(cx), |this, bar| this.child(bar))
-            .when_some(
-                (!boxed).then(|| self.text_limit_bar(cx)).flatten(),
-                |this, bar| this.child(bar),
-            )
-            // kit Phase 5: the composer input row — attach and
-            // emoji/sticker pickers, the borderless growing
-            // kit Textarea (auto_grow on the state sizes
-            // it; no fixed height, no custom focus ring or
-            // placeholder machinery), the voice/video record
-            // button, and the round send button.
-            // While it records, the record bar stands in the row's place.
-            .child(if self.recording_here() {
-                self.record_input_row(seat, cx)
-            } else {
-                crate::ui::recording_bar::input_row_in(
-                    div()
-                        .id("composer-input-row")
-                        .relative()
-                        .flex()
-                        // Bottom-aligned like Qiro; the seats (see `slot`)
-                        // put every centre on the one-line field's centre line.
-                        .items_end()
-                        .map(|row| {
-                            if split {
-                                row.gap(px(crate::ui::chrome::EXTRAS_COMPOSER_GAP))
-                            } else {
-                                row.gap(px(self.density().composer_gap))
-                            }
+            .map(|this| self.composer_column(this, split))
+            .children(bars)
+            .child(
+                div()
+                    .map(|this| self.composer_frame(this, split, cx))
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .when(forward_banner, |this| {
+                        this.when_some(self.forward_draft(), |this, draft| {
+                            this.child(self.forward_selection_banner(&draft, cx))
                         })
-                        .when(show_attach, |row| {
-                            let attach = self.ai_compose_attach_column(
-                                self.attach_menu_button(polls_allowed, cx)
-                                    .into_any_element(),
-                                cx,
-                            );
-                            row.when_some(bot_menu, |row, button| row.child(slot(button)))
-                                .child(surface(attach.into_any_element(), cx))
-                        })
-                        .when(!show_attach, |row| {
-                            row.children(self.ai_compose_button(cx).map(slot))
-                        })
-                        .when_some(rich_preview, |row, preview| row.child(preview))
-                        // The field with what stands at its right end: one pill
-                        // of their own when split, plain row parts otherwise.
-                        .map(|row| {
-                            if split {
-                                row.child(crate::ui::chrome::composer_pill(field, field_tools, cx))
-                            } else {
-                                row.child(field).children(field_tools.into_iter().map(slot))
-                            }
-                        })
-                        // Telegram Desktop's round button: the mic
-                        // while there's nothing to send, Send once
-                        // there is, Save when editing, the slow-mode
-                        // countdown while the chat is rate-limited.
-                        .child({
-                            let send = self.composer_send_button(show_attach, sendable, cx);
-                            // The split circle is already as high as the field.
-                            if split { surface(send, cx) } else { slot(send) }
-                        })
-                        // Emoji for `:word` or a pointed-at word,
-                        // as wide as the row.
-                        .when_some(
-                            (!boxed).then(|| self.emoji_bar_overlay(cx)).flatten(),
-                            |row, bar| row.child(bar),
-                        ),
-                )
-            })
-            // M2: rich editor block bar + live block preview
-            // under the textarea while the editor is open.
-            .when(self.chat_ui.rich.editor_open(), |this| {
-                this.child(self.rich_editor_bar(cx))
-            })
-            // B1: bot custom keyboard (`replyMarkupShowKeyboard`)
-            // under the input row, as in Telegram: the `/` menu and
-            // other dropdowns open above the input without it in between.
-            .when_some(self.custom_keyboard_panel(cx), |this, panel| {
-                this.child(panel)
-            })
+                    })
+                    // Phase S2: inline-bot warning banner for secret chats.
+                    // Gated on the open chat still being one: a pending
+                    // alert from a previous chat never renders elsewhere.
+                    .when(
+                        self.chat_ui.bot_alert.is_pending() && self.open_chat_is_secret(),
+                        |this| this.child(self.inline_bot_alert_banner(cx)),
+                    )
+                    .when_some(suggest_bar, |this, bar| this.child(bar))
+                    // Force-reply keyboard bar (`replyMarkupForceReply`)
+                    // above the composer.
+                    .when_some(self.force_reply_panel(cx), |this, panel| this.child(panel))
+                    // Bots slice: `@bot` inline-results dropdown above
+                    // the composer (mutually exclusive with the `/`
+                    // menu — see `sync_command_menu`).
+                    .when_some(
+                        (!boxed).then(|| self.inline_results_dropdown(cx)).flatten(),
+                        |this, panel| this.child(panel),
+                    )
+                    .when_some(
+                        (!boxed).then(|| self.sticker_suggestions_row(cx)).flatten(),
+                        |this, row| this.child(row),
+                    )
+                    .when_some(
+                        (!boxed)
+                            .then(|| self.animated_emoji_suggestion(cx))
+                            .flatten(),
+                        |this, row| this.child(row),
+                    )
+                    // Phase A1: slow-mode countdown. The composer stays
+                    // usable (typing is fine) but sends are blocked
+                    // until the wait expires; the send button shows the
+                    // remaining time (`composer_send_button`) and
+                    // the button asks the frame clock for a frame a second.
+                    // Non-default send options as clearable chips; the
+                    // schedule picker opens above the input.
+                    // Pickers open directly above the input, next to the
+                    // buttons that summon them.
+                    // The share box's schedule step shows inside its dialog.
+                    .when(!boxed && self.chat_ui.schedule_popup_shown(), |this| {
+                        this.child(self.schedule_popup(cx))
+                    })
+                    .when_some(self.paid_messages_notice(cx), |this, row| this.child(row))
+                    .when_some(options_row, |this, row| this.child(row))
+                    // The caption bar: above/below toggle while editing a
+                    // caption, n / max counter.
+                    .children(replacement_chip)
+                    .children(caption_bar)
+                    .when_some(
+                        (!boxed).then(|| self.text_limit_bar(cx)).flatten(),
+                        |this, bar| this.child(bar),
+                    )
+                    // kit Phase 5: the composer input row — attach and
+                    // emoji/sticker pickers, the borderless growing
+                    // kit Textarea (auto_grow on the state sizes
+                    // it; no fixed height, no custom focus ring or
+                    // placeholder machinery), the voice/video record
+                    // button, and the round send button.
+                    // While it records, the record bar stands in the row's place.
+                    .child(if self.recording_here() {
+                        self.record_input_row(seat, cx)
+                    } else {
+                        crate::ui::recording_bar::input_row_in(
+                            div()
+                                .id("composer-input-row")
+                                .relative()
+                                .flex()
+                                // Bottom-aligned like Qiro; the seats (see `slot`)
+                                // put every centre on the one-line field's centre line.
+                                .items_end()
+                                .map(|row| {
+                                    if split {
+                                        row.gap(px(crate::ui::chrome::EXTRAS_COMPOSER_GAP))
+                                    } else {
+                                        row.gap(px(self.density().composer_gap))
+                                    }
+                                })
+                                .when(show_attach, |row| {
+                                    let attach = self.ai_compose_attach_column(
+                                        self.attach_menu_button(polls_allowed, cx)
+                                            .into_any_element(),
+                                        cx,
+                                    );
+                                    row.when_some(bot_menu, |row, button| row.child(slot(button)))
+                                        .child(surface(attach.into_any_element(), cx))
+                                })
+                                .children(ai_button.map(|button| {
+                                    if split {
+                                        surface(button, cx)
+                                    } else {
+                                        slot(button)
+                                    }
+                                }))
+                                .when_some(rich_preview, |row, preview| row.child(preview))
+                                // The field with what stands at its right end: one pill
+                                // of their own when split, plain row parts otherwise.
+                                .map(|row| {
+                                    if split {
+                                        row.child(crate::ui::chrome::composer_pill(
+                                            field,
+                                            field_tools,
+                                            cx,
+                                        ))
+                                    } else {
+                                        row.child(field).children(field_tools.into_iter().map(slot))
+                                    }
+                                })
+                                // Telegram Desktop's round button: the mic
+                                // while there's nothing to send, Send once
+                                // there is, Save when editing, the slow-mode
+                                // countdown while the chat is rate-limited.
+                                .child({
+                                    let send = self.composer_send_button(show_attach, sendable, cx);
+                                    // The split circle is already as high as the field.
+                                    if split { surface(send, cx) } else { slot(send) }
+                                })
+                                // Emoji for `:word` or a pointed-at word,
+                                // as wide as the row.
+                                .when_some(
+                                    (!boxed).then(|| self.emoji_bar_overlay(cx)).flatten(),
+                                    |row, bar| row.child(bar),
+                                ),
+                        )
+                    })
+                    // M2: rich editor block bar + live block preview
+                    // under the textarea while the editor is open.
+                    .when(self.chat_ui.rich.editor_open(), |this| {
+                        this.child(self.rich_editor_bar(cx))
+                    })
+                    // B1: bot custom keyboard (`replyMarkupShowKeyboard`)
+                    // under the input row, as in Telegram: the `/` menu and
+                    // other dropdowns open above the input without it in between.
+                    .when_some(self.custom_keyboard_panel(cx), |this, panel| {
+                        this.child(panel)
+                    }),
+            )
             .into_any_element()
     }
 

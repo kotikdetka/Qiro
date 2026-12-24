@@ -85,36 +85,20 @@ impl QiroApp {
                         .debug_selector(move || selector.clone())
                         .flex()
                         .items_center()
-                        .gap_3()
+                        .gap(px(16.))
                         .px_2()
                         .py_1p5()
                         .rounded(px(16.))
                         .cursor_pointer()
                         .hover(|style| style.bg(cx.theme().secondary))
                         .on_click(select)
-                        .child(self.earn_avatar(session, peer, 36.))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .flex()
-                                .flex_col()
-                                .child(
-                                    div()
-                                        .text_sm()
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .truncate()
-                                        .child(name),
-                                )
-                                .when_some(status, |this, status| {
-                                    this.child(
-                                        div()
-                                            .text_size(px(13.))
-                                            .text_color(cx.theme().muted_foreground)
-                                            .child(status),
-                                    )
-                                }),
-                        )
+                        .child(self.earn_avatar(session, peer, 42.))
+                        .child(crate::ui::chrome::person_row::person_lines(
+                            name,
+                            status.unwrap_or_default(),
+                            false,
+                            cx,
+                        ))
                         .child(
                             Radio::new(SharedString::from(format!(
                                 "group-call-join-as-radio-{key}"

@@ -246,19 +246,22 @@ fn plain_tile(
         .when(fills, |this| corners.round(this))
         .object_fit(ObjectFit::Cover)
     });
-    // The inline preview, soft like a blur, until the picture is local.
+    // The inline preview, blurred, until the picture is local.
     let preview = minithumbnail
         .filter(|mini| !mini.data.is_empty())
         .filter(|_| picture.is_none())
         .map(|mini| {
-            img(super::super::mini_image::mini_image(mini))
-                .absolute()
-                .left((w - dw) / 2.)
-                .top((h - dh) / 2.)
-                .w(dw)
-                .h(dh)
-                .when(fills, |this| corners.round(this))
-                .object_fit(ObjectFit::Cover)
+            img(super::super::message_media::blurred_preview(
+                row_id,
+                mini.data.clone(),
+            ))
+            .absolute()
+            .left((w - dw) / 2.)
+            .top((h - dh) / 2.)
+            .w(dw)
+            .h(dh)
+            .when(fills, |this| corners.round(this))
+            .object_fit(ObjectFit::Cover)
         });
     div()
         .relative()

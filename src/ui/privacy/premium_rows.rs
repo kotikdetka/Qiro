@@ -200,19 +200,13 @@ impl QiroApp {
                             this.close_kit_dialog_if_done(DialogKind::LastSeenWarning, window, cx);
                         })),
                 );
-            dialog
-                .overlay(true)
-                .w(px(380.))
-                .content(|content, _, _| {
-                    content.child(
-                        div()
-                            .id("lastseen-warning")
-                            .text_sm()
-                            .child(tr(keys::EDIT_PRIVACY_LASTSEEN_WARNING)),
-                    )
-                })
-                .footer(footer)
-                .on_close(on_close)
+            let body = crate::ui::confirm_boxes::confirm_body(
+                None,
+                None,
+                tr(keys::EDIT_PRIVACY_LASTSEEN_WARNING),
+            )
+            .id("lastseen-warning");
+            crate::ui::confirm_boxes::confirm_look(dialog, body, footer).on_close(on_close)
         })
     }
 }

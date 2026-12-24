@@ -216,7 +216,13 @@ gpui_kit::assets::icon_assets!(
         Speech,
         MessageCircleQuestionMark,
         MessageSquareOff,
-        Terminal
+        Terminal,
+        // The music player.
+        ListMusic,
+        ListStart,
+        ListEnd,
+        ListPlus,
+        Radio
     ]
 );
 

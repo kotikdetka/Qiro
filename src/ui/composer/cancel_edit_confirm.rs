@@ -57,10 +57,8 @@ impl QiroApp {
                 this.close_cancel_edit_confirm(cx);
             });
         app.update(cx, |_, cx| {
-            let body = div()
-                .text_sm()
-                .child(tr(keys::CANCEL_EDIT_POST_SURE))
-                .into_any_element();
+            let body =
+                crate::ui::confirm_boxes::confirm_body(None, None, tr(keys::CANCEL_EDIT_POST_SURE));
             let footer = div()
                 .flex()
                 .justify_end()
@@ -97,11 +95,7 @@ impl QiroApp {
                             );
                         })),
                 );
-            dialog
-                .overlay(true)
-                .content(crate::ui::shell::one_shot_dialog_content(body))
-                .footer(footer)
-                .on_close(on_close)
+            crate::ui::confirm_boxes::confirm_look(dialog, body, footer).on_close(on_close)
         })
     }
 }

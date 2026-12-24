@@ -19,6 +19,7 @@ fn sticker(file_id: i32) -> StickerItem {
         thumb_file_id: None,
         thumb_width: 0,
         thumb_height: 0,
+        needs_repainting: false,
         premium: Some(qiro::telegram::envelope::PremiumSticker { animation: None }),
     }
 }

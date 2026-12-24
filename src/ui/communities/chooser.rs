@@ -230,7 +230,7 @@ impl QiroApp {
                         .id(("community-choose", chat_id as u64))
                         .flex()
                         .items_center()
-                        .gap_3()
+                        .gap(px(16.))
                         .px_2()
                         .py_1p5()
                         .rounded(px(16.))
@@ -253,8 +253,13 @@ impl QiroApp {
                                 cx,
                             );
                         }))
-                        .child(this.community_chat_avatar(chat_id, &candidate.title, 36.))
-                        .child(div().min_w_0().truncate().child(candidate.title.clone())),
+                        .child(this.community_chat_avatar(chat_id, &candidate.title, 42.))
+                        .child(crate::ui::chrome::person_row::person_lines(
+                            candidate.title.clone(),
+                            "",
+                            false,
+                            cx,
+                        )),
                 );
             }
             if let CandidateView::Failed(error) = &status {
@@ -288,7 +293,7 @@ impl QiroApp {
                         .py_4()
                         .text_sm()
                         .text_color(muted)
-                        .child(tr(keys::Q_OPS_NO_CHATS_FOUND))
+                        .child(tr(keys::BOT_CHATS_NOT_FOUND))
                         .into_any_element()
                 });
             }

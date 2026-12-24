@@ -196,7 +196,7 @@ pub(crate) fn json_bytes<T: Serialize>(value: &T) -> std::io::Result<Vec<u8>> {
 }
 
 /// The atomic temp-file-and-rename write behind [`write_json_atomic`].
-pub(crate) fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
     let parent = path
         .parent()

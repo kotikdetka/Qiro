@@ -182,7 +182,7 @@ impl VerifyTarget {
             Self::User => tr(keys::Q_MEDIA_NOUN_USER),
             Self::Bot => tr(keys::Q_MEDIA_NOUN_BOT),
             Self::Channel => tr(keys::Q_MEDIA_NOUN_CHANNEL),
-            Self::Group => tr(keys::Q_MEDIA_NOUN_GROUP),
+            Self::Group => tr(keys::GROUP_STATUS),
         }
     }
 }

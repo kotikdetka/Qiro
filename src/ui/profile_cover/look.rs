@@ -215,7 +215,7 @@ impl QiroApp {
                     .find(|item| item.custom_emoji_id == Some(id))
             })?
             .clone();
-        self.panel_still(&item)
+        self.panel_still_path(&item)
     }
 
     /// The emoji over the whole header, around the avatar whose centre is
@@ -359,6 +359,7 @@ mod tests {
             pattern_id: 1,
             id: 0,
             title: String::new(),
+            name: String::new(),
             text: 0,
         };
         assert_eq!(PatternInk::gift(&gift(0xffffff), true).rgb, 0x393939);

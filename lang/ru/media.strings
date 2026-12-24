@@ -16,7 +16,6 @@
 "qro_media_add_stickers" = "Добавить стикеры ({count})";
 "qro_media_add_stories_to_album" = "добавить истории в альбом";
 "qro_media_add_tasks" = "Добавить задачи";
-"qro_media_add_to" = "Добавить {bot_name} в «{title}»?";
 "qro_media_add_to_a_chat" = "Добавить {bot_name} в чат";
 "qro_media_add_to_favorites" = "Добавить в избранное";
 "qro_media_add_to_the_attachment_menu" = "Добавить {name} в меню вложений?";
@@ -45,6 +44,7 @@
 "qro_media_bot_3" = "Бот {user_id}";
 "qro_media_bot_about_text" = "Описание бота";
 "qro_media_bot_actions" = "Действия бота";
+"qro_media_bot_becomes_admin" = "{bot_name} станет администратором «{title}». Выберите, что ему можно.";
 "qro_media_bot_link_copied" = "Ссылка на бота скопирована";
 "qro_media_bot_menu" = "Меню бота";
 "qro_media_bot_started_demo" = "Бот запущен (демо)";
@@ -73,7 +73,6 @@
 "qro_media_choose_emoji_in_the_emoji" = "Выберите эмодзи на панели эмодзи";
 "qro_media_choose_image" = "Выбрать изображение";
 "qro_media_choose_photo" = "Выбрать фото";
-"qro_media_choose_where_to_send_the" = "Выберите, куда отправить игру.";
 "qro_media_close_anyway" = "Всё равно закрыть";
 "qro_media_close_friends" = "Близкие друзья…";
 "qro_media_close_friends_selected" = "Близкие друзья · выбрано: {count}";
@@ -119,7 +118,6 @@
 "qro_media_could_not_load_the_bots" = "Не удалось загрузить данные бота.";
 "qro_media_could_not_load_voters" = "Не удалось загрузить проголосовавших";
 "qro_media_could_not_load_inline_results" = "Не удалось загрузить результаты";
-"qro_media_could_not_look_up_the" = "Не удалось найти бота";
 "qro_media_could_not_open_map" = "Не удалось открыть карту";
 "qro_media_could_not_open_message" = "Не удалось открыть сообщение";
 "qro_media_could_not_open_the_sticker" = "Не удалось открыть набор стикеров";
@@ -246,7 +244,6 @@
 "qro_media_games" = "Игры";
 "qro_media_gif" = "GIF";
 "qro_media_grossing_apps" = "Приложения с наибольшей выручкой";
-"qro_media_groups_and_channels_i_manage" = "Группы и каналы, которыми я управляю";
 "qro_media_hiding_stories" = "Скрытие историй…";
 "qro_media_if_you_stop_this_quiz" = "Если остановить викторину сейчас, в ней больше никто не сможет участвовать.\n\nЭто действие нельзя отменить.";
 "qro_media_install" = "Установить";
@@ -302,8 +299,6 @@
 "qro_media_no_apps_to_show_right" = "Сейчас нет приложений для показа.";
 "qro_media_could_not_load_apps" = "Не удалось загрузить приложения";
 "qro_media_no_archived_sticker_sets" = "Нет архивных наборов стикеров.";
-"qro_media_no_chats_found" = "Чаты не найдены";
-"qro_media_no_chats_loaded_yet" = "Чаты ещё не загружены.";
 "qro_media_no_contacts_found" = "Контакты не найдены";
 "qro_media_no_emoji_found" = "Эмодзи не найдены.";
 "qro_media_no_emoji_packs_found" = "Наборы эмодзи не найдены.";
@@ -321,7 +316,6 @@
 "qro_media_no_voters_yet" = "Проголосовавших пока нет.";
 "qro_media_noun_bot" = "бот";
 "qro_media_noun_channel" = "канал";
-"qro_media_noun_group" = "группа";
 "qro_media_noun_user" = "пользователь";
 "qro_media_not_downloaded_2" = "{kind_label} — не загружено";
 "qro_media_not_supported_in_this_slice" = "{kind_label} пока не поддерживается в Qiro";
@@ -420,7 +414,6 @@
 "qro_media_reposted_story" = "Репост истории";
 "qro_media_request_already_in_flight" = "Предыдущее изменение ещё применяется…";
 "qro_media_requests_access_to_set_your" = "{bot_name} запрашивает доступ к установке вашего эмодзи-статуса. Отозвать этот доступ можно на странице профиля {bot_name_2}.";
-"qro_media_resolving" = "Поиск @{username}…";
 "qro_media_restart_bot" = "Перезапустить бота";
 "qro_media_result" = "Результат";
 "qro_media_resume" = "Продолжить";
@@ -563,7 +556,6 @@
 "qro_media_you_can_add_1_more" = "Можно добавить ещё одну задачу.";
 "qro_media_you_can_add_more_tasks" = "Можно добавить ещё задач: {left}.";
 "qro_media_you_cant_add_the_bot" = "Вы не можете добавить бота в этот чат.";
-"qro_media_you_have_no_groups_or" = "У вас нет групп или каналов, куда можно добавить этого бота.";
 "qro_media_your_organization" = "вашей организации";
 "qro_media_album_add_stories_title" = "Добавить истории";
 "qro_media_album_add_stories_count#one" = "Добавить {count} историю";
@@ -681,6 +673,4 @@
 "qro_media_story_protect" = "Запретить пересылку и скриншоты";
 "qro_media_story_publish" = "Опубликовать";
 "qro_media_open_app_agree" = "Открывая это мини-приложение, Вы принимаете {terms}.";
-"qro_media_inline_not_bot" = "@{username} — не бот";
-"qro_media_inline_unsupported" = "@{username} не поддерживает встроенный режим";
 "qro_media_play_sound" = "Прослушать";

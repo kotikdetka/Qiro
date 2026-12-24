@@ -79,6 +79,8 @@ impl<S: JsonSender> ConnectDriver<S> {
             asked: Default::default(),
             last_request_sweep: None,
             system_proxy: Default::default(),
+            direct: Default::default(),
+            direct_gave_up: Default::default(),
             network_seen: None,
             carrier_host: None,
         }

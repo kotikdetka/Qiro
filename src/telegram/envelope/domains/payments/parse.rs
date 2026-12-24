@@ -46,9 +46,15 @@ pub(crate) fn parse_payments_payload(
     let payload = match type_name {
         // Slice P1: payment answers (TDLib 1.8.67, `schema/td_api.tl:4734` /
         // `:4737` / `:4740` / `:4765`).
-        "upgradedGift" => Ok(EnvelopePayload::Payments(PaymentsPayload::MarketplaceGift(
-            crate::marketplace::GiftQuote::parse(value),
-        ))),
+        "upgradedGift" => Ok(EnvelopePayload::Payments(
+            PaymentsPayload::MarketplaceGift {
+                quote: crate::marketplace::GiftQuote::parse(value),
+                gift: crate::premium_hub::parse_received_gift(
+                    &serde_json::json!({"gift": {"gift": value}}),
+                )
+                .map(Box::new),
+            },
+        )),
         "optionValueInteger" => Ok(EnvelopePayload::Payments(PaymentsPayload::GiftTextLimit(
             int53_or_zero(value.get("value")),
         ))),

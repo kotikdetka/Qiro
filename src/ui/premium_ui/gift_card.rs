@@ -433,7 +433,13 @@ crate::ui::shell::register_dialogs! {
     /// Read-only Premium features explainer.
     PremiumFeatures => DialogSpec::new(
         4000,
-        |app| app.session().is_some_and(|s| s.payments.hub.premium_open()),
+        // The emoji set opened from a status page shows over it.
+        |app| {
+            app.session().is_some_and(|s| {
+                let hub = &s.payments.hub;
+                hub.premium_open() && !(hub.premium_status().is_some() && app.sticker_set_open())
+            })
+        },
         QiroApp::build_premium_dialog,
     )
     .close(|app, _, cx| app.close_premium(cx)),

@@ -291,6 +291,7 @@ fn effect_for(key: Key, animation: FileId) -> EmojiEffect {
             thumb_file_id: None,
             thumb_width: 0,
             thumb_height: 0,
+            needs_repainting: false,
             premium: None,
         },
         incoming: false,

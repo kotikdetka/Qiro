@@ -526,7 +526,7 @@ impl QiroApp {
                 })
                 // The kit's default row wrapper pads every non-last row with
                 // pb_8 (32px); override it with the density's gap under a
-                // message (pb_1, the old gap_1 density, in Standard; none in
+                // message (2 px in Standard; none in
                 // Compact, where bubbles keep their own inset). The kit also
                 // supplies row px and list py, so the outer div needs
                 // neither.
@@ -769,7 +769,7 @@ impl QiroApp {
         let palette = self.history.palette.get();
         let outgoing = super::chat_palette::row_is_outgoing(row);
         let element = super::chat_palette::with_palette(palette, outgoing, || {
-            self.render_history_row_body(row, corner, cx)
+            self.render_history_row_body(row, corner, self.bubble_look(cx), cx)
         });
         let element = match first_id {
             Some(id) => hover.area(id, element),

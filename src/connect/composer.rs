@@ -405,11 +405,44 @@ impl<S: JsonSender> ConnectDriver<S> {
         self.maybe_view_messages_for(chat_id)
     }
 
-    /// Read `ids` for this account only: nothing is sent.
-    pub(crate) fn view_privately(&mut self, chat_id: ChatId, ids: &[MessageId]) {
+    /// Read `ids` for this account only. The server is asked for their
+    /// fresh views, reactions and comments (TDLib does that on
+    /// `viewMessages`), from a source that reads nothing and counts no view.
+    /// A live location is left out: TDLib reports seeing it from any source.
+    pub(crate) fn view_privately(
+        &mut self,
+        chat_id: ChatId,
+        ids: &[MessageId],
+    ) -> Result<Option<RequestId>, ConnectSendError> {
         self.session.read_privately(chat_id, ids);
         self.session.mark_viewed(chat_id, ids);
         self.session.private_reads.save(&self.paths.root);
+        let rows = self.session.histories.get(&chat_id.0);
+        let silent: Vec<MessageId> = ids
+            .iter()
+            .copied()
+            .filter(|id| {
+                rows.and_then(|rows| rows.messages.get(&id.0))
+                    .is_some_and(|row| {
+                        !matches!(
+                            row.content,
+                            crate::telegram::envelope::MessageContent::Location(_)
+                        )
+                    })
+            })
+            .collect();
+        if silent.is_empty() {
+            return Ok(None);
+        }
+        let extra = self
+            .session
+            .request(RequestPurpose::ViewMessages, Some(chat_id));
+        let request = view_messages(extra, chat_id, &silent, "messageSourceOther", false);
+        if let Err(err) = self.sender.send_json(&request) {
+            self.session.requests.take(extra);
+            return Err(err);
+        }
+        Ok(Some(extra))
     }
 
     /// [`Self::maybe_view_open_messages`] for a chat on screen: the open
@@ -443,8 +476,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         // Ghost: the rows are read here only. They count as viewed, so
         // turning Ghost off with the chat open does not report them.
         if !crate::extras::read_allowed_in(chat_id.0) {
-            self.view_privately(chat_id, &ids);
-            return Ok(None);
+            return self.view_privately(chat_id, &ids);
         }
         let extra = self
             .session

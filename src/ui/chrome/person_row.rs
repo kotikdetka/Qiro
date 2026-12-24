@@ -13,8 +13,12 @@ use qiro::lang::{keys, tr};
 use qiro::local_path::sandboxed_display_path;
 use std::time::Duration;
 
-/// The avatar in a dialog's people list.
-pub(in crate::ui) const PERSON_AVATAR: f32 = 40.;
+/// The avatar in a dialog's people list (`peerListBoxItem.photoSize`).
+pub(in crate::ui) const PERSON_AVATAR: f32 = 42.;
+/// The row (`peerListBoxItem.height`), and the air between its photo and
+/// its name.
+const ROW: f32 = 56.;
+const GAP: f32 = 16.;
 
 /// The row; a caller that makes it clickable adds `on_click` and
 /// `PressableDiv::pressable`.
@@ -25,41 +29,48 @@ pub(in crate::ui) fn person_row(
     status: impl Into<SharedString>,
     cx: &App,
 ) -> Stateful<Div> {
-    let status = status.into();
     div()
         .id(id)
         .flex()
         .flex_none()
         .items_center()
-        .gap_3()
+        .gap(px(GAP))
         .w_full()
-        .min_h(px(52.))
+        .min_h(px(ROW))
         .px_2()
         .rounded(px(16.))
         .child(avatar)
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_w_0()
-                .child(
-                    div()
-                        .text_size(px(13.))
-                        .font_semibold()
-                        .truncate()
-                        .child(name_line(name)),
-                )
-                .when(!status.is_empty(), |column| {
-                    column.child(
-                        div()
-                            .text_size(px(13.))
-                            .truncate()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(status),
-                    )
-                }),
-        )
+        .child(person_lines(name, status, false, cx))
+}
+
+/// The name over its status line, as every list of people and chats shows
+/// them; `online` puts the status in the accent. An empty status takes no
+/// room.
+pub(in crate::ui) fn person_lines(
+    name: impl Into<SharedString>,
+    status: impl Into<SharedString>,
+    online: bool,
+    cx: &App,
+) -> Div {
+    let status = status.into();
+    let theme = cx.theme();
+    let color = if online {
+        theme.primary
+    } else {
+        theme.muted_foreground
+    };
+    div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_w_0()
+        .gap(px(3.))
+        .line_height(px(18.))
+        .text_size(px(13.))
+        .child(div().font_semibold().truncate().child(name_line(name)))
+        .when(!status.is_empty(), |column| {
+            column.child(div().truncate().text_color(color).child(status))
+        })
 }
 
 /// The accent check on the corner of a chosen row's avatar.
@@ -146,8 +157,8 @@ pub(in crate::ui) fn waiting_people(count: usize) -> impl Iterator<Item = Div> {
             .flex()
             .flex_none()
             .items_center()
-            .gap_3()
-            .h(px(52.))
+            .gap(px(GAP))
+            .h(px(ROW))
             .px_2()
             .child(Skeleton::new().size(px(PERSON_AVATAR)).rounded_full())
             .child(

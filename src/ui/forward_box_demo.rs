@@ -9,19 +9,38 @@ impl QiroApp {
     /// Demo: the box over a chat list with Saved Messages, people (online,
     /// last seen, a bot), a group, a channel and right-to-left names; two
     /// chats chosen. `QIRO_DEMO_FORWARD_BOX=empty` opens it with nothing
-    /// chosen.
+    /// chosen, `bar` shows the forward waiting over the field and `options`
+    /// the "Forward Message" box opened from it.
     fn demo_ready_forward_box(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         use qiro::composer::ForwardDraft;
         use qiro::ids::MessageId;
         self.demo_seed_share_chats();
+        let kind = std::env::var("QIRO_DEMO_FORWARD_BOX").unwrap_or_default();
+        let over_the_field = matches!(kind.as_str(), "bar" | "options");
         if let Some(mut draft) =
             ForwardDraft::from_message(ChatId(11), qiro::ids::TopicId::None, MessageId(101), false)
         {
-            draft.toggle(ChatId(11), qiro::ids::TopicId::None, MessageId(102), false);
+            if !over_the_field {
+                draft.toggle(ChatId(11), qiro::ids::TopicId::None, MessageId(102), false);
+            }
+            if over_the_field {
+                self.share.forward = crate::ui::forward_stage::ForwardStage::Bar {
+                    draft,
+                    dest: ChatId(62),
+                    options: Default::default(),
+                };
+                if let Some(session) = self.demo_session.as_mut() {
+                    session.open_chat(ChatId(62));
+                }
+                if kind == "options" {
+                    self.open_forward_options(cx);
+                }
+                return;
+            }
             self.share.forward = crate::ui::forward_stage::ForwardStage::Selecting(draft);
         }
         self.open_forward_picker(window, cx);
-        if std::env::var("QIRO_DEMO_FORWARD_BOX").as_deref() != Ok("empty") {
+        if kind != "empty" {
             self.share.toggle_tick(ChatId(61));
             self.share.toggle_tick(ChatId(63));
         }
@@ -37,14 +56,19 @@ impl QiroApp {
         }
     }
 
-    /// Demo: "Reply in Another Chat" for a message of chat 11.
+    /// Demo: "Reply in Another Chat" for a message of chat 11;
+    /// `QIRO_DEMO_REPLY=options` opens the reply's options instead.
     fn demo_ready_reply_elsewhere(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         use qiro::composer::ComposerReplyTo;
         use qiro::ids::MessageId;
         self.demo_seed_share_chats();
         self.chat_ui
             .set_reply(Some(ComposerReplyTo::new(ChatId(11), MessageId(101))));
-        self.open_reply_elsewhere(window, cx);
+        if std::env::var("QIRO_DEMO_REPLY").is_ok_and(|kind| kind == "options") {
+            self.open_reply_options(window, cx);
+        } else {
+            self.open_reply_elsewhere(window, cx);
+        }
     }
 
     /// Saved Messages, people (online, last seen, a bot), groups and

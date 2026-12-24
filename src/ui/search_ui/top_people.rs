@@ -18,10 +18,9 @@ const START_DRAG: f32 = 4.;
 
 impl QiroApp {
     /// The width the strip lays out in: the list as laid out (narrowed
-    /// beside the chat, the whole window in one column) less the sidebar's
-    /// own padding.
+    /// beside the chat, the whole window in one column), edge to edge.
     fn top_people_width(&self) -> f32 {
-        (f32::from(self.list_width()) - 2. * self.density().sidebar_inset_x).max(model::TILE_WIDTH)
+        f32::from(self.list_width()).max(model::TILE_WIDTH)
     }
 
     /// The strip's people, its columns when expanded, and whether it is
@@ -144,7 +143,7 @@ impl QiroApp {
             .flex_col()
             .items_center()
             .gap_1()
-            .rounded(px(16.))
+            .rounded(px(18.))
             .role(gpui_kit::Role::Button)
             .aria_label(person.name.clone())
             .tab_index(0)
@@ -208,7 +207,7 @@ impl QiroApp {
             .child(
                 div()
                     .w(px(width - 12.))
-                    .text_xs()
+                    .text_size(px(11.))
                     .text_center()
                     .truncate()
                     .child(super::super::bidi_line::one_line_plain(person.name.clone())),
@@ -325,9 +324,7 @@ impl QiroApp {
                 StripView::Collapsed => tr(keys::RECENT_FREQUENT_ALL),
             };
             div().debug_selector(|| "top-toggle".to_string()).child(
-                Button::new("search-frequent-toggle")
-                    .label(label)
-                    .ghost()
+                search_section_link("search-frequent-toggle", label, cx)
                     .aria_expanded(view.expanded())
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_top_people(cx))),
             )
@@ -337,17 +334,16 @@ impl QiroApp {
                 .id("search-frequent")
                 .flex()
                 .flex_col()
+                .mx(-px(self.density().sidebar_inset_x))
                 .child(
                     div()
                         .flex()
                         .items_center()
                         .justify_between()
-                        .child(
-                            div()
-                                .text_xs()
-                                .font_semibold()
-                                .child(tr(keys::Q_CHAT_FREQUENT_CONTACTS)),
-                        )
+                        .child(search_section_heading(
+                            tr(keys::Q_CHAT_FREQUENT_CONTACTS),
+                            cx,
+                        ))
                         .children(link),
                 )
                 .child(

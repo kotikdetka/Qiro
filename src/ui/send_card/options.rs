@@ -1,21 +1,14 @@
-//! The send box's options: every choice about how the files go (tdesktop's
-//! send box puts the same choices in checkboxes and its top menu). Each
-//! choice is a labelled control that shows its state, so none hides in a
-//! menu: a segmented control per either-or choice, a menu only for the
-//! self-destruct timer's five values.
+//! The send box's options, a checkbox each: together, as files, remember
+//! (tdesktop's `SendFilesBox`). HD, the price and the caption's place are in
+//! the box's ⋮ menu (`top_menu.rs`), the timer in each picture's (`tiles.rs`).
 #![deny(clippy::indexing_slicing)]
 
 use crate::ui::app::QiroApp;
 
-use gpui_kit::assets::IconName;
-use gpui_kit::component::button::*;
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
-use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::composer::{AttachmentKind, ComposerAttachment};
-use qiro::lang::{keys, tr, tr_with, trn};
+use qiro::lang::{keys, tr, trn};
 use qiro::telegram::requests::SelfDestructSend;
 
 /// How the photos and videos of the tray go out.
@@ -41,42 +34,7 @@ impl Quality {
     }
 }
 
-/// The send choices for the open tray, read once per render. A choice the
-/// tray or the chat does not offer is `None`.
-#[derive(Clone, Copy)]
-struct Choices {
-    /// Sent as albums, for a tray of two or more.
-    grouped: Option<bool>,
-    /// Whether a group of this tray is an album: it has a photo or video.
-    album: bool,
-    remember: bool,
-    quality: Option<(Quality, &'static [Quality])>,
-    timer: Option<Option<SelfDestructSend>>,
-    paid: Option<i64>,
-}
-
 impl QiroApp {
-    fn send_card_choices(&self) -> Choices {
-        let tray = self.pending_attachments();
-        let several = tray.len() >= 2;
-        Choices {
-            grouped: several.then(|| self.composer_group_media_effective()),
-            album: tray
-                .iter()
-                .any(|attachment| attachment.kind != AttachmentKind::Document),
-            remember: self
-                .session()
-                .is_some_and(|s| s.settings.media_prefs.media_grouping.is_remembered()),
-            quality: self.send_card_quality(),
-            timer: self
-                .self_destruct_picker_visible()
-                .then(|| self.pending_send().self_destruct),
-            paid: self
-                .paid_media_available()
-                .then(|| self.pending_send().paid_stars),
-        }
-    }
-
     /// The quality in effect and the ones on offer; `None` for a tray with
     /// no photo or video file to choose it for.
     pub(super) fn send_card_quality(&self) -> Option<(Quality, &'static [Quality])> {
@@ -137,191 +95,85 @@ impl QiroApp {
         }
     }
 
-    /// One row per choice the tray and the chat offer.
+    /// One checkbox per choice the tray offers.
     #[inline(never)]
     pub(super) fn send_card_option_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let choices = self.send_card_choices();
-        let mut rows = Vec::new();
-        if let Some(grouped) = choices.grouped {
+        let several = self.pending_attachments().len() >= 2;
+        let grouped = self.composer_group_media_effective();
+        let mut rows = Vec::with_capacity(3);
+        if several {
             rows.push(option_row(
-                tr(keys::Q_CHAT_SEND_AS),
-                segmented(
-                    "send-card-grouping",
-                    [
-                        // Files go out together, but not as an album.
-                        if choices.album {
-                            tr(keys::Q_CHAT_ALBUM)
-                        } else {
-                            tr(keys::Q_CHAT_SEND_TOGETHER)
-                        },
-                        tr(keys::Q_CHAT_SEND_SEPARATELY),
-                    ],
-                    usize::from(!grouped),
-                    cx.listener(|this, picked: &usize, _, cx| {
-                        this.set_send_card_grouped(*picked == 0, cx);
-                    }),
-                ),
-                cx,
-            ));
-            let remember = Checkbox::new("send-card-remember")
-                .label(tr(keys::Q_CHAT_REMEMBER_CHOICE))
-                .checked(choices.remember)
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.toggle_remember_media_grouping(cx);
-                }));
-            // Under the control it is about, on the controls' spine.
-            rows.push(option_row("", remember, cx));
-        }
-        // Qiro: one checkbox card; HD and the caption's place live in
-        // the box's ⋮ menu (`top_menu.rs`).
-        if let Some((current, _)) = choices.quality {
-            rows.push(
-                div()
-                    .id("send-card-as-file")
-                    .debug_selector(|| "send-card-as-file".to_string())
-                    .w_full()
-                    .px_4()
-                    .py(px(14.))
-                    .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.set_send_card_quality(
-                            if current == Quality::File {
-                                Quality::Compressed
-                            } else {
-                                Quality::File
-                            },
-                            cx,
-                        );
-                    }))
-                    .child(
-                        Checkbox::new("send-card-as-file-box")
-                            .label(tr(keys::Q_CHAT_SEND_AS_FILE))
-                            .checked(current == Quality::File)
-                            .on_click(cx.listener(move |this, checked: &bool, _, cx| {
-                                this.set_send_card_quality(
-                                    if *checked {
-                                        Quality::File
-                                    } else {
-                                        Quality::Compressed
-                                    },
-                                    cx,
-                                );
-                            })),
-                    )
-                    .into_any_element(),
-            );
-        }
-        if let Some(current) = choices.timer {
-            rows.push(option_row(
-                tr(keys::Q_CHAT_SELF_DESTRUCT),
-                self.send_card_timer_button(current, cx),
-                cx,
+                "send-card-grouped",
+                tr(keys::SEND_GROUPED),
+                grouped,
+                cx.listener(|this, checked: &bool, _, cx| {
+                    this.set_send_card_grouped(*checked, cx);
+                }),
             ));
         }
-        if let Some(stars) = choices.paid {
+        if let Some((current, _)) = self.send_card_quality() {
             rows.push(option_row(
-                tr(keys::Q_MONEY_PRICE),
-                Button::new("send-card-price")
-                    .icon(IconName::Star)
-                    .label(if stars > 0 {
-                        tr_with(
-                            keys::Q_OPS_UNLOCK_FOR_STARS,
-                            &[("stars", &stars.to_string())],
-                        )
+                "send-card-as-file",
+                if several {
+                    tr(keys::SEND_AS_DOCUMENTS)
+                } else {
+                    tr(keys::SEND_AS_DOCUMENTS_ONE)
+                },
+                current == Quality::File,
+                cx.listener(|this, checked: &bool, _, cx| {
+                    let quality = if *checked {
+                        Quality::File
                     } else {
-                        tr(keys::Q_OPS_MAKE_PAID).to_string()
-                    })
-                    .outline()
-                    .small()
-                    .tooltip(tr(keys::Q_OPS_ASK_FOR_STARS_TO_SEE))
-                    .on_click(
-                        cx.listener(|this, _, window, cx| this.open_price_dialog(window, cx)),
-                    ),
-                cx,
+                        Quality::Compressed
+                    };
+                    this.set_send_card_quality(quality, cx);
+                }),
+            ));
+        }
+        // Only a choice other than the usual one is worth remembering.
+        let remembered = self
+            .session()
+            .is_some_and(|s| s.settings.media_prefs.media_grouping.is_remembered());
+        if several && (remembered || !grouped) {
+            rows.push(option_row(
+                "send-card-remember",
+                tr(keys::Q_CHAT_REMEMBER_CHOICE),
+                remembered,
+                cx.listener(|this, _: &bool, _, cx| this.toggle_remember_media_grouping(cx)),
             ));
         }
         rows
     }
-
-    /// The self-destruct timer: its value on a button that opens the five
-    /// choices.
-    fn send_card_timer_button(
-        &self,
-        current: Option<SelfDestructSend>,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let owner = cx.entity().downgrade();
-        Button::new("send-card-timer")
-            .icon(IconName::Timer)
-            .label(timer_label(current))
-            .outline()
-            .small()
-            .dropdown_caret(true)
-            .tooltip(tr(keys::Q_CHAT_SELF_DESTRUCT_TIMER))
-            .dropdown_menu(move |mut menu, _, _| {
-                for choice in QiroApp::SELF_DESTRUCT_CHOICES {
-                    let owner = owner.clone();
-                    menu = menu.item(
-                        PopupMenuItem::new(timer_label(choice))
-                            .checked(choice == current)
-                            .on_click(move |_, _, cx| {
-                                let _ = owner.update(cx, |this, cx| {
-                                    this.set_composer_self_destruct(choice, cx);
-                                });
-                            }),
-                    );
-                }
-                menu
-            })
-            .into_any_element()
-    }
 }
 
-/// One choice: its name in the label column, its control next to it. An
-/// empty name keeps the control on the same spine (a follow-up to the row
-/// above).
+/// A row of the options card (`send_box_footer`): a checkbox that takes
+/// clicks over the whole row.
 fn option_row(
-    name: &'static str,
-    control: impl IntoElement,
-    _cx: &mut Context<QiroApp>,
+    id: &'static str,
+    label: &'static str,
+    checked: bool,
+    on_click: impl Fn(&bool, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
-    // A row of the options card (`send_box_body`): the name in full on
-    // the left and the control at the right edge.
-    div()
+    Checkbox::new(id)
+        .debug_selector(move || id.to_string())
+        .label(label)
+        .checked(checked)
+        .on_click(on_click)
         .w_full()
-        .min_h(px(44.))
-        .flex()
+        .h(px(super::layout::OPTION_ROW as f32))
         .items_center()
-        .gap_2()
-        .px_4()
-        .py_1()
-        .child(div().flex_1().min_w_0().text_sm().truncate().child(name))
-        .child(div().flex_none().child(control))
+        .px(px(16.))
+        .gap(px(12.))
+        .text_size(px(14.))
+        .cursor_pointer()
         .into_any_element()
 }
 
-/// An either-or choice as one segmented control.
-fn segmented(
-    id: &'static str,
-    labels: impl IntoIterator<Item = &'static str>,
-    selected: usize,
-    pick: impl Fn(&usize, &mut Window, &mut App) + 'static,
-) -> TabBar {
-    labels
-        .into_iter()
-        .fold(TabBar::new(id).segmented().small(), |bar, label| {
-            bar.child(Tab::new().label(label))
-        })
-        .selected_index(selected)
-        .on_click(pick)
-}
-
-fn timer_label(choice: Option<SelfDestructSend>) -> String {
+pub(super) fn timer_label(choice: Option<SelfDestructSend>) -> String {
     match choice {
-        None => tr(keys::Q_CHAT_OFF).to_string(),
-        Some(SelfDestructSend::Timer(secs)) if secs < 60 => trn(keys::SECONDS, i64::from(secs)),
-        Some(SelfDestructSend::Timer(secs)) => trn(keys::MINUTES, i64::from(secs / 60)),
-        Some(SelfDestructSend::Immediately) => tr(keys::Q_CHAT_VIEW_ONCE).to_string(),
+        None => tr(keys::TTL_PERIOD_KEEP).to_string(),
+        Some(SelfDestructSend::Timer(seconds)) => trn(keys::SECONDS, i64::from(seconds)),
+        Some(SelfDestructSend::Immediately) => tr(keys::TTL_PERIOD_ONCE).to_string(),
     }
 }
 

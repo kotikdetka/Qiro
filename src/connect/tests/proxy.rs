@@ -407,6 +407,56 @@ fn the_bridge_mode_hands_tdlib_the_local_bridge() {
 }
 
 #[test]
+fn a_blocked_direct_connection_turns_the_bridge_on() {
+    use crate::system_proxy::Detected;
+    use crate::telegram::envelope::ConnectionState;
+    use crate::ws_bridge::fallback::DIRECT_TIMEOUT;
+    let mut rig = Rig::new();
+    rig.load_list(&[]);
+    let start = std::time::Instant::now();
+    let late = start + DIRECT_TIMEOUT;
+    let mut look = |found: Detected, connection, network, now| {
+        rig.driver.session.connection = connection;
+        rig.driver.bridge_if_blocked(found, network, now)
+    };
+    let connecting = ConnectionState::Connecting;
+    let direct = || Detected::Direct;
+
+    // Offline, or connected in between: not a block.
+    assert_eq!(look(direct(), connecting, false, start), Detected::Direct);
+    assert_eq!(look(direct(), connecting, false, late), Detected::Direct);
+    assert_eq!(look(direct(), connecting, true, start), Detected::Direct);
+    let ready = ConnectionState::Ready;
+    assert_eq!(look(direct(), ready, true, start), Detected::Direct);
+    assert_eq!(look(direct(), connecting, true, late), Detected::Direct);
+    // The OS names a proxy: that one, however long it takes.
+    let later = late + DIRECT_TIMEOUT;
+    assert_eq!(
+        look(detected("sys.lan"), connecting, true, later),
+        detected("sys.lan")
+    );
+    assert_eq!(look(direct(), connecting, true, later), Detected::Direct);
+
+    let blocked = later + DIRECT_TIMEOUT;
+    let bridge = look(direct(), connecting, true, blocked);
+    assert!(matches!(&bridge, Detected::Proxy(proxy) if proxy.server == "127.0.0.1"));
+    // Connected through it: it stays.
+    assert_eq!(look(direct(), ready, true, blocked), bridge);
+    assert!(rig.driver.system_proxy_tick(&bridge));
+    assert_eq!(
+        sent_request(&rig.recorder, "addProxy")["proxy"]["server"],
+        "127.0.0.1"
+    );
+
+    // Picking a mode by hand starts over.
+    rig.driver.set_proxy_mode(ManagedProxy::System).unwrap();
+    let again = rig
+        .driver
+        .bridge_if_blocked(Detected::Direct, true, blocked);
+    assert_eq!(again, Detected::Direct);
+}
+
+#[test]
 fn disabling_drops_the_system_proxy() {
     let mut rig = Rig::new();
     let mut list = proxies_json(&[]);

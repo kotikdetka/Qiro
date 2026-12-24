@@ -280,7 +280,7 @@ fn the_wheel_scrolls_the_open_command_menu(cx: &mut TestAppContext) {
     for _ in 0..3 {
         vcx.update(|window, cx| window.render_frame(cx));
     }
-    let scroll = app.read_with(vcx, |app, _| app.composer_ui.command_scroll.clone());
+    let scroll = app.read_with(vcx, |app, _| app.composer_ui.list_scroll.clone());
     assert!(
         scroll.max_offset().y > px(0.),
         "the list is taller than its box"

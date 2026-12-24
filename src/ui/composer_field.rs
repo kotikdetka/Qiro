@@ -505,6 +505,7 @@ impl QiroApp {
         } else {
             self.custom_emoji_images(
                 &entities,
+                super::chat_theme::text_primary().into(),
                 crate::ui::sticker_player::EmojiSide::default(),
                 crate::ui::sticker_player::Part::Chrome,
                 cx,

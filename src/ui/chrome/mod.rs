@@ -5,6 +5,7 @@
 #![deny(clippy::indexing_slicing)]
 
 pub(in crate::ui) mod bars;
+pub(in crate::ui) mod chat_picker;
 pub(in crate::ui) mod dropdown;
 pub(in crate::ui) mod empty_state;
 pub(in crate::ui) mod frame;
@@ -15,6 +16,7 @@ pub(in crate::ui) mod menu_pop;
 pub(in crate::ui) mod menu_shape;
 pub(in crate::ui) mod miniature;
 pub(in crate::ui) mod person_row;
+pub(in crate::ui) mod pills;
 pub(in crate::ui) mod radius;
 
 use crate::ui::app::QiroApp;
@@ -213,20 +215,69 @@ impl QiroApp {
         this
     }
 
+    /// The column of the composer: the bars (reply, edit, forward, link),
+    /// then the row's own frame (`composer_frame`). Classic floats it 14
+    /// from the sides and 10 from the bottom, and each bar is a pill of its
+    /// own (`composer_bar_pill`); Floating keeps all of it in one card.
+    pub(in crate::ui) fn composer_column<E: Styled + InteractiveElement>(
+        &self,
+        this: E,
+        split: bool,
+    ) -> E {
+        let inset = px(self.density().composer_inset_y);
+        let this = this.flex().flex_col().gap(self.composer_bar_gap());
+        match self.look() {
+            Look::Lines if split => this.mx(px(14.)).mb(px(10.)).pt(inset),
+            Look::Lines => this.mx(px(14.)).mb(px(10.)),
+            Look::Cards => this.px_3().py(inset).block_mouse_except_scroll(),
+        }
+    }
+
+    /// Between two bars, and a bar and the row under it.
+    pub(in crate::ui) fn composer_bar_gap(&self) -> Pixels {
+        match self.look() {
+            Look::Lines => px(10.),
+            Look::Cards => px(8.),
+        }
+    }
+
+    /// A bar over the composer's row: Classic's own pill on the field's
+    /// fill; a plain row of the card in Floating.
+    pub(in crate::ui) fn composer_bar_pill<E: Styled + InteractiveElement>(
+        &self,
+        bar: E,
+        cx: &App,
+    ) -> E {
+        match self.look() {
+            Look::Lines => bar
+                .rounded_full()
+                .bg(cx.theme().sidebar)
+                .block_mouse_except_scroll(),
+            Look::Cards => bar,
+        }
+    }
+
     /// The composer's frame: Classic's line over it, or nothing of its own:
     /// it is a row of the composer's card (`stack_card`).
     /// `split`: the bare input row, whose attach, field and send
     /// carry their own fills (`composer_surface`), so the frame has none.
-    pub(in crate::ui) fn composer_frame<E: Styled>(&self, this: E, split: bool, cx: &App) -> E {
+    pub(in crate::ui) fn composer_frame<E: Styled + InteractiveElement>(
+        &self,
+        this: E,
+        split: bool,
+        cx: &App,
+    ) -> E {
+        let inset = px(self.density().composer_inset_y);
         match self.look() {
-            // Qiro: the composer floats as a pill, 14 from the sides and
-            // 10 from the bottom, on the card fill.
-            Look::Lines if split => this.mx(px(14.)).mb(px(10.)).px_0(),
+            Look::Lines if split => this.pb(inset),
+            // The one-bubble bar floats over the history too (split pills
+            // block on their own).
             Look::Lines => this
-                .mx(px(14.))
-                .mb(px(10.))
+                .px_3()
+                .py(inset)
                 .rounded(px(EXTRAS_BAR_RADIUS))
-                .bg(cx.theme().sidebar),
+                .bg(cx.theme().sidebar)
+                .block_mouse_except_scroll(),
             Look::Cards => this,
         }
     }
@@ -455,7 +506,7 @@ const EXTRAS_BAR_RADIUS: f32 = 22.;
 
 /// Qiro's split composer (`history_widget.cpp` paint): attach and send
 /// each on a 40 circle, the field a pill between them, 6 apart.
-const EXTRAS_COMPOSER_SIDE: f32 = 40.;
+pub(in crate::ui) const EXTRAS_COMPOSER_SIDE: f32 = 40.;
 pub(in crate::ui) const EXTRAS_COMPOSER_GAP: f32 = 6.;
 
 /// A 40 circle round one of the split composer's buttons.

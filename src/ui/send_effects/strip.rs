@@ -41,16 +41,11 @@ impl QiroApp {
                 Motion::Still => false,
                 Motion::Playing(flag) => flag.is_none_or(|flag| !power_saving::on(flag)),
             };
+            let ink = crate::ui::chat_theme::text_primary().into();
             if play {
-                self.custom_emoji_image(sticker.file_id, sticker.format, side, Part::Chrome, cx)
+                self.custom_emoji_image(sticker, ink, side, Part::Chrome, cx)
             } else {
-                self.custom_emoji_image_parked(
-                    sticker.file_id,
-                    sticker.format,
-                    side,
-                    Part::Chrome,
-                    cx,
-                )
+                self.custom_emoji_image_parked(sticker, ink, side, Part::Chrome, cx)
             }
         });
         match frame {

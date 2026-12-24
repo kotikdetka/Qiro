@@ -105,6 +105,7 @@ pub mod force_reply;
 pub mod forward_drag;
 pub mod fs_retry;
 pub mod game_share;
+pub mod ghost_reply;
 pub mod gif_grid;
 pub mod gift_colors;
 pub mod gift_manage;
@@ -253,6 +254,8 @@ pub mod settings_catalog;
 pub mod share_box;
 pub mod signin;
 pub mod single_instance;
+#[cfg(feature = "ui")]
+pub mod soundcloud;
 pub mod spell_catalog;
 pub mod spell_dict;
 pub mod spell_download;

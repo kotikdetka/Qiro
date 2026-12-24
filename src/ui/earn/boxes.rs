@@ -335,14 +335,6 @@ impl QiroApp {
                 body = body.child(Self::boost_progress(&counters, cx));
             }
             body = body
-                .child(
-                    div()
-                        .flex()
-                        .justify_center()
-                        .text_lg()
-                        .font_semibold()
-                        .child(title),
-                )
                 .child(div().text_sm().text_center().child(needs))
                 .child(
                     div()
@@ -399,6 +391,8 @@ impl QiroApp {
             );
             dialog
                 .overlay(true)
+                // In the header, clear of the ✕ (the level bubble starts at the left).
+                .title(title)
                 .content(one_shot(body.into_any_element()))
                 .footer(footer)
                 .on_close(on_close)

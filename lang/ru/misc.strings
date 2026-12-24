@@ -31,7 +31,6 @@
 "qro_misc_attached_files_send_to_upload#other" = "Прикреплено {count} файла. Отправьте, чтобы загрузить.";
 "qro_misc_attached_the_archive_send_to" = "Архив прикреплён. Отправьте, чтобы загрузить.";
 "qro_misc_auto_night_mode_is_off" = "Автоночной режим выключен, поэтому выбранная тема сохранится.";
-"qro_misc_b" = "{n} Б";
 "qro_misc_back" = "Назад";
 "qro_misc_back_to_all_stickers" = "Назад ко всем стикерам";
 "qro_misc_black_surfaces_and_white_text" = "Чёрные поверхности и белый текст — для максимально читаемого интерфейса.";
@@ -162,7 +161,6 @@
 "qro_misc_dialog_content" = "Содержимое диалога";
 "qro_misc_dictionaries_come_from_the_open" = "Словари берутся из открытой коллекции wooorm/dictionaries и сохраняют свои лицензии.";
 "qro_misc_disable_notifications" = "Отключить уведомления";
-"qro_misc_dismiss" = "Закрыть";
 "qro_misc_download" = "Скачать {name}";
 "qro_misc_download_failed" = "Не удалось скачать";
 "qro_misc_download_photo" = "Скачать фото";
@@ -195,7 +193,6 @@
 "qro_misc_font_family" = "Семейство шрифтов";
 "qro_misc_forgot_password" = "Забыли пароль?";
 "qro_misc_forward_cancelled" = "Пересылка отменена";
-"qro_misc_forward_result_dismissed" = "Результат пересылки закрыт";
 "qro_misc_forward_to" = "Переслать…";
 "qro_misc_forwarded_from" = "Переслано от {name}";
 "qro_misc_forwarded_from_2" = "Переслано от";
@@ -244,7 +241,6 @@
 "qro_misc_jump_to_date" = "Перейти к дате";
 "qro_misc_jump_to_poll_votes_right" = "Перейти к голосам опроса · правый клик — больше";
 "qro_misc_jumping_to_date" = "Переход к дате…";
-"qro_misc_kb" = "{n_1024} КБ";
 "qro_misc_keep_qiro_in_the_system" = "Оставлять Qiro в системном трее со счётчиком непрочитанных.";
 "qro_misc_language" = "Язык";
 "qro_misc_last_name" = "Фамилия";
@@ -307,8 +303,6 @@
 "qro_misc_no_archived_masks" = "Нет архивных масок.";
 "qro_misc_no_chat_theme" = "Без темы чата";
 "qro_misc_no_media_to_jump_to" = "Нет медиа для перехода.";
-"qro_misc_no_chats_found" = "Чаты не найдены.";
-"qro_misc_no_chats_loaded_yet" = "Чаты пока не загружены.";
 "qro_misc_no_colors_match" = "Нет подходящих цветов.";
 "qro_misc_no_dictionaries_match" = "Нет подходящих словарей.";
 "qro_misc_no_effects_found" = "Эффекты не найдены.";
@@ -469,13 +463,11 @@
 "qro_misc_set_as_my_photo" = "Сделать моим фото";
 "qro_misc_sets_this_wallpaper_for_your" = "Устанавливает эти обои для вашего аккаунта в текущей светлой или тёмной теме.";
 "qro_misc_share" = "Поделиться";
-"qro_misc_share_to" = "Поделиться…";
 "qro_misc_share_your_phone_number_with" = "Поделиться номером телефона с ботом";
 "qro_misc_short_line" = "Короткая строка.";
 "qro_misc_show" = "Показать";
 "qro_misc_show_all_effects" = "Показать все эффекты";
 "qro_misc_show_all_reactions" = "Показать все реакции";
-"qro_misc_show_in_folder" = "Показать в папке";
 "qro_misc_show_less" = "Показать меньше";
 "qro_misc_show_log" = "Показать журнал";
 "qro_misc_show_more" = "Показать больше";
@@ -506,7 +498,6 @@
 "qro_misc_the_emoji_status_is_shown_channel" = "Эмодзи-статус отображается рядом с названием канала.";
 "qro_misc_the_emoji_status_is_shown_group" = "Эмодзи-статус отображается рядом с названием группы.";
 "qro_misc_the_font_for_the_whole" = "Шрифт для всего интерфейса. Код остаётся моноширинным.";
-"qro_misc_the_text_goes_into_the" = "Текст попадает в поле сообщения. Ничего не отправляется.";
 "qro_misc_theme" = "Тема";
 "qro_misc_theme_exported" = "Тема экспортирована.";
 "qro_misc_theme_files_in_the_tdesktop" = "Файлы тем в формате .tdesktop-theme или .tdesktop-palette. Цвета, которые Qiro не использует, сохраняются в файле, но не показываются.";

@@ -307,6 +307,7 @@ impl QiroApp {
             && let Some((chat_id, slot)) = slot
         {
             if self.swap_slot(&slot) {
+                // box-host: a window comes in place, nothing opens
                 self.windows.scope = Some(chat_id);
             } else {
                 // The window's state could not come in place: the session

@@ -400,7 +400,7 @@ impl QiroApp {
         div()
             .id(("contact-row", user_id as u64))
             .h_full()
-            .px_2()
+            .px(px(11.))
             .flex()
             .items_center()
             .rounded(self.list_row_corners(cx))
@@ -421,35 +421,16 @@ impl QiroApp {
                 div()
                     .flex()
                     .items_center()
-                    .gap_3()
+                    .w_full()
+                    .gap(px(10.))
                     .child(super::chat_row::with_presence_dot(
                         chat_avatar(&name, photo.as_deref(), CONTACT_AVATAR),
                         online,
                         cx,
                     ))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap_0p5()
-                            .min_w_0()
-                            .child(
-                                div()
-                                    .font_medium()
-                                    .truncate()
-                                    .child(super::bidi_line::name_line(name)),
-                            )
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .text_color(if online {
-                                        cx.theme().primary
-                                    } else {
-                                        cx.theme().muted_foreground
-                                    })
-                                    .child(status),
-                            ),
-                    ),
+                    .child(crate::ui::chrome::person_row::person_lines(
+                        name, status, online, cx,
+                    )),
             )
     }
 

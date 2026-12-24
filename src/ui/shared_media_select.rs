@@ -206,13 +206,10 @@ impl QiroApp {
         let can_forward = actions.is_some_and(|a| a.can_be_forwarded);
         let can_delete = actions
             .is_some_and(|a| a.can_be_deleted_only_for_self || a.can_be_deleted_for_all_users);
-        // Show in folder is for documents, not for photos and videos in the cache.
-        let document_tab = !matches!(
+        // Show in folder is for documents and songs: the rest is in the cache.
+        let document_tab = matches!(
             gallery.active_tab,
-            SharedMediaTab::Media
-                | SharedMediaTab::Photos
-                | SharedMediaTab::Videos
-                | SharedMediaTab::Gifs
+            SharedMediaTab::Files | SharedMediaTab::Music
         );
         MediaMenuFacts {
             is_message: item.action == SharedMediaAction::Message,

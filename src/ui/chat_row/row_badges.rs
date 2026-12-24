@@ -33,3 +33,24 @@ pub(in crate::ui) fn row_badges(
             None => this,
         })
 }
+
+/// "Open" of a bot's mini app (`dialogRowOpenBot`): 20 high, 10 a side,
+/// fully round. `on_fill` is its look on the accent row of the open chat.
+pub(in crate::ui) fn open_app_button(
+    id: impl Into<ElementId>,
+    on_fill: Option<ButtonCustomVariant>,
+) -> Button {
+    Button::new(id)
+        .label(tr(keys::Q_MISC_OPEN))
+        .map(|button| match on_fill {
+            // A custom variant rests at 20% of its colour: the solid white
+            // is set on the button itself.
+            Some(ink) => button.custom(ink).bg(gpui_kit::white()),
+            None => button.primary(),
+        })
+        .small()
+        .h(px(20.))
+        .px(px(10.))
+        .text_size(px(13.))
+        .rounded(ButtonRounded::Size(px(10.)))
+}

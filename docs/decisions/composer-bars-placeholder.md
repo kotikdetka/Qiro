@@ -38,12 +38,11 @@ Three gaps from the composer audit (group B): C1, C2 and C5.
   arrives in `poll_live`. `Session::paid_send_price` gives the Stars
   price of one chat. Silent follows the composer's silent toggle, which is
   what tdesktop's bell writes (`silentPosts`).
-- `qiro::composer::bar_click_action` maps a click to jump, quote picker or
-  nothing. The icon and text of both bars are the click target; the options,
+- `qiro::composer::bar_click_action` maps a click to jump, the reply options or
+  nothing. The icon and text of both bars are the click target; the
   replace and X buttons are not. Left click on an edit bar jumps to the
-  message; left click on a reply bar opens Qiro's quote picker (its
-  equivalent of the options box, offered when the message has text; a media
-  reply opens "reply in another chat" instead);
+  message; left click on a reply bar opens "Reply to Message"
+  (`codex-reply-elsewhere.md`);
   Ctrl/Cmd+click or right click on a reply jumps when the reply is in the
   open chat.
 

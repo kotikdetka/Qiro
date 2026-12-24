@@ -118,12 +118,7 @@ impl QiroApp {
         });
         self.chat_ui.command_menu = self.chat_ui.command_menu.with_selected(first);
         // A list that opens again starts at its top.
-        self.composer_ui
-            .command_scroll
-            .set_offset(gpui_kit::gpui::point(
-                gpui_kit::gpui::px(0.),
-                gpui_kit::gpui::px(0.),
-            ));
+        self.composer_ui.list_scroll.set_offset(Default::default());
     }
 
     /// The bot's Menu button: show every command above the composer, or hide
@@ -198,16 +193,7 @@ impl QiroApp {
         let selected =
             (self.chat_ui.command_menu.selected() as i32 + delta).rem_euclid(rows as i32) as usize;
         self.chat_ui.command_menu = self.chat_ui.command_menu.with_selected(selected);
-        // The list scrolls to keep the lit row in view; the "global"
-        // header, drawn when both sections show, is a child before it.
-        let header = items.iter().any(|item| !item.global)
-            && items
-                .iter()
-                .position(|item| item.global)
-                .is_some_and(|first| selected >= first);
-        self.composer_ui
-            .command_scroll
-            .scroll_to_item(selected + usize::from(header));
+        self.composer_ui.list_scroll.scroll_to_item(selected);
         cx.notify();
         true
     }

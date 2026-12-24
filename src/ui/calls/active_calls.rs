@@ -5,7 +5,6 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::*;
-use crate::ui::bidi_line::name_line;
 use crate::ui::chat_row::{CHAT_ROW_AVATAR, chat_avatar};
 use crate::ui::pressable::PressableDiv;
 use crate::ui::status_note::StatusNote;
@@ -81,29 +80,12 @@ impl QiroApp {
                 this.join_listed_group_call(&row_call, cx);
             }))
             .child(chat_avatar(&name, photo.as_deref(), CHAT_ROW_AVATAR))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_0p5()
-                    .min_w_0()
-                    .flex_1()
-                    .child(
-                        div()
-                            .min_w_0()
-                            .font_semibold()
-                            .truncate()
-                            .child(name_line(&name)),
-                    )
-                    .when(!status.is_empty(), |this| {
-                        this.child(
-                            div()
-                                .text_sm()
-                                .text_color(cx.theme().muted_foreground)
-                                .child(div().truncate().child(status)),
-                        )
-                    }),
-            )
+            .child(crate::ui::chrome::person_row::person_lines(
+                name.clone(),
+                status,
+                false,
+                cx,
+            ))
             .child(
                 Button::new(("active-call-join", call.id as u64))
                     // An icon, as the recent rows' call button: a label

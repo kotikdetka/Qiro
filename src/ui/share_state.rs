@@ -4,7 +4,6 @@
 use super::*;
 use gpui_kit::component::input::TextareaState;
 use gpui_kit::*;
-use qiro::lang::{keys, tr};
 
 pub(crate) struct ShareUi {
     /// The forward being built: the selection, the share box over it, the
@@ -52,12 +51,7 @@ impl ShareUi {
         cx: &mut Context<QiroApp>,
         forward_search_input: Entity<TextareaState>,
     ) -> Self {
-        let share_comment_input = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_OPS_ADD_A_COMMENT))
-                .auto_grow(1, 3)
-                .submit_on_enter(false)
-        });
+        let share_comment_input = QiroApp::new_share_comment_field(window, cx);
         Self {
             forward: Default::default(),
             comment_input: share_comment_input,

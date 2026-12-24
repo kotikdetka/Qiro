@@ -280,7 +280,8 @@ impl QiroApp {
                     && !qiro::power_saving::on(qiro::power_saving::Flag::EmojiPanel))
                 .then(|| {
                     let part = super::sticker_player::Part::Chrome;
-                    self.custom_emoji_image(sticker.file_id, sticker.format, CUSTOM_SIDE, part, cx)
+                    let ink = super::chat_theme::text_primary().into();
+                    self.custom_emoji_image(sticker, ink, CUSTOM_SIDE, part, cx)
                 })
                 .flatten();
                 let still = self.panel_still(sticker);
@@ -588,6 +589,7 @@ mod tests {
             thumb_file_id: None,
             thumb_width: 0,
             thumb_height: 0,
+            needs_repainting: false,
             premium: Some(qiro::telegram::envelope::PremiumSticker { animation: None }),
         }
     }

@@ -85,7 +85,6 @@
 "qro_chatlist_no_archived_chats" = "Нет архивных чатов";
 "qro_chatlist_no_chat_list_until_ready" = "Список чатов недоступен до готовности.";
 "qro_chatlist_no_chat_open" = "Чат не открыт.";
-"qro_chatlist_no_chats_found" = "Чаты не найдены.";
 "qro_chatlist_no_chats_in_this_community" = "В этом сообществе пока нет чатов";
 "qro_chatlist_no_chats_in_this_folder" = "В этой папке пока нет чатов";
 "qro_chatlist_no_chats_yet" = "Чатов пока нет";

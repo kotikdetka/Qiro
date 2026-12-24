@@ -49,6 +49,10 @@ impl QiroApp {
             .when_some(self.inline_bot_hint_overlay(cx), |wrap, hint| {
                 wrap.child(hint)
             })
+            // Qiro's inline answer: «= 8» after a draft like 2+2*3.
+            .when_some(self.inline_answer_overlay(cx), |wrap, answer| {
+                wrap.child(answer)
+            })
             // Words that have an emoji.
             .when_some(self.emoji_word_highlights(cx), |wrap, wash| {
                 wrap.child(wash)
@@ -60,12 +64,9 @@ impl QiroApp {
         &mut self,
         show_attach: bool,
         sendable: bool,
-        boxed: bool,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         let mut tools = Vec::new();
-        // Qiro's inline answer: «= 8» for a draft like 2+2*3.
-        tools.extend((!boxed).then(|| self.inline_answer_chip(cx)).flatten());
         // Scheduled-messages button while the chat has
         // any (`updateChatHasScheduledMessages`).
         tools.extend(self.scheduled_messages_button(cx));

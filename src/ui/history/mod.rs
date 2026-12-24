@@ -12,7 +12,7 @@ use super::message_media::{
     sticker_attachment, venue_row, video_attachment, video_note_attachment, voice_note_row,
 };
 use super::message_media::{
-    DocOrigin, MediaCorners, fading_spoiler, leads_with_media, media_content_width,
+    DocOrigin, MediaCorners, caption_width_with_pill, fading_spoiler, leads_with_media,
     single_media_frame, single_media_width, spoiler_cover,
 };
 use super::message_payments::{
@@ -343,7 +343,7 @@ pub(super) fn album_history_row(
         .then(|| footer_meta.reserve(footer_reserve(first.is_outgoing)));
     chrome.media_led = true;
     chrome.bubbleless = bubbleless;
-    chrome.media_width = Some(media_content_width(px(box_w as f32), px(0.), media_max));
+    chrome.media_width = Some(px(box_w as f32));
     // Bubble-less, the time stays on the picture with reactions under it;
     // in a bubble it moves to the reactions' line.
     let pill = (bubbleless && chip_row.is_some())

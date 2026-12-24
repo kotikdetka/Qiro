@@ -187,6 +187,15 @@ pub struct ParsedUser {
 }
 
 impl ParsedUser {
+    /// Whether `@username` (any of the active ones) is this user's.
+    pub fn has_username(&self, username: &str) -> bool {
+        self.username.eq_ignore_ascii_case(username)
+            || self
+                .active_usernames
+                .iter()
+                .any(|active| active.eq_ignore_ascii_case(username))
+    }
+
     pub fn display_name(&self) -> String {
         let name = format!("{} {}", self.first_name, self.last_name);
         let name = name.trim();

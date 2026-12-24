@@ -225,7 +225,7 @@ impl QiroApp {
         menu: ChatMenuState,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        if menu.kind == crate::ui::menu_states::ChatMenuKind::TopPerson {
+        if menu.kind != crate::ui::menu_states::ChatMenuKind::Row {
             return self.top_person_menu_overlay(menu, cx);
         }
         let chat_id = menu.chat_id;

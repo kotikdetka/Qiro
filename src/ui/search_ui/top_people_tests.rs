@@ -258,13 +258,11 @@ fn tiles_still_open_after_a_drag_and_an_expand(cx: &mut TestAppContext) {
     assert_eq!(open_chat(&app, vcx), Some(ChatId(34)));
 }
 
-/// The strip is as wide as the list as laid out less the sidebar's
-/// padding, and the expanded grid shows every row it has.
+/// The strip is as wide as the list as laid out, and the expanded grid shows every row it has.
 fn strip_fits(app: &Entity<QiroApp>, vcx: &mut VisualTestContext) {
     let strip = vcx.debug_bounds("top-strip").expect("strip");
     let list = app.update(vcx, |app, _| app.list_width());
-    let inset = app.update(vcx, |app, _| app.density().sidebar_inset_x);
-    assert_eq!(strip.size.width, list - px(2. * inset));
+    assert_eq!(strip.size.width, list);
     click(vcx, "top-toggle");
     finish_expand(vcx);
     let strip = vcx.debug_bounds("top-strip").expect("strip");

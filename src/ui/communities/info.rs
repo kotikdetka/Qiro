@@ -108,7 +108,6 @@ impl QiroApp {
         let chat_id = chat.chat_id;
         let title = self.community_chat_title(chat_id);
         let kind = self.community_chat_kind(chat_id);
-        let muted = cx.theme().muted_foreground;
         let status = if chat.is_hidden {
             Some(tr(keys::COMMUNITY_HIDDEN_STATUS).to_string())
         } else {
@@ -122,7 +121,7 @@ impl QiroApp {
             .id(("community-info-chat", chat_id as u64))
             .flex()
             .items_center()
-            .gap_3()
+            .gap(px(16.))
             .w_full()
             .px_2()
             .py_1()
@@ -134,18 +133,13 @@ impl QiroApp {
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.open_community_member_chat(chat.clone(), window, cx);
             }))
-            .child(self.community_chat_avatar(chat_id, &title, 36.))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_w_0()
-                    .child(div().text_sm().truncate().child(title))
-                    .when_some(status, |col, status| {
-                        col.child(div().text_xs().text_color(muted).child(status))
-                    }),
-            )
+            .child(self.community_chat_avatar(chat_id, &title, 42.))
+            .child(crate::ui::chrome::person_row::person_lines(
+                title,
+                status.unwrap_or_default(),
+                false,
+                cx,
+            ))
             .when(can_edit, |row| {
                 row.child(
                     Button::new(("community-info-chat-remove", chat_id as u64))

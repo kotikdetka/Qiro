@@ -45,27 +45,13 @@ pub(in crate::ui) fn media_frame_for(
     (px(size.w as f32), px(size.h as f32))
 }
 
-/// Content width of a bubble led by media of `media` width: the media
-/// decides it (Telegram Desktop `Photo::countCurrentSize`), never less
-/// than `historyPhotoBubbleMinWidth` or the width the time pill needs
-/// (`footer_min` plus its margins, `minWidthForMedia`), unless the
-/// bubble's room (`width_max`) is narrower still. Captions and reactions
-/// wrap to this width.
-pub(in crate::ui) fn media_content_width(
-    media: Pixels,
-    footer_min: Pixels,
-    width_max: i32,
-) -> Pixels {
-    use qiro::bubble_layout::{DATE_IMG_DELTA, DATE_IMG_PADDING_X, PHOTO_BUBBLE_MIN_WIDTH};
-    let pill = if footer_min > px(0.) {
-        footer_min + px((2 * (DATE_IMG_DELTA + DATE_IMG_PADDING_X)) as f32)
-    } else {
-        px(0.)
-    };
-    media
-        .max(pill)
-        .max(px(PHOTO_BUBBLE_MIN_WIDTH as f32))
-        .min(px(width_max.max(1) as f32).max(media))
+/// The caption width that leaves room for the time pill of `info_width`
+/// on the picture (`minWidthForMedia`). The picture itself gets that wide,
+/// so nothing of its bubble shows beside it.
+pub(in crate::ui) fn caption_width_with_pill(caption_width: i32, info_width: Pixels) -> i32 {
+    use qiro::bubble_layout::{min_width_for_media, textual_max_width};
+    let pill = min_width_for_media(f32::from(info_width).ceil() as i32, 0);
+    caption_width.max(pill - textual_max_width(0))
 }
 
 /// Outer bubble width for `content` width: a media-led bubble keeps only
@@ -406,7 +392,7 @@ impl MediaCorners {
 
 #[cfg(test)]
 mod tests {
-    use super::{MediaFrameKind, bubble_outer_width, media_content_width, media_frame_for};
+    use super::{MediaFrameKind, bubble_outer_width, caption_width_with_pill, media_frame_for};
     use gpui_kit::px;
 
     /// `maxMediaSize`: what a wide history leaves a picture.
@@ -433,9 +419,6 @@ mod tests {
             media_frame_for(MediaFrameKind::Photo, 300, 300, 1000, 250).0,
             px(250.)
         );
-        // The bubble's floor and the time pill give way to the room too.
-        assert_eq!(media_content_width(px(150.), px(0.), 180), px(180.));
-        assert_eq!(media_content_width(px(250.), px(0.), 250), px(250.));
     }
 
     #[test]
@@ -471,13 +454,15 @@ mod tests {
     }
 
     #[test]
-    fn media_decides_the_bubble_width() {
-        // A wide photo is never widened by its caption or footer.
-        assert_eq!(media_content_width(px(360.), px(120.), WIDE), px(360.));
-        // Tiny media keeps `historyPhotoBubbleMinWidth` and room for the
-        // time pill with its margins (`minWidthForMedia`).
-        assert_eq!(media_content_width(px(40.), px(0.), WIDE), px(200.));
-        assert_eq!(media_content_width(px(100.), px(200.), WIDE), px(224.));
+    fn the_time_pill_widens_the_picture_itself() {
+        let clip = |info| {
+            let caption = caption_width_with_pill(0, px(info));
+            media_frame_for(MediaFrameKind::Gif, 40, 40, caption, WIDE).0
+        };
+        assert_eq!(clip(0.), px(100.));
+        assert_eq!(clip(200.), px(224.));
+        // A wider caption wins.
+        assert_eq!(caption_width_with_pill(300, px(200.)), 300);
     }
 
     #[test]

@@ -52,12 +52,9 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// «Музыка»: the global search on its Music tab, which lists the audio
-    /// of every chat (`searchMessages` with `searchMessagesFilterAudio`).
+    /// «Музыка»: the full-screen player on its home page (`ui/music`).
     pub(in crate::ui) fn open_extras_music(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.close_settings();
-        self.open_search_ui(window, cx);
-        self.pick_search_tab(qiro::search_tabs::SearchTab::Music, cx);
+        self.open_music_home(window, cx);
     }
 
     fn feed_posts(&self) -> Vec<FeedPost> {
@@ -235,6 +232,4 @@ crate::ui::screenshot_demo::register_demos![
         .setup(|app, _, cx| app.open_extras_page(ExtrasPage::Plugins, cx)),
     crate::ui::screenshot_demo::DemoSpec::chat_list("ready-extras-feed")
         .setup(|app, _, cx| app.open_extras_page(ExtrasPage::Feed, cx)),
-    crate::ui::screenshot_demo::DemoSpec::chat_list("ready-extras-music")
-        .setup(|app, window, cx| app.open_extras_music(window, cx)),
 ];

@@ -5,8 +5,8 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use super::chrome::chat_picker::{ChatPicker, Mark, PickChat};
 use super::shell::{DialogKind, QiroShell};
-use super::*;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
@@ -21,9 +21,6 @@ use qiro::telegram::envelope::{ChatKind, RequestChatSpec, RequestUsersSpec};
 use qiro::telegram::requests::SendReply;
 use std::cell::Cell;
 use std::rc::Rc;
-
-/// The most chats the picker lists.
-const MAX_ROWS: usize = 60;
 
 /// What the bot asked for, with where that request stands: each kind has
 /// only the stages that make sense for it.
@@ -274,7 +271,6 @@ impl QiroApp {
                 };
                 ok.then(|| (chat.id, chat.title.clone()))
             })
-            .take(MAX_ROWS)
             .collect()
     }
 
@@ -484,34 +480,23 @@ impl QiroApp {
                 (kind, false) => {
                     let users = matches!(kind, RequestShareKind::Users { .. });
                     let rows = this.request_candidates(kind);
+                    let chats = rows
+                        .into_iter()
+                        .map(|(id, title)| PickChat {
+                            mark: if share.kind.selected().contains(&id) {
+                                Mark::Chosen
+                            } else {
+                                Mark::None
+                            },
+                            ..PickChat::new(id.0, title)
+                        })
+                        .collect();
                     body = body.child(
-                        div()
-                            .text_sm()
-                            .text_color(text_muted())
-                            .child(tr(keys::Q_OPS_SELECT_A_CHAT)),
+                        ChatPicker::new(cx.entity(), "request-peer", chats, |this, id, _, cx| {
+                            this.request_toggle(ChatId(id), cx)
+                        })
+                        .texts(empty_text(users), tr(keys::BOT_CHATS_NOT_FOUND)),
                     );
-                    if rows.is_empty() {
-                        body = body.child(
-                            div()
-                                .text_sm()
-                                .text_color(text_muted())
-                                .child(empty_text(users)),
-                        );
-                    }
-                    for (id, title) in rows {
-                        let picked = share.kind.selected().contains(&id);
-                        let mut row =
-                            Button::new(SharedString::from(format!("request-peer-{}", id.0)))
-                                .label(title)
-                                .ghost()
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.request_toggle(id, cx);
-                                }));
-                        if picked {
-                            row = row.icon(gpui_kit::assets::IconName::Check);
-                        }
-                        body = body.child(row);
-                    }
                     if let RequestShareKind::Users { spec, .. } = kind
                         && spec.max_quantity > 1
                     {
@@ -536,7 +521,7 @@ impl QiroApp {
                                 })),
                         );
                     }
-                    (tr(keys::Q_OPS_SELECT_A_CHAT), None)
+                    (tr(keys::BOT_CHOOSE_CHAT), None)
                 }
             };
             if let Some(label) = confirm_label {

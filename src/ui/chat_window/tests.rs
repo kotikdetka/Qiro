@@ -1504,9 +1504,9 @@ fn a_recording_wakes_only_at_its_deadlines_while_no_window_draws(cx: &mut TestAp
 }
 
 /// The bare composer is a field pill with the emoji button in it and the
-/// send button beside it; a reply gathers the row into one bubble.
+/// send button beside it; a reply shows as its own pill over that row.
 #[gpui_kit::test]
-fn the_bare_composer_is_a_pill_until_a_reply_opens(cx: &mut TestAppContext) {
+fn a_reply_shows_over_the_composer_pill(cx: &mut TestAppContext) {
     let h = new_app(cx);
     cx.update_window(h.main, |_, window, cx| {
         window.render_frame(cx);
@@ -1519,7 +1519,8 @@ fn the_bare_composer_is_a_pill_until_a_reply_opens(cx: &mut TestAppContext) {
             cx.notify();
         });
         window.render_frame(cx);
-        assert!(window.try_find("composer-pill").is_none());
+        assert!(window.try_find("cancel-reply").is_some());
+        assert!(window.try_find("composer-pill").is_some());
         assert!(window.try_find("composer-emoji").is_some());
     })
     .unwrap();

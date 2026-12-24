@@ -369,16 +369,14 @@ pub(super) fn inline_keyboard_style(
     // by the wallpaper); styled ones are solid under white text. Hover
     // keeps the colour (`paintButtonBg` ignores it); a press darkens a
     // little, standing in for the ripple.
-    let (fill, ink): (Hsla, Hsla) = match style {
+    let fill: Hsla = match style {
         InlineKeyboardButtonStyle::Link => return element.link(),
-        InlineKeyboardButtonStyle::Primary => (bot_kb_primary().into(), gpui_kit::white()),
-        InlineKeyboardButtonStyle::Success => (bot_kb_success().into(), gpui_kit::white()),
-        InlineKeyboardButtonStyle::Danger => (bot_kb_danger().into(), gpui_kit::white()),
-        InlineKeyboardButtonStyle::Default => (
-            super::chat_palette::service_bg(),
-            cx.theme().secondary_foreground,
-        ),
+        InlineKeyboardButtonStyle::Primary => bot_kb_primary().into(),
+        InlineKeyboardButtonStyle::Success => bot_kb_success().into(),
+        InlineKeyboardButtonStyle::Danger => bot_kb_danger().into(),
+        InlineKeyboardButtonStyle::Default => super::chat_palette::service_bg(),
     };
+    let ink = keyboard_ink(style, cx);
     // The kit draws a custom variant's resting fill at 20%; `bg` puts the
     // full colour back so rest and hover match.
     element
@@ -390,6 +388,18 @@ pub(super) fn inline_keyboard_style(
                 .active(fill.blend(gpui_kit::black().opacity(0.12))),
         )
         .bg(fill)
+}
+
+/// The text of a keyboard button of `style`, and its icon's when the icon
+/// takes the text colour.
+pub(super) fn keyboard_ink(style: InlineKeyboardButtonStyle, cx: &App) -> Hsla {
+    match style {
+        InlineKeyboardButtonStyle::Link => cx.theme().link,
+        InlineKeyboardButtonStyle::Default => cx.theme().secondary_foreground,
+        InlineKeyboardButtonStyle::Primary
+        | InlineKeyboardButtonStyle::Success
+        | InlineKeyboardButtonStyle::Danger => gpui_kit::white(),
+    }
 }
 
 /// A button label whose emoji are the active set's pictures, like the

@@ -12,8 +12,8 @@ use qiro::state::{SearchConfirm, SearchMediaRow, SharedMediaTab, media_month_sta
 /// tdesktop `kCollapsedChannelsCount`.
 const COLLAPSED_CHANNELS: usize = 5;
 
-/// A row of controls inside the results list that names no chat ("Show
-/// more", "Load more"): the UI driver's redaction keeps it, where an
+/// A row of controls inside the results list that names no chat ("Load
+/// more"): the UI driver's redaction keeps it, where an
 /// untagged row in the list would go (`redact::CONTROLS`).
 fn list_controls(id: &'static str) -> Stateful<Div> {
     div().id(id).flex().role(gpui_kit::Role::Group)
@@ -37,82 +37,77 @@ impl QiroApp {
         } else {
             total.min(COLLAPSED_CHANNELS)
         };
-        let joined_rows: Vec<(ChatId, String, String)> = joined
+        let joined_rows: Vec<(ChatId, String)> = joined
             .iter()
             .take(shown)
-            .map(|chat| (chat.id, chat.title.clone(), chat.sidebar_preview()))
+            .map(|chat| (chat.id, chat.title.clone()))
             .collect();
         let tabs = &session.search.search.tabs;
-        let recommended: Vec<(ChatId, String, String)> = tabs
+        let recommended: Vec<(ChatId, String)> = tabs
             .recommended
             .data()
             .into_iter()
             .flatten()
             .filter(|id| !joined.iter().any(|chat| chat.id == **id))
             .filter_map(|id| session.chats.get(&id.0))
-            .map(|chat| (chat.id, chat.title.clone(), chat.sidebar_preview()))
+            .map(|chat| (chat.id, chat.title.clone()))
             .collect();
         let loading = tabs.recommended.is_loading();
         let muted = cx.theme().muted_foreground;
         let section = |id: &'static str,
                        prefix: &'static str,
                        heading: &str,
-                       rows: Vec<(ChatId, String, String)>,
+                       rows: Vec<(ChatId, String)>,
+                       link: Option<Button>,
                        cx: &mut Context<Self>| {
             let mut block = div()
                 .id(id)
                 .flex()
                 .flex_col()
                 .mx(-px(self.density().sidebar_inset_x))
-                .child(super::search_section_heading(heading.to_string(), cx));
-            for (chat_id, title, preview) in rows {
-                let photo = self.chat_photo_for_row(chat_id);
-                block = block.child(search_hit_row(
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .child(search_section_heading(heading.to_string(), cx))
+                        .children(link),
+                );
+            for (chat_id, title) in rows {
+                block = block.child(self.search_chat_peer_row(
                     (prefix, chat_id.0 as u64),
+                    chat_id,
                     title,
-                    preview,
-                    None,
-                    "",
-                    photo,
-                    self.row_density(),
                     cx,
-                    move |this, window, cx| {
-                        this.select_search_chat(chat_id, window, cx);
-                        this.focus_clicked_chat(chat_id, window, cx);
-                    },
                 ));
             }
             block
         };
-        let mut tab = div().id("search-channels").flex().flex_col().gap_2();
+        let mut tab = div().id("search-channels").flex().flex_col();
         if !joined_rows.is_empty() {
-            let mut block = section(
+            // "Show more" stands at the right of the title (`setupDivider`).
+            let link = (total > COLLAPSED_CHANNELS).then(|| {
+                search_section_link(
+                    "search-channels-more",
+                    tr(if expanded {
+                        keys::Q_CHAT_SHOW_LESS
+                    } else {
+                        keys::Q_CHAT_SHOW_MORE
+                    }),
+                    cx,
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.search_ui.channels_expanded = !this.search_ui.channels_expanded;
+                    cx.notify();
+                }))
+            });
+            tab = tab.child(section(
                 "search-channels-joined",
                 "search-channel",
                 tr(keys::Q_CHAT_CHANNELS_YOU_JOINED),
                 joined_rows,
+                link,
                 cx,
-            );
-            if total > COLLAPSED_CHANNELS {
-                block = block.child(
-                    list_controls("search-channels-controls").child(
-                        Button::new("search-channels-more")
-                            .label(if expanded {
-                                tr(keys::Q_CHAT_SHOW_LESS)
-                            } else {
-                                tr(keys::Q_CHAT_SHOW_MORE)
-                            })
-                            .ghost()
-                            .xsmall()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.search_ui.channels_expanded =
-                                    !this.search_ui.channels_expanded;
-                                cx.notify();
-                            })),
-                    ),
-                );
-            }
-            tab = tab.child(block);
+            ));
         }
         if !recommended.is_empty() {
             tab = tab.child(section(
@@ -120,6 +115,7 @@ impl QiroApp {
                 "search-channel-similar",
                 tr(keys::Q_CHAT_SIMILAR_CHANNELS),
                 recommended,
+                None,
                 cx,
             ));
         } else if loading {
@@ -139,7 +135,7 @@ impl QiroApp {
 
     /// The hits of a media tab as rows under month headers, like the
     /// shared-media list; a row opens the message in its chat.
-    pub(super) fn search_media_block(
+    pub(in crate::ui) fn search_media_block(
         &self,
         tab: SharedMediaTab,
         cx: &mut Context<Self>,
@@ -163,11 +159,11 @@ impl QiroApp {
                         .id(("search-media-month", index as u64))
                         .role(gpui_kit::Role::Heading)
                         .aria_label(month.heading(qiro::local_time::now_unix()))
+                        .h(px(28.))
+                        .flex()
+                        .items_center()
                         .px_2()
-                        .pt_2()
-                        .pb_1()
-                        .text_xs()
-                        .font_semibold()
+                        .text_size(px(13.))
                         .text_color(muted)
                         .child(month.heading(qiro::local_time::now_unix())),
                 );

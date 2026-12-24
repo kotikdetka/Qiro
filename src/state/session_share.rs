@@ -148,14 +148,23 @@ impl Session {
         result
     }
 
+    /// The share box's rows under one folder's tab.
+    pub fn share_folder_destinations(&self, folder_id: i32) -> Vec<&ChatSummary> {
+        self.ordered_folder_chats(folder_id)
+            .into_iter()
+            .filter(|chat| Self::can_share_to(chat))
+            .collect()
+    }
+
     /// The second line of a share box row (tdesktop `PeerListRow` status):
     /// presence for a person, "bot" for a bot, the member count for a group
-    /// or channel, nothing for Saved Messages. The flag marks "online",
+    /// or channel, what it is for under Saved Messages. The flag marks "online",
     /// which tdesktop draws in the accent color.
     pub fn share_row_status(&self, chat: &ChatSummary) -> Option<(String, bool)> {
         use crate::telegram::envelope::ChatKind;
         if self.is_saved_messages(chat.id) {
-            return None;
+            let line = crate::lang::tr(crate::lang::keys::SAVED_FORWARD_HERE);
+            return Some((line.to_string(), false));
         }
         match chat.kind {
             ChatKind::Private { user_id } | ChatKind::Secret { user_id, .. } => {

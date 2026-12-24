@@ -137,7 +137,18 @@ impl Session {
                     }
                 }
             }
-            PaymentsPayload::MarketplaceGift(quote) => {
+            PaymentsPayload::MarketplaceGift { gift, .. }
+                if pending.is_some_and(|p| p.purpose == RequestPurpose::GetWornGift) =>
+            {
+                if let Some(gift) = gift
+                    && pending.is_some_and(|p| self.payments.hub.worn_gift.waits_for(p.id))
+                {
+                    self.remember_files(&gift.gift.files);
+                    self.payments.hub.worn_gift =
+                        crate::premium_hub::worn_gift::WornGiftLookup::Open(gift);
+                }
+            }
+            PaymentsPayload::MarketplaceGift { quote, .. } => {
                 if let Some(p) = pending.filter(|p| p.purpose == RequestPurpose::GetMarketplaceGift)
                     && let Some(gift) = self.payments.marketplace_gift.as_mut()
                 {

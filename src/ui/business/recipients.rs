@@ -444,7 +444,7 @@ impl QiroApp {
                     .py_3()
                     .text_size(ROW_CAPTION_SIZE)
                     .text_color(muted)
-                    .child(tr(keys::Q_OPS_NO_CHATS_FOUND_2)),
+                    .child(tr(keys::BOT_CHATS_NOT_FOUND)),
             );
         }
         for (chat_id, title) in rows {

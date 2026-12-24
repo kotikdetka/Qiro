@@ -588,39 +588,16 @@ impl QiroApp {
                         h_flex()
                             .flex_1()
                             .min_w_0()
-                            .gap_3()
+                            .gap(px(16.))
                             .items_center()
                             .child(super::message_text::kit_avatar_element(
                                 &name,
                                 photo.as_deref(),
                                 px(PERSON_AVATAR),
                             ))
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .min_w_0()
-                                    .child(
-                                        div()
-                                            .text_size(px(14.))
-                                            .font_medium()
-                                            .truncate()
-                                            .child(name),
-                                    )
-                                    .when(!status.is_empty(), |col| {
-                                        col.child(
-                                            div()
-                                                .text_size(px(13.))
-                                                .truncate()
-                                                .text_color(if online {
-                                                    theme.primary
-                                                } else {
-                                                    theme.muted_foreground
-                                                })
-                                                .child(status),
-                                        )
-                                    }),
-                            ),
+                            .child(crate::ui::chrome::person_row::person_lines(
+                                name, status, online, cx,
+                            )),
                     )
                     .on_click(cx.listener(move |this, &on, _, cx| {
                         if on != selected {

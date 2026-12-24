@@ -258,7 +258,7 @@ impl QiroApp {
         match path {
             Some(path) => cell
                 .child(
-                    img(path)
+                    img(crate::ui::emoji_ink::still(cover, path))
                         .size(px(COVER_SIZE))
                         .object_fit(ObjectFit::Contain),
                 )

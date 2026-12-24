@@ -265,7 +265,6 @@
 "qro_core_could_not_load_viewers_2" = "Could not load viewers: {err}";
 "qro_core_could_not_load_voters" = "Could not load voters";
 "qro_core_could_not_load_welcome_messages" = "Could not load welcome messages";
-"qro_core_could_not_look_up_the_bot" = "could not look up the bot";
 "qro_core_could_not_make_the_archive" = "Could not make the archive: {reason}";
 "qro_core_could_not_mark_all_chats_as_read" = "could not mark all chats as read (error {code})";
 "qro_core_could_not_mark_the_chat_as_read" = "could not mark the chat as read (error {code})";

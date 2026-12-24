@@ -25,6 +25,8 @@ struct TopMenuState {
     hd: Option<bool>,
     caption_above: Option<bool>,
     spoiler: Option<bool>,
+    /// Paid media can go here, with whether a price is set.
+    price: Option<bool>,
 }
 
 impl QiroApp {
@@ -51,6 +53,9 @@ impl QiroApp {
                     .filter(|attachment| media(attachment.kind))
                     .all(|attachment| attachment.spoiler)
             }),
+            price: self
+                .paid_media_available()
+                .then(|| self.tray_paid_price_set()),
         }
     }
 
@@ -111,6 +116,7 @@ impl QiroApp {
                 let hd = owner.clone();
                 let above = owner.clone();
                 let spoiler = owner.clone();
+                let price = owner.clone();
                 let menu = if state.kind == qiro::schedule::ScheduleKind::Reminder {
                     menu
                 } else {
@@ -136,7 +142,10 @@ impl QiroApp {
                         }),
                 )
                 .when(
-                    state.hd.is_some() || state.caption_above.is_some() || state.spoiler.is_some(),
+                    state.hd.is_some()
+                        || state.caption_above.is_some()
+                        || state.spoiler.is_some()
+                        || state.price.is_some(),
                     |menu| menu.separator(),
                 )
                 .when_some(state.hd, |menu, on| {
@@ -178,10 +187,25 @@ impl QiroApp {
                             }),
                     )
                 })
+                .when_some(state.price, |menu, set| {
+                    menu.item(
+                        PopupMenuItem::new(if set {
+                            tr(keys::Q_MONEY_CHANGE_PRICE)
+                        } else {
+                            tr(keys::Q_OPS_MAKE_PAID)
+                        })
+                        .icon(IconName::Star)
+                        .on_click(move |_, window, cx| {
+                            let _ = price.update(cx, |this, cx| this.open_price_dialog(window, cx));
+                        }),
+                    )
+                })
             });
         div()
             .id("send-box-header")
-            .w_full()
+            // The round buttons stand 10 from the box's edges.
+            .mt(px(2.))
+            .mx(px(-4.))
             .flex()
             .items_center()
             .gap_2()

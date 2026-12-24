@@ -43,6 +43,7 @@
 "lng_create_bot_username_taken" = "This username is already taken.";
 "lng_dlg_new_bot_name" = "Bot name";
 "lng_edit_bot_title" = "Edit bot";
+"qro_media_bot_becomes_admin" = "{bot_name} will become an administrator of “{title}”. Choose what it can do.";
 "qro_media_edited" = "edited";
 "lng_imported" = "imported";
 "lng_emoji_adapt_sticker" = "Adapt from a Sticker";
@@ -63,7 +64,6 @@
 "lng_manage_bot_title" = "Manage Bot";
 "lng_manage_peer_bot_verify" = "Verify Accounts";
 "lng_manage_peer_permissions" = "Permissions";
-"lng_media_type_groups" = "Groups";
 "lng_mediaview_date_time" = "{date} at {time}";
 "lng_mediaview_downloads" = "Downloads";
 "lng_custom_emoji_count#one" = "{count} emoji";
@@ -177,7 +177,6 @@
 "qro_media_add_stickers" = "Add {count} Stickers";
 "qro_media_add_stories_to_album" = "add stories to album";
 "qro_media_add_tasks" = "Add Tasks";
-"qro_media_add_to" = "Add {bot_name} to “{title}”?";
 "qro_media_add_to_a_chat" = "Add {bot_name} to a chat";
 "qro_media_add_to_favorites" = "Add to favorites";
 "qro_media_add_to_the_attachment_menu" = "Add {name} to the attachment menu?";
@@ -234,7 +233,6 @@
 "qro_media_choose_emoji_in_the_emoji" = "Choose emoji in the emoji panel";
 "qro_media_choose_image" = "Choose Image";
 "qro_media_choose_photo" = "Choose Photo";
-"qro_media_choose_where_to_send_the" = "Choose where to send the game.";
 "qro_media_close_anyway" = "Close anyway";
 "qro_media_close_friends" = "Close friends…";
 "qro_media_close_friends_selected" = "Close friends · {count} selected";
@@ -280,7 +278,6 @@
 "qro_media_could_not_load_the_bots" = "Could not load the bot's details.";
 "qro_media_could_not_load_voters" = "Couldn't load voters";
 "qro_media_could_not_load_inline_results" = "Couldn't load results";
-"qro_media_could_not_look_up_the" = "could not look up the bot";
 "qro_media_could_not_open_map" = "could not open map";
 "qro_media_could_not_open_message" = "Couldn't open message";
 "qro_media_could_not_open_the_sticker" = "Couldn't open the sticker set";
@@ -407,7 +404,6 @@
 "qro_media_games" = "Games";
 "qro_media_gif" = "GIF";
 "qro_media_grossing_apps" = "Grossing apps";
-"qro_media_groups_and_channels_i_manage" = "Groups and channels I manage";
 "qro_media_hiding_stories" = "Hiding stories…";
 "qro_media_if_you_stop_this_quiz" = "If you stop this quiz now, nobody will be able to participate in it anymore.\n\nThis action cannot be undone.";
 "qro_media_install" = "Install";
@@ -463,8 +459,6 @@
 "qro_media_no_apps_to_show_right" = "No apps to show right now.";
 "qro_media_could_not_load_apps" = "Couldn't load apps";
 "qro_media_no_archived_sticker_sets" = "No archived sticker sets.";
-"qro_media_no_chats_found" = "No chats found";
-"qro_media_no_chats_loaded_yet" = "No chats loaded yet.";
 "qro_media_no_contacts_found" = "No contacts found";
 "qro_media_no_emoji_found" = "No emoji found.";
 "qro_media_no_emoji_packs_found" = "No emoji packs found.";
@@ -482,7 +476,6 @@
 "qro_media_no_voters_yet" = "No voters yet.";
 "qro_media_noun_bot" = "bot";
 "qro_media_noun_channel" = "channel";
-"qro_media_noun_group" = "group";
 "qro_media_noun_user" = "user";
 "qro_media_not_downloaded_2" = "{kind_label} — not downloaded";
 "qro_media_not_supported_in_this_slice" = "{kind_label} isn't supported in Qiro yet";
@@ -581,7 +574,6 @@
 "qro_media_reposted_story" = "Reposted story";
 "qro_media_request_already_in_flight" = "Still working on the last change…";
 "qro_media_requests_access_to_set_your" = "{bot_name} requests access to set your emoji status. You will be able to revoke this access in the profile page of {bot_name_2}.";
-"qro_media_resolving" = "Resolving @{username}…";
 "qro_media_restart_bot" = "Restart bot";
 "qro_media_result" = "Result";
 "qro_media_resume" = "Resume";
@@ -724,7 +716,6 @@
 "qro_media_you_can_add_1_more" = "You can add 1 more task.";
 "qro_media_you_can_add_more_tasks" = "You can add {left} more tasks.";
 "qro_media_you_cant_add_the_bot" = "You can't add the bot to this chat.";
-"qro_media_you_have_no_groups_or" = "You have no groups or channels where you can add this bot.";
 "qro_media_your_organization" = "your organization";
 "lng_polls_create_allowed_countries" = "Allowed Countries";
 "lng_polls_create_countries_count#one" = "{count} country";
@@ -857,6 +848,4 @@
 "qro_media_story_protect" = "Disallow forwarding and screenshots";
 "qro_media_story_publish" = "Publish";
 "qro_media_open_app_agree" = "By launching this mini app, you agree to the {terms}.";
-"qro_media_inline_not_bot" = "@{username} is not a bot";
-"qro_media_inline_unsupported" = "@{username} doesn't support inline mode";
 "qro_media_play_sound" = "Play";

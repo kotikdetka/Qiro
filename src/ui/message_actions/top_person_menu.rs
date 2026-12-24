@@ -1,17 +1,19 @@
-//! The menu of a person in the search's top-people strip. tdesktop builds
-//! it with `FillEntryMenu` (dialogs/ui/dialogs_suggestions.cpp): Open in
-//! new window, Send Message, Add to folder, View profile, then the two
+//! The menu of a person in the search's top-people strip and of a row in
+//! its Recent list. tdesktop builds both with `FillEntryMenu`
+//! (dialogs/ui/dialogs_suggestions.cpp): Open in new window, Send Message
+//! (Open Group, Open Channel), Add to folder, View profile, then the two
 //! removal entries. The popup frame is shared with the chat-row menu.
 
 use super::chat_menu_submenus::{MENU_WIDTH, menu_row};
 use super::*;
 use crate::ui::dismiss_layer::DismissLayer;
 use crate::ui::menu_aim::{MenuAimPanel as _, MenuAimRow as _};
-use crate::ui::menu_states::ChatMenuState;
+use crate::ui::menu_states::{ChatMenuKind, ChatMenuState};
 use crate::ui::menu_surface::MenuSurface;
 use gpui_kit::assets::IconName as Lucide;
 use qiro::lang::{keys, tr};
 use qiro::state::SearchConfirm;
+use qiro::telegram::envelope::ChatKind;
 
 /// Gives a row a selector the UI tests find it by (a no-op outside them).
 fn selectable(row: AnyElement, selector: &'static str) -> AnyElement {
@@ -79,6 +81,24 @@ impl QiroApp {
         else {
             return div().into_any_element();
         };
+        let (open, view, view_icon) = match chat.kind {
+            _ if chat.is_channel() => (
+                keys::Q_CORE_OPEN_CHANNEL,
+                keys::Q_CHATLIST_CHANNEL_INFO,
+                Lucide::Info,
+            ),
+            ChatKind::BasicGroup { .. } | ChatKind::Supergroup { .. } => (
+                keys::Q_CORE_OPEN_GROUP,
+                keys::Q_CHATLIST_GROUP_INFO,
+                Lucide::Info,
+            ),
+            _ => (
+                keys::PROFILE_SEND_MESSAGE,
+                keys::CONTEXT_VIEW_PROFILE,
+                Lucide::CircleUser,
+            ),
+        };
+        let recent = menu.kind == ChatMenuKind::Recent;
         let hover = cx.theme().accent;
         let border = cx.theme().border;
         let separator = move || div().h(px(1.)).mx_2().my_1().bg(border).into_any_element();
@@ -112,7 +132,7 @@ impl QiroApp {
             menu_row(
                 "top-menu-open",
                 Some(Lucide::MessageCircle),
-                tr(keys::PROFILE_SEND_MESSAGE).to_string(),
+                tr(open).to_string(),
                 false,
                 hover,
                 row_key(10),
@@ -134,8 +154,8 @@ impl QiroApp {
         rows.push(selectable(
             menu_row(
                 "top-menu-profile",
-                Some(Lucide::CircleUser),
-                tr(keys::CONTEXT_VIEW_PROFILE).to_string(),
+                Some(view_icon),
+                tr(view).to_string(),
                 false,
                 hover,
                 row_key(50),
@@ -171,7 +191,11 @@ impl QiroApp {
             .menu_aim_row(row_key(60), cx)
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.message_ui.menu.close_menu();
-                this.remove_top_chat(chat_id, cx);
+                if recent {
+                    this.remove_recent_search(chat_id, cx);
+                } else {
+                    this.remove_top_chat(chat_id, cx);
+                }
             }))
             .into_any_element(),
             "top-menu-remove",
@@ -180,7 +204,12 @@ impl QiroApp {
             menu_row(
                 "top-menu-disable",
                 Some(Lucide::Ban),
-                tr(keys::Q_CHAT_REMOVE_ALL_DISABLE).to_string(),
+                tr(if recent {
+                    keys::Q_CHAT_CLEAR_ALL
+                } else {
+                    keys::Q_CHAT_REMOVE_ALL_DISABLE
+                })
+                .to_string(),
                 true,
                 hover,
                 row_key(70),
@@ -188,9 +217,14 @@ impl QiroApp {
                 cx,
             )
             .menu_aim_row(row_key(70), cx)
-            .on_click(cx.listener(|this, _, _, cx| {
+            .on_click(cx.listener(move |this, _, _, cx| {
                 this.message_ui.menu.close_menu();
-                this.set_search_prompt(Some(SearchConfirm::DisableTopChats), cx);
+                let confirm = if recent {
+                    SearchConfirm::ClearRecents
+                } else {
+                    SearchConfirm::DisableTopChats
+                };
+                this.set_search_prompt(Some(confirm), cx);
             }))
             .into_any_element(),
             "top-menu-disable",

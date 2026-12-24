@@ -119,7 +119,6 @@
 "qro_misc_attached_files_send_to_upload#other" = "Attached {count} files. Send to upload.";
 "qro_misc_attached_the_archive_send_to" = "Attached the archive. Send to upload.";
 "qro_misc_auto_night_mode_is_off" = "Auto-night mode is off now, so the chosen theme stays.";
-"qro_misc_b" = "{n} B";
 "qro_misc_back" = "Back";
 "qro_misc_back_to_all_stickers" = "Back to all stickers";
 "qro_misc_black_surfaces_and_white_text" = "Black surfaces and white text, for the most legible interface.";
@@ -250,7 +249,6 @@
 "qro_misc_dialog_content" = "Dialog content";
 "qro_misc_dictionaries_come_from_the_open" = "Dictionaries come from the open wooorm/dictionaries collection and keep their own licenses.";
 "qro_misc_disable_notifications" = "Disable notifications";
-"qro_misc_dismiss" = "Dismiss";
 "qro_misc_download" = "Download {name}";
 "qro_misc_download_failed" = "Download failed";
 "qro_misc_download_photo" = "Download photo";
@@ -283,7 +281,6 @@
 "qro_misc_font_family" = "Font family";
 "qro_misc_forgot_password" = "Forgot password?";
 "qro_misc_forward_cancelled" = "Forward cancelled";
-"qro_misc_forward_result_dismissed" = "Forward result dismissed";
 "qro_misc_forward_to" = "Forward to…";
 "qro_misc_forwarded_from" = "Forwarded from {name}";
 "qro_misc_forwarded_from_2" = "Forwarded from";
@@ -332,7 +329,6 @@
 "qro_misc_jump_to_date" = "Jump to date";
 "qro_misc_jump_to_poll_votes_right" = "Jump to poll votes · right-click for more";
 "qro_misc_jumping_to_date" = "Jumping to date…";
-"qro_misc_kb" = "{n_1024} KB";
 "qro_misc_keep_qiro_in_the_system" = "Keep Qiro in the system tray with the unread count.";
 "qro_misc_language" = "Language";
 "qro_misc_last_name" = "Last name";
@@ -391,8 +387,6 @@
 "qro_misc_no_archived_masks" = "No archived masks.";
 "qro_misc_no_chat_theme" = "No chat theme";
 "qro_misc_no_media_to_jump_to" = "No media to jump to.";
-"qro_misc_no_chats_found" = "No chats found.";
-"qro_misc_no_chats_loaded_yet" = "No chats loaded yet.";
 "qro_misc_no_colors_match" = "No colors match.";
 "qro_misc_no_dictionaries_match" = "No dictionaries match.";
 "qro_misc_no_effects_found" = "No effects found.";
@@ -553,13 +547,11 @@
 "qro_misc_set_as_my_photo" = "Set as My Photo";
 "qro_misc_sets_this_wallpaper_for_your" = "Sets this wallpaper for your account in the current light or dark theme.";
 "qro_misc_share" = "Share";
-"qro_misc_share_to" = "Share to…";
 "qro_misc_share_your_phone_number_with" = "Share your phone number with the bot";
 "qro_misc_short_line" = "Short line.";
 "qro_misc_show" = "Show";
 "qro_misc_show_all_effects" = "Show all effects";
 "qro_misc_show_all_reactions" = "Show all reactions";
-"qro_misc_show_in_folder" = "Show in folder";
 "qro_misc_show_less" = "Show less";
 "qro_misc_show_log" = "Show log";
 "qro_misc_show_more" = "Show more";
@@ -590,7 +582,6 @@
 "qro_misc_the_emoji_status_is_shown_channel" = "The emoji status is shown next to the channel name.";
 "qro_misc_the_emoji_status_is_shown_group" = "The emoji status is shown next to the group name.";
 "qro_misc_the_font_for_the_whole" = "The font for the whole interface. Code stays monospaced.";
-"qro_misc_the_text_goes_into_the" = "The text goes into the message box. Nothing is sent.";
 "qro_misc_theme" = "Theme";
 "qro_misc_theme_exported" = "Theme exported.";
 "qro_misc_theme_files_in_the_tdesktop" = "Theme files in the .tdesktop-theme or .tdesktop-palette format. Colors Qiro doesn't use are kept in the file but not shown.";

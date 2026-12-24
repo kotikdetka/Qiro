@@ -308,6 +308,8 @@ impl DraftLoad {
 pub(crate) struct ComposerUi {
     /// Highlighted row of the composer's `@` suggestions.
     pub(super) mention_selected: usize,
+    /// The `@query` whose menu Esc or a blur closed; the next edit forgets it.
+    pub(super) mention_closed: Option<String>,
     /// When this window's AI button last appeared (its sparkle blinks from
     /// there); `None` while it is not drawn. Set and cleared as the button
     /// draws, so each window follows its own composer.
@@ -317,9 +319,9 @@ pub(crate) struct ComposerUi {
     pub(super) emoji_words: super::emoji_words_ui::EmojiWordsUi,
     /// Scroll position of the inline results panel (`inline_grid.rs`).
     pub(super) inline_scroll: gpui_kit::ScrollHandle,
-    /// Scroll position of the `/` command list, so Up/Down keep the lit
-    /// row in view.
-    pub(super) command_scroll: gpui_kit::ScrollHandle,
+    /// Scroll position of the open `@`, `/` or `#` list (one shows at a
+    /// time), so Up/Down keep the lit row in view.
+    pub(super) list_scroll: gpui_kit::ScrollHandle,
     /// The chat an inline results button left, to come back to
     /// (`inline_return.rs`).
     pub(super) inline_return: Option<super::inline_return::InlineReturn>,
@@ -364,11 +366,12 @@ impl ComposerUi {
     pub(super) fn new() -> Self {
         Self {
             mention_selected: 0,
+            mention_closed: None,
             ai_button_since: std::cell::Cell::new(None),
             suggest: super::composer_suggest::SuggestUi::default(),
             emoji_words: Default::default(),
             inline_scroll: gpui_kit::ScrollHandle::new(),
-            command_scroll: gpui_kit::ScrollHandle::new(),
+            list_scroll: gpui_kit::ScrollHandle::new(),
             inline_return: None,
             preview_timer: None,
             echo: Default::default(),

@@ -1,17 +1,20 @@
-//! The composer reply bar's options: Update Quote, Reply in Another Chat,
-//! Show in Chat and Do Not Reply (tdesktop `EditDraftOptions`,
-//! `history/view/controls/history_view_draft_options.cpp`), the chat
-//! chooser behind "Reply in Another Chat" and the quote picker. See
+//! The composer reply bar's options, the "Reply to Message" window
+//! (tdesktop `EditDraftOptions`,
+//! `history/view/controls/history_view_draft_options.cpp`): the message with
+//! the part to quote picked in it, Reply in Another Chat, Show in Chat and
+//! Do Not Reply; and the chat chooser behind "Reply in Another Chat". See
 //! `docs/decisions/codex-reply-elsewhere.md`.
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
 use super::pressable::PressableDiv;
 use super::*;
+use crate::ui::chat_theme::{bg_bubble_incoming, bg_bubble_outgoing, tile_red, tile_teal};
+use crate::ui::chrome::pills::{light_pill, pill_row};
+use crate::ui::forward_box::{BOX_WIDTH, box_frame};
+use crate::ui::shell::{DialogKind, QiroShell};
 use crate::ui::status_note::StatusNote;
-use gpui_kit::assets::IconName;
-use gpui_kit::component::button::*;
-use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
+use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -20,18 +23,21 @@ use qiro::ids::{ChatId, MessageId};
 use qiro::lang::{keys, tr};
 use qiro::quote_source::QuotableText;
 use qiro::reply_options::{ReplyOption, reply_options};
-use qiro::telegram::envelope::{ChatKind, effective_content};
+use qiro::telegram::envelope::{ChatKind, MessageContent, MessageSender, effective_content};
 
-/// Which panel of the reply bar is open: the quote picker, or the chat
+/// Which panel of the reply bar is open: its options, or the chat
 /// chooser behind "Reply in Another Chat". One value held by the reply bar
 /// (`ChatUi`), so at most one is open and both go with the reply. The
 /// chooser draws the share box's destinations: opening it ends the forward
 /// box (`show_reply_panel`), and opening the forward box ends it
 /// (`open_forward_picker`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::ui) enum ReplyPanel {
     None,
-    QuotePicker,
+    /// The options, with the quote they opened on: Cancel puts it back.
+    Options {
+        before: Option<QuoteSelection>,
+    },
     /// The chooser, with its opening stage (its search field takes focus on
     /// the first draw after the dialog has mounted).
     Chooser(crate::ui::mount::Mount),
@@ -114,49 +120,21 @@ impl QiroApp {
                 .is_some_and(|chat| matches!(chat.kind, ChatKind::Secret { .. }))
     }
 
-    /// The "..." button of the reply bar, opening the options menu.
-    pub(super) fn reply_options_button(
-        &self,
-        reply: &ComposerReplyTo,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let same_chat = reply.target_chat.is_none() && self.open_chat_id() == Some(reply.chat_id);
-        let options = reply_options(
-            self.reply_message_text(reply).is_some(),
-            self.reply_elsewhere_allowed(reply.chat_id, reply.message_id),
-            same_chat,
-        );
-        let has_quote = reply.quote.is_some();
-        let owner = cx.entity().downgrade();
-        Button::new("reply-options")
-            .icon(IconName::EllipsisVertical)
-            .ghost()
-            .small()
-            .tooltip(tr(keys::Q_OPS_REPLY_OPTIONS))
-            .accessibility_label(tr(keys::Q_OPS_REPLY_OPTIONS))
-            .dropdown_menu(move |mut menu, _, _| {
-                for option in &options {
-                    let option = *option;
-                    let owner = owner.clone();
-                    let icon = match option {
-                        // Only icons bundled in `qiro_assets` render.
-                        ReplyOption::UpdateQuote => IconName::Quote,
-                        ReplyOption::ReplyInAnotherChat => IconName::Replace,
-                        ReplyOption::ShowInChat => IconName::MessageSquare,
-                        ReplyOption::DoNotReply => IconName::Trash,
-                    };
-                    menu = menu.item(
-                        PopupMenuItem::new(option.label(has_quote))
-                            .icon(icon)
-                            .on_click(move |_, window, cx| {
-                                let _ = owner.update(cx, |this, cx| {
-                                    this.apply_reply_option(option, window, cx);
-                                });
-                            }),
-                    );
-                }
-                menu
-            })
+    /// The name of who wrote the message.
+    pub(super) fn reply_sender_name(&self, sender: MessageSender) -> Option<String> {
+        let session = self.session()?;
+        match sender {
+            MessageSender::User { user_id } => session.user(user_id).map(|u| u.display_name()),
+            MessageSender::Chat { chat_id } => session.chats.get(&chat_id).map(|c| c.title.clone()),
+        }
+    }
+
+    /// Open the options of the composer's reply.
+    pub(super) fn open_reply_options(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(reply) = self.chat_ui.reply() {
+            let before = reply.quote.clone();
+            self.show_reply_panel(ReplyPanel::Options { before }, window, cx);
+        }
     }
 
     pub(super) fn apply_reply_option(
@@ -169,14 +147,11 @@ impl QiroApp {
             return;
         };
         match option {
-            ReplyOption::UpdateQuote => {
-                self.show_reply_panel(ReplyPanel::QuotePicker, window, cx);
-                self.set_note(StatusNote::silent(tr(keys::Q_OPS_PICK_THE_PART_TO_QUOTE)));
-            }
             ReplyOption::ReplyInAnotherChat => {
                 self.open_reply_elsewhere(window, cx);
             }
             ReplyOption::ShowInChat => {
+                self.show_reply_panel(ReplyPanel::None, window, cx);
                 self.jump_to_replied_message(reply.message_id, cx);
             }
             ReplyOption::DoNotReply => {
@@ -208,7 +183,16 @@ impl QiroApp {
         self.show_reply_panel(ReplyPanel::chooser(), window, cx);
     }
 
+    /// Close whichever panel is open; options left without Save put back
+    /// the quote they opened on.
     pub(super) fn close_reply_panels(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let ReplyPanel::Options { before } = self.chat_ui.reply_panel()
+            && let Some(reply) = self.chat_ui.reply().cloned()
+            && reply.quote != before
+        {
+            self.chat_ui.set_reply(Some(reply.with_new_quote(before)));
+            self.note_open_draft(true, cx);
+        }
         self.show_reply_panel(ReplyPanel::None, window, cx);
     }
 
@@ -267,7 +251,7 @@ impl QiroApp {
     /// The part of the message was picked (or unpicked, back to the whole
     /// message).
     fn pick_reply_quote(&mut self, quote: QuoteSelection, cx: &mut Context<Self>) {
-        let Some(reply) = self.chat_ui.take_reply() else {
+        let Some(reply) = self.chat_ui.reply().cloned() else {
             return;
         };
         let same = reply.quote.as_ref() == Some(&quote);
@@ -277,61 +261,81 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// The quote picker is open: Update Quote opened it for the message
-    /// the composer replies to now.
-    pub(in crate::ui) fn reply_quote_open(&self) -> bool {
-        self.chat_ui.reply_panel() == ReplyPanel::QuotePicker
+    /// The "Reply to Message" window is open.
+    pub(in crate::ui) fn reply_options_open(&self) -> bool {
+        matches!(self.chat_ui.reply_panel(), ReplyPanel::Options { .. })
     }
 
-    /// The quote picker: the parts of the message, one click each.
-    pub(super) fn reply_quote_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if !self.reply_quote_open() {
-            return None;
-        }
-        self.reply_quote_panel_body(cx)
-    }
-
-    /// `reply_quote_panel` past its cheap check. A debug build reserves this
-    /// builder's whole frame on entry, so frames that show nothing skip
-    /// it (docs/decisions/main-thread-stack.md).
-    /// The outer function repeats this body's first check; keep the two in step.
-    #[inline(never)]
-    fn reply_quote_panel_body(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if !self.reply_quote_open() {
-            return None;
-        }
-        let reply = self.chat_ui.reply()?;
-        let text = self.reply_message_text(reply)?;
-        let picked = reply.quote.clone();
-        let mut list = div()
+    /// The replied message as a bubble whose parts are picked with a click
+    /// (tdesktop selects the quote in the message itself).
+    /// shortcut: picks whole sentences and lines, free selection when the
+    /// history's text selection can live in a dialog.
+    fn reply_quote_bubble(
+        &self,
+        reply: &ComposerReplyTo,
+        text: &QuotableText,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let message = self
+            .session()
+            .and_then(|s| s.reply_target(reply.chat_id, reply.message_id));
+        let mine = message.is_some_and(|message| message.is_outgoing);
+        let name = message
+            .and_then(|message| message.sender)
+            .filter(|_| !mine)
+            .and_then(|sender| self.reply_sender_name(sender));
+        let theme = cx.theme();
+        let (fill, ink, picked_fill) = if mine {
+            let on_fill = Hsla::white();
+            (bg_bubble_outgoing(), on_fill, on_fill.opacity(0.25))
+        } else {
+            (
+                bg_bubble_incoming(),
+                theme.foreground,
+                theme.primary.opacity(0.35),
+            )
+        };
+        let mut bubble = div()
             .id("reply-quote-list")
+            .max_w_full()
+            .max_h(px(260.))
+            .overflow_y_scroll()
             .flex()
             .flex_col()
-            .gap_1()
-            .max_h(px(220.))
-            .overflow_y_scroll();
+            .gap(px(1.))
+            .px(px(6.))
+            .py(px(6.))
+            .rounded(px(super::bubble_theme::BUBBLE_RADIUS))
+            .bg(fill)
+            .text_size(px(14.))
+            .line_height(px(18.))
+            .text_color(ink)
+            .children(name.map(|name| {
+                div()
+                    .px(px(5.))
+                    .font_semibold()
+                    .text_size(px(13.))
+                    .text_color(accent())
+                    .truncate()
+                    .child(super::bidi_line::name_line(name))
+            }));
         for (index, part) in text.segments().into_iter().enumerate() {
-            let selected = picked
+            let picked = reply
+                .quote
                 .as_ref()
-                .is_some_and(|picked| picked.same_part(&part));
+                .is_some_and(|quote| quote.same_part(&part));
             let label = part.text.clone();
-            list = list.child(
+            bubble = bubble.child(
                 div()
                     .id(("reply-quote-part", index as u64))
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .px_2()
-                    .py_1()
-                    .rounded(px(16.))
-                    // Selection is a filled row (plus the check), not a
-                    // leading bar that squares the rounded corners.
-                    .when(selected, |row| row.bg(cx.theme().primary.opacity(0.25)))
-                    .text_sm()
+                    .px(px(5.))
+                    .py(px(1.))
+                    .rounded(px(6.))
+                    .when(picked, |row| row.bg(picked_fill))
                     .role(gpui_kit::Role::Button)
                     .aria_label(format!(
                         "{}: {label}",
-                        if selected {
+                        if picked {
                             tr(keys::Q_OPS_QUOTED)
                         } else {
                             tr(keys::Q_OPS_QUOTE)
@@ -343,62 +347,147 @@ impl QiroApp {
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.pick_reply_quote(part.clone(), cx);
                     }))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .child(super::bidi_line::one_line_plain(
-                                super::search_ui::one_line_preview(&label),
-                            )),
-                    )
-                    .when(selected, |row| {
-                        row.child(
-                            Icon::new(IconName::Check)
-                                .size(px(16.))
-                                .text_color(accent()),
-                        )
-                    }),
+                    .test_support()
+                    .child(label),
             );
         }
-        Some(
-            div()
-                .id("reply-quote")
-                .flex()
-                .flex_col()
-                .gap_2()
-                .px_3()
-                .py_2()
-                .rounded(px(16.))
-                .bg(bg_canvas())
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .child(div().text_sm().font_semibold().text_color(accent()).child(
-                            if picked.is_some() {
-                                tr(keys::REPLY_OPTIONS_QUOTE)
-                            } else {
-                                tr(keys::Q_OPS_QUOTE_PART_OF_MESSAGE)
-                            },
-                        ))
-                        .child(
-                            Button::new("reply-quote-done")
-                                .label(tr(keys::BOX_DONE))
-                                .primary()
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.close_reply_panels(window, cx);
-                                })),
-                        ),
+        // `msgMargin`: 16 on the bubble's side, 56 on the other.
+        let row = div().flex().w_full();
+        if mine {
+            row.justify_end().pl(px(56.)).pr(px(16.))
+        } else {
+            row.pl(px(16.)).pr(px(56.))
+        }
+        .child(bubble)
+    }
+
+    fn reply_options_body(&self, cx: &mut Context<Self>) -> AnyElement {
+        let Some(reply) = self.chat_ui.reply() else {
+            return div().into_any_element();
+        };
+        let text = self.reply_message_text(reply);
+        let has_text = text.is_some();
+        let media = self
+            .session()
+            .and_then(|s| s.reply_target(reply.chat_id, reply.message_id))
+            .is_some_and(|message| !matches!(message.content, MessageContent::Text(_)));
+        let same_chat = reply.target_chat.is_none() && self.open_chat_id() == Some(reply.chat_id);
+        let options = reply_options(
+            self.reply_elsewhere_allowed(reply.chat_id, reply.message_id),
+            same_chat,
+        );
+        let muted = cx.theme().muted_foreground;
+        div()
+            .flex()
+            .flex_col()
+            .pt(px(8.))
+            .children(
+                media
+                    .then(|| self.reply_media_bubble(reply, BOX_WIDTH, cx))
+                    .flatten(),
+            )
+            .children(text.map(|text| self.reply_quote_bubble(reply, &text, cx).mt(px(2.))))
+            .child(super::forward_options::options_divider(cx))
+            .children(options.into_iter().map(|option| {
+                let (id, icon, tile) = match option {
+                    ReplyOption::ReplyInAnotherChat => (
+                        "reply-option-another-chat",
+                        "icons/tile-reply.svg",
+                        tile_teal(),
+                    ),
+                    ReplyOption::ShowInChat => {
+                        ("reply-option-show", "icons/show-in-chat.svg", tile_teal())
+                    }
+                    ReplyOption::DoNotReply => {
+                        ("reply-option-remove", "icons/tile-bin.svg", tile_red())
+                    }
+                };
+                Self::forward_option_row(
+                    id,
+                    Icon::empty().path(icon),
+                    tile,
+                    option.label(),
+                    option == ReplyOption::DoNotReply,
+                    cx,
+                    move |this, window, cx| this.apply_reply_option(option, window, cx),
                 )
-                .child(list)
-                .child(
+            }))
+            .when(has_text, |this| {
+                this.child(
                     div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
+                        .pt(px(12.))
+                        .px(px(22.))
+                        .text_size(px(13.))
+                        .line_height(px(16.))
+                        .text_color(muted)
                         .child(tr(keys::REPLY_ABOUT_QUOTE)),
                 )
-                .into_any_element(),
-        )
+            })
+            .into_any_element()
     }
+
+    fn build_reply_options_dialog(
+        app: &Entity<QiroApp>,
+        shell: &Entity<QiroShell>,
+        dialog: Dialog,
+        cx: &mut App,
+    ) -> Dialog {
+        let on_close =
+            QiroShell::on_close_kind(app, shell, DialogKind::ReplyOptions, |this, window, cx| {
+                this.close_reply_panels(window, cx)
+            });
+        let saver = app.downgrade();
+        app.update(cx, |this, cx| {
+            let body = this.reply_options_body(cx);
+            let quoted = this
+                .chat_ui
+                .reply()
+                .is_some_and(|reply| reply.quote.is_some());
+            let title = tr(if quoted {
+                keys::REPLY_OPTIONS_QUOTE
+            } else {
+                keys::Q_OPS_REPLY_OPTIONS
+            });
+            let footer = pill_row()
+                .gap(px(6.))
+                .px(px(10.))
+                .child(
+                    light_pill("reply-options-cancel", tr(keys::CANCEL), cx)
+                        .h(px(34.))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.close_reply_panels(window, cx);
+                        })),
+                )
+                .child(
+                    light_pill("reply-options-save", tr(keys::SETTINGS_SAVE), cx)
+                        .h(px(34.))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.show_reply_panel(ReplyPanel::None, window, cx);
+                        })),
+                );
+            box_frame(dialog, title, 0.)
+                .pb(px(10.))
+                .content(crate::ui::shell::one_shot_dialog_content(body))
+                .footer(footer)
+                // Enter saves (`box->setSubmitCallback`).
+                .on_ok(move |_, window, cx| {
+                    let _ = saver.update(cx, |this, cx| {
+                        this.show_reply_panel(ReplyPanel::None, window, cx);
+                    });
+                    true
+                })
+                .on_close(on_close)
+        })
+    }
+}
+
+crate::ui::shell::register_dialogs! {
+    /// "Reply to Message": the reply bar's options (mokaGram).
+    ReplyOptions => DialogSpec::new(
+        2928,
+        |app| app.reply_options_open(),
+        QiroApp::build_reply_options_dialog,
+    )
+    .per_window()
+    .close(|app, window, cx| app.close_reply_panels(window, cx)),
 }

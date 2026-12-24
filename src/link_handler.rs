@@ -1,9 +1,11 @@
-//! Opt-in default handler for `tg:` links (Settings > "Open Telegram links
-//! with Qiro").
+//! Default handler for `tg:` links (Settings > "Open Telegram links with
+//! Qiro").
 //!
-//! Qiro never claims the scheme on its own: a user who also runs Telegram
-//! Desktop keeps their links. The Settings control calls [`make_default`],
-//! and [`state`] tells the UI what the OS currently does.
+//! Like Telegram Desktop (`Application::autoRegisterUrlScheme`), Qiro takes
+//! the scheme when it starts ([`claim_at_start`]), until the user turns the
+//! setting off (`ChatPrefs::open_telegram_links`). The Settings control
+//! calls [`make_default`], and [`state`] tells the UI what the OS currently
+//! does.
 //!
 //! * macOS: `NSWorkspace setDefaultApplicationAtURL:toOpenURLsWithScheme:`
 //!   (macOS 12+, the system asks the user to confirm) and
@@ -432,7 +434,8 @@ mod windows_impl {
         windows_state(open_command().as_deref())
     }
 
-    pub fn make_default() -> io::Result<()> {
+    /// Writes Qiro's keys. A pick the user made in Windows stays.
+    fn register() -> io::Result<()> {
         let exe = std::env::current_exe()?;
         let exe = exe.to_string_lossy();
         for (subkey, name, data) in windows_scheme_entries(&exe) {
@@ -442,7 +445,25 @@ mod windows_impl {
             winreg::set_string(&subkey, name, &data)?;
         }
         associations_changed();
-        // The user's own pick in Windows wins over the keys above.
+        Ok(())
+    }
+
+    /// Takes the links without asking anything; nothing to do when this
+    /// very program is registered already.
+    pub fn claim() -> io::Result<()> {
+        let exe = std::env::current_exe()?;
+        let registered = winreg::get_string(&format!("{CLASSES}{WINDOWS_COMMAND_KEY}"), "")?;
+        let ours = windows_scheme_entries(&exe.to_string_lossy())
+            .into_iter()
+            .any(|(subkey, _, data)| {
+                subkey == WINDOWS_COMMAND_KEY && registered.as_deref() == Some(data.as_str())
+            });
+        if ours { Ok(()) } else { register() }
+    }
+
+    pub fn make_default() -> io::Result<()> {
+        register()?;
+        // The user's own pick in Windows wins over those keys.
         #[allow(
             clippy::disallowed_methods,
             reason = "a failed open is returned, and the settings row shows it as a note"
@@ -877,6 +898,36 @@ fn platform_make_default() -> Result<(), String> {
 #[cfg(not(any(all(target_os = "macos", feature = "ui"), windows, target_os = "linux")))]
 fn platform_make_default() -> Result<(), String> {
     Err(tr(keys::Q_PREFS_DEFAULT_APP_NOT_AVAILABLE).to_string())
+}
+
+/// Takes the `tg:` links at start, off the main thread and without a word:
+/// it never opens a system page. macOS asks the user each time an app does
+/// this, so there only the Settings button does it; a debug build leaves
+/// the installed Qiro's registration alone.
+pub fn claim_at_start() {
+    #[cfg(any(windows, target_os = "linux"))]
+    if !cfg!(debug_assertions) {
+        let claim = std::thread::Builder::new()
+            .name("link-handler-claim".into())
+            .spawn(|| {
+                #[cfg(windows)]
+                if let Err(e) = windows_impl::claim() {
+                    eprintln!("qiro: could not register the tg: handler: {e}");
+                }
+                #[cfg(target_os = "linux")]
+                if matches!(
+                    query_state(),
+                    LinkHandlerState::Other(_) | LinkHandlerState::Unset
+                ) {
+                    // Why it failed is already on stderr.
+                    let _ = platform_make_default();
+                }
+                invalidate();
+            });
+        if let Err(e) = claim {
+            eprintln!("qiro: could not start the tg: registration: {e}");
+        }
+    }
 }
 
 /// Makes Qiro the default `tg:` handler (user-initiated only).

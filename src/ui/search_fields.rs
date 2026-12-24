@@ -99,7 +99,7 @@ impl QiroApp {
     ) -> Entity<TextareaState> {
         let input = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_MISC_SEARCH_CHATS))
+                .placeholder(tr(keys::PARTICIPANT_FILTER))
                 .auto_grow(1, 1)
                 .submit_on_enter(true)
         });
@@ -109,6 +109,41 @@ impl QiroApp {
             |this, state, event: &InputEvent, window, cx| {
                 this.in_window_of(window, cx, |this, window, cx| {
                     this.on_forward_search_field_event(state, event, window, cx)
+                });
+            },
+        )
+        .detach();
+        input
+    }
+
+    /// The share box's comment: Enter sends to the ticked chats, as in
+    /// any message field.
+    pub(super) fn new_share_comment_field(
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<TextareaState> {
+        let input = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .placeholder(tr(keys::Q_OPS_ADD_A_COMMENT))
+                .auto_grow(1, 3)
+                .submit_on_enter(true)
+        });
+        cx.subscribe_in(
+            &input,
+            window,
+            |this, state, event: &InputEvent, window, cx| {
+                let InputEvent::PressEnter { secondary, shift } = event else {
+                    return;
+                };
+                let marked = state.update(cx, |input, cx| input.marked_text_range(window, cx));
+                if !should_send_on_enter(
+                    qiro::composer::enter_event_from_kit(*shift, *secondary, marked),
+                    SendKeyMode::Enter,
+                ) {
+                    return;
+                }
+                this.in_window_of(window, cx, |this, window, cx| {
+                    this.submit_share_from_search(window, cx)
                 });
             },
         )
@@ -141,7 +176,7 @@ impl QiroApp {
                 if self.reply_chooser_open() {
                     self.choose_first_reply_chat(window, cx);
                 } else {
-                    self.activate_first_forward_destination(cx);
+                    self.activate_first_forward_destination(window, cx);
                 }
             }
         }

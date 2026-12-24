@@ -16,8 +16,8 @@ pub struct StreamerPrefs {
     pub capture: bool,
 }
 
-/// mokaGram's defaults: off, and once on the phone, username and
-/// window are hidden; names and notifications stay.
+/// Off, and once on the phone, username, notification text and window are
+/// hidden; names stay.
 impl Default for StreamerPrefs {
     fn default() -> Self {
         Self {
@@ -25,7 +25,7 @@ impl Default for StreamerPrefs {
             phone: true,
             username: true,
             name: false,
-            notify: false,
+            notify: true,
             capture: true,
         }
     }

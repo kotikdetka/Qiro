@@ -20,6 +20,14 @@ mode in the proxy settings.
   with another name's certificate, so it is refused there). The way that worked is remembered.
   When none does, plain TCP to the data centre is used for a minute.
 
+## Turned on by itself
+- In the default mode ("Use system proxy settings"), with no proxy in the OS and a network present,
+  8 seconds of "Connecting" with no answer switch every account to the bridge
+  (`src/ws_bridge/fallback.rs`). This works before sign-in too.
+- It lasts until Qiro quits or a proxy mode is picked by hand, and is not saved: the next start
+  tries directly first.
+- "Disable proxy", a custom proxy and a proxy set in the OS are never overridden.
+
 ## Left out on purpose
 - tg-ws-proxy's Cloudflare relays: they are third parties' domains, and Qiro sends traffic to
   Telegram only.

@@ -123,6 +123,7 @@ impl crate::ui::on_screen::Farewell for PaymentUi {
         app.close_subscriptions(cx);
         app.close_stars(cx);
         app.close_premium(cx);
+        app.close_profile_gift(cx);
         app.drop_promo_request();
         app.drop_premium_auto_start();
         app.cancel_grams_withdraw(window, cx);

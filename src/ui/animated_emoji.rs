@@ -14,6 +14,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use super::emoji_ink;
 use super::sticker_player::{HeadId, Part, StickerView, ViewAsk};
 use gpui_kit::*;
 use qiro::animated_emoji::{EmojiMedia, EmojiPlay, MessageKey, STICKER_SIDE};
@@ -153,16 +154,14 @@ fn custom_emoji_still(
 ) -> Option<ImageSource> {
     let cached = session
         .and_then(|s| s.stickers.emoji.custom_emoji_stickers.lookup(id))
-        .and_then(|item| item.display_file_id());
+        .filter(|item| item.display_file_id().is_some());
     let own = animated
-        .filter(|a| a.sticker.custom_emoji_id == Some(id))
-        .and_then(|a| a.sticker.display_file_id());
-    cached
-        .or(own)
-        .and_then(|file| files.get(&file.0))
-        .and_then(|file| file.usable_path())
-        .and_then(|path| sandboxed_display_path(path, media_roots))
-        .map(ImageSource::from)
+        .map(|a| &a.sticker)
+        .filter(|item| item.custom_emoji_id == Some(id));
+    let item = cached.or(own)?;
+    let path = files.get(&item.display_file_id()?.0)?.usable_path()?;
+    let path = sandboxed_display_path(path, media_roots)?;
+    Some(super::emoji_ink::still(item, path))
 }
 
 /// Custom emoji by line, each `side` square: animated, else still, else an
@@ -308,6 +307,8 @@ impl QiroApp {
         let MessageContent::Text(text) = &message.content else {
             return Some(out);
         };
+        // On the wallpaper, not in a bubble.
+        let ink = super::chat_theme::text_primary().into();
         let side = media.side() as f32;
         let mode = self.sticker_mode();
         for id in lines.iter().flatten() {
@@ -317,22 +318,24 @@ impl QiroApp {
             let cached = self
                 .session()
                 .and_then(|s| s.stickers.emoji.custom_emoji_stickers.lookup(*id))
-                .map(|item| (item.file_id, item.format));
+                .map(|item| (item.file_id, item.format, emoji_ink::tint(item, ink)));
             let own = text
                 .animated
                 .as_ref()
                 .filter(|a| a.sticker.custom_emoji_id == Some(*id))
-                .map(|a| (a.sticker.file_id, a.sticker.format));
-            let Some((file, format)) = cached.or(own) else {
+                .map(|a| {
+                    let item = &a.sticker;
+                    (item.file_id, item.format, emoji_ink::tint(item, ink))
+                });
+            let Some((file, format, tint)) = cached.or(own) else {
                 continue;
             };
             let head = HeadId::of(
                 Part::Chat,
                 ("big-custom-emoji", message.chat_id.0, message.id.0, *id),
             );
-            if let Some(view) =
-                self.sticker_view(ViewAsk::sticker(file, format, head, mode, side), cx)
-            {
+            let ask = ViewAsk::sticker(file, format, head, mode, side).tinted(tint);
+            if let Some(view) = self.sticker_view(ask, cx) {
                 out.insert(*id, view);
             }
         }

@@ -57,3 +57,7 @@ qro_extras_step_more a bigger amount on a stepper; lng_profile_action_short_more
 qro_people_status_owner lowercase member status next to "admin" and "member"; lng_gift_unique_owner is the owner row of a gift.
 qro_prefs_previews_on lowercase, inside a sentence ("previews on"); the lng_* texts are stand-alone values.
 qro_prefs_previews_off lowercase, inside a sentence ("previews off"); the lng_* texts are stand-alone values.
+qro_misc_group capitalised name of a chat that has no title; lng_group_status is the lowercase status line.
+qro_music_all the filter that shows results of every kind; lng_filters_all_short is a chat folder and Russian needs another gender.
+qro_music_playlist a playlist of the music service; lng_media_saved_music_title is the music on a person's own profile.
+qro_music_trending the service's chart of tracks; lng_stickers_featured_tab names a set of stickers.

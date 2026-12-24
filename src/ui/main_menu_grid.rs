@@ -681,6 +681,29 @@ impl QiroApp {
             Entry::Accounts => self
                 .other_accounts_unread()
                 .map(|unread| super::background_accounts::chrome::accounts_unread_pill(unread)),
+            // mokaGram's `PillLight` 12 px from the row's edge.
+            Entry::Music => Some(
+                div()
+                    .flex_none()
+                    .mr(px(-8.))
+                    .child(
+                        Button::new("main-menu-music-home")
+                            .label(tr(keys::Q_MUSIC_HOME))
+                            .ghost()
+                            .h(px(32.))
+                            .px(px(12.))
+                            .text_size(px(14.))
+                            .font_semibold()
+                            .rounded_full()
+                            .bg(theme.tokens.group_box)
+                            .text_color(theme.primary)
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                cx.stop_propagation();
+                                this.activate_main_menu(entry, window, cx);
+                            })),
+                    )
+                    .into_any_element(),
+            ),
             _ => None,
         };
         let over = hover_fill(theme);
@@ -846,6 +869,7 @@ crate::ui::screenshot_demo::register_demos![
                     thumb_file_id: None,
                     thumb_width: 0,
                     thumb_height: 0,
+                    needs_repainting: false,
                     premium: None,
                 });
             });

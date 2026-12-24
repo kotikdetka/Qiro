@@ -132,9 +132,10 @@ pub struct Choice {
 }
 
 /// The picker rows, in the given chat order: chats the bot joins as an
-/// administrator first ("groups and channels I manage"), then the groups it
+/// administrator first (the channels, then the groups), then the groups it
 /// joins as a member.
 pub fn choices(bot: &BotFacts, invite: &Invite, chats: &[ChatFacts]) -> Vec<Choice> {
+    let mut channels = Vec::new();
     let mut admin = Vec::new();
     let mut member = Vec::new();
     for chat in chats {
@@ -148,12 +149,14 @@ pub fn choices(bot: &BotFacts, invite: &Invite, chats: &[ChatFacts]) -> Vec<Choi
             plan,
         };
         match row.plan {
+            Plan::Admin(_) if row.is_channel => channels.push(row),
             Plan::Admin(_) => admin.push(row),
             Plan::Member => member.push(row),
         }
     }
-    admin.extend(member);
-    admin
+    channels.extend(admin);
+    channels.extend(member);
+    channels
 }
 
 /// Rights indexes (see `ui::groups::ADMIN_RIGHT_LABELS`) that mean something
@@ -309,8 +312,8 @@ mod tests {
             &all(),
             &[
                 chat(1, false, false, true),
-                chat(2, true, true, false),
                 chat(3, false, true, true),
+                chat(2, true, true, false),
                 chat(4, false, false, false),
             ],
         );

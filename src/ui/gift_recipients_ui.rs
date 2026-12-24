@@ -282,7 +282,6 @@ fn recipient_row(
         None => name.clone(),
     };
     let photo = session.user_photo_path(user_id).map(std::path::Path::new);
-    let muted = cx.theme().muted_foreground;
     Button::new(("gift-recipient", user_id.unsigned_abs()))
         .ghost()
         .w_full()
@@ -293,21 +292,16 @@ fn recipient_row(
             div()
                 .flex()
                 .items_center()
-                .gap_3()
+                .gap(px(16.))
                 .w_full()
                 .py_1()
                 .child(kit_avatar_element(&name, photo, px(AVATAR)))
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .items_start()
-                        .min_w_0()
-                        .child(div().text_base().font_medium().truncate().child(name))
-                        .children(
-                            status.map(|status| div().text_sm().text_color(muted).child(status)),
-                        ),
-                ),
+                .child(crate::ui::chrome::person_row::person_lines(
+                    name,
+                    status.unwrap_or_default(),
+                    false,
+                    cx,
+                )),
         )
         .on_click(cx.listener(move |this, _, window, cx| {
             this.gift_recipient_picked(user_id, window, cx);

@@ -6,6 +6,7 @@ use super::*;
 use crate::net_watch::NetworkState;
 use crate::proxy::ManagedProxy;
 use crate::state::RequestPurpose;
+use crate::system_proxy::Detected;
 use crate::telegram::requests::{NetworkType, set_network_type};
 use std::time::Instant;
 
@@ -81,10 +82,19 @@ impl<S: JsonSender> ConnectDriver<S> {
         // `parity:data-proxy-extras`: "Use system proxy settings", for
         // every account: a background one follows the OS too.
         self.reread_system_proxy(now);
-        outcome.progress(self.system_proxy_tick(&match self.managed_proxy() {
+        let managed = self.managed_proxy();
+        if managed != ManagedProxy::System {
+            self.direct = Default::default();
+        }
+        let detected = match managed {
+            ManagedProxy::Off => Detected::Direct,
             ManagedProxy::WebBridge => crate::ws_bridge::latest(),
-            managed => crate::system_proxy::latest(managed == ManagedProxy::System),
-        }));
+            ManagedProxy::System => {
+                let found = crate::system_proxy::latest(true);
+                self.bridge_if_blocked(found, network.available, now)
+            }
+        };
+        outcome.progress(self.system_proxy_tick(&detected));
         let TickScope::OnScreen { settings_open } = scope else {
             outcome.progress(committed);
             return outcome;
@@ -147,6 +157,29 @@ impl<S: JsonSender> ConnectDriver<S> {
         {
             crate::system_proxy::refresh();
         }
+    }
+
+    /// What the system mode connects through: the OS proxy `found`, or with
+    /// none the bridge once Telegram does not answer directly. A proxy the
+    /// OS names is never bypassed: it may be there to hide the address.
+    pub(super) fn bridge_if_blocked(
+        &mut self,
+        found: Detected,
+        network: bool,
+        now: Instant,
+    ) -> Detected {
+        if found != Detected::Direct {
+            self.direct = Default::default();
+            return found;
+        }
+        if !self.direct_gave_up.get() {
+            if !self.direct.step(self.session.connection, network, now) {
+                return found;
+            }
+            log::info!("no direct answer from Telegram: using the ws bridge");
+            self.direct_gave_up.set(true);
+        }
+        crate::ws_bridge::latest()
     }
 
     /// The managed proxy in use right now: none while a proxy of the user's

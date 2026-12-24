@@ -97,7 +97,10 @@ fn rows_say_online_bot_members_and_nothing_for_saved_messages() {
             .get(&id)
             .and_then(|chat| session.share_row_status(chat))
     };
-    assert_eq!(status(&session, 5), None);
+    assert_eq!(
+        status(&session, 5),
+        Some(("Forward messages here for quick access".to_string(), false))
+    );
     assert_eq!(status(&session, 7).map(|(_, online)| online), Some(true));
     assert_eq!(status(&session, 9), Some(("bot".to_string(), false)));
     let (members, online) = status(&session, -100).expect("member line");

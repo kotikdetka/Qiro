@@ -511,8 +511,8 @@ impl QiroApp {
         div()
             .id(("saved-sublist", id as u64))
             .w_full()
-            .px_2()
-            .h(px(64.))
+            .px(px(10.))
+            .h(px(62.))
             .flex()
             .items_center()
             .gap_3()
@@ -540,6 +540,7 @@ impl QiroApp {
                                 div()
                                     .flex_1()
                                     .min_w_0()
+                                    .text_size(px(13.))
                                     .font_semibold()
                                     .truncate()
                                     .child(super::bidi_line::name_line(title)),
@@ -553,7 +554,7 @@ impl QiroApp {
                     )
                     .child(
                         div()
-                            .text_sm()
+                            .text_size(px(13.))
                             .text_color(muted)
                             .min_w_0()
                             .truncate()

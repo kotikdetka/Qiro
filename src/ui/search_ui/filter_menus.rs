@@ -19,15 +19,16 @@ impl QiroApp {
         narrowed: bool,
         cx: &App,
     ) -> Button {
-        // Same pill as `filter_chip` beside it (32 high, 14 sides, 13 medium):
+        // Same pill as `filter_chip` beside it (21 high, 7 sides, 13 semibold):
         // one row, one height. The kit tints `color` at 20%, so 0.3 = 6%.
         let theme = cx.theme();
         let button = Button::new(id)
             .label(label)
-            .px(px(14.))
+            .h(px(21.))
+            .px(px(7.))
             .text_size(px(13.))
-            .font_medium()
-            .rounded(ButtonRounded::Size(px(16.)))
+            .font_semibold()
+            .rounded(ButtonRounded::Size(px(10.5)))
             .dropdown_caret(true);
         if narrowed {
             button.primary()

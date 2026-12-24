@@ -343,7 +343,7 @@ fn resolve_inline_bot_non_bot_username_fails() {
     assert!(
         matches!(
             session.bots.inline_bot("alice"),
-            Some(InlineBotResolve::Failed { reason, .. }) if reason.contains("not a bot")
+            Some(InlineBotResolve::NotBot { username }) if username == "alice"
         ),
         "{:?}",
         session.bots.inline_bots
@@ -417,7 +417,7 @@ fn resolve_inline_bot_stale_answer_ignored() {
 }
 
 /// Bots slice: a failed `searchPublicChat` (unknown username) lands
-/// an honest hint in the resolve slot.
+/// as a failed lookup in the resolve slot.
 #[test]
 fn resolve_inline_bot_error_fails_slot() {
     let (mut session, sink) = session();
@@ -439,7 +439,7 @@ fn resolve_inline_bot_error_fails_slot() {
     assert!(
         matches!(
             session.bots.inline_bot("nosuchbot"),
-            Some(InlineBotResolve::Failed { username, .. }) if username == "nosuchbot"
+            Some(InlineBotResolve::Failed { username }) if username == "nosuchbot"
         ),
         "{:?}",
         session.bots.inline_bots

@@ -309,7 +309,13 @@ impl QiroApp {
                             .items_center()
                             .gap_1p5()
                             .min_w_0()
-                            .child(div().font_semibold().truncate().child(title))
+                            .child(
+                                div()
+                                    .text_size(px(13.))
+                                    .font_semibold()
+                                    .truncate()
+                                    .child(title),
+                            )
                             .when(hidden, |line| {
                                 line.child(
                                     div()

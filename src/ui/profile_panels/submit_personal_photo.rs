@@ -1,6 +1,7 @@
 //! Methods moved out of `profile_panels.rs` to keep files under 1000 lines.
 
 use super::*;
+use crate::ui::chrome::chat_picker::{ChatPicker, Mark, PickChat};
 use crate::ui::danger_dark;
 use crate::ui::dialogs::{ChatStep, ContactNote, ContactSave};
 use crate::ui::pressable::action_row;
@@ -612,26 +613,31 @@ impl QiroApp {
                         );
                     }
                     Some(ProfileChatsFetch::Loaded { ids, .. }) => {
-                        for id in ids {
-                            let Some(title) = session.chats.get(&id).map(|c| c.title.clone())
-                            else {
-                                continue;
-                            };
-                            let row = ("personal-channel-choice", id.unsigned_abs());
-                            body = body.child(
-                                self.pick_chat_row(row, id, title, id == current, cx)
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        if this.choose_personal_channel(id, cx) {
-                                            this.close_profile_dialog(cx);
-                                        }
-                                        this.close_kit_dialog_if_done(
-                                            DialogKind::ProfilePanel,
-                                            window,
-                                            cx,
-                                        );
-                                    })),
-                            );
-                        }
+                        let chats = ids
+                            .iter()
+                            .filter_map(|id| {
+                                let title = session.chats.get(id)?.title.clone();
+                                Some(PickChat {
+                                    mark: if *id == current {
+                                        Mark::Chosen
+                                    } else {
+                                        Mark::None
+                                    },
+                                    ..PickChat::new(*id, title)
+                                })
+                            })
+                            .collect();
+                        body = body.child(ChatPicker::new(
+                            cx.entity(),
+                            "personal-channel-choice",
+                            chats,
+                            |this, id, window, cx| {
+                                if this.choose_personal_channel(id, cx) {
+                                    this.close_profile_dialog(cx);
+                                }
+                                this.close_kit_dialog_if_done(DialogKind::ProfilePanel, window, cx);
+                            },
+                        ));
                     }
                 }
                 // mokaGram: one wide pill, no "Close" (the ✕ and Esc close).
@@ -718,49 +724,34 @@ impl QiroApp {
                         footer.into_any_element(),
                     ));
                 }
-                let chats: Vec<(i64, String)> = session
+                let chats = session
                     .forward_destinations("")
                     .into_iter()
                     .filter(|chat| chat.can_post())
-                    .take(60)
-                    .map(|chat| (chat.id.0, chat.title.clone()))
+                    .map(|chat| PickChat::new(chat.id.0, chat.title.clone()))
                     .collect();
-                let mut body = div().flex().flex_col().gap_1().child(
-                    div().text_xs().text_color(muted).pb_1().child(tr_with(
+                let body = div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(div().text_xs().text_color(muted).pb_1().child(tr_with(
                         keys::Q_PEOPLE_CHOOSE_WHERE_TO_SEND_S,
                         &[("name", &name.to_string())],
-                    )),
-                );
-                if chats.is_empty() {
-                    body = body.child(
-                        div()
-                            .text_sm()
-                            .text_color(muted)
-                            .child(tr(keys::Q_PEOPLE_NO_CHATS_LOADED_YET)),
-                    );
-                }
-                for (id, title) in chats {
-                    body = body.child(
-                        self.pick_chat_row(
-                            ("share-contact-chat", id.unsigned_abs()),
-                            id,
-                            title,
-                            false,
-                            cx,
-                        )
-                        .on_click(cx.listener(
-                            move |this, _, window, cx| {
-                                // box-host: a step of the open box; it stays where it shows
-                                this.dialogs.profile_dialog = Some(ProfileDialog::ShareContact {
-                                    user_id,
-                                    step: ChatStep::Confirm(id),
-                                });
-                                window.refresh();
-                                cx.notify();
-                            },
-                        )),
-                    );
-                }
+                    )))
+                    .child(ChatPicker::new(
+                        cx.entity(),
+                        "share-contact-chat",
+                        chats,
+                        move |this, id, window, cx| {
+                            // box-host: a step of the open box; it stays where it shows
+                            this.dialogs.profile_dialog = Some(ProfileDialog::ShareContact {
+                                user_id,
+                                step: ChatStep::Confirm(id),
+                            });
+                            window.refresh();
+                            cx.notify();
+                        },
+                    ));
                 let footer = div().flex().gap_2().flex_wrap_reverse().child(cancel(
                     "share-contact-cancel",
                     tr(keys::CANCEL),
@@ -844,56 +835,6 @@ impl QiroApp {
                 ))
             }
         }
-    }
-
-    /// A chat to pick, drawn as a chat-list row: its photo, its name, and a
-    /// check on the current one.
-    fn pick_chat_row(
-        &self,
-        row: impl Into<ElementId>,
-        id: i64,
-        title: String,
-        selected: bool,
-        cx: &App,
-    ) -> Stateful<Div> {
-        let theme = cx.theme();
-        let (fg, accent) = (theme.foreground, theme.primary);
-        let photo = self
-            .session()
-            .and_then(|session| session.chat_photo_path(qiro::ids::ChatId(id)))
-            .and_then(|path| {
-                qiro::local_path::sandboxed_display_path(path, &self.media_display_roots())
-            });
-        div()
-            .id(row)
-            .flex()
-            .items_center()
-            .gap_3()
-            .w_full()
-            .px_2()
-            .py(px(6.))
-            .rounded(px(12.))
-            .cursor_pointer()
-            .hover(|s| s.bg(fg.opacity(0.06)))
-            .active(|s| s.bg(fg.opacity(0.10)))
-            .child(crate::ui::chat_row::chat_avatar(
-                &title,
-                photo.as_deref(),
-                40.,
-            ))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_size(px(15.))
-                    .font_medium()
-                    .text_color(fg)
-                    .child(title),
-            )
-            .when(selected, |row| {
-                row.child(crate::ui::pressable::row_icon(IconName::CircleCheck).text_color(accent))
-            })
     }
 
     /// The kit `Dialog` host for every profile panel dialog.

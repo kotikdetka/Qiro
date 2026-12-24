@@ -194,17 +194,19 @@ impl QiroApp {
                     .debug_selector(move || format!("invite-to-bot-row-{user_id}"))
                     .flex()
                     .items_center()
-                    .gap_3()
+                    .gap(px(16.))
                     .px_2()
-                    .py_1()
+                    .py(px(7.))
                     .rounded(px(16.))
                     .cursor_pointer()
                     .hover(|row| row.bg(cx.theme().secondary))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.toggle_invite_pick(user_id, checked, cx);
                     }))
-                    .child(chat_avatar(&name, photo.as_deref(), 32.))
-                    .child(div().flex_1().min_w_0().truncate().child(name))
+                    .child(chat_avatar(&name, photo.as_deref(), 42.))
+                    .child(crate::ui::chrome::person_row::person_lines(
+                        name, "", false, cx,
+                    ))
                     .child(
                         Checkbox::new(SharedString::from(format!("invite-to-bot-tick-{user_id}")))
                             .checked(checked)

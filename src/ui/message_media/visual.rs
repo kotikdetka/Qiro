@@ -54,41 +54,39 @@ pub(in crate::ui) fn photo_attachment(
             .or_else(|| photo.thumb_size())
             .map(|size| (size.width, size.height));
         // A picture much wider or taller than its frame (a screenshot strip)
-        // shows whole on a muted fill instead of losing its sides to the crop.
-        let letterbox = dims.is_some_and(|(w, h)| {
-            w > 0 && h > 0 && {
-                let ratio = (w as f32 / h as f32) / (frame_w / frame_h);
-                !(0.8..=1.25).contains(&ratio)
-            }
+        // shows whole over a blurred copy of itself instead of losing its
+        // sides to the crop (`PrepareWithBlurredBackground`).
+        let fills = dims.is_none_or(|(w, h)| {
+            use qiro::bubble_layout::{Size, photo_fills};
+            let frame = Size::new(f32::from(frame_w) as i32, f32::from(frame_h) as i32);
+            photo_fills(frame, Size::new(w, h))
         });
-        let (fit, object_fit) = if letterbox {
-            (crate::ui::image_budget::Fit::Contain, ObjectFit::Contain)
-        } else {
+        let (fit, object_fit) = if fills {
             (crate::ui::image_budget::Fit::Cover, ObjectFit::Cover)
+        } else {
+            (crate::ui::image_budget::Fit::Contain, ObjectFit::Contain)
         };
-        return img(crate::ui::image_budget::sized_media(
+        let under = (!fills).then(|| {
+            let blurred = match photo.minithumbnail.as_ref() {
+                Some(mini) if !mini.data.is_empty() => blurred_preview(row_id, mini.data.clone()),
+                _ => blurred_file(path.clone()),
+            };
+            blurred_under(blurred, corners)
+        });
+        let picture = img(crate::ui::image_budget::sized_media(
             &path,
             (frame_w, frame_h),
             dims,
             fit,
         ))
-        .id(("photo-img", row_id))
-        .debug_selector(move || format!("photo-{row_id}"))
         .w(frame_w)
         .h(frame_h)
+        // Without it the element takes the file's own ratio and outgrows
+        // the frame, over the caption.
         .aspect_ratio(frame_w / frame_h)
-        .map(|this| corners.round(this))
-        .when(letterbox, |this| this.bg(fill_muted()))
+        // A whole picture ends inside the frame: only the frame is rounded.
+        .when(fills, |this| corners.round(this))
         .object_fit(object_fit)
-        .when_some(viewer, |this, (chat_id, message_id)| {
-            this.role(gpui_kit::Role::Button)
-                .aria_label(tr(keys::Q_MISC_OPEN_PHOTO))
-                .tab_index(0)
-                .cursor_pointer()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.open_media_viewer(chat_id, message_id, cx);
-                }))
-        })
         .with_fallback(move || {
             div()
                 .w(frame_w)
@@ -100,8 +98,28 @@ pub(in crate::ui) fn photo_attachment(
                 .justify_center()
                 .child(tr(keys::Q_MISC_PHOTO))
                 .into_any_element()
-        })
-        .into_any_element();
+        });
+        return div()
+            .id(("photo-img", row_id))
+            .debug_selector(move || format!("photo-{row_id}"))
+            .relative()
+            .flex_none()
+            .aspect_ratio(frame_w / frame_h)
+            .w(frame_w)
+            .h(frame_h)
+            .map(|this| corners.round(this))
+            .when_some(viewer, |this, (chat_id, message_id)| {
+                this.role(gpui_kit::Role::Button)
+                    .aria_label(tr(keys::Q_MISC_OPEN_PHOTO))
+                    .tab_index(0)
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.open_media_viewer(chat_id, message_id, cx);
+                    }))
+            })
+            .children(under)
+            .child(picture)
+            .into_any_element();
     }
     let downloading_now = file_is_downloading(open_id, files, downloading);
     let ready = files
@@ -117,15 +135,14 @@ pub(in crate::ui) fn photo_attachment(
         .then_some(viewer)
         .flatten();
     let has_viewer_open = viewer_open.is_some();
-    // The inline minithumbnail, scaled to the frame, previews the picture
-    // (soft, like a blur) while the real size downloads. Secret and
+    // The inline minithumbnail, blurred, previews the picture while the real size downloads. Secret and
     // spoiler photos never reveal it.
     let preview = viewable
         .then_some(photo.minithumbnail.as_ref())
         .flatten()
         .filter(|mini| !mini.data.is_empty())
         .map(|mini| {
-            img(crate::ui::mini_image::mini_image(mini))
+            img(blurred_preview(row_id, mini.data.clone()))
                 .absolute()
                 .inset_0()
                 .size_full()
@@ -154,7 +171,7 @@ pub(in crate::ui) fn photo_attachment(
                 .aria_label(tr(keys::Q_MISC_OPEN_PHOTO))
                 .tab_index(0)
                 .cursor_pointer()
-                .pressable(cx.theme())
+                .focus_ring_visible(cx.theme())
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.open_media_viewer(chat_id, message_id, cx);
                 }))
@@ -166,7 +183,7 @@ pub(in crate::ui) fn photo_attachment(
                     .aria_label(tr(keys::Q_MISC_DOWNLOAD_PHOTO))
                     .tab_index(0)
                     .cursor_pointer()
-                    .pressable(cx.theme())
+                    .focus_ring_visible(cx.theme())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.request_media_download(open_id, sponsored, cx);
                     }))
@@ -376,6 +393,7 @@ pub(in crate::ui) fn animation_attachment(
         .child(
             div()
                 .id(("gif-visual", row_id))
+                .map(|this| corners.round(this))
                 .relative()
                 .when_some(
                     (!blocked).then_some(viewer).flatten(),
@@ -384,7 +402,7 @@ pub(in crate::ui) fn animation_attachment(
                             .aria_label(tr(keys::Q_MISC_OPEN_GIF))
                             .tab_index(0)
                             .cursor_pointer()
-                            .pressable(cx.theme())
+                            .focus_ring_visible(cx.theme())
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.open_media_viewer(chat_id, message_id, cx);
                             }))
@@ -575,6 +593,7 @@ pub(in crate::ui) fn video_attachment(
                 .flatten();
             div()
                 .id(("video-visual", row_id))
+                .map(|this| corners.round(this))
                 .debug_selector(move || format!("video-{row_id}"))
                 .relative()
                 .when_some(viewer_open, |this, (chat_id, message_id)| {
@@ -582,7 +601,7 @@ pub(in crate::ui) fn video_attachment(
                         .aria_label(tr(keys::Q_MISC_OPEN_VIDEO))
                         .tab_index(0)
                         .cursor_pointer()
-                        .pressable(cx.theme())
+                        .focus_ring_visible(cx.theme())
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.open_media_viewer(chat_id, message_id, cx);
                         }))

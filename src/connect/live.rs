@@ -285,6 +285,7 @@ fn open_prepared_client(
         capability: crate::proxy_carrier::helper::Capability::app(),
     };
     let mut driver = ConnectDriver::new(session, sender, credentials, prepared);
+    driver.direct_gave_up = crate::ws_bridge::fallback::GaveUp::app();
     // Desktop notifications are the app's switch, every account's alike.
     driver.read_desktop_notifications(safe_app_root().as_deref());
     driver.set_carrier_host(Box::new(

@@ -177,7 +177,7 @@ impl QiroApp {
                     div()
                         .text_sm()
                         .text_color(text_muted())
-                        .child(tr(keys::Q_MISC_NO_CHATS_FOUND)),
+                        .child(tr(keys::BOT_CHATS_NOT_FOUND)),
                 );
             }
             for (id, title) in choices {

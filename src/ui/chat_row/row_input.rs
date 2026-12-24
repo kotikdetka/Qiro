@@ -41,7 +41,7 @@ pub(in crate::ui) struct ChatRowInput<'a> {
     /// Still image for a Premium emoji status, once downloaded.
     pub(in crate::ui) badge_emoji: Option<crate::ui::status_emoji::StatusGlyph>,
     /// The verifying bot's icon before the title, once downloaded.
-    pub(in crate::ui) verify_icon: Option<std::path::PathBuf>,
+    pub(in crate::ui) verify_icon: Option<gpui_kit::ImageSource>,
     /// Slice chatlist-list-style: preview line count, media icons, and
     /// formatted preview (Settings → Appearance → Chat list rows), and the
     /// density.

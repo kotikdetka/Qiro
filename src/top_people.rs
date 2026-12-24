@@ -18,7 +18,7 @@ pub const TILE_WIDTH: f32 = 66.;
 /// The avatar: `topPeers.photo`.
 pub const PHOTO: f32 = 46.;
 /// One row of tiles: `topPeers.height` (the stories strip's full height).
-pub const TILE_HEIGHT: f32 = 78.;
+pub const TILE_HEIGHT: f32 = 77.;
 /// `st::slideDuration`, the expand and collapse animation.
 pub const EXPAND_MS: u64 = 240;
 

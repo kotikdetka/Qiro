@@ -123,7 +123,7 @@ pub fn arrange(rows: &[ContactRow], mode: SortMode, query: &str) -> Vec<ListItem
 
 /// Heights used to place items without measuring the laid-out list.
 pub const HEADER_HEIGHT: f32 = 28.;
-pub const ROW_HEIGHT: f32 = 60.;
+pub const ROW_HEIGHT: f32 = 52.;
 
 pub fn item_height(item: &ListItem) -> f32 {
     match item {

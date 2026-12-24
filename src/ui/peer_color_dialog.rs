@@ -376,7 +376,7 @@ impl QiroApp {
             .and_then(|file| file.usable_path())
             .and_then(|path| sandboxed_display_path(path, &roots));
         match path {
-            Some(path) => img(path)
+            Some(path) => img(crate::ui::emoji_ink::still(sticker, path))
                 .w(px(size))
                 .h(px(size))
                 .object_fit(ObjectFit::Contain)

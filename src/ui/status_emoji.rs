@@ -16,13 +16,14 @@
 
 use super::anim_layer;
 use super::app::QiroApp;
+use super::chat_theme::accent_strong;
+use super::emoji_ink;
 use super::sticker_player::{HeadId, Part, StickerView, ViewAsk};
 use gpui_kit::*;
 use qiro::power_saving;
 use qiro::premium_hub::premium_box::StatusOf;
 use qiro::sticker_playback::player::PlayMode;
-use qiro::telegram::envelope::MessageSender;
-use std::path::PathBuf;
+use qiro::telegram::envelope::{MessageSender, StickerItem};
 
 /// tdesktop `kPlayStatusLimit`.
 pub(super) const PLAY_LOOPS: u32 = 2;
@@ -63,7 +64,7 @@ pub(super) enum StatusGlyph {
     /// The animation, drawn by the slice's layer (two loops, then rests).
     Layered(StickerView),
     /// A still image.
-    Still(PathBuf),
+    Still(ImageSource),
     /// The frame due now, where no layer draws (the profile): the view
     /// asks for its own redraws while it plays.
     Frame(ImageSource),
@@ -78,6 +79,19 @@ impl QiroApp {
         surface: StatusSurface,
         owner: impl std::hash::Hash,
         id: i64,
+        cx: &mut Context<Self>,
+    ) -> Option<StatusGlyph> {
+        self.status_glyph_in(surface, owner, id, accent_strong().into(), cx)
+    }
+
+    /// [`Self::status_glyph`] in `ink`, for a status that takes the text
+    /// colour (beside a sender's name: the name's).
+    fn status_glyph_in(
+        &self,
+        surface: StatusSurface,
+        owner: impl std::hash::Hash,
+        id: i64,
+        ink: Hsla,
         cx: &mut Context<Self>,
     ) -> Option<StatusGlyph> {
         if surface == StatusSurface::Profile && anim_layer::current().is_none() {
@@ -105,11 +119,12 @@ impl QiroApp {
             head,
             PlayMode::Loops(PLAY_LOOPS),
             STATUS_SIZE,
-        );
+        )
+        .tinted(emoji_ink::tint(&item, ink));
         if may_animate && let Some(view) = self.sticker_view(ask, cx) {
             return Some(StatusGlyph::Layered(view));
         }
-        self.panel_still(&item).map(StatusGlyph::Still)
+        self.status_picture(&item, ink).map(StatusGlyph::Still)
     }
 
     /// Status `id` as its still picture, never on the animation layer.
@@ -122,7 +137,13 @@ impl QiroApp {
             .iter()
             .find(|item| item.custom_emoji_id == Some(id))?
             .clone();
-        self.panel_still(&item).map(StatusGlyph::Still)
+        self.status_picture(&item, accent_strong().into())
+            .map(StatusGlyph::Still)
+    }
+
+    fn status_picture(&self, item: &StickerItem, ink: Hsla) -> Option<ImageSource> {
+        let path = self.panel_still_path(item)?;
+        Some(emoji_ink::still_in(item, path, Some(ink)))
     }
 
     /// Status `id` for an overlay drawn outside any animation layer (the
@@ -167,12 +188,13 @@ impl QiroApp {
             .iter()
             .find(|item| item.custom_emoji_id == Some(id))?
             .clone();
-        let ask = ViewAsk::emoji(item.file_id, item.format, head, mode, side);
+        let ask = ViewAsk::emoji(item.file_id, item.format, head, mode, side)
+            .tinted(emoji_ink::tint(&item, accent_strong().into()));
         (!power_saving::on(power_saving::Flag::EmojiStatus))
             .then(|| self.sticker_view(ask, cx)?.frame_now())
             .flatten()
             .map(ImageSource::from)
-            .or_else(|| self.panel_still(&item).map(ImageSource::from))
+            .or_else(|| self.status_picture(&item, accent_strong().into()))
     }
 }
 
@@ -198,14 +220,13 @@ impl QiroApp {
         let color = label
             .accent
             .map(super::chat_theme::peer_name_color)
-            .unwrap_or_else(|| Hsla::from(super::chat_theme::text_bright()))
-            .opacity(STAR_ALPHA);
+            .unwrap_or_else(|| Hsla::from(super::chat_theme::text_bright()));
         let glyph = (id != 0)
-            .then(|| self.status_glyph(StatusSurface::MessageName, message, id, cx))
+            .then(|| self.status_glyph_in(StatusSurface::MessageName, message, id, color, cx))
             .flatten();
         let badge = match glyph {
             Some(glyph) => status_element(glyph),
-            None => status_star(color),
+            None => status_star(color.opacity(STAR_ALPHA)),
         };
         let peer = match from {
             Some(MessageSender::User { user_id }) => user_id,
@@ -239,7 +260,7 @@ pub(super) fn status_element(glyph: StatusGlyph) -> AnyElement {
         StatusGlyph::Layered(clip) => mark_box()
             .child(anim_layer::frames(clip).size(px(STATUS_SIZE)))
             .into_any_element(),
-        StatusGlyph::Still(path) => still_mark(path.into()),
+        StatusGlyph::Still(picture) => still_mark(picture),
         StatusGlyph::Frame(frame) => still_mark(frame),
     }
 }

@@ -21,6 +21,9 @@ const STAR_TOP: f32 = 39.;
 pub(super) const EMOJI_SIDE: f32 = 112.;
 /// The cover's own height; the sparkles fly past it.
 const FIELD_H: f32 = STAR_TOP + STAR_H + 24.;
+/// On a status page the title follows the emoji at once
+/// (`settingsPremiumUserTitlePadding`).
+const STATUS_FIELD_H: f32 = STAR_TOP + STAR_H;
 /// `kStar3dScale`: the 3D star's widget is twice the star's box.
 const STAR_3D_SCALE: f32 = 2.;
 /// `kStarParticlesFieldScale`.
@@ -290,12 +293,17 @@ fn paint_cover(
 
 /// The golden star of the Stars dialog.
 pub(super) fn star_cover_art() -> AnyElement {
-    cover_art("stars-cover-art", GOLD)
+    cover_art("stars-cover-art", GOLD, FIELD_H)
 }
 
 /// The Premium star at the top of the Premium page.
 pub(super) fn premium_cover_art() -> AnyElement {
-    cover_art("premium-cover-art", PREMIUM)
+    cover_art("premium-cover-art", PREMIUM, FIELD_H)
+}
+
+/// The same star over someone's name.
+pub(super) fn status_star_art() -> AnyElement {
+    cover_art("premium-cover-art", PREMIUM, STATUS_FIELD_H)
 }
 
 /// Someone's status emoji among the Premium sparkles.
@@ -307,7 +315,7 @@ pub(super) fn emoji_cover_art(emoji: ImageSource) -> AnyElement {
     div()
         .relative()
         .w_full()
-        .child(cover_art("premium-status-cover", look))
+        .child(cover_art("premium-status-cover", look, STATUS_FIELD_H))
         .child(
             div()
                 .absolute()
@@ -325,11 +333,11 @@ pub(super) fn emoji_cover_art(emoji: ImageSource) -> AnyElement {
         .into_any_element()
 }
 
-/// The cover, `FIELD_H` tall and as wide as its parent.
-fn cover_art(id: &'static str, look: CoverLook) -> AnyElement {
+/// The cover, as wide as its parent.
+fn cover_art(id: &'static str, look: CoverLook, height: f32) -> AnyElement {
     div()
         .w_full()
-        .h(px(FIELD_H))
+        .h(px(height))
         .child(
             canvas(
                 |bounds, window, _| window.insert_hitbox(star_box(bounds), HitboxBehavior::Normal),

@@ -333,26 +333,15 @@ impl QiroApp {
             let row = div()
                 .id(("story-forward", index as u64))
                 .flex()
-                .gap_2()
+                .gap(px(16.))
                 .items_center()
-                .child(initials_avatar(&title, 28.))
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .min_w_0()
-                        .child(
-                            div()
-                                .text_sm()
-                                .text_color(text_menu())
-                                .truncate()
-                                .child(super::bidi_line::name_line(title)),
-                        )
-                        .child(div().text_xs().text_color(text_muted()).child(format!(
-                            "{detail} · {}",
-                            event_log_relative_time(forward.date)
-                        ))),
-                );
+                .child(initials_avatar(&title, 42.))
+                .child(crate::ui::chrome::person_row::person_lines(
+                    title,
+                    format!("{detail} · {}", event_log_relative_time(forward.date)),
+                    false,
+                    cx,
+                ));
             panel = panel.child(match kind {
                 PublicForwardKind::Message {
                     chat_id,
@@ -497,12 +486,9 @@ impl QiroApp {
             .flex()
             .flex_col()
             .gap_1()
-            .child(
-                div()
-                    .text_xs()
-                    .font_semibold()
-                    .child(tr(keys::Q_MEDIA_PUBLIC_STORIES)),
-            );
+            .child(div().mx(-px(self.density().sidebar_inset_x)).child(
+                super::search_ui::search_section_heading(tr(keys::Q_MEDIA_PUBLIC_STORIES), cx),
+            ));
         let Some(search) = showing else {
             let tag = tag?;
             let label = tr_with(
@@ -549,32 +535,20 @@ impl QiroApp {
                 div()
                     .id(("found-story", index as u64))
                     .flex()
-                    .gap_2()
+                    .gap(px(16.))
                     .items_center()
                     .p_1()
                     .rounded(px(16.))
                     .cursor_pointer()
                     .hover(|style| style.bg(accent().opacity(0.08)))
                     .on_click(cx.listener(move |this, _, _, cx| this.open_found_story(index, cx)))
-                    .child(initials_avatar(&name, 32.))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .min_w_0()
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .truncate()
-                                    .child(super::bidi_line::name_line(name)),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(text_muted())
-                                    .child(event_log_relative_time(date)),
-                            ),
-                    ),
+                    .child(initials_avatar(&name, 42.))
+                    .child(crate::ui::chrome::person_row::person_lines(
+                        name,
+                        event_log_relative_time(date),
+                        false,
+                        cx,
+                    )),
             );
         }
         if search.page.is_loading() && !search.stories.is_empty() {

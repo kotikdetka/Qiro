@@ -108,6 +108,9 @@ impl QiroApp {
         id: MessageId,
         kind: PlaybackKind,
     ) -> TrackMeta {
+        if let Some(meta) = self.cloud_meta(id) {
+            return meta;
+        }
         let message = self.session().and_then(|session| {
             session
                 .histories
@@ -181,7 +184,7 @@ impl QiroApp {
 
     /// The bar's slider in the window whose state is in place, made at its
     /// first draw for the track; the closed windows' go.
-    fn player_bar_slider(&mut self, cx: &mut Context<Self>) -> Entity<SliderState> {
+    pub(super) fn player_bar_slider(&mut self, cx: &mut Context<Self>) -> Entity<SliderState> {
         let scope = self.windows.scope;
         if let Some(slider) = self.playback.player.sliders.get(&scope) {
             return slider.clone();
@@ -296,6 +299,10 @@ impl QiroApp {
 
     /// Whether the bar offers previous / next for the active track.
     pub(super) fn playlist_can_move(&self) -> (bool, bool) {
+        if self.playing_cloud_track() {
+            let len = self.cloud_queue_ids().len();
+            return (len > 1, len > 1);
+        }
         if self.active_playback_kind() != PlaybackKind::Audio || self.playing_saved_track() {
             return (false, false);
         }
@@ -328,6 +335,17 @@ impl QiroApp {
             .map(|(user, _)| *user)
     }
 
+    fn playlist_move(&self, chat: ChatId, current: MessageId, step: Step, auto: bool) -> Move {
+        Move {
+            chat,
+            current: current.0,
+            step,
+            auto,
+            repeat: self.playback.player.repeat,
+            order: self.playback.player.order,
+        }
+    }
+
     /// The message to play after the active one, per the playlist rules.
     fn playlist_neighbor(&mut self, step: Step, auto: bool) -> Option<(ChatId, MessageId)> {
         let chat = self.playback.active.chat()?;
@@ -339,19 +357,17 @@ impl QiroApp {
                 }
                 playlist::next_voice(&self.playlist_voice_entries(chat), current.0)
             }
+            PlaybackKind::Audio if self.playing_cloud_track() => {
+                let mv = self.playlist_move(chat, current, step, auto);
+                let ids = self.cloud_queue_ids();
+                playlist::next_track(&ids, mv, &mut self.playback.player.shuffle, random_below)
+            }
             // A profile's saved track is no message of the chat it was
             // played from: its songs are not the track's neighbours.
             PlaybackKind::Audio if self.playing_saved_track() => return None,
             PlaybackKind::Audio => {
                 let ids = self.playlist_audio_ids(chat);
-                let mv = Move {
-                    chat,
-                    current: current.0,
-                    step,
-                    auto,
-                    repeat: self.playback.player.repeat,
-                    order: self.playback.player.order,
-                };
+                let mv = self.playlist_move(chat, current, step, auto);
                 playlist::next_track(&ids, mv, &mut self.playback.player.shuffle, random_below)
             }
         };
@@ -361,6 +377,10 @@ impl QiroApp {
     /// Start a voice note or music file by message id, as a row's play
     /// button would.
     pub(super) fn play_message(&mut self, chat: ChatId, id: MessageId, cx: &mut Context<Self>) {
+        if super::music::is_cloud_message(id) {
+            self.play_cloud_message(id, cx);
+            return;
+        }
         let content = self.session().and_then(|s| {
             s.histories
                 .get(&chat.0)
@@ -526,7 +546,12 @@ impl QiroApp {
     /// The track's chat opens at the track in the window that shows it
     /// (`route_chat_open`), so a chat window's track never scrolls the
     /// clicking window's history.
+    /// A SoundCloud track opens «Сейчас играет».
     pub(super) fn jump_to_playing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.playing_cloud_track() {
+            self.open_music_now(window, cx);
+            return;
+        }
         if self.playing_saved_track() {
             if let Some(owner) = self.saved_track_owner()
                 && !self
@@ -806,6 +831,7 @@ impl QiroApp {
 
 mod island;
 mod lyrics_panel;
+pub(in crate::ui) use lyrics_panel::LyricsPanel;
 pub(in crate::ui) use lyrics_panel::LyricsShown;
 
 #[cfg(test)]

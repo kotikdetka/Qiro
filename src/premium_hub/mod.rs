@@ -448,6 +448,7 @@ pub mod lists;
 pub mod page_stage;
 pub mod premium_box;
 pub mod promo;
+pub mod worn_gift;
 
 /// A Premium preview the session asks the UI to open, and the chat whose
 /// ad the user acted on: the preview shows in the window showing it.
@@ -592,6 +593,8 @@ pub struct PremiumHub {
     pub grams: ton::GramsHub,
     /// The upgraded gift whose value is asked for or shown (`gift_value`).
     pub gift_value: Option<gift_value::GiftValueLookup>,
+    /// The gift behind a clicked emoji status (`worn_gift`).
+    pub worn_gift: worn_gift::WornGiftLookup,
 }
 
 impl PremiumHub {

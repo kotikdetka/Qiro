@@ -223,11 +223,16 @@ pub fn accent_info() -> Rgba {
     pick_key(K::WindowActiveTextFg, 0x6cb7ff, 0x2f6fe8, Some(0xffd60a))
 }
 /// A link in message text (night `historyLinkInFg` / `historyLinkOutFg`):
-/// the accent of an incoming bubble does not read on an outgoing one.
+/// the accent of an incoming bubble does not read on an outgoing one, where
+/// a link is white like the text and underlined.
 #[inline]
 pub fn message_link() -> Rgba {
     if super::chat_palette::painting_outgoing() {
-        pick_key(K::WindowActiveTextFg, 0x8fe0ff, 0xd6eaff, Some(0xffd60a))
+        if high_contrast() {
+            hex(0xffd60a)
+        } else {
+            text_on_fill()
+        }
     } else {
         accent_info()
     }
@@ -237,6 +242,18 @@ pub fn message_link() -> Rgba {
 #[inline]
 pub fn bg_bubble_outgoing() -> Rgba {
     pick_key(K::MsgOutBg, 0x2a64c8, 0x2f6fe8, Some(0x0b3d91))
+}
+
+// --- music ---
+/// A liked track's heart, the same on every theme.
+#[inline]
+pub fn music_heart() -> Rgba {
+    hex(0xff4d6d)
+}
+/// SoundCloud's own orange, under its logo.
+#[inline]
+pub fn soundcloud_mark() -> Rgba {
+    hex(0xff5500)
 }
 
 // --- text ---
@@ -395,9 +412,19 @@ pub fn success() -> Rgba {
 pub fn success_bg() -> Rgba {
     pick(0x238636, 0x1f883d, Some(0xd2b16))
 }
+
+// --- icon tiles of a box's rows: the lit top, then the colour ---
 #[inline]
-pub fn success_bg_subtle() -> Rgba {
-    pick(0x1b3324, 0xdafbe1, Some(0xd2b16))
+pub fn tile_violet() -> (Rgba, Rgba) {
+    (hex(0xa9a7f2), hex(0x615fe9))
+}
+#[inline]
+pub fn tile_teal() -> (Rgba, Rgba) {
+    (hex(0x7ee2de), hex(0x13cbc3))
+}
+#[inline]
+pub fn tile_red() -> (Rgba, Rgba) {
+    (hex(0xff9b95), hex(0xff483d))
 }
 
 // --- warning ---

@@ -46,7 +46,7 @@ mod video_pick;
 struct StickerCellDrag {
     set_id: i64,
     file_id: FileId,
-    still: Option<std::path::PathBuf>,
+    still: Option<ImageSource>,
 }
 
 impl Render for StickerCellDrag {
@@ -82,6 +82,7 @@ impl QiroApp {
             app.close_set_editors_not_for(set_id, cx);
         });
         self.sticker_box.reset();
+        // box-host: the premium page only steps aside for the set and comes back where it was
         self.sticker_box.host = SetBoxHost::In(self.windows.scope);
     }
 
@@ -113,6 +114,7 @@ impl QiroApp {
         if let Some(live) = self.live.as_mut()
             && live.driver.view_sticker_set(set_id).is_err()
         {
+            // box-host: the premium page only steps aside for the set and comes back where it was
             self.sticker_box.host = SetBoxHost::Closed;
             self.set_note(StatusNote::error(tr(
                 keys::Q_MEDIA_COULD_NOT_OPEN_THE_STICKER,
@@ -215,6 +217,7 @@ impl QiroApp {
     /// window shows it: a set deleted from a chat window's box (the poll
     /// runs as the main window) leaves no empty box behind.
     pub(in crate::ui) fn close_sticker_set_dialog(&mut self, cx: &mut Context<Self>) {
+        // box-host: the premium page only steps aside for the set and comes back where it was
         self.sticker_box.host = SetBoxHost::Closed;
         self.sticker_box.reset();
         if let Some(live) = self.live.as_mut() {

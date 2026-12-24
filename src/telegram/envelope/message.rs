@@ -679,7 +679,10 @@ pub(crate) fn parse_message_sender(value: Option<&Value>) -> Result<MessageSende
 }
 
 pub(crate) fn parse_message(value: &Value) -> Result<ParsedMessage, ParseError> {
-    let (content, files) = parse_content(value.get("content"));
+    let (mut content, files) = parse_content(value.get("content"));
+    let ghost_reply = int53(value.get("chat_id"))
+        .ok()
+        .and_then(|chat| crate::ghost_reply::unpack(ChatId(chat), &mut content));
     Ok(ParsedMessage {
         sender: parse_message_sender(value.get("sender_id")).ok(),
         id: MessageId(int53(value.get("id"))?),
@@ -704,7 +707,7 @@ pub(crate) fn parse_message(value: &Value) -> Result<ParsedMessage, ParseError> 
         content,
         ephemeral: parse_ephemeral_message_content(value.get("ephemeral_content")),
         files,
-        reply_to: parse_reply_to(value.get("reply_to")),
+        reply_to: ghost_reply.or_else(|| parse_reply_to(value.get("reply_to"))),
         forward_info: parse_forward_info(value.get("forward_info")),
         extras: parse_message_extras(value),
         interaction_info: parse_interaction_info(value.get("interaction_info")),

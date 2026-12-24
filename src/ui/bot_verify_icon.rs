@@ -9,14 +9,13 @@ use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::state::ChatSummary;
-use std::path::PathBuf;
 
 /// `emojiSize` (18) times `kBotVerifiedScale` (0.88), rounded.
 const ICON_PX: f32 = 16.;
 
 /// The verifier's emoji as a fixed-size image.
-pub(super) fn bot_verify_icon(path: PathBuf) -> AnyElement {
-    img(path)
+pub(super) fn bot_verify_icon(icon: ImageSource) -> AnyElement {
+    img(icon)
         .id("bot-verify-icon")
         .size(px(ICON_PX))
         .aspect_square()
@@ -28,13 +27,13 @@ pub(super) fn bot_verify_icon(path: PathBuf) -> AnyElement {
 impl QiroApp {
     /// The icon file for a chat's verifying bot, once the emoji has
     /// downloaded; nothing before that (the title just starts earlier).
-    pub(super) fn bot_verify_icon_path(&self, chat: &ChatSummary) -> Option<PathBuf> {
+    pub(super) fn bot_verify_icon_path(&self, chat: &ChatSummary) -> Option<ImageSource> {
         let id = self.session()?.chat_bot_verification_icon(chat)?;
         self.custom_emoji_still(id)
     }
 
     /// The same for a user shown in a profile.
-    pub(super) fn user_bot_verify_icon_path(&self, user_id: i64) -> Option<PathBuf> {
+    pub(super) fn user_bot_verify_icon_path(&self, user_id: i64) -> Option<ImageSource> {
         let id = self.session()?.user_bot_verification_icon(user_id)?;
         self.custom_emoji_still(id)
     }

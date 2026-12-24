@@ -4,7 +4,7 @@
 //! send locally.
 
 use super::options::Quality;
-use super::tiles::{EditKind, TileAction, TileControls};
+use super::tiles::{EditKind, TileAction};
 use crate::ui::app::QiroApp;
 use crate::ui::send_box_tests::{fixture, new_app_sized, own_paid_channel, tray};
 use gpui_kit::component::WindowExt as _;
@@ -400,7 +400,7 @@ fn the_photo_editor_takes_the_window_and_the_box_comes_back(cx: &mut TestAppCont
 }
 
 #[gpui_kit::test]
-fn pictures_sent_separately_stand_side_by_side(cx: &mut TestAppContext) {
+fn pictures_sent_separately_stand_one_under_another(cx: &mut TestAppContext) {
     let (app, mut vcx) = open_app(cx);
     let vcx = &mut vcx;
     app.update_in(vcx, |app, _, cx| {
@@ -413,11 +413,11 @@ fn pictures_sent_separately_stand_side_by_side(cx: &mut TestAppContext) {
         part(vcx, "send-card-message-0"),
         part(vcx, "send-card-message-1"),
     );
-    assert!(second.left() > first.right(), "{first:?} {second:?}");
-    assert_eq!(second.top(), first.top());
+    assert!(second.top() > first.bottom(), "{first:?} {second:?}");
+    assert_eq!(second.left(), first.left());
     assert_eq!(second.size, first.size);
-    // Both fit: the box never scrolls sideways.
-    assert!(first.left() >= previews.left() && second.right() <= previews.right());
+    // The box never scrolls sideways.
+    assert!(first.left() >= previews.left() && first.right() <= previews.right());
 
     // A picture as wide as the mosaic's room fits the box too.
     app.update_in(vcx, |app, _, cx| {
@@ -462,14 +462,14 @@ fn box_at(
 }
 
 #[gpui_kit::test]
-fn a_short_window_shrinks_the_previews_and_keeps_every_option_in_view(cx: &mut TestAppContext) {
+fn a_short_window_scrolls_the_previews_and_keeps_every_option_in_view(cx: &mut TestAppContext) {
     let (app, mut vcx) = open_app(cx);
     let vcx = &mut vcx;
     // A lone picture twice as tall as wide takes the whole height it may.
     let dir = qiro::scratch::process_dir("qiro-send-box-height");
     std::fs::create_dir_all(&dir).expect("scratch");
     let tall = dir.join("tall.png");
-    image::RgbaImage::from_pixel(40, 200, image::Rgba([9, 9, 9, 255]))
+    image::RgbaImage::from_pixel(400, 2000, image::Rgba([9, 9, 9, 255]))
         .save(&tall)
         .expect("picture");
     app.update_in(vcx, |app, _, cx| {
@@ -482,34 +482,26 @@ fn a_short_window_shrinks_the_previews_and_keeps_every_option_in_view(cx: &mut T
     });
     frames(vcx);
 
-    // A window with room: the picture stands as tall as a preview gets.
-    let mut full = None;
-    for height in [900., 700., 600.] {
+    // The picture keeps its size at any height; the options and the buttons
+    // stand under the part that scrolls, inside the window.
+    let whole = box_at(vcx, 900.).3.size;
+    for height in [900., 700., 480., 400.] {
         let (surface, scroll, options, media, send) = box_at(vcx, height);
-        assert_eq!(media.size.height, px(240.), "at {height}");
-        assert!(options.bottom() <= scroll.bottom(), "at {height}");
-        assert!(send.bottom() <= surface.bottom() && surface.bottom() <= px(height));
-        full = Some(surface.size.height);
-    }
-    // A shorter one: the picture gives way, every option row is in view
-    // and nothing scrolls.
-    for height in [510., 480.] {
-        let (surface, scroll, options, media, send) = box_at(vcx, height);
-        assert!(media.size.height < px(240.), "{media:?} at {height}");
-        assert!(media.size.height >= px(120.), "{media:?} at {height}");
+        assert_eq!(media.size, whole, "at {height}");
         assert!(
-            options.bottom() <= scroll.bottom(),
-            "{options:?} in {scroll:?} at {height}"
+            options.top() >= scroll.bottom(),
+            "{options:?} under {scroll:?} at {height}"
         );
-        assert!(send.bottom() <= surface.bottom() && surface.bottom() <= px(height));
-        assert!(Some(surface.size.height) < full);
+        assert!(options.bottom() <= send.top(), "at {height}");
+        assert!(send.bottom() <= surface.bottom(), "at {height}");
+        assert!(surface.bottom() <= px(height), "at {height}");
+        // Only a window too short for it cuts the picture.
+        assert_eq!(
+            media.bottom() > scroll.bottom(),
+            height < 600.,
+            "at {height}"
+        );
     }
-    // Too short for even the least preview: it stops shrinking and the
-    // part over the caption scrolls, with the buttons still in the window.
-    let (surface, scroll, options, media, send) = box_at(vcx, 380.);
-    assert_eq!(media.size.height, px(120.));
-    assert!(options.bottom() > scroll.bottom(), "the options scroll");
-    assert!(send.bottom() <= surface.bottom() && surface.bottom() <= px(380.));
     let _ = std::fs::remove_file(tall);
 }
 
@@ -560,18 +552,6 @@ fn a_tile_offers_what_its_file_and_chat_allow(cx: &mut TestAppContext) {
                 .any(|action| matches!(action, TileAction::Spoiler { .. }))
         );
     });
-}
-
-#[test]
-fn a_tile_folds_its_controls_into_a_menu_only_when_they_do_not_fit() {
-    // Three buttons need 32 + 3 × 22 points.
-    assert_eq!(TileControls::for_tile(98, 3), TileControls::Buttons);
-    assert_eq!(TileControls::for_tile(97, 3), TileControls::Menu);
-    assert_eq!(TileControls::for_tile(120, 4), TileControls::Buttons);
-    assert_eq!(TileControls::for_tile(119, 4), TileControls::Menu);
-    // A menu of one would be that one button behind a click.
-    assert_eq!(TileControls::for_tile(10, 1), TileControls::Buttons);
-    assert_eq!(TileControls::for_tile(10, 0), TileControls::Buttons);
 }
 
 #[gpui_kit::test]

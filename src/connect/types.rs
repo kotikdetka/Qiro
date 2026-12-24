@@ -384,6 +384,10 @@ pub struct ConnectDriver<S: JsonSender> {
     pub(crate) last_request_sweep: Option<std::time::Instant>,
     /// Whether this client follows the OS proxy (`system_proxy`).
     pub(crate) system_proxy: crate::system_proxy::Follow,
+    /// This client's direct connection, and whether the app gave up on
+    /// those (`ws_bridge::fallback`).
+    pub(crate) direct: crate::ws_bridge::fallback::Direct,
+    pub(crate) direct_gave_up: crate::ws_bridge::fallback::GaveUp,
     pub(crate) network_seen: Option<super::ticks::Reach>,
     /// Where this client's web proxy carriers run (`connect::proxy_carrier`);
     /// `None` refuses them.

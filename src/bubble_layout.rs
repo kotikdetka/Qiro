@@ -244,10 +244,15 @@ fn frame_expanding(outer: Size, original: Size, nominator: i64, denominator: i64
         return true;
     }
     let big = original.scaled_covering(outer);
-    (i64::from(big.w) <= i64::from(outer.w)
-        && i64::from(big.h) * nominator <= i64::from(outer.h) * denominator)
-        || (i64::from(big.h) <= i64::from(outer.h)
-            && i64::from(big.w) * nominator <= i64::from(outer.w) * denominator)
+    i64::from(big.w) <= i64::from(outer.w)
+        && i64::from(big.h) * nominator <= i64::from(outer.h) * denominator
+}
+
+/// `DecideFrameResize` with its defaults: whether a photo of `dims` fills
+/// `frame`, losing at most a quarter of its height. Otherwise it shows
+/// whole over a blurred copy of itself.
+pub fn photo_fills(frame: Size, dims: Size) -> bool {
+    dims.is_empty() || frame_expanding(frame, dims, 3, 4)
 }
 
 /// `Media::Streaming::FrameResizeMayExpand` with its defaults (3/4): the
@@ -807,6 +812,18 @@ mod tests {
             ..context
         };
         assert_eq!(photo_current(Size::new(300, 300), captioned, 600).w, 300);
+    }
+
+    #[test]
+    fn a_photo_fills_its_frame_until_a_quarter_would_be_lost() {
+        let frame = Size::new(228, 320);
+        // 9:16 loses a fifth of its height: no strips at its sides.
+        assert!(photo_fills(frame, Size::new(1080, 1920)));
+        assert!(!photo_fills(frame, Size::new(1080, 2400)));
+        // A strip wider than the frame always shows whole.
+        assert!(!photo_fills(Size::new(430, 100), Size::new(4300, 400)));
+        // The frame's own rounding never counts as a crop.
+        assert!(photo_fills(Size::new(430, 286), Size::new(1200, 800)));
     }
 
     #[test]

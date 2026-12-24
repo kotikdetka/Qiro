@@ -1,0 +1,411 @@
+//! «Сейчас играет»: the big cover with the lyrics beside it, and the queue's
+//! column.
+use super::Side;
+use super::rows::spinner;
+use super::shell::round_button;
+use super::track_menu::Spot;
+use super::*;
+use crate::ui::playback::PlaybackKind;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::input::Input;
+use gpui_kit::component::*;
+use gpui_kit::prelude::FluentBuilder as _;
+use qiro::soundcloud::library::Recent;
+use std::path::PathBuf;
+
+/// What plays, a SoundCloud track or a chat's song.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Playing {
+    pub(super) title: String,
+    pub(super) artist: String,
+    pub(super) cover: Option<PathBuf>,
+    /// Set for a SoundCloud track.
+    pub(super) track: Option<Track>,
+    /// Its sound is still on the way.
+    pub(super) loading: bool,
+}
+
+impl QiroApp {
+    pub(super) fn music_playing(&mut self, cx: &mut Context<Self>) -> Option<Playing> {
+        if let Some(track) = self.cloud_now().cloned() {
+            let art = qiro::soundcloud::sized_artwork(&track.artwork, "t500x500");
+            return Some(Playing {
+                title: track.title.clone(),
+                artist: track.artist.clone(),
+                cover: self.music_cover(&art, cx),
+                loading: self.cloud_is_loading(),
+                track: Some(track),
+            });
+        }
+        if self.active_playback_kind() != PlaybackKind::Audio {
+            return None;
+        }
+        let id = self.active_playback_id()?;
+        let chat = self.playback.active.chat()?;
+        let meta = self
+            .playback
+            .active
+            .track()
+            .and_then(|track| track.meta.clone())
+            .unwrap_or_else(|| self.track_meta_for(chat, id, PlaybackKind::Audio));
+        Some(Playing {
+            title: meta.title,
+            artist: meta.subtitle,
+            cover: self.island_cover(cx),
+            track: None,
+            loading: false,
+        })
+    }
+
+    pub(super) fn now_page(
+        &mut self,
+        playing: Option<Playing>,
+        width: f32,
+        height: f32,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Some(playing) = playing else {
+            return div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .gap(px(12.))
+                .text_size(px(15.))
+                .text_color(cx.theme().muted_foreground)
+                .child(
+                    Icon::new(IconName::Music)
+                        .size(px(48.))
+                        .text_color(cx.theme().muted_foreground),
+                )
+                .child(tr(keys::Q_MUSIC_NOTHING_PLAYS))
+                .into_any_element();
+        };
+        let lyrics = self.lyrics_column(cx);
+        if width >= 800. {
+            let column = (width * 0.29).clamp(190., 460.);
+            let side = (column - 32.)
+                .min((height - 16.).max(0.) * 0.8)
+                .clamp(0., 420.);
+            return div()
+                .size_full()
+                .flex()
+                .gap(px(32.))
+                .child(
+                    div()
+                        .w(px(column))
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(self.big_cover(&playing, side, cx)),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .flex()
+                        .flex_col()
+                        .children(lyrics),
+                )
+                .into_any_element();
+        }
+        let side = (width - 32.).min((height * 0.4).min(360.) * 0.8);
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .items_center()
+            .gap(px(12.))
+            .when(side >= 128., |page| {
+                page.child(self.big_cover(&playing, side, cx))
+            })
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .flex()
+                    .flex_col()
+                    .children(lyrics),
+            )
+            .into_any_element()
+    }
+
+    fn big_cover(&mut self, playing: &Playing, side: f32, cx: &mut Context<Self>) -> Div {
+        let height = side * 1.25;
+        let links = playing.track.as_ref().map(|track| {
+            self.artist_links(
+                "music-now-artist",
+                track,
+                15.,
+                22.,
+                gpui_kit::white().opacity(0.82),
+                cx,
+            )
+        });
+        // The picture keeps its colours in both themes, and so does what is
+        // written on it.
+        let shade = |from: f32, from_at: f32, to: f32, to_at: f32| {
+            linear_gradient(
+                180.,
+                linear_color_stop(gpui_kit::black().opacity(from), from_at),
+                linear_color_stop(gpui_kit::black().opacity(to), to_at),
+            )
+        };
+        let picture = match &playing.cover {
+            Some(path) => img(crate::ui::image_budget::sized_media(
+                path,
+                (px(side), px(height)),
+                None,
+                crate::ui::image_budget::Fit::Cover,
+            ))
+            .size_full()
+            .rounded(px(22.))
+            .object_fit(ObjectFit::Cover)
+            .into_any_element(),
+            None => div()
+                .size_full()
+                .rounded(px(22.))
+                .bg(cx.theme().secondary)
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(
+                    Icon::new(IconName::Music)
+                        .size(px(side * 0.3))
+                        .text_color(cx.theme().muted_foreground),
+                )
+                .into_any_element(),
+        };
+        div()
+            .relative()
+            .w(px(side))
+            .h(px(height))
+            .flex_none()
+            .rounded(px(22.))
+            .overflow_hidden()
+            .child(picture)
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .rounded(px(22.))
+                    .bg(shade(0., 0.5, 0.9, 1.)),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .left(px(24.))
+                    .right(px(24.))
+                    .bottom(px(24.))
+                    .text_color(gpui_kit::white())
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(px(22.))
+                            .line_height(px(30.))
+                            .font_weight(FontWeight::BOLD)
+                            .child(crate::ui::bidi_line::name_line(playing.title.clone())),
+                    )
+                    .child(match links {
+                        Some(links) => links,
+                        None => div()
+                            .truncate()
+                            .text_size(px(15.))
+                            .line_height(px(22.))
+                            .text_color(gpui_kit::white().opacity(0.82))
+                            .child(crate::ui::bidi_line::one_line_plain(playing.artist.clone())),
+                    }),
+            )
+            .when(playing.loading, |cover| {
+                cover.child(
+                    div()
+                        .absolute()
+                        .top(px(16.))
+                        .right(px(16.))
+                        .child(spinner(24., gpui_kit::white())),
+                )
+            })
+    }
+
+    /// The queue's column: what plays next, or what played.
+    pub(super) fn queue_panel(&mut self, side: Side, cx: &mut Context<Self>) -> AnyElement {
+        let query = self
+            .music
+            .queue_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_lowercase();
+        let fits = |track: &&Track| {
+            query.is_empty()
+                || track.title.to_lowercase().contains(&query)
+                || track.artist.to_lowercase().contains(&query)
+        };
+        let mut drawn: Vec<AnyElement> = Vec::new();
+        let label = |text: &'static str, cx: &App| {
+            div()
+                .px(px(8.))
+                .pt(px(12.))
+                .pb(px(4.))
+                .text_size(px(13.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(cx.theme().muted_foreground)
+                .child(text)
+                .into_any_element()
+        };
+        if side == Side::Recent {
+            let list: Rc<[Track]> = self
+                .music
+                .library
+                .recent
+                .iter()
+                .filter_map(|recent| match recent {
+                    Recent::Track(track) => Some(track),
+                    Recent::Album(_) => None,
+                })
+                .filter(fits)
+                .cloned()
+                .collect();
+            for ix in 0..list.len() {
+                drawn.push(self.queue_row(&list, ix, Spot::List, cx));
+            }
+        } else {
+            let now = self.cloud_now().map(|track| track.id.clone());
+            let at = now
+                .as_ref()
+                .and_then(|id| self.music.queue.tracks.iter().position(|t| &t.id == id));
+            let split = at.map_or(0, |at| at + 1);
+            let playing: Rc<[Track]> = self.cloud_now().filter(fits).cloned().into_iter().collect();
+            let next: Rc<[Track]> = self
+                .music
+                .queue
+                .tracks
+                .iter()
+                .skip(split)
+                .filter(fits)
+                .cloned()
+                .collect();
+            if !playing.is_empty() {
+                drawn.push(label(tr(keys::Q_AV_NOW_PLAYING), cx));
+                drawn.push(self.queue_row(&playing, 0, Spot::Queue, cx));
+            }
+            if !next.is_empty() {
+                drawn.push(label(tr(keys::Q_MUSIC_QUEUE_NEXT), cx));
+            }
+            // shortcut: every row is laid out; a virtual list when queues
+            // reach thousands of tracks.
+            for ix in 0..next.len() {
+                drawn.push(self.queue_row(&next, ix, Spot::Queue, cx));
+            }
+        }
+        if drawn.is_empty() {
+            drawn.push(
+                div()
+                    .p(px(24.))
+                    .text_center()
+                    .text_size(px(14.))
+                    .text_color(cx.theme().muted_foreground)
+                    .child(tr(keys::Q_MUSIC_QUEUE_EMPTY))
+                    .into_any_element(),
+            );
+        }
+        let theme = cx.theme();
+        let tab = |of: Side, text: &'static str| {
+            let on = side == of;
+            let over = theme.secondary_hover;
+            div()
+                .id(text)
+                .flex_1()
+                .h(px(32.))
+                .rounded_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(px(14.))
+                .cursor_pointer()
+                .role(Role::Tab)
+                .when(on, |s| {
+                    s.bg(theme.primary).text_color(theme.primary_foreground)
+                })
+                .when(!on, |s| s.hover(move |s| s.bg(over)))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.music.side = of;
+                    cx.notify();
+                }))
+                .child(text)
+        };
+        div()
+            .size_full()
+            .rounded(px(22.))
+            .overflow_hidden()
+            .bg(theme.popover)
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .flex_none()
+                    .pt(px(12.))
+                    .px(px(16.))
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .h(px(40.))
+                            .p(px(4.))
+                            .rounded_full()
+                            .bg(theme.secondary)
+                            .flex()
+                            .child(tab(Side::Queue, tr(keys::Q_MUSIC_QUEUE)))
+                            .child(tab(Side::Recent, tr(keys::Q_MUSIC_RECENT))),
+                    )
+                    .child(
+                        round_button(
+                            "music-queue-close",
+                            IconName::X,
+                            36.,
+                            16.,
+                            tr(keys::CLOSE),
+                            false,
+                            theme,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.music.side = Side::Closed;
+                            cx.notify();
+                        })),
+                    ),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .mx(px(16.))
+                    .mt(px(8.))
+                    .h(px(44.))
+                    .px(px(8.))
+                    .rounded(px(14.))
+                    .bg(theme.secondary)
+                    .flex()
+                    .items_center()
+                    .child(
+                        Input::new(&self.music.queue_input)
+                            .appearance(false)
+                            .cleanable(true),
+                    ),
+            )
+            .child(
+                div()
+                    .id("music-queue-rows")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .p(px(8.))
+                    .children(drawn),
+            )
+            .into_any_element()
+    }
+}

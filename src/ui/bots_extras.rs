@@ -6,10 +6,10 @@
 
 use super::app::QiroApp;
 use super::bots_box_send::BoxKind;
+use super::chrome::chat_picker::{ChatPicker, PickChat};
 use super::dialogs::{AddBotStep, ChatStep, ProfileDialog};
 use super::groups::{ADMIN_RIGHT_LABELS, admin_right_get, admin_right_set};
 use super::message_payments::button_is_pressable;
-use super::pressable::action_row;
 use super::shell::DialogKind;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
@@ -17,7 +17,7 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
-use qiro::bot_invite::{BotFacts, ChatFacts, Invite, Plan, choices};
+use qiro::bot_invite::{BotFacts, ChatFacts, Invite, Plan, Scope, choices};
 use qiro::ids::ChatId;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::telegram::envelope::{ChatAdminRights, ChatKind, ReplyMarkup};
@@ -337,9 +337,9 @@ impl QiroApp {
             match &row.plan {
                 Plan::Admin(_) => {
                     confirm_label = tr(keys::Q_MEDIA_ADD_AS_ADMIN);
-                    body = body.child(div().text_sm().text_color(muted).child(format!(
-                        "{bot_name} will become an administrator of {}. Choose what it can do.",
-                        row.title
+                    body = body.child(div().text_sm().text_color(muted).child(tr_with(
+                        keys::Q_MEDIA_BOT_BECOMES_ADMIN,
+                        &[("bot_name", &bot_name), ("title", &row.title)],
                     )));
                     let mut grid = div().flex().flex_col().gap_1();
                     for &index in qiro::bot_invite::relevant_rights(is_channel) {
@@ -370,13 +370,11 @@ impl QiroApp {
                 }
                 Plan::Member => {
                     confirm_label = tr(keys::Q_MEDIA_ADD);
-                    body = body.child(div().text_sm().child(tr_with(
-                        keys::Q_MEDIA_ADD_TO,
-                        &[
-                            ("bot_name", &bot_name.to_string()),
-                            ("title", &row.title.to_string()),
-                        ],
-                    )));
+                    body = body.child(
+                        div()
+                            .text_sm()
+                            .child(tr_with(keys::BOT_SURE_INVITE, &[("group", &row.title)])),
+                    );
                 }
             }
             let plan = row.plan.clone();
@@ -440,80 +438,72 @@ impl QiroApp {
                 footer.into_any_element(),
             ));
         }
-        let mut body = div().flex().flex_col().gap_1();
-        if rows.is_empty() {
-            body = body.child(
-                div()
-                    .text_sm()
-                    .text_color(muted)
-                    .child(tr(keys::Q_MEDIA_YOU_HAVE_NO_GROUPS_OR)),
-            );
-        }
-        let mut shown_members = false;
-        let mut shown_admin = false;
-        for row in rows {
-            let heading = match (&row.plan, shown_admin, shown_members) {
-                (Plan::Admin(_), false, _) => {
-                    shown_admin = true;
-                    Some(tr(keys::Q_MEDIA_GROUPS_AND_CHANNELS_I_MANAGE))
-                }
-                (Plan::Member, _, false) => {
-                    shown_members = true;
-                    Some(tr(keys::MEDIA_TYPE_GROUPS))
-                }
-                _ => None,
-            };
-            if let Some(heading) = heading {
-                body = body.child(
-                    div()
-                        .px_2()
-                        .pt_1()
-                        .text_xs()
-                        .font_semibold()
-                        .text_color(muted)
-                        .child(heading),
-                );
-            }
-            let chat_id = row.chat_id;
-            let row_invite = invite.clone();
-            let requested = match &row.plan {
-                Plan::Admin(rights) => qiro::bot_invite::mask_rights(*rights, row.is_channel),
-                Plan::Member => ChatAdminRights::default(),
-            };
-            body = body.child(
-                action_row(
-                    ("add-bot-chat", chat_id.unsigned_abs()),
-                    None,
-                    row.title.clone(),
-                    false,
-                    cx,
-                )
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    // box-host: a step of the open box; it stays where it shows
-                    this.dialogs.profile_dialog = Some(ProfileDialog::AddBot {
-                        bot_id,
-                        invite: row_invite.clone(),
-                        step: AddBotStep::Confirm {
-                            target: chat_id,
-                            rights: requested,
-                        },
-                    });
-                    window.refresh();
-                    cx.notify();
-                })),
-            );
-        }
+        // Channels, then the groups the person manages, then the rest; the
+        // rest has a heading only under another section.
+        let manages = rows.iter().any(|row| matches!(row.plan, Plan::Admin(_)));
+        let chats = rows
+            .iter()
+            .map(|row| PickChat {
+                section: match &row.plan {
+                    Plan::Admin(_) if row.is_channel => Some(tr(keys::BOT_CHANNELS_MANAGE)),
+                    Plan::Admin(_) => Some(tr(keys::BOT_GROUPS_MANAGE)),
+                    Plan::Member => manages.then(|| tr(keys::BOT_GROUPS)),
+                },
+                ..PickChat::new(row.chat_id, row.title.clone())
+            })
+            .collect();
+        let takes_channels = match invite.scope {
+            Scope::All => facts.channel_rights.is_some(),
+            Scope::ChannelAdmin => true,
+            Scope::GroupAdmin => false,
+        };
+        let (title, none, not_found) = if takes_channels {
+            (
+                keys::BOT_CHOOSE_CHAT,
+                keys::BOT_NO_CHATS,
+                keys::BOT_CHATS_NOT_FOUND,
+            )
+        } else {
+            (
+                keys::BOT_CHOOSE_GROUP,
+                keys::BOT_NO_GROUPS,
+                keys::BOT_GROUPS_NOT_FOUND,
+            )
+        };
+        let picker = ChatPicker::new(
+            cx.entity(),
+            "add-bot-chat",
+            chats,
+            move |this, chat_id, window, cx| {
+                let Some(row) = rows.iter().find(|row| row.chat_id == chat_id) else {
+                    return;
+                };
+                let rights = match &row.plan {
+                    Plan::Admin(rights) => qiro::bot_invite::mask_rights(*rights, row.is_channel),
+                    Plan::Member => ChatAdminRights::default(),
+                };
+                // box-host: a step of the open box; it stays where it shows
+                this.dialogs.profile_dialog = Some(ProfileDialog::AddBot {
+                    bot_id,
+                    invite: invite.clone(),
+                    step: AddBotStep::Confirm {
+                        target: chat_id,
+                        rights,
+                    },
+                });
+                window.refresh();
+                cx.notify();
+            },
+        )
+        .texts(tr(none), tr(not_found));
         let footer = div().flex().gap_2().flex_wrap_reverse().child(cancel(
             "add-bot-cancel",
             tr(keys::CANCEL),
             cx,
         ));
         Some((
-            tr_with(
-                keys::Q_MEDIA_ADD_TO_A_CHAT,
-                &[("bot_name", &bot_name.to_string())],
-            ),
-            body.into_any_element(),
+            tr(title).into(),
+            picker.into_any_element(),
             footer.into_any_element(),
         ))
     }
@@ -563,7 +553,6 @@ impl QiroApp {
                     can_post: chat.can_post(),
                 })
             })
-            .take(60)
             .map(|chat| {
                 (
                     chat.id.0,
@@ -624,7 +613,6 @@ impl QiroApp {
         };
         let (bot_id, target) = (*bot_id, step.target());
         let game_short_name = game_short_name.clone();
-        let muted = cx.theme().muted_foreground;
         let destinations = self.share_game_destinations();
         let cancel = |id: &'static str, label: &'static str, cx: &mut Context<Self>| {
             Button::new(id)
@@ -690,43 +678,25 @@ impl QiroApp {
                 footer.into_any_element(),
             ));
         }
-        let mut body = div().flex().flex_col().gap_1().child(
-            div()
-                .text_xs()
-                .text_color(muted)
-                .pb_1()
-                .child(tr(keys::Q_MEDIA_CHOOSE_WHERE_TO_SEND_THE)),
+        let chats = destinations
+            .into_iter()
+            .map(|(id, title, _)| PickChat::new(id, title))
+            .collect();
+        let picker = ChatPicker::new(
+            cx.entity(),
+            "share-game-chat",
+            chats,
+            move |this, id, window, cx| {
+                // box-host: a step of the open box; it stays where it shows
+                this.dialogs.profile_dialog = Some(ProfileDialog::ShareGame {
+                    bot_id,
+                    game_short_name: game_short_name.clone(),
+                    step: ChatStep::Confirm(id),
+                });
+                window.refresh();
+                cx.notify();
+            },
         );
-        if destinations.is_empty() {
-            body = body.child(
-                div()
-                    .text_sm()
-                    .text_color(muted)
-                    .child(tr(keys::Q_MEDIA_NO_CHATS_LOADED_YET)),
-            );
-        }
-        for (id, title, _) in destinations {
-            let name = game_short_name.clone();
-            body = body.child(
-                action_row(
-                    ("share-game-chat", id.unsigned_abs()),
-                    None,
-                    title,
-                    false,
-                    cx,
-                )
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    // box-host: a step of the open box; it stays where it shows
-                    this.dialogs.profile_dialog = Some(ProfileDialog::ShareGame {
-                        bot_id,
-                        game_short_name: name.clone(),
-                        step: ChatStep::Confirm(id),
-                    });
-                    window.refresh();
-                    cx.notify();
-                })),
-            );
-        }
         let footer = div().flex().gap_2().flex_wrap_reverse().child(cancel(
             "share-game-cancel",
             tr(keys::CANCEL),
@@ -734,7 +704,7 @@ impl QiroApp {
         ));
         Some((
             tr(keys::Q_MEDIA_SHARE_GAME).into(),
-            body.into_any_element(),
+            picker.into_any_element(),
             footer.into_any_element(),
         ))
     }

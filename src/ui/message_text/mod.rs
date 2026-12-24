@@ -368,14 +368,16 @@ pub(in crate::ui) fn custom_emoji_paths(
         if out.contains_key(&custom_emoji_id) {
             continue;
         }
-        let path = stickers
-            .and_then(|stickers| stickers.lookup(custom_emoji_id))
-            .and_then(|s| s.display_file_id())
+        let Some(item) = stickers.and_then(|stickers| stickers.lookup(custom_emoji_id)) else {
+            continue;
+        };
+        let path = item
+            .display_file_id()
             .and_then(|id| files.get(&id.0))
             .and_then(|f| f.usable_path())
             .and_then(|path| sandboxed_display_path(path, media_roots));
         if let Some(path) = path {
-            out.insert(custom_emoji_id, ImageSource::from(path));
+            out.insert(custom_emoji_id, super::emoji_ink::still(item, path));
         }
     }
     out
@@ -680,6 +682,7 @@ fn quote_block(
         None,
         cx,
     );
+    let ink = quote_ink();
     // Qiro `historyQuoteStyle`: padding 10/2/20/2 (the 3px outline
     // inside the left 10), radius 5, 4px vertical skip, accent tint with a
     // mini quote mark at the top right.
@@ -693,8 +696,8 @@ fn quote_block(
         .py(px(QUOTE_PAD_Y))
         .rounded(px(5.))
         .border_l(px(QUOTE_BAR))
-        .border_color(accent())
-        .bg(accent().opacity(0.1))
+        .border_color(ink)
+        .bg(ink.opacity(0.1))
         .child(
             div()
                 .absolute()
@@ -702,7 +705,7 @@ fn quote_block(
                 .right(px(5.))
                 .text_size(font)
                 .font_weight(FontWeight::BOLD)
-                .text_color(accent())
+                .text_color(ink)
                 .child("”"),
         )
         .child(runs_row);
@@ -716,6 +719,7 @@ fn quote_block(
             Button::new(format!("msg-quote-toggle-{}-{start}", msg_key.1))
                 .label(label)
                 .ghost()
+                .text_color(ink)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.message_ui.revealed.toggle_quote(key);
                     cx.notify();
@@ -723,6 +727,18 @@ fn quote_block(
         );
     }
     block.into_any_element()
+}
+
+/// The bar, tint and mark of a quote: the accent, and the bubble's own text
+/// color on an outgoing fill, where blue does not read.
+pub(in crate::ui) fn quote_ink() -> Hsla {
+    if chat_palette::painting_outgoing() {
+        chat_palette::on_fill_text()
+            .unwrap_or_else(text_on_fill)
+            .into()
+    } else {
+        accent().into()
+    }
 }
 
 /// Quote block geometry in px (Qiro `historyQuoteStyle`); `measure`

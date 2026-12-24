@@ -249,3 +249,30 @@ fn a_status_opens_the_premium_page_about_its_owner(cx: &mut TestAppContext) {
     open(&app, vcx, |app, cx| app.open_premium(cx));
     assert_eq!(whose(&app, vcx), None, "the plain page is about no one");
 }
+
+/// The set named on a status page opens over it; closing the set goes back.
+#[gpui_kit::test]
+fn the_set_of_a_status_shows_over_the_page_and_returns_to_it(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx);
+    let vcx = &mut vcx;
+    let of = StatusOf {
+        peer: 77,
+        name: "Ann".into(),
+        emoji: 9,
+    };
+    let top = |app: &Entity<QiroApp>, vcx: &mut VisualTestContext| {
+        app.read_with(vcx, |app, _| QiroShell::open_dialog_name(app))
+    };
+    open(&app, vcx, |app, cx| app.open_premium_status(of, cx));
+    assert_eq!(top(&app, vcx), Some("PremiumFeatures"));
+    open(&app, vcx, |app, cx| app.view_message_sticker_set(88, cx));
+    assert_eq!(top(&app, vcx), Some("StickerSet"));
+    open(&app, vcx, |app, cx| app.close_sticker_set_dialog(cx));
+    assert_eq!(top(&app, vcx), Some("PremiumFeatures"));
+    // A locked sticker of the set still opens the plain Premium page.
+    open(&app, vcx, |app, cx| {
+        app.view_message_sticker_set(88, cx);
+        app.open_premium(cx);
+    });
+    assert_eq!(top(&app, vcx), Some("PremiumFeatures"));
+}

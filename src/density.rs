@@ -156,8 +156,9 @@ pub const STANDARD: DensityMetrics = DensityMetrics {
     composer_gap: 8.,
     composer_field_min_h: None,
     channel_bar: 52.,
-    message_gap: 4.,
-    sender_gap: 8.,
+    // Telegram Desktop `msgMargin` 6 and 2, `msgMarginTopAttached` 0.
+    message_gap: 2.,
+    sender_gap: 6.,
     search_field: 35.,
 };
 
@@ -205,7 +206,7 @@ pub const COMPACT: DensityMetrics = DensityMetrics {
     composer_gap: 4.,
     composer_field_min_h: Some(32.),
     channel_bar: 36.,
-    message_gap: 0.,
+    message_gap: 2.,
     sender_gap: 4.,
     search_field: 32.,
 };

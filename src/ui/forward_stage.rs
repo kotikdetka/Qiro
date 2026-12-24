@@ -46,13 +46,15 @@ pub(crate) enum ForwardStage {
     /// on the first draw after the dialog has mounted. `share_at` is the
     /// viewer position ("Share at 1:23") the box was opened at, which
     /// lasts as long as the box. `ticks` are the destinations ticked in
-    /// the box: they go with the box, on every exit.
+    /// the box: they go with the box, on every exit. `folder` is the
+    /// folder tab the list shows, `None` for all chats.
     Picking {
         draft: ForwardDraft,
         bar: Option<ChatId>,
         mount: Mount,
         share_at: Option<ShareAt>,
         ticks: ShareSelection,
+        folder: Option<i32>,
     },
     /// One destination chosen: the forward bar waits above `dest`'s
     /// composer, and Send forwards (the typed comment first). No selection
@@ -124,6 +126,31 @@ impl ForwardStage {
             Self::Picking { mount, .. } => mount.take_first_draw(),
             _ => false,
         }
+    }
+
+    /// The folder tab the open box lists.
+    pub(crate) fn folder(&self) -> Option<i32> {
+        match self {
+            Self::Picking { folder, .. } => *folder,
+            _ => None,
+        }
+    }
+
+    pub(crate) fn set_folder(&mut self, to: Option<i32>) {
+        if let Self::Picking { folder, .. } = self {
+            *folder = to;
+        }
+    }
+
+    /// The open box was opened at a video's position.
+    pub(crate) fn has_share_at(&self) -> bool {
+        matches!(
+            self,
+            Self::Picking {
+                share_at: Some(_),
+                ..
+            }
+        )
     }
 
     /// Record the viewer position the open box was opened at (nothing
@@ -217,6 +244,7 @@ impl ForwardStage {
                 mount: Mount::Mounting,
                 share_at: None,
                 ticks: ShareSelection::default(),
+                folder: None,
             },
             Self::Bar { draft, dest, .. } => Self::Picking {
                 draft,
@@ -224,6 +252,7 @@ impl ForwardStage {
                 mount: Mount::Mounting,
                 share_at: None,
                 ticks: ShareSelection::default(),
+                folder: None,
             },
             picking @ Self::Picking { .. } => picking,
         };
@@ -266,6 +295,7 @@ impl ForwardStage {
                 mount,
                 share_at,
                 ticks,
+                folder,
                 ..
             } => Self::Picking {
                 draft,
@@ -273,6 +303,7 @@ impl ForwardStage {
                 mount,
                 share_at,
                 ticks,
+                folder,
             },
             other => other,
         };
@@ -407,6 +438,7 @@ mod tests {
             mount: Mount::Shown,
             share_at: None,
             ticks: ShareSelection::default(),
+            folder: None,
         };
         stage.drop_bar();
         assert!(stage.picker_open());

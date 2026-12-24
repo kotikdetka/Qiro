@@ -52,6 +52,10 @@ pub struct ChatPrefs {
     pub send_key_mode: crate::composer::SendKeyMode,
     #[serde(default = "default_true")]
     pub spellcheck_enabled: bool,
+    /// Qiro takes `tg:` links when it starts (`link_handler`); the
+    /// "Open Telegram links with Qiro" switch turns it off.
+    #[serde(default = "default_true")]
+    pub open_telegram_links: bool,
     /// Telegram Desktop's "Suggest emoji replacements" (`suggestEmoji`,
     /// default on): `:name` in the composer offers matching emoji.
     #[serde(default = "default_true")]
@@ -129,6 +133,7 @@ impl Default for ChatPrefs {
             send_key_mode: crate::composer::SendKeyMode::default(),
             // Telegram Desktop ships spellcheck on; match that.
             spellcheck_enabled: true,
+            open_telegram_links: true,
             suggest_emoji: true,
             highlight_emoji_words: false,
             emoji_word_blocklist: Vec::new(),

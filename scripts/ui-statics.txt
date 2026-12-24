@@ -45,6 +45,7 @@ src/ui/inline_video.rs MASKS | an image cache
 src/ui/message_media/surfaces.rs BLURRED | an image cache
 src/ui/render_decode.rs CACHE | an image cache
 src/ui/reply_pattern.rs CACHE | an image cache
+src/ui/emoji_ink.rs CACHE | an image cache
 src/ui/round_seek.rs SHADES | an image cache
 src/ui/wallpaper.rs ROTATIONS | keyed by wallpaper
 src/ui/wallpaper_cache.rs CACHE,FADES,INLINE_SOURCES | keyed by wallpaper
@@ -93,3 +94,5 @@ src/ui/story_editor/paint.rs NEXT | a process-wide counter that only makes edito
 src/ui/premium_ui/stars_cover.rs COVERS | keyed by the cover's own id; it holds only the animation clock
 src/ui/settings_window/rows.rs ROW_FILTER | set and cleared around the drawing of one page
 src/ui/signin_ui.rs QR_FIRST | set by Add account and taken by the first phone screen; sign-in shows only in the main window
+src/ui/gift_backdrop.rs CACHE | gradients keyed by their colours; the same picture whichever window draws it
+src/ui/message_media/surfaces.rs BLURRED_FILES | an image cache

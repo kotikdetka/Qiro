@@ -22,6 +22,7 @@ pub(super) fn one_line_preview(text: &str) -> String {
 
 use super::app::{PaneMode, QiroApp};
 use super::pressable::PressableDiv;
+use crate::ui::accent_strong;
 use crate::ui::status_note::StatusNote;
 use crate::ui::user_error::user_error_for;
 use gpui_kit::component::button::*;
@@ -52,49 +53,6 @@ pub(super) fn search_hit_id(prefix: &str, chat: ChatId, message: MessageId) -> E
     ElementId::Name(format!("{prefix}-{}-{}", chat.0, message.0).into())
 }
 
-/// A results section's title (Qiro `searchedBarLabel`): 13 semibold,
-/// grey, 14 from the column's edge, in a 28 bar.
-pub(super) fn search_section_heading(text: impl Into<SharedString>, cx: &App) -> Div {
-    div()
-        .flex_1()
-        .min_w_0()
-        .h(px(28.))
-        .flex()
-        .items_center()
-        .px(px(14.))
-        .text_size(px(13.))
-        .font_semibold()
-        .text_color(cx.theme().muted_foreground)
-        .child(text.into())
-}
-
-/// [`search_hit_row`] at the Standard row size, for lists outside the chat
-/// list column. `_corners` is kept for callers: list rows are square now.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn search_result_row(
-    id: impl Into<ElementId>,
-    title: String,
-    preview: String,
-    date: Option<i32>,
-    query: &str,
-    photo: Option<std::path::PathBuf>,
-    _corners: Pixels,
-    cx: &mut Context<QiroApp>,
-    on_pick: impl Fn(&mut QiroApp, &mut Window, &mut Context<QiroApp>) + 'static,
-) -> gpui_kit::Stateful<Div> {
-    search_hit_row(
-        id,
-        title,
-        preview,
-        date,
-        query,
-        photo,
-        &qiro::density::STANDARD,
-        cx,
-        on_pick,
-    )
-}
-
 /// One search hit: avatar, title with the date (message hits), and the
 /// preview with the query's matches highlighted — a chat row of the list's
 /// own size (`m`), square and edge to edge as in Qiro.
@@ -120,9 +78,9 @@ pub(super) fn search_hit_row(
         .map(|range| {
             (
                 range,
+                // `dialogsTextFgService`: the match in the accent.
                 HighlightStyle {
-                    color: Some(cx.theme().foreground),
-                    font_weight: Some(FontWeight::SEMIBOLD),
+                    color: Some(accent_strong().into()),
                     ..Default::default()
                 },
             )
@@ -165,7 +123,7 @@ pub(super) fn search_hit_row(
                                 .flex_1()
                                 .min_w_0()
                                 .truncate()
-                                .text_size(px(15.))
+                                .text_size(px(13.))
                                 .font_semibold()
                                 .child(super::bidi_line::name_line(title)),
                         )
@@ -181,7 +139,7 @@ pub(super) fn search_hit_row(
                 )
                 .child(
                     div()
-                        .text_size(px(14.))
+                        .text_size(px(13.))
                         .truncate()
                         .text_color(cx.theme().muted_foreground)
                         .child(super::bidi_line::one_line(preview, highlights, Vec::new())),
@@ -240,7 +198,7 @@ fn chat_search_hit_row(
             div()
                 .flex_1()
                 .min_w_0()
-                .text_sm()
+                .text_size(px(13.))
                 .truncate()
                 .child(super::bidi_line::one_line(preview, highlights, Vec::new())),
         )
@@ -248,7 +206,7 @@ fn chat_search_hit_row(
             this.child(
                 div()
                     .flex_none()
-                    .text_xs()
+                    .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
                     .child(stamp),
             )
@@ -421,7 +379,7 @@ impl QiroApp {
     }
 
     /// "Remove from Recent" on one recent search (`removeRecentlyFoundChat`).
-    pub(super) fn remove_recent_search(&mut self, chat_id: ChatId, cx: &mut Context<Self>) {
+    pub(in crate::ui) fn remove_recent_search(&mut self, chat_id: ChatId, cx: &mut Context<Self>) {
         if let Some(live) = self.live.as_mut() {
             if let Err(err) = live.driver.remove_recent_search(chat_id) {
                 self.set_note(StatusNote::error(user_error_for(
@@ -934,51 +892,11 @@ impl QiroApp {
         }
         cx.notify();
     }
-
-    /// Small quiet toggle used by the search filter rows.
-    /// A search filter chip: the kit's ghost button, a pill in Floating.
-    fn filter_chip(
-        &self,
-        id: impl Into<ElementId>,
-        label: &str,
-        selected: bool,
-        on_click: impl Fn(&mut QiroApp, &mut Window, &mut Context<QiroApp>) + 'static,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
-        // Qiro's search tabs: RoundButton pills (32 high, radius 16),
-        // the picked one a solid accent pill.
-        let theme = cx.theme();
-        let (fill, text) = if selected {
-            (theme.primary, theme.primary_foreground)
-        } else {
-            (theme.foreground.opacity(0.06), theme.muted_foreground)
-        };
-        let hover = theme.foreground.opacity(0.10);
-        let label = SharedString::from(label.to_string());
-        div()
-            .id(id)
-            .flex_none()
-            .flex()
-            .items_center()
-            .h(px(32.))
-            .px(px(14.))
-            .rounded_full()
-            .bg(fill)
-            .text_size(px(13.))
-            .font_medium()
-            .text_color(text)
-            .cursor_pointer()
-            .when(!selected, |this| this.hover(move |s| s.bg(hover)))
-            .role(gpui_kit::Role::Button)
-            .aria_label(label.clone())
-            .child(label)
-            .on_click(cx.listener(move |this, _, window, cx| on_click(this, window, cx)))
-    }
 }
 
 impl QiroApp {
     /// A chat's downloaded photo, sandboxed for display (search rows).
-    pub(super) fn chat_photo_for_row(&self, chat_id: ChatId) -> Option<std::path::PathBuf> {
+    pub(in crate::ui) fn chat_photo_for_row(&self, chat_id: ChatId) -> Option<std::path::PathBuf> {
         self.session()
             .and_then(|s| s.chat_photo_path(chat_id))
             .and_then(|path| {
@@ -992,12 +910,15 @@ mod chat_search_side;
 mod filter_menus;
 mod global_search_for;
 mod match_ranges;
+mod peer_row;
 mod search_results;
 mod tab_results;
 mod tab_strip;
 mod top_people;
 mod top_people_demo;
 use match_ranges::match_ranges;
+pub(in crate::ui) use peer_row::{peer_status, search_section_heading};
+use peer_row::{public_line, search_section_link};
 
 #[cfg(test)]
 #[cfg(feature = "demo-capture")]

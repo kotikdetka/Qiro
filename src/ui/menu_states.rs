@@ -32,6 +32,9 @@ pub enum ChatMenuKind {
     /// A person of the search's top-people strip: tdesktop's shorter entry
     /// menu with the "Remove from Recent" entries.
     TopPerson,
+    /// A row of the search's Recent list: the same entry menu, whose last
+    /// two rows take out this chat or all of them.
+    Recent,
 }
 
 /// Which row of the chat menu has its submenu open.
@@ -55,6 +58,14 @@ impl ChatMenuState {
     pub fn top_person(chat_id: ChatId, position: Point<Pixels>) -> Self {
         Self {
             kind: ChatMenuKind::TopPerson,
+            ..Self::at(chat_id, position)
+        }
+    }
+
+    /// The menu of a row in the search's Recent list.
+    pub fn recent(chat_id: ChatId, position: Point<Pixels>) -> Self {
+        Self {
+            kind: ChatMenuKind::Recent,
             ..Self::at(chat_id, position)
         }
     }

@@ -153,18 +153,28 @@ fn paint_inline_hint(
     window: &mut Window,
     cx: &mut App,
 ) {
+    if let Some((line, at)) = shape_after_text(composer, hint, color, clip, window, cx) {
+        paint_after_text(&line, at, clip, window, cx);
+    }
+}
+
+/// `hint` in the field's own font, and where it stands right after the
+/// typed text; elided at `clip`'s edge, `None` when nothing of it fits.
+pub(in crate::ui) fn shape_after_text(
+    composer: &Entity<TextareaState>,
+    hint: &str,
+    color: Hsla,
+    clip: Bounds<Pixels>,
+    window: &Window,
+    cx: &App,
+) -> Option<(ShapedLine, Bounds<Pixels>)> {
     let state = composer.read(cx);
     let text = state.value().to_string();
-    let Some((last_start, last)) = text.char_indices().next_back() else {
-        return;
-    };
-    let Some(rect) = state
+    let (last_start, last) = text.char_indices().next_back()?;
+    let rect = state
         .range_to_rects(&(last_start..text.len()))
         .into_iter()
-        .next_back()
-    else {
-        return;
-    };
+        .next_back()?;
     // The field's own font and size.
     let (font, font_size) = state.text_style();
     let system = window.text_system().clone();
@@ -203,17 +213,24 @@ fn paint_inline_hint(
             }
         }
         if line.width > room {
-            return;
+            return None;
         }
     }
+    let at = Bounds::new(
+        point(left, rect.top()),
+        gpui_kit::size(line.width, rect.size.height),
+    );
+    Some((line, at))
+}
+
+pub(in crate::ui) fn paint_after_text(
+    line: &ShapedLine,
+    at: Bounds<Pixels>,
+    clip: Bounds<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) {
     window.with_content_mask(Some(ContentMask::rect(clip)), |window| {
-        let _ = line.paint(
-            point(left, rect.top()),
-            rect.size.height,
-            TextAlign::Left,
-            None,
-            window,
-            cx,
-        );
+        let _ = line.paint(at.origin, at.size.height, TextAlign::Left, None, window, cx);
     });
 }

@@ -72,6 +72,10 @@ Desktop Authors, licensed under the GNU GPL, version 3 or later
 | `src/ui/premium_ui/status_page.rs`, `feature_icons.rs` | `settings/sections/settings_premium.cpp`, `ui/effects/premium_top_bar.cpp` | The page opened from someone's emoji status and the coloured feature tiles, rewritten in Rust for GPUI. |
 | `assets/icons/telegram/premium_*.png`, `business_*.png` | `Telegram/Resources/icons/settings/premium/` | Each mask turned into a white PNG with the mask as its alpha. |
 | `src/album.rs` (`tile_picture_size`) | `ui/grouped_layout.cpp` (`GetImageScaleSizeForGeometry`) | Rewritten in Rust. |
+| `assets/icons/moka/document-fill.svg`, `input-forward.svg`, `input-reply-settings.svg`, `input-reply-quote.svg`, `input-edit.svg`, `input-link-settings.svg`, `show-in-chat.svg`, `name-show.svg`, `caption-hide.svg`, `caption-show.svg` | `Telegram/Resources/icons/history_file_document@3x.png`, `icons/chat/`, `icons/menu/` | Each mask turned into a white PNG with the mask as its alpha. |
+| `src/ui/conversation/forward_bubbles.rs`, `src/ui/forward_options.rs`, `forward_box.rs` | `history/view/controls/history_view_draft_options.cpp`, `history_view_forward_panel.cpp`, `window/window_peer_menu.cpp` | The forward bar, its options box and the chat chooser, rewritten in Rust for GPUI. |
+| `src/ui/composer_ui/suggest_panel.rs` | `chat_helpers/field_autocomplete.cpp`, `chat_helpers.style` | The `@`, `/` and `#` lists' sizes and layout, rewritten in Rust for GPUI. |
+| `src/ui/music/` | mokaGram's `mokagram/music/` | The player's pages, sizes and layout, rewritten in Rust for GPUI. |
 | `assets/icons/moka/ton-gem.svg` | `Telegram/Resources/icons/chat/mini_ton_bold.svg` | Unchanged but for the title. |
 
 ## Rust crates (compiled into the `qiro` binary)
@@ -146,6 +150,8 @@ the exact commits and a written offer in `LGPL-SOURCES.txt`
 | Emoji set preview `assets/emoji/sets/emoji-set-twemoji-preview.png` (compiled in) and the downloadable Twemoji pack | CC-BY 4.0 (Twemoji by Twitter, Inc. and contributors, jdecked/twemoji) | Attributed in the "Choose emoji set" box and in the pack's `LICENSE.txt`, which has the full CC-BY 4.0 text and says the art was resized and packed into sprite sheets. Downloaded on request like the Noto pack. |
 | three.js 0.170.0 (website only, loaded from jsDelivr by `site/mascot.js`) | MIT (mrdoob/three.js) | Draws the 3D mascot on the product page. Not used in the app. |
 | Built-in US keyboard map `third_party/gpui-pre-linux/src/linux/wayland/default_keymap.xkb` (compiled in, Linux) | xkeyboard-config's MIT/X11-style notices (`licenses/xkeyboard-config-COPYING.txt`, the 2.41 `COPYING`) | Compiled by libxkbcommon from xkeyboard-config 2.41 (https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config). Used on Wayland only when the compositor sends no usable keymap and the system has none. |
+| Heart icons `assets/icons/moka/heart-fill.svg`, `heart-line.svg` | MIT (Ionicons, ionic-team/ionicons) | A liked track. |
+| SoundCloud logo `assets/icons/moka/soundcloud.svg` | CC0-1.0 (simple-icons); the mark belongs to SoundCloud | Shown beside the SoundCloud account. |
 | App and tray icons (`assets/icons/`) | Qiro project | Qiro's own design, a "Q" with a qiro feather (`docs/decisions/codex-app-icon.md`). It is not the Telegram logo. |
 | Call tones | Qiro project | Synthesized in code (`src/ui/call_tones.rs`); no audio files and none of Telegram's GPL sounds. |
 | Adwaita Sans (`assets/fonts/adwaita-sans/`, a build of Inter) | SIL Open Font License 1.1 (`assets/fonts/adwaita-sans/LICENSE-Adwaita-Sans.txt`) | The interface font on Windows, compiled into the binary. macOS and Linux use the operating system's fonts. |

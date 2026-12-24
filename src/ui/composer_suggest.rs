@@ -8,10 +8,7 @@
 
 use super::app::QiroApp;
 use super::emoji_bar::{BarOwner, EmojiBarUi};
-use crate::ui::glass::{GlassRole, GlassSurface as _};
-use crate::ui::menu_surface::{RowHighlight as _, menu_radius, menu_row_radius};
-use gpui_kit::component::*;
-use gpui_kit::prelude::FluentBuilder;
+use crate::ui::composer_ui::{suggest_panel, suggest_row, typed_name};
 use gpui_kit::*;
 use qiro::composer_doc::ComposerTag;
 use qiro::emoji::keyword_lookup::{
@@ -464,6 +461,9 @@ impl QiroApp {
             _ => {}
         }
         *rows = items.map(|items| Rows { items, selected });
+        if query.kind == SuggestKind::Hashtag {
+            self.composer_ui.list_scroll.set_offset(Default::default());
+        }
         cx.notify();
         // A new list opens: a failed installed-sets list is asked again.
         if opened && query.kind != SuggestKind::Hashtag {
@@ -593,7 +593,11 @@ impl QiroApp {
         };
         rows.selected = next;
         if let Some(at) = next {
-            bar.handle().scroll_to_item(at);
+            if query.kind == SuggestKind::Hashtag {
+                self.composer_ui.list_scroll.scroll_to_item(at);
+            } else {
+                bar.handle().scroll_to_item(at);
+            }
         }
         cx.notify();
         true
@@ -677,71 +681,44 @@ impl QiroApp {
     #[inline(never)]
     fn suggest_menu_dropdown_body(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let active = self.composer_ui.suggest.active()?;
-        let selected = active.selected;
-        let panel = div()
-            .id("suggest-menu")
-            .occlude()
-            .role(gpui_kit::Role::ListBox)
-            .flex()
-            .mx_4()
-            .mb_2()
-            .p_1()
-            .rounded(menu_radius(self.look(), cx))
-            .border_1()
-            .glass_or(GlassRole::Menu, cx, |this| {
-                this.border_color(cx.theme().border)
-                    .bg(cx.theme().popover)
-                    .shadow_md()
-            });
+        // Emoji show in the full-width bar (`emoji_bar`).
+        if active.query.kind != SuggestKind::Hashtag {
+            return None;
+        }
         let typed = active.query.query.chars().count();
-        Some(IntoElement::into_any_element(match active.query.kind {
-            SuggestKind::Hashtag => {
-                let mut list = panel
-                    .aria_label(tr(keys::Q_CHAT_HASHTAG_SUGGESTIONS))
-                    .flex_col()
-                    .max_w(px(440.));
-                for (index, item) in active.items.iter().enumerate() {
-                    let head: String = item.name.chars().take(typed).collect();
-                    let tail: String = item.name.chars().skip(typed).collect();
-                    list = list.child(
-                        div()
-                            .id(("suggest-item", index as u64))
-                            .flex()
-                            .items_center()
-                            .px_2()
-                            .py_1()
-                            .rounded(menu_row_radius(self.look(), cx))
-                            .role(gpui_kit::Role::ListBoxOption)
-                            .aria_label(format!("#{}", item.name))
-                            .cursor_pointer()
-                            .when(Some(index) == selected, |this| {
-                                this.lit(cx.theme().selection, cx)
-                            })
-                            .hover_highlight(cx.theme().accent, cx)
-                            // On press: the composer's blur closes the
-                            // popup before a click could land.
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(move |this, _, window, cx| {
-                                    cx.stop_propagation();
-                                    window.prevent_default();
-                                    this.pick_suggest_index(index, window, cx);
-                                }),
-                            )
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .text_color(cx.theme().primary)
-                                    .child(format!("#{head}")),
-                            )
-                            .child(div().text_sm().child(tail)),
-                    );
-                }
-                list
-            }
-            // Emoji show in the full-width bar (`emoji_bar`).
-            SuggestKind::Emoji | SuggestKind::EmojiWord => return None,
-        }))
+        let rows = active
+            .items
+            .iter()
+            .enumerate()
+            .map(|(index, item)| {
+                suggest_row(
+                    ("suggest-item", index as u64),
+                    Some(index) == active.selected,
+                    cx,
+                )
+                .role(gpui_kit::Role::ListBoxOption)
+                .aria_label(format!("#{}", item.name))
+                // On press: the composer's blur closes the popup before a
+                // click could land.
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, window, cx| {
+                        cx.stop_propagation();
+                        window.prevent_default();
+                        this.pick_suggest_index(index, window, cx);
+                    }),
+                )
+                .child(typed_name('#', &item.name, typed, cx))
+                .into_any_element()
+            })
+            .collect();
+        Some(suggest_panel(
+            "suggest-menu",
+            tr(keys::Q_CHAT_HASHTAG_SUGGESTIONS),
+            &self.composer_ui.list_scroll,
+            rows,
+            cx,
+        ))
     }
 }
 

@@ -6,18 +6,15 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::forward_box::{RowPick, chooser_row, list_height};
+use super::chrome::pills::{light_pill, pill_row};
+use super::forward_box::{RowPick, chooser_dialog, chooser_empty, chooser_row, list_height};
 use super::shell::{DialogKind, QiroShell};
-use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::ids::ChatId;
 use qiro::lang::{keys, tr};
 use qiro::telegram::envelope::{ChatKind, MessageSender};
-
-/// tdesktop `boxWideWidth`, as the forward box.
-const BOX_WIDTH: f32 = 420.;
 
 fn section_label(text: &'static str, cx: &App) -> Div {
     div()
@@ -71,12 +68,12 @@ impl QiroApp {
             .into_iter()
             .filter(|row| !secret(row.id))
             .collect();
-        let muted = cx.theme().muted_foreground;
+        let total = self.session().map_or(0, |s| s.share_destinations("").len());
         let mut list = div()
             .id("reply-dest-list")
             .flex()
             .flex_col()
-            .h(list_height(viewport))
+            .h(list_height(viewport, total))
             .overflow_y_scroll();
         if let Some(author) = author {
             list = list
@@ -85,20 +82,14 @@ impl QiroApp {
                 .child(section_label(tr(keys::REPLY_IN_CHATS_LIST), cx));
         }
         if rows.is_empty() {
-            list = list.child(
-                div()
-                    .flex_1()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_sm()
-                    .text_color(muted)
-                    .child(if searching {
-                        tr(keys::Q_OPS_SEARCHING)
-                    } else {
-                        tr(keys::Q_OPS_NO_MATCHING_CHATS)
-                    }),
-            );
+            list = list.child(chooser_empty(
+                if searching {
+                    tr(keys::Q_OPS_SEARCHING)
+                } else {
+                    tr(keys::BOT_CHATS_NOT_FOUND)
+                },
+                cx,
+            ));
         } else {
             for row in rows {
                 list = list.child(chooser_row(row, RowPick::Reply, cx));
@@ -112,7 +103,7 @@ impl QiroApp {
             .role(gpui_kit::Role::Group)
             .flex()
             .flex_col()
-            .gap_3()
+            .gap_2()
             .child(
                 div()
                     .id("reply-elsewhere-controls")
@@ -127,7 +118,7 @@ impl QiroApp {
         app: &Entity<QiroApp>,
         shell: &Entity<QiroShell>,
         dialog: Dialog,
-        _cx: &mut App,
+        cx: &mut App,
     ) -> Dialog {
         let on_close = QiroShell::on_close_kind(
             app,
@@ -139,12 +130,7 @@ impl QiroApp {
         );
         let body_app = app.clone();
         let cancel_app = app.downgrade();
-        dialog
-            .overlay(true)
-            .w(px(BOX_WIDTH))
-            .title(crate::ui::shell::dialog_title(tr(
-                keys::REPLY_IN_ANOTHER_TITLE,
-            )))
+        chooser_dialog(dialog, tr(keys::REPLY_IN_ANOTHER_TITLE))
             .content(move |content, window, cx| {
                 let viewport = window.viewport_size().height;
                 let body = body_app.update(cx, |this, cx| {
@@ -158,23 +144,16 @@ impl QiroApp {
                 });
                 content.child(body)
             })
-            .footer(
-                div().flex().justify_end().w_full().child(
-                    Button::new("reply-elsewhere-cancel")
-                        .label(tr(keys::CANCEL))
-                        .ghost()
-                        .on_click(move |_, window, cx| {
-                            let _ = cancel_app.update(cx, |this, cx| {
-                                this.close_reply_panels(window, cx);
-                                this.close_kit_dialog_if_done(
-                                    DialogKind::ReplyElsewhere,
-                                    window,
-                                    cx,
-                                );
-                            });
-                        }),
+            .footer(pill_row().child(
+                light_pill("reply-elsewhere-cancel", tr(keys::CANCEL), cx).on_click(
+                    move |_, window, cx| {
+                        let _ = cancel_app.update(cx, |this, cx| {
+                            this.close_reply_panels(window, cx);
+                            this.close_kit_dialog_if_done(DialogKind::ReplyElsewhere, window, cx);
+                        });
+                    },
                 ),
-            )
+            ))
             .on_close(on_close)
     }
 }

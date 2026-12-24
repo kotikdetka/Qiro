@@ -4,7 +4,7 @@
 //! the rows above hand down, and the rest of the list is kept.
 #![deny(clippy::indexing_slicing)]
 
-use super::row_build::{RowBuild, RowSeed, identity};
+use super::row_build::{RowBuild, RowSeed};
 use super::*;
 use crate::ui::history_row::{HistoryRow, RowChrome};
 
@@ -122,11 +122,15 @@ impl QiroApp {
             messages,
         } = splice;
         let mut cloned = messages.len() as u64;
-        let below = |ix: usize| old.get(ix).and_then(identity);
-        let (mut rows, mut seed) =
-            self.build_rows(messages, RowSeed::before(old, start), below(end), build);
+        let below = |ix: usize| old.get(ix).and_then(|row| build.row_edge(row));
+        let (mut rows, mut seed) = self.build_rows(
+            messages,
+            RowSeed::before(old, start, build),
+            below(end),
+            build,
+        );
         while let Some(row) = old.get(end) {
-            if seed.carries_like(&RowSeed::before(old, end)) {
+            if seed.carries_like(&RowSeed::before(old, end, build)) {
                 break;
             }
             let messages = row.messages().to_vec();

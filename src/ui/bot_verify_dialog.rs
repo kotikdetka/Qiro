@@ -6,7 +6,8 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::pressable::{action_row, profile_row};
+use super::chrome::chat_picker::{ChatPicker, Mark, PickChat};
+use super::pressable::profile_row;
 use super::shell::{DialogKind, QiroShell};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
@@ -25,9 +26,6 @@ use qiro::telegram::envelope::ChatKind;
 use qiro::telegram::requests::MessageSenderRef;
 use std::cell::Cell;
 use std::rc::Rc;
-
-/// Chats the list shows at most (the list is the loaded chat list).
-const LIST_LIMIT: usize = 80;
 
 /// What a confirm step does for its chat.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -229,7 +227,6 @@ impl QiroApp {
                 !matches!(chat.kind, ChatKind::Private { user_id }
                     if user_id.0 == bot_id || Some(user_id.0) == session.my_user_id)
             })
-            .take(LIST_LIMIT)
             .map(|chat| {
                 let status_icon = match chat.kind {
                     ChatKind::Private { user_id } => session
@@ -355,44 +352,31 @@ impl QiroApp {
                             .child(tr(keys::Q_MEDIA_CHOOSE_A_USER_CHANNEL_OR)),
                     );
                     let candidates = this.bot_verify_candidates(bot_id);
-                    if candidates.is_empty() {
-                        list = list.child(
-                            div()
-                                .text_sm()
-                                .text_color(muted)
-                                .child(tr(keys::Q_MEDIA_NO_CHATS_LOADED_YET)),
-                        );
-                    }
-                    for (id, name, verified) in candidates {
-                        let label = if verified {
-                            tr_with(keys::Q_MEDIA_VERIFIED, &[("name", &name.to_string())])
-                        } else {
-                            name
-                        };
-                        list = list.child(
-                            action_row(
-                                ("bot-verify-chat", id.unsigned_abs()),
-                                verified.then_some(IconName::BadgeCheck),
-                                label,
-                                false,
-                                cx,
-                            )
-                            .on_click(cx.listener(
-                                move |this, _, window, cx| {
-                                    this.set_bot_verify_step(
-                                        if verified {
-                                            Step::Remove(id)
-                                        } else {
-                                            Step::Add(id)
-                                        },
-                                        window,
-                                        cx,
-                                    );
-                                    window.refresh();
-                                },
-                            )),
-                        );
-                    }
+                    let chats = candidates
+                        .into_iter()
+                        .map(|(id, name, verified)| PickChat {
+                            mark: if verified { Mark::Verified } else { Mark::None },
+                            ..PickChat::new(id, name)
+                        })
+                        .collect();
+                    list = list.child(ChatPicker::new(
+                        cx.entity(),
+                        "bot-verify-chat",
+                        chats,
+                        move |this, id, window, cx| {
+                            let verified = this
+                                .bot_verify_candidates(bot_id)
+                                .iter()
+                                .any(|(chat, _, verified)| *chat == id && *verified);
+                            let step = if verified {
+                                Step::Remove(id)
+                            } else {
+                                Step::Add(id)
+                            };
+                            this.set_bot_verify_step(step, window, cx);
+                            window.refresh();
+                        },
+                    ));
                     let footer = div().flex().justify_end().child(
                         Button::new("bot-verify-done")
                             .label(tr(keys::BOX_DONE))

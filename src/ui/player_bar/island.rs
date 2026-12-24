@@ -93,7 +93,13 @@ impl QiroApp {
             .into_any_element()
     }
 
-    fn island_cover(&self) -> Option<std::path::PathBuf> {
+    pub(in crate::ui) fn island_cover(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) -> Option<std::path::PathBuf> {
+        if self.playing_cloud_track() {
+            return self.cloud_cover(cx);
+        }
         let chat = self.playback.active.chat()?;
         let id = self.active_playback_id()?;
         let session = self.session()?;
@@ -128,7 +134,7 @@ impl QiroApp {
             .and_then(|track| track.meta.clone())
             .unwrap_or_else(|| self.track_meta_for(chat, id, PlaybackKind::Audio));
         let playing = self.is_playing();
-        let cover = self.island_cover();
+        let cover = self.island_cover(cx);
         let view = self.playback.player.island;
 
         let island = div()

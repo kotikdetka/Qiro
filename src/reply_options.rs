@@ -1,7 +1,7 @@
 //! The reply options of the composer's reply bar (tdesktop
 //! `HistoryView::Controls::EditDraftOptions`,
 //! `history/view/controls/history_view_draft_options.cpp`): what the
-//! bar's menu offers, how a message splits into quotable parts, and the
+//! options window offers, how a message splits into quotable parts, and the
 //! wording of a reply that comes from another chat.
 #![deny(clippy::indexing_slicing)]
 
@@ -10,11 +10,9 @@ use crate::lang::{keys, tr, tr_with};
 /// Longest quote Telegram accepts by default (`quote_length_max`).
 pub const QUOTE_MAX_CHARS: usize = 1024;
 
-/// An entry of the reply bar's options menu, in tdesktop's order.
+/// A row of the reply options window, in tdesktop's order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReplyOption {
-    /// Pick the part of the message to quote (`lng_reply_options_quote`).
-    UpdateQuote,
     /// Choose another chat to send the reply in (`lng_reply_in_another_chat`).
     ReplyInAnotherChat,
     /// Jump to the message (`lng_reply_show_in_chat`).
@@ -24,10 +22,8 @@ pub enum ReplyOption {
 }
 
 impl ReplyOption {
-    pub fn label(self, has_quote: bool) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            Self::UpdateQuote if has_quote => tr(keys::REPLY_OPTIONS_QUOTE),
-            Self::UpdateQuote => tr(keys::Q_CHAT_QUOTE_PART_OF_MESSAGE),
             Self::ReplyInAnotherChat => tr(keys::REPLY_IN_ANOTHER_CHAT),
             Self::ShowInChat => tr(keys::REPLY_SHOW_IN_CHAT),
             Self::DoNotReply => tr(keys::REPLY_REMOVE),
@@ -35,20 +31,12 @@ impl ReplyOption {
     }
 }
 
-/// What a reply can offer. `has_text`: the message has text to quote;
-/// `can_reply_elsewhere`: TDLib's `can_be_replied_in_another_chat` and a
+/// What a reply can offer. `can_reply_elsewhere`: TDLib's `can_be_replied_in_another_chat` and a
 /// chat that is not secret; `same_chat`: the reply is aimed at the chat
 /// it is from (a reply headed elsewhere cannot jump back without losing
 /// the open chat).
-pub fn reply_options(
-    has_text: bool,
-    can_reply_elsewhere: bool,
-    same_chat: bool,
-) -> Vec<ReplyOption> {
+pub fn reply_options(can_reply_elsewhere: bool, same_chat: bool) -> Vec<ReplyOption> {
     let mut options = Vec::new();
-    if has_text {
-        options.push(ReplyOption::UpdateQuote);
-    }
     if can_reply_elsewhere {
         options.push(ReplyOption::ReplyInAnotherChat);
     }
@@ -86,23 +74,14 @@ mod tests {
     #[test]
     fn options_follow_the_message() {
         assert_eq!(
-            reply_options(true, true, true),
+            reply_options(true, true),
             vec![
-                ReplyOption::UpdateQuote,
                 ReplyOption::ReplyInAnotherChat,
                 ReplyOption::ShowInChat,
                 ReplyOption::DoNotReply
             ]
         );
-        assert_eq!(
-            reply_options(false, false, false),
-            vec![ReplyOption::DoNotReply]
-        );
-        assert_eq!(ReplyOption::UpdateQuote.label(true), "Update Quote");
-        assert_eq!(
-            ReplyOption::UpdateQuote.label(false),
-            "Quote Part of Message"
-        );
+        assert_eq!(reply_options(false, false), vec![ReplyOption::DoNotReply]);
     }
 
     #[test]

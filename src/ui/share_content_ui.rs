@@ -183,8 +183,8 @@ impl QiroApp {
                     .id(("share-contact", user_id as u64))
                     .flex()
                     .items_center()
-                    .gap_3()
-                    .h(px(52.))
+                    .gap(px(16.))
+                    .h(px(56.))
                     .px_2()
                     .rounded(px(16.))
                     .role(gpui_kit::Role::Button)
@@ -198,26 +198,14 @@ impl QiroApp {
                     .child(super::message_text::kit_avatar_element(
                         &name,
                         photo.as_deref(),
-                        px(40.),
+                        px(42.),
                     ))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .min_w_0()
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .font_medium()
-                                    .child(super::bidi_line::name_line(name)),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(text_muted())
-                                    .child(super::group_panels::format_phone(&phone)),
-                            ),
-                    ),
+                    .child(crate::ui::chrome::person_row::person_lines(
+                        name,
+                        super::group_panels::format_phone(&phone),
+                        false,
+                        cx,
+                    )),
             );
         }
         let list = if rows.is_empty() {

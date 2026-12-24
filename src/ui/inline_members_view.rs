@@ -287,41 +287,19 @@ impl QiroApp {
             .id(format!("inline-member-{id}"))
             .flex()
             .items_center()
-            .gap_3()
+            .gap(px(15.))
             .w_full()
             .px_2()
-            .py(px(7.))
+            .h(px(58.))
             .rounded(px(12.))
             .hover(|style| style.bg(cx.theme().secondary))
-            .child(chat_avatar(&row.name, photo.as_deref(), 44.))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .flex()
-                    .flex_col()
-                    .gap(px(1.))
-                    .child(
-                        div()
-                            .text_size(px(15.))
-                            .font_medium()
-                            .truncate()
-                            .child(super::bidi_line::name_line(row.name.clone())),
-                    )
-                    .when(!status_text.is_empty(), |this| {
-                        this.child(
-                            div()
-                                .text_size(px(13.))
-                                .truncate()
-                                .text_color(if online {
-                                    cx.theme().primary
-                                } else {
-                                    cx.theme().muted_foreground
-                                })
-                                .child(status_text),
-                        )
-                    }),
-            )
+            .child(chat_avatar(&row.name, photo.as_deref(), 46.))
+            .child(crate::ui::chrome::person_row::person_lines(
+                row.name.clone(),
+                status_text,
+                online,
+                cx,
+            ))
             // Qiro: the rank is plain muted text at the right.
             .when_some(badge, |this, badge| {
                 this.child(

@@ -72,12 +72,11 @@ impl QiroApp {
         chat_id: i64,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let muted = cx.theme().muted_foreground;
         div()
             .id(("community-pick", community_id as u64))
             .flex()
             .items_center()
-            .gap_3()
+            .gap(px(16.))
             .px_2()
             .py_1p5()
             .rounded(px(16.))
@@ -93,20 +92,13 @@ impl QiroApp {
                     cx,
                 );
             }))
-            .child(self.community_userpic(community_id, 40., cx))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .min_w_0()
-                    .child(div().font_semibold().truncate().child(name))
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(muted)
-                            .child(tr(keys::COMMUNITY_STATUS)),
-                    ),
-            )
+            .child(self.community_userpic(community_id, 42., cx))
+            .child(crate::ui::chrome::person_row::person_lines(
+                name,
+                tr(keys::COMMUNITY_STATUS),
+                false,
+                cx,
+            ))
             .into_any_element()
     }
 

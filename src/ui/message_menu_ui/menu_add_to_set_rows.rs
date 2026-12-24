@@ -34,6 +34,7 @@ impl QiroApp {
             thumb_file_id: sticker.thumb_file_id,
             thumb_width: sticker.thumb_width,
             thumb_height: sticker.thumb_height,
+            needs_repainting: false,
             premium: sticker.premium,
         };
         let kind = qiro::sticker_set_box::SetKind::of(emoji);

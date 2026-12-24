@@ -468,6 +468,10 @@
 "lng_boosts_prepaid_giveaway_title_subtext" = "Выберите предоплаченный розыгрыш для настройки.";
 "lng_boosts_title" = "Голоса";
 "lng_bot_add_to_menu_done" = "Бот добавлен в меню.";
+"lng_bot_channels_manage" = "Каналы под моим управлением";
+"lng_bot_chats_not_found" = "Чаты не найдены";
+"lng_bot_choose_chat" = "Выберите чат";
+"lng_bot_choose_group" = "Выберите группу";
 "lng_bot_close_warning" = "Внесённые изменения могут быть потеряны.";
 "lng_bot_close_warning_sure" = "Всё равно закрыть";
 "lng_bot_description" = "Что умеет этот бот?";
@@ -488,6 +492,8 @@
 "lng_bot_emoji_status_confirm" = "Подтвердить";
 "lng_bot_emoji_status_text" = "Установить этот эмодзи, предложенный {bot}, в качестве статуса?";
 "lng_bot_emoji_status_title" = "Эмодзи-статус";
+"lng_bot_groups" = "Группы";
+"lng_bot_groups_manage" = "Группы под моим управлением";
 "lng_bot_groups_not_found" = "Группы не найдены";
 "lng_bot_invite_already_many" = "У этих пользователей уже есть чат с ботом.";
 "lng_bot_invite_already_one" = "У {user} уже есть чат с этим ботом.";
@@ -507,6 +513,8 @@
 "lng_bot_new_chat" = "Новый чат";
 "lng_bot_new_thread_about" = "Отправьте сообщение для начала нового обсуждения.";
 "lng_bot_new_thread_title" = "Новая тема";
+"lng_bot_no_chats" = "У вас пока нет чатов";
+"lng_bot_no_groups" = "У вас пока нет групп";
 "lng_bot_off_thread_ph" = "Сообщение вне темы";
 "lng_bot_remove_from_menu_done" = "Бот убран из меню.";
 "lng_bot_remove_from_menu_sure" = "Убрать {bot} из меню вложений?";
@@ -515,6 +523,7 @@
 "lng_bot_status_users#few" = "{count} пользователя в месяц";
 "lng_bot_status_users#many" = "{count} пользователей в месяц";
 "lng_bot_status_users#other" = "{count} пользователей в месяц";
+"lng_bot_sure_invite" = "Добавить бота в группу «{group}»?";
 "lng_bot_verify_remove_submit" = "Отозвать";
 "lng_bot_verify_remove_title" = "Отозвать верификацию";
 "lng_bots_create_limit#one" = "Оформите {link}, чтобы создать до {premium_count} ботов, или удалите одного из **{count}** бота в {bot}.";
@@ -647,6 +656,7 @@
 "lng_channel_earn_title" = "Монетизация";
 "lng_channel_earn_total" = "Всего вознаграждений";
 "lng_channel_public_link_copied" = "Ссылка скопирована в буфер обмена.";
+"lng_channel_status" = "канал";
 "lng_channel_usernames_activate_description" = "Хотите, чтобы ссылка отображалась в профиле канала?";
 "lng_channel_usernames_deactivate_description" = "Хотите скрыть эту ссылку, чтобы она не отображалась в профиле канала?";
 "lng_channel_usernames_description" = "Перетаскивайте ссылки, чтобы изменить порядок их отображения в профиле канала.";
@@ -1283,6 +1293,11 @@
 "lng_forum_topics_no_discussion" = "Темы пока недоступны в группах, привязанных к каналам.";
 "lng_forward_cant" = "Увы, пересылка сюда невозможна.";
 "lng_forward_choose" = "Переслать...";
+"lng_forward_many_about" = "Вы можете убрать имена отправителей. В этом случае сообщения будут выглядеть как Ваши.";
+"lng_forward_many_title#one" = "Переслать {count} сообщение";
+"lng_forward_many_title#few" = "Переслать {count} сообщения";
+"lng_forward_many_title#many" = "Переслать {count} сообщений";
+"lng_forward_many_title#other" = "Переслать {count} сообщения";
 "lng_forward_send_files_cant" = "Увы, сюда нельзя отправить медиафайлы.";
 "lng_forwarded" = "Переслано от {user}";
 "lng_forwarded_story_expired" = "Срок показа истории истёк.";
@@ -1609,6 +1624,7 @@
 "lng_group_requests_status_date_time" = "подал(а) заявку {date} в {time}";
 "lng_group_requests_status_today" = "подал(а) заявку сегодня в {time}";
 "lng_group_requests_status_yesterday" = "подал(а) заявку вчера в {time}";
+"lng_group_status" = "группа";
 "lng_group_stickers" = "Стикеры группы";
 "lng_hours#one" = "{count} час";
 "lng_hours#few" = "{count} часа";
@@ -1892,7 +1908,6 @@
 "lng_media_song_empty" = "Здесь пока нет музыки";
 "lng_media_song_empty_search" = "Музыкальных файлов не найдено";
 "lng_media_type_files" = "Файлы";
-"lng_media_type_groups" = "Группы";
 "lng_media_type_media" = "Медиафайлы";
 "lng_media_type_photos" = "Фотографии";
 "lng_media_type_videos" = "Видео";
@@ -2607,6 +2622,7 @@
 "lng_ringtones_error_max_duration" = "Аудиофайл слишком длинный. Максимальная длина — {duration}.";
 "lng_ringtones_error_max_size" = "Аудиофайл слишком большой. Максимальный размер — {size}.";
 "lng_ringtones_toast_added" = "Звук добавлен";
+"lng_saved_forward_here" = "Сохранить на память";
 "lng_saved_gif_limit_link" = "Лимит можно увеличить";
 "lng_saved_gif_limit_more#one" = "Вы заменили один из GIF. {link} до {count} штуки.";
 "lng_saved_gif_limit_more#few" = "Вы заменили один из GIF. {link} до {count} штук.";
@@ -2647,6 +2663,12 @@
 "lng_self_destruct_sessions_description" = "Сеансы, с которых не будет никакой активности в течение этого периода, будут завершаться автоматически.";
 "lng_send_anonymous_ph" = "Анонимное сообщение...";
 "lng_send_as_documents_one" = "Отправить как файл";
+"lng_send_grouped" = "Сгруппировать";
+"lng_send_as_documents" = "Отправить как файлы";
+"lng_ttl_period_menu" = "Таймер самоуничтожения";
+"lng_ttl_period_once" = "Однократный просмотр";
+"lng_ttl_period_keep" = "Не удалять";
+"lng_ttl_period_hint" = "Выберите, сколько медиа будет доступно после открытия.";
 "lng_send_as_premium_required_link" = "Telegram Premium";
 "lng_send_as_title" = "Написать от имени...";
 "lng_send_button" = "Отправить";

@@ -163,8 +163,12 @@ impl ComposerReplyTo {
     /// Send-pipeline view for a send into `chat`: a same-chat reply, or an
     /// external one when this reply was aimed at `chat`. `None` when the
     /// reply is not for that chat. Drafts keep using [`Self::send_reply`],
-    /// which only knows same-chat replies.
+    /// which only knows same-chat replies. A deleted message kept on screen
+    /// is gone from the server: its reply goes as a quote (`ghost_reply`).
     pub fn send_target(&self, chat: ChatId) -> Option<crate::telegram::SendReply> {
+        if self.is_to_ghost() {
+            return None;
+        }
         let quote = self.quote.clone();
         if self.chat_id == chat {
             Some(crate::telegram::SendReply {
@@ -183,6 +187,10 @@ impl ComposerReplyTo {
         }
     }
 
+    fn is_to_ghost(&self) -> bool {
+        crate::kept_history::is_ghost(self.chat_id.0, self.message_id.0)
+    }
+
     /// Replace the quote (`None` replies to the whole message).
     pub fn with_new_quote(mut self, quote: Option<QuoteSelection>) -> Self {
         self.quote = quote;
@@ -193,13 +201,12 @@ impl ComposerReplyTo {
     /// message id plus the optional validated partial quote, mirroring
     /// `telegram::SendReply`. `None` when this reply targets another chat.
     pub fn send_reply(&self, chat_id: ChatId) -> Option<crate::telegram::SendReply> {
-        (self.chat_id == chat_id && self.target_chat.is_none()).then(|| {
-            crate::telegram::SendReply {
-                message_id: self.message_id,
-                quote: self.quote.clone(),
-                source_chat: None,
-                item: self.item.clone(),
-            }
+        let here = self.chat_id == chat_id && self.target_chat.is_none();
+        (here && !self.is_to_ghost()).then(|| crate::telegram::SendReply {
+            message_id: self.message_id,
+            quote: self.quote.clone(),
+            source_chat: None,
+            item: self.item.clone(),
         })
     }
 }

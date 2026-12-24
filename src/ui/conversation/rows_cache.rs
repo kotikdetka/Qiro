@@ -75,12 +75,15 @@ fn hash_of(value: impl Hash) -> u64 {
 }
 
 /// Whether `new` keeps the place `old` had among its neighbours: the same
-/// sender run, day and album grouping (`history_message_list`).
+/// sender run, day and album grouping (`row_build::RowEdge`).
 fn same_place(old: &HistoryMessage, new: &HistoryMessage) -> bool {
     old.sender == new.sender
         && old.is_outgoing == new.is_outgoing
         && old.date == new.date
         && old.media_album_id == new.media_album_id
+        && super::row_build::has_buttons(old) == super::row_build::has_buttons(new)
+        && crate::ui::service_row::is_service_row(&old.content)
+            == crate::ui::service_row::is_service_row(&new.content)
         && qiro::album::album_kind(&old.content) == qiro::album::album_kind(&new.content)
 }
 

@@ -145,12 +145,8 @@ impl Session {
                     // unknown (the query attempt itself is then
                     // the capability check).
                     match self.users.get(&user_id.0) {
-                        Some(user) if !user.is_bot => InlineBotResolve::Failed {
+                        Some(user) if !user.is_bot => InlineBotResolve::NotBot {
                             username: username.clone(),
-                            reason: crate::lang::tr_with(
-                                crate::lang::keys::Q_MEDIA_INLINE_NOT_BOT,
-                                &[("username", username.as_str())],
-                            ),
                         },
                         user => InlineBotResolve::Resolved {
                             username: username.clone(),
@@ -159,12 +155,8 @@ impl Session {
                         },
                     }
                 }
-                _ => InlineBotResolve::Failed {
+                _ => InlineBotResolve::NotBot {
                     username: username.clone(),
-                    reason: crate::lang::tr_with(
-                        crate::lang::keys::Q_MEDIA_INLINE_NOT_BOT,
-                        &[("username", username.as_str())],
-                    ),
                 },
             };
             self.bots.set_inline_bot(resolved);

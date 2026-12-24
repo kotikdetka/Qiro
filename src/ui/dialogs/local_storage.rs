@@ -340,21 +340,16 @@ impl QiroApp {
                 div()
                     .flex()
                     .items_center()
-                    .gap_3()
+                    .gap(px(16.))
                     .w_full()
                     .h(px(52.))
                     .px_2()
                     .rounded(px(16.))
                     .hover(|row| row.bg(cx.theme().secondary))
                     .child(self.storage_chat_avatar(chat_id, &title, cx))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .text_size(px(15.))
-                            .child(title),
-                    )
+                    .child(crate::ui::chrome::person_row::person_lines(
+                        title, "", false, cx,
+                    ))
                     .child(
                         div()
                             .flex_none()

@@ -4,7 +4,6 @@
 use super::*;
 use crate::ui::composer_ui::BarClicks;
 use qiro::composer::{BarAction, BarKind};
-use qiro::reply_options::ReplyOption;
 use std::rc::Rc;
 
 impl QiroApp {
@@ -26,12 +25,7 @@ impl QiroApp {
                             this.jump_to_replied_message(message_id, cx);
                         }
                     }
-                    BarAction::PickQuote => {
-                        this.apply_reply_option(ReplyOption::UpdateQuote, window, cx);
-                    }
-                    BarAction::ReplyElsewhere => {
-                        this.apply_reply_option(ReplyOption::ReplyInAnotherChat, window, cx);
-                    }
+                    BarAction::OpenOptions => this.open_reply_options(window, cx),
                     BarAction::Nothing => {}
                 });
             }),
@@ -41,8 +35,6 @@ impl QiroApp {
     /// What a click on the reply bar can do for `reply`.
     pub(in crate::ui) fn reply_bar_kind(&self, reply: &ComposerReplyTo) -> BarKind {
         BarKind::Reply {
-            has_text: self.reply_message_text(reply).is_some(),
-            can_reply_elsewhere: self.reply_elsewhere_allowed(reply.chat_id, reply.message_id),
             same_chat: reply.target_chat.is_none() && self.open_chat_id() == Some(reply.chat_id),
         }
     }

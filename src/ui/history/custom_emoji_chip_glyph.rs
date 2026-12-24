@@ -18,7 +18,7 @@ pub(super) fn custom_emoji_chip_glyph(
         .and_then(|file| file.usable_path())
         .and_then(|path| sandboxed_display_path(path, media_roots));
     match (path, sticker) {
-        (Some(path), _) => img(path)
+        (Some(path), Some(item)) => img(crate::ui::emoji_ink::still(item, path))
             .size(px(size))
             .aspect_square()
             .object_fit(ObjectFit::Contain)

@@ -295,7 +295,13 @@ pub fn media_actions(target: &MediaTarget, facts: &MediaFacts) -> Vec<MediaActio
             actions.push(MediaAction::ToggleFavorite { remove: favorite });
         }
     }
-    if facts.file == MediaFileView::Local {
+    // A sticker, a GIF, a voice or a round video lives in the cache, not in a
+    // folder of the user's (Telegram Desktop keeps no `filepath` for them).
+    let in_a_folder = matches!(
+        target.kind,
+        MediaKind::Document | MediaKind::Video | MediaKind::Audio
+    );
+    if in_a_folder && facts.file == MediaFileView::Local {
         actions.push(MediaAction::ShowInFolder);
     }
     if facts.can_save && facts.tone_ok {
@@ -307,7 +313,7 @@ pub fn media_actions(target: &MediaTarget, facts: &MediaFacts) -> Vec<MediaActio
         } else {
             actions.push(MediaAction::SaveAs);
         }
-        if target.copy_name.is_some() {
+        if target.copy_name.is_some() && target.kind != MediaKind::Sticker {
             actions.push(MediaAction::CopyFilename);
         }
     }
@@ -633,9 +639,7 @@ mod tests {
                 MediaAction::AddToSet { emoji: false },
                 MediaAction::AddToSet { emoji: true },
                 MediaAction::ToggleFavorite { remove: false },
-                MediaAction::ShowInFolder,
                 MediaAction::SaveAs,
-                MediaAction::CopyFilename,
             ]
         );
         assert_eq!(
@@ -729,10 +733,7 @@ mod tests {
             gif_saved: Some(true),
             ..local()
         };
-        assert_eq!(
-            media_actions(&animation, &saved),
-            vec![MediaAction::ShowInFolder, MediaAction::SaveAs]
-        );
+        assert_eq!(media_actions(&animation, &saved), vec![MediaAction::SaveAs]);
     }
 
     #[test]
@@ -750,7 +751,6 @@ mod tests {
             vec![
                 MediaAction::ViewStickerSet { installed: false },
                 MediaAction::ToggleFavorite { remove: false },
-                MediaAction::ShowInFolder,
                 MediaAction::SaveAs
             ]
         );
@@ -765,12 +765,7 @@ mod tests {
             .collect();
         assert_eq!(
             labels,
-            [
-                "View Sticker Set",
-                "Remove from Favorites",
-                "Show in Folder",
-                "Save As…"
-            ]
+            ["View Sticker Set", "Remove from Favorites", "Save As…"]
         );
         // A sticker without a set offers neither.
         sticker.set_id = 0;
@@ -853,7 +848,7 @@ mod tests {
     }
 
     #[test]
-    fn notification_tone_sits_between_show_in_folder_and_save() {
+    fn notification_tone_sits_before_save() {
         let mut voice = target(MediaKind::Voice);
         voice.copy_name = None;
         let facts = MediaFacts {
@@ -862,21 +857,14 @@ mod tests {
         };
         assert_eq!(
             media_actions(&voice, &facts),
-            vec![
-                MediaAction::ShowInFolder,
-                MediaAction::SaveForNotifications,
-                MediaAction::SaveAs
-            ]
+            vec![MediaAction::SaveForNotifications, MediaAction::SaveAs]
         );
         // A protected chat offers neither the tone nor Save As.
         let protected = MediaFacts {
             can_save: false,
             ..facts
         };
-        assert_eq!(
-            media_actions(&voice, &protected),
-            vec![MediaAction::ShowInFolder]
-        );
+        assert!(media_actions(&voice, &protected).is_empty());
     }
 
     #[test]

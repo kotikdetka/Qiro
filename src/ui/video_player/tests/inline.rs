@@ -377,11 +377,20 @@ fn only_a_shown_jump_button_covers_the_clips(cx: &mut TestAppContext) {
     let occluders = |app: &Entity<QiroApp>, vcx: &mut VisualTestContext| {
         app.read_with(vcx, |app, _| app.slices.conversation_occluders())
     };
+    app.update_in(vcx, |app, _, _| {
+        let session = app.demo_session.as_mut().expect("demo session");
+        let chat = session.chats.get_mut(&TILE.0).expect("the chat");
+        chat.unread_count = 0;
+    });
     scroll(vcx, 20.);
     let scrolled_up = app.read_with(vcx, |app, cx| {
         app.history.scroller.read(cx).is_scrolled_up()
     });
     assert!(scrolled_up);
+    // The floating date is one too, until it fades.
+    vcx.executor()
+        .advance_clock(std::time::Duration::from_secs(5));
+    settle(vcx);
     assert_eq!(occluders(&app, vcx), []);
 
     // Unread messages below show the button wherever the list is scrolled.

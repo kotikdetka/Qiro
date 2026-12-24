@@ -218,7 +218,6 @@ impl QiroApp {
                 .flex()
                 .flex_col()
                 .gap_3()
-                .pr_6()
                 .child(
                     div()
                         .flex()
@@ -302,6 +301,8 @@ impl QiroApp {
             let body = Rc::new(Cell::new(Some(body)));
             dialog
                 .overlay(true)
+                // A question: no ✕ over its heading, Cancel is the way out.
+                .close_button(false)
                 .content(crate::ui::shell::scrollable_dialog_content(
                     move |content, _, _| {
                         let body = body.take().unwrap_or_else(|| div().into_any_element());

@@ -245,8 +245,11 @@
   });
 
   // Focus rings show only while the keyboard is in use (page.css `html.keys`).
-  document.addEventListener('keydown', function () {
-    document.documentElement.classList.add('keys');
+  document.addEventListener('keydown', function (event) {
+    // Not for a shortcut: a screenshot key would ring the menu's first item.
+    if (/^(Tab|Arrow)/.test(event.key)) {
+      document.documentElement.classList.add('keys');
+    }
   }, true);
 
   document.addEventListener('mousedown', function (event) {

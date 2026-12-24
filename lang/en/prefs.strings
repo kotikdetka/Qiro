@@ -61,7 +61,6 @@
 "lng_mac_menu_select_all" = "Select All";
 "lng_mac_menu_services" = "Services";
 "lng_mac_menu_show_all" = "Show All";
-"lng_media_type_groups" = "Groups";
 "lng_menu_contacts" = "Contacts";
 "lng_months#one" = "{count} month";
 "lng_months#other" = "{count} months";
@@ -924,4 +923,4 @@
 "qro_prefs_previews_off" = "off";
 "qro_prefs_allow_sound" = "Allow sound";
 "qro_prefs_bypass_blocking" = "Bypass blocking";
-"qro_prefs_bypass_blocking_about" = "Bypass blocking connects through Telegram's web servers, as its web version does. No other program is needed. Calls still connect directly.";
+"qro_prefs_bypass_blocking_about" = "Bypass blocking connects through Telegram's web servers, as its web version does. No other program is needed. Unless the proxy is disabled, Qiro turns it on by itself when Telegram does not answer directly. Calls still connect directly.";

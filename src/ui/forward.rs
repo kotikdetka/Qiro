@@ -274,51 +274,7 @@ impl QiroApp {
                 StatusNote::info(label)
             },
         );
-        // The banner is the source chat's, where the window shows it: a
-        // window on another chat gets the note only.
-        if self.session().and_then(|s| s.open_chat_id()) == Some(result.from_chat_id) {
-            self.chat_ui.forward_result = Some(result);
-        }
         cx.notify();
-    }
-
-    pub(super) fn forward_success_banner(
-        &self,
-        result: &ForwardResult,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let label = result.success_label();
-        div()
-            .id("forward-success")
-            .flex()
-            .items_center()
-            .justify_between()
-            .gap_2()
-            .px_3()
-            .py_2()
-            .map(|this| crate::ui::chrome::bars::notice_corners(this, self.chrome_metrics()))
-            .bg(success_bg_subtle())
-            .child(
-                div().flex().flex_col().min_w_0().child(
-                    div()
-                        .text_sm()
-                        .font_medium()
-                        .text_color(success())
-                        .truncate()
-                        .child(super::bidi_line::one_line_plain(label)),
-                ),
-            )
-            .child(
-                Button::new("dismiss-forward-success")
-                    .rounded(crate::ui::chrome::bars::action_rounding(
-                        self.chrome_metrics(),
-                    ))
-                    .label(tr(keys::Q_MISC_DISMISS))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.chat_ui.forward_result = None;
-                        cx.notify();
-                    })),
-            )
     }
 
     pub(super) fn forward_selection_banner(

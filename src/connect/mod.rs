@@ -71,6 +71,7 @@ mod messages;
 mod moderation;
 mod paid_messages;
 mod paid_reaction;
+mod worn_gift;
 pub use paid_reaction::PaidAddError;
 mod passkeys;
 mod passkeys_login;

@@ -432,6 +432,9 @@ impl<S: JsonSender> ConnectDriver<S> {
     /// proxy" is the caller's (it enables a list entry).
     pub fn set_proxy_mode(&mut self, managed: ManagedProxy) -> Result<(), ConnectSendError> {
         self.session.settings.proxy.prefs.managed = managed;
+        // A mode picked by hand starts over: the system one tries directly.
+        self.direct = Default::default();
+        self.direct_gave_up.set(false);
         let _ = self.save_proxy_prefs();
         let proxy = &self.session.settings.proxy;
         let anything_on = proxy.enabled().is_some()

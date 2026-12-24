@@ -68,6 +68,7 @@ fn effect_sticker(animation: EffectAnimation) -> StickerItem {
         thumb_file_id: None,
         thumb_width: 0,
         thumb_height: 0,
+        needs_repainting: false,
         premium: None,
     }
 }

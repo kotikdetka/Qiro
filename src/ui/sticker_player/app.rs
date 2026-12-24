@@ -3,6 +3,8 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::super::app::QiroApp;
+use super::super::chat_theme::{list_preview, text_primary};
+use super::super::emoji_ink;
 use super::{
     CLOSE_SLACK, ClipSpec, HeadId, Leaving, Part, Place, StickerView, Upkeep, display_of, edge_for,
 };
@@ -14,7 +16,7 @@ use qiro::locks::lock_or_recover;
 use qiro::power_saving;
 use qiro::sticker_playback::player::{ClipKey, PlayMode, Rest, grid_hz};
 use qiro::sticker_playback::{FitzType, Tint};
-use qiro::telegram::envelope::{DicePhase, StickerFormat};
+use qiro::telegram::envelope::{DicePhase, StickerFormat, StickerItem};
 use std::collections::HashMap;
 use std::future::Future;
 use std::rc::Rc;
@@ -530,30 +532,39 @@ impl QiroApp {
                 .rows
                 .iter()
                 .flatten()
-                .map(|button| button.icon_custom_emoji_id)
-                .filter(|id| *id != 0)
+                .filter(|button| button.icon_custom_emoji_id != 0)
+                .map(|button| {
+                    let ink = super::super::message_payments::keyboard_ink(button.style, cx);
+                    (button.icon_custom_emoji_id, ink)
+                })
                 .collect(),
             _ => Vec::new(),
         };
+        let text_ink = message_ink();
+        // shortcut: one view per emoji id, so an emoji that takes the text
+        // colour and stands both in the text and on a button (or on buttons
+        // of two styles) keeps its first colour; key by ink if it ever shows.
         let wanted: Vec<_> = entities
             .iter()
             .filter_map(|entity| match entity.kind {
-                TextEntityKind::CustomEmoji { custom_emoji_id } => Some(custom_emoji_id),
+                TextEntityKind::CustomEmoji { custom_emoji_id } => {
+                    Some((custom_emoji_id, text_ink))
+                }
                 _ => None,
             })
             .chain(icons)
-            .filter_map(|id| {
+            .filter_map(|(id, ink)| {
                 session
                     .stickers
                     .emoji
                     .custom_emoji_stickers
                     .iter()
                     .find(|item| item.custom_emoji_id == Some(id))
-                    .map(|item| (id, item.file_id, item.format))
+                    .map(|item| (id, item.file_id, item.format, emoji_ink::tint(item, ink)))
             })
             .collect();
         let mode = self.sticker_mode();
-        for (id, file, format) in wanted {
+        for (id, file, format, tint) in wanted {
             if out.contains_key(&id) {
                 continue;
             }
@@ -562,9 +573,8 @@ impl QiroApp {
                 ("message-emoji", message.chat_id.0, message.id.0, id),
             );
             let side = EmojiSide::default().0;
-            if let Some(view) =
-                self.sticker_view(ViewAsk::emoji(file, format, head, mode, side), cx)
-            {
+            let ask = ViewAsk::emoji(file, format, head, mode, side).tinted(tint);
+            if let Some(view) = self.sticker_view(ask, cx) {
                 out.insert(id, view);
             }
         }
@@ -632,8 +642,14 @@ impl QiroApp {
                         custom_emoji_id: id,
                     },
                 };
-                self.custom_emoji_images(&[entity], EmojiSide(icon_side), Part::Chrome, cx)
-                    .remove(&id)
+                self.custom_emoji_images(
+                    &[entity],
+                    text_primary().into(),
+                    EmojiSide(icon_side),
+                    Part::Chrome,
+                    cx,
+                )
+                .remove(&id)
             })
             .flatten();
         (emoji, icon)
@@ -644,6 +660,7 @@ impl QiroApp {
         entities: &[qiro::text::TextEntity],
         cx: &mut Context<QiroApp>,
     ) -> PreviewEmoji {
+        let ink = Hsla::from(list_preview());
         if !self.slices.in_sidebar()
             || super::super::anim_layer::current().is_none()
             || power_saving::on(power_saving::Flag::EmojiChat)
@@ -651,6 +668,7 @@ impl QiroApp {
             return PreviewEmoji {
                 still: self.custom_emoji_images(
                     entities,
+                    ink,
                     super::super::chatlist_style::PREVIEW_EMOJI,
                     Part::Chrome,
                     cx,
@@ -679,7 +697,8 @@ impl QiroApp {
                 continue;
             };
             let head = sidebar_emoji_head(custom_emoji_id);
-            let ask = ViewAsk::emoji(item.file_id, item.format, head, mode, 14.);
+            let ask = ViewAsk::emoji(item.file_id, item.format, head, mode, 14.)
+                .tinted(emoji_ink::tint(item, ink));
             if let Some(view) = self.sticker_view(ask, cx) {
                 out.layered.insert(custom_emoji_id, view);
                 continue;
@@ -689,7 +708,7 @@ impl QiroApp {
                 .and_then(|file| session.media.files.get(&file.0))
                 .and_then(|file| file.usable_path())
                 .and_then(|path| sandboxed_display_path(path, &roots))
-                .map(ImageSource::from);
+                .map(|path| emoji_ink::still(item, path));
             if let Some(still) = still {
                 out.still.insert(custom_emoji_id, still);
             }
@@ -699,10 +718,12 @@ impl QiroApp {
 
     /// Images for the custom emoji among `entities`, `side` points across,
     /// shown in `part` of the window: the frame due now when animated, the
-    /// still meanwhile; unresolved ones are absent.
+    /// still meanwhile; unresolved ones are absent. Emoji that take the
+    /// text colour are drawn in `ink`.
     pub(in crate::ui) fn custom_emoji_images(
         &self,
         entities: &[qiro::text::TextEntity],
+        ink: Hsla,
         side: EmojiSide,
         part: Part,
         cx: &mut Context<QiroApp>,
@@ -727,7 +748,7 @@ impl QiroApp {
                 continue;
             };
             let source = (!power_saving::on(power_saving::Flag::EmojiChat))
-                .then(|| self.custom_emoji_image(item.file_id, item.format, side.0, part, cx))
+                .then(|| self.custom_emoji_image(item, ink, side.0, part, cx))
                 .flatten()
                 .map(ImageSource::from)
                 .or_else(|| {
@@ -735,7 +756,7 @@ impl QiroApp {
                         .and_then(|file| session.media.files.get(&file.0))
                         .and_then(|file| file.usable_path())
                         .and_then(|path| sandboxed_display_path(path, &roots))
-                        .map(ImageSource::from)
+                        .map(|path| emoji_ink::still_in(item, path, Some(ink)))
                 });
             if let Some(source) = source {
                 out.insert(custom_emoji_id, source);
@@ -749,13 +770,13 @@ impl QiroApp {
     /// file there share a head.
     pub(in crate::ui) fn custom_emoji_image(
         &self,
-        id: FileId,
-        format: StickerFormat,
+        item: &StickerItem,
+        ink: Hsla,
         side: f32,
         part: Part,
         cx: &mut Context<QiroApp>,
     ) -> Option<Arc<RenderImage>> {
-        self.custom_emoji_view(id, format, side, part, cx)?
+        self.custom_emoji_view(item, ink, side, part, cx)?
             .frame_now()
     }
 
@@ -763,30 +784,30 @@ impl QiroApp {
     /// to draw.
     pub(in crate::ui) fn custom_emoji_view(
         &self,
-        id: FileId,
-        format: StickerFormat,
+        item: &StickerItem,
+        ink: Hsla,
         side: f32,
         part: Part,
         cx: &mut Context<QiroApp>,
     ) -> Option<StickerView> {
-        let head = HeadId::of(part, ("emoji-image", id.0));
+        let head = HeadId::of(part, ("emoji-image", item.file_id.0));
         let mode = self.sticker_mode();
-        self.sticker_view(ViewAsk::emoji(id, format, head, mode, side), cx)
+        self.sticker_view(emoji_ask(item, ink, head, mode, side), cx)
     }
 
     /// [`Self::custom_emoji_image`] for a cell that is built but not on
     /// screen (list overdraw): the first frame, no ticks.
     pub(in crate::ui) fn custom_emoji_image_parked(
         &self,
-        id: FileId,
-        format: StickerFormat,
+        item: &StickerItem,
+        ink: Hsla,
         side: f32,
         part: Part,
         cx: &mut Context<QiroApp>,
     ) -> Option<Arc<RenderImage>> {
-        let head = HeadId::of(part, ("emoji-image", id.0));
+        let head = HeadId::of(part, ("emoji-image", item.file_id.0));
         let at = PlayMode::At(Duration::ZERO);
-        self.resting_sticker_view(ViewAsk::emoji(id, format, head, at, side), cx)?
+        self.resting_sticker_view(emoji_ask(item, ink, head, at, side), cx)?
             .frame_now()
     }
 
@@ -824,6 +845,18 @@ impl QiroApp {
         self.resting_sticker_view(ViewAsk::sticker(id, format, head, mode, side), cx)?
             .frame_now()
     }
+}
+
+/// The ask of a custom emoji, in `ink` when it takes the text colour.
+fn emoji_ask(item: &StickerItem, ink: Hsla, head: HeadId, mode: PlayMode, side: f32) -> ViewAsk {
+    ViewAsk::emoji(item.file_id, item.format, head, mode, side).tinted(emoji_ink::tint(item, ink))
+}
+
+/// The text colour of the message being drawn.
+pub(in crate::ui) fn message_ink() -> Hsla {
+    super::super::chat_palette::on_fill_text()
+        .unwrap_or_else(text_primary)
+        .into()
 }
 
 /// The head of sticker `file` in a panel, a suggestion or a picker: one per

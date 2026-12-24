@@ -101,7 +101,7 @@ impl QiroApp {
                 .min_h(px(KEYBOARD_BUTTON_HEIGHT))
                 .when(fill, |line| line.flex_1());
             for (button_index, button) in row.iter().enumerate() {
-                let icon = self.keyboard_icon(button.icon_custom_emoji_id, cx);
+                let icon = self.keyboard_icon(button, cx);
                 line = line.child(
                     Self::custom_keyboard_button(
                         chat_id,
@@ -209,7 +209,8 @@ impl QiroApp {
     /// A reply keyboard button's custom emoji, 18px: the frame due now
     /// (animated), the still meanwhile; None when it has none or it hasn't
     /// loaded.
-    fn keyboard_icon(&self, id: i64, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn keyboard_icon(&self, button: &KeyboardButton, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let id = button.icon_custom_emoji_id;
         if id == 0 {
             return None;
         }
@@ -223,6 +224,7 @@ impl QiroApp {
         let source = self
             .custom_emoji_images(
                 &[entity],
+                super::message_payments::keyboard_ink(button.style, cx),
                 crate::ui::chatlist_style::PREVIEW_EMOJI,
                 crate::ui::sticker_player::Part::Chrome,
                 cx,

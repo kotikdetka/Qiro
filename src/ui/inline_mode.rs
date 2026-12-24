@@ -19,7 +19,7 @@ use crate::ui::status_note::StatusNote;
 use gpui_kit::gpui::{AnyElement, Context, Window};
 use qiro::composer::inline_query_trigger;
 use qiro::inline_grid::layout_results;
-use qiro::lang::{keys, tr, tr_with};
+use qiro::lang::{keys, tr};
 use qiro::state::{InlineBotResolve, InlineQueryFetch, InlineQuerySlot};
 use qiro::telegram::envelope::{InlineQueryResultSummary, InlineQueryResultsButton};
 use std::time::Duration;
@@ -86,23 +86,24 @@ impl QiroApp {
 }
 
 /// The panel's content for the current trigger. `None` when there is no
-/// `@bot` trigger (the dropdown stays closed).
+/// `@bot` trigger or the name is no inline bot (the dropdown stays closed).
 pub(super) fn inline_view(app: &QiroApp, cx: &Context<QiroApp>) -> Option<InlineView> {
     let text = app.composer.read(cx).value().to_string();
     let (username, query) = inline_query_trigger(&text)?;
     let session = app.session()?;
     let view = match app.inline_bot_for(username) {
-        None | Some(InlineBotResolve::Resolving { .. }) => {
-            InlineView::Status(tr_with(keys::Q_MEDIA_RESOLVING, &[("username", username)]))
-        }
-        Some(InlineBotResolve::Failed { reason, .. }) => InlineView::Status(reason.clone()),
-        Some(InlineBotResolve::Resolved {
-            is_inline: Some(false),
-            ..
-        }) => InlineView::Status(tr_with(
-            keys::Q_MEDIA_INLINE_UNSUPPORTED,
-            &[("username", username)],
-        )),
+        // tdesktop: only an inline bot has a panel. Anyone else is a row of
+        // the mention menu (`mentioned_by_name`).
+        None
+        | Some(
+            InlineBotResolve::Resolving { .. }
+            | InlineBotResolve::NotBot { .. }
+            | InlineBotResolve::Failed { .. }
+            | InlineBotResolve::Resolved {
+                is_inline: Some(false),
+                ..
+            },
+        ) => return None,
         // `is_inline` is `Some(true)` (cache-verified) or `None`
         // (`searchPublicChat` answer without a user object — the query
         // attempt itself is the capability check).
@@ -172,27 +173,22 @@ impl QiroApp {
             None | Some(InlineBotResolve::Failed { .. })
         );
         if unknown {
-            self.resolve_inline_bot(username);
-            // The query goes out once the bot is known (`progress_inline_mode`).
-            self.chat_ui.inline.open_waiting();
-            cx.notify();
-            return;
+            self.ask_inline_bot(username);
         }
         // Same username: only bots with inline mode (or unknown
         // capability) get a debounced query.
-        let proceed = matches!(
-            self.inline_bot_for(username),
+        match self.inline_bot_for(username) {
             Some(InlineBotResolve::Resolved {
                 is_inline: Some(true) | None,
                 ..
-            })
-        );
-        self.chat_ui.inline.open();
-        if !proceed {
-            cx.notify();
-            return;
+            }) => {
+                self.chat_ui.inline.open();
+                self.maybe_dispatch_inline_query(username, query, cx);
+            }
+            // The query goes out once the bot is known (`progress_inline_mode`).
+            Some(InlineBotResolve::Resolving { .. }) => self.chat_ui.inline.open_waiting(),
+            _ => self.chat_ui.inline.close(),
         }
-        self.maybe_dispatch_inline_query(username, query, cx);
         cx.notify();
     }
 
@@ -245,6 +241,8 @@ impl QiroApp {
             };
             if waits {
                 self.chat_ui.inline.wait_for_session();
+            } else {
+                self.chat_ui.inline.close();
             }
             return;
         }
@@ -253,22 +251,12 @@ impl QiroApp {
 
     /// Resolve `@username`: local user-cache hit short-circuits (no
     /// request); otherwise `searchPublicChat` via the driver.
-    fn resolve_inline_bot(&mut self, username: &str) {
-        self.ask_inline_bot(username);
-    }
-
     fn ask_inline_bot(&mut self, username: &str) {
         let hit = self.session().and_then(|session| {
             session
                 .users
                 .values()
-                .find(|user| {
-                    user.username.eq_ignore_ascii_case(username)
-                        || user
-                            .active_usernames
-                            .iter()
-                            .any(|active| active.eq_ignore_ascii_case(username))
-                })
+                .find(|user| user.has_username(username))
                 .map(|user| (user.id, user.is_bot, user.is_inline))
         });
         let Some(live) = self.live.as_mut() else {
@@ -279,9 +267,8 @@ impl QiroApp {
                 live.driver
                     .session
                     .bots
-                    .set_inline_bot(InlineBotResolve::Failed {
+                    .set_inline_bot(InlineBotResolve::NotBot {
                         username: username.to_string(),
-                        reason: tr_with(keys::Q_MEDIA_INLINE_NOT_BOT, &[("username", username)]),
                     });
             }
             Some((user_id, true, is_inline)) => {
@@ -301,7 +288,6 @@ impl QiroApp {
                         .bots
                         .set_inline_bot(InlineBotResolve::Failed {
                             username: username.to_string(),
-                            reason: tr(keys::Q_MEDIA_COULD_NOT_LOOK_UP_THE).to_string(),
                         });
                 }
             }

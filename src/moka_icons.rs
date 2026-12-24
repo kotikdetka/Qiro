@@ -51,6 +51,12 @@ pub(crate) fn get(path: &str) -> Option<&'static [u8]> {
         "icons/face-slightly-smiling.svg" => {
             include_bytes!("../assets/icons/moka/face-slightly-smiling.svg")
         }
+        "icons/caption-hide.svg" => include_bytes!("../assets/icons/moka/caption-hide.svg"),
+        "icons/caption-show.svg" => include_bytes!("../assets/icons/moka/caption-show.svg"),
+        "icons/document-fill.svg" => include_bytes!("../assets/icons/moka/document-fill.svg"),
+        "icons/heart-fill.svg" => include_bytes!("../assets/icons/moka/heart-fill.svg"),
+        "icons/heart-line.svg" => include_bytes!("../assets/icons/moka/heart-line.svg"),
+        "icons/soundcloud.svg" => include_bytes!("../assets/icons/moka/soundcloud.svg"),
         "icons/file.svg" => include_bytes!("../assets/icons/moka/file.svg"),
         "icons/file-text.svg" => include_bytes!("../assets/icons/moka/file-text.svg"),
         "icons/flag.svg" => include_bytes!("../assets/icons/moka/flag.svg"),
@@ -155,6 +161,22 @@ pub(crate) fn get(path: &str) -> Option<&'static [u8]> {
         "icons/user-plus.svg" => include_bytes!("../assets/icons/moka/user-plus.svg"),
         "icons/user-round.svg" => include_bytes!("../assets/icons/moka/user-round.svg"),
         "icons/user-round-plus.svg" => include_bytes!("../assets/icons/moka/user-round-plus.svg"),
+        "icons/input-forward.svg" => include_bytes!("../assets/icons/moka/input-forward.svg"),
+        "icons/input-reply-settings.svg" => {
+            include_bytes!("../assets/icons/moka/input-reply-settings.svg")
+        }
+        "icons/input-reply-quote.svg" => {
+            include_bytes!("../assets/icons/moka/input-reply-quote.svg")
+        }
+        "icons/input-edit.svg" => include_bytes!("../assets/icons/moka/input-edit.svg"),
+        "icons/input-link-settings.svg" => {
+            include_bytes!("../assets/icons/moka/input-link-settings.svg")
+        }
+        "icons/show-in-chat.svg" => include_bytes!("../assets/icons/moka/show-in-chat.svg"),
+        "icons/tile-reply.svg" => include_bytes!("../assets/icons/moka/tile-reply.svg"),
+        "icons/tile-bin.svg" => include_bytes!("../assets/icons/moka/tile-bin.svg"),
+        "icons/tile-incognito.svg" => include_bytes!("../assets/icons/moka/tile-incognito.svg"),
+        "icons/name-show.svg" => include_bytes!("../assets/icons/moka/name-show.svg"),
         "icons/user-x.svg" => include_bytes!("../assets/icons/moka/user-x.svg"),
         "icons/users.svg" => include_bytes!("../assets/icons/moka/users.svg"),
         "icons/users-round.svg" => include_bytes!("../assets/icons/moka/users-round.svg"),

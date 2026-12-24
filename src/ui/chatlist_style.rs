@@ -5,7 +5,6 @@
 
 use super::message_text::MONO_FONT;
 use super::*;
-use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::chatlist_style::{PreviewPiece, VisualPiece, visual_pieces};
@@ -65,9 +64,8 @@ pub(crate) fn chat_list_preview_line(
     entities: &[TextEntity],
     // Images for the preview's custom emoji (animated when decoded).
     emoji: &std::collections::HashMap<i64, ImageSource>,
-    cx: &mut Context<QiroApp>,
+    ink: Hsla,
 ) -> AnyElement {
-    let muted = cx.theme().muted_foreground;
     chat_list_preview_line_layered(
         icon,
         preview,
@@ -75,7 +73,7 @@ pub(crate) fn chat_list_preview_line(
         emoji,
         &std::collections::HashMap::new(),
         None,
-        muted,
+        ink,
     )
 }
 

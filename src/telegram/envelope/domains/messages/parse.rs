@@ -80,10 +80,13 @@ pub(crate) fn parse_messages_payload(
             },
         )),
         "updateMessageContent" => {
-            let (content, files) = parse_content(value.get("new_content"));
+            let (mut content, files) = parse_content(value.get("new_content"));
+            let chat_id = ChatId(int53(value.get("chat_id"))?);
+            // The message has its reply already; only the quote goes.
+            let _ = crate::ghost_reply::unpack(chat_id, &mut content);
             Ok(EnvelopePayload::Messages(
                 MessagesPayload::UpdateMessageContent {
-                    chat_id: ChatId(int53(value.get("chat_id"))?),
+                    chat_id,
                     message_id: MessageId(int53(value.get("message_id"))?),
                     content,
                     files,

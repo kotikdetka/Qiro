@@ -11,7 +11,6 @@ use gpui_kit::*;
 use qiro::ids::FileId;
 use qiro::lang::{keys, tr};
 use qiro::telegram::envelope::StickerItem;
-use std::path::PathBuf;
 
 const DOWNLOAD_CELLS: usize = 240;
 
@@ -30,7 +29,7 @@ impl QiroApp {
         cx.notify();
     }
 
-    pub(super) fn ai_emoji_still(&self, id: i64) -> Option<PathBuf> {
+    pub(super) fn ai_emoji_still(&self, id: i64) -> Option<ImageSource> {
         if id <= 0 {
             return None;
         }

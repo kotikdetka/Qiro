@@ -193,7 +193,7 @@ impl QiroApp {
                         .id(SharedString::from(format!("my-chat-{}", chat_id.0)))
                         .flex()
                         .items_center()
-                        .gap_3()
+                        .gap(px(16.))
                         .h(px(56.))
                         .px_2()
                         .rounded(px(12.))
@@ -204,27 +204,12 @@ impl QiroApp {
                             row.photo.as_deref(),
                             42.,
                         ))
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .min_w_0()
-                                .flex_1()
-                                .child(
-                                    div()
-                                        .text_size(px(15.))
-                                        .font_semibold()
-                                        .truncate()
-                                        .child(row.title),
-                                )
-                                .child(
-                                    div()
-                                        .text_size(px(13.))
-                                        .text_color(muted)
-                                        .truncate()
-                                        .child(row.subtitle),
-                                ),
-                        )
+                        .child(crate::ui::chrome::person_row::person_lines(
+                            row.title,
+                            row.subtitle,
+                            false,
+                            cx,
+                        ))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.close_my_chats();
                             this.select_listed_chat(chat_id, window, cx);

@@ -520,7 +520,7 @@ impl QiroApp {
         let visual = |emoji: i64, size: f32| -> AnyElement {
             match sticker_for(emoji) {
                 Some(sticker) if emoji != 0 => match path_for(sticker) {
-                    Some(path) => img(path)
+                    Some(path) => img(crate::ui::emoji_ink::still(sticker, path))
                         .w(px(size))
                         .h(px(size))
                         .object_fit(ObjectFit::Contain)

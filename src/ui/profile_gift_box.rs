@@ -111,8 +111,20 @@ impl QiroApp {
         cx.notify();
     }
 
+    /// The gift its box shows: a clicked one, else the one behind a
+    /// clicked emoji status.
+    fn shown_profile_gift(&self) -> Option<&ReceivedGift> {
+        self.payments
+            .profile_gift
+            .as_deref()
+            .or_else(|| self.session()?.payments.hub.worn_gift.gift())
+    }
+
     pub(super) fn close_profile_gift(&mut self, cx: &mut Context<Self>) {
         self.payments.profile_gift = None;
+        if let Some(hub) = self.hub_mut() {
+            hub.worn_gift = Default::default();
+        }
         cx.notify();
     }
 
@@ -129,7 +141,7 @@ impl QiroApp {
         let close_app = app.clone();
         let ok_app = app.clone();
         app.update(cx, |this, cx| {
-            let Some(gift) = this.payments.profile_gift.clone() else {
+            let Some(gift) = this.shown_profile_gift().cloned() else {
                 return dialog.on_close(on_close);
             };
             let roots = this.media_display_roots();
@@ -481,7 +493,7 @@ crate::ui::shell::register_dialogs! {
     /// One gift of a profile's Gifts grid.
     ProfileGift => DialogSpec::new(
         3859,
-        |app| app.payments.profile_gift.is_some(),
+        |app| app.shown_profile_gift().is_some(),
         QiroApp::build_profile_gift_dialog,
     )
     .close(|app, _, cx| app.close_profile_gift(cx)),

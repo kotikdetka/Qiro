@@ -26,6 +26,7 @@ impl PaymentsPurpose {
             | Self::GetBankCardInfo
             | Self::GetCollectibleInfo
             | Self::GetGiftValueInfo
+            | Self::GetWornGift
             | Self::GetTonExplorerUrl
             | Self::GetGiveawayInfo
             | Self::GetPremiumGiveawayOptions

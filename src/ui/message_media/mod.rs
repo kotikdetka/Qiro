@@ -44,12 +44,12 @@ pub(super) use call::call_card;
 pub(super) use cards::{ContactCardState, contact_row};
 pub(super) use dice::dice_row;
 pub(super) use document::{
-    DocOrigin, action_disc, bubble_accent, document_chip, download_display_name, format_bytes,
-    inline_link,
+    DocOrigin, action_disc, bubble_accent, document_chip, document_glyph, download_display_name,
+    format_bytes, inline_link,
 };
 pub(super) use layout::{
-    MediaCorners, MediaDisc, MediaFrameKind, bubble_outer_width, download_fraction,
-    leads_with_media, media_content_width, media_disc, media_frame_for, single_media_frame,
+    MediaCorners, MediaDisc, MediaFrameKind, bubble_outer_width, caption_width_with_pill,
+    download_fraction, leads_with_media, media_disc, media_frame_for, single_media_frame,
     single_media_width,
 };
 pub(super) use location::{location_row, venue_row};
@@ -57,13 +57,17 @@ pub(super) use picture_file::picture_file_attachment;
 pub(super) use scrubber::{AudioScrubber, HoverHandler, ScrubberFace, waveform_canvas};
 pub(super) use sticker::{sticker_attachment, sticker_box};
 pub(super) use story_card::{expired_mention_text, story_mention_extras};
-pub(super) use surfaces::{clip_tile, fading_spoiler, spoiler_cover, spoiler_surface, video_badge};
+pub(super) use surfaces::{
+    blurred_file, blurred_preview, clip_tile, fading_spoiler, spoiler_cover, spoiler_surface,
+    video_badge,
+};
 pub(super) use video_note::{VIDEO_NOTE_DIAMETER, video_note_attachment};
 pub(super) use visual::{animation_attachment, photo_attachment, video_attachment};
 
 use layout::MEDIA_VISUAL_GROUP;
 use surfaces::{
-    gif_badge, inline_surface, live_tile, note_duration_badge, round_inline_surface, unseen_ring,
+    blurred_under, gif_badge, inline_surface, live_tile, note_duration_badge, round_inline_surface,
+    unseen_ring,
 };
 
 pub(super) fn photo_display_path(

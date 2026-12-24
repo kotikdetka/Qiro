@@ -80,6 +80,9 @@ pub enum PaymentsPurpose {
     /// `getUpgradedGiftValueInfo` for the unique gift box's Value row.
     /// Response is `upgradedGiftValueInfo`.
     GetGiftValueInfo,
+    /// `getUpgradedGift` for the gift worn as a clicked emoji status.
+    /// Response is `upgradedGift`.
+    GetWornGift,
     /// `getApplicationConfig` for `ton_blockchain_explorer_url`, asked
     /// when a TON address menu opens. Response is `jsonValueObject`.
     GetTonExplorerUrl,
@@ -223,6 +226,7 @@ flat_purposes!(Payments(PaymentsPurpose) {
     GetBankCardInfo,
     GetCollectibleInfo,
     GetGiftValueInfo,
+    GetWornGift,
     GetTonExplorerUrl,
     CheckPremiumGiftCode,
     ApplyPremiumGiftCode,

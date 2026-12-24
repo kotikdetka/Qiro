@@ -106,6 +106,12 @@ impl Session {
                 }
             }
             Some(RequestPurpose::GetGiftValueInfo) => self.apply_gift_value_error(err, pending),
+            Some(RequestPurpose::GetWornGift) => {
+                if extra.is_some_and(|id| self.payments.hub.worn_gift.waits_for(id)) {
+                    self.payments.hub.worn_gift = Default::default();
+                    self.payments.notify(NoticeKind::Error, error_reason(err));
+                }
+            }
             Some(RequestPurpose::CheckPremiumGiftCode | RequestPurpose::ApplyPremiumGiftCode) => {
                 self.apply_gift_code_error(err, pending);
             }

@@ -282,6 +282,7 @@ fn message_emoji_packs_are_distinct_and_skip_unresolved_emoji() {
         thumb_file_id: None,
         thumb_width: 0,
         thumb_height: 0,
+        needs_repainting: false,
         premium: None,
     };
     session.stickers.emoji.custom_emoji_stickers =

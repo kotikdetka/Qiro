@@ -458,6 +458,10 @@ impl Render for QiroApp {
             .when_some(self.instant_view_overlay(cx), |this, overlay| {
                 this.child(overlay)
             })
+            // The full-screen music player.
+            .when_some(self.music_overlay(window, cx), |this, layer| {
+                this.child(layer)
+            })
             .when(self.viewer.state.is_open(), |this| {
                 this.child(self.media_viewer_overlay(window, cx))
             })

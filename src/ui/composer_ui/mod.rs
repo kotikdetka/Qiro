@@ -3,7 +3,6 @@
 
 use super::app::QiroApp;
 use super::demo::{demo_file_json, demo_thumb_png_path};
-use super::pressable::PressableDiv;
 use super::*;
 use crate::ui::glass::{GlassRole, GlassSurface as _};
 use crate::ui::status_note::StatusNote;
@@ -113,6 +112,7 @@ pub(super) fn apply_ready_sticker_playback(
                 thumb_file_id: None,
                 thumb_width: 0,
                 thumb_height: 0,
+                needs_repainting: false,
                 premium: None,
             });
     }
@@ -262,14 +262,29 @@ pub(super) struct BarClicks {
     pub(super) run: std::rc::Rc<dyn Fn(qiro::composer::BarAction, &mut Window, &mut App)>,
 }
 
-/// [`composer_context_bar`] with a rendered preview (custom emoji, quotes)
-/// and, for replied-to or edited media, a small rounded thumbnail
-/// (`st::historyReplyPreview`) ahead of the text.
+/// A composer bar's height (`historyReplyHeight`, measured 40).
+pub(in crate::ui) const BAR_HEIGHT: f32 = 40.;
+
+/// The first line of a composer bar, and the second: 13 on 16.
+fn bar_line(text: AnyElement, ink: Hsla) -> Div {
+    div()
+        .min_w_0()
+        .truncate()
+        .text_size(px(13.))
+        .line_height(px(16.))
+        .text_color(ink)
+        .child(text)
+}
+
+/// One bar over the composer (tdesktop `FieldHeader`), 40 tall: the accent
+/// icon with the text at 53 (`historyReplySkip`), for replied-to or edited
+/// media a small rounded thumbnail (`st::historyReplyPreview`) ahead of the
+/// text, then `trailing` and a thin ✕ in a square seat. `preview` is a
+/// single line in the main text colour (`historyComposeAreaFg`).
 #[allow(clippy::too_many_arguments)]
 fn composer_context_bar_rich(
     id: &'static str,
-    icon: gpui_kit::assets::IconName,
-    color: Hsla,
+    icon: &'static str,
     title: impl Into<SharedString>,
     preview: AnyElement,
     thumb: Option<AnyElement>,
@@ -277,19 +292,28 @@ fn composer_context_bar_rich(
     close: Button,
     clicks: Option<BarClicks>,
     cx: &App,
-) -> impl IntoElement {
+) -> Stateful<Div> {
     use qiro::composer::{BarClick, bar_click_action};
-    let body = div()
+    let color: Hsla = accent().into();
+    // The icon and text are one target; the trailing buttons are not.
+    let target = div()
+        .id((id, 1usize))
+        .test_support()
         .flex()
-        .items_center()
-        // `st::msgReplyBarSkip`.
-        .gap(px(10.))
         .flex_1()
+        .h_full()
         .min_w_0()
-        .pl_2()
-        .border_l_2()
-        .border_color(color)
-        .children(thumb)
+        .items_center()
+        .pl(px(6.))
+        .rounded_full()
+        .child(
+            div()
+                .flex_none()
+                .w(px(47.))
+                .child(Icon::empty().path(icon).size(px(32.)).text_color(color)),
+        )
+        // `st::msgReplyBarSkip`.
+        .children(thumb.map(|thumb| div().flex_none().mr(px(10.)).child(thumb)))
         .child(
             div()
                 .flex()
@@ -297,31 +321,14 @@ fn composer_context_bar_rich(
                 .flex_1()
                 .min_w_0()
                 .child(
-                    div()
-                        .text_sm()
-                        .font_semibold()
-                        .text_color(color)
-                        .truncate()
-                        .child(super::bidi_line::name_line(title.into())),
+                    bar_line(
+                        super::bidi_line::name_line(title.into()).into_any_element(),
+                        color,
+                    )
+                    .font_semibold(),
                 )
-                .child(
-                    div()
-                        .min_w_0()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(preview),
-                ),
-        );
-    // The icon and text are one target; the trailing buttons are not.
-    let target = div()
-        .id((id, 1usize))
-        .test_support()
-        .flex()
-        .flex_1()
-        .min_w_0()
-        .items_center()
-        .gap_3()
-        .child(crate::ui::pressable::row_icon(icon).text_color(color))
-        .child(body)
+                .child(bar_line(preview, cx.theme().foreground)),
+        )
         .when_some(clicks, |this, clicks| {
             let (kind, run) = (clicks.kind, clicks.run);
             let on_right = run.clone();
@@ -346,14 +353,25 @@ fn composer_context_bar_rich(
         });
     div()
         .id(id)
+        .relative()
+        .w_full()
+        .h(px(BAR_HEIGHT))
         .flex()
         .items_center()
-        .gap_3()
-        .px_2()
-        .py_1()
         .child(target)
-        .when_some(trailing, |this, trailing| this.child(trailing))
+        .children(trailing)
         .child(close)
+}
+
+/// The ✕ of a composer bar: a thin glyph, its centre 20 from the edge.
+pub(in crate::ui) fn bar_close_button(id: &'static str, label: &'static str, cx: &App) -> Button {
+    Button::new(id)
+        .icon(Icon::new(IconName::X).size(px(14.)))
+        .custom(still_icon_button(cx))
+        .flex_none()
+        .size(px(BAR_HEIGHT))
+        .tooltip(label)
+        .accessibility_label(label)
 }
 
 impl QiroApp {
@@ -497,24 +515,11 @@ impl QiroApp {
             return None;
         }
         let selected = self.composer_ui.mention_selected.min(items.len() - 1);
-        let mut list = div()
-            .id("mention-menu")
-            .occlude()
-            .role(gpui_kit::Role::ListBox)
-            .aria_label(tr(keys::Q_CHAT_MENTION_SUGGESTIONS))
-            .flex()
-            .flex_col()
-            .max_w(px(440.))
-            .mx_4()
-            .mb_2()
-            .p_1()
-            .rounded(px(16.))
-            .border_1()
-            .glass_or(GlassRole::Menu, cx, |this| {
-                this.border_color(cx.theme().border)
-                    .bg(cx.theme().popover)
-                    .shadow_md()
-            });
+        let query = self
+            .mention_trigger(cx)
+            .map(|(_, query)| query)
+            .unwrap_or_default();
+        let mut rows = Vec::with_capacity(items.len());
         for (index, (user_id, name, username)) in items.into_iter().enumerate() {
             let photo = self
                 .session()
@@ -527,20 +532,16 @@ impl QiroApp {
             } else {
                 format!("{name} @{username}")
             };
-            list = list.child(
-                div()
-                    .id(("mention-item", index as u64))
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .px_2()
-                    .py_1()
-                    .rounded(px(16.))
+            // The part of the username typed so far is in the accent.
+            let typed = if username.to_lowercase().starts_with(&query.to_lowercase()) {
+                query.chars().count()
+            } else {
+                0
+            };
+            rows.push(
+                suggest_row(("mention-item", index as u64), index == selected, cx)
                     .role(gpui_kit::Role::ListBoxOption)
                     .aria_label(label)
-                    .cursor_pointer()
-                    .when(index == selected, |this| this.bg(cx.theme().selection))
-                    .hover(|style| style.bg(cx.theme().accent))
                     // On press: the composer's blur closes this menu
                     // before a click could land.
                     .on_mouse_down(
@@ -554,32 +555,36 @@ impl QiroApp {
                     .child(super::message_text::kit_avatar_element(
                         &name,
                         photo.as_deref(),
-                        px(28.),
+                        px(suggest_panel::PHOTO),
                     ))
                     .child(
                         div()
-                            .text_sm()
-                            .font_medium()
+                            .min_w_0()
+                            .font_semibold()
                             .truncate()
                             .child(super::bidi_line::name_line(name)),
                     )
                     .when(!username.is_empty(), |this| {
-                        this.child(
-                            div()
-                                .text_sm()
-                                .text_color(cx.theme().muted_foreground)
-                                .truncate()
-                                .child(format!("@{username}")),
-                        )
-                    }),
+                        this.child(typed_name('@', &username, typed, cx))
+                    })
+                    .into_any_element(),
             );
         }
-        Some(list.into_any_element())
+        Some(suggest_panel(
+            "mention-menu",
+            tr(keys::Q_CHAT_MENTION_SUGGESTIONS),
+            &self.composer_ui.list_scroll,
+            rows,
+            cx,
+        ))
     }
 }
 
 mod bar_slide;
 mod command_menu_view;
 mod send_sticker_pick;
+mod suggest_panel;
 mod text_limit;
+pub(in crate::ui) use send_sticker_pick::LinkBar;
+pub(in crate::ui) use suggest_panel::{suggest_panel, suggest_row, typed_name};
 pub(in crate::ui) use text_limit::TextLimitMemo;

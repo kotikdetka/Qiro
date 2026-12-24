@@ -39,6 +39,15 @@ impl QiroApp {
         let chat_prefs = Self::load_chat_prefs();
         qiro::extras::apply_ghost(&chat_prefs.ghost);
         qiro::extras::apply_chats(chat_prefs.chats);
+        // The switches are process-wide and tests share one process: a test
+        // of kept messages turns them on itself.
+        #[cfg(test)]
+        let chat_prefs = {
+            let mut prefs = chat_prefs;
+            prefs.history.save_deleted = false;
+            prefs.history.save_edited = false;
+            prefs
+        };
         qiro::kept_history::apply_history(chat_prefs.history);
         qiro::inline_calc::apply(chat_prefs.inline);
         qiro::dot_commands::apply(chat_prefs.commands);

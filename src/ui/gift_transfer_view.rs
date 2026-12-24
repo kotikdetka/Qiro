@@ -31,7 +31,7 @@ use std::rc::Rc;
 /// Rows drawn at once; the search narrows the rest.
 const ROWS_MAX: usize = 150;
 /// The row avatar (tdesktop `peerListItem.photoSize`).
-const AVATAR: f32 = 40.;
+const AVATAR: f32 = 42.;
 
 /// One step of the picker as the dialog shows it.
 pub(super) struct StageView {
@@ -245,25 +245,19 @@ fn pick_view(
                 }))
                 .child(
                     h_flex()
-                        .gap_3()
+                        .gap(px(16.))
                         .min_w_0()
                         .child(kit_avatar_element(
                             &person.name,
                             photo.as_deref(),
                             px(AVATAR),
                         ))
-                        .child(
-                            v_flex()
-                                .min_w_0()
-                                .child(div().text_sm().font_medium().truncate().child(person.name))
-                                .child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(muted)
-                                        .truncate()
-                                        .child(person.status),
-                                ),
-                        ),
+                        .child(crate::ui::chrome::person_row::person_lines(
+                            person.name,
+                            person.status,
+                            false,
+                            cx,
+                        )),
                 ),
         );
     }

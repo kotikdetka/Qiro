@@ -475,7 +475,7 @@ impl QiroApp {
 
     /// A downloaded still for custom emoji `id`, if resolved. Never animates
     /// and never asks for frame ticks.
-    pub(super) fn custom_emoji_still(&self, id: i64) -> Option<std::path::PathBuf> {
+    pub(super) fn custom_emoji_still(&self, id: i64) -> Option<ImageSource> {
         let item = self
             .session()?
             .stickers

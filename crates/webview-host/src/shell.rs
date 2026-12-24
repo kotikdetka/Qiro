@@ -55,6 +55,21 @@ mod tests {
         assert!(asset("../Cargo.toml").is_none());
     }
 
+    /// The icons are alpha masks: a PNG with no alpha channel is a square.
+    #[test]
+    fn every_menu_icon_has_an_alpha_channel() {
+        let pictures: Vec<&str> = ICONS_CSS.split("data:image/png;base64,").skip(1).collect();
+        assert!(!pictures.is_empty());
+        for picture in pictures {
+            // Bytes 24..27 of the file: bit depth 8, then colour type 4 or 6.
+            let header = picture.get(32..36).unwrap_or_default();
+            assert!(
+                header.starts_with("CAQ") || header.starts_with("CAY"),
+                "{header}"
+            );
+        }
+    }
+
     #[test]
     fn shell_has_strict_csp_and_no_iframe() {
         assert!(!INDEX_HTML.contains("<iframe"));

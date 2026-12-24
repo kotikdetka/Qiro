@@ -222,13 +222,26 @@ const INIT_SCRIPT_TEMPLATE: &str = r#"(function () {
 /// a per-instance IPC `token`.
 pub fn init_script(token: &str) -> String {
     let token_js = serde_json::to_string(token).unwrap_or_else(|_| "\"\"".to_string());
-    INIT_SCRIPT_TEMPLATE
+    let bridge = INIT_SCRIPT_TEMPLATE
         .replace("__QIRO_TOKEN__", &token_js)
         .replace(
             "__QIRO_MAX_PENDING__",
             &MAX_PENDING_RECEIVE_EVENTS.to_string(),
-        )
+        );
+    format!("{bridge}\n{HIDE_SCROLLBARS}")
 }
+
+/// Mini apps scroll without a scrollbar, as on a phone. Runs in frames too.
+/// A constructed sheet is not subject to the page's CSP, unlike a `<style>`.
+const HIDE_SCROLLBARS: &str = r#"(function () {
+  try {
+    var sheet = new CSSStyleSheet();
+    sheet.replaceSync('* { scrollbar-width: none !important; }' +
+      '::-webkit-scrollbar { display: none !important; }');
+    document.adoptedStyleSheets = document.adoptedStyleSheets.concat(sheet);
+  } catch (e) {
+  }
+})();"#;
 
 /// Parsed IPC message received from the untrusted `bot` web view.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -416,6 +429,7 @@ mod tests {
         assert!(js.contains("t: 'webapp'"));
         assert!(js.contains("web_app_close"));
         assert!(js.contains("requestFullscreen"));
+        assert!(js.contains("scrollbar-width: none"));
     }
 
     #[test]

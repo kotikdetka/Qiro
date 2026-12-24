@@ -126,6 +126,22 @@ pub(crate) fn load_cursor(style: CursorStyle) -> Option<HCURSOR> {
     )
 }
 
+/// QIRO: turns off the border line, the rounding and the shadow that Windows
+/// draws around a window. Windows 10 knows only the last; errors don't matter.
+pub(crate) fn remove_system_frame(hwnd: HWND) {
+    let set = |attribute, value: u32| unsafe {
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            attribute,
+            &value as *const _ as _,
+            std::mem::size_of::<u32>() as u32,
+        );
+    };
+    set(DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE);
+    set(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND.0 as u32);
+    set(DWMWA_NCRENDERING_POLICY, DWMNCRP_DISABLED.0 as u32);
+}
+
 /// This function is used to configure the dark mode for the window built-in title bar.
 pub(crate) fn configure_dwm_dark_mode(hwnd: HWND, appearance: WindowAppearance) {
     let dark_mode_enabled: BOOL = match appearance {

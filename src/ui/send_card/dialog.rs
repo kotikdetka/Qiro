@@ -19,7 +19,7 @@
 //! photo editor covers the window while the box steps aside.
 #![deny(clippy::indexing_slicing)]
 
-use super::layout::{BoxRows, MOSAIC_WIDTH, TrayLayout, media_room, scroll_room};
+use super::layout::{MOSAIC_WIDTH, TrayLayout, scroll_room};
 use super::options::tray_title;
 use crate::ui::app::{PaneMode, QiroApp};
 use crate::ui::composer_sends::SendOnce;
@@ -135,75 +135,72 @@ impl QiroApp {
         }
     }
 
-    /// What the box shows above the caption: the files as they will be
-    /// sent, then every send option. In a box that may stand `box_max`
-    /// tall the previews take what the rest leaves, so a short window
-    /// shrinks them before any option row scrolls out of view.
-    fn send_box_body(&self, box_max: Pixels, cx: &mut Context<Self>) -> AnyElement {
+    /// The files as they will be sent, on the box itself: no card around
+    /// them.
+    fn send_box_previews(&self, cx: &mut Context<Self>) -> AnyElement {
         let layout = TrayLayout::of(
             self.pending_attachments(),
             self.composer_group_media_effective(),
         );
-        let rows = self.send_card_option_rows(cx);
-        let room = media_room(
-            f32::from(box_max) as i32,
-            BoxRows {
-                options: rows.len(),
-                files: layout.files.len(),
-                caption_lines: self.caption_lines(cx),
-            },
-        );
-        let theme = cx.theme();
-        let (surface, accent, line): (Hsla, Hsla, Hsla) = (
-            theme.tokens.group_box.into(),
-            theme.primary,
-            theme.muted_foreground.opacity(40. / 255.),
-        );
-        // mokaGram: the media stand on the box itself, no card around them.
-        let previews = div()
+        let accent = cx.theme().primary;
+        div()
             .id("send-box-previews")
             .debug_selector(|| "send-box-previews".to_string())
+            .w(px(MOSAIC_WIDTH as f32 + 2.))
             .flex()
             .flex_col()
             .items_center()
             .gap_2()
-            .rounded(px(22.))
+            .rounded(px(7.))
             .border_1()
             .border_color(transparent_black())
             // Files dragged over the previews will join them
             // (`send_box_drop_layer` takes the drop).
             .drag_over::<ExternalPaths>(move |style, _, _, _| style.border_color(accent))
-            .children(self.send_card_media(&layout, layout.max_height(room), cx))
-            .children(self.send_card_files(&layout, cx));
-        div()
-            .id("send-box-body")
-            .flex()
-            .flex_col()
-            .gap_3()
-            .child(previews)
-            .when(!rows.is_empty(), |body| {
-                // mokaGram `layoutMokaOptions`: every option in one card,
-                // a hairline between rows from 16 in.
-                let count = rows.len();
-                body.child(
-                    div()
-                        .id("send-box-options")
-                        .debug_selector(|| "send-box-options".to_string())
-                        .flex()
-                        .flex_col()
-                        .rounded(px(22.))
-                        .bg(surface)
-                        .children(rows.into_iter().enumerate().flat_map(|(ix, row)| {
-                            let divider = (ix + 1 < count)
-                                .then(|| div().h(px(1.)).ml(px(16.)).bg(line).into_any_element());
-                            std::iter::once(row).chain(divider)
-                        })),
-                )
-            })
+            .children(self.send_card_media(&layout, cx))
+            .children(self.send_card_files(&layout, cx))
             .into_any_element()
     }
 
-    /// The caption and the buttons, under the scrolling part: always in
+    /// Every option in one card, a hairline between rows from 16 in
+    /// (mokaGram `layoutMokaOptions`).
+    fn send_box_options(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let rows = self.send_card_option_rows(cx);
+        if rows.is_empty() {
+            return None;
+        }
+        let theme = cx.theme();
+        let surface: Hsla = theme.tokens.group_box.into();
+        let line = theme.muted_foreground.opacity(40. / 255.);
+        Some(
+            div()
+                .id("send-box-options")
+                .debug_selector(|| "send-box-options".to_string())
+                .flex()
+                .flex_col()
+                .rounded(px(22.))
+                .bg(surface)
+                .children(rows.into_iter().enumerate().map(|(ix, row)| {
+                    div()
+                        .relative()
+                        .when(ix > 0, |this| {
+                            this.child(
+                                div()
+                                    .absolute()
+                                    .top_0()
+                                    .left(px(16.))
+                                    .right_0()
+                                    .h(px(1.))
+                                    .bg(line),
+                            )
+                        })
+                        .child(row)
+                }))
+                .into_any_element(),
+        )
+    }
+
+    /// The options, the caption and the buttons, under the previews: always in
     /// view, whatever the tray holds.
     fn send_box_footer(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let owner = cx.entity().downgrade();
@@ -217,6 +214,7 @@ impl QiroApp {
             // The field's keys and the paste that adds files: the kit's
             // dialog layer is outside the window root that binds them.
             .caption_actions(owner, scope)
+            .children(self.send_box_options(cx))
             .children(self.composer_options_row(cx))
             .children(self.text_limit_bar(cx))
             .child(self.send_box_caption(cx))
@@ -252,7 +250,6 @@ impl QiroApp {
             .items_end()
             .gap_1()
             .min_h(px(44.))
-            .pl_4()
             .pr_2()
             .py_1()
             .rounded(px(22.))
@@ -360,9 +357,11 @@ impl QiroApp {
             .label(label)
             .primary()
             .rounded_full()
-            // mokaGram `BoxParts::Pill`: 40 tall, 30 a side.
+            // mokaGram `BoxParts::Pill`: 40 tall, 15 a side.
             .h(px(PILL_HEIGHT))
-            .px(px(30.))
+            .px(px(15.))
+            .text_size(px(14.))
+            .font_semibold()
             .disabled(kind == SendButtonKind::Slowmode)
             .tooltip(kind.tooltip(wait))
             .on_click(cx.listener(|this, _, window, cx| this.send_from_box(window, cx)));
@@ -383,7 +382,9 @@ impl QiroApp {
                         .rounded_full()
                         // mokaGram `PillLight`: accent text on the card colour.
                         .h(px(PILL_HEIGHT))
-                        .px(px(30.))
+                        .px(px(15.))
+                        .text_size(px(14.))
+                        .font_semibold()
                         .bg(surface)
                         .text_color(accent)
                         .tooltip(tr(keys::Q_CHAT_CHOOSE_FILES))
@@ -464,6 +465,9 @@ impl QiroApp {
             // A click outside must not drop the files.
             .overlay_closable(false)
             .w(px(BOX_WIDTH))
+            .px(px(14.))
+            .pt(px(8.))
+            .pb(px(14.))
             // Qiro's send box stands in the window's middle.
             .centered()
             .close_button(false)
@@ -478,16 +482,20 @@ impl QiroApp {
                 // The kit keeps this margin clear at the window's top and
                 // bottom: the box is at most the rest.
                 let box_max = viewport.height - cx.theme().spacing_tokens().lg * 2.;
-                // The body follows the window's height, known only here,
-                // and is the window's own: its state is put in place.
-                let (body, lines) = body_app
+                // The previews are the window's own: its state is put in
+                // place.
+                let (body, options, lines) = body_app
                     .update(cx, |this, cx| {
                         this.in_window_of(window, cx, |this, _, cx| {
-                            (this.send_box_body(box_max, cx), this.caption_lines(cx))
+                            (
+                                this.send_box_previews(cx),
+                                this.send_card_option_rows(cx).len(),
+                                this.caption_lines(cx),
+                            )
                         })
                     })
-                    .unwrap_or_else(|| (div().into_any_element(), 1));
-                let available = px(scroll_room(f32::from(box_max) as i32, lines) as f32);
+                    .unwrap_or_else(|| (div().into_any_element(), 0, 1));
+                let available = px(scroll_room(f32::from(box_max) as i32, options, lines) as f32);
                 let content = content
                     .min_h_0()
                     .child(send_box_drop_layer(viewport, drops.clone()))
@@ -500,8 +508,12 @@ impl QiroApp {
                             .w_full()
                             .max_h(available)
                             .overflow_y_scroll()
-                            .pb_2()
-                            .child(body),
+                            // The picture stands 64 from the box's top.
+                            .pt(px(9.))
+                            .flex()
+                            .flex_col()
+                            .items_center()
+                            .child(div().flex_none().child(body)),
                     );
                 if emoji_shown {
                     content.child(send_box_emoji_cover(viewport, dismiss.clone()))

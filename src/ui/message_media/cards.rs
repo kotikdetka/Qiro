@@ -89,15 +89,15 @@ pub(in crate::ui) fn contact_row(
                 .min_w_0()
                 .child(
                     div()
-                        .text_sm()
-                        .font_medium()
+                        .text_size(px(13.))
+                        .font_semibold()
                         .truncate()
                         .child(shown.to_string()),
                 )
                 .when(!contact.phone_number.is_empty(), |this| {
                     this.child(
                         div()
-                            .text_xs()
+                            .text_size(px(13.))
                             .text_color(text_muted())
                             .whitespace_nowrap()
                             .child(contact.phone_number.clone()),

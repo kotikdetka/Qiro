@@ -131,6 +131,8 @@ pub(crate) enum HistoryRow {
     Single(Box<HistoryRowInputs>),
     Album {
         album_id: i64,
+        /// Starts a run below other rows: `sender_gap` above it.
+        run_start: bool,
         messages: Vec<HistoryMessage>,
         chrome: Box<RowChrome>,
         chrome_stamp: u64,
@@ -230,16 +232,19 @@ impl HistoryRow {
                 HistoryRow::Album {
                     messages: a,
                     chrome: ca,
+                    run_start: ra,
                     ..
                 },
                 HistoryRow::Album {
                     messages: b,
                     chrome: cb,
+                    run_start: rb,
                     ..
                 },
             ) => {
                 a == b
                     && ca.sender == cb.sender
+                    && ra == rb
                     && self.day_label() == other.day_label()
                     && self.unread_divider() == other.unread_divider()
             }

@@ -383,23 +383,14 @@ impl QiroApp {
                                 .id(("join-request-row", uid as u64))
                                 .flex()
                                 .items_center()
-                                .gap_2()
-                                .child(chat_avatar(&name, photo.as_deref(), 40.))
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .flex()
-                                        .flex_col()
-                                        .child(div().text_sm().font_medium().truncate().child(name))
-                                        .child(
-                                            div()
-                                                .text_xs()
-                                                .text_color(cx.theme().muted_foreground)
-                                                .truncate()
-                                                .child(requested_status(request.date)),
-                                        ),
-                                )
+                                .gap(px(16.))
+                                .child(chat_avatar(&name, photo.as_deref(), 42.))
+                                .child(crate::ui::chrome::person_row::person_lines(
+                                    name,
+                                    requested_status(request.date),
+                                    false,
+                                    cx,
+                                ))
                                 .child(
                                     Button::new(format!("join-request-add-{uid}"))
                                         .label(add_label)

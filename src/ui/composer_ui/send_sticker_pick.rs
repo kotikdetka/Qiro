@@ -80,7 +80,7 @@ impl QiroApp {
         &self,
         edit: &ComposerEdit,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    ) -> AnyElement {
         // The line follows the live message: an edit elsewhere shows here.
         let preview = self
             .session()
@@ -106,37 +106,27 @@ impl QiroApp {
                 .into_any_element()
         });
         let replace_button = self.edit_media_trailing(edit, replace_button, cx);
-        composer_context_bar_rich(
+        let bar = composer_context_bar_rich(
             "composer-edit-header",
-            gpui_kit::assets::IconName::Pencil,
-            accent().into(),
+            "icons/input-edit.svg",
             kind,
-            div()
-                .text_sm()
-                .truncate()
-                .text_color(cx.theme().muted_foreground)
-                .child(super::bidi_line::one_line_plain(
-                    super::search_ui::one_line_preview(&preview),
-                ))
+            super::bidi_line::one_line_plain(super::search_ui::one_line_preview(&preview))
                 .into_any_element(),
             thumb,
             replace_button,
-            Button::new("cancel-edit")
-                .icon(gpui_kit::assets::IconName::X)
-                .ghost()
-                .small()
-                .tooltip(tr(keys::Q_CHAT_CANCEL_EDITING))
-                .accessibility_label(tr(keys::Q_CHAT_CANCEL_EDITING))
-                .on_click(cx.listener(|this, _, window, cx| {
+            bar_close_button("cancel-edit", tr(keys::Q_CHAT_CANCEL_EDITING), cx).on_click(
+                cx.listener(|this, _, window, cx| {
                     this.clear_edit(window, cx);
-                })),
+                }),
+            ),
             Some(self.bar_clicks(
                 qiro::composer::BarKind::Edit,
                 (!edit.scheduled).then_some(edit.message_id),
                 cx,
             )),
             cx,
-        )
+        );
+        self.composer_bar_pill(bar, cx).into_any_element()
     }
 
     /// MED4b: debounced `getLinkPreview` prefetch for the detected-URL
@@ -150,9 +140,17 @@ impl QiroApp {
             return;
         }
         let text = self.composer.read(cx).value().to_string();
-        // No URL: nothing to fetch. The chip reads the preview of its own
+        // No URL: nothing to fetch. The bar reads the preview of its own
         // composer's URL, so another window's stays.
         let Some(url) = self.chosen_preview_url(&text) else {
+            // The bar's ✕ was about the link that is gone now.
+            let choice = self.preview_choice();
+            if choice.disabled {
+                self.set_preview_choice(LinkPreviewChoice {
+                    disabled: false,
+                    ..choice
+                });
+            }
             return;
         };
         // TGX never prefetches a disabled preview.
@@ -311,78 +309,70 @@ impl QiroApp {
                 } else {
                     url.clone()
                 };
-                menu = menu.item(
-                    PopupMenuItem::new(shown)
-                        .checked(index == chosen && !choice.disabled)
-                        .on_click(move |_, _, cx| {
-                            apply(&owner, cx, None, |c| {
-                                c.link_index = index;
-                                c.disabled = false;
-                            });
-                        }),
-                );
+                menu = menu.item(PopupMenuItem::new(shown).checked(index == chosen).on_click(
+                    move |_, _, cx| {
+                        apply(&owner, cx, None, |c| {
+                            c.link_index = index;
+                            c.disabled = false;
+                        });
+                    },
+                ));
             }
             menu = menu.separator();
         }
-        let disabled = choice.disabled;
-        if !disabled {
-            let above = choice.above_text;
-            let toggle = owner.clone();
-            menu = menu.item(
-                PopupMenuItem::new(if above {
-                    tr(keys::Q_CHAT_MOVE_DOWN)
-                } else {
-                    tr(keys::Q_CHAT_MOVE_UP)
-                })
-                .on_click(move |_, _, cx| {
-                    apply(
-                        &toggle,
-                        cx,
-                        Some(if above {
-                            tr(keys::Q_CHAT_LINK_PREVIEW_WILL_APPEAR_BELOW)
-                        } else {
-                            tr(keys::Q_CHAT_LINK_PREVIEW_WILL_APPEAR_ABOVE)
-                        }),
-                        |c| c.above_text = !above,
-                    );
-                }),
-            );
-            if let Some((large, label)) = size_toggle {
-                let resize = owner.clone();
-                menu = menu.item(PopupMenuItem::new(tr(label)).on_click(move |_, _, cx| {
-                    apply(&resize, cx, None, |c| {
-                        c.media = if large {
-                            PreviewMediaSize::ForceSmall
-                        } else {
-                            PreviewMediaSize::ForceLarge
-                        };
-                    });
-                }));
-            }
-        }
-        let off = owner;
-        menu.item(
-            PopupMenuItem::new(if disabled {
-                tr(keys::Q_CHAT_SHOW_PREVIEW)
+        let above = choice.above_text;
+        let toggle = owner.clone();
+        menu = menu.item(
+            PopupMenuItem::new(if above {
+                tr(keys::Q_CHAT_MOVE_DOWN)
             } else {
-                tr(keys::Q_CHAT_DO_NOT_PREVIEW)
+                tr(keys::Q_CHAT_MOVE_UP)
             })
             .on_click(move |_, _, cx| {
-                apply(&off, cx, None, |c| c.disabled = !disabled);
+                apply(
+                    &toggle,
+                    cx,
+                    Some(if above {
+                        tr(keys::Q_CHAT_LINK_PREVIEW_WILL_APPEAR_BELOW)
+                    } else {
+                        tr(keys::Q_CHAT_LINK_PREVIEW_WILL_APPEAR_ABOVE)
+                    }),
+                    |c| c.above_text = !above,
+                );
+            }),
+        );
+        if let Some((large, label)) = size_toggle {
+            let resize = owner.clone();
+            menu = menu.item(PopupMenuItem::new(tr(label)).on_click(move |_, _, cx| {
+                apply(&resize, cx, None, |c| {
+                    c.media = if large {
+                        PreviewMediaSize::ForceSmall
+                    } else {
+                        PreviewMediaSize::ForceLarge
+                    };
+                });
+            }));
+        }
+        menu.item(
+            PopupMenuItem::new(tr(keys::Q_CHAT_DO_NOT_PREVIEW)).on_click(move |_, _, cx| {
+                apply(&owner, cx, None, |c| c.disabled = true);
             }),
         )
     }
 
-    /// MED4: detected-URL chip for send-time link-preview controls
-    /// (schema 1.8.67 `linkPreviewOptions`, :2237). Shows the chosen
-    /// URL, the debounced `getLinkPreview` prefetch (title/description,
-    /// "Getting link info…" while loading, "No preview" on 404) and one
-    /// "Link options" popover (B5, tdesktop's draft options): choose the
-    /// link, move the preview above/below the text, shrink/enlarge its
-    /// media (only when it offers large media) or remove it. The choices
-    /// ride the next send's, or the text edit's,
+    /// MED4: the detected link's bar (tdesktop `FieldHeader::previewReady`):
+    /// the site and the title, "Getting link info…" while the debounced
+    /// `getLinkPreview` prefetch runs. None without a preview (404) and
+    /// once its ✕ turned it off. A click opens the options (B5, tdesktop's
+    /// draft options): choose the link, move the preview above/below the
+    /// text, shrink/enlarge its media (only when it offers large media) or
+    /// remove it. The choices ride the next send's, or the text edit's,
     /// `inputMessageText.link_preview_options`.
-    pub(in crate::ui) fn preview_chip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(in crate::ui) fn link_bar(&self, cx: &mut Context<Self>) -> Option<LinkBar> {
+        let choice = self.preview_choice();
+        if choice.disabled {
+            return None;
+        }
         let editing_text = self
             .chat_ui
             .pending_edit()
@@ -393,64 +383,28 @@ impl QiroApp {
         let text = self.composer.read(cx).value();
         let urls = find_urls(&text);
         let first = self.chosen_of(&urls)?;
-        let choice = self.preview_choice();
         let chosen = urls.iter().position(|u| *u == first).unwrap_or(0);
         // Live prefetch state; the screenshot demo injects its own into
         // the demo session.
-        let stored = self
-            .session()
-            .and_then(|s| s.messages.composer_previews.get(&first).cloned());
-        let fetched: Option<qiro::telegram::envelope::LinkPreview> =
-            stored.as_ref().and_then(|p| p.preview().cloned());
-        let preview_line: Option<String> = match &stored {
-            // Loaded: title/description (TGX `LinkPreview.getForcedTitle`
-            // falls back site → title the same way).
-            Some(s) => match &s.fetch {
-                qiro::state::LinkPreviewFetch::Loaded(p) => {
-                    let title = if p.title.is_empty() {
-                        p.site_name.clone()
-                    } else {
-                        p.title.clone()
-                    };
-                    let title = if title.is_empty() {
-                        p.display_url.clone()
-                    } else {
-                        title
-                    };
-                    let glyph = if Self::preview_has_media(p) {
-                        "🖼 "
-                    } else {
-                        ""
-                    };
-                    let mut line = format!("{glyph}{title}");
-                    if !p.description.is_empty() {
-                        let desc: String = p.description.chars().take(80).collect();
-                        line.push_str(&format!(" — {desc}"));
-                    }
-                    Some(line)
-                }
-                // TDLib 404: "no link info" (TGX
-                // `LinkPreview.isNotFound`) — honest, never a fake card.
-                qiro::state::LinkPreviewFetch::NotFound => {
-                    Some(tr(keys::Q_CHAT_NO_PREVIEW_FOR_THIS_LINK).to_string())
-                }
-                // A transient failure is not "no preview": it says so, and
-                // the URL typed again asks again.
-                qiro::state::LinkPreviewFetch::Failed => {
-                    Some(tr(keys::Q_CHAT_COULDNT_LOAD_LINK_PREVIEW).to_string())
-                }
-                // Request in flight.
-                qiro::state::LinkPreviewFetch::Asked(_) => {
-                    Some(tr(keys::Q_CHAT_GETTING_LINK_INFO).to_string())
-                }
-            },
-            None => None,
+        let stored = self.session()?.messages.composer_previews.get(&first)?;
+        let fetched = stored.preview();
+        let (title, line) = match &stored.fetch {
+            qiro::state::LinkPreviewFetch::Loaded(p) => link_bar_lines(p, &first),
+            // TDLib 404: "no link info" (TGX `LinkPreview.isNotFound`).
+            qiro::state::LinkPreviewFetch::NotFound => return None,
+            // A transient failure is not "no preview": it says so, and
+            // the URL typed again asks again.
+            qiro::state::LinkPreviewFetch::Failed => (
+                tr(keys::Q_CHAT_COULDNT_LOAD_LINK_PREVIEW).to_string(),
+                first,
+            ),
+            qiro::state::LinkPreviewFetch::Asked(_) => {
+                (tr(keys::Q_CHAT_GETTING_LINK_INFO).to_string(), first)
+            }
         };
         // TGX `LinkPreview.toggleLargeMedia`: the size toggle only
         // exists when the preview offers large media.
-        let size_toggle = (!choice.disabled)
-            .then_some(fetched.as_ref())
-            .flatten()
+        let size_toggle = fetched
             .filter(|p| p.has_large_media && Self::preview_has_media(p))
             .map(|p| {
                 // The toggle flips relative to the *current* effective size.
@@ -467,58 +421,66 @@ impl QiroApp {
                 };
                 (large, label)
             });
+        Some(LinkBar {
+            title,
+            line,
+            urls,
+            chosen,
+            choice,
+            size_toggle,
+        })
+    }
+
+    pub(in crate::ui) fn link_bar_view(&self, bar: &LinkBar, cx: &mut Context<Self>) -> AnyElement {
         let owner = cx.entity().downgrade();
-        let mut row = div()
-            .id("composer-preview-chip")
-            .flex()
-            .items_center()
-            .gap_2()
-            .px_3()
-            .py_1()
-            .child(
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .text_xs()
-                    .text_color(accent())
-                    .child(format!("🔗 {first}")),
-            );
-        if choice.disabled {
-            row = row.child(
-                div()
-                    .text_xs()
-                    .text_color(text_muted())
-                    .child(tr(keys::Q_CHAT_PREVIEW_OFF)),
-            );
-        } else if let Some(line) = preview_line {
-            row = row.child(
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .text_xs()
-                    .text_color(text_muted())
-                    .child(line),
-            );
-        }
-        row = row.child(
-            Button::new("composer-preview-options")
-                .label(tr(keys::Q_CHAT_LINK_OPTIONS))
-                .ghost()
-                .small()
-                .tooltip(tr(keys::Q_CHAT_LINK_PREVIEW_SETTINGS))
-                .accessibility_label(tr(keys::Q_CHAT_LINK_PREVIEW_SETTINGS))
-                .dropdown_menu(move |menu, _, _| {
-                    Self::link_options_menu(
-                        owner.clone(),
-                        menu,
-                        urls.clone(),
-                        chosen,
-                        choice,
-                        size_toggle,
-                    )
+        let LinkBar {
+            title,
+            line,
+            urls,
+            chosen,
+            choice,
+            size_toggle,
+        } = bar.clone();
+        let view = composer_context_bar_rich(
+            "composer-preview-bar",
+            "icons/input-link-settings.svg",
+            title,
+            super::bidi_line::one_line_plain(line).into_any_element(),
+            None,
+            None,
+            bar_close_button("composer-preview-off", tr(keys::Q_CHAT_DO_NOT_PREVIEW), cx).on_click(
+                cx.listener(move |this, _, _, cx| {
+                    this.set_preview_choice(LinkPreviewChoice {
+                        disabled: true,
+                        ..choice
+                    });
+                    cx.notify();
                 }),
+            ),
+            None,
+            cx,
+        )
+        // The options open from the bar itself, up to its ✕.
+        .child(
+            div().absolute().inset_0().right(px(BAR_HEIGHT)).child(
+                Button::new("composer-preview-options")
+                    .custom(ButtonCustomVariant::new(cx))
+                    .size_full()
+                    .rounded_full()
+                    .accessibility_label(tr(keys::Q_CHAT_LINK_PREVIEW_SETTINGS))
+                    .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
+                        Self::link_options_menu(
+                            owner.clone(),
+                            menu,
+                            urls.clone(),
+                            chosen,
+                            choice,
+                            size_toggle,
+                        )
+                    }),
+            ),
         );
-        Some(row.into_any_element())
+        self.composer_bar_pill(view, cx).into_any_element()
     }
 
     /// B5: the staged replacement file while editing media: its name,
@@ -687,7 +649,7 @@ impl QiroApp {
         &self,
         reply: &ComposerReplyTo,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    ) -> AnyElement {
         // Telegram Desktop: "Reply to {sender}" over the message preview,
         // custom emoji included.
         let message = self
@@ -697,15 +659,7 @@ impl QiroApp {
         let sender = message
             .as_ref()
             .and_then(|m| m.sender)
-            .and_then(|sender| self.session().map(|s| (s, sender)))
-            .and_then(|(session, sender)| match sender {
-                qiro::telegram::envelope::MessageSender::User { user_id } => {
-                    session.user(user_id).map(|u| u.display_name())
-                }
-                qiro::telegram::envelope::MessageSender::Chat { chat_id } => {
-                    session.chats.get(&chat_id).map(|c| c.title.clone())
-                }
-            });
+            .and_then(|sender| self.reply_sender_name(sender));
         // A message from another chat names that chat.
         let from_chat = (self.open_chat_id() != Some(reply.chat_id))
             .then(|| {
@@ -726,50 +680,45 @@ impl QiroApp {
         });
         // Slice G1: show the quoted part when the reply carries one.
         let preview: AnyElement = match (&reply.quote, message.as_ref().map(|m| &m.content)) {
-            _ if item_line.is_some() => div()
-                .text_sm()
-                .truncate()
-                .child(super::bidi_line::one_line_plain(
-                    super::search_ui::one_line_preview(&item_line.unwrap_or_default()),
-                ))
-                .into_any_element(),
+            _ if item_line.is_some() => super::bidi_line::one_line_plain(
+                super::search_ui::one_line_preview(&item_line.unwrap_or_default()),
+            )
+            .into_any_element(),
             // The quote as it reads in the message, with its formatting and
             // no quote marks (tdesktop `FieldHeader::updateShownMessageText`).
             (Some(quote), _) => {
                 let emoji = self.custom_emoji_images(
                     &quote.entities,
+                    super::chat_theme::text_primary().into(),
                     super::chatlist_style::PREVIEW_EMOJI,
                     super::sticker_player::Part::Chrome,
                     cx,
                 );
-                div()
-                    .text_sm()
-                    .child(super::chatlist_style::chat_list_preview_line(
-                        None,
-                        &quote.text,
-                        &quote.entities,
-                        &emoji,
-                        cx,
-                    ))
-                    .into_any_element()
+                super::chatlist_style::chat_list_preview_line(
+                    None,
+                    &quote.text,
+                    &quote.entities,
+                    &emoji,
+                    super::chat_theme::text_primary().into(),
+                )
+                .into_any_element()
             }
             (None, Some(qiro::telegram::envelope::MessageContent::Text(text))) => {
                 let emoji = self.custom_emoji_images(
                     &text.entities,
+                    super::chat_theme::text_primary().into(),
                     super::chatlist_style::PREVIEW_EMOJI,
                     super::sticker_player::Part::Chrome,
                     cx,
                 );
-                div()
-                    .text_sm()
-                    .child(super::chatlist_style::chat_list_preview_line(
-                        None,
-                        &text.text,
-                        &text.entities,
-                        &emoji,
-                        cx,
-                    ))
-                    .into_any_element()
+                super::chatlist_style::chat_list_preview_line(
+                    None,
+                    &text.text,
+                    &text.entities,
+                    &emoji,
+                    super::chat_theme::text_primary().into(),
+                )
+                .into_any_element()
             }
             _ => {
                 // The message's own preview, or "Loading…" while it is not
@@ -778,40 +727,63 @@ impl QiroApp {
                     .as_ref()
                     .map(qiro::state::effective_preview)
                     .unwrap_or_else(|| tr(keys::PROFILE_LOADING).to_string());
-                div()
-                    .text_sm()
-                    .truncate()
-                    .child(super::bidi_line::one_line_plain(
-                        super::search_ui::one_line_preview(&line),
-                    ))
+                super::bidi_line::one_line_plain(super::search_ui::one_line_preview(&line))
                     .into_any_element()
             }
         };
-        composer_context_bar_rich(
+        let bar = composer_context_bar_rich(
             "composer-reply-quote",
-            gpui_kit::assets::IconName::Reply,
-            accent().into(),
+            if reply.quote.is_some() {
+                "icons/input-reply-quote.svg"
+            } else {
+                "icons/input-reply-settings.svg"
+            },
             title,
             preview,
             self.bar_thumbnail(reply.chat_id, reply.message_id, cx),
-            Some(self.reply_options_button(reply, cx).into_any_element()),
-            Button::new("cancel-reply")
-                .icon(gpui_kit::assets::IconName::X)
-                .ghost()
-                .small()
-                .tooltip(tr(keys::Q_CHAT_CANCEL_REPLY))
-                .accessibility_label(tr(keys::Q_CHAT_CANCEL_REPLY))
-                .on_click(cx.listener(|this, _, _, cx| {
+            None,
+            bar_close_button("cancel-reply", tr(keys::Q_CHAT_CANCEL_REPLY), cx).on_click(
+                cx.listener(|this, _, _, cx| {
                     this.clear_reply(cx);
-                })),
+                }),
+            ),
             Some(self.bar_clicks(
                 self.reply_bar_kind(reply),
                 (self.open_chat_id() == Some(reply.chat_id)).then_some(reply.message_id),
                 cx,
             )),
             cx,
-        )
+        );
+        self.composer_bar_pill(bar, cx).into_any_element()
     }
+}
+
+/// The link bar over the composer, with what its options start from.
+#[derive(Clone, PartialEq)]
+pub(in crate::ui) struct LinkBar {
+    title: String,
+    line: String,
+    urls: Vec<String>,
+    chosen: usize,
+    choice: LinkPreviewChoice,
+    size_toggle: Option<(bool, Key)>,
+}
+
+/// The two lines of a loaded preview (tdesktop `ProcessWebPageData`): the
+/// site, the title or the address, then what else is known of the page.
+fn link_bar_lines(preview: &qiro::telegram::envelope::LinkPreview, url: &str) -> (String, String) {
+    let mut known = [
+        &preview.site_name,
+        &preview.title,
+        &preview.description,
+        &preview.display_url,
+    ]
+    .into_iter()
+    .filter(|text| !text.is_empty())
+    .map(|text| super::search_ui::one_line_preview(text));
+    let title = known.next().unwrap_or_else(|| url.to_string());
+    let line = known.next().unwrap_or_else(|| url.to_string());
+    (title, line)
 }
 
 /// A link preview prefetch needs a new timer for `url`: none is waiting,

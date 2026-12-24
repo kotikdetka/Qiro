@@ -1,6 +1,7 @@
 //! Ghost (`qiro/ghost`): TDLib only reports what the client asks it to,
-//! so hiding means not asking: no `viewMessages` (no read receipts; the
-//! chat is read here only, `state::private_reads`), no
+//! so hiding means not asking: no reading `viewMessages` (no read receipts;
+//! the chat is read here only, `state::private_reads`, and fresh counts are
+//! asked for without reading), no
 //! `sendChatAction` (no "typing"), no `openStory` (no story view),
 //! `online` kept false. A schedule turns parts on for some hours of the
 //! day; chats in `read_chats` are read as usual.

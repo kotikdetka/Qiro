@@ -243,6 +243,9 @@ fn ui_main(args: &[String]) {
     let credentials = qiro::credentials::load();
     ui::early_connect::begin(credentials.clone());
     let appearance = ui::QiroApp::load_appearance();
+    if instance == Launch::Primary && ui::QiroApp::load_chat_prefs().open_telegram_links {
+        qiro::link_handler::claim_at_start();
+    }
     qiro::tray::set_tray_enabled(appearance.work_mode.has_tray());
     ui::window_frame::set_native(appearance.native_window_frame);
     let start_in_tray =

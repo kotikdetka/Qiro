@@ -89,6 +89,10 @@
 "lng_forum_all_messages" = "All Messages";
 "lng_forum_create_new_topic" = "Create New Thread";
 "lng_forward_choose" = "Forward to…";
+"lng_forward_many_about" = "You can remove the senders' names so that these messages will look like they were sent by you.";
+"lng_forward_many_title#one" = "Forward {count} Message";
+"lng_forward_many_title#other" = "Forward {count} Messages";
+"lng_saved_forward_here" = "Forward messages here for quick access";
 "lng_from_you" = "You";
 "lng_menu_calls" = "Calls";
 "lng_menu_contacts" = "Contacts";
@@ -185,7 +189,6 @@
 "qro_chatlist_no_archived_chats" = "No archived chats";
 "qro_chatlist_no_chat_list_until_ready" = "No chat list until Ready.";
 "qro_chatlist_no_chat_open" = "No chat open.";
-"qro_chatlist_no_chats_found" = "No chats found.";
 "qro_chatlist_no_chats_in_this_community" = "No chats in this community yet";
 "qro_chatlist_no_chats_in_this_folder" = "No chats in this folder yet";
 "qro_chatlist_no_chats_yet" = "No chats yet";

@@ -17,6 +17,8 @@ pub(crate) struct SearchUi {
     pub(super) channels_expanded: bool,
     /// Sideways scroll of the tab strip.
     pub(super) tabs_scroll: ScrollHandle,
+    /// The accent pill sliding to a newly picked tab.
+    pub(super) tab_slide: std::cell::Cell<Option<TabSlide>>,
     /// Vertical scroll of the results under the strip (infinite paging).
     pub(super) results_scroll: ScrollHandle,
     /// The search epoch (`search.epoch`) the results scroll was last reset for.
@@ -41,6 +43,15 @@ pub(super) struct Debounce {
     pub(super) chat: Task<()>,
 }
 
+/// The accent pill on its way from one tab of the strip to the picked one,
+/// and the strip's scroll with it.
+#[derive(Clone, Copy)]
+pub(super) struct TabSlide {
+    pub(super) from: qiro::search_tabs::SearchTab,
+    pub(super) from_scroll: Pixels,
+    pub(super) started: std::time::Instant,
+}
+
 /// A drag that scrolls the top-people strip (`stripMouseMoveEvent`).
 #[derive(Clone, Copy)]
 pub(super) struct TopDrag {
@@ -62,6 +73,7 @@ impl SearchUi {
             placeholder_lang: 0,
             channels_expanded: false,
             tabs_scroll: ScrollHandle::new(),
+            tab_slide: std::cell::Cell::new(None),
             results_scroll: ScrollHandle::new(),
             seen_epoch: std::cell::Cell::new(0),
             top_scroll: ScrollHandle::new(),

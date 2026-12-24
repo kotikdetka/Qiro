@@ -251,7 +251,7 @@ impl QiroApp {
                     .text_size(ROW_CAPTION_SIZE)
                     .text_center()
                     .text_color(cx.theme().muted_foreground)
-                    .child(tr(keys::Q_CHATLIST_NO_CHATS_FOUND)),
+                    .child(tr(keys::BOT_CHATS_NOT_FOUND)),
             );
         }
         for (chat_id, title) in rows {

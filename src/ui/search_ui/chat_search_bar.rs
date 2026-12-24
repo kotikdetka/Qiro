@@ -462,6 +462,8 @@ impl QiroApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // A song found from the music player: its chat is under the player.
+        self.close_music(window, cx);
         let open = crate::ui::chat_window::ChatOpen::new(chat_id).at(message_id);
         if self.route_chat_open(open, cx).is_none() {
             return;
@@ -563,21 +565,35 @@ impl QiroApp {
                             .flex()
                             .items_center()
                             .child(stack)
-                    })),
+                    }))
+                    // `dialogsCancelSearch`: the cross stands in the field.
+                    .when(self.search_is_open(), |this| {
+                        this.child(
+                            div()
+                                .absolute()
+                                .top_0()
+                                .bottom_0()
+                                .right_0()
+                                .flex()
+                                .items_center()
+                                .child(
+                                    Button::new("search-clear")
+                                        .icon(gpui_kit::assets::IconName::X)
+                                        .custom(
+                                            ButtonCustomVariant::new(cx)
+                                                .foreground(cx.theme().muted_foreground),
+                                        )
+                                        .size(px(35.))
+                                        .rounded(ButtonRounded::Size(px(18.)))
+                                        .tooltip(tr(keys::Q_CHAT_CLOSE_SEARCH))
+                                        .accessibility_label(tr(keys::Q_CHAT_CLOSE_SEARCH))
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.cancel_search(window, cx);
+                                        })),
+                                ),
+                        )
+                    }),
             )
-            .when(self.search_is_open(), |this| {
-                this.child(
-                    Button::new("search-clear")
-                        .icon(gpui_kit::assets::IconName::X)
-                        .ghost()
-                        .small()
-                        .tooltip(tr(keys::Q_CHAT_CLOSE_SEARCH))
-                        .accessibility_label(tr(keys::Q_CHAT_CLOSE_SEARCH))
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.cancel_search(window, cx);
-                        })),
-                )
-            })
     }
 
     /// Slice (communities-search-filter): community filter chips at the top of
@@ -671,7 +687,7 @@ impl QiroApp {
             controls("search-filters")
                 .flex()
                 .flex_col()
-                .gap_2()
+                .gap_1p5()
                 .child(strip)
                 .when(!scopes.is_empty() || narrowing, |this| {
                     this.child(

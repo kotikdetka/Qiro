@@ -650,14 +650,20 @@ fn time_answer(input: &str, now_unix: i64) -> Option<String> {
     };
     let offset = offset_at(&target, moment);
     let civil = crate::local_time::civil_at(moment, offset * 60);
-    Some(format!(
-        "{:04}-{:02}-{:02} {:02}:{:02} {}",
-        civil.year,
-        civil.month,
-        civil.day,
+    let time = format!(
+        "{:02}:{:02} {}",
         civil.hour,
         civil.minute,
         zone_label(&target, offset)
+    );
+    // The day matters when it was asked for, or when it is another one there.
+    let day = |offset: i32| (moment + i64::from(offset) * 60).div_euclid(86_400);
+    if date.is_none() && day(offset) == day(offset_at(&source, moment)) {
+        return Some(time);
+    }
+    Some(format!(
+        "{:04}-{:02}-{:02} {time}",
+        civil.year, civil.month, civil.day,
     ))
 }
 
@@ -711,6 +717,12 @@ mod tests {
         );
         assert_eq!(
             eval("2026-12-17 23:30 utc to utc+5:30").as_deref(),
+            Some("2026-12-18 05:00 UTC+5:30")
+        );
+        // No date typed: only the time, until the day differs.
+        assert_eq!(eval("18:00 msk to berlin").as_deref(), Some("16:00 Berlin"));
+        assert_eq!(
+            eval("23:30 utc to utc+5:30").as_deref(),
             Some("2026-12-18 05:00 UTC+5:30")
         );
         assert_eq!(eval("18:00 mars to berlin"), None);

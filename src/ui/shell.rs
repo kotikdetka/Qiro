@@ -481,14 +481,11 @@ impl QiroShell {
                         // A box over the profile card, the same way.
                         let w = px(super::profile_modal::MODAL_WIDTH);
                         super::settings_window::as_nested_box(dialog, w, window, cx)
-                    } else if spec.kind.0 == "SendBox" {
-                        // Stands in the middle.
-                        dialog
                     } else {
-                        // Every other window hangs from the top and grows
-                        // down with its content.
-                        let (top, room) = super::settings_window::window_place(window, cx);
-                        dialog.margin_top(top).max_h(room)
+                        // Every other window stands in the middle
+                        // (`BoxLayerWidget::parentResized`).
+                        let (_, room) = super::settings_window::window_place(window, cx);
+                        dialog.centered().max_h(room)
                     };
                     // Every dialog's pictures go through the main window's
                     // bounded image cache, so closing one lets them go.

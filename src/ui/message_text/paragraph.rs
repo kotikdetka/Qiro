@@ -174,6 +174,14 @@ pub(super) fn paragraph_text(
                 });
             } else if let Some(link) = &run.link {
                 highlight.color = Some(message_link().into());
+                // White on an outgoing fill, like the text around it.
+                if chat_palette::painting_outgoing() {
+                    highlight.underline = Some(UnderlineStyle {
+                        thickness: px(1.),
+                        color: highlight.color,
+                        wavy: false,
+                    });
+                }
                 targets.push(ClickTarget {
                     range: range.clone(),
                     action: InlineAction::Link(link.clone()),

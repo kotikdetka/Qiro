@@ -224,7 +224,7 @@ pub(in crate::ui) fn style_emoji(
         .and_then(|file| file.usable_path())
         .and_then(|path| sandboxed_display_path(path, media_roots));
     let glyph = match (path, sticker) {
-        (Some(path), _) => img(path)
+        (Some(path), Some(item)) => img(crate::ui::emoji_ink::still(item, path))
             .size(side)
             .object_fit(ObjectFit::Contain)
             .into_any_element(),
@@ -233,7 +233,7 @@ pub(in crate::ui) fn style_emoji(
         }
         _ => Icon::new(gpui_kit::assets::IconName::Sparkles)
             .size(side * 0.5)
-            .text_color(accent())
+            .text_color(super::quote_ink())
             .into_any_element(),
     };
     Some(

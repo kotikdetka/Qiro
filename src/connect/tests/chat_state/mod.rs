@@ -275,10 +275,11 @@ fn view_messages_send_failure_unsticks_gate_and_retries() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Ghost: the chat is read here, the server hears nothing, its repeated
+/// Ghost: the chat is read here, the server is only asked for fresh
+/// reactions and comments (no force, a source that reads nothing), its repeated
 /// count changes nothing, and the next start still shows the chat read.
 #[test]
-fn a_private_view_reads_the_chat_here_and_sends_nothing() {
+fn a_private_view_reads_the_chat_here_and_marks_nothing_read() {
     let store = MemorySecretStore::new();
     let (dir, prepared) = prepared_tmp(&store);
     let root = prepared.paths.root.clone();
@@ -309,8 +310,19 @@ fn a_private_view_reads_the_chat_here_and_sends_nothing() {
             .unwrap(),
         )
         .unwrap();
-    driver.view_privately(ChatId(7), &[MessageId(11)]);
+    // Not loaded, so it could be a live location: not asked about.
+    assert_eq!(
+        driver.view_privately(ChatId(7), &[MessageId(12)]).unwrap(),
+        None
+    );
     assert_eq!(sender.view_count(), 0);
+    driver.view_privately(ChatId(7), &[MessageId(11)]).unwrap();
+    for request in sender.snapshot() {
+        if request.contains("viewMessages") {
+            assert!(request.contains("messageSourceOther"), "{request}");
+            assert!(request.contains(r#""force_read":false"#), "{request}");
+        }
+    }
     assert_eq!(driver.session.chats[&7].unread_count, 0);
     assert_eq!(unread(&mut driver, 3), 0);
     assert_eq!(unread(&mut driver, 4), 1);

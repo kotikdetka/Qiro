@@ -153,7 +153,7 @@ pub fn build_create_community_dialog(
                 div()
                     .text_sm()
                     .text_color(cx.theme().muted_foreground)
-                    .child(tr(keys::Q_OPS_NO_CHATS_FOUND)),
+                    .child(tr(keys::BOT_CHATS_NOT_FOUND)),
             );
         }
         for (chat_id, title) in rows.iter().take(50) {

@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::ui::chat_list_keys::SearchRow;
+use crate::ui::menu_states::ChatMenuState;
 use qiro::lang::{keys, tr, tr_with};
 
 impl QiroApp {
@@ -95,7 +96,11 @@ impl QiroApp {
                     .map(|id| {
                         s.chats
                             .get(&id.0)
-                            .map(|chat| (chat.id, chat.title.clone(), chat.sidebar_preview()))
+                            .map(|chat| {
+                                let line =
+                                    public_line(s, chat).unwrap_or_else(|| chat.sidebar_preview());
+                                (chat.id, chat.title.clone(), line)
+                            })
                             .unwrap_or_else(|| {
                                 (
                                     *id,
@@ -202,7 +207,6 @@ impl QiroApp {
             .id("search-results-body")
             .flex()
             .flex_col()
-            .gap_2()
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
@@ -276,61 +280,53 @@ impl QiroApp {
                             // `SearchManager.clearRecentlyFoundChats`).
                             .when(recents, |this| {
                                 this.child(
-                                    Button::new("clear-search-recents")
-                                        .label(tr(keys::Q_CHAT_CLEAR))
-                                        .ghost()
-                                        .on_click(cx.listener(|this, _, _, cx| {
+                                    search_section_link(
+                                        "clear-search-recents",
+                                        tr(keys::Q_CHAT_CLEAR),
+                                        cx,
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
                                             this.set_search_prompt(
                                                 Some(SearchConfirm::ClearRecents),
                                                 cx,
                                             );
-                                        })),
+                                        },
+                                    )),
                                 )
                             }),
                     );
                 for (id, title, preview) in chats {
-                    let photo = self.chat_photo_for_row(id);
-                    let row_title = title.clone();
-                    let row = search_hit_row(
-                        ("search-chat", id.0 as u64),
-                        title,
-                        preview,
-                        None,
-                        &query,
-                        photo,
-                        self.row_density(),
-                        cx,
-                        move |this, window, cx| {
-                            this.select_search_chat(id, window, cx);
-                            this.focus_clicked_chat(id, window, cx);
-                        },
-                    );
-                    let row = self.chat_search_nav_row(row, SearchRow::Chat(id), cx);
-                    block = block.child(if recents {
-                        // tdesktop: "Remove from Recent" on each entry.
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_1()
-                            .child(div().flex_1().min_w_0().child(row))
-                            .child(
-                                Button::new(("search-recent-remove", id.0 as u64))
-                                    .icon(gpui_kit::assets::IconName::X)
-                                    .ghost()
-                                    .xsmall()
-                                    .tooltip(tr(keys::Q_CHAT_REMOVE_FROM_RECENT_2))
-                                    .accessibility_label(tr_with(
-                                        keys::Q_CHAT_REMOVE_FROM_RECENT_3,
-                                        &[("row_title", &row_title.to_string())],
-                                    ))
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.remove_recent_search(id, cx);
-                                    })),
+                    let row = if recents {
+                        // tdesktop: the entry menu instead of a chat's own.
+                        self.search_chat_peer_row(("search-chat", id.0 as u64), id, title, cx)
+                            .on_mouse_down(
+                                MouseButton::Right,
+                                cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                                    this.message_ui
+                                        .menu
+                                        .open_row(ChatMenuState::recent(id, event.position));
+                                    cx.notify();
+                                }),
                             )
-                            .into_any_element()
                     } else {
-                        row.into_any_element()
-                    });
+                        let photo = self.chat_photo_for_row(id);
+                        search_hit_row(
+                            ("search-chat", id.0 as u64),
+                            title,
+                            preview,
+                            None,
+                            &query,
+                            photo,
+                            self.row_density(),
+                            cx,
+                            move |this, window, cx| {
+                                this.select_search_chat(id, window, cx);
+                                this.focus_clicked_chat(id, window, cx);
+                            },
+                        )
+                    };
+                    block = block.child(self.chat_search_nav_row(row, SearchRow::Chat(id), cx));
                 }
                 this.child(block)
             })
@@ -418,7 +414,6 @@ impl QiroApp {
             .relative()
             .flex()
             .flex_col()
-            .gap_2()
             .flex_1()
             .min_h_0()
             .on_mouse_move(cx.listener(|this, _, _, cx| this.chat_list_mouse_moved(cx)))

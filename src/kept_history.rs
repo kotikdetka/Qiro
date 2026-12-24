@@ -29,8 +29,8 @@ pub struct HistoryPrefs {
 impl Default for HistoryPrefs {
     fn default() -> Self {
         Self {
-            save_deleted: false,
-            save_edited: false,
+            save_deleted: true,
+            save_edited: true,
             dim_deleted: true,
             keep_days: 30,
         }

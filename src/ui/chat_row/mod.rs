@@ -33,6 +33,7 @@ mod topic_fit;
 mod topic_titles;
 #[cfg(test)]
 mod topic_titles_tests;
+use row_badges::open_app_button;
 /// Slice CL: floating chat-list peek preview — the chat being previewed
 /// plus where it floated from (`MouseDownEvent.position` is in window
 /// coordinates, same as the overlay's `.left()`/`.top()`).
@@ -504,24 +505,12 @@ pub(super) fn session_chat_row(
             .gap_1()
             .child(badges)
             .child(
-                Button::new(("chat-row-open-app", id.0 as u64))
-                    .label(tr(keys::Q_MISC_OPEN))
-                    .map(|button| match on_open_row {
-                        // A custom variant rests at 20% of its colour:
-                        // the solid white is set on the button itself.
-                        Some(ink) => button.custom(ink).bg(gpui_kit::white()),
-                        None => button.primary(),
-                    })
-                    .small()
-                    // Qiro's pill: 26 high, fully round, 12 a side.
-                    .h(px(26.))
-                    .px(px(12.))
-                    .text_size(px(13.))
-                    .rounded(ButtonRounded::Size(px(13.)))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                open_app_button(("chat-row-open-app", id.0 as u64), on_open_row).on_click(
+                    cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
                         this.open_main_web_app(bot_id, "", cx);
-                    })),
+                    }),
+                ),
             )
             .into_any_element(),
         None => badges,

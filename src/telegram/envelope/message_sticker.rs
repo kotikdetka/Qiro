@@ -55,6 +55,9 @@ pub struct StickerItem {
     pub thumb_file_id: Option<FileId>,
     pub thumb_width: i32,
     pub thumb_height: i32,
+    /// A custom emoji drawn in the colour of the text around it: its file
+    /// holds only the shape (`stickerFullTypeCustomEmoji.needs_repainting`).
+    pub needs_repainting: bool,
     pub premium: Option<PremiumSticker>,
 }
 
@@ -236,6 +239,10 @@ pub(crate) fn parse_sticker_value(value: Option<&Value>) -> (Option<StickerItem>
             thumb_file_id,
             thumb_width,
             thumb_height,
+            needs_repainting: value
+                .pointer("/full_type/needs_repainting")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
             premium: value
                 .get("full_type")
                 .is_some_and(|full_type| {
@@ -455,14 +462,17 @@ mod premium_animation_tests {
         assert_eq!(files.len(), 1);
         let emoji = sticker(json!({
             "@type": "stickerFullTypeCustomEmoji", "custom_emoji_id": "9",
-            "needs_repainting": false
+            "needs_repainting": true
         }));
-        assert_eq!(
-            parse_sticker_value(Some(&emoji))
+        let emoji = parse_sticker_value(Some(&emoji)).0.unwrap();
+        assert_eq!(emoji.premium_animation(), None);
+        // A shape to be drawn in the text colour, unlike a plain sticker.
+        assert!(emoji.needs_repainting);
+        assert!(
+            !parse_sticker_value(Some(&regular))
                 .0
                 .unwrap()
-                .premium_animation(),
-            None
+                .needs_repainting
         );
     }
 }

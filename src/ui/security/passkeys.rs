@@ -353,7 +353,8 @@ impl QiroApp {
         let source = (!power_saving::on(power_saving::Flag::EmojiChat))
             .then(|| {
                 let part = crate::ui::sticker_player::Part::Chrome;
-                self.custom_emoji_image(item.file_id, item.format, size, part, cx)
+                let ink = crate::ui::chat_theme::text_primary().into();
+                self.custom_emoji_image(item, ink, size, part, cx)
             })
             .flatten()
             .map(ImageSource::from)
@@ -363,7 +364,7 @@ impl QiroApp {
                     .and_then(|file| session.media.files.get(&file.0))
                     .and_then(|file| file.usable_path())
                     .and_then(|path| sandboxed_display_path(path, &roots))
-                    .map(ImageSource::from)
+                    .map(|path| crate::ui::emoji_ink::still(item, path))
             })?;
         Some(
             img(source)

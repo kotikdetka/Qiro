@@ -79,7 +79,10 @@ mod tests {
             let Some(StickerSetViewStage::Ready { stickers, .. }) = stage else {
                 panic!("the sticker set box is open");
             };
-            let paths: Vec<_> = stickers.iter().filter_map(|s| app.panel_still(s)).collect();
+            let paths: Vec<_> = stickers
+                .iter()
+                .filter_map(|s| app.panel_still_path(s))
+                .collect();
             (paths, app.slices.image_cache().expect("cache"))
         });
         assert!(!paths.is_empty(), "the demo's stickers have files");

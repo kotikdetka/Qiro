@@ -7,13 +7,12 @@ use super::app::QiroApp;
 use super::links_state::PendingOpen;
 use super::navigation::NavigationAction;
 use super::shell::{DialogKind, QiroShell};
-use super::*;
+use crate::ui::chrome::pills::{light_pill, pill_row};
+use crate::ui::forward_box::{RowPick, chooser_dialog, chooser_empty, chooser_row, list_height};
 use crate::ui::gift_market_state::OpeningFrom;
 use crate::ui::playback_state::MediaSeek;
 use crate::ui::status_note::StatusNote;
-use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
-use gpui_kit::component::theme::ActiveTheme;
 use gpui_kit::*;
 use qiro::deep_link_types::{DeepLinkUi, SettingsTarget};
 use qiro::ids::{ChatId, MessageId};
@@ -21,7 +20,6 @@ use qiro::lang::{keys, tr};
 use qiro::state::DeepLinkAction;
 use std::time::Duration;
 
-/// How many chats the share chooser lists.
 /// How long to wait for a linked message to load before giving up on its
 /// media timestamp.
 const SEEK_WAIT: Duration = Duration::from_secs(12);
@@ -309,74 +307,60 @@ impl QiroApp {
             QiroShell::on_close_kind(app, shell, DialogKind::DeepLinkShare, |this, _, cx| {
                 this.cancel_share_link(cx);
             });
-        app.update(cx, |this, cx| {
-            let text = this.share.link_text.clone().unwrap_or_default();
-            let query = this.share.search_input.read(cx).value().to_string();
-            let rows = this.chooser_rows(&query);
-            let mut list = div()
-                .id("share-link-list")
-                .flex()
-                .flex_col()
-                .max_h(px(420.))
-                .overflow_y_scroll();
-            if rows.is_empty() {
-                list = list.child(
-                    div()
-                        .py_4()
-                        .text_sm()
-                        .text_color(text_muted())
-                        .child(tr(keys::Q_MISC_NO_CHATS_LOADED_YET)),
-                );
-            }
-            for row in rows {
-                list = list.child(crate::ui::forward_box::chooser_row(
-                    row,
-                    crate::ui::forward_box::RowPick::ShareLink,
-                    cx,
-                ));
-            }
-            let body = div()
-                .flex()
-                .flex_col()
-                .gap_3()
-                .child(
-                    div()
-                        .p_2()
-                        .rounded(px(16.))
-                        .bg(cx.theme().muted.opacity(0.5))
-                        .text_sm()
-                        .child(text),
-                )
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(text_muted())
-                        .child(tr(keys::Q_MISC_THE_TEXT_GOES_INTO_THE)),
-                )
-                .child(this.chooser_search(tr(keys::Q_OPS_SEARCH_FORWARDING_DESTINATIONS), cx))
-                .child(list)
-                .into_any_element();
-            let footer = div()
-                .flex()
-                .justify_end()
-                .gap_2()
-                .flex_wrap_reverse()
-                .child(
-                    Button::new("share-link-cancel")
-                        .label(tr(keys::CANCEL))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
+        let body_app = app.clone();
+        let cancel_app = app.downgrade();
+        chooser_dialog(dialog, tr(keys::FORWARD_CHOOSE))
+            .content(move |content, window, cx| {
+                let search = body_app.read(cx).share.search_input.clone();
+                // Made once per opening: the search takes the focus then.
+                window.use_keyed_state("share-link-focus", cx, |window, cx| {
+                    window.defer(cx, move |window, cx| {
+                        search.update(cx, |input, cx| input.focus(window, cx));
+                    });
+                });
+                let viewport = window.viewport_size().height;
+                content.child(body_app.update(cx, |this, cx| this.share_link_body(viewport, cx)))
+            })
+            .footer(pill_row().child(
+                light_pill("share-link-cancel", tr(keys::CANCEL), cx).on_click(
+                    move |_, window, cx| {
+                        let _ = cancel_app.update(cx, |this, cx| {
                             this.cancel_share_link(cx);
                             this.close_kit_dialog_if_done(DialogKind::DeepLinkShare, window, cx);
-                        })),
-                );
-            dialog
-                .overlay(true)
-                .title(crate::ui::shell::dialog_title(tr(keys::Q_MISC_SHARE_TO)))
-                .content(crate::ui::shell::one_shot_dialog_content(body))
-                .footer(footer)
-                .on_close(on_close)
-        })
+                        });
+                    },
+                ),
+            ))
+            .on_close(on_close)
+    }
+
+    /// The search card over the chats, as in the forward box.
+    fn share_link_body(&self, viewport: Pixels, cx: &mut Context<Self>) -> AnyElement {
+        let query = self.share.search_input.read(cx).value().to_string();
+        let rows = self.chooser_rows(&query);
+        let total = self.session().map_or(0, |s| s.share_destinations("").len());
+        let list = div()
+            .id("share-link-list")
+            .flex()
+            .flex_col()
+            .h(list_height(viewport, total))
+            .overflow_y_scroll();
+        let list = if rows.is_empty() {
+            list.child(chooser_empty(tr(keys::BOT_CHATS_NOT_FOUND), cx))
+        } else {
+            list.children(
+                rows.into_iter()
+                    .map(|row| chooser_row(row, RowPick::ShareLink, cx))
+                    .collect::<Vec<_>>(),
+            )
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(self.chooser_search(tr(keys::Q_OPS_SEARCH_FORWARDING_DESTINATIONS), cx))
+            .child(list)
+            .into_any_element()
     }
 }
 

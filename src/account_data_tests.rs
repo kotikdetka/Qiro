@@ -354,6 +354,12 @@ const KEPT: &[(&str, &str)] = &[
     ("lang_cache.json", "app-wide language pack cache"),
     ("language.json", "app-wide interface language"),
     ("language_recent.json", "app-wide"),
+    (
+        "session.json",
+        "SoundCloud's own sign-in, app-wide like the player; its Sign out deletes it",
+    ),
+    ("library.json", "app-wide music library, no Telegram data"),
+    ("library.broken.json", "the same library, unreadable copy"),
     ("notify_prefs.json", "app-wide"),
     ("privacy_hints.json", "app-wide"),
     (

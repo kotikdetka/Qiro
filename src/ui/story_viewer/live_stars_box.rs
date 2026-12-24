@@ -289,11 +289,11 @@ impl QiroApp {
                             cx.notify();
                         }))
                 };
-            let mut body = div()
-                .flex()
-                .flex_col()
-                .gap(px(12.))
-                .child(div().text_sm().child(tr(keys::SELECTED_DELETE_SURE_THIS)));
+            let mut body = crate::ui::confirm_boxes::confirm_body(
+                None,
+                None,
+                tr(keys::SELECTED_DELETE_SURE_THIS),
+            );
             if moderate {
                 body = body
                     .child(check(
@@ -315,39 +315,28 @@ impl QiroApp {
                         |d, on| d.ban = on,
                     ));
             }
-            body = body.child(
-                div()
-                    .flex()
-                    .justify_end()
-                    .gap(px(8.))
-                    .child(
-                        Button::new("live-story-delete-cancel")
-                            .label(tr(keys::CANCEL))
-                            .ghost()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.stories.live.delete = None;
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Button::new("live-story-delete-confirm")
-                            .label(tr(keys::BOX_DELETE))
-                            .danger()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.confirm_delete_live_comment(cx);
-                            })),
-                    ),
-            );
-            dialog
-                .overlay(true)
-                .content(crate::ui::shell::scrollable_dialog_content({
-                    let body = Rc::new(Cell::new(Some(body.into_any_element())));
-                    move |content, _, _| {
-                        let body = body.take().unwrap_or_else(|| div().into_any_element());
-                        content.child(body)
-                    }
-                }))
-                .on_close(on_close)
+            let footer = div()
+                .flex()
+                .justify_end()
+                .gap(px(8.))
+                .child(
+                    Button::new("live-story-delete-cancel")
+                        .label(tr(keys::CANCEL))
+                        .ghost()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.stories.live.delete = None;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Button::new("live-story-delete-confirm")
+                        .label(tr(keys::BOX_DELETE))
+                        .danger()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.confirm_delete_live_comment(cx);
+                        })),
+                );
+            crate::ui::confirm_boxes::confirm_look(dialog, body, footer).on_close(on_close)
         })
     }
 }

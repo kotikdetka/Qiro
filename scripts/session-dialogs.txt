@@ -46,6 +46,7 @@ PaidSendConfirm | cancel_paid_confirm | `paid_messages.confirm` (screen) or the 
 PaymentForm | close_payment_dialog | `payments.dialog` (screen) over the session's form
 PaymentReceipt | close_payment_receipt | `payments.receipt` (`ReceiptStage::Open`)
 PremiumFeatures | close_premium | `payments.hub.premium_open`
+ProfileGift | close_profile_gift | `payments.hub.worn_gift` (the gift behind an emoji status)
 PremiumLimit | dismiss_premium_limit | `payments.hub.limit_box`
 ProxyList | - | the open flag is `auth.proxy_list_open` (the sign-in screen's own state, ended by `follow_auth(Ready)`); the predicate reads the session only to draw it while the sign-in pane shows
 ProxyLink | close_proxy_link | `settings.proxy.link` (`LinkBox`, the draft and its check in the account's session)

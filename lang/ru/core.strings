@@ -271,7 +271,6 @@
 "qro_core_could_not_load_viewers_2" = "Не удалось загрузить просмотревших: {err}";
 "qro_core_could_not_load_voters" = "Не удалось загрузить проголосовавших";
 "qro_core_could_not_load_welcome_messages" = "Не удалось загрузить приветственные сообщения";
-"qro_core_could_not_look_up_the_bot" = "не удалось найти бота";
 "qro_core_could_not_make_the_archive" = "Не удалось создать архив: {reason}";
 "qro_core_could_not_mark_all_chats_as_read" = "не удалось отметить все чаты прочитанными (ошибка {code})";
 "qro_core_could_not_mark_the_chat_as_read" = "не удалось отметить чат прочитанным (ошибка {code})";
@@ -613,7 +612,7 @@
 "qro_core_joined_count#one" = "вступил {count}";
 "qro_core_joined_count#other" = "вступило {count}";
 "qro_core_joined_the_group_from_the_community" = "Участник сообщества вступил в группу";
-"qro_core_kb" = "{tenths}.{tenths2} КБ";
+"qro_core_kb" = "{tenths},{tenths2} КБ";
 "qro_core_keep_ratio_label" = "Сохранять исходные пропорции";
 "qro_core_key_update" = "Смена ключа";
 "qro_core_km" = "{meters} км";
@@ -718,7 +717,7 @@
 "qro_core_mask_list_failed" = "Не удалось загрузить наборы масок";
 "qro_core_max_accounts_premium" = "Можно добавить не больше {max} аккаунтов. Удалите один или подключите Telegram Premium, чтобы добавить ещё (до {premium}).";
 "qro_core_mb" = "{mb} МБ";
-"qro_core_mb_2" = "{tenths}.{tenths2} МБ";
+"qro_core_mb_2" = "{tenths},{tenths2} МБ";
 "qro_core_mb_3" = "{n} МБ";
 "qro_core_mb_4" = "{total} / {total2} МБ";
 "qro_core_media_unlocked_transferred_to" = "Медиа открыто. Списано: {count}, получатель — {chat}.";

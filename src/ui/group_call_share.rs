@@ -240,17 +240,19 @@ impl QiroApp {
                     .id(("group-call-share-chat", id.0 as u64))
                     .flex()
                     .items_center()
-                    .gap_2()
+                    .gap(px(16.))
                     .px_2()
-                    .py_1()
+                    .py(px(7.))
                     .rounded(px(16.))
                     .cursor_pointer()
                     .hover(|style| style.bg(cx.theme().muted))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.share_group_call_link_to(id, cx);
                     }))
-                    .child(chat_avatar(&title, photo.as_deref(), 28.))
-                    .child(div().flex_1().min_w_0().truncate().text_sm().child(title)),
+                    .child(chat_avatar(&title, photo.as_deref(), 42.))
+                    .child(crate::ui::chrome::person_row::person_lines(
+                        title, "", false, cx,
+                    )),
             );
         }
         let card = div()

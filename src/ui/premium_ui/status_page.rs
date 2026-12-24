@@ -5,6 +5,8 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::*;
+use crate::ui::profile_panels::action_row::ProfilePeer;
+use qiro::ids::ChatId;
 use qiro::lang::format::{split_bold, unmarked};
 use qiro::premium_hub::premium_box::StatusOf;
 
@@ -75,7 +77,12 @@ impl QiroApp {
             .into_any_element()
     }
 
+    /// A click on someone's status: the gift they wear in its box, any
+    /// other emoji or the star on the Premium page.
     pub(in crate::ui) fn open_premium_status(&mut self, of: StatusOf, cx: &mut Context<Self>) {
+        if self.open_worn_gift(of.peer, cx) {
+            return;
+        }
         // tdesktop `EmojiStatus::Serialize`.
         self.open_premium_from(&format!("profile_:{}", of.peer), cx);
         if let Some(set) = self.status_set(of.emoji)
@@ -86,6 +93,26 @@ impl QiroApp {
         if let Some(open) = self.hub_mut().and_then(|hub| hub.premium_box.as_mut()) {
             open.status_of = Some(of);
         }
+    }
+
+    fn open_worn_gift(&mut self, peer: i64, cx: &mut Context<Self>) -> bool {
+        let peer = if peer > 0 {
+            ProfilePeer::User(peer)
+        } else {
+            ProfilePeer::Chat(ChatId(peer))
+        };
+        let Some(name) = self.worn_gift(peer).map(|gift| gift.name.clone()) else {
+            return false;
+        };
+        let asked = self
+            .live
+            .as_mut()
+            .is_some_and(|live| live.driver.request_worn_gift(&name).is_ok());
+        if asked {
+            self.open_box(DialogKind::ProfileGift);
+            cx.notify();
+        }
+        asked
     }
 
     /// The emoji set status `id` comes from.
@@ -124,7 +151,7 @@ impl QiroApp {
             .flatten();
         let art = match big {
             Some(emoji) => stars_cover::emoji_cover_art(emoji),
-            None => stars_cover::premium_cover_art(),
+            None => stars_cover::status_star_art(),
         };
         let (title, link) = status_title(&unmarked(&of.name), of.emoji, set_title.as_deref());
         let title = match link.zip(set) {
@@ -173,7 +200,8 @@ impl QiroApp {
             .child(
                 div()
                     .max_w(px(TITLE_WIDTH))
-                    .text_sm()
+                    .text_size(px(12.))
+                    .line_height(px(18.))
                     .text_color(muted)
                     .text_center()
                     .child(

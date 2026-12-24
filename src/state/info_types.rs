@@ -619,7 +619,8 @@ impl InlineBotResolve {
         match self {
             Self::Resolving { username, .. }
             | Self::Resolved { username, .. }
-            | Self::Failed { username, .. } => username,
+            | Self::NotBot { username }
+            | Self::Failed { username } => username,
         }
     }
 }
@@ -641,10 +642,10 @@ pub enum InlineBotResolve {
         user_id: i64,
         is_inline: Option<bool>,
     },
-    Failed {
-        username: String,
-        reason: String,
-    },
+    /// The name is taken, but not by a bot: a settled answer.
+    NotBot { username: String },
+    /// The lookup failed; the next composer event asks again.
+    Failed { username: String },
 }
 
 /// Phase D3c: `getChatEventLog` page size (schema 1.8.67, line 15252:

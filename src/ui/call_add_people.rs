@@ -24,7 +24,7 @@ use qiro::telegram::envelope::CallState;
 
 /// A row's userpic (tdesktop `groupCallInviteMembersList` 42 px items
 /// carry a 36 px photo).
-const USERPIC: f32 = 36.;
+const USERPIC: f32 = 42.;
 
 /// The open box.
 pub(super) struct AddPeopleBox {
@@ -284,7 +284,6 @@ impl QiroApp {
             .and_then(|path| {
                 qiro::local_path::sandboxed_display_path(path, &self.media_display_roots())
             });
-        let muted = cx.theme().muted_foreground;
         let checked = row.checked;
         Checkbox::new(("call-add-person", user_id as u64))
             .debug_selector(move || format!("call-add-person-{user_id}"))
@@ -294,27 +293,19 @@ impl QiroApp {
             .accessibility_label(row.name.clone())
             .child(
                 h_flex()
-                    .gap_2()
+                    .gap(px(16.))
                     .items_center()
                     .child(super::message_text::kit_avatar_element(
                         &row.name,
                         photo.as_deref(),
                         px(USERPIC),
                     ))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .min_w_0()
-                            .child(div().text_sm().truncate().child(row.name.clone()))
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(muted)
-                                    .truncate()
-                                    .child(row.status.clone()),
-                            ),
-                    ),
+                    .child(crate::ui::chrome::person_row::person_lines(
+                        row.name.clone(),
+                        row.status.clone(),
+                        false,
+                        cx,
+                    )),
             )
             .on_click(cx.listener(move |this, &on, _, cx| {
                 if on != checked {

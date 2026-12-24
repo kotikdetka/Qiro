@@ -17,7 +17,6 @@
 "qro_chat_ai_rewriting" = "ИИ переписывает…";
 "qro_chat_ai_rewriting_the_blocks" = "ИИ переписывает блоки…";
 "qro_chat_ai_tools_unavailable_here" = "Инструменты ИИ здесь недоступны";
-"qro_chat_album" = "Альбом";
 "qro_chat_all" = "Все {total}";
 "qro_chat_all_chats" = "✓ Все чаты";
 "qro_chat_also_delete_for" = "Также удалить для {first_name}";
@@ -185,7 +184,7 @@
 "qro_chat_get_latest_qiro" = "Скачать последнюю версию Qiro";
 "qro_chat_getting_link_info" = "Получение информации о ссылке…";
 "qro_chat_gifs_closed" = "GIF закрыты";
-"qro_chat_global" = "Общие";
+"qro_chat_command_suggestions" = "Подсказки команд";
 "qro_chat_go_to_message" = "Перейти к сообщению";
 "qro_chat_go_to_pinned_message" = "Перейти к закреплённому сообщению";
 "qro_chat_hashtag_suggestions" = "Подсказки хештегов";
@@ -224,7 +223,6 @@
 "qro_chat_keep_the_original_attachment" = "Оставить исходное вложение";
 "qro_chat_link_address" = "Адрес ссылки";
 "qro_chat_link_for" = "Ссылка для «{selected}»";
-"qro_chat_link_options" = "Параметры ссылки";
 "qro_chat_link_preview" = "Предпросмотр ссылки";
 "qro_chat_link_preview_settings" = "Настройки предпросмотра ссылок";
 "qro_chat_link_preview_will_appear_above" = "Предпросмотр ссылки появится над текстом";
@@ -267,7 +265,6 @@
 "qro_chat_no_messages_in_this_topic_2" = "Напишите здесь первое сообщение.";
 "qro_chat_no_messages_match" = "Нет сообщений: {subject}.";
 "qro_chat_no_messages_yet_2" = "Сообщений пока нет.";
-"qro_chat_no_preview_for_this_link" = "Для этой ссылки нет предпросмотра";
 "qro_chat_no_public_posts_match" = "Нет публичных постов по запросу «{query}».";
 "qro_chat_not_signed_in" = "Вы не вошли в аккаунт";
 "qro_chat_nothing_matches" = "Ничего не найдено по запросу «{query}».";
@@ -298,7 +295,6 @@
 "qro_chat_playing_a_game" = "играет в игру";
 "qro_chat_poll_stats" = "Статистика опроса";
 "qro_chat_preparing_the_file_send_again" = "Подготовка файла… отправьте ещё раз чуть позже";
-"qro_chat_preview_off" = "Предпросмотр выключен";
 "qro_chat_previous_message" = "Предыдущее сообщение";
 "qro_chat_processing_join_requests" = "Обработка заявок на вступление";
 "qro_chat_public_chats" = "Публичные чаты";
@@ -323,7 +319,6 @@
 "qro_chat_reminder" = "Напоминание";
 "qro_chat_remove_all_disable" = "Убрать все и отключить";
 "qro_chat_remove_from_recent_2" = "Убрать из недавних";
-"qro_chat_remove_from_recent_3" = "Убрать «{row_title}» из недавних";
 "qro_chat_remove_spoiler" = "Убрать спойлер";
 "qro_chat_removed_from_favorites" = "Удалено из избранного";
 "qro_chat_replace" = "Заменить";
@@ -397,9 +392,6 @@
 "qro_chat_self_destruct_timer" = "Таймер самоуничтожения";
 "qro_chat_self_destruct_view_once" = "Самоуничтожение: однократный просмотр";
 "qro_chat_send_a_gift" = "Отправить подарок";
-"qro_chat_send_separately" = "Отдельно";
-"qro_chat_send_together" = "Вместе";
-"qro_chat_send_as" = "Отправить как";
 "qro_chat_send_with_sound" = "Отправить со звуком";
 "qro_chat_sending" = "Отправка…";
 "qro_chat_sending_a_file" = "отправляет файл";
@@ -414,7 +406,6 @@
 "qro_chat_show_less" = "Показать меньше";
 "qro_chat_show_link_preview" = "Показать предпросмотр ссылки";
 "qro_chat_show_more" = "Показать ещё";
-"qro_chat_show_preview" = "Показать предпросмотр";
 "qro_chat_show_sidebar" = "Показать боковую панель";
 "qro_chat_show_the_post_in_the" = "Показать пост в группе обсуждения";
 "qro_chat_sign_in_before_sending" = "Войдите, чтобы отправлять сообщения";
@@ -477,7 +468,6 @@
 "qro_chat_view_comments" = "Показать комментарии";
 "qro_chat_view_discussion" = "Открыть обсуждение";
 "qro_chat_view_in_chat" = "Показать в чате";
-"qro_chat_view_once" = "Однократный просмотр";
 "qro_chat_voice_chat" = "Голосовой чат";
 "qro_chat_when_online" = "Когда в сети";
 "qro_chat_why_are_you_reporting_this" = "Почему вы отправляете жалобу на {subject}?";
@@ -559,7 +549,6 @@
 "qro_av_mic_permission_macos" = "Qiro не может использовать микрофон. Разрешите доступ в «Системные настройки» → «Конфиденциальность и безопасность» → «Микрофон».";
 "qro_av_mic_permission_windows" = "Qiro не может использовать микрофон. Разрешите доступ в «Параметры» › «Конфиденциальность и безопасность» › «Микрофон».";
 "qro_chat_encryption_key_note" = "Это изображение и текст получены из ключа шифрования секретного чата с {name}.\n\nЕсли на устройстве {name} они выглядят так же, сквозное шифрование гарантировано.";
-"qro_chat_quote_part_of_message" = "Цитировать часть сообщения";
 "qro_chat_reply_to_message_from_chat" = "Ответ на сообщение из «{chat}»";
 "qro_chat_reply_to_name_from_chat" = "Ответ {name} из «{chat}»";
 "qro_chat_seen_at" = "Просмотрено {date}";
@@ -570,7 +559,6 @@
 "qro_chat_attach_article" = "Статья";
 "qro_chat_attach_location" = "Геопозиция";
 "qro_chat_send_image" = "Отправить изображение";
-"qro_chat_send_as_file" = "Отправить как файл";
 "qro_chat_high_quality" = "Высокое качество";
 "qro_chat_widgets_off_title" = "Виджеты отключены";
 "qro_chat_widgets_off_text" = "В этом сообщении есть виджет — небольшая программа от бота. Qiro не запускает виджеты, пока вы их не включите.";

@@ -14,7 +14,16 @@
 "lng_boosts_list_title#one" = "{count} boost";
 "lng_boosts_list_title#other" = "{count} boosts";
 "lng_boosts_list_unclaimed" = "Unclaimed";
+"lng_bot_channels_manage" = "Channels I manage";
+"lng_bot_chats_not_found" = "No chats found";
+"lng_bot_choose_chat" = "Select a chat";
+"lng_bot_choose_group" = "Select a Group";
+"lng_bot_groups" = "Groups";
+"lng_bot_groups_manage" = "Groups I manage";
 "lng_bot_groups_not_found" = "No groups found";
+"lng_bot_no_chats" = "You have no chats";
+"lng_bot_no_groups" = "You have no groups";
+"lng_bot_sure_invite" = "Add the bot to «{group}»?";
 "lng_box_done" = "Done";
 "lng_box_remove" = "Remove";
 "lng_cancel" = "Cancel";
@@ -24,6 +33,7 @@
 "lng_channel_add_removed" = "Remove user";
 "lng_channel_banned_status_removed_by" = "Removed by {user}";
 "lng_channel_banned_status_restricted_by" = "Restricted by {user}";
+"lng_channel_status" = "channel";
 "lng_close" = "Close";
 "lng_community_admin_promote" = "Promote";
 "lng_community_manage_name" = "Community name";
@@ -56,6 +66,7 @@
 "lng_group_invite_copy" = "Copy Link";
 "lng_group_invite_link_expired" = "Expired";
 "lng_group_requests_dismiss" = "Dismiss";
+"lng_group_status" = "group";
 "lng_group_stickers" = "Group stickers";
 "lng_info_about_label" = "Description";
 "lng_info_bio_label" = "Bio";
@@ -474,7 +485,6 @@
 "qro_people_no_administrators" = "No administrators.";
 "qro_people_no_boosts_yet" = "No boosts yet.";
 "qro_people_no_camera_picture" = "No camera picture";
-"qro_people_no_chats_loaded_yet" = "No chats loaded yet.";
 "qro_people_no_contacts_yet" = "No contacts yet.";
 "qro_people_no_invite_links" = "No invite links.";
 "qro_people_no_members" = "No members";

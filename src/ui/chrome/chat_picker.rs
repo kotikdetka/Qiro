@@ -1,0 +1,274 @@
+//! Choosing one of your chats in a box (tdesktop `PeerListBox`,
+//! `AddBotToGroupBoxController`): the search field stays on top, the rows
+//! scroll under it, each with the photo, the name and what the chat is.
+#![deny(clippy::indexing_slicing)]
+
+use super::person_row::{PERSON_AVATAR, avatar_with_check, person_row};
+use crate::ui::app::QiroApp;
+use crate::ui::chat_row::{chat_avatar, saved_messages_avatar};
+use crate::ui::pressable::{PressableDiv, row_icon};
+use crate::ui::search_ui::peer_status;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::input::{Textarea, TextareaState};
+use gpui_kit::component::{ActiveTheme, StyledExt};
+use gpui_kit::prelude::FluentBuilder;
+use gpui_kit::*;
+use qiro::ids::ChatId;
+use qiro::lang::{keys, tr, tr_with};
+use qiro::telegram::envelope::ChatKind;
+use std::rc::Rc;
+
+/// The most rows drawn at once.
+// shortcut: a longer list is reached by the search, virtualise the rows when
+// people scroll past this many chats.
+const DRAWN: usize = 200;
+/// The search field and the air under it.
+const FIELD: f32 = 40.;
+const FIELD_GAP: f32 = 8.;
+
+/// What a row says about its chat besides the name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(in crate::ui) enum Mark {
+    #[default]
+    None,
+    /// Chosen: the check on the photo.
+    Chosen,
+    /// Verified by the bot the box is about.
+    Verified,
+}
+
+/// One chat of the list. Rows of one `section` stand together.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(in crate::ui) struct PickChat {
+    pub id: i64,
+    pub title: String,
+    pub section: Option<&'static str>,
+    pub mark: Mark,
+}
+
+impl PickChat {
+    pub(in crate::ui) fn new(id: i64, title: String) -> Self {
+        Self {
+            id,
+            title,
+            section: None,
+            mark: Mark::None,
+        }
+    }
+}
+
+type OnPick = Rc<dyn Fn(&mut QiroApp, i64, &mut Window, &mut Context<QiroApp>)>;
+
+/// The list with its search field. `row_id` names the rows.
+#[derive(IntoElement)]
+pub(in crate::ui) struct ChatPicker {
+    app: Entity<QiroApp>,
+    row_id: &'static str,
+    chats: Vec<PickChat>,
+    none: &'static str,
+    not_found: &'static str,
+    on_pick: OnPick,
+}
+
+impl ChatPicker {
+    pub(in crate::ui) fn new(
+        app: Entity<QiroApp>,
+        row_id: &'static str,
+        chats: Vec<PickChat>,
+        on_pick: impl Fn(&mut QiroApp, i64, &mut Window, &mut Context<QiroApp>) + 'static,
+    ) -> Self {
+        Self {
+            app,
+            row_id,
+            chats,
+            none: tr(keys::BOT_NO_CHATS),
+            not_found: tr(keys::BOT_CHATS_NOT_FOUND),
+            on_pick: Rc::new(on_pick),
+        }
+    }
+
+    /// What the list says with no chats, and with none that match.
+    pub(in crate::ui) fn texts(mut self, none: &'static str, not_found: &'static str) -> Self {
+        self.none = none;
+        self.not_found = not_found;
+        self
+    }
+}
+
+/// The chats `query` finds, each with the heading that opens its section.
+fn found<'a>(chats: &'a [PickChat], query: &str) -> Vec<(Option<&'static str>, &'a PickChat)> {
+    let mut last = None;
+    chats
+        .iter()
+        .filter(|chat| qiro::lang::search::matches(query, &[&chat.title]))
+        .map(|chat| {
+            let heading = chat.section.filter(|_| chat.section != last);
+            last = chat.section;
+            (heading, chat)
+        })
+        .collect()
+}
+
+impl RenderOnce for ChatPicker {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let input = window.use_keyed_state(
+            SharedString::from(format!("{}-search", self.row_id)),
+            cx,
+            |window, cx| {
+                let state = TextareaState::new(window, cx)
+                    .placeholder(tr(keys::PARTICIPANT_FILTER))
+                    .auto_grow(1, 1)
+                    .submit_on_enter(false);
+                state.focus(window, cx);
+                state
+            },
+        );
+        let query = input.read(cx).value().to_string();
+        let rows = found(&self.chats, &query);
+        let muted = cx.theme().muted_foreground;
+        // The box's own bound (`scrollable_dialog_content`) less the field,
+        // so the field stays while the rows scroll.
+        let room = (window.viewport_size().height - px(188. + FIELD + FIELD_GAP)).max(px(80.));
+        let empty = rows.is_empty().then(|| {
+            let text = if self.chats.is_empty() {
+                self.none
+            } else {
+                self.not_found
+            };
+            div()
+                .h(px(100.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(px(13.))
+                .text_color(muted)
+                .child(text)
+        });
+        let mut list = div()
+            .id(SharedString::from(format!("{}-list", self.row_id)))
+            .flex()
+            .flex_col()
+            .max_h(room)
+            .overflow_y_scroll()
+            .children(empty);
+        for (heading, chat) in rows.into_iter().take(DRAWN) {
+            let (id, on_pick) = (chat.id, self.on_pick.clone());
+            let app = self.app.clone();
+            list = list
+                .children(heading.map(|text| {
+                    div()
+                        .flex_none()
+                        .h(px(28.))
+                        .flex()
+                        .items_center()
+                        .px_2()
+                        .text_size(px(13.))
+                        .font_semibold()
+                        .text_color(muted)
+                        .child(text)
+                }))
+                .child(
+                    self.app
+                        .read(cx)
+                        .chat_pick_row((self.row_id, id.unsigned_abs()), chat, cx)
+                        .on_click(move |_, window, cx| {
+                            app.update(cx, |this, cx| on_pick(this, id, window, cx));
+                        }),
+                );
+        }
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(FIELD_GAP))
+            .child(
+                Textarea::new(&input)
+                    .aria_label(tr(keys::PARTICIPANT_FILTER))
+                    .h(px(FIELD)),
+            )
+            .child(list)
+    }
+}
+
+impl QiroApp {
+    /// One chat of a picker (`peerListBoxItem`); the caller adds `on_click`.
+    pub(in crate::ui) fn chat_pick_row(
+        &self,
+        row: (&'static str, u64),
+        chat: &PickChat,
+        cx: &App,
+    ) -> Stateful<Div> {
+        let id = ChatId(chat.id);
+        let session = self.session();
+        let status = session
+            .zip(session.and_then(|s| s.chats.get(&chat.id)))
+            .map(|(session, chat)| match chat.kind {
+                ChatKind::Supergroup { is_channel, .. } => tr(if is_channel {
+                    keys::CHANNEL_STATUS
+                } else {
+                    keys::GROUP_STATUS
+                })
+                .to_string(),
+                _ => peer_status(session, chat).0,
+            })
+            .unwrap_or_default();
+        let avatar = if session.is_some_and(|s| s.is_saved_messages(id)) {
+            saved_messages_avatar(PERSON_AVATAR)
+        } else {
+            let photo = self.chat_photo_for_row(id);
+            chat_avatar(&chat.title, photo.as_deref(), PERSON_AVATAR).into_any_element()
+        };
+        let chosen = chat.mark == Mark::Chosen;
+        let avatar = avatar_with_check(("pick-check", row.1), avatar, PERSON_AVATAR, chosen, cx);
+        let label = match chat.mark {
+            Mark::Verified => tr_with(keys::Q_MEDIA_VERIFIED, &[("name", &chat.title)]),
+            Mark::Chosen => format!("{}, {}", chat.title, tr(keys::Q_OPS_SELECTED)),
+            Mark::None => chat.title.clone(),
+        };
+        person_row(
+            row,
+            avatar.into_any_element(),
+            chat.title.clone(),
+            status,
+            cx,
+        )
+        .role(Role::Button)
+        .aria_label(label)
+        .tab_index(0)
+        .pressable(cx.theme())
+        .when(chat.mark == Mark::Verified, |row| {
+            row.child(row_icon(IconName::BadgeCheck).text_color(cx.theme().primary))
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    // gpui brings its own `test` attribute; this one is plain.
+    use core::prelude::v1::test;
+
+    #[test]
+    fn a_heading_opens_each_section_that_has_a_match() {
+        let chat = |id, title: &str, section| PickChat {
+            section: Some(section),
+            ..PickChat::new(id, title.into())
+        };
+        let chats = [
+            chat(1, "News", "channels"),
+            chat(2, "Family", "groups"),
+            chat(3, "Football news", "groups"),
+        ];
+        let shown = |query| -> Vec<(Option<&str>, i64)> {
+            found(&chats, query)
+                .into_iter()
+                .map(|(heading, chat)| (heading, chat.id))
+                .collect()
+        };
+        assert_eq!(
+            shown(""),
+            [(Some("channels"), 1), (Some("groups"), 2), (None, 3)]
+        );
+        assert_eq!(shown("foot"), [(Some("groups"), 3)]);
+        assert!(shown("zzz").is_empty());
+    }
+}

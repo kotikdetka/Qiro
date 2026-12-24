@@ -57,6 +57,7 @@ mod capture;
 mod carrier;
 mod layout;
 mod shell;
+mod soundcloud_login;
 mod stage;
 
 /// Telegram Desktop's panel: `botWebViewPanelSize` 384x694 plus its 56 px
@@ -877,6 +878,12 @@ fn main() -> std::process::ExitCode {
     if std::env::args().skip(1).any(|arg| arg == "--carrier") {
         carrier::run();
         return std::process::ExitCode::SUCCESS;
+    }
+    if std::env::args()
+        .skip(1)
+        .any(|arg| arg == "--soundcloud-login")
+    {
+        return soundcloud_login::run();
     }
     let options = parse_args(std::env::args().skip(1));
     if let Some(avatar) = options.avatar.clone() {

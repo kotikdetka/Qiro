@@ -3,7 +3,6 @@
 
 use super::app::QiroApp;
 use super::shell::{DialogKind, QiroShell};
-use super::*;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::*;
@@ -42,20 +41,8 @@ impl QiroApp {
                         this.close_kit_dialog_if_done(DialogKind::BotAlert, window, cx);
                     })),
             );
-            dialog
-                .overlay(true)
-                .w(px(360.))
-                .content(move |content, _, _| {
-                    content.child(
-                        div()
-                            .text_sm()
-                            .text_color(text_primary())
-                            .whitespace_normal()
-                            .child(text.clone()),
-                    )
-                })
-                .footer(footer)
-                .on_close(on_close)
+            let body = super::confirm_boxes::confirm_body(None, None, text);
+            super::confirm_boxes::confirm_look(dialog, body, footer).on_close(on_close)
         })
     }
 }

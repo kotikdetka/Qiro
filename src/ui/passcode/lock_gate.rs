@@ -154,6 +154,7 @@ impl QiroApp {
         // The mini app is a helper window the lock screen does not cover;
         // tdesktop closes such windows on lock (`closeAdditionalWindows`).
         self.close_mini_app_window(cx);
+        self.close_soundcloud_login();
         self.close_context_menus(cx);
         // Notification windows on screen show senders and text (tdesktop
         // redraws them hidden on lock).
