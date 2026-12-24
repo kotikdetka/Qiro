@@ -27,17 +27,9 @@ const CHOSEN_ROW: f32 = 44.;
 impl QiroApp {
     /// Every chat the picker can offer, A to Z.
     fn folder_picker_chats(&self) -> Vec<(i64, String)> {
-        let mut chats: Vec<(i64, String)> = self
-            .session()
-            .map(|s| {
-                s.chats
-                    .values()
-                    .map(|c| (c.id.0, c.title.clone()))
-                    .collect()
-            })
-            .unwrap_or_default();
-        chats.sort_by_key(|a| a.1.to_lowercase());
-        chats
+        self.session()
+            .map(qiro::state::Session::folder_picker_chats)
+            .unwrap_or_default()
     }
 
     fn folder_chat_limit(&self, mode: PickerMode) -> i32 {
@@ -79,11 +71,10 @@ impl QiroApp {
             ids.sort_unstable();
             ids
         };
-        let titles = self.folder_picker_chats();
         let title_of = |id: i64| {
-            titles.iter().find(|(chat, _)| *chat == id).map_or_else(
+            self.session().and_then(|s| s.chats.get(&id)).map_or_else(
                 || tr_with(keys::Q_CHATLIST_CHAT, &[("id", &id.to_string())]),
-                |(_, title)| title.clone(),
+                |chat| chat.title.clone(),
             )
         };
         let key = match mode {

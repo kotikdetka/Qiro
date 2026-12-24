@@ -453,4 +453,158 @@ impl Session {
             .find(|f| f.id == folder_id)
             .map(|f| f.name.as_str())
     }
+
+    /// Every chat the folder editor's picker can offer, A to Z. Excludes a
+    /// channel's companion direct-messages group (`is_direct_messages_group`),
+    /// which shares the channel's title and photo; distinct chats that happen
+    /// to share a title stay.
+    pub fn folder_picker_chats(&self) -> Vec<(i64, String)> {
+        let mut chats: Vec<(i64, String)> = self
+            .chats
+            .values()
+            .filter(|chat| self.direct_messages_role(chat.id).is_none())
+            .map(|chat| (chat.id.0, chat.title.clone()))
+            .collect();
+        chats.sort_by_key(|(id, title)| (title.to_lowercase(), *id));
+        chats
+    }
+}
+
+#[cfg(test)]
+mod folder_picker_tests {
+    use super::*;
+    use crate::diagnostics::MemorySink;
+    use crate::telegram::client::copy_and_parse;
+    use std::sync::atomic::AtomicU64;
+
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+
+    fn apply(session: &mut Session, json: &str) {
+        let sink: Arc<dyn DiagnosticSink> = Arc::new(MemorySink::new());
+        let owned = copy_and_parse(json, &SEQ, &sink).expect("envelope");
+        session.apply(owned);
+    }
+
+    fn add_supergroup(
+        session: &mut Session,
+        chat_id: i64,
+        sg_id: i64,
+        title: &str,
+        is_channel: bool,
+        is_dm: bool,
+        is_admin_dm: bool,
+    ) {
+        apply(
+            session,
+            &format!(
+                r#"{{"@type":"updateSupergroup","supergroup":{{"@type":"supergroup","id":{sg_id},"usernames":null,"date":0,"status":{{"@type":"chatMemberStatusMember"}},"member_count":0,"boost_level":0,"has_linked_chat":false,"has_location":false,"sign_messages":false,"show_message_sender":false,"join_to_send_messages":false,"join_by_request":false,"is_slow_mode_enabled":false,"is_channel":{is_channel},"is_broadcast_group":false,"is_forum":false,"is_direct_messages_group":{is_dm},"is_administered_direct_messages_group":{is_admin_dm}}}}}"#
+            ),
+        );
+        apply(
+            session,
+            &format!(
+                r#"{{"@type":"updateNewChat","chat":{{"id":{chat_id},"title":"{title}","type":{{"@type":"chatTypeSupergroup","supergroup_id":{sg_id},"is_channel":{is_channel}}},"unread_count":0}}}}"#
+            ),
+        );
+    }
+
+    fn add_private(session: &mut Session, id: i64, title: &str) {
+        apply(
+            session,
+            &format!(
+                r#"{{"@type":"updateNewChat","chat":{{"id":{id},"title":"{title}","type":{{"@type":"chatTypePrivate","user_id":{id}}},"unread_count":0}}}}"#
+            ),
+        );
+    }
+
+    #[test]
+    fn hides_direct_messages_companions_and_keeps_distinct_same_name_chats() {
+        let sink: Arc<dyn DiagnosticSink> = Arc::new(MemorySink::new());
+        let mut session = Session::new(crate::ids::AccountKey::primary(), sink);
+
+        // Channel + its member direct-messages companion (same title).
+        add_supergroup(
+            &mut session,
+            -1003778883580,
+            3778883580,
+            "Ahlis shop",
+            true,
+            false,
+            false,
+        );
+        add_supergroup(
+            &mut session,
+            -2073778883580,
+            1073778883580,
+            "Ahlis shop",
+            false,
+            true,
+            false,
+        );
+        // Admin direct-messages companion, even if placed in Archive.
+        add_supergroup(
+            &mut session,
+            -1003666802881,
+            3666802881,
+            "Channel B",
+            true,
+            false,
+            false,
+        );
+        add_supergroup(
+            &mut session,
+            -2073666802881,
+            1073666802881,
+            "Channel B",
+            false,
+            true,
+            true,
+        );
+        apply(
+            &mut session,
+            r#"{"@type":"updateChatPosition","chat_id":-2073666802881,"position":{"@type":"chatPosition","list":{"@type":"chatListArchive"},"order":"10","is_pinned":false}}"#,
+        );
+        // Distinct private chat with similar title.
+        add_private(&mut session, 8698712989, "Ahlis Shop");
+        // Two distinct private chats with the exact same title.
+        add_private(&mut session, 8837348035, "Hermes Agent");
+        add_private(&mut session, 8973236602, "Hermes Agent");
+        // Channel + distinct linked discussion group sharing a title.
+        add_supergroup(
+            &mut session,
+            -1003941176676,
+            3941176676,
+            "Group X",
+            true,
+            false,
+            false,
+        );
+        add_supergroup(
+            &mut session,
+            -1003944117875,
+            3944117875,
+            "Group X",
+            false,
+            false,
+            false,
+        );
+
+        let ids: Vec<i64> = session
+            .folder_picker_chats()
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+        assert_eq!(
+            ids,
+            vec![
+                -1003778883580,
+                8698712989,
+                -1003666802881,
+                -1003944117875,
+                -1003941176676,
+                8837348035,
+                8973236602,
+            ]
+        );
+    }
 }
