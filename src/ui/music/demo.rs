@@ -159,7 +159,7 @@ impl QiroApp {
     fn demo_music_now(&mut self, side: Side, window: &mut Window, cx: &mut Context<Self>) {
         self.demo_music(Tab::Now, window, cx);
         self.music.queue.load = play::Load::Fetching {
-            track: track(1),
+            track: Box::new(track(1)),
             _task: Task::ready(()),
         };
         self.music.side = side;

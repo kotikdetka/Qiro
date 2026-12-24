@@ -105,6 +105,7 @@ fn chat_prefs_roundtrip_and_missing_file() {
 
     let prefs = ChatPrefs {
         send_key_mode: SendKeyMode::CtrlEnter,
+        open_telegram_links: false,
         spellcheck_enabled: false,
         suggest_emoji: false,
         replace_emoji: false,

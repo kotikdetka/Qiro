@@ -680,7 +680,7 @@ impl QiroApp {
         let badge = match entry {
             Entry::Accounts => self
                 .other_accounts_unread()
-                .map(|unread| super::background_accounts::chrome::accounts_unread_pill(unread)),
+                .map(super::background_accounts::chrome::accounts_unread_pill),
             // mokaGram's `PillLight` 12 px from the row's edge.
             Entry::Music => Some(
                 div()

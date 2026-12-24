@@ -32,7 +32,7 @@ pub(super) enum Load {
     #[default]
     Idle,
     Fetching {
-        track: Track,
+        track: Box<Track>,
         _task: Task<()>,
     },
 }
@@ -195,7 +195,10 @@ impl QiroApp {
                 }
             },
         );
-        self.music.queue.load = Load::Fetching { track, _task: task };
+        self.music.queue.load = Load::Fetching {
+            track: Box::new(track),
+            _task: task,
+        };
         cx.notify();
     }
 

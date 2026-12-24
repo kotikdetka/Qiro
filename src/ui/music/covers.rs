@@ -57,7 +57,7 @@ pub(super) fn trim(dir: PathBuf) {
             .flatten()
             .filter_map(|entry| Some((entry.metadata().ok()?.modified().ok()?, entry.path())))
             .collect();
-        files.sort_by(|a, b| b.0.cmp(&a.0));
+        files.sort_by_key(|file| std::cmp::Reverse(file.0));
         for (_, path) in files.into_iter().skip(KEEP) {
             let _ = std::fs::remove_file(path);
         }

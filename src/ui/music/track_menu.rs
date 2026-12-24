@@ -85,7 +85,7 @@ pub(super) fn track_menu(
                     .on_click(move |_, window, cx| {
                         let _ = app.update(cx, |this, cx| {
                             this.start_playlist_name(
-                                rows::Naming::New(Some(song.clone())),
+                                rows::Naming::New(Some(Box::new(song.clone()))),
                                 window,
                                 cx,
                             );

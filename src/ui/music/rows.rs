@@ -21,7 +21,7 @@ const ART: f32 = 56.;
 pub(super) enum Naming {
     Idle,
     /// A new playlist, with the track it is made for.
-    New(Option<Track>),
+    New(Option<Box<Track>>),
     Rename(String),
 }
 

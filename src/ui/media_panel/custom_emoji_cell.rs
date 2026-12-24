@@ -70,10 +70,7 @@ impl QiroApp {
                 this.insert_panel_custom_emoji(&item, window, cx)
             }))
             .child(layered.unwrap_or_else(|| {
-                match animated
-                    .map(ImageSource::from)
-                    .or_else(|| still.map(ImageSource::from))
-                {
+                match animated.map(ImageSource::from).or(still) {
                     Some(source) => img(source)
                         .id(("panel-custom-emoji-img", id))
                         .size(px(CUSTOM_EMOJI_SIZE))
@@ -130,9 +127,7 @@ impl QiroApp {
                 })?
             });
         let still = self.panel_still(&item);
-        let source = animated
-            .map(ImageSource::Render)
-            .or_else(|| still.map(ImageSource::from));
+        let source = animated.map(ImageSource::Render).or(still);
         // What flies into the chat when this sticker is sent.
         let fly_image = source.clone();
         let file_id = item.file_id;

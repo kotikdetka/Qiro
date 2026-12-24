@@ -288,10 +288,7 @@ impl QiroApp {
                 if animated.is_none() && still.is_none() {
                     need_files.extend(sticker.display_file_id());
                 }
-                match animated
-                    .map(ImageSource::from)
-                    .or_else(|| still.map(ImageSource::from))
-                {
+                match animated.map(ImageSource::from).or(still) {
                     Some(source) => img(source)
                         .size(px(CUSTOM_SIDE))
                         .object_fit(ObjectFit::Contain)
