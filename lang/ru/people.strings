@@ -341,7 +341,6 @@
 "qro_people_photo_removal_requested" = "Запрос на удаление фото отправлен.";
 "qro_people_photo_update_requested" = "Запрос на обновление фото отправлен.";
 "qro_people_pick_a_chat_for_the" = "Выберите чат для сообщества";
-"qro_people_pick_a_date_and_time" = "Выберите дату и время";
 "qro_people_pick_at_least_one_contact" = "Выберите хотя бы один контакт для добавления";
 "qro_people_pinned_2" = " · закреплено";
 "qro_people_pinning_needs_a_live_connection" = "Для закрепления нужно подключение (демо)";

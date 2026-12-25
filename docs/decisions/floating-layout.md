@@ -77,11 +77,11 @@ cards, rounded).
 
 ## Onboarding (step 4)
 
-After the highlights a third card, `FirstRun::Style { since }`, shows the
+The welcome's last page, `FirstRun::Style`, shows the
 same picker as Settings (`layout_picker`), so the two cannot differ. Its
 ways out: Start Messaging, Escape (an `esc_stack` layer), and the window
 closing. Picking a tile writes the Appearance pref at once and stays on the
-card. The highlights' button now reads Continue and leads to it.
+page.
 
 The wallpaper offer is derived, not stored: it shows while Floating is the
 choice, the wallpaper source is the theme's and the theme has none. During

@@ -13,9 +13,11 @@ use serde::{Deserialize, Serialize};
 #[non_exhaustive]
 pub enum DialogEntrance {
     /// Slide down from the window top while fading in, preserving the legacy entrance.
-    #[default]
     SlideDown,
     /// Fade in at the final position without movement.
+    // qiro: the default; Telegram Desktop's boxes fade where they stand
+    // (`LayerStackWidget`), they don't fly in from the top edge.
+    #[default]
     Fade,
     /// Fade in while settling from just above the final position.
     ///

@@ -1,4 +1,4 @@
-//! Scheduled messages: the date+time picker popup above the composer, the
+//! Scheduled messages: the choice of a send time (`schedule_box` shows it), the
 //! scheduled-messages dialog (send now, reschedule, edit, delete) and the
 //! composer's scheduled-messages button.
 //!
@@ -10,6 +10,9 @@
 use super::app::QiroApp;
 use super::composer_sends::SendSlot;
 use super::danger_dark;
+#[cfg(test)]
+pub(super) use super::date_time_row::picker_value;
+pub(super) use super::date_time_row::{TimePicker, new_date_time_picker, picked_unix};
 use super::message_text::format_unix_date_time;
 use super::scheduled_box::ScheduledLoad;
 use super::shell::DialogKind;
@@ -17,20 +20,16 @@ use super::shell::QiroShell;
 use super::wall_clock::WallClock;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
-use gpui_kit::component::calendar::Matcher;
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::date_picker::{DatePicker, DatePickerState, DateRangePreset, DateTime};
 use gpui_kit::component::dialog::Dialog;
-use gpui_kit::component::time_field::{HourCycle, TimePrecision};
 use gpui_kit::component::*;
-use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::composer::{ComposerEdit, ComposerScheduling};
 use qiro::ids::MessageId;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::schedule::{
     MAX_SCHEDULE_SECS, MIN_SCHEDULE_SECS, ScheduleError, ScheduleKind, default_schedule_time,
-    parse_picker_stamp, repeat_period_text, validate_send_date,
+    repeat_period_text, validate_send_date,
 };
 use qiro::telegram::envelope::{
     ChatKind, MessageSchedulingState, ParsedMessage, effective_content,
@@ -100,7 +99,7 @@ impl ScheduleTarget {
     }
 }
 
-/// The date+time picker popup (tdesktop's `ChooseDateTimeBox`).
+/// What the schedule box chooses (tdesktop's `ChooseDateTimeBox`).
 pub(super) struct SchedulePicker {
     pub target: ScheduleTarget,
     pub date: TimePicker,
@@ -119,93 +118,6 @@ pub(super) fn using_test_dc() -> bool {
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
         .unwrap_or(false)
         || qiro::advanced::test_environment::active_is_test()
-}
-
-/// `YYYY-MM-DDTHH:MM:00` of a unix time in the local zone, the shape
-/// `jiff::civil::DateTime` parses (the kit does not re-export jiff).
-fn local_stamp(unix: i64, clock: &WallClock) -> String {
-    let c = clock.civil(unix);
-    format!(
-        "{:04}-{:02}-{:02}T{:02}:{:02}:00",
-        c.year, c.month, c.day, c.hour, c.minute
-    )
-}
-
-pub(super) fn picker_value(unix: i64, cx: &App) -> Option<DateTime> {
-    let stamp = local_stamp(unix, &WallClock::of(cx));
-    Some(DateTime::Single(Some(stamp.parse().ok()?)))
-}
-
-/// Local calendar day of `unix` as `YYYY-MM-DD`; compares lexically.
-fn local_day(unix: i64, clock: &WallClock) -> String {
-    let c = clock.civil(unix);
-    format!("{:04}-{:02}-{:02}", c.year, c.month, c.day)
-}
-
-/// A date picker and the instant it opened showing, so a time left as it was
-/// keeps its own pass of a repeated hour.
-#[derive(Clone)]
-pub(crate) struct TimePicker {
-    pub(crate) state: Entity<DatePickerState>,
-    initial: i64,
-}
-
-impl TimePicker {
-    /// Shows `initial` in `state`.
-    pub(crate) fn open(
-        state: Entity<DatePickerState>,
-        initial: i64,
-        window: &mut Window,
-        cx: &mut Context<QiroApp>,
-    ) -> Self {
-        if let Some(value) = picker_value(initial, cx) {
-            state.update(cx, |state, cx| state.set_date_time(value, window, cx));
-        }
-        Self { state, initial }
-    }
-}
-
-/// A date+time picker that opens at `initial` and allows days from today
-/// to `max_ahead_secs` ahead. Shared by the schedule popup and the
-/// restrict-until picker of the member dialogs.
-pub(super) fn new_date_time_picker(
-    window: &mut Window,
-    cx: &mut Context<QiroApp>,
-    initial: i64,
-    max_ahead_secs: i64,
-) -> TimePicker {
-    let clock = WallClock::of(cx);
-    let now = clock.now();
-    // Days outside [today, today + max_ahead] cannot be picked.
-    let first_day = local_day(now, &clock);
-    let last_day = local_day(now + max_ahead_secs, &clock);
-    let date = cx.new(|cx| {
-        DatePickerState::new(window, cx)
-            .time_precision(TimePrecision::Minute)
-            .hour_cycle(HourCycle::H23)
-            .disabled_matcher(Matcher::custom(move |day| {
-                let day = day.strftime(&tr(keys::Q_OPS_Y_M_D)).to_string();
-                day < first_day || day > last_day
-            }))
-    });
-    TimePicker::open(date, initial, window, cx)
-}
-
-/// The unix time a date picker currently shows (local zone), if it holds
-/// a complete date and time. `lead` is how far ahead of now the picker's
-/// earliest allowed time is, zero when past times are fine: a repeated
-/// hour's first showing sooner than that gives way to its second.
-pub(super) fn picked_unix(picker: &TimePicker, lead: i64, cx: &App) -> Option<i64> {
-    let clock = WallClock::of(cx);
-    picker
-        .state
-        .read(cx)
-        .date_time()
-        .start()
-        .and_then(|value| {
-            parse_picker_stamp(&value.strftime(&tr(keys::Q_OPS_Y_M_D_H_M)).to_string())
-        })
-        .map(|civil| clock.resolve(&civil, picker.initial, lead))
 }
 
 impl QiroApp {
@@ -250,7 +162,7 @@ impl QiroApp {
         }
     }
 
-    /// Opens the picker above the composer at the target's current time
+    /// Opens the schedule box at the target's current time
     /// (or ten minutes from now).
     pub(super) fn open_schedule_picker(
         &mut self,
@@ -469,82 +381,6 @@ impl QiroApp {
             }
         }
         cx.notify();
-    }
-
-    /// The date+time picker popup above the composer (tdesktop's
-    /// `ScheduleBox`): title, date and time field, "Send when online" where
-    /// the chat allows it, Cancel and Schedule/Remind.
-    pub(super) fn schedule_popup(&self, cx: &mut Context<Self>) -> AnyElement {
-        let Some(picker) = self.chat_ui.schedule_picker.as_ref() else {
-            return div().into_any_element();
-        };
-        let kind = self.schedule_kind();
-        let now = WallClock::of(cx).now();
-        let presets: Vec<DateRangePreset> = [
-            (tr(keys::Q_OPS_IN_1_HOUR), 3600),
-            (tr(keys::Q_OPS_IN_8_HOURS), 8 * 3600),
-            (tr(keys::Q_OPS_IN_24_HOURS), 24 * 3600),
-        ]
-        .into_iter()
-        .filter_map(|(label, secs)| {
-            picker_value(now + secs, cx).map(|value| DateRangePreset::date_time(label, value))
-        })
-        .collect();
-        let target = picker.target;
-        let mut footer = div().flex().items_center().gap_2();
-        if self.can_send_when_online() {
-            footer = footer.child(
-                Button::new("schedule-when-online")
-                    .label(tr(keys::SCHEDULED_SEND_UNTIL_ONLINE))
-                    .ghost()
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.apply_schedule(target, ComposerScheduling::SendWhenOnline, window, cx);
-                    })),
-            );
-        }
-        footer = footer
-            .child(div().flex_1())
-            .child(
-                Button::new("schedule-cancel")
-                    .label(tr(keys::CANCEL))
-                    .ghost()
-                    .on_click(cx.listener(|this, _, _, cx| this.close_schedule_picker(cx))),
-            )
-            .child(
-                Button::new("schedule-confirm")
-                    .label(kind.submit_label())
-                    .primary()
-                    .on_click(
-                        cx.listener(|this, _, window, cx| this.confirm_schedule_picker(window, cx)),
-                    ),
-            );
-        div()
-            .id("schedule-popup")
-            .flex()
-            .flex_col()
-            .gap_2()
-            .px_3()
-            .py_2()
-            .rounded(px(26.))
-            .bg(cx.theme().popover)
-            .child(div().text_sm().font_semibold().child(kind.picker_title()))
-            .child(
-                DatePicker::new(&picker.date.state)
-                    .presets(presets)
-                    .placeholder(tr(keys::Q_OPS_PICK_A_DATE_AND_TIME)),
-            )
-            .children(self.schedule_repeat_row(picker.repeat, cx))
-            .when_some(picker.error, |this, error| {
-                this.child(
-                    div()
-                        .id("schedule-error")
-                        .text_size(px(13.))
-                        .text_color(cx.theme().danger)
-                        .child(error),
-                )
-            })
-            .child(footer)
-            .into_any_element()
     }
 
     /// The composer's scheduled-messages button

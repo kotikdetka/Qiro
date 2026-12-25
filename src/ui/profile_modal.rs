@@ -10,6 +10,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use super::bidi_line::name_line;
 use super::motion::{Glide, ease_out_circ};
 use super::profile_panels::action_row::ProfilePeer;
 use super::profile_panels::list_pages::{is_list_page, list_page_body};
@@ -32,6 +33,11 @@ const CLOSE_FADE: Duration = Duration::from_millis(110);
 const RISE: f32 = 14.;
 /// Scroll distance over which the corner buttons get their plate.
 const PLATE_SCROLL: f32 = 40.;
+/// Where the scroll has taken the name out of sight, and how far on the
+/// header that keeps it is whole.
+const HEADER_FROM: f32 = 150.;
+const HEADER_RAMP: f32 = 40.;
+const HEADER_HEIGHT: f32 = 60.;
 
 /// Where the modal's fade stands; the glide (0 = hidden, 1 = shown) is
 /// part of the stage.
@@ -434,24 +440,28 @@ impl QiroApp {
         // A list of the profile (similar channels, groups in common): a
         // page with a header of its own, like the gallery.
         let page = (!media && is_list_page(modal.target)).then_some(modal.target);
+        let mut info_title = "";
         let body = if media {
             self.shared_media_view(true, cx)?
         } else if let Some(page) = page {
             let (title, content) = self.info_panel_parts(cx)?;
             self.profile_modal_page(title, list_page_body(page, content), cx)
         } else {
-            let (_title, content) = self.info_panel_parts(cx)?;
+            let (title, content) = self.info_panel_parts(cx)?;
+            info_title = title;
             self.profile_scroll_body("profile-modal-body", content, cx)
                 .into_any_element()
         };
         // Bare over the cover; scrolled content under the corner buttons
         // brings their plate in with the scroll.
         let framed = media || page.is_some();
-        let scrolled = if framed {
+        let offset = if framed {
             0.
         } else {
-            (-f32::from(self.inline_members.scroll.offset().y) / PLATE_SCROLL).clamp(0., 1.)
+            -f32::from(self.inline_members.scroll.offset().y)
         };
+        let scrolled = (offset / PLATE_SCROLL).clamp(0., 1.);
+        let header = ((offset - HEADER_FROM) / HEADER_RAMP).clamp(0., 1.);
         // White over a colored cover, until the plate comes in.
         let peer = session_info_peer(self);
         let ink = if !framed && scrolled < 0.5 && peer.is_some_and(|peer| self.cover_tinted(peer)) {
@@ -484,6 +494,30 @@ impl QiroApp {
             // The rounded corners cut what scrolls under them.
             .clip_rounded()
             .child(body)
+            .when(header > 0., |card| {
+                card.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .w_full()
+                        .h(px(HEADER_HEIGHT))
+                        .px(px(60.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .bg(cx.theme().background)
+                        .opacity(header)
+                        .when(header > 0.5, |bar| bar.block_mouse_except_scroll())
+                        .child(
+                            div().min_w_0().truncate().font_semibold().child(name_line(
+                                peer.and_then(|peer| peer_name(self, peer))
+                                    .unwrap_or_else(|| info_title.to_string()),
+                            )),
+                        ),
+                )
+            })
+            .when(!framed, |card| card.children(self.new_story_pill(cx)))
             .when(!framed && !modal.back.is_empty(), |card| {
                 card.child(
                     div().absolute().top(px(12.)).left(px(12.)).child(
@@ -532,6 +566,15 @@ impl QiroApp {
             .content(card)
             .into_any_element(),
         )
+    }
+}
+
+/// The name on `peer`'s profile.
+fn peer_name(app: &QiroApp, peer: ProfilePeer) -> Option<String> {
+    let session = app.session()?;
+    match peer {
+        ProfilePeer::User(id) => session.user(id).map(|user| user.display_name()),
+        ProfilePeer::Chat(id) => session.chats.get(&id.0).map(|chat| chat.title.clone()),
     }
 }
 

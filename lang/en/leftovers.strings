@@ -120,7 +120,6 @@
 "qro_leftovers_quick_action_react" = "React with the quick reaction";
 "qro_leftovers_read_only_mode" = "Read-Only Mode";
 "qro_leftovers_replacing_attachment_with" = "Replacing attachment with {name}";
-"qro_leftovers_reply_requested" = "↩ Reply requested";
 "qro_leftovers_report_help_with" = "Please help us by telling what is wrong with the {subject}";
 "qro_leftovers_saved_tag_label_about" = "You can label your {tag} tag with a text name. Up to {max} characters.";
 "qro_leftovers_select_up_to_chats" = "You can select up to {count} chats.";

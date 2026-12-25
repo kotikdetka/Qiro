@@ -2,7 +2,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::chrome::person_row::{PERSON_AVATAR, person_row, waiting_people};
+use super::chrome::person_row::{PERSON_AVATAR, Pick, person_row, pick_row, waiting_people};
 use super::pressable::action_row;
 use super::shell::DialogKind;
 use super::shell::QiroShell;
@@ -11,7 +11,6 @@ use crate::ui::scroll_load::scrolled_near_end;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::Textarea;
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu};
@@ -549,7 +548,7 @@ impl QiroApp {
             .unwrap_or_default()
     }
 
-    /// Slice G1: one contact row with a checkbox, shared by the
+    /// Slice G1: one contact row with a check, shared by the
     /// create-chat and add-members pickers.
     pub(super) fn g1_contact_checkbox(
         &self,
@@ -559,53 +558,24 @@ impl QiroApp {
         user_id: i64,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let name = row.name.clone();
-        let status = row.status_text.clone();
-        let online = row.is_online;
-        let photo = self
-            .session()
-            .and_then(|s| s.user_photo_path(user_id))
-            .map(std::path::PathBuf::from);
-        let theme = cx.theme().clone();
-        // DESIGN.md: a person in a picker is a list row like the chat list:
-        // avatar 40, name 14 over a 13 status line, hover pill 16.
-        div()
-            .id(format!("{id_prefix}-contact-{user_id}"))
-            .w_full()
-            .px_2()
-            .py_1p5()
-            .rounded(px(16.))
-            .hover(|row| row.bg(theme.secondary))
-            .child(
-                // The staged picks flip, so fire only when the requested
-                // value differs from the rendered one.
-                Checkbox::new(format!("{id_prefix}-toggle-{user_id}"))
-                    .checked(selected)
-                    .w_full()
-                    .items_center()
-                    .accessibility_label(name.clone())
-                    .child(
-                        h_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .gap(px(16.))
-                            .items_center()
-                            .child(super::message_text::kit_avatar_element(
-                                &name,
-                                photo.as_deref(),
-                                px(PERSON_AVATAR),
-                            ))
-                            .child(crate::ui::chrome::person_row::person_lines(
-                                name, status, online, cx,
-                            )),
-                    )
-                    .on_click(cx.listener(move |this, &on, _, cx| {
-                        if on != selected {
-                            this.toggle_g1_contact_pick(&id_prefix, user_id, cx);
-                        }
-                    })),
-            )
-            .into_any_element()
+        let pick = Pick {
+            name: row.name.clone().into(),
+            status: row.status_text.clone().into(),
+            online: row.is_online,
+            ticked: selected,
+            disabled: false,
+        };
+        pick_row(
+            format!("{id_prefix}-toggle-{user_id}"),
+            user_id as u64,
+            self.user_avatar(user_id, &row.name, PERSON_AVATAR),
+            pick,
+            cx.listener(move |this, _: &bool, _, cx| {
+                this.toggle_g1_contact_pick(&id_prefix, user_id, cx);
+            }),
+            cx,
+        )
+        .into_any_element()
     }
 
     /// Slice G1: route a contact checkbox toggle to the open dialog

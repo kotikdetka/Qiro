@@ -11,7 +11,6 @@ use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
 use crate::ui::settings_window::rows::{group, link_row, switch_row};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::*;
 use gpui_kit::*;
@@ -470,25 +469,26 @@ impl QiroApp {
             );
         }
         for (chat_id, title) in chats {
-            list = list.child(
-                div().px_3().py_1().child(
-                    Checkbox::new(format!("auto-download-pick-{chat_id}"))
-                        .checked(picked.contains(&chat_id))
-                        .label(title)
-                        .on_click(cx.listener(move |this, &on: &bool, _, cx| {
-                            if let AutoDownloadEditor::Picking { picked, .. } =
-                                &mut this.settings.auto_download_editor
-                            {
-                                if on {
-                                    picked.insert(chat_id);
-                                } else {
-                                    picked.remove(&chat_id);
-                                }
-                            }
-                            cx.notify();
-                        })),
-                ),
+            let row = self.peer_pick_row(
+                ("auto-download-pick", chat_id as u64),
+                chat_id,
+                title,
+                picked.contains(&chat_id),
+                cx.listener(move |this, &on: &bool, _, cx| {
+                    if let AutoDownloadEditor::Picking { picked, .. } =
+                        &mut this.settings.auto_download_editor
+                    {
+                        if on {
+                            picked.insert(chat_id);
+                        } else {
+                            picked.remove(&chat_id);
+                        }
+                    }
+                    cx.notify();
+                }),
+                cx,
             );
+            list = list.child(row.test_support());
         }
         div()
             .flex()

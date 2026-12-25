@@ -9,7 +9,6 @@ use super::suggested_posts_ui::price_amount;
 use crate::ui::status_note::StatusNote;
 use crate::ui::wall_clock::WallClock;
 use gpui_kit::component::button::*;
-use gpui_kit::component::date_picker::DatePicker;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::tab::{Tab, TabBar};
@@ -525,10 +524,7 @@ impl QiroApp {
                 .flex()
                 .flex_col()
                 .gap_3()
-                .child(
-                    DatePicker::new(&time_box.picker.state)
-                        .placeholder(tr(keys::Q_MONEY_PICK_A_DATE_AND_TIME_2)),
-                )
+                .child(crate::ui::date_time_row::DateTimeRow::new(&time_box.picker).focused())
                 .children(
                     time_box
                         .error

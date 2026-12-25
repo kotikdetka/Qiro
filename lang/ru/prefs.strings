@@ -7,8 +7,6 @@
 "qro_prefs_access_to_your_chats_will" = "Доступ к вашим чатам будет утрачен навсегда. Все существующие чаты увидят вас как удалённый аккаунт. При использовании того же номера телефона будет создан новый аккаунт.";
 "qro_prefs_account" = "Аккаунт";
 "qro_prefs_add_group" = "Добавить группу…";
-"qro_prefs_add_to_privacy_exceptions" = "Добавить {title} в исключения конфиденциальности";
-"qro_prefs_add_to_privacy_exceptions_2" = "Добавить {name} в исключения конфиденциальности";
 "qro_prefs_add_user" = "Добавить пользователя…";
 "qro_prefs_all_links" = "Все ссылки";
 "qro_prefs_allow_the_device_displaying_this" = "Разрешить устройству с этим QR-кодом войти в ваш аккаунт Telegram? Оно получит доступ к вашим облачным чатам.";
@@ -34,7 +32,6 @@
 "qro_prefs_autostart_flatpak" = "Чтобы Qiro запускался при входе, добавьте его в автозагрузку в настройках рабочего стола.";
 "qro_prefs_back" = "Назад";
 "qro_prefs_block" = "Заблокировать…";
-"qro_prefs_block_2" = "Заблокировать {name}";
 "qro_prefs_blocked_users" = "Заблокированные пользователи";
 "qro_prefs_bold" = "Жирный";
 "qro_prefs_bottom_left" = "Снизу слева";
@@ -57,9 +54,8 @@
 "qro_prefs_check" = "Проверить";
 "qro_prefs_check_spelling" = "Проверять орфографию";
 "qro_prefs_checking_two_step_verification_status" = "Проверка статуса двухэтапной проверки…";
-"qro_prefs_choose_a_contact" = "Выберите контакт:";
-"qro_prefs_choose_a_contact_to_block" = "Выберите контакт для блокировки:";
-"qro_prefs_choose_a_group" = "Выберите группу:";
+"qro_prefs_choose_a_contact" = "Выберите контакт";
+"qro_prefs_choose_a_group" = "Выберите группу";
 "qro_prefs_choose_the_types_of_gifts" = "Выберите типы подарков, которые вы принимаете. Для их изменения нужен Telegram Premium.";
 "qro_prefs_clear_formatting" = "Очистить форматирование";
 "qro_prefs_clear_saved_payment_shipping_info" = "Удалить сохранённые платёжные данные и данные доставки…";
@@ -414,7 +410,6 @@
 "qro_prefs_reset" = "Сбросить";
 "qro_prefs_reset_all" = "Сбросить всё";
 "qro_prefs_reset_all_notification_settings_to" = "Сбросить все настройки уведомлений до серверных значений по умолчанию? Это действие нельзя отменить.";
-"qro_prefs_reset_to_default" = "Сбросить до значения по умолчанию";
 "qro_prefs_reset_zoom" = "Сбросить масштаб";
 "qro_prefs_resetting_all_notification_settings" = "Сброс всех настроек уведомлений…";
 "qro_prefs_retry" = "Повторить";

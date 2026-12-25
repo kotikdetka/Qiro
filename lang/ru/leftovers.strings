@@ -51,7 +51,6 @@
 "qro_leftovers_quick_action_react" = "Реагировать быстрой реакцией";
 "qro_leftovers_read_only_mode" = "Режим только для чтения";
 "qro_leftovers_replacing_attachment_with" = "Замена вложения на {name}";
-"qro_leftovers_reply_requested" = "↩ Запрошен ответ";
 "qro_leftovers_report_help_with" = "Пожалуйста, помогите нам: расскажите, что не так с {subject}";
 "qro_leftovers_saved_tag_label_about" = "Вы можете задать для тега {tag} текстовое название. Не более {max} символов.";
 "qro_leftovers_select_up_to_chats" = "Лимит чатов: {count}.";

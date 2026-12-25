@@ -63,7 +63,7 @@ pub(in crate::ui) fn new_bot_thread_row(
         .px_3()
         .pt_4()
         .pb_1()
-        .rounded_xl()
+        .rounded(px(22.))
         .bg(bg)
         .text_color(fg)
         .text_sm()

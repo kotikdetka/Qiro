@@ -125,10 +125,19 @@ enum Stage {
 
 /// A tiny xorshift: `base::RandomIndex` without a global.
 #[derive(Clone, Debug)]
-struct Random(u64);
+pub(super) struct Random(u64);
 
 impl Random {
-    fn index(&mut self, count: usize) -> usize {
+    pub(super) fn seeded(seed: u64) -> Self {
+        Self(seed | 1)
+    }
+
+    /// 0 to 1.
+    pub(super) fn unit(&mut self) -> f32 {
+        self.index(10_000) as f32 / 9_999.
+    }
+
+    pub(super) fn index(&mut self, count: usize) -> usize {
         let mut x = self.0;
         x ^= x << 13;
         x ^= x >> 7;

@@ -89,7 +89,6 @@
 "qro_notes_failed_remove_recent" = "Не удалось удалить недавний запрос.";
 "qro_notes_failed_remove_contact" = "Не удалось удалить контакт.";
 "qro_notes_failed_frequent_contacts" = "Не удалось изменить настройку частых контактов.";
-"qro_notes_failed_community_filter" = "Не удалось отфильтровать сообщества.";
 "qro_notes_failed_search_filters" = "Не удалось применить фильтры поиска.";
 "qro_notes_failed_session_timeout" = "Не удалось изменить время ожидания сеанса.";
 "qro_notes_failed_archive_settings" = "Не удалось изменить настройки архива.";

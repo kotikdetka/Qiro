@@ -5,6 +5,7 @@
 //! the session into its facts and wires each button to Qiro's flow.
 #![deny(clippy::indexing_slicing)]
 
+use super::TileLook;
 use super::more_menu::fill_profile_menu;
 use super::mute_bell::mute_bell;
 use crate::ui::app::QiroApp;
@@ -196,7 +197,7 @@ impl QiroApp {
         // A worn gift or a profile color colours the cover; the tiles
         // darken it.
         let tinted = self.cover_tinted(peer);
-        let fill = super::profile_tile_fill(tinted, cx);
+        let look = super::profile_tile_look(tinted, cx);
         if let ProfilePeer::User(user_id) = peer
             && session.my_user_id == Some(user_id)
         {
@@ -205,7 +206,7 @@ impl QiroApp {
                 "icons/profile-edit-info.svg",
                 // mokaGram's short tile label (`lng_profile_action_short_edit_info`).
                 tr(keys::Q_PEOPLE_EDIT_SHORT),
-                fill,
+                look,
                 cx,
                 |this, _, cx| this.open_account_page(cx),
             );
@@ -214,7 +215,7 @@ impl QiroApp {
                 "info-panel-add-story",
                 "icons/profile-add-story.svg",
                 tr(keys::STORY_ADD_BUTTON),
-                fill,
+                look,
                 cx,
                 move |this, window, cx| {
                     this.dismiss_profile_modal();
@@ -230,13 +231,13 @@ impl QiroApp {
                 .flatten()
                 .map(|target| self.profile_menu_model(target))
                 .filter(|menu| !menu.entries.is_empty())
-                .map(|menu| self.profile_more_tile(&menu, fill, cx));
+                .map(|menu| self.profile_more_tile(&menu, look, cx));
             // mokaGram: Set Photo first on your own profile.
             let photo = click_tile(
                 "info-panel-set-photo",
                 "icons/profile-set-photo.svg",
                 tr(keys::PROFILE_SET_PHOTO_BUTTON),
-                fill,
+                look,
                 cx,
                 |this, window, cx| {
                     this.dismiss_profile_modal();
@@ -267,7 +268,7 @@ impl QiroApp {
         }
         let mut row = tile_row(tiles.len());
         for kind in tiles {
-            row = row.child(self.profile_tile(kind, target, &menu, fill, cx));
+            row = row.child(self.profile_tile(kind, target, &menu, look, cx));
         }
         Some(row.into_any_element())
     }
@@ -277,7 +278,7 @@ impl QiroApp {
         kind: ProfileTile,
         target: ProfileTarget,
         menu: &super::more_menu::ProfileMenuModel,
-        fill: Hsla,
+        look: TileLook,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let chat = target.chat;
@@ -287,7 +288,7 @@ impl QiroApp {
                 "info-panel-message",
                 "icons/profile-message.svg",
                 tr(keys::PROFILE_ACTION_SHORT_MESSAGE),
-                fill,
+                look,
                 cx,
                 move |this, window, cx| {
                     if let Some(user_id) = user {
@@ -300,7 +301,7 @@ impl QiroApp {
                 "info-panel-join",
                 "icons/profile-join.svg",
                 tr(keys::PROFILE_ACTION_SHORT_JOIN),
-                fill,
+                look,
                 cx,
                 move |this, _, cx| {
                     if let Some(chat_id) = chat {
@@ -308,7 +309,7 @@ impl QiroApp {
                     }
                 },
             ),
-            ProfileTile::Mute => self.profile_mute_tile(chat, fill, cx),
+            ProfileTile::Mute => self.profile_mute_tile(chat, look, cx),
             ProfileTile::AddStory => {
                 let Some(chat_id) = chat else {
                     return div().into_any_element();
@@ -329,7 +330,7 @@ impl QiroApp {
                         "info-panel-add-story",
                         "icons/profile-add-story.svg",
                         tr(keys::STORY_ADD_BUTTON),
-                        fill,
+                        look,
                         cx,
                         move |this, window, cx| {
                             this.dismiss_profile_modal();
@@ -338,12 +339,12 @@ impl QiroApp {
                     ))
                     .into_any_element()
             }
-            ProfileTile::Call => self.profile_call_tile(user, fill, cx),
+            ProfileTile::Call => self.profile_call_tile(user, look, cx),
             ProfileTile::Discuss => click_tile(
                 "info-panel-discuss",
                 "icons/profile-message.svg",
                 tr(keys::PROFILE_ACTION_SHORT_DISCUSS),
-                fill,
+                look,
                 cx,
                 move |this, window, cx| this.open_profile_discussion(chat, window, cx),
             ),
@@ -351,7 +352,7 @@ impl QiroApp {
                 "info-panel-manage",
                 "icons/profile-manage.svg",
                 tr(keys::PROFILE_ACTION_SHORT_MANAGE),
-                fill,
+                look,
                 cx,
                 move |this, window, cx| this.open_profile_manage(target, window, cx),
             ),
@@ -363,7 +364,7 @@ impl QiroApp {
                 } else {
                     tr(keys::PROFILE_ACTION_SHORT_VIDEO_CHAT)
                 },
-                fill,
+                look,
                 cx,
                 move |this, window, cx| {
                     if let Some(chat_id) = chat {
@@ -375,7 +376,7 @@ impl QiroApp {
                 "info-panel-gift",
                 "icons/profile-gift.svg",
                 tr(keys::PROFILE_ACTION_SHORT_GIFT),
-                fill,
+                look,
                 cx,
                 move |this, window, cx| {
                     if let Some(chat_id) = chat {
@@ -387,7 +388,7 @@ impl QiroApp {
                 "info-panel-report",
                 "icons/profile-report.svg",
                 tr(keys::PROFILE_ACTION_SHORT_REPORT),
-                fill,
+                look,
                 cx,
                 move |this, _, cx| {
                     if let Some(chat_id) = chat {
@@ -399,7 +400,7 @@ impl QiroApp {
                 "info-panel-leave",
                 "icons/profile-leave.svg",
                 tr(keys::PROFILE_ACTION_SHORT_LEAVE),
-                fill,
+                look,
                 cx,
                 move |this, window, cx| {
                     if let Some(chat_id) = chat {
@@ -407,22 +408,22 @@ impl QiroApp {
                     }
                 },
             ),
-            ProfileTile::More => self.profile_more_tile(menu, fill, cx),
+            ProfileTile::More => self.profile_more_tile(menu, look, cx),
         }
     }
 
     fn profile_call_tile(
         &self,
         user: Option<i64>,
-        fill: Hsla,
+        look: TileLook,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let reason = user.and_then(|id| self.profile_call_blocked_reason(id));
         let call = tile(
             "info-panel-call",
-            tile_icon("icons/profile-call.svg", cx),
+            tile_icon("icons/profile-call.svg", look),
             tr(keys::PROFILE_ACTION_SHORT_CALL),
-            fill,
+            look,
         );
         match reason {
             // Qiro: the tile stays and its click says why.
@@ -473,16 +474,16 @@ impl QiroApp {
     fn profile_more_tile(
         &self,
         menu: &super::more_menu::ProfileMenuModel,
-        fill: Hsla,
+        look: TileLook,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let owner = cx.entity().downgrade();
         let menu = menu.clone();
         tile(
             "info-panel-more",
-            tile_icon("icons/profile-more.svg", cx),
+            tile_icon("icons/profile-more.svg", look),
             tr(keys::PROFILE_ACTION_SHORT_MORE),
-            fill,
+            look,
         )
         .on_click(|event, window, cx| {
             if matches!(event, ClickEvent::Keyboard(_)) {
@@ -501,7 +502,7 @@ impl QiroApp {
     fn profile_mute_tile(
         &self,
         chat: Option<ChatId>,
-        fill: Hsla,
+        look: TileLook,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let session = self.session();
@@ -514,13 +515,18 @@ impl QiroApp {
         let owner = cx.entity().downgrade();
         tile(
             "info-panel-mute",
-            mute_bell(chat.map_or(0, |chat| chat.0), muted, px(TILE_ICON)),
+            mute_bell(
+                chat.map_or(0, |chat| chat.0),
+                muted,
+                px(TILE_ICON),
+                look.ink,
+            ),
             if muted {
                 tr(keys::PROFILE_ACTION_SHORT_UNMUTE)
             } else {
                 tr(keys::PROFILE_ACTION_SHORT_MUTE)
             },
-            fill,
+            look,
         )
         .on_click(cx.listener(move |this, _, _, cx| {
             if let Some(chat_id) = chat {
@@ -588,31 +594,31 @@ fn click_tile(
     id: &'static str,
     icon: &'static str,
     label: &'static str,
-    fill: Hsla,
+    look: TileLook,
     cx: &mut Context<QiroApp>,
     run: impl Fn(&mut QiroApp, &mut Window, &mut Context<QiroApp>) + 'static,
 ) -> AnyElement {
-    tile(id, tile_icon(icon, cx), label, fill)
+    tile(id, tile_icon(icon, look), label, look)
         .on_click(cx.listener(move |this, _, window, cx| run(this, window, cx)))
         .into_any_element()
 }
 
 /// mokaGram's filled icon at `path`.
-fn tile_icon(path: &'static str, cx: &App) -> Icon {
+fn tile_icon(path: &'static str, look: TileLook) -> Icon {
     Icon::empty()
         .path(path)
         .size(px(TILE_ICON))
-        .text_color(cx.theme().foreground)
+        .text_color(look.ink)
 }
 
 /// One labeled button of the row.
 /// Qiro Material3 action button: a filled tile (radius 20, height 52),
 /// the 23px icon 6 from the top over its 11px label.
-fn tile(id: &'static str, icon: impl IntoElement, label: &'static str, fill: Hsla) -> Button {
+fn tile(id: &'static str, icon: impl IntoElement, label: &'static str, look: TileLook) -> Button {
     Button::new(id)
         .secondary()
         .rounded(ButtonRounded::Size(px(20.)))
-        .bg(fill)
+        .bg(look.fill)
         .w_full()
         .px_1()
         .h(px(TILE_HEIGHT))
@@ -633,6 +639,7 @@ fn tile(id: &'static str, icon: impl IntoElement, label: &'static str, fill: Hsl
                         .min_w_0()
                         .text_center()
                         .truncate()
+                        .text_color(look.ink)
                         .text_size(px(tile_font(label)))
                         .line_height(px(14.))
                         .child(label),

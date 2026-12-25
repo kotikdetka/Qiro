@@ -142,10 +142,14 @@ impl QiroApp {
                 .text_color(cx.theme().muted_foreground)
                 .child(key.label()),
         );
-        for &who in key.options() {
-            block = block.child(self.privacy_radio_row(cx, target, who, current));
-        }
-        block.into_any_element()
+        let choices: Vec<AnyElement> = key
+            .options()
+            .iter()
+            .map(|&who| self.privacy_radio_row(cx, target, who, current))
+            .collect();
+        block
+            .child(super::privacy::privacy_card(choices, cx))
+            .into_any_element()
     }
 
     /// Gift settings shown inside the Gifts editor (tdesktop
@@ -164,14 +168,15 @@ impl QiroApp {
                 .map(str::to_string)
         });
         let mut block = div().flex().flex_col().gap_1().mt_1();
-        block = block.child(self.gift_switch(
+        let show = self.gift_switch(
             cx,
             "gift-show-button",
             tr(keys::EDIT_PRIVACY_GIFTS_SHOW_ICON),
             Some(tr(keys::Q_PREFS_DISPLAY_THE_GIFT_ICON_IN)),
             settings.show_gift_button,
             |g, on| g.show_gift_button = on,
-        ));
+        );
+        block = block.child(super::privacy::privacy_card(vec![show], cx));
         block = block.child(
             div()
                 .text_size(px(13.))
@@ -218,9 +223,11 @@ impl QiroApp {
                 |g, on| g.premium_subscription = on,
             ),
         ];
-        for (id, label, on, apply) in types {
-            block = block.child(self.gift_switch(cx, id, label, None, on, apply));
-        }
+        let types: Vec<AnyElement> = types
+            .into_iter()
+            .map(|(id, label, on, apply)| self.gift_switch(cx, id, label, None, on, apply))
+            .collect();
+        block = block.child(super::privacy::privacy_card(types, cx));
         block = block.child(
             div()
                 .text_size(px(13.))

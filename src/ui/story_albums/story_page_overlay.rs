@@ -2,17 +2,17 @@
 
 use super::*;
 use crate::ui::dismiss_layer::DismissLayer;
+use crate::ui::profile_stories::TileMenu;
 use crate::ui::scroll_load::{loading_row, watch_scroll};
 use gpui_kit::TestSupportExt;
 use qiro::lang::{keys, tr, tr_with};
 
 /// The tallest a section of the story page grows before it scrolls.
-const SECTION_MAX_HEIGHT: f32 = 220.;
+const SECTION_MAX_HEIGHT: f32 = 420.;
 
 impl QiroApp {
-    /// Phase 9.7: the chat story page overlay — story albums (list +
-    /// opened album), chat-page stories with pin/unpin, and the paginated
-    /// archive list. The status line renders the honest
+    /// Phase 9.7: the chat story page overlay — the archive, the new album
+    /// form or an opened album. The status line renders the honest
     /// `Session::story_page_ops` state (Sending / Succeeded / Failed).
     pub(in crate::ui) fn story_page_overlay(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(page) = self.stories.page.as_ref() else {
@@ -28,11 +28,6 @@ impl QiroApp {
             .session()
             .is_some_and(|s| s.stories.page_ops.mutating(chat_id));
         let rename_input = page.rename_input.clone();
-        let title = self
-            .session()
-            .and_then(|s| s.chats.get(&chat_id.0))
-            .map(|c| c.title.clone())
-            .unwrap_or_else(|| tr_with(keys::Q_MEDIA_CHAT_3, &[("0", &chat_id.0.to_string())]));
         // Honest operation state: Checking shows as `Sending` (the load
         // already fired), mutations label their action, failures carry
         // the TDLib reason.
@@ -50,39 +45,11 @@ impl QiroApp {
                     &[("label", op.kind.label()), ("reason", &reason.to_string())],
                 ),
             });
-        let label_for = |story_id: i32| {
-            let caption = self
-                .session()
-                .and_then(|s| s.stories.stories.get(&(chat_id.0, story_id)))
-                .map(|story| story.caption.clone())
-                .unwrap_or_default();
-            let snippet: String = caption.chars().take(40).collect();
-            if snippet.is_empty() {
-                tr_with(keys::Q_MEDIA_STORY, &[("story_id", &story_id.to_string())])
-            } else {
-                tr_with(
-                    keys::Q_MEDIA_STORY_2,
-                    &[
-                        ("story_id", &story_id.to_string()),
-                        ("snippet", &snippet.to_string()),
-                    ],
-                )
-            }
-        };
-
         let mut body = div().flex().flex_col().gap_3();
         if page.picker.is_some() {
             body = body.child(self.album_picker_view(cx));
         } else if let Some(album_id) = open_album {
             // ---- Opened album: rename, delete, stories, add. ----
-            let name = self
-                .session()
-                .and_then(|s| s.stories.albums.get(&chat_id.0))
-                .and_then(|albums| albums.iter().find(|a| a.id == album_id))
-                .map(|a| a.name.clone())
-                .unwrap_or_else(|| {
-                    tr_with(keys::Q_MEDIA_ALBUM, &[("album_id", &album_id.to_string())])
-                });
             let story_ids: Vec<i32> = self
                 .session()
                 .and_then(|s| s.stories.album_stories.get(&(chat_id.0, album_id)))
@@ -92,30 +59,6 @@ impl QiroApp {
                 .flex()
                 .flex_col()
                 .gap_2()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .child(
-                            Button::new("story-page-back")
-                                .icon(gpui_kit::assets::IconName::ArrowLeft)
-                                .tooltip(tr(keys::Q_MEDIA_ALBUMS))
-                                .accessibility_label(tr(keys::Q_MEDIA_ALBUMS))
-                                .ghost()
-                                .rounded_full()
-                                .text_color(cx.theme().foreground)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.back_to_story_albums(cx);
-                                })),
-                        )
-                        .child(
-                            div()
-                                .font_semibold()
-                                .text_color(cx.theme().foreground)
-                                .child(name.clone()),
-                        ),
-                )
                 .child(
                     div()
                         .flex()
@@ -147,61 +90,19 @@ impl QiroApp {
                         .label(if view.delete_armed(album_id) {
                             tr(keys::Q_MEDIA_CONFIRM_DELETE)
                         } else {
-                            tr(keys::Q_MEDIA_DELETE_ALBUM)
+                            tr(keys::STORIES_ALBUM_DELETE)
                         })
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.delete_story_album(album_id, cx);
                         })),
                 );
-            for story_id in story_ids {
-                let label = label_for(story_id);
+            if !story_ids.is_empty() {
                 detail = detail.child(
                     div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .flex()
-                        .items_center()
-                        .px_3()
-                        .min_h(px(44.))
-                        .rounded(px(12.))
-                        .bg(cx.theme().tokens.group_box)
-                        .child(
-                            div()
-                                .text_sm()
-                                .text_color(cx.theme().foreground)
-                                .child(label),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap_1()
-                                .child(
-                                    Button::new(("story-page-album-top", story_id as u64))
-                                        .disabled(busy)
-                                        .label(tr(keys::Q_MEDIA_TOP))
-                                        .ghost()
-                                        .small()
-                                        .rounded_full()
-                                        .text_color(cx.theme().primary)
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.move_story_to_album_top(album_id, story_id, cx);
-                                        })),
-                                )
-                                .child(
-                                    Button::new(("story-page-album-remove", story_id as u64))
-                                        .disabled(busy)
-                                        .label(tr(keys::BOX_REMOVE))
-                                        .ghost()
-                                        .small()
-                                        .rounded_full()
-                                        .text_color(cx.theme().primary)
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.remove_story_from_album(album_id, story_id, cx);
-                                        })),
-                                ),
-                        ),
+                        .id("story-page-album")
+                        .max_h(px(SECTION_MAX_HEIGHT))
+                        .overflow_y_scroll()
+                        .child(self.story_grid(chat_id, story_ids, TileMenu::Album(album_id), cx)),
                 );
             }
             detail = detail.child(
@@ -216,95 +117,19 @@ impl QiroApp {
                 ),
             );
             body = body.child(detail);
-        } else {
-            // ---- Album list + create form. ----
-            let albums: Vec<(i32, String)> = self
-                .session()
-                .and_then(|s| s.stories.albums.get(&chat_id.0))
-                .map(|albums| albums.iter().map(|a| (a.id, a.name.clone())).collect())
-                .unwrap_or_default();
-            let mut list = div().flex().flex_col().gap_2().child(
-                div()
-                    .px_1()
-                    .text_sm()
-                    .font_semibold()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr(keys::Q_MEDIA_ALBUMS_2)),
-            );
-            for (index, (album_id, name)) in albums.iter().enumerate() {
-                let album_id = *album_id;
-                let at_top = index == 0;
-                let at_bottom = index + 1 == albums.len();
-                list = list.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .flex()
-                        .items_center()
-                        .px_3()
-                        .min_h(px(44.))
-                        .rounded(px(12.))
-                        .bg(cx.theme().tokens.group_box)
-                        .child(
-                            div()
-                                .text_sm()
-                                .text_color(cx.theme().foreground)
-                                .child(name.clone()),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap_1()
-                                .child(
-                                    Button::new(("story-page-open", album_id as u64))
-                                        .label(tr(keys::PROFILE_OPEN_APP_SHORT))
-                                        .ghost()
-                                        .small()
-                                        .rounded_full()
-                                        .text_color(cx.theme().primary)
-                                        .on_click(cx.listener(move |this, _, window, cx| {
-                                            this.open_story_album(album_id, window, cx);
-                                        })),
-                                )
-                                .child(
-                                    Button::new(("story-page-up", album_id as u64))
-                                        .label("↑")
-                                        .ghost()
-                                        .small()
-                                        .rounded_full()
-                                        .text_color(cx.theme().primary)
-                                        .disabled(at_top)
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.move_story_album(album_id, true, cx);
-                                        })),
-                                )
-                                .child(
-                                    Button::new(("story-page-down", album_id as u64))
-                                        .label("↓")
-                                        .ghost()
-                                        .small()
-                                        .rounded_full()
-                                        .text_color(cx.theme().primary)
-                                        .disabled(at_bottom)
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.move_story_album(album_id, false, cx);
-                                        })),
-                                ),
-                        ),
-                );
-            }
-            list = list.child(
+        } else if view == AlbumView::New {
+            body = body.child(
                 div()
                     .flex()
                     .flex_col()
                     .gap_2()
                     .child(
                         div()
+                            .pb_2()
                             .text_sm()
+                            .text_center()
                             .text_color(cx.theme().muted_foreground)
-                            .child(tr(keys::Q_MEDIA_NEW_ALBUM)),
+                            .child(tr(keys::STORIES_ALBUM_NEW_TEXT)),
                     )
                     .child(
                         Textarea::new(&new_album_name)
@@ -340,122 +165,37 @@ impl QiroApp {
                             ),
                     ),
             );
-            // ---- Chat-page stories with pin/unpin. ----
-            let (pinned, chat_page_ids): (Vec<i32>, Vec<i32>) = self
-                .session()
-                .and_then(|s| s.stories.chat_page_stories.get(&chat_id.0))
-                .map(|state| (state.pinned_story_ids.clone(), state.story_ids.clone()))
-                .unwrap_or_default();
-            let mut chat_page = div().flex().flex_col().gap_2().child(
-                div()
-                    .px_1()
-                    .text_sm()
-                    .font_semibold()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr(keys::Q_MEDIA_CHAT_PAGE_STORIES)),
-            );
-            let (posted_scroll, archive_scroll) = match self.stories.page.as_ref() {
-                Some(page) => (page.posted_scroll.clone(), page.archive_scroll.clone()),
-                None => Default::default(),
-            };
-            let mut posted_rows = div()
-                .id("story-page-posted")
-                .flex()
-                .flex_col()
-                .gap_1p5()
-                .max_h(px(SECTION_MAX_HEIGHT))
-                .overflow_y_scroll()
-                .track_scroll(&posted_scroll)
-                .on_scroll(watch_scroll(cx, Self::story_posted_more));
-            for story_id in &chat_page_ids {
-                let story_id = *story_id;
-                let label = label_for(story_id);
-                let is_pinned = pinned.contains(&story_id);
-                posted_rows = posted_rows.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .flex()
-                        .items_center()
-                        .px_3()
-                        .min_h(px(44.))
-                        .rounded(px(12.))
-                        .bg(cx.theme().tokens.group_box)
-                        .child(
-                            div()
-                                .text_sm()
-                                .text_color(cx.theme().foreground)
-                                .child(label),
-                        )
-                        .child(
-                            Button::new(("story-page-pin", story_id as u64))
-                                .disabled(busy)
-                                .label(if is_pinned {
-                                    tr(keys::Q_MEDIA_UNPIN)
-                                } else {
-                                    tr(keys::CONTEXT_PIN_MSG)
-                                })
-                                .ghost()
-                                .small()
-                                .rounded_full()
-                                .text_color(cx.theme().primary)
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.toggle_story_pin(story_id, cx);
-                                })),
-                        ),
-                );
-            }
-            if self.chat_page_loading() && self.chat_page_has_more() {
-                posted_rows = posted_rows.child(loading_row("story-page-posted-loading", cx));
-            }
-            chat_page = chat_page.child(posted_rows);
+        } else {
             // ---- Archive. ----
             let archived_ids: Vec<i32> = self
                 .session()
                 .and_then(|s| s.stories.archived_stories.get(&chat_id.0))
                 .map(|state| state.story_ids.clone())
                 .unwrap_or_default();
-            let mut archive = div().flex().flex_col().gap_2().child(
-                div()
-                    .px_1()
-                    .text_sm()
-                    .font_semibold()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr(keys::Q_MEDIA_ARCHIVE)),
-            );
-            let mut archive_rows = div()
+            let mut archive = div()
                 .id("story-page-archive")
-                .flex()
-                .flex_col()
-                .gap_1p5()
                 .max_h(px(SECTION_MAX_HEIGHT))
                 .overflow_y_scroll()
-                .track_scroll(&archive_scroll)
-                .on_scroll(watch_scroll(cx, Self::story_archive_more));
-            for story_id in &archived_ids {
-                let label = label_for(*story_id);
-                archive_rows = archive_rows.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .px_3()
-                        .min_h(px(44.))
-                        .rounded(px(12.))
-                        .bg(cx.theme().tokens.group_box)
-                        .child(
-                            div()
-                                .text_sm()
-                                .text_color(cx.theme().foreground)
-                                .child(label),
-                        ),
-                );
-            }
+                .track_scroll(&page.archive_scroll)
+                .on_scroll(watch_scroll(cx, Self::story_archive_more))
+                .child(self.story_grid(chat_id, archived_ids, TileMenu::None, cx));
             if self.archived_loading() && self.picker_has_more() {
-                archive_rows = archive_rows.child(loading_row("story-page-archive-loading", cx));
+                archive = archive.child(loading_row("story-page-archive-loading", cx));
             }
-            archive = archive.child(archive_rows);
-            body = body.child(list).child(chat_page).child(archive);
+            body = body
+                .child(
+                    div()
+                        .px(px(22.))
+                        .text_center()
+                        .text_sm()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(tr(if chat_id.0 > 0 {
+                            keys::STORIES_ARCHIVE_ABOUT
+                        } else {
+                            keys::STORIES_CHANNEL_ARCHIVE_ABOUT
+                        })),
+                )
+                .child(archive);
         }
 
         let picking = self
@@ -466,7 +206,16 @@ impl QiroApp {
         let heading = if picking {
             tr(keys::Q_MEDIA_ALBUM_ADD_STORIES_TITLE).to_string()
         } else {
-            tr_with(keys::Q_MEDIA_STORIES_2, &[("title", &title.to_string())])
+            match open_album {
+                Some(album_id) => self
+                    .session()
+                    .and_then(|s| s.stories.albums.get(&chat_id.0))
+                    .and_then(|albums| albums.iter().find(|a| a.id == album_id))
+                    .map(|a| a.name.clone())
+                    .unwrap_or_default(),
+                None if view == AlbumView::New => tr(keys::STORIES_ALBUM_NEW_TITLE).to_string(),
+                None => tr(keys::STORIES_ARCHIVE_BUTTON).to_string(),
+            }
         };
         DismissLayer::new(
             "story-page-overlay",
@@ -513,8 +262,8 @@ impl QiroApp {
                             div().absolute().left_0().top_0().child(
                                 Button::new("story-album-picker-back")
                                     .icon(gpui_kit::assets::IconName::ArrowLeft)
-                                    .tooltip(tr(keys::Q_MEDIA_ALBUMS))
-                                    .accessibility_label(tr(keys::Q_MEDIA_ALBUMS))
+                                    .tooltip(tr(keys::Q_CHAT_BACK))
+                                    .accessibility_label(tr(keys::Q_CHAT_BACK))
                                     .secondary()
                                     .rounded_full()
                                     .size(px(36.))

@@ -150,7 +150,7 @@ enum GifsDemo {
 }
 
 impl QiroApp {
-    fn demo_ready_audio(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::ui) fn demo_ready_audio(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
         if let Some(session) = self.demo_session.as_mut() {
             self.demo_ui.seq.store(session.last_seq, Ordering::SeqCst);
             apply_ready_audio(session, &self.demo_ui.sink, &self.demo_ui.seq);

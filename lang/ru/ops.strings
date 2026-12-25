@@ -350,10 +350,7 @@
 "qro_ops_history_of" = "История: {title}";
 "qro_ops_how_was_the_call_quality" = "Как прошёл звонок?";
 "qro_ops_i_confirm_that_i_am" = "Подтверждаю, что мне {min_age} лет или больше";
-"qro_ops_in_1_hour" = "Через 1 час";
 "qro_ops_in_1_week" = "через 1 неделю";
-"qro_ops_in_24_hours" = "Через 24 часа";
-"qro_ops_in_8_hours" = "Через 8 часов";
 "qro_ops_include_chats" = "Включить чаты";
 "qro_ops_included_chats" = "Включённые чаты";
 "qro_ops_incoming" = "Входящий";
@@ -492,7 +489,6 @@
 "qro_ops_period" = "Период";
 "qro_ops_personal_comment" = "Личный комментарий";
 "qro_ops_phone_number" = "Номер телефона";
-"qro_ops_pick_a_date_and_time" = "Выберите дату и время";
 "qro_ops_please_enter_your_two_step" = "Введите пароль двухэтапной проверки, чтобы завершить передачу.";
 "qro_ops_poll_results_dark_mode_wins" = "Результаты опроса: тёмная тема побеждает с большим отрывом.";
 "qro_ops_preset_message" = "Заготовленное сообщение";
@@ -715,7 +711,6 @@
 "qro_ops_working" = "Выполняется…";
 "qro_ops_write_the_message_first" = "Сначала напишите сообщение.";
 "qro_ops_wrong_number" = "Неверный номер?";
-"qro_ops_y_m_d" = "%Y-%m-%d";
 "qro_ops_y_m_d_h_m" = "%Y-%m-%d %H:%M";
 "qro_ops_you_asked_to_confirm_before" = "Вы просили подтверждать звонки.";
 "qro_ops_you_can_also_use_a" = "Можно также использовать простую ссылку на чат с вами —";

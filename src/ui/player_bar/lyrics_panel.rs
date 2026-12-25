@@ -1,25 +1,21 @@
 //! The lyrics panel: Qiro's column of timed lyrics beside the chat
 //! (`qiro/music/qiro_lyrics_ui.cpp`, `LyricsPanel`): 340 wide, a
 //! 56-high head with the title, the artist and a close button, then the
-//! lines in bold 24/32. Surface and text are the theme's, as in mokaGram's
-//! side panel. The line being sung is at full strength; the others fade
-//! with distance (past 0.34, upcoming 0.44, 0.04 less a line, 0.22 at
-//! least). A click on a timed line seeks there. The text comes from LRCLIB
-//! (`qiro::lyrics`).
+//! lines in bold 24/32 (`karaoke.rs`). Surface and text are the theme's,
+//! as in the side panel. The text comes from `qiro::lyrics`.
 #![deny(clippy::indexing_slicing)]
 
+use super::karaoke::{Karaoke, Playing, Stage, karaoke};
 use super::*;
+use crate::ui::chrome::frame::ConversationFrame;
+use crate::ui::conversation::header_view::HEADER_HEIGHT;
 use crate::ui::surface_reveal;
 use qiro::ids::ChatMessage;
 use qiro::lyrics::Lyrics;
 use std::rc::Rc;
-use std::time::Duration;
 
 const PANEL_W: f32 = 340.;
 const HEAD_H: f32 = 56.;
-/// Lines shown before the one being sung.
-const LINES_BEFORE: usize = 2;
-const LINES_AFTER: usize = 12;
 
 /// Whether the panel is open, and for which track its text was asked.
 #[derive(Default)]
@@ -34,11 +30,11 @@ pub(in crate::ui) enum LyricsPanel {
 
 /// Where the open panel's text stands.
 pub(in crate::ui) enum LyricsFetch {
-    /// LRCLIB is being asked; the task ends with the answer.
+    /// The services are being asked; the task ends with the answer.
     Loading {
         _task: Task<()>,
     },
-    Ready(Rc<Lyrics>),
+    Ready(Rc<Karaoke>),
     Missing,
     Failed,
 }
@@ -55,12 +51,64 @@ pub(in crate::ui) struct LyricsShown {
 #[derive(Clone, PartialEq)]
 enum LyricsText {
     Loading,
-    Ready(Rc<Lyrics>),
+    Ready(Rc<Karaoke>),
     Missing,
     Failed,
 }
 
 impl QiroApp {
+    /// A screenshot demo's made-up lines, timed by the word around `at_ms`,
+    /// for the track that is playing.
+    #[cfg(feature = "demo-capture")]
+    pub(in crate::ui) fn demo_lyrics(&mut self, at_ms: u64) {
+        use qiro::lyrics::{LyricLine, LyricWord};
+        const LINES: [&str; 11] = [
+            "Город уснул, и гаснут окна",
+            "Только фонари не спят",
+            "Я иду вдоль тихой набережной",
+            "И считаю всё подряд",
+            "Огни на той стороне реки",
+            "Горят, как будто ждут меня",
+            "И ветер носит обрывки песен",
+            "Которых не помню я",
+            "Останься до первого света",
+            "Останься, пока не рассвело",
+            "Пусть будет одно только лето",
+        ];
+        const LINE_MS: u64 = 4_000;
+        const WORD_MS: u64 = 520;
+        let Some(track) = self.active_playback_key() else {
+            return;
+        };
+        let start = at_ms.saturating_sub(LINE_MS * 4 + WORD_MS * 5 / 2);
+        let lines = (0_u64..).zip(LINES).map(|(line, text)| {
+            let at_ms = start + line * LINE_MS;
+            let (mut from, mut words) = (0, Vec::new());
+            for (word, part) in (0_u64..).zip(text.split(' ')) {
+                let start_ms = at_ms + word * WORD_MS;
+                words.push(LyricWord {
+                    from,
+                    to: from + part.len(),
+                    start_ms,
+                    end_ms: start_ms + WORD_MS,
+                });
+                from += part.len() + 1;
+            }
+            LyricLine {
+                at_ms,
+                text: text.into(),
+                words,
+            }
+        });
+        self.playback.player.lyrics = LyricsPanel::Open {
+            track,
+            fetch: LyricsFetch::Ready(Rc::new(Karaoke::new(Lyrics {
+                synced: true,
+                lines: lines.collect(),
+            }))),
+        };
+    }
+
     /// The island's lyrics button: open the panel for the playing track,
     /// or close it.
     pub(in crate::ui) fn toggle_lyrics(&mut self, cx: &mut Context<Self>) {
@@ -72,7 +120,7 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// Ask LRCLIB for `track`'s text; the panel shows the answer if it is
+    /// Ask for `track`'s text; the panel shows the answer if it is
     /// still open on that track when it comes.
     fn ask_lyrics(&mut self, track: ChatMessage, cx: &mut Context<Self>) {
         let meta = self
@@ -101,7 +149,7 @@ impl QiroApp {
                     return;
                 }
                 *fetch = match answer {
-                    Ok(Some(lyrics)) => LyricsFetch::Ready(Rc::new(lyrics)),
+                    Ok(Some(lyrics)) => LyricsFetch::Ready(Rc::new(Karaoke::new(lyrics))),
                     Ok(None) => LyricsFetch::Missing,
                     Err(_) => LyricsFetch::Failed,
                 };
@@ -160,15 +208,29 @@ impl QiroApp {
         &self,
         text: &LyricsText,
         track: ChatMessage,
+        big: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let pos_ms = (self.active_position_secs().unwrap_or(0.).max(0.) * 1000.) as u64;
         let (ink, muted) = (cx.theme().foreground, cx.theme().muted_foreground);
         match text {
-            LyricsText::Ready(lyrics) if lyrics.synced => {
-                synced_lines(lyrics.clone(), pos_ms, ink, cx)
+            LyricsText::Ready(song) if song.lyrics.synced => {
+                let moving = self.is_playing();
+                let still = crate::ui::motion::interface_animations_off();
+                if !still && (moving || song.settling()) {
+                    self.request_animation_tick(60, cx);
+                }
+                let playing = Playing {
+                    at_ms: (self.active_position_secs().unwrap_or(0.).max(0.) * 1000.) as u64,
+                    speed: self.players.speed,
+                    moving,
+                };
+                let stage = Stage {
+                    big,
+                    dark: cx.theme().is_dark(),
+                };
+                karaoke(song.clone(), stage, playing, ink, cx)
             }
-            LyricsText::Ready(lyrics) => plain_lines(lyrics, ink),
+            LyricsText::Ready(song) => plain_lines(&song.lyrics, ink),
             LyricsText::Failed => status_line(tr(keys::Q_AV_LYRICS_FAILED), muted)
                 .id("lyrics-retry")
                 .cursor_pointer()
@@ -197,7 +259,7 @@ impl QiroApp {
             self.ask_lyrics(track, cx);
         }
         let shown = self.lyrics_shown(cx)?;
-        Some(self.lyrics_body(&shown.text, shown.track, cx))
+        Some(self.lyrics_body(&shown.text, shown.track, true, cx))
     }
 
     /// The panel over the history's right side, while it is open and music
@@ -223,7 +285,12 @@ impl QiroApp {
             subtitle,
             text,
         } = value;
-        let insets = self.conversation_frame().insets();
+        // Under the header and over the composer, wherever they stand.
+        let insets = self.history_insets();
+        let top = match self.conversation_frame() {
+            ConversationFrame::Stacked => px(HEADER_HEIGHT),
+            ConversationFrame::Floating(_) => insets.top,
+        };
         let theme = cx.theme();
         let ink = theme.foreground;
         let muted = theme.muted_foreground;
@@ -283,12 +350,12 @@ impl QiroApp {
                     }),
             );
 
-        let body = self.lyrics_body(&text, track, cx);
+        let body = self.lyrics_body(&text, track, false, cx);
 
         Some(
             div()
                 .absolute()
-                .top(insets.top + px(8.))
+                .top(top + px(8.))
                 .bottom(insets.bottom + px(8.))
                 .right(px(8. - 24. * (1. - shown)))
                 .w(px(PANEL_W))
@@ -326,78 +393,6 @@ fn status_line(text: &'static str, color: Hsla) -> Div {
         .text_size(px(14.))
         .text_color(color)
         .child(text)
-}
-
-/// The timed lines around the one being sung, which slides up into place
-/// when it changes.
-fn synced_lines(
-    lyrics: Rc<Lyrics>,
-    pos_ms: u64,
-    ink: Hsla,
-    cx: &mut Context<QiroApp>,
-) -> AnyElement {
-    let current = lyrics.current(pos_ms);
-    let anchor = current.unwrap_or(0);
-    let first = anchor.saturating_sub(LINES_BEFORE);
-    let rows: Vec<AnyElement> = lyrics
-        .lines
-        .iter()
-        .enumerate()
-        .skip(first)
-        .take(LINES_BEFORE + 1 + LINES_AFTER)
-        .map(|(ix, line)| {
-            let alpha = match current {
-                Some(now) if ix == now => 1.,
-                Some(now) if ix < now => (0.34 - 0.04 * (now - ix) as f32).max(0.22),
-                Some(now) => (0.44 - 0.04 * (ix - now) as f32).max(0.22),
-                None => (0.44 - 0.04 * ix as f32).max(0.22),
-            };
-            let at = line.at_ms as f64 / 1000.;
-            div()
-                .id(("lyrics-line", ix))
-                .w_full()
-                .py(px(4.))
-                .text_size(px(24.))
-                .line_height(px(32.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(ink.opacity(alpha))
-                .cursor_pointer()
-                .on_click(cx.listener(move |this, _, _, cx| this.seek_active_to(at, cx)))
-                .child(if line.text.is_empty() {
-                    "♪".to_string()
-                } else {
-                    line.text.clone()
-                })
-                .into_any_element()
-        })
-        .collect();
-    let column = div()
-        .relative()
-        .flex()
-        .flex_col()
-        .px(px(16.))
-        .pt(px(16.))
-        .children(rows);
-    let column = if crate::ui::motion::interface_animations_off() {
-        column.into_any_element()
-    } else {
-        column
-            .with_animation(
-                ("lyrics-step", anchor),
-                Animation::new(Duration::from_millis(360)),
-                |column, t| {
-                    let t = 1. - (1. - t).powi(3);
-                    column.top(px(32. * (1. - t)))
-                },
-            )
-            .into_any_element()
-    };
-    div()
-        .flex_1()
-        .min_h_0()
-        .overflow_hidden()
-        .child(column)
-        .into_any_element()
 }
 
 /// Untimed text: every line at the same weight, scrolled by hand.

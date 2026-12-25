@@ -83,8 +83,10 @@
 "qro_extras_keep_days_unit" = "d.";
 "qro_extras_kept_title" = "Kept messages";
 "qro_extras_kept_none" = "Nothing kept yet.";
-"qro_extras_kept_counts" = "Deleted: {deleted} · earlier versions: {versions}. Click a message to copy it.";
+"qro_extras_kept_counts" = "Deleted: {deleted} · earlier versions: {versions}";
 "qro_extras_kept_clear" = "Clear kept messages";
+"qro_extras_kept_clear_sure" = "Delete all kept messages and earlier versions? This cannot be undone.";
+"qro_extras_kept_remove" = "Remove from kept";
 "qro_extras_inline_accept" = "Click or press Tab to insert the result";
 "qro_extras_cmd_need_reply" = "Reply to the message the command is for";
 "qro_extras_cmd_failed" = "That command can't run here";

@@ -1,17 +1,22 @@
-// First-run onboarding: the experimental notice and the highlights
-// (src/ui/first_run_ui.rs).
-"lng_start_msgs" = "Start Messaging";
-"qro_first_run_notice_title" = "Qiro is experimental";
-"qro_first_run_notice_early" = "Qiro is in early development. Expect bugs, missing features and changes between versions.";
-"qro_first_run_notice_risk" = "It is provided as is, without warranty of any kind. You use it at your own risk, and its developers accept no responsibility for any loss or damage.";
+// The first-run welcome (src/ui/first_run_ui.rs).
 "qro_first_run_welcome" = "Welcome to Qiro";
-"qro_first_run_open_title" = "Open source";
-"qro_first_run_open_body" = "Qiro's source code is public. The license is in the LICENSE file.";
-"qro_first_run_native_title" = "Native on every desktop";
-"qro_first_run_native_body" = "Written in Rust and drawn on the GPU, for macOS, Windows and Linux.";
-"qro_first_run_telegram_title" = "Chats, calls and stories";
-"qro_first_run_telegram_body" = "Groups, channels, voice and video calls, stories, and several accounts side by side.";
-"qro_first_run_replay" = "Show the welcome intro";
+"qro_first_run_about" = "A fast, open source Telegram client for your computer. Your chats, channels and folders are already here: just sign in.";
+"qro_first_run_early" = "This is an early version, so expect bugs. It is provided as is, without warranty, and you use it at your own risk.";
+"qro_first_run_features" = "What Qiro can do";
+"qro_first_run_deleted_title" = "Deleted stays readable";
+"qro_first_run_deleted_body" = "Messages that others delete stay in the chat with a mark.";
+"qro_first_run_music_title" = "Music and karaoke";
+"qro_first_run_music_body" = "SoundCloud inside the app, with lyrics that follow the singer.";
+"qro_first_run_calls_title" = "Calls and stories";
+"qro_first_run_calls_body" = "Voice, video and screen sharing, group calls, friends' stories.";
+"qro_first_run_accounts_title" = "Several accounts";
+"qro_first_run_accounts_body" = "Switch between them without signing out and in again.";
+"qro_first_run_look_title" = "A look of your own";
+"qro_first_run_look_body" = "Light and dark themes, your colours and wallpapers, folders on the side or on top.";
+"qro_first_run_privacy_title" = "Your data stays with you";
+"qro_first_run_privacy_body" = "The database is encrypted on your computer. Qiro has no server and no analytics.";
+"lng_start_msgs" = "Start Messaging";
+"qro_first_run_replay" = "Show the welcome";
 "qro_first_run_style_title" = "Pick a layout";
 "qro_first_run_style_later" = "You can change it in Settings › Appearance.";
 "qro_first_run_style_wallpaper_later" = "It appears after you sign in.";

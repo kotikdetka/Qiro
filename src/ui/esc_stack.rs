@@ -39,14 +39,9 @@ macro_rules! layer {
 /// popups above the panels they were opened from.
 pub(super) static ESC_LAYERS: &[EscLayer] = &[
     layer!(
-        "first-run-intro",
-        |app| app.first_run.intro_skippable(std::time::Instant::now()),
-        |app, _, cx| app.skip_first_run_intro(cx)
-    ),
-    layer!(
-        "first-run-style",
-        |app| app.first_run.in_style(),
-        |app, _, cx| app.finish_first_run(cx)
+        "first-run",
+        |app| app.first_run_takes_escape(),
+        |app, _, cx| app.escape_first_run(cx)
     ),
     layer!(
         "context-menus",

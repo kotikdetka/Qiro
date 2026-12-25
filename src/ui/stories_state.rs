@@ -339,6 +339,10 @@ pub(crate) struct StoryUi {
     /// Phase 9.7: the chat story page overlay (albums / chat-page
     /// stories / archive); `None` when closed.
     pub(super) page: Option<StoryPage>,
+    /// The album chosen under a profile (its chat, the album); another
+    /// chat's profile shows all its stories.
+    pub(super) profile_album: Option<(i64, i32)>,
+    pub(super) profile_asked: super::scroll_load::Asked,
     /// Phase 9.3: story posting composer state (pure) + its caption /
     /// user-search inputs.
     pub(super) composer: Box<StoryComposer>,
@@ -586,6 +590,8 @@ impl StoryUi {
             found_asked: Default::default(),
             report_text_input: story_report_text_input,
             page: None,
+            profile_album: None,
+            profile_asked: Default::default(),
             composer: Box::default(),
             composer_caption: story_composer_caption,
             composer_user_search: story_composer_user_search,

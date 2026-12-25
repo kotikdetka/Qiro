@@ -6,13 +6,17 @@
 //! The stage is the account's (`ChatListUi::folder_slide`, a
 //! `page_cross::PageStage` keyed by the tab), settled where the rows draw.
 
+use super::super::app::ChatListFilter;
 use super::super::app::QiroApp;
-use super::super::folder_tabs::{FolderSlotKind, selected_slot};
+use super::super::folder_tabs::selected_slot;
 use super::super::motion::interface_animations_off;
 use super::super::page_cross::CrossLook;
 use crate::ui::chrome::PageSwitch;
 use gpui_kit::*;
 use std::time::Duration;
+
+/// A page of the chat list: the category and the folder.
+pub(in crate::ui) type ListPage = (ChatListFilter, Option<i32>);
 
 /// Web K's slider transition.
 pub(in crate::ui) const FOLDER_SLIDE: CrossLook = CrossLook {
@@ -55,17 +59,18 @@ impl QiroApp {
         let now = cx.background_executor().now();
         let slots = self.folder_slots();
         let view = &self.chat_list.view;
-        let shown = slots
-            .get(selected_slot(&slots, view.filter(), view.folder()))
-            .map(|slot| slot.kind);
-        let at = |kind: FolderSlotKind| slots.iter().position(|slot| slot.kind == kind);
+        let shown = Some((view.filter(), view.folder()));
+        // The archive opens over the folders, so it is past them all.
+        let at = |(filter, folder): ListPage| {
+            (filter != ChatListFilter::All, selected_slot(&slots, folder))
+        };
         // The OS's reduce-motion preference cuts too, as a menu's pop does
         // (`with_snapshot_animation`).
         let animate = !interface_animations_off() && !cx.reduce_motion();
         let running = self.chat_list.folder_slide.settle(
             shown,
             animate,
-            |from, to| Some(at(to)? > at(from)?),
+            |from, to| Some(at(to) > at(from)),
             &FOLDER_SLIDE,
             window,
             now,

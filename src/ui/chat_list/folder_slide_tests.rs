@@ -1,11 +1,10 @@
 //! Floating slides folder pages by tab order and settles; a second tab
 //! mid-run replaces the slide; Classic cuts.
 
-use super::{FOLDER_SLIDE, arriving, leaving};
+use super::{FOLDER_SLIDE, ListPage, arriving, leaving};
 use crate::ui::app::ChatListFilter;
 use crate::ui::app::QiroApp;
 use crate::ui::appearance::own_appearance_prefs;
-use crate::ui::folder_tabs::FolderSlotKind;
 use crate::ui::keybindings::bind_keys;
 use crate::ui::screenshot_demo::ScreenshotDemo;
 use crate::ui::shell::QiroShell;
@@ -70,7 +69,7 @@ fn show(app: &Entity<QiroApp>, vcx: &mut VisualTestContext, filter: ChatListFilt
     frames(vcx);
 }
 
-fn sliding(app: &Entity<QiroApp>, vcx: &mut VisualTestContext) -> Option<(FolderSlotKind, bool)> {
+fn sliding(app: &Entity<QiroApp>, vcx: &mut VisualTestContext) -> Option<(ListPage, bool)> {
     app.read_with(vcx, |app, _| app.chat_list.folder_slide.crossing())
 }
 
@@ -83,12 +82,18 @@ fn tabs_slide_by_their_order_and_settle(cx: &mut TestAppContext) {
     let _prefs = own_appearance_prefs("qiro-folder-slide-order");
     let (app, mut vcx) = new_app(cx, LayoutStyle::Floating);
     let vcx = &mut vcx;
-    show(&app, vcx, ChatListFilter::Unread);
-    assert_eq!(sliding(&app, vcx), Some((FolderSlotKind::Unread, true)));
+    show(&app, vcx, ChatListFilter::Archived);
+    assert_eq!(
+        sliding(&app, vcx),
+        Some(((ChatListFilter::Archived, None), true))
+    );
     assert!(held(vcx), "the pointer waits while the pages slide");
     // A second tab mid-run replaces the slide: back to All.
     show(&app, vcx, ChatListFilter::All);
-    assert_eq!(sliding(&app, vcx), Some((FolderSlotKind::All, false)));
+    assert_eq!(
+        sliding(&app, vcx),
+        Some(((ChatListFilter::All, None), false))
+    );
     vcx.executor()
         .advance_clock(FOLDER_SLIDE.duration + Duration::from_millis(20));
     frames(vcx);
@@ -102,7 +107,7 @@ fn classic_folder_pages_cut(cx: &mut TestAppContext) {
     let _prefs = own_appearance_prefs("qiro-folder-slide-classic");
     let (app, mut vcx) = new_app(cx, LayoutStyle::Classic);
     let vcx = &mut vcx;
-    show(&app, vcx, ChatListFilter::Unread);
+    show(&app, vcx, ChatListFilter::Archived);
     assert_eq!(sliding(&app, vcx), None);
 }
 
@@ -112,7 +117,7 @@ fn with_reduced_motion_the_page_cuts(cx: &mut TestAppContext) {
     let (app, mut vcx) = new_app(cx, LayoutStyle::Floating);
     let vcx = &mut vcx;
     vcx.update(|_, cx| cx.set_reduce_motion(true));
-    show(&app, vcx, ChatListFilter::Unread);
+    show(&app, vcx, ChatListFilter::Archived);
     assert_eq!(sliding(&app, vcx), None);
 }
 
@@ -123,6 +128,6 @@ fn with_animations_off_the_page_cuts(cx: &mut TestAppContext) {
     let (app, mut vcx) = new_app(cx, LayoutStyle::Floating);
     let vcx = &mut vcx;
     qiro::power_saving::set_force_all(true);
-    show(&app, vcx, ChatListFilter::Unread);
+    show(&app, vcx, ChatListFilter::Archived);
     assert_eq!(sliding(&app, vcx), None);
 }

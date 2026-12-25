@@ -310,7 +310,9 @@ impl SharedMediaState {
 
 /// Thumbnail candidates of a story, best first: the photo size nearest a
 /// grid tile, or the video's thumbnail.
-fn story_thumbs(story: &crate::telegram::envelope::ParsedStory) -> (Vec<FileId>, i32, i32) {
+pub(crate) fn story_thumbs(
+    story: &crate::telegram::envelope::ParsedStory,
+) -> (Vec<FileId>, i32, i32) {
     use crate::telegram::envelope::StoryContentView;
     const TILE: i32 = 200;
     match &story.content {
@@ -536,7 +538,7 @@ impl Session {
     }
 
     /// Ask for the thumbnails of the files (the next ingest downloads them).
-    fn want_profile_thumbs(&mut self, ids: impl IntoIterator<Item = FileId>) {
+    pub(crate) fn want_profile_thumbs(&mut self, ids: impl IntoIterator<Item = FileId>) {
         self.media
             .profile_thumbs_due
             .extend(ids.into_iter().filter(|id| id.0 != 0));

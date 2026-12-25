@@ -122,6 +122,7 @@ impl QiroApp {
     pub(super) fn set_promo_page(&mut self, page: PromoPage, cx: &mut Context<Self>) {
         // A new page starts without the old clip; a preview asks for its own.
         self.premium_preview.stop();
+        self.premium_preview.turned.set(0.);
         if let PromoPage::Preview { feature, .. } = page
             && feature == PromoFeature::Premium(PremiumFeature::UniqueStickers)
         {
@@ -327,15 +328,24 @@ impl QiroApp {
             }
             section = section.child(row);
         }
-        section = section.child(
-            Button::new("premium-subscribe")
-                .label(subscribe_label(&plans))
-                .primary()
-                .on_click(cx.listener(|this, _, window, cx| {
-                    this.start_premium_payment(window, cx);
-                })),
-        );
-        section
+        section.child(self.subscribe_button(cx))
+    }
+
+    /// The button that buys the chosen plan.
+    pub(super) fn subscribe_button(&self, cx: &mut Context<Self>) -> Button {
+        let plans = self
+            .session()
+            .and_then(|session| session.payments.hub.premium_state.data())
+            .map(|state| state.options.as_slice())
+            .unwrap_or_default();
+        Button::new("premium-subscribe")
+            .label(subscribe_label(plans))
+            .primary()
+            .h(px(44.))
+            .rounded_full()
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.start_premium_payment(window, cx);
+            }))
     }
 
     /// "Doubled limits": each limit with its free and Premium value.

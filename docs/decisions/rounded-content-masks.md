@@ -111,6 +111,9 @@ a shape), and the fragment reads the instance only then, on Metal, wgpu
 (storage and WebGL transports alike) and DirectX 11. On DirectX it is an
 `if`, since HLSL evaluates both sides of `?:`.
 
+Video pictures (NV12 and HDR surfaces) carry the shape too, so
+`video_frame` rounds every clip with it and paints no colour around them.
+
 The native view is the exception: it is an OS view, so the rectangle clips
 it and the rounded part is ignored. Qiro hosts no native view inside a card.
 
@@ -187,8 +190,6 @@ frames a run.
 ## Not done here
 
 - The native view ignores the rounded part (an OS view).
-- A video surface tile is not in the demo: the NV12 and HDR paths carry
-  the shape (Metal, wgpu, DirectX) but no capture shows it.
 - A release-build measurement of the 32 bytes: the debug-build GPU timing
   below leans slower but does not settle it; the side table stays the
   lever if a longer or release run confirms it.

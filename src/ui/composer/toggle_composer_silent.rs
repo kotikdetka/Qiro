@@ -276,7 +276,7 @@ impl QiroApp {
                 .cursor_pointer()
                 .on_click(cx.listener(|this, _, window, cx| {
                     if this.chat_ui.schedule_picker.as_ref().is_some() {
-                        this.chat_ui.hide_schedule_popup();
+                        this.chat_ui.drop_schedule_picker();
                         cx.notify();
                     } else {
                         this.open_schedule_picker(ScheduleTarget::Composer, window, cx);

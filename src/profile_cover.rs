@@ -63,7 +63,7 @@ impl BotSuffix {
 }
 
 /// `PeerData::isServiceUser`: Telegram's own accounts have round ids.
-fn is_service_user(user_id: i64) -> bool {
+pub fn is_service_user(user_id: i64) -> bool {
     user_id % 1000 == 0
 }
 

@@ -184,17 +184,13 @@
 "qro_media_adding_tasks" = "Adding tasks…";
 "qro_media_adding_the_bot_to" = "Adding the bot to {title}";
 "qro_media_administrators" = "Administrators";
-"qro_media_album" = "Album {album_id}";
 "qro_media_album_name_1_12_characters" = "Album name (1–12 characters)";
-"qro_media_albums" = "← Albums";
-"qro_media_albums_2" = "Albums";
 "qro_media_allow" = "Allow";
 "qro_media_allow_messaging" = "Allow messaging";
 "qro_media_allow_to_send_you_messages" = "Allow {name} to send you messages?";
 "qro_media_already_loading" = "Already loading";
 "qro_media_an_emoji_pack_is_already" = "An emoji pack is already updating";
 "qro_media_apps_you_use" = "Apps you use";
-"qro_media_archive" = "Archive";
 "qro_media_archive_stickers" = "Archive Stickers";
 "qro_media_asks_to_read_what_you" = "{bot_name} asks to read what you copied.";
 "qro_media_attach" = "Attach";
@@ -214,7 +210,6 @@
 "qro_media_channel" = "Channel {chat_id}";
 "qro_media_chat_2" = "Chat {chat_id}";
 "qro_media_chat_3" = "Chat {0}";
-"qro_media_chat_page_stories" = "Chat page stories";
 "qro_media_chatbot_settings" = "chatbot settings";
 "qro_media_check_the_stickers_bot_for" = "Check the @stickers bot for more options";
 "qro_media_checking" = "Checking…";
@@ -338,7 +333,6 @@
 "qro_media_creating" = "Creating…";
 "qro_media_custom_emoji" = "Custom emoji {count}";
 "qro_media_custom_emoji_need_telegram_premium" = "Custom emoji need Telegram Premium";
-"qro_media_delete_album" = "Delete album";
 "qro_media_delete_emoji" = "Delete emoji";
 "qro_media_delete_for_everyone" = "Delete for Everyone";
 "qro_media_delete_for_myself" = "Delete for Myself";
@@ -428,7 +422,6 @@
 "qro_media_link_t_me" = "Link: t.me/{full}";
 "qro_media_live_story" = "🔴 Live story";
 "qro_media_load_archived_stories" = "load archived stories";
-"qro_media_load_chat_page_stories" = "load chat page stories";
 "qro_media_loading" = "Loading…";
 "qro_media_loading_results" = "Loading results…";
 "qro_media_loading_similar_bots" = "Loading similar bots…";
@@ -448,7 +441,6 @@
 "qro_media_mini_apps_open_in_their" = "Mini apps open in their own window. Payments inside them aren't supported yet.";
 "qro_media_more" = "More";
 "qro_media_name" = "Name";
-"qro_media_new_album" = "New album";
 "qro_media_new_checklist" = "New Checklist";
 "qro_media_new_poll_option" = "New poll option";
 "qro_media_new_quiz" = "New quiz";
@@ -633,11 +625,8 @@
 "qro_media_stopping_bot_reply" = "Stopping bot reply…";
 "qro_media_stopping_poll" = "Stopping poll…";
 "qro_media_stories" = "Stories";
-"qro_media_stories_2" = "{title} — Stories";
 "qro_media_stories_for" = "Stories for {label}";
 "qro_media_stories_here" = "Stories here";
-"qro_media_story" = "Story {story_id}";
-"qro_media_story_2" = "Story {story_id} — {snippet}";
 "qro_media_story_album_name" = "Story album name";
 "qro_media_story_area_isnt_supported" = "story area {type_name} isn't supported";
 "qro_media_story_caption" = "Story caption";
@@ -767,8 +756,6 @@
 "qro_media_count_audio#other" = "{count} audio files";
 "qro_media_count_voice#one" = "{count} voice message";
 "qro_media_count_voice#other" = "{count} voice messages";
-"qro_media_count_stories#one" = "{count} post";
-"qro_media_count_stories#other" = "{count} posts";
 "qro_media_count_polls#one" = "{count} poll";
 "qro_media_count_polls#other" = "{count} polls";
 "lng_seconds_tiny#one" = "{count}s";

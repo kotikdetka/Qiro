@@ -15,7 +15,7 @@ use crate::ThemeStyled as _;
 use crate::{
     ActiveTheme, Disableable, ElementExt as _, Icon, IconName, IndexPath, Sizable, Size,
     StyleSized, StyledExt, h_flex,
-    input::{clear_button, input_style},
+    input::{clear_button, field_radius, input_style},
     list::{List, ListState},
     searchable_list::{
         SearchableListAdapter, SearchableListChange, SearchableListDelegate, SearchableListItem,
@@ -1036,7 +1036,7 @@ fn render_trigger_container(
                 .text_color(fg)
                 .when(disabled, |this| this.opacity(0.5))
                 .border_color(cx.theme().input)
-                .rounded(cx.theme().radius)
+                .rounded(field_radius(cx))
         })
         .input_size(size)
         .input_text_size(size)

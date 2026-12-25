@@ -349,7 +349,7 @@ impl RenderOnce for Switch {
                         .styles(|styles| styles.disabled(|style| style.bg(disabled_bg)))
                         // The ring hugs the track, not the row, so the label
                         // stays outside it.
-                        .when(is_focused && self.focus_ring_enabled, |this| {
+                        .when(is_focused && self.focus_ring_enabled && window.last_input_was_keyboard(), |this| {
                             this.focus_ring_style(window, cx)
                         })
                         .map(|this| self.tooltip.apply(this))

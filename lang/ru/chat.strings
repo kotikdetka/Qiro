@@ -18,7 +18,6 @@
 "qro_chat_ai_rewriting_the_blocks" = "ИИ переписывает блоки…";
 "qro_chat_ai_tools_unavailable_here" = "Инструменты ИИ здесь недоступны";
 "qro_chat_all" = "Все {total}";
-"qro_chat_all_chats" = "✓ Все чаты";
 "qro_chat_also_delete_for" = "Также удалить для {first_name}";
 "qro_chat_and_are_typing" = "{first} и {second} печатают";
 "qro_chat_archive" = "Архив";
@@ -45,7 +44,7 @@
 "qro_chat_chat" = "Чат";
 "qro_chat_chat_actions" = "Действия с чатом";
 "qro_chat_chat_selected" = "Чат выбран";
-"qro_chat_check" = "☑ Задача";
+"qro_chat_check" = "Задача";
 "qro_chat_checking_the_video_send_again" = "Проверка видео… отправьте ещё раз чуть позже";
 "qro_chat_choose_a_topic" = "Выберите тему";
 "qro_chat_choose_file" = "Выбрать файл";
@@ -172,7 +171,7 @@
 "qro_chat_emoji_word_none" = "Нет эмодзи для этого слова";
 "qro_chat_enter_a_link" = "Введите ссылку";
 "qro_chat_enter_a_valid_link" = "Введите корректную ссылку";
-"qro_chat_failed_to_send_right_click" = "⚠ Не отправлено — щёлкните правой кнопкой → «Отправить ещё раз»";
+"qro_chat_failed_to_send" = "Не отправлено";
 "qro_chat_fetching_message_link" = "Получение ссылки на сообщение…";
 "qro_chat_filename_copied" = "Имя файла скопировано";
 "qro_chat_fix" = "✨ Исправить";
@@ -288,7 +287,6 @@
 "qro_chat_photo_copied" = "Фото скопировано";
 "qro_chat_photo_or_video" = "Фото или видео";
 "qro_chat_pick_a_date_and_time" = "Выберите дату и время";
-"qro_chat_pick_a_date_and_time_2" = "Выберите дату и время";
 "qro_chat_pick_a_topic_from_the" = "Выберите тему из списка, чтобы читать и писать в ней.";
 "qro_chat_pinned_message" = "Закреплённое сообщение #{count_index}";
 "qro_chat_pinned_messages" = "Закреплённые сообщения";

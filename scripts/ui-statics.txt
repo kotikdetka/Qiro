@@ -41,7 +41,6 @@ src/ui/image_budget.rs ACTIVITY,IDLE_TRIMMED | the app's idle trim
 src/ui/paragraph_cache.rs CACHE | a text shaping cache
 src/ui/history/text_measure.rs CHAR_WIDTHS | a glyph width cache
 src/ui/call_panel_backdrop.rs CACHE | an image cache
-src/ui/inline_video.rs MASKS | an image cache
 src/ui/message_media/surfaces.rs BLURRED | an image cache
 src/ui/render_decode.rs CACHE | an image cache
 src/ui/reply_pattern.rs CACHE | an image cache
@@ -70,7 +69,6 @@ src/ui/video_player/controls/pip/open.rs LATEST,WRITING | the one Picture-in-Pic
 src/ui/presence.rs LAST_INPUT_MS | the app's last input, any window
 src/ui/tray_settings.rs WINDOW_SKIPS_TASKBAR | an app setting
 src/ui/window_control.rs CONNECTION | the X connection
-src/ui/first_run_ui.rs WRITING | a file write lock
 src/ui/notifications/debug_notification.rs CHECKED | a one-time check
 
 # Test platform hooks inside test-only modules.

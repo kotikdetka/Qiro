@@ -104,14 +104,16 @@ impl QiroApp {
         others.sort_by_key(|(_, title)| title.to_lowercase());
         for (id, title) in others.into_iter().take(30) {
             let ticked = draft.additional_chat_ids.contains(&id);
-            body = body.child(
-                Checkbox::new(("giveaway-chat", id.unsigned_abs()))
-                    .checked(ticked)
-                    .label(title)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.toggle_giveaway_chat(id, cx);
-                    })),
-            );
+            body = body.child(self.peer_pick_row(
+                ("giveaway-chat", id.unsigned_abs()),
+                id,
+                title,
+                ticked,
+                cx.listener(move |this, _: &bool, _, cx| {
+                    this.toggle_giveaway_chat(id, cx);
+                }),
+                cx,
+            ));
         }
         body = body.child(about_line(tr_with(
             keys::Q_MONEY_CHOOSE_THE_GROUPS_AND_CHANNELS,
@@ -557,14 +559,16 @@ impl QiroApp {
                 let mut shown = 0;
                 for (id, name) in people {
                     shown += 1;
-                    body = body.child(
-                        Checkbox::new(("giveaway-award-user", id.unsigned_abs()))
-                            .checked(draft.award_user_ids.contains(&id))
-                            .label(name)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.toggle_award_member(id, cx);
-                            })),
-                    );
+                    body = body.child(self.peer_pick_row(
+                        ("giveaway-award-user", id.unsigned_abs()),
+                        id,
+                        name,
+                        draft.award_user_ids.contains(&id),
+                        cx.listener(move |this, _: &bool, _, cx| {
+                            this.toggle_award_member(id, cx);
+                        }),
+                        cx,
+                    ));
                 }
                 if let Some(error) = list.error() {
                     body = body.child(

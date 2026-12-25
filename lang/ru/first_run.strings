@@ -1,15 +1,20 @@
-// First-run onboarding: the experimental notice and the highlights
-// (src/ui/first_run_ui.rs).
-"qro_first_run_notice_title" = "Qiro — экспериментальная версия";
-"qro_first_run_notice_early" = "Qiro находится на ранней стадии разработки. Возможны ошибки, недостающие функции и изменения между версиями.";
-"qro_first_run_notice_risk" = "Программа предоставляется как есть, без каких-либо гарантий. Вы используете её на свой риск, а разработчики не несут ответственности за любой ущерб или убытки.";
+// The first-run welcome (src/ui/first_run_ui.rs).
 "qro_first_run_welcome" = "Добро пожаловать в Qiro";
-"qro_first_run_open_title" = "Открытый исходный код";
-"qro_first_run_open_body" = "Исходный код Qiro открыт. Лицензия — в файле LICENSE.";
-"qro_first_run_native_title" = "Нативный для каждой ОС";
-"qro_first_run_native_body" = "Написан на Rust, отрисовывается на GPU и работает на macOS, Windows и Linux.";
-"qro_first_run_telegram_title" = "Чаты, звонки и истории";
-"qro_first_run_telegram_body" = "Группы, каналы, голосовые и видеозвонки, истории и несколько аккаунтов одновременно.";
+"qro_first_run_about" = "Быстрый клиент Telegram для компьютера с открытым кодом. Ваши чаты, каналы и папки уже на месте, остаётся войти.";
+"qro_first_run_early" = "Это ранняя версия: возможны ошибки. Программа предоставляется как есть, без гарантий, вы используете её на свой риск.";
+"qro_first_run_features" = "Что умеет Qiro";
+"qro_first_run_deleted_title" = "Удалённое не пропадает";
+"qro_first_run_deleted_body" = "Сообщения, которые удалили другие, остаются в чате с пометкой.";
+"qro_first_run_music_title" = "Музыка и караоке";
+"qro_first_run_music_body" = "SoundCloud прямо в приложении, а текст песни идёт вслед за голосом.";
+"qro_first_run_calls_title" = "Звонки и истории";
+"qro_first_run_calls_body" = "Голос, видео и показ экрана, групповые звонки, истории друзей.";
+"qro_first_run_accounts_title" = "Несколько аккаунтов";
+"qro_first_run_accounts_body" = "Переключайтесь между ними без выхода и повторного входа.";
+"qro_first_run_look_title" = "Вид под себя";
+"qro_first_run_look_body" = "Светлая и тёмная темы, свои цвета и обои, папки сбоку или сверху.";
+"qro_first_run_privacy_title" = "Данные остаются у вас";
+"qro_first_run_privacy_body" = "База зашифрована и лежит на компьютере. У Qiro нет своего сервера и аналитики.";
 "qro_first_run_replay" = "Показать приветствие";
 "qro_first_run_style_title" = "Выберите вид";
 "qro_first_run_style_later" = "Это можно изменить в Настройки › Оформление.";

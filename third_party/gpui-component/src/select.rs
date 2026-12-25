@@ -14,7 +14,7 @@ use crate::{
     StyleSized, StyledExt,
     actions::Cancel,
     h_flex,
-    input::{clear_button, input_style},
+    input::{clear_button, field_radius, input_style},
     list::List,
     searchable_list::{
         SearchableListChange, SearchableListDelegate, SearchableListItem, SearchableListState,
@@ -588,7 +588,7 @@ where
                                 .text_color(fg)
                                 .when(self.state.disabled, |this| this.opacity(0.5))
                                 .border_color(cx.theme().input)
-                                .rounded(cx.theme().radius)
+                                .rounded(field_radius(cx))
                         })
                         .input_size(self.state.size)
                         .input_text_size(self.state.size)

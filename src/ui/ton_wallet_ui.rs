@@ -363,7 +363,7 @@ pub(super) fn transfer_card(
         .id(("ton-transfer-card", row_id))
         .relative()
         .w(px(CARD_WIDTH))
-        .rounded_xl()
+        .rounded(px(22.))
         .bg(cx.theme().secondary.opacity(0.85))
         .text_color(cx.theme().foreground)
         .px_3()

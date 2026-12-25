@@ -319,6 +319,18 @@ pub fn counts() -> (usize, usize) {
     .unwrap_or((0, 0))
 }
 
+/// Forget one kept deleted message.
+pub fn remove_deleted(chat_id: i64, message_id: i64, now: i32) {
+    change(now, |stored| {
+        stored
+            .deleted
+            .retain(|copy| (copy.chat_id, copy.message_id) != (chat_id, message_id));
+    });
+    if let Ok(mut ghosts) = GHOSTS.write() {
+        ghosts.remove(&(chat_id, message_id));
+    }
+}
+
 /// Drop every kept copy and what was seen of other messages.
 pub fn clear(now: i32) {
     change(now, |stored| *stored = Stored::default());
@@ -366,6 +378,12 @@ mod tests {
         keep_deleted(vec![copy(2, 5, "new", 12 * day)]);
         assert_eq!(counts(), (1, 0));
         assert_eq!(deleted_copies().first().map(|c| c.message_id), Some(5));
+
+        // One forgotten leaves the rest.
+        keep_deleted(vec![copy(2, 6, "other", 12 * day)]);
+        remove_deleted(2, 6, 12 * day);
+        assert!(!is_ghost(2, 6) && is_ghost(2, 5));
+        assert_eq!(counts(), (1, 0));
 
         // A chat the user cleared shows only what was deleted after.
         assert_eq!(deleted_in(2).len(), 1);

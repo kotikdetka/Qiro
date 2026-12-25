@@ -107,7 +107,7 @@ impl QiroApp {
                         .font_semibold()
                         .child(tr(keys::POLLS_CREATE_DEADLINE_TITLE)),
                 )
-                .child(DatePicker::new(&deadline.picker.state))
+                .child(crate::ui::date_time_row::DateTimeRow::new(&deadline.picker).focused())
                 .child(
                     div()
                         .flex()

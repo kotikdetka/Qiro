@@ -1,11 +1,14 @@
 //! `ready-privacy-premium`: a free account's privacy rule editor over the
 //! Privacy page (injected, no live Telegram). `QIRO_DEMO_PRIVACY` picks it:
 //! unset or `lastseen` for Last seen with its Subscribe row, `warning` for the
-//! one-time last seen warning, `voices` for Voice messages.
+//! one-time last seen warning, `voices` for Voice messages, `phone` for the
+//! phone number, `gifts` for gifts, `exceptions` and `pick` for an exceptions list and its
+//! picker, `block` for the picker of "Block user".
 #![deny(clippy::indexing_slicing)]
 
-use super::{PrivacyEditorTarget, apply_ready_privacy};
+use super::{PrivacyEditorTarget, PrivacyExceptionKind, apply_ready_privacy};
 use crate::ui::app::QiroApp;
+use crate::ui::privacy_layer::ExceptionPicker;
 use crate::ui::screenshot_demo::{DemoSpec, register_demos};
 use gpui_kit::*;
 use qiro::privacy::{PrivacyKeyState, PrivacyRuleDetail};
@@ -32,6 +35,8 @@ impl QiroApp {
         session.payments.premium_option = Some(false);
         let key = match mode.as_str() {
             "voices" => PrivacySettingKey::AllowVoiceMessages,
+            "gifts" => PrivacySettingKey::AutosaveGifts,
+            "phone" => PrivacySettingKey::ShowPhoneNumber,
             _ => PrivacySettingKey::ShowStatus,
         };
         if mode == "warning" {
@@ -48,9 +53,18 @@ impl QiroApp {
             });
         }
         self.open_settings(Some(qiro::settings_catalog::Page::Privacy), cx);
-        self.privacy
-            .layer
-            .open_editor(PrivacyEditorTarget::Rule(key));
+        let target = PrivacyEditorTarget::Rule(key);
+        let layer = &mut self.privacy.layer;
+        match mode.as_str() {
+            "block" => layer.open_block_picker(),
+            "exceptions" | "pick" => {
+                layer.open_exceptions(target, PrivacyExceptionKind::Always);
+                if mode == "pick" {
+                    layer.open_exception_picker(ExceptionPicker::Contacts);
+                }
+            }
+            _ => layer.open_editor(target),
+        }
         cx.notify();
     }
 }

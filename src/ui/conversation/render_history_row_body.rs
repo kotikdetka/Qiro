@@ -297,7 +297,7 @@ impl QiroApp {
                     .when(inputs.run_start, |this| {
                         this.pt(px(self.density().sender_gap))
                     })
-                    // Jump target, forward selection and failed sends tint
+                    // Jump target and forward selection tint
                     // the whole row instead of outlining it: no border or
                     // padding, so the row never shifts as the state flips.
                     .rounded_md()
@@ -311,9 +311,6 @@ impl QiroApp {
                         self.menu_target_tint(row_chat, row_msg, cx),
                         |this, tint| this.bg(tint),
                     )
-                    // M1: failed sends stay visibly marked so the retry
-                    // affordance is noticed (`updateMessageSendFailed`).
-                    .when(failed, |this| this.bg(cx.theme().danger.opacity(0.08)))
                     // M1: right-click opens the message context menu at
                     // the click position (window coordinates).
                     .on_mouse_down(
@@ -398,14 +395,8 @@ impl QiroApp {
                     } else {
                         row.into_any_element()
                     })
-                    // M1: explicit failed-send notice with a retry hint.
                     .when(failed, |this| {
-                        this.child(
-                            div()
-                                .text_xs()
-                                .text_color(danger())
-                                .child(tr(keys::Q_CHAT_FAILED_TO_SEND_RIGHT_CLICK)),
-                        )
+                        this.child(self.failed_send_line(message, right, cx))
                     })
                     .children(selection_overlay)
                     .into_any_element();

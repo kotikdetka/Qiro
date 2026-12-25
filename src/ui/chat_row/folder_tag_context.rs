@@ -151,14 +151,7 @@ impl QiroApp {
                 .then(|| self.session().and_then(|s| s.chat_story_ring(chat.id.0)))
                 .flatten();
                 let muted_fg = list_preview().into();
-                let video = self.chat_row_userpic(
-                    chat.id,
-                    &chat.kind,
-                    selected,
-                    saved,
-                    self.row_density().avatar,
-                    cx,
-                );
+                let video = self.chat_row_userpic(&chat.kind, saved, self.row_density().avatar, cx);
                 // Swipe action for this row (none while selecting).
                 let swipe_label = if selecting {
                     qiro::chat_swipe::SwipeLabel::Disabled

@@ -86,7 +86,6 @@
 "qro_notes_failed_remove_recent" = "Couldn't remove the recent search.";
 "qro_notes_failed_remove_contact" = "Couldn't remove the contact.";
 "qro_notes_failed_frequent_contacts" = "Couldn't change the frequent contacts setting.";
-"qro_notes_failed_community_filter" = "Couldn't filter the communities.";
 "qro_notes_failed_search_filters" = "Couldn't apply the search filters.";
 "qro_notes_failed_session_timeout" = "Couldn't change the session timeout.";
 "qro_notes_failed_archive_settings" = "Couldn't change the archive settings.";

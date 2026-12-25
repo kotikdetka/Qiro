@@ -22,6 +22,7 @@ use qiro::telegram::envelope::{
 };
 
 mod desktop_options;
+mod exceptions;
 mod fixtures;
 mod global;
 mod mute_menu;

@@ -1,7 +1,6 @@
 //! Methods moved out of `privacy.rs` to keep files under 1000 lines.
 
 use super::*;
-use crate::ui::privacy_layer::ExceptionPicker;
 use crate::ui::status_note::StatusNote;
 use crate::ui::user_error::user_error_for;
 use gpui_kit::assets::IconName;
@@ -235,6 +234,10 @@ impl QiroApp {
             PrivacyExceptionKind::Always => (&detail.always, &detail.always_chats),
             PrivacyExceptionKind::Never => (&detail.never, &detail.never_chats),
         };
+        // Choosing who to add is the next page of the same box.
+        if let Some((title, picker)) = self.exception_picker_page(target, kind, &detail, cx) {
+            return Some(self.privacy_shell(cx, "exceptions", title, picker));
+        }
         let mut body = div().flex().flex_col().gap_1();
         if key.allows_premium_exception(kind == PrivacyExceptionKind::Always) {
             body = body.child(self.exception_flag_row(
@@ -281,23 +284,19 @@ impl QiroApp {
                     tr_with(keys::Q_PREFS_USER, &[("user_id", &user_id.to_string())])
                 });
             body = body.child(
-                div()
-                    .id(format!("privacy-exception-user-{user_id}"))
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .px_2()
-                    .py_1()
-                    .child(div().text_sm().child(name))
-                    .child(
-                        Button::new(format!("privacy-exception-remove-{user_id}"))
-                            .small()
-                            .label(tr(keys::BOX_REMOVE))
-                            .ghost()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.edit_exception(target, kind, user_id, false, cx);
-                            })),
+                self.peer_row(
+                    ("privacy-exception-user", user_id as u64),
+                    user_id,
+                    name,
+                    cx,
+                )
+                .child(
+                    remove_button(format!("privacy-exception-remove-{user_id}"), cx).on_click(
+                        cx.listener(move |this, _, _, cx| {
+                            this.edit_exception(target, kind, user_id, false, cx);
+                        }),
                     ),
+                ),
             );
         }
         for chat_id in chat_ids {
@@ -310,23 +309,19 @@ impl QiroApp {
                     tr_with(keys::Q_PREFS_GROUP, &[("chat_id", &chat_id.to_string())])
                 });
             body = body.child(
-                div()
-                    .id(format!("privacy-exception-chat-{chat_id}"))
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .px_2()
-                    .py_1()
-                    .child(div().text_sm().child(title))
-                    .child(
-                        Button::new(format!("privacy-exception-remove-chat-{chat_id}"))
-                            .small()
-                            .label(tr(keys::BOX_REMOVE))
-                            .ghost()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.edit_exception_chat(target, kind, chat_id, false, cx);
-                            })),
+                self.peer_row(
+                    ("privacy-exception-chat", chat_id.unsigned_abs()),
+                    chat_id,
+                    title,
+                    cx,
+                )
+                .child(
+                    remove_button(format!("privacy-exception-remove-chat-{chat_id}"), cx).on_click(
+                        cx.listener(move |this, _, _, cx| {
+                            this.edit_exception_chat(target, kind, chat_id, false, cx);
+                        }),
                     ),
+                ),
             );
         }
         body = body.child(
@@ -361,15 +356,6 @@ impl QiroApp {
                         })),
                 ),
         );
-        match self.privacy.layer.exception_picker() {
-            ExceptionPicker::Closed => {}
-            ExceptionPicker::Groups => {
-                body = body.child(self.exception_group_picker(cx, target, kind, &detail));
-            }
-            ExceptionPicker::Contacts => {
-                body = body.child(self.exception_picker(cx, target, kind, &detail));
-            }
-        }
         let title = if key == PrivacySettingKey::AllowUnpaidMessages {
             key.label()
         } else {
@@ -457,135 +443,6 @@ impl QiroApp {
         } else {
             line(tr(keys::Q_PREFS_NO_MORE_CONTACTS)).into_any_element()
         }
-    }
-
-    /// Slice S3: add-exception contact picker — contacts not already in
-    /// either exception list.
-    pub(super) fn exception_picker(
-        &self,
-        cx: &mut Context<Self>,
-        target: PrivacyEditorTarget,
-        kind: PrivacyExceptionKind,
-        detail: &PrivacyRuleDetail,
-    ) -> AnyElement {
-        let session = self.session();
-        let rows: Vec<ContactRow> = session.map(|s| s.contact_rows()).unwrap_or_default();
-        let rows: Vec<&ContactRow> = rows
-            .iter()
-            .filter(|r| !detail.always.contains(&r.user_id) && !detail.never.contains(&r.user_id))
-            .collect();
-        let mut body = div().flex().flex_col().gap_1().mt_1();
-        body = body.child(
-            div()
-                .text_size(px(13.))
-                .text_color(cx.theme().muted_foreground)
-                .px_1()
-                .child(tr(keys::Q_PREFS_CHOOSE_A_CONTACT)),
-        );
-        if rows.is_empty() {
-            body = body.child(self.empty_contact_picker_note(cx));
-        }
-        for row in rows {
-            let user_id = row.user_id;
-            body = body.child(
-                div()
-                    .id(format!("privacy-picker-user-{user_id}"))
-                    .role(gpui_kit::Role::Button)
-                    .aria_label(tr_with(
-                        keys::Q_PREFS_ADD_TO_PRIVACY_EXCEPTIONS_2,
-                        &[("name", &row.name.to_string())],
-                    ))
-                    .tab_index(0)
-                    .cursor_pointer()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .px_2()
-                    .py_1()
-                    .rounded(px(16.))
-                    .child(div().text_sm().child(row.name.clone()))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.edit_exception(target, kind, user_id, true, cx);
-                    })),
-            );
-        }
-        body.into_any_element()
-    }
-
-    /// B13: add-exception group picker — the user's groups and
-    /// supergroups (tdesktop's exception lists take chats whose members
-    /// the rule then covers), not already in either list.
-    pub(super) fn exception_group_picker(
-        &self,
-        cx: &mut Context<Self>,
-        target: PrivacyEditorTarget,
-        kind: PrivacyExceptionKind,
-        detail: &PrivacyRuleDetail,
-    ) -> AnyElement {
-        let groups: Vec<(i64, String)> = self
-            .session()
-            .map(|s| {
-                s.ordered_chats()
-                    .into_iter()
-                    .filter(|chat| {
-                        matches!(
-                            chat.kind,
-                            qiro::telegram::envelope::ChatKind::BasicGroup { .. }
-                                | qiro::telegram::envelope::ChatKind::Supergroup {
-                                    is_channel: false,
-                                    ..
-                                }
-                        )
-                    })
-                    .filter(|chat| {
-                        !detail.always_chats.contains(&chat.id.0)
-                            && !detail.never_chats.contains(&chat.id.0)
-                    })
-                    .map(|chat| (chat.id.0, chat.title.clone()))
-                    .collect()
-            })
-            .unwrap_or_default();
-        let mut body = div().flex().flex_col().gap_1().mt_1();
-        body = body.child(
-            div()
-                .text_size(px(13.))
-                .text_color(cx.theme().muted_foreground)
-                .px_1()
-                .child(tr(keys::Q_PREFS_CHOOSE_A_GROUP)),
-        );
-        if groups.is_empty() {
-            body = body.child(
-                div()
-                    .text_size(px(13.))
-                    .text_color(cx.theme().muted_foreground)
-                    .px_2()
-                    .child(tr(keys::Q_PREFS_NO_MORE_GROUPS)),
-            );
-        }
-        for (chat_id, title) in groups {
-            body = body.child(
-                div()
-                    .id(format!("privacy-picker-chat-{chat_id}"))
-                    .role(gpui_kit::Role::Button)
-                    .aria_label(tr_with(
-                        keys::Q_PREFS_ADD_TO_PRIVACY_EXCEPTIONS,
-                        &[("title", &title.to_string())],
-                    ))
-                    .tab_index(0)
-                    .cursor_pointer()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .px_2()
-                    .py_1()
-                    .rounded(px(16.))
-                    .child(div().text_sm().child(title))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.edit_exception_chat(target, kind, chat_id, true, cx);
-                    })),
-            );
-        }
-        body.into_any_element()
     }
 
     /// Apply `edit` to the key's rule detail and save the result.
@@ -729,4 +586,14 @@ impl QiroApp {
             cx,
         );
     }
+}
+
+/// The accent "Remove" at the end of an exception's row.
+pub(in crate::ui) fn remove_button(id: impl Into<ElementId>, cx: &App) -> Button {
+    Button::new(id)
+        .small()
+        .label(tr(keys::BOX_REMOVE))
+        .ghost()
+        .rounded_full()
+        .text_color(cx.theme().primary)
 }

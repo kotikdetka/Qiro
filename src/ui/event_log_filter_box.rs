@@ -6,7 +6,6 @@
 
 use super::app::QiroApp;
 use super::dialogs::group_admin_settings::GroupSettingsView;
-use super::message_text::kit_avatar_element;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::*;
@@ -15,9 +14,6 @@ use qiro::event_log_filter::{FilterCategory, FilterDraft, FilterSection};
 use qiro::ids::ChatId;
 use qiro::lang::{keys, tr};
 use qiro::telegram::envelope::MessageSender;
-
-/// Side of an administrator's photo in the filter.
-const ADMIN_AVATAR: f32 = 42.;
 
 /// The open filter box: the choices so far and the administrators offered.
 #[derive(Debug, Clone, PartialEq)]
@@ -255,35 +251,19 @@ impl QiroApp {
                         });
                     })),
             );
-        let mut admins = div().flex().flex_col().gap_2().pl_6();
+        let mut admins = div().flex().flex_col();
         for user_id in open.admins.iter().copied() {
             let name = self.group_call_participant_name(&MessageSender::User { user_id });
-            let photo = self
-                .session()
-                .and_then(|session| session.user_photo_path(user_id))
-                .map(std::path::PathBuf::from);
-            admins = admins.child(
-                Checkbox::new(("event-log-filter-admin", user_id as u64))
-                    .checked(open.draft.admin(user_id))
-                    .items_center()
-                    .accessibility_label(name.clone())
-                    .child(
-                        h_flex()
-                            .gap_2()
-                            .items_center()
-                            .child(kit_avatar_element(
-                                &name,
-                                photo.as_deref(),
-                                px(ADMIN_AVATAR),
-                            ))
-                            .child(crate::ui::chrome::person_row::person_lines(
-                                name, "", false, cx,
-                            )),
-                    )
-                    .on_click(cx.listener(move |this, &on, _, cx| {
-                        this.edit_event_log_filter(cx, |draft, _| draft.toggle_admin(user_id, on));
-                    })),
-            );
+            admins = admins.child(self.peer_pick_row(
+                ("event-log-filter-admin", user_id as u64),
+                user_id,
+                name,
+                open.draft.admin(user_id),
+                cx.listener(move |this, &on: &bool, _, cx| {
+                    this.edit_event_log_filter(cx, |draft, _| draft.toggle_admin(user_id, on));
+                }),
+                cx,
+            ));
         }
         body.child(admins).into_any_element()
     }

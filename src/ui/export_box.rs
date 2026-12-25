@@ -465,6 +465,7 @@ impl QiroApp {
             month,
             chosen: (selected > 0).then(|| local_day_number(selected)),
             marked: Default::default(),
+            days: super::month_calendar::past_days(),
             on_month: Rc::new(move |month, _, cx| {
                 let _ = app.update(cx, |this, cx| {
                     if let Some(draft) = this.dialogs.chat_export.draft_mut() {

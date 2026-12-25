@@ -293,7 +293,7 @@ impl QiroApp {
                 .child(
                     video_frame(player)
                         .object_fit(fit)
-                        .corner_radii(Corners::all(px(chrome::MEDIA_RADIUS)), hsla(0., 0., 0., 0.)),
+                        .corner_radii(Corners::all(px(chrome::MEDIA_RADIUS))),
                 )
         });
         let overlay = self.live_story_overlay(player.as_ref(), key as u64, cx);
@@ -361,7 +361,7 @@ impl QiroApp {
                 .gap(px(10.))
                 .px(px(12.))
                 .py(px(6.))
-                .rounded(px(8.))
+                .rounded(px(18.))
                 .bg(hsla(0., 0., 0., 0.7))
                 .text_color(chrome::fg())
                 .child(

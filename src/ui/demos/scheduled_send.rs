@@ -5,6 +5,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use crate::ui::app::QiroApp;
+use crate::ui::scheduled::ScheduleTarget;
 use crate::ui::screenshot_demo::{DemoSpec, register_demos};
 use gpui_kit::*;
 use qiro::ids::ChatId;
@@ -24,6 +25,11 @@ register_demos![
         "screenshot demo — a scheduled send in the scheduled-messages list"
     )
     .setup(QiroApp::demo_scheduled_send_list),
+    DemoSpec::chats(
+        "ready-schedule-box",
+        "screenshot demo — the schedule box over the chat (QIRO_DEMO_SCHEDULE=error|calendar)"
+    )
+    .setup(QiroApp::demo_schedule_box),
 ];
 
 fn text_message(id: i64, outgoing: bool, date: i64, extra: &str, text: &str) -> String {
@@ -90,5 +96,29 @@ impl QiroApp {
     fn demo_scheduled_send_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.demo_scheduled_send(window, cx);
         self.open_scheduled_dialog(cx);
+    }
+
+    fn demo_schedule_box(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.demo_scheduled_send(window, cx);
+        // window-scope: a demo has one window.
+        // screen-scope: and one account.
+        cx.defer_in(window, |this, window, cx| {
+            this.open_schedule_picker(ScheduleTarget::Composer, window, cx);
+            let mode = std::env::var("QIRO_DEMO_SCHEDULE").unwrap_or_default();
+            let Some(picker) = this.chat_ui.schedule_picker.as_mut() else {
+                return;
+            };
+            match mode.as_str() {
+                "error" => picker.error = Some(qiro::schedule::ScheduleError::TooSoon.message()),
+                "calendar" => {
+                    let date = picker.date.clone();
+                    // Once the box itself is on screen.
+                    window.on_next_frame(move |window, _| {
+                        window.on_next_frame(move |window, cx| date.open_calendar(window, cx));
+                    });
+                }
+                _ => {}
+            }
+        });
     }
 }

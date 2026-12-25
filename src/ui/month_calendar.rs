@@ -13,6 +13,7 @@ use qiro::lang::{keys, tr, tr_with};
 use qiro::local_time::{civil_at, month_name_nominative, now_unix, short_weekday_name};
 use qiro::search_filters::{YearMonth, local_day_number};
 use std::collections::HashSet;
+use std::ops::RangeInclusive;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -47,9 +48,23 @@ fn week_of(day: i64) -> i64 {
     (day + 3).div_euclid(7)
 }
 
-/// `month` kept between the first month there is and `last`.
-fn clamped(month: YearMonth, last: YearMonth) -> YearMonth {
-    month.max(EARLIEST).min(last)
+/// `month` kept between `first` and `last`.
+fn clamped(month: YearMonth, (first, last): (YearMonth, YearMonth)) -> YearMonth {
+    month.max(first).min(last)
+}
+
+/// The month `day` falls in.
+fn month_of(day: i64) -> YearMonth {
+    let civil = civil_at(day * 86_400, 0);
+    YearMonth {
+        year: civil.year,
+        month: civil.month,
+    }
+}
+
+/// Every day of the past there are messages for.
+pub(super) fn past_days() -> RangeInclusive<i64> {
+    EARLIEST.first_day_number()..=local_day_number(now_unix())
 }
 
 /// The months the first drum offers for `year`, first and count.
@@ -71,6 +86,8 @@ pub(super) struct MonthCalendar {
     pub chosen: Option<i64>,
     /// Days that stand out: they have messages of the kind searched for.
     pub marked: HashSet<i64>,
+    /// The days that can be picked; its months are the ones to turn to.
+    pub days: RangeInclusive<i64>,
     pub on_month: OnMonth,
     pub on_day: OnDay,
     /// The month's name opens the drums, where the box has a page for them.
@@ -78,7 +95,7 @@ pub(super) struct MonthCalendar {
 }
 
 impl MonthCalendar {
-    fn header(&self, last: YearMonth, cx: &App) -> Div {
+    fn header(&self, (first, last): (YearMonth, YearMonth), cx: &App) -> Div {
         let month = self.month;
         let title = div()
             .id((self.id, 0usize))
@@ -144,7 +161,7 @@ impl MonthCalendar {
                 gpui_kit::assets::IconName::ChevronUp,
                 tr(keys::Q_MISC_PREVIOUS_MONTH),
                 month.prev(),
-                month > EARLIEST,
+                month > first,
             ))
             .child(arrow(
                 2,
@@ -155,7 +172,7 @@ impl MonthCalendar {
             ))
     }
 
-    fn day(&self, day: i64, today: i64, last: YearMonth, cx: &App) -> AnyElement {
+    fn day(&self, day: i64, (first, last): (YearMonth, YearMonth), cx: &App) -> AnyElement {
         let slot = div()
             .w(px(CELL_WIDTH))
             .h(px(CELL_HEIGHT))
@@ -163,19 +180,19 @@ impl MonthCalendar {
             .items_center()
             .justify_center();
         // Nothing is drawn outside the months there are.
-        if day < EARLIEST.first_day_number() || day >= last.next().first_day_number() {
+        if day < first.first_day_number() || day >= last.next().first_day_number() {
             return slot.into_any_element();
         }
         let theme = cx.theme();
         let number = civil_at(day * 86_400, 0).day.to_string();
         let marked = self.marked.contains(&day);
         let chosen = self.chosen == Some(day);
-        let future = day > today;
+        let closed = !self.days.contains(&day);
         let shown =
             (self.month.first_day_number()..self.month.next().first_day_number()).contains(&day);
         let color = if chosen {
             theme.primary_foreground
-        } else if future || !shown {
+        } else if closed || !shown {
             theme.muted_foreground
         } else if marked {
             theme.primary
@@ -206,7 +223,7 @@ impl MonthCalendar {
                     this.bg(theme.primary.opacity(0.16)).font_semibold()
                 })
                 .when(chosen, |this| this.bg(theme.primary).font_semibold())
-                .when(!future, |this| {
+                .when(!closed, |this| {
                     this.cursor_pointer()
                         .tab_index(0)
                         .when(!chosen, |this| this.hover(move |s| s.bg(hover)))
@@ -220,9 +237,7 @@ impl MonthCalendar {
 
 impl RenderOnce for MonthCalendar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let now = now_unix();
-        let today = local_day_number(now);
-        let last = YearMonth::of(now);
+        let months = (month_of(*self.days.start()), month_of(*self.days.end()));
         let month = self.month;
         let first_week = week_of(month.first_day_number());
         // Weeks since the first month there is: small enough for `f32`.
@@ -240,7 +255,7 @@ impl RenderOnce for MonthCalendar {
             weeks = weeks.child(
                 div()
                     .flex()
-                    .children((monday..monday + 7).map(|day| self.day(day, today, last, cx))),
+                    .children((monday..monday + 7).map(|day| self.day(day, months, cx))),
             );
         }
         let mut weekdays = div().px(px(SIDE)).h(px(40.)).flex().items_center();
@@ -271,16 +286,16 @@ impl RenderOnce for MonthCalendar {
             .track_focus(&focus)
             .on_key_down(move |event, window, cx| {
                 let to = match event.keystroke.key.as_str() {
-                    "home" => EARLIEST,
-                    "end" => last,
+                    "home" => months.0,
+                    "end" => months.1,
                     "left" | "up" | "pageup" => month.prev(),
                     "right" | "down" | "pagedown" => month.next(),
                     _ => return,
                 };
                 cx.stop_propagation();
-                by_key(clamped(to, last), window, cx);
+                by_key(clamped(to, months), window, cx);
             })
-            .child(self.header(last, cx))
+            .child(self.header(months, cx))
             .child(weekdays)
             .child(
                 div()
@@ -297,8 +312,8 @@ impl RenderOnce for MonthCalendar {
                         cx.stop_propagation();
                         match step {
                             0 => {}
-                            step if step < 0 => by_wheel(clamped(month.prev(), last), window, cx),
-                            _ => by_wheel(clamped(month.next(), last), window, cx),
+                            step if step < 0 => by_wheel(clamped(month.prev(), months), window, cx),
+                            _ => by_wheel(clamped(month.next(), months), window, cx),
                         }
                     })
                     .child(weeks),
@@ -338,7 +353,11 @@ pub(super) fn month_drums(month: YearMonth, on_month: OnMonth) -> impl IntoEleme
             label: Rc::new(|row| (EARLIEST.year + row as i64).to_string()),
             on_pick: Rc::new(move |row, window, cx| {
                 let year = EARLIEST.year + row as i64;
-                on_month(clamped(YearMonth { year, ..month }, last), window, cx);
+                on_month(
+                    clamped(YearMonth { year, ..month }, (EARLIEST, last)),
+                    window,
+                    cx,
+                );
             }),
         })
 }
@@ -376,7 +395,7 @@ mod tests {
             year: 2013,
             month: 2,
         };
-        assert_eq!(clamped(early, last), EARLIEST);
-        assert_eq!(clamped(last, march), march);
+        assert_eq!(clamped(early, (EARLIEST, last)), EARLIEST);
+        assert_eq!(clamped(last, (EARLIEST, march)), march);
     }
 }

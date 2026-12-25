@@ -665,4 +665,11 @@ fn sections_keep_the_card_and_boxes_stand_inside_it(cx: &mut TestAppContext) {
     let inset = editor.origin.x - card.0;
     assert!(inset > px(0.));
     assert_eq!(editor.size.width, card.1 - inset * 2.);
+    // And in the middle of the window under the title bar, not at the top.
+    let (window, bar) = vcx.update(|window, cx| {
+        let bar = gpui_kit::component::ActiveTheme::theme(cx).title_bar_height;
+        (window.viewport_size(), bar)
+    });
+    let off = editor.center().y - (window.height + bar) / 2.;
+    assert!(off.abs() <= px(1.), "off by {off:?}");
 }

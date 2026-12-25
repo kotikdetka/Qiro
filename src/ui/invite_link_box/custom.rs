@@ -9,7 +9,7 @@ use crate::ui::scheduled::{new_date_time_picker, picked_unix};
 use crate::ui::shell::{DialogKind, QiroShell};
 use crate::ui::wall_clock::WallClock;
 use gpui_kit::component::button::*;
-use gpui_kit::component::date_picker::{DatePicker, DatePickerEvent};
+use gpui_kit::component::date_picker::DatePickerEvent;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::*;
@@ -145,8 +145,8 @@ impl QiroApp {
                 .overlay(true)
                 .title(crate::ui::shell::dialog_title(title));
             let field = match this.invite_link_custom() {
-                Some(CustomBox::Date(picker)) => DatePicker::new(&picker.state)
-                    .placeholder(tr(keys::GROUP_INVITE_EXPIRE_AFTER))
+                Some(CustomBox::Date(picker)) => crate::ui::date_time_row::DateTimeRow::new(picker)
+                    .focused()
                     .into_any_element(),
                 Some(CustomBox::Limit { input }) => Input::new(input).into_any_element(),
                 None => return dialog.on_close(on_close),

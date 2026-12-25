@@ -561,7 +561,7 @@ impl QiroApp {
             )
         } else {
             skip.first()
-                .map(|code| language_name(code))
+                .map(|code| qiro::translate::language_native_name(code))
                 .unwrap_or_default()
         };
         let skip_shown = prefs.show_button || prefs.translate_chats;

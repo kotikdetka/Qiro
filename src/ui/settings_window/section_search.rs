@@ -16,7 +16,7 @@ pub(in crate::ui) enum SectionSearch {
 }
 
 impl SectionSearch {
-    pub(super) fn query(&self, cx: &App) -> String {
+    pub(in crate::ui) fn query(&self, cx: &App) -> String {
         match self {
             Self::Closed => String::new(),
             Self::Open(input) => input.read(cx).value().to_string(),

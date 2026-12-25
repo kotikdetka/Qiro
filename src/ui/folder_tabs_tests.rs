@@ -210,15 +210,15 @@ fn classic_folder_switch_springs_underline_on_animation_layer(cx: &mut TestAppCo
         .read_with(&vcx, |app, _| app.folders.tabs_underline.drawn_bounds())
         .expect("underline drawn");
 
-    // Switch to the Unread folder slot via the folder-tab action path.
+    // Switch to the folder via the folder-tab action path.
     app.update(&mut vcx, |app, cx| {
-        app.select_folder_slot(FolderSlotKind::Unread, cx);
+        app.select_folder_slot(FolderSlotKind::Folder(2), cx);
     });
     vcx.update(|window, cx| window.draw(cx).clear(cx));
     vcx.run_until_parked();
     let _ = crate::ui::frame_clock::take_slice_renders();
 
-    // Advance a few 16ms frames: the underline should spring toward Unread
+    // Advance a few 16ms frames: the underline should spring toward the folder
     // solely on Sidebar's live AnimationLayer without re-rendering Sidebar.
     for _ in 0..3 {
         vcx.executor().advance_clock(Duration::from_millis(16));
@@ -229,7 +229,7 @@ fn classic_folder_switch_springs_underline_on_animation_layer(cx: &mut TestAppCo
         .expect("underline drawn mid-spring");
     assert!(
         mid.origin.x > start.origin.x,
-        "underline indicator should spring toward Unread ({start:?} -> {mid:?})"
+        "underline indicator should spring toward the folder ({start:?} -> {mid:?})"
     );
 
     let drawn = crate::ui::frame_clock::frames_over(&mut vcx, 1);

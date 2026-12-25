@@ -61,7 +61,9 @@ impl QiroApp {
         header: AnyElement,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        if !self.island_shows() {
+        // The open music player has its own transport, and the island is
+        // drawn over everything: it would cover the player's tabs.
+        if !self.island_shows() || self.music.is_open() {
             return header;
         }
         let Some(island) = self.island(cx) else {

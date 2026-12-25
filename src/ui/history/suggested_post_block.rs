@@ -86,7 +86,7 @@ pub(in crate::ui) fn suggested_post_block(
                     .px_4()
                     .pt_3()
                     .pb_2()
-                    .rounded_xl()
+                    .rounded(px(22.))
                     .bg(crate::ui::chat_palette::service_bg())
                     .text_xs()
                     .text_color(fg)

@@ -250,8 +250,6 @@ pub(in crate::ui) fn session_history_row(
         let badges = message.self_destruct_badge(unix_ms_now()).is_some()
             || message.auto_delete_chip(unix_ms_now()).is_some();
         MediaCorners::in_bubble(
-            cx,
-            message.is_outgoing,
             look.plain,
             media_led,
             sender.is_none() && header.is_none() && !caption_above,
@@ -841,7 +839,7 @@ pub(in crate::ui) fn session_history_row(
             receipt,
             sender_avatar.clone(),
             message.date,
-            message.pending(),
+            message.send,
         );
         // A spacer (no link) keeps its slot: taking it would drop the gutter.
         if let Some(link) = avatar_link.take()

@@ -170,9 +170,9 @@ fn the_exception_picker_stages_its_list_until_the_box_saves(cx: &mut TestAppCont
     };
     click(vcx, "auto-download-open-private");
     click(vcx, "auto-download-exceptions-never");
-    let pick: &'static str = Box::leak(format!("auto-download-pick-{chat}").into_boxed_str());
-    assert!(shown(vcx, pick), "the picker lists private chats");
-    click(vcx, pick);
+    let pick = ("auto-download-pick", chat as u64);
+    vcx.update(|window, cx| window.click(pick, cx));
+    frames(vcx);
     click(vcx, "auto-download-pick-save");
     let exception = |app: &Entity<QiroApp>, vcx: &mut VisualTestContext| {
         app.read_with(vcx, |app, _| {

@@ -251,7 +251,10 @@
 "lng_rights_promote_member" = "Promote to Admin";
 "lng_rights_remove_member" = "Remove from Group";
 "lng_saved_messages" = "Saved Messages";
+"lng_schedule_at" = "at";
 "lng_schedule_button" = "Schedule";
+"lng_schedule_notify_off" = "Recipients will receive a silent notification.";
+"lng_schedule_notify_on" = "Recipients will be notified.";
 "lng_scheduled_messages" = "Scheduled Messages";
 "lng_scheduled_send_until_online" = "Send when online";
 "lng_select_next_owner_box_empty_list" = "There are no eligible participants to appoint as owner.";
@@ -629,10 +632,7 @@
 "qro_ops_history_of" = "History of {title}";
 "qro_ops_how_was_the_call_quality" = "How was the call quality?";
 "qro_ops_i_confirm_that_i_am" = "I confirm that I am {min_age} or over";
-"qro_ops_in_1_hour" = "In 1 hour";
 "qro_ops_in_1_week" = "in 1 week";
-"qro_ops_in_24_hours" = "In 24 hours";
-"qro_ops_in_8_hours" = "In 8 hours";
 "qro_ops_include_chats" = "Include Chats";
 "qro_ops_included_chats" = "Included chats";
 "qro_ops_incoming" = "Incoming";
@@ -772,7 +772,6 @@
 "qro_ops_period" = "Period";
 "qro_ops_personal_comment" = "Personal comment";
 "qro_ops_phone_number" = "Phone number";
-"qro_ops_pick_a_date_and_time" = "Pick a date and time";
 "qro_ops_please_enter_your_two_step" = "Please enter your Two-Step Verification password to complete the transfer.";
 "qro_ops_poll_results_dark_mode_wins" = "Poll results: dark mode wins by a mile.";
 "qro_ops_preset_message" = "Preset message";
@@ -997,7 +996,6 @@
 "qro_ops_working" = "Working…";
 "qro_ops_write_the_message_first" = "Write the message first.";
 "qro_ops_wrong_number" = "Wrong number?";
-"qro_ops_y_m_d" = "%Y-%m-%d";
 "qro_ops_y_m_d_h_m" = "%Y-%m-%d %H:%M";
 "qro_ops_you_asked_to_confirm_before" = "You asked to confirm before calling.";
 "qro_ops_you_can_also_use_a" = "You can also use a simple link for a chat with you –";

@@ -44,7 +44,6 @@
 "lng_filters_chats_count#other" = "{count} chats";
 "lng_filters_context_edit" = "Edit folder";
 "lng_filters_create_button" = "Create";
-"lng_filters_default" = "Please change at least one rule for this folder.";
 "lng_filters_delete_sure" = "Are you sure you want to delete this folder? This will also deactivate all the invite links created to share this folder.";
 "lng_filters_edit" = "Edit Folder";
 "lng_filters_empty" = "Please choose at least one chat for this folder.";
@@ -62,7 +61,6 @@
 "lng_filters_link_delete_sure" = "Are you sure you want to delete this link?";
 "lng_filters_link_no_about" = "There are no chats in this folder that you can share with others.";
 "lng_filters_link_subtitle" = "Invite link";
-"lng_filters_name_unread" = "Unread";
 "lng_filters_new" = "New Folder";
 "lng_filters_subtitle" = "My folders";
 "lng_filters_no_chats" = "No chats";

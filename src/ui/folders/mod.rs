@@ -2,6 +2,8 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use super::folder_tabs::FolderSlotKind;
+use super::folder_tabs_drag::{DragPlace, FolderTabDrag, folder_drop_area, folder_tab_drag};
 use super::shell::{DialogKind, QiroShell};
 use super::*;
 use crate::ui::chrome::person_row::{PERSON_AVATAR, tick_row};
@@ -407,9 +409,10 @@ impl QiroApp {
             let folders: Vec<(i32, String, usize, String)> = session
                 .as_ref()
                 .map(|s| {
-                    s.chat_list
-                        .chat_folders
+                    this.shown_folder_order()
+                        .folder_ids
                         .iter()
+                        .filter_map(|id| s.chat_list.chat_folders.iter().find(|f| f.id == *id))
                         .map(|f| {
                             let count = s
                                 .chats
@@ -446,8 +449,8 @@ impl QiroApp {
                 .unwrap_or_default();
             let muted = cx.theme().muted_foreground;
             // tdesktop `FilterRowButton`: icon, name and chat count; the
-            // row opens the editor, the buttons on the right reorder,
-            // share and delete.
+            // row opens the editor and is dragged to its place, the
+            // buttons on the right share and delete.
             let mut rows: Vec<AnyElement> = vec![link_row_icon(
                 "folder-create",
                 Some(IconName::Plus),
@@ -467,6 +470,8 @@ impl QiroApp {
                         .into_any_element(),
                 );
             }
+            let weak = cx.weak_entity();
+            let premium = this.session().is_some_and(|s| s.my_is_premium());
             let icon_button = |id: String, icon: IconName, label: &'static str| {
                 Button::new(id)
                     .icon(icon)
@@ -475,10 +480,8 @@ impl QiroApp {
                     .tooltip(label)
                     .accessibility_label(label)
             };
-            for (index, (folder_id, name, count, icon)) in folders.iter().enumerate() {
+            for (folder_id, name, count, icon) in &folders {
                 let folder_id = *folder_id;
-                let is_first = index == 0;
-                let is_last = index + 1 == folders.len();
                 let glyph = super::folder_glyphs::folder_glyph(icon);
                 let chats = trn(keys::FILTERS_CHATS_COUNT, *count);
                 let open = Button::new(format!("folder-edit-{folder_id}"))
@@ -519,40 +522,24 @@ impl QiroApp {
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.open_folder_edit(folder_id, window, cx);
                     }));
+                let row = folder_tab_drag(
+                    div().id(("folder-row", folder_id as u64)).test_support(),
+                    FolderTabDrag::new(
+                        DragPlace::Settings,
+                        FolderSlotKind::Folder(folder_id),
+                        name,
+                    ),
+                    this.folders.dragged_tab(),
+                    premium,
+                    &weak,
+                );
                 rows.push(
-                    div()
-                        .flex()
+                    row.flex()
                         .items_center()
                         .gap_1()
                         .w_full()
                         .pr_1()
                         .child(div().flex_1().min_w_0().child(open))
-                        .child(
-                            icon_button(
-                                format!("folder-up-{folder_id}"),
-                                IconName::ArrowUp,
-                                tr(keys::Q_MISC_MOVE_UP),
-                            )
-                            .disabled(is_first)
-                            .on_click(cx.listener(
-                                move |this, _, _, cx| {
-                                    this.move_folder(folder_id, true, cx);
-                                },
-                            )),
-                        )
-                        .child(
-                            icon_button(
-                                format!("folder-down-{folder_id}"),
-                                IconName::ArrowDown,
-                                tr(keys::Q_MISC_MOVE_DOWN),
-                            )
-                            .disabled(is_last)
-                            .on_click(cx.listener(
-                                move |this, _, _, cx| {
-                                    this.move_folder(folder_id, false, cx);
-                                },
-                            )),
-                        )
                         .child(
                             icon_button(
                                 format!("folder-share-{folder_id}"),
@@ -580,8 +567,8 @@ impl QiroApp {
                         .into_any_element(),
                 );
             }
-            let list = div()
-                .id("folder-manage-list")
+            let list = div().id("folder-manage-list");
+            let list = folder_drop_area(list, DragPlace::Settings, &weak)
                 .child(group(Some(tr(keys::FILTERS_SUBTITLE)), rows));
             let tabs_settings = this.folder_tabs_settings(cx);
             let recommended_shown = !recommended.is_empty();

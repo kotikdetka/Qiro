@@ -156,6 +156,11 @@ impl Session {
                 .insert((story.poster_chat_id, story.id), story.clone());
         }
         let ids: Vec<i32> = stories.iter().map(|(story, _)| story.id).collect();
+        let thumbs: Vec<_> = stories
+            .iter()
+            .filter_map(|(story, _)| story_thumbs(story).0.first().copied())
+            .collect();
+        self.want_profile_thumbs(thumbs);
         match pending.map(|p| p.purpose) {
             Some(RequestPurpose::GetStoryAlbumStories) => {
                 if let Some(chat_id) = pending.and_then(|p| p.chat_id)

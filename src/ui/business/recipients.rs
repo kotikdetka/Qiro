@@ -449,38 +449,29 @@ impl QiroApp {
         }
         for (chat_id, title) in rows {
             let ticked = chosen.chat_ids.contains(&chat_id);
-            list = list.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .py_0p5()
-                    .child(self.business_avatar(chat_id, &title))
-                    .child(
-                        Checkbox::new(("business-pick-chat", chat_id as u64))
-                            .checked(ticked)
-                            .label(title)
-                            .on_click(cx.listener(move |this, &on: &bool, _, cx| {
-                                if on == ticked {
-                                    return;
-                                }
-                                let added = this
-                                    .business_mut()
-                                    .and_then(|d| d.screen.picker_mut())
-                                    .is_some_and(|p| p.chats.toggle_chat(chat_id));
-                                if !added {
-                                    this.business_error(
-                                        tr_with(
-                                            keys::Q_LEFTOVERS_SELECT_UP_TO_CHATS,
-                                            &[("count", &RECIPIENT_CHATS_MAX.to_string())],
-                                        ),
-                                        cx,
-                                    );
-                                }
-                                cx.notify();
-                            })),
-                    ),
-            );
+            list = list.child(self.peer_pick_row(
+                ("business-pick-chat", chat_id as u64),
+                chat_id,
+                title,
+                ticked,
+                cx.listener(move |this, _: &bool, _, cx| {
+                    let added = this
+                        .business_mut()
+                        .and_then(|d| d.screen.picker_mut())
+                        .is_some_and(|p| p.chats.toggle_chat(chat_id));
+                    if !added {
+                        this.business_error(
+                            tr_with(
+                                keys::Q_LEFTOVERS_SELECT_UP_TO_CHATS,
+                                &[("count", &RECIPIENT_CHATS_MAX.to_string())],
+                            ),
+                            cx,
+                        );
+                    }
+                    cx.notify();
+                }),
+                cx,
+            ));
         }
         let show_types = self.business_picker_types();
         div()

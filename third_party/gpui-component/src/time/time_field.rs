@@ -7,7 +7,7 @@ use gpui::{
 
 use crate::{
     ActiveTheme as _, Disableable, Sizable, Size, StyleSized as _, StyledExt as _,
-    ThemeStyled as _, input::input_style,
+    ThemeStyled as _, input::{field_radius, input_style},
 };
 
 use gpui_base::TimeField as BaseTimeField;
@@ -98,6 +98,7 @@ impl RenderOnce for TimeField {
         let focused = self.state.read(cx).focus_handle(cx).is_focused(window);
         let (bg, fg) = input_style(self.disabled, cx);
         let segment_radius = cx.theme().radius / 2.;
+        let justify = self.style.justify_content;
 
         div()
             .flex()
@@ -108,7 +109,7 @@ impl RenderOnce for TimeField {
             .text_color(fg)
             .border_1()
             .border_color(cx.theme().input)
-            .rounded(cx.theme().radius)
+            .rounded(field_radius(cx))
             .input_text_size(self.size)
             .input_h(self.size)
             .when(self.disabled, |this| this.opacity(0.5))
@@ -125,6 +126,10 @@ impl RenderOnce for TimeField {
                     .size_full()
                     .px_1()
                     .items_center()
+                    .map(|mut field| {
+                        field.style().justify_content = justify;
+                        field
+                    })
                     .render_segment(move |segment, state, _, cx| {
                         segment
                             .px_0p5()

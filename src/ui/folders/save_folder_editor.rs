@@ -273,29 +273,6 @@ impl QiroApp {
         changed
     }
 
-    /// Settings > Folders' up and down buttons: swap a folder with its
-    /// neighbour. "All chats" keeps its index among the tabs (with Premium)
-    /// or goes back in front (without, tdesktop `moveAllToFront`).
-    pub(in crate::ui) fn move_folder(&mut self, folder_id: i32, up: bool, cx: &mut Context<Self>) {
-        let Some(session) = self.session() else {
-            return;
-        };
-        let mut order = session.chat_list.folder_order();
-        if !session.my_is_premium() {
-            order.main_position = 0;
-        }
-        let ids = &mut order.folder_ids;
-        let Some(pos) = ids.iter().position(|&id| id == folder_id) else {
-            return;
-        };
-        let target = if up { pos.saturating_sub(1) } else { pos + 1 };
-        if target >= ids.len() || target == pos {
-            return;
-        }
-        ids.swap(pos, target);
-        self.send_folder_order(&order, cx);
-    }
-
     pub(in crate::ui) fn send_folder_order(
         &mut self,
         order: &qiro::folder_order::FolderOrder,

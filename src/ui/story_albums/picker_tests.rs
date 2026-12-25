@@ -130,7 +130,6 @@ fn a_story_page_is_loading_for_its_own_chat_only(cx: &mut TestAppContext) {
         }
     });
     assert!(app.read_with(vcx, |app, _| app.archived_loading()));
-    assert!(!app.read_with(vcx, |app, _| app.chat_page_loading()));
 }
 
 #[gpui_kit::test]

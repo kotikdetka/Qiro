@@ -558,4 +558,10 @@ impl<S: JsonSender> ConnectDriver<S> {
     fn story_page_chat(&self, chat_id: ChatId) -> bool {
         self.chats_path_active() && self.session.chats.contains_key(&chat_id.0)
     }
+
+    /// Reading a page: a person's too before their chat is known (its id is
+    /// the user's, and it is asked for just before).
+    fn story_page_peer(&self, chat_id: ChatId) -> bool {
+        self.chats_path_active() && (chat_id.0 > 0 || self.story_page_chat(chat_id))
+    }
 }

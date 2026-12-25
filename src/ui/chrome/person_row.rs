@@ -29,6 +29,10 @@ pub(in crate::ui) fn person_row(
     status: impl Into<SharedString>,
     cx: &App,
 ) -> Stateful<Div> {
+    row_of(id, avatar, person_lines(name, status, false, cx))
+}
+
+fn row_of(id: impl Into<ElementId>, avatar: AnyElement, lines: Div) -> Stateful<Div> {
     div()
         .id(id)
         .flex()
@@ -40,7 +44,7 @@ pub(in crate::ui) fn person_row(
         .px_2()
         .rounded(px(16.))
         .child(avatar)
-        .child(person_lines(name, status, false, cx))
+        .child(lines)
 }
 
 /// The name over its status line, as every list of people and chats shows
@@ -123,8 +127,56 @@ pub(in crate::ui) fn avatar_with_check(
         })
 }
 
+/// What [`pick_row`] says about its person or chat.
+#[derive(Default)]
+pub(in crate::ui) struct Pick {
+    pub(in crate::ui) name: SharedString,
+    pub(in crate::ui) status: SharedString,
+    pub(in crate::ui) online: bool,
+    pub(in crate::ui) ticked: bool,
+    pub(in crate::ui) disabled: bool,
+}
+
 /// A row that is chosen by a click anywhere on it: the check stands on
-/// the avatar. `on_click` gets the new state.
+/// the avatar. `key` tells the rows of one list apart; `on_click` gets the
+/// new state.
+pub(in crate::ui) fn pick_row(
+    id: impl Into<ElementId>,
+    key: u64,
+    avatar: AnyElement,
+    pick: Pick,
+    on_click: impl Fn(&bool, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> Stateful<Div> {
+    let Pick {
+        name,
+        status,
+        online,
+        ticked,
+        disabled,
+    } = pick;
+    let label = format!(
+        "{name}, {}",
+        tr(if ticked {
+            keys::Q_OPS_SELECTED
+        } else {
+            keys::Q_OPS_NOT_SELECTED
+        })
+    );
+    let avatar = avatar_with_check(("tick-pop", key), avatar, PERSON_AVATAR, ticked, cx);
+    let lines = person_lines(name, status, online, cx);
+    let row = row_of(id, avatar.into_any_element(), lines)
+        .role(Role::CheckBox)
+        .aria_label(label);
+    if disabled {
+        return row.opacity(0.5);
+    }
+    row.tab_index(0)
+        .pressable(cx.theme())
+        .on_click(move |_, window, cx| on_click(&!ticked, window, cx))
+}
+
+/// [`pick_row`] with the name alone.
 pub(in crate::ui) fn tick_row(
     id: (&'static str, u64),
     avatar: AnyElement,
@@ -133,21 +185,12 @@ pub(in crate::ui) fn tick_row(
     on_click: impl Fn(&bool, &mut Window, &mut App) + 'static,
     cx: &App,
 ) -> Stateful<Div> {
-    let name = name.into();
-    let avatar = avatar_with_check(("tick-pop", id.1), avatar, PERSON_AVATAR, ticked, cx);
-    person_row(id, avatar.into_any_element(), name.clone(), "", cx)
-        .role(Role::CheckBox)
-        .aria_label(format!(
-            "{name}, {}",
-            tr(if ticked {
-                keys::Q_OPS_SELECTED
-            } else {
-                keys::Q_OPS_NOT_SELECTED
-            })
-        ))
-        .tab_index(0)
-        .pressable(cx.theme())
-        .on_click(move |_, window, cx| on_click(&!ticked, window, cx))
+    let pick = Pick {
+        name: name.into(),
+        ticked,
+        ..Pick::default()
+    };
+    pick_row(id, id.1, avatar, pick, on_click, cx)
 }
 
 /// The rows of a people list still on their way.

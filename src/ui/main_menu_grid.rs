@@ -889,7 +889,20 @@ crate::ui::screenshot_demo::register_demos![
                 .store(session.last_seq, std::sync::atomic::Ordering::SeqCst);
             super::profile::apply_ready_profile_edit(session, &app.demo_ui.sink, &app.demo_ui.seq);
         }
+        #[cfg(feature = "demo-capture")]
+        if let Some(me) = app.session().and_then(|session| session.my_user_id) {
+            app.demo_profile_stories(me, true);
+        }
         app.activate_main_menu(Entry::MyProfile, window, cx);
+        match std::env::var("QIRO_DEMO_STORIES").as_deref() {
+            Ok("archive") => {
+                if let Some(chat) = app.profile_stories_chat() {
+                    app.open_story_page(chat, window, cx);
+                }
+            }
+            Ok("end") => app.inline_members.scroll.scroll_to_bottom(),
+            _ => {}
+        }
     }),
 ];
 

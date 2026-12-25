@@ -165,6 +165,16 @@ impl QiroApp {
         self.music.side = side;
         self.rebuild_music(cx);
     }
+
+    /// A song of a chat playing with its text: beside the chat, or `big`
+    /// on the player's own page.
+    fn demo_karaoke(&mut self, big: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.demo_ready_audio(window, cx);
+        self.demo_lyrics(88_600);
+        if big {
+            self.open_music(Tab::Now, window, cx);
+        }
+    }
 }
 
 crate::ui::screenshot_demo::register_demos![
@@ -189,4 +199,8 @@ crate::ui::screenshot_demo::register_demos![
         .setup(|app, window, cx| app.demo_music_now(Side::Closed, window, cx)),
     crate::ui::screenshot_demo::DemoSpec::chat_list("ready-music-queue")
         .setup(|app, window, cx| app.demo_music_now(Side::Queue, window, cx)),
+    crate::ui::screenshot_demo::DemoSpec::chats("ready-lyrics", "screenshot demo — lyrics")
+        .setup(|app, window, cx| app.demo_karaoke(false, window, cx)),
+    crate::ui::screenshot_demo::DemoSpec::chats("ready-music-lyrics", "screenshot demo — lyrics")
+        .setup(|app, window, cx| app.demo_karaoke(true, window, cx)),
 ];

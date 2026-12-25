@@ -58,7 +58,7 @@ impl QiroApp {
 
     /// Ask for the open chat's scheduled sends: the load the dialog shows.
     fn ask_scheduled_list(&mut self) -> ScheduledLoad {
-        self.chat_ui.hide_schedule_popup();
+        self.chat_ui.drop_schedule_picker();
         self.forget_scheduled_load();
         match self.live.as_mut() {
             Some(live) => match live

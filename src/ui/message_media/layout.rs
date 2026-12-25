@@ -232,17 +232,13 @@ pub(in crate::ui) fn download_fraction(
 /// Corner radii of a media tile (Telegram Desktop `BubbleRounding`): a
 /// picture that fills a bubble edge takes the bubble's radius there, while a
 /// corner against a caption, a header or a neighbouring album tile takes the
-/// small inner radius. GPUI clips children to rectangles only, so every
-/// image rounds itself and native video surfaces get a mask over them.
+/// small inner radius.
 #[derive(Clone, Copy)]
 pub(in crate::ui) struct MediaCorners {
     pub(in crate::ui) tl: Pixels,
     pub(in crate::ui) tr: Pixels,
     pub(in crate::ui) br: Pixels,
     pub(in crate::ui) bl: Pixels,
-    /// What shows behind the tile's corners (the bubble's color), for the
-    /// video mask; `None` uses the history's backdrop.
-    pub(in crate::ui) behind: Option<Hsla>,
 }
 
 /// The small inner radius (`rounded_md`).
@@ -251,19 +247,12 @@ const MEDIA_SMALL_RADIUS: f32 = 6.;
 impl MediaCorners {
     /// Every corner at the small inner radius.
     pub(in crate::ui) fn small() -> Self {
-        Self::edges(px(MEDIA_SMALL_RADIUS), true, true, true, true, None)
+        Self::edges(px(MEDIA_SMALL_RADIUS), true, true, true, true)
     }
 
     /// `large` where the tile touches the bubble's edge and the small
     /// radius elsewhere.
-    pub(in crate::ui) fn edges(
-        large: Pixels,
-        tl: bool,
-        tr: bool,
-        br: bool,
-        bl: bool,
-        behind: Option<Hsla>,
-    ) -> Self {
+    pub(in crate::ui) fn edges(large: Pixels, tl: bool, tr: bool, br: bool, bl: bool) -> Self {
         let small = px(MEDIA_SMALL_RADIUS).min(large);
         let pick = |on: bool| if on { large } else { small };
         Self {
@@ -271,7 +260,6 @@ impl MediaCorners {
             tr: pick(tr),
             br: pick(br),
             bl: pick(bl),
-            behind,
         }
     }
 
@@ -283,8 +271,6 @@ impl MediaCorners {
     /// bubble with a header, and the plain (bubble-less) look, keep the
     /// small radius.
     pub(in crate::ui) fn in_bubble(
-        _cx: &App,
-        outgoing: bool,
         plain: bool,
         led: bool,
         top_free: bool,
@@ -293,24 +279,12 @@ impl MediaCorners {
         if plain {
             return Self::small();
         }
-        let behind = Hsla::from(if outgoing {
-            accent_strong()
-        } else {
-            bg_bubble_incoming()
-        });
         let large = if led {
             px(crate::ui::bubble_theme::BUBBLE_RADIUS - 1.)
         } else {
             px(MEDIA_SMALL_RADIUS)
         };
-        Self::edges(
-            large,
-            top_free,
-            top_free,
-            bottom_free,
-            bottom_free,
-            Some(behind),
-        )
+        Self::edges(large, top_free, top_free, bottom_free, bottom_free)
     }
 
     /// Takes the bubble's own small corners (`synthetic::bubble_corners`):
@@ -333,7 +307,6 @@ impl MediaCorners {
             tr: cap(self.tr, right && joined_above),
             br: cap(self.br, right && joined_below),
             bl: cap(self.bl, !right && joined_below),
-            behind: self.behind,
         }
     }
 
@@ -349,7 +322,6 @@ impl MediaCorners {
             joined(right),
             true,
             true,
-            None,
         )
     }
 
@@ -364,21 +336,7 @@ impl MediaCorners {
             tr: pick(self.tr, right && top),
             br: pick(self.br, right && bottom),
             bl: pick(self.bl, left && bottom),
-            behind: self.behind,
         }
-    }
-
-    /// What shows behind each corner of a video mask, `[tl, tr, br, bl]`: a
-    /// corner on the bubble's outer edge (large radius) lies mostly outside
-    /// the bubble's own rounded shape, so it takes the history `backdrop`;
-    /// a corner against a caption, header or tile (small radius) sits on
-    /// the bubble. Bubble-less media uses the backdrop everywhere.
-    pub(super) fn mask_colors(self, backdrop: Hsla) -> [Hsla; 4] {
-        let small = px(MEDIA_SMALL_RADIUS);
-        [self.tl, self.tr, self.br, self.bl].map(|radius| match self.behind {
-            Some(bubble) if radius <= small => bubble,
-            _ => backdrop,
-        })
     }
 
     pub(in crate::ui) fn round<E: Styled>(self, element: E) -> E {
@@ -479,7 +437,7 @@ mod tests {
     fn a_led_tile_takes_the_bubbles_small_corners() {
         let large = px(17.);
         let joined = px(crate::ui::synthetic::JOINED_RADIUS - 1.);
-        let all = super::MediaCorners::edges(large, true, true, true, true, None);
+        let all = super::MediaCorners::edges(large, true, true, true, true);
         let incoming = all.joined(false, true, true);
         assert_eq!(
             (incoming.tl, incoming.tr, incoming.br, incoming.bl),
@@ -490,8 +448,8 @@ mod tests {
             (outgoing.tl, outgoing.tr, outgoing.br, outgoing.bl),
             (large, large, joined, large)
         );
-        let under_caption = super::MediaCorners::edges(large, true, true, false, false, None)
-            .joined(false, false, true);
+        let under_caption =
+            super::MediaCorners::edges(large, true, true, false, false).joined(false, false, true);
         assert_eq!(under_caption.bl, px(super::MEDIA_SMALL_RADIUS));
     }
 }

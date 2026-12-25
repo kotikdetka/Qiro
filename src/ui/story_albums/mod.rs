@@ -31,7 +31,7 @@ pub(super) struct StoryPrivacyEdit {
 }
 
 /// What a page mutation sent.
-pub(super) enum PageSend {
+pub(in crate::ui) enum PageSend {
     /// Nothing went out.
     Nothing,
     /// Every call went out.
@@ -41,8 +41,8 @@ pub(super) enum PageSend {
 }
 
 impl QiroApp {
-    /// Phase 9.7: open the chat story page — story albums, chat-page
-    /// stories (pin/unpin), and the archive list. The three loads fire
+    /// Phase 9.7: open the chat story page on the archive; the picker also
+    /// offers the posted stories and the albums' ones. The three loads fire
     /// through TDLib; in demo mode the live-TDLib-required notice shows
     /// instead of a silent no-op.
     pub(super) fn open_story_page(
@@ -108,7 +108,7 @@ impl QiroApp {
     /// Phase 9.7: open one album — the story grid loads via
     /// `getStoryAlbumStories` (offset = already-cached ids so reopening
     /// after a mutation refetches).
-    pub(super) fn open_story_album(
+    pub(in crate::ui) fn open_story_album(
         &mut self,
         album_id: i32,
         window: &mut Window,
@@ -155,14 +155,6 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// Phase 9.7: back from the opened album to the album list.
-    pub(super) fn back_to_story_albums(&mut self, cx: &mut Context<Self>) {
-        if let Some(page) = self.stories.page.as_mut() {
-            page.view = AlbumView::List;
-        }
-        cx.notify();
-    }
-
     /// Phase 9.7: run a story-page mutation against the driver; demo mode
     /// shows the live-TDLib-required notice, driver rejections surface in
     /// `status_note`. The honest Sending/Succeeded/Failed states ride on
@@ -197,6 +189,21 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) -> PageSend {
         let chat = self.stories.page.as_ref().map(|page| page.chat_id);
+        self.story_chat_send(chat, what, f, cx)
+    }
+
+    /// Send a change of `chat`'s stories, from the story page or from the
+    /// profile; nothing goes while another change of it is in flight.
+    pub(in crate::ui) fn story_chat_send(
+        &mut self,
+        chat: Option<ChatId>,
+        what: &str,
+        f: impl FnOnce(
+            &mut LiveConnect,
+            &mut Vec<qiro::ids::RequestId>,
+        ) -> Result<(), qiro::connect::ConnectSendError>,
+        cx: &mut Context<Self>,
+    ) -> PageSend {
         let busy = chat
             .zip(self.session())
             .is_some_and(|(chat, session)| session.stories.page_ops.mutating(chat));
@@ -349,43 +356,6 @@ impl QiroApp {
                 page.view.delete_sent(request);
             }
         }
-    }
-
-    /// Phase 9.7: move an album up/down in the list
-    /// (`reorderStoryAlbums` with the full new order).
-    pub(super) fn move_story_album(&mut self, album_id: i32, up: bool, cx: &mut Context<Self>) {
-        let (chat_id, order) = match self.session().zip(self.stories.page.as_ref()) {
-            Some((session, page)) => {
-                let mut ids: Vec<i32> = session
-                    .stories
-                    .albums
-                    .get(&page.chat_id.0)
-                    .map(|albums| albums.iter().map(|a| a.id).collect())
-                    .unwrap_or_default();
-                let pos = ids.iter().position(|id| *id == album_id);
-                let Some(pos) = pos else { return };
-                let swap = if up {
-                    pos.checked_sub(1)
-                } else {
-                    Some(pos + 1)
-                };
-                let Some(swap) = swap else { return };
-                if swap >= ids.len() {
-                    return;
-                }
-                ids.swap(pos, swap);
-                (page.chat_id, ids)
-            }
-            None => return,
-        };
-        self.story_page_mutate(
-            tr(keys::Q_MEDIA_REORDER_STORY_ALBUMS),
-            |live, sent| {
-                sent.push(live.driver.reorder_story_albums(chat_id, &order)?);
-                Ok(())
-            },
-            cx,
-        );
     }
 
     /// Phase 9.7: split story ids into (addable, skipped) using the parsed
@@ -549,61 +519,6 @@ impl QiroApp {
                 live.driver
                     .get_chat_archived_stories(chat_id, from_story_id, 50)
                     .map(|_| ())
-            },
-            cx,
-        );
-    }
-
-    /// Phase 9.7: next chat-page-stories page (from the smallest loaded
-    /// id).
-    pub(super) fn load_more_chat_page_stories(&mut self, cx: &mut Context<Self>) {
-        let (chat_id, from_story_id) = match self.stories.page.as_ref().zip(self.session()) {
-            Some((page, session)) => match session.stories.chat_page_stories.get(&page.chat_id.0) {
-                Some(chat_page) => (
-                    page.chat_id,
-                    chat_page.story_ids.iter().copied().min().unwrap_or(0),
-                ),
-                None => (page.chat_id, 0),
-            },
-            None => return,
-        };
-        self.story_page_read(
-            tr(keys::Q_MEDIA_LOAD_CHAT_PAGE_STORIES),
-            |live| {
-                live.driver
-                    .get_chat_posted_to_chat_page_stories(chat_id, from_story_id, 50)
-                    .map(|_| ())
-            },
-            cx,
-        );
-    }
-
-    /// Phase 9.7: pin/unpin one story — `setChatPinnedStories` takes the
-    /// full new list, so the current pinned ids are adjusted locally and
-    /// the `ok` answer applies them (correlated via the pending request).
-    pub(super) fn toggle_story_pin(&mut self, story_id: i32, cx: &mut Context<Self>) {
-        let (chat_id, pinned) = match self.stories.page.as_ref().zip(self.session()) {
-            Some((page, session)) => {
-                let mut pinned: Vec<i32> = session
-                    .stories
-                    .chat_page_stories
-                    .get(&page.chat_id.0)
-                    .map(|state| state.pinned_story_ids.clone())
-                    .unwrap_or_default();
-                if pinned.contains(&story_id) {
-                    pinned.retain(|id| *id != story_id);
-                } else {
-                    pinned.push(story_id);
-                }
-                (page.chat_id, pinned)
-            }
-            None => return,
-        };
-        self.story_page_mutate(
-            tr(keys::Q_MEDIA_PIN_STORIES),
-            |live, sent| {
-                sent.push(live.driver.set_chat_pinned_stories(chat_id, &pinned)?);
-                Ok(())
             },
             cx,
         );

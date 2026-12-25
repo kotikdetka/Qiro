@@ -9,7 +9,6 @@ use crate::ui::GroupSettingsView;
 use crate::ui::app::QiroApp;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
-use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use qiro::ids::ChatId;
@@ -360,10 +359,14 @@ pub(in crate::ui) fn fill_profile_menu(
             continue;
         }
         let owner = owner.clone();
-        let danger = entry == ProfileMenuEntry::DeleteContact;
+        // The kit draws the icon: with the submenu's row it keeps one column.
         menu = menu.item(
-            PopupMenuItem::element(move |_, cx| extras_row(icon, label, danger, cx))
-                .accessibility_label(label)
+            PopupMenuItem::new(label)
+                .icon(icon)
+                .when(
+                    entry == ProfileMenuEntry::DeleteContact,
+                    PopupMenuItem::danger,
+                )
                 .on_click(move |_, window, cx| {
                     let _ = owner.update(cx, |this, cx| {
                         this.run_profile_menu_entry(entry, target, window, cx);
@@ -376,21 +379,6 @@ pub(in crate::ui) fn fill_profile_menu(
         }
     }
     menu
-}
-
-/// A row of the profile menu: the kit's 32 high row with a red variant.
-fn extras_row(icon: IconName, label: &'static str, danger: bool, cx: &App) -> Div {
-    let theme = cx.theme();
-    div()
-        .flex()
-        .items_center()
-        .gap(px(12.))
-        .h(px(32.))
-        .min_w_0()
-        .text_sm()
-        .when(danger, |row| row.text_color(theme.danger))
-        .child(crate::ui::pressable::row_icon(icon))
-        .child(div().min_w_0().truncate().child(label))
 }
 
 fn entry_label(entry: ProfileMenuEntry) -> (&'static str, IconName) {

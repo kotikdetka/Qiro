@@ -108,13 +108,13 @@ fn free_account_keeps_all_chats_first(cx: &mut TestAppContext) {
     drag_in_strip(vcx, 2, 0);
     assert_eq!(
         tabs(&app, vcx),
-        vec![FolderTab::Main, FolderTab::Folder(7), FolderTab::Folder(8)],
-        "nothing takes its slot"
+        vec![FolderTab::Main, FolderTab::Folder(8), FolderTab::Folder(7)],
+        "a folder dragged onto its slot stops right after it"
     );
     drag_in_strip(vcx, 2, 1);
     assert_eq!(
         tabs(&app, vcx),
-        vec![FolderTab::Main, FolderTab::Folder(8), FolderTab::Folder(7)],
+        vec![FolderTab::Main, FolderTab::Folder(7), FolderTab::Folder(8)],
         "folders still reorder"
     );
 }
@@ -148,4 +148,43 @@ fn a_move_from_another_device_reorders_the_tabs(cx: &mut TestAppContext) {
             .map(|e| e.label().map(str::to_owned))
     });
     assert_eq!(last.flatten().as_deref(), Some("All"));
+}
+
+/// The settings list takes the same drag, and shows the new order before
+/// the button goes up.
+#[gpui_kit::test]
+fn folders_are_dragged_in_settings(cx: &mut TestAppContext) {
+    let (app, mut vcx) = open(cx, false, FolderTabsView::Top);
+    let vcx = &mut vcx;
+    app.update(vcx, |app, cx| {
+        app.open_settings(Some(qiro::settings_catalog::Page::Folders), cx);
+        cx.notify();
+    });
+    frames(vcx);
+    let row = |id: u64| -> ElementId { ("folder-row", id).into() };
+    vcx.update(|window, cx| window.drag_to(row(7), row(8), cx));
+    frames(vcx);
+    assert_eq!(
+        tabs(&app, vcx),
+        vec![FolderTab::Main, FolderTab::Folder(8), FolderTab::Folder(7)]
+    );
+}
+
+/// With no folder made there is no column of made-up ones.
+#[gpui_kit::test]
+fn without_folders_there_is_no_column(cx: &mut TestAppContext) {
+    let (app, mut vcx) = open(cx, true, FolderTabsView::Left);
+    let vcx = &mut vcx;
+    let shown = |vcx: &mut VisualTestContext| {
+        vcx.update(|window, _| window.try_find(rail_item(0)).is_some())
+    };
+    assert!(shown(vcx));
+    app.update(vcx, |app, cx| {
+        if let Some(session) = app.demo_session.as_mut() {
+            session.chat_list.chat_folders.clear();
+        }
+        cx.notify();
+    });
+    frames(vcx);
+    assert!(!shown(vcx));
 }

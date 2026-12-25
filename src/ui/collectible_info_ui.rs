@@ -38,8 +38,7 @@ const BOX_WIDTH: f32 = 364.;
 const ICON_CIRCLE: f32 = 72.;
 const ICON_SIZE: f32 = 64.;
 const PILL_HEIGHT: f32 = 32.;
-const BUTTON_HEIGHT: f32 = 36.;
-const BUTTON_RADIUS: f32 = 6.;
+const BUTTON_HEIGHT: f32 = 44.;
 
 const USERNAME_ANIMATION: &[u8] =
     include_bytes!("../../assets/animations/collectible_username.tgs");
@@ -292,7 +291,7 @@ impl QiroApp {
                 .gap(px(12.))
                 .child(
                     plate("collectible-learn-more", tr(keys::COLLECTIBLE_LEARN_MORE))
-                        .rounded(px(BUTTON_RADIUS))
+                        .rounded_full()
                         .bg(theme.primary)
                         .text_color(theme.primary_foreground)
                         .hover(move |s| s.bg(hover))
@@ -300,7 +299,7 @@ impl QiroApp {
                 )
                 .child(
                     plate("collectible-copy", copy_label(lookup.kind))
-                        .rounded(px(BUTTON_RADIUS))
+                        .rounded_full()
                         .bg(theme.secondary)
                         .text_color(theme.primary)
                         .hover(move |s| s.bg(active))
@@ -313,6 +312,7 @@ impl QiroApp {
                 .ghost()
                 .size(px(36.))
                 .rounded_full()
+                .bg(theme.secondary)
                 .accessibility_label(tr(keys::CLOSE))
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.close_collectible_info(cx);
@@ -341,7 +341,7 @@ impl QiroApp {
                 .child(div().pt(px(4.)).pb(px(8.)).child(pill))
                 .child(div().py(px(12.)).child(info_line(lookup.kind, &info, cx)))
                 .child(buttons)
-                .child(div().absolute().top(px(12.)).right(px(12.)).child(close))
+                .child(div().absolute().top(px(12.)).left(px(12.)).child(close))
                 .into_any_element();
             // One-shot hand-over; `Cell::take` cannot panic on re-entry.
             let body = Rc::new(Cell::new(Some(body)));

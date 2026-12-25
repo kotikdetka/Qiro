@@ -14,7 +14,7 @@ delivery | OS notification clicks, reply targets and sounds keyed by account; Qi
 preferences | theme, accent and font pickers, sliders, keybindings, updates, what's new, emoji style: the app's settings values
 chat | the synthetic chat entity the demos render
 menu_bar | the application menu bar
-first_run | the first-run intro, shown once per install
+first_run | the first-run welcome, shown once per install
 frame | the frame clock and window bookkeeping
 composer_sends | sends in flight, keyed by account
 language | the interface language

@@ -23,17 +23,13 @@
 "qro_media_adding_tasks" = "Добавление задач…";
 "qro_media_adding_the_bot_to" = "Добавление бота в «{title}»";
 "qro_media_administrators" = "Администраторы";
-"qro_media_album" = "Альбом {album_id}";
 "qro_media_album_name_1_12_characters" = "Название альбома (от 1 до 12 символов)";
-"qro_media_albums" = "← Альбомы";
-"qro_media_albums_2" = "Альбомы";
 "qro_media_allow" = "Разрешить";
 "qro_media_allow_messaging" = "Разрешить сообщения";
 "qro_media_allow_to_send_you_messages" = "Разрешить {name} отправлять вам сообщения?";
 "qro_media_already_loading" = "Уже загружается";
 "qro_media_an_emoji_pack_is_already" = "Набор эмодзи уже обновляется";
 "qro_media_apps_you_use" = "Приложения, которыми вы пользуетесь";
-"qro_media_archive" = "Архив";
 "qro_media_archive_stickers" = "Архивировать стикеры";
 "qro_media_asks_to_read_what_you" = "{bot_name} запрашивает доступ к тому, что вы скопировали.";
 "qro_media_attach" = "Прикрепить";
@@ -54,7 +50,6 @@
 "qro_media_channel" = "Канал {chat_id}";
 "qro_media_chat_2" = "Чат {chat_id}";
 "qro_media_chat_3" = "Чат {0}";
-"qro_media_chat_page_stories" = "Истории на странице чата";
 "qro_media_chatbot_settings" = "настройки чат-бота";
 "qro_media_check_the_stickers_bot_for" = "Больше возможностей — в боте @stickers";
 "qro_media_checking" = "Проверка…";
@@ -178,7 +173,6 @@
 "qro_media_creating" = "Создание…";
 "qro_media_custom_emoji" = "Премиум-эмодзи: {count}";
 "qro_media_custom_emoji_need_telegram_premium" = "Для премиум-эмодзи нужен Telegram Premium";
-"qro_media_delete_album" = "Удалить альбом";
 "qro_media_delete_emoji" = "Удалить эмодзи";
 "qro_media_delete_for_everyone" = "Удалить у всех";
 "qro_media_delete_for_myself" = "Удалить у себя";
@@ -268,7 +262,6 @@
 "qro_media_link_t_me" = "Ссылка: t.me/{full}";
 "qro_media_live_story" = "🔴 Трансляция";
 "qro_media_load_archived_stories" = "загрузить архивные истории";
-"qro_media_load_chat_page_stories" = "загрузить истории со страницы чата";
 "qro_media_loading" = "Загрузка…";
 "qro_media_loading_results" = "Загрузка результатов…";
 "qro_media_loading_similar_bots" = "Загрузка похожих ботов…";
@@ -288,7 +281,6 @@
 "qro_media_mini_apps_open_in_their" = "Мини-приложения открываются в отдельном окне. Платежи в них пока не поддерживаются.";
 "qro_media_more" = "Ещё";
 "qro_media_name" = "Название";
-"qro_media_new_album" = "Новый альбом";
 "qro_media_new_checklist" = "Новый чек-лист";
 "qro_media_new_poll_option" = "Новый вариант опроса";
 "qro_media_new_quiz" = "Новая викторина";
@@ -473,11 +465,8 @@
 "qro_media_stopping_bot_reply" = "Остановка ответа бота…";
 "qro_media_stopping_poll" = "Остановка опроса…";
 "qro_media_stories" = "Истории";
-"qro_media_stories_2" = "{title} — истории";
 "qro_media_stories_for" = "Истории для {label}";
 "qro_media_stories_here" = "Истории здесь";
-"qro_media_story" = "История {story_id}";
-"qro_media_story_2" = "История {story_id} — {snippet}";
 "qro_media_story_album_name" = "Название альбома историй";
 "qro_media_story_area_isnt_supported" = "Область истории {type_name} не поддерживается";
 "qro_media_story_caption" = "Подпись истории";
@@ -615,10 +604,6 @@
 "qro_media_count_voice#few" = "{count} голосовых сообщения";
 "qro_media_count_voice#many" = "{count} голосовых сообщений";
 "qro_media_count_voice#other" = "{count} голосового сообщения";
-"qro_media_count_stories#one" = "{count} публикация";
-"qro_media_count_stories#few" = "{count} публикации";
-"qro_media_count_stories#many" = "{count} публикаций";
-"qro_media_count_stories#other" = "{count} публикации";
 "qro_media_count_polls#one" = "{count} опрос";
 "qro_media_count_polls#few" = "{count} опроса";
 "qro_media_count_polls#many" = "{count} опросов";

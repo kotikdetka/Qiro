@@ -51,14 +51,27 @@ impl QiroApp {
         let shown = repeat_choice_for(if premium { repeat } else { 0 }, test_dc);
         let owner = cx.entity().downgrade();
         let button = Button::new("schedule-repeat")
-            .label(tr_with(keys::Q_MISC_REPEAT, &[("label", shown.label)]))
-            .icon(if premium {
-                gpui_kit::assets::IconName::ChevronDown
-            } else {
-                gpui_kit::assets::IconName::Lock
-            })
-            .ghost()
-            .small()
+            .secondary()
+            .h(px(28.))
+            .px(px(12.))
+            .rounded_full()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .text_size(px(13.))
+                    .child(tr_with(keys::Q_MISC_REPEAT, &[("label", shown.label)]))
+                    .child(
+                        Icon::new(if premium {
+                            gpui_kit::assets::IconName::ChevronsUpDown
+                        } else {
+                            gpui_kit::assets::IconName::Lock
+                        })
+                        .size(px(14.))
+                        .text_color(cx.theme().muted_foreground),
+                    ),
+            )
             .accessibility_label(tr_with(keys::Q_MISC_REPEAT, &[("label", shown.label)]));
         let button = if premium {
             button

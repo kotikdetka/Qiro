@@ -62,7 +62,8 @@ pub(super) fn caption_above_media(content: &MessageContent) -> bool {
 }
 
 /// kit Phase 4: in-bubble footer — `HH:MM` plus the outgoing delivery
-/// state as Telegram Desktop draws it: a clock while sending, one check
+/// state as Telegram Desktop draws it: a clock while sending, a red mark
+/// when the send failed, one check
 /// when sent, the joined double check when read. Incoming rows show just
 /// the time. `None` when the message carries no date (nothing to stamp) —
 /// the footer hides instead of inventing a time.
@@ -76,12 +77,14 @@ pub(super) fn message_footer(
     let time = qiro::state::message_time_stamp(date)?;
     let mark = match delivery {
         DeliveryView::Sending => Some(IconName::Clock),
+        DeliveryView::Failed => Some(IconName::CircleAlert),
         DeliveryView::Read => Some(IconName::CheckCheck),
         DeliveryView::Sent => Some(IconName::Check),
         DeliveryView::Incoming => None,
     };
     let status = match delivery {
         DeliveryView::Sending => "sending",
+        DeliveryView::Failed => "failed",
         DeliveryView::Read => "read",
         DeliveryView::Sent => "sent",
         DeliveryView::Incoming => "",
@@ -106,13 +109,15 @@ pub(super) fn message_footer(
 
 /// Where an outgoing message stands as the footer draws it (a view derived
 /// from the message each time, never stored): one value for
-/// what was a `pending` flag beside the server's receipt.
+/// how far the send got and the server's receipt.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum DeliveryView {
     /// Incoming, or an outgoing message with no receipt yet.
     Incoming,
     /// Not yet accepted by the server.
     Sending,
+    /// The server or the connection refused it.
+    Failed,
     /// Reached the server.
     Sent,
     /// The peer has read it.
@@ -120,15 +125,16 @@ pub(super) enum DeliveryView {
 }
 
 impl DeliveryView {
-    /// A message still pending is sending whatever its receipt says.
-    pub(super) fn of(pending: bool, receipt: OutboxReceiptView) -> Self {
-        if pending {
-            return Self::Sending;
-        }
-        match receipt {
-            OutboxReceiptView::Read => Self::Read,
-            OutboxReceiptView::Sent => Self::Sent,
-            OutboxReceiptView::None => Self::Incoming,
+    /// A message not on the server yet has no receipt, whatever is known
+    /// of the chat's.
+    pub(super) fn of(send: qiro::state::SendState, receipt: OutboxReceiptView) -> Self {
+        use qiro::state::SendState;
+        match (send, receipt) {
+            (SendState::Failed { .. }, _) => Self::Failed,
+            (SendState::Unconfirmed, _) => Self::Sending,
+            (SendState::Delivered, OutboxReceiptView::Read) => Self::Read,
+            (SendState::Delivered, OutboxReceiptView::Sent) => Self::Sent,
+            (SendState::Delivered, OutboxReceiptView::None) => Self::Incoming,
         }
     }
 
@@ -297,8 +303,9 @@ pub(super) fn message_chrome(
     receipt: OutboxReceiptView,
     sender_avatar: Option<super::history_row::SenderAvatar>,
     date: i32,
-    pending: bool,
+    send: qiro::state::SendState,
 ) -> MessageChrome {
+    let delivery = DeliveryView::of(send, receipt);
     MessageChrome {
         sender_color: sender
             .as_ref()
@@ -320,12 +327,7 @@ pub(super) fn message_chrome(
                 )
             }
         }),
-        footer: message_footer(
-            date,
-            DeliveryView::of(pending, receipt),
-            None,
-            footer_alpha(DeliveryView::of(pending, receipt).is_outgoing()),
-        ),
+        footer: message_footer(date, delivery, None, footer_alpha(delivery.is_outgoing())),
         footer_inline: false,
         footer_overlay: false,
         footer_rebuild: None,

@@ -22,8 +22,8 @@ use gpui_kit::*;
 use qiro::diagnostics::{DiagnosticSink, MemorySink};
 use qiro::lang::{keys, tr, tr_with};
 use qiro::privacy::{PrivacyKeyState, PrivacyRuleDetail};
+use qiro::state::Session;
 use qiro::state::fetch::Fetch;
-use qiro::state::{ContactRow, Session};
 use qiro::telegram::client::copy_and_parse;
 use qiro::telegram::requests::PrivacyWho;
 use qiro::telegram::requests_privacy::PrivacySettingKey;
@@ -147,21 +147,12 @@ impl QiroApp {
         .layer(|layer| {
             layer
                 .flex()
-                .flex_col()
                 .items_center()
+                .justify_center()
+                .pt(title_bar + px(24.))
                 .px(px(24.))
+                .pb(px(24.))
                 .bg(gpui_kit::black().opacity(0.45))
-                // `window_place` in layout terms (no window here), then the
-                // step in from the settings card's top.
-                .child(div().flex_none().h(title_bar))
-                .child(
-                    div()
-                        .flex_none()
-                        .h(relative(1. / 24.))
-                        .min_h(px(20.))
-                        .max_h(px(40.)),
-                )
-                .child(div().flex_none().h(px(super::settings_window::BOX_INSET)))
         })
         .content(
             // DESIGN.md boxes: radius 28, no border, as wide as the
@@ -180,7 +171,7 @@ impl QiroApp {
                     super::settings_window::MODAL_WIDTH - 2. * super::settings_window::BOX_INSET
                 ))
                 .max_w_full()
-                .max_h(relative(0.8))
+                .max_h_full()
                 .overflow_y_scroll()
                 .clip_rounded()
                 .child(
@@ -406,9 +397,6 @@ impl QiroApp {
                 ),
             );
         }
-        if self.privacy.layer.block_picker_open() {
-            section = section.child(self.block_picker(cx, &list));
-        }
         section.into_any_element()
     }
 
@@ -513,52 +501,6 @@ impl QiroApp {
             );
         }
         row.into_any_element()
-    }
-
-    /// Slice S3: block picker — contacts not already blocked.
-    fn block_picker(&self, cx: &mut Context<Self>, blocked: &[i64]) -> AnyElement {
-        let session = self.session();
-        let rows: Vec<ContactRow> = session.map(|s| s.contact_rows()).unwrap_or_default();
-        let rows: Vec<&ContactRow> = rows
-            .iter()
-            .filter(|r| !blocked.contains(&r.user_id))
-            .collect();
-        let mut body = div().flex().flex_col().gap_1().mt_1();
-        body = body.child(
-            div()
-                .text_size(px(13.))
-                .text_color(cx.theme().muted_foreground)
-                .px_1()
-                .child(tr(keys::Q_PREFS_CHOOSE_A_CONTACT_TO_BLOCK)),
-        );
-        if rows.is_empty() {
-            body = body.child(self.empty_contact_picker_note(cx));
-        }
-        for row in rows {
-            let user_id = row.user_id;
-            body = body.child(
-                div()
-                    .id(format!("privacy-block-pick-{user_id}"))
-                    .role(gpui_kit::Role::Button)
-                    .aria_label(tr_with(
-                        keys::Q_PREFS_BLOCK_2,
-                        &[("name", &row.name.to_string())],
-                    ))
-                    .tab_index(0)
-                    .cursor_pointer()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .px_2()
-                    .py_1()
-                    .rounded(px(16.))
-                    .child(div().text_size(ROW_TITLE_SIZE).child(row.name.clone()))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.block_user(user_id, cx);
-                    })),
-            );
-        }
-        body.into_any_element()
     }
 
     /// Slice S3: block a user (`setMessageSenderBlockList` with
@@ -715,7 +657,7 @@ impl QiroApp {
 }
 
 /// The editor's rows in one filled card, hovering as pills inside it.
-fn privacy_card(rows: Vec<AnyElement>, cx: &App) -> Div {
+pub(super) fn privacy_card(rows: Vec<AnyElement>, cx: &App) -> Div {
     crate::ui::settings_window::rows::card(cx)
         .p(px(6.))
         .children(rows)
@@ -937,6 +879,8 @@ pub(crate) fn new_chat_privacy_value(session: &Session) -> String {
     }
 }
 
+mod pickers;
 mod premium_rows;
 mod premium_rows_demo;
 mod privacy_radio_row;
+pub(in crate::ui) use privacy_radio_row::remove_button;

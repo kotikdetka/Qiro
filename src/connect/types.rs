@@ -69,9 +69,9 @@ pub const RECENT_SEARCH_LIMIT: i32 = 50;
 /// `getTopChats.limit` for the "Frequent contacts" strip (tdesktop shows the
 /// first row and expands on "Show all"; TDLib allows up to 30).
 pub const TOP_CHATS_LIMIT: i32 = 30;
-/// tdesktop `kSearchRequestDelay` / `AutoSearchTimeout` (config.h): 900 ms.
-/// ComposeSearch `requestSearchDelayed` uses the same `AutoSearchTimeout`.
-pub const SEARCH_DEBOUNCE: Duration = Duration::from_millis(900);
+/// Quiet time before a typed query asks the server. Shorter than tdesktop's
+/// `AutoSearchTimeout` (900 ms); the known chats do not wait for it.
+pub const SEARCH_DEBOUNCE: Duration = Duration::from_millis(300);
 /// tdesktop `kSaveDraftTimeout` — quiet time before `setChatDraftMessage`.
 pub const DRAFT_SAVE_DEBOUNCE: Duration = Duration::from_millis(1_000);
 /// tdesktop `kSearchPerPage` (`api_messages_search.cpp`).
@@ -99,8 +99,9 @@ pub const PREVIEW_HISTORY_LIMIT: i32 = 10;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SearchFlight {
     Recents(RequestId),
-    /// `searchChats` + `searchMessages` + `searchPublicChats` extras.
-    Query(RequestId, RequestId, RequestId),
+    /// `searchChats` + `searchMessages` + `searchPublicChats` extras. No
+    /// first one: the known chats were found while typing.
+    Query(Option<RequestId>, RequestId, RequestId),
     /// The "Public posts" scope: one `searchPublicPosts` /
     /// `searchPublicMessagesByTag` request.
     PublicPosts(RequestId),
@@ -109,7 +110,8 @@ pub enum SearchFlight {
     Media(RequestId),
 }
 
-/// Empty/open recents send immediately; typed queries wait for [`SEARCH_DEBOUNCE`].
+/// Empty/open recents send immediately; typed queries wait for
+/// [`SEARCH_DEBOUNCE`] before they ask the server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SearchQueryOutcome {
     Sent(SearchFlight),

@@ -61,6 +61,12 @@ Desktop Authors, licensed under the GNU GPL, version 3 or later
 | `lang/ru/telegram.strings` | The official Russian language pack (translations.telegram.org) | Only the keys Qiro uses. |
 | `assets/icons/moka/*.svg`, `src/moka_icons.rs` | `Telegram/Resources/icons/**` and `Telegram/lib_ui/icons/**` (the stock masks mokaGram's default icon theme uses), chosen by mokaGram's `icon-themes/map.tsv` | Each @3x mask turned into a white PNG with the mask as its alpha, inside an SVG; each canvas cut to its middle 20 px (the filled profile icons too). Served in place of the Lucide icon of the same name, only where the mask means the same thing (131 icons; the rest stay Lucide). |
 | `src/peer_qr/motion.rs`, `src/ui/peer_qr/code_view.rs` | `ui/controls/peer_qr_surface.cpp` | Rewritten in Rust for GPUI: the plane, the bloom, the dust and the wave. No tilt, sway or dragging. |
+| `src/ui/date_time_row.rs`, `src/ui/schedule_box.rs` | `ui/boxes/choose_date_time.cpp`, `history/view/history_view_schedule_box.cpp` | Rewritten in Rust for GPUI. |
+| `src/ui/notification_settings/exceptions.rs` | `settings/sections/settings_notifications_type.cpp` (`ExceptionsController`) | Rewritten in Rust for GPUI. |
+| `src/ui/profile_stories.rs` | `info/stories/info_stories_inner_widget.cpp` | Rewritten in Rust for GPUI. |
+| `src/ui/premium_ui/promo_particles.rs` | `ui/effects/premium_promo_particles.cpp`, `ui/effects/drifting_particles.cpp` | Rewritten in Rust for GPUI. |
+| `src/ui/premium_ui/preview_stage.rs`, `src/ui/premium_ui/preview.rs` | `boxes/premium_preview_box.cpp` | Rewritten in Rust for GPUI. |
+| `assets/icons/premium/*.svg` | `Telegram/Resources/icons/premium/`, `Telegram/Resources/icons/settings/star.svg` | Unchanged shapes, one colour; the sparkle was drawn for Qiro. |
 | `src/story_sibling_layout.rs` | `media/stories/media_stories_controller.cpp`, `media_stories_view.style` | The layout arithmetic, rewritten in Rust. |
 | `crates/webview-host/src/shell/icons.css` | `Telegram/Resources/icons/menu/` | The mini app menu's masks as embedded PNGs. |
 | `assets/animations/profile_muting.tgs`, `profile_unmuting.tgs` | `Telegram/Resources/animations/profile/` of mokaGram / Telegram Desktop | Unchanged; the bell on a profile's Mute tile (`src/ui/profile_panels/mute_bell.rs`). |

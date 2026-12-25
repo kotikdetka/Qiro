@@ -14,7 +14,7 @@ use crate::ui::screenshot_demo::{DemoSpec, register_demos};
 use gpui_kit::*;
 use qiro::ids::FileId;
 use qiro::premium_hub::premium_box::StatusOf;
-use qiro::premium_hub::promo::PromoFeature;
+use qiro::premium_hub::promo::{PremiumAnimation, PreviewOpen, PromoFeature, PromoPage};
 use qiro::premium_hub::{
     BusinessFeature, PremiumFeature, parse_premium_features, parse_premium_state,
 };
@@ -117,6 +117,45 @@ impl QiroApp {
         self.open_premium_status(of, cx);
     }
 
+    /// A clip on disk for every feature but two: the voice preview has none
+    /// and the ads one is still on its way.
+    fn demo_premium_clip(&mut self) {
+        const CLIP: i32 = 4450;
+        let Some(session) = self.demo_session.as_mut() else {
+            return;
+        };
+        self.demo_ui.seq.store(session.last_seq, Ordering::SeqCst);
+        let sink: std::sync::Arc<dyn qiro::diagnostics::DiagnosticSink> = self.demo_ui.sink.clone();
+        let path = demo_media_allowlist().join("demo-video-avatar.mp4");
+        for (id, there) in [(CLIP, true), (CLIP + 1, false)] {
+            let path = if there {
+                path.to_string_lossy()
+            } else {
+                "".into()
+            };
+            let json = format!(
+                r#"{{"@type":"updateFile","file":{}}}"#,
+                demo_file_json(id, &path, there)
+            );
+            if let Some(owned) = copy_and_parse(&json, &self.demo_ui.seq, &sink) {
+                session.apply(owned);
+            }
+        }
+        let clips = PremiumFeature::ALL
+            .into_iter()
+            .filter(|feature| *feature != PremiumFeature::VoiceRecognition)
+            .map(|feature| PremiumAnimation {
+                feature: feature.into(),
+                file_id: CLIP + i32::from(feature == PremiumFeature::DisabledAds),
+                width: 720,
+                height: 1040,
+                mini: None,
+            });
+        if let qiro::state::fetch::Fetch::Ready(state) = &mut session.payments.hub.premium_state {
+            state.animations = clips.collect();
+        }
+    }
+
     fn demo_premium_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(session) = self.demo_session.as_mut() {
             let hub = &mut session.payments.hub;
@@ -143,6 +182,7 @@ impl QiroApp {
                     ],
                 })));
         }
+        self.demo_premium_clip();
         // QIRO_DEMO_FROM_SETTINGS=1: the same box opened from Settings.
         if std::env::var("QIRO_DEMO_FROM_SETTINGS").is_ok_and(|v| v == "1") {
             self.open_settings(None, cx);
@@ -160,6 +200,16 @@ impl QiroApp {
                     hub.stars.open();
                     hub.stars.rows = demo_star_spends();
                     hub.stars.show_spending(spending);
+                }
+            }
+            // Any other feature by its TDLib name, from the Premium page.
+            Ok(name) if PremiumFeature::from_td(name).is_some() => {
+                if let Some(feature) = PremiumFeature::from_td(name) {
+                    self.open_premium(cx);
+                    self.set_promo_page(
+                        PromoPage::for_feature(feature.into(), PreviewOpen::Overview),
+                        cx,
+                    );
                 }
             }
             _ => self.open_premium_at(PremiumFeature::EmojiStatus, cx),

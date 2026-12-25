@@ -149,7 +149,7 @@ impl Leg {
     }
 
     /// The request this leg waits for.
-    fn request(self) -> Option<RequestId> {
+    pub(crate) fn request(self) -> Option<RequestId> {
         match self {
             Self::Pending { request } | Self::Paying { request, .. } => Some(request),
             _ => None,
@@ -177,12 +177,6 @@ pub struct SearchState {
     /// `chat_ids` (offline `searchChats`) with its own done/error flags so
     /// the status waits for all three requests.
     pub public_chat_ids: Vec<ChatId>,
-    /// Slice (communities-search-filter): community id picked via the
-    /// search-panel filter chips (`None` = "All chats"). Feeds
-    /// `searchMessagesChatTypeFilterCommunity` in `searchMessages` (set by
-    /// `ConnectDriver::set_search_community_filter`). Kept across re-queries;
-    /// cleared on close and query-clear.
-    pub community_filter: Option<i64>,
     /// The filter bar under the field: chat type, media tab, date window.
     pub filters: crate::search_filters::GlobalSearchFilters,
     /// `searchChatsOnServer` results, merged behind the offline
@@ -224,7 +218,6 @@ impl Default for SearchState {
             chat_ids: Vec::new(),
             messages: Vec::new(),
             public_chat_ids: Vec::new(),
-            community_filter: None,
             filters: crate::search_filters::GlobalSearchFilters::default(),
             server_chats: Default::default(),
             top_chats: Default::default(),
@@ -299,7 +292,6 @@ impl SearchState {
     pub fn close(&mut self) {
         self.surface = SearchSurface::Closed;
         self.query.clear();
-        self.community_filter = None;
         self.filters = Default::default();
         self.confirm = None;
         self.top_view = Default::default();
@@ -319,7 +311,6 @@ impl SearchState {
         if self.is_open() {
             self.surface = SearchSurface::Recents;
         }
-        self.community_filter = None;
         self.filters = Default::default();
         self.bump_epoch();
         self.clear_results();

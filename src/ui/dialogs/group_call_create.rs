@@ -21,10 +21,9 @@ use super::super::shell::{DialogKind, QiroShell};
 use super::super::status_note::StatusNote;
 use super::super::wall_clock::WallClock;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::date_picker::DatePicker;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::notification::Notification;
-use gpui_kit::component::{ActiveTheme, Sizable, WindowExt};
+use gpui_kit::component::{ActiveTheme, WindowExt};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::calls::group_call_create::{
@@ -832,7 +831,7 @@ fn schedule_body(step: &ScheduleStep, channel: bool, cx: &mut Context<QiroApp>) 
         .child(
             div()
                 .debug_selector(|| "group-call-schedule-picker".into())
-                .child(DatePicker::new(&step.picker.state).small()),
+                .child(crate::ui::date_time_row::DateTimeRow::new(&step.picker)),
         )
         .when_some(shown_error, |this, error| {
             this.child(

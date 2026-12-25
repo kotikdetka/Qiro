@@ -102,7 +102,7 @@ impl QiroApp {
     fn demo_send_card(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // screen-scope: the demo session never switches accounts.
         // window-scope: a demo has one window; the tray is its open chat's.
-        cx.defer_in(window, |app, _, cx| {
+        cx.defer_in(window, |app, window, cx| {
             match variant().as_str() {
                 "apart" => app.set_composer_group_media(Some(false)),
                 "spoiler" => {
@@ -119,6 +119,10 @@ impl QiroApp {
                     });
                 }
                 "channel" => app.demo_channel_tray(cx),
+                "schedule" => {
+                    let target = crate::ui::scheduled::ScheduleTarget::Composer;
+                    app.open_schedule_picker(target, window, cx);
+                }
                 _ => {}
             }
             app.check_tray_videos(cx);

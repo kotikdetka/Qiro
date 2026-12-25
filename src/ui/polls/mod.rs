@@ -9,7 +9,6 @@ use crate::ui::dialogs::poll::{PollOptionRow, PollPage, QuizLock};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::date_picker::DatePicker;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::spinner::Spinner;

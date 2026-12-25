@@ -267,7 +267,7 @@ fn live_content(row_id: u64, state: PictureState, cx: &App) -> Result<AnyElement
             .max_w(px(320.))
             .px_4()
             .py_3()
-            .rounded(cx.theme().radius_lg)
+            .rounded(px(22.))
             .bg(panel_background())
             .flex()
             .flex_col()

@@ -47,9 +47,18 @@ impl QiroApp {
                     .min_h_0()
                     .min_w_0()
                     .children(calls)
-                    .child(history)
+                    .child(
+                        div()
+                            .relative()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_h_0()
+                            .min_w_0()
+                            .child(history)
+                            .children(lyrics),
+                    )
                     .children(strips)
-                    .children(lyrics)
                     // A deleted message's dust drifts over everything.
                     .children(dust.map(super::anim_layer::occluder))
                     .children(confetti.map(super::anim_layer::occluder))
@@ -292,7 +301,6 @@ impl QiroApp {
             && rich_preview.is_none()
             && !self.recording_here()
             && !forward_banner
-            && self.open_chat_force_reply().is_none()
             && self.open_chat_custom_keyboard().is_none()
             && !self.chat_ui.rich.editor_open()
             && suggest_bar.is_none()
@@ -401,9 +409,6 @@ impl QiroApp {
                         |this| this.child(self.inline_bot_alert_banner(cx)),
                     )
                     .when_some(suggest_bar, |this, bar| this.child(bar))
-                    // Force-reply keyboard bar (`replyMarkupForceReply`)
-                    // above the composer.
-                    .when_some(self.force_reply_panel(cx), |this, panel| this.child(panel))
                     // Bots slice: `@bot` inline-results dropdown above
                     // the composer (mutually exclusive with the `/`
                     // menu — see `sync_command_menu`).
@@ -426,14 +431,6 @@ impl QiroApp {
                     // until the wait expires; the send button shows the
                     // remaining time (`composer_send_button`) and
                     // the button asks the frame clock for a frame a second.
-                    // Non-default send options as clearable chips; the
-                    // schedule picker opens above the input.
-                    // Pickers open directly above the input, next to the
-                    // buttons that summon them.
-                    // The share box's schedule step shows inside its dialog.
-                    .when(!boxed && self.chat_ui.schedule_popup_shown(), |this| {
-                        this.child(self.schedule_popup(cx))
-                    })
                     .when_some(self.paid_messages_notice(cx), |this, row| this.child(row))
                     .when_some(options_row, |this, row| this.child(row))
                     // The caption bar: above/below toggle while editing a
@@ -631,6 +628,11 @@ impl QiroApp {
         let saved_rows = self.saved_rows_input(highlight_id);
         // A pane in the list's place keeps clear of the pills.
         let frame = self.conversation_frame().pane_frame();
+        let composer_height = if frame.is_some() {
+            px(0.)
+        } else {
+            self.slices.composer_height()
+        };
         let pane = move |pane: AnyElement| match frame {
             Some(frame) => frame.wrap(pane),
             None => pane,
@@ -774,7 +776,7 @@ impl QiroApp {
                         self.topic_load_failed_row(cx).into_any_element(),
                     )))
                 } else if topic_loading {
-                    on_wallpaper(pane(history_skeleton().into_any_element()))
+                    on_wallpaper(pane(history_skeleton(composer_height).into_any_element()))
                 } else if topic_empty {
                     on_wallpaper(pane(self.pane_note(
                         tr(keys::Q_CHAT_NO_MESSAGES_IN_THIS_TOPIC),
@@ -826,7 +828,7 @@ impl QiroApp {
                 if history_failed {
                     on_wallpaper(pane(bubble(history_load_failed(cx))))
                 } else if history_loading {
-                    on_wallpaper(pane(history_skeleton().into_any_element()))
+                    on_wallpaper(pane(history_skeleton(composer_height).into_any_element()))
                 } else if is_secret {
                     on_wallpaper(pane(bubble(
                         self.secret_empty_explainer(cx).into_any_element(),

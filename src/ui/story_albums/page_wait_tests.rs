@@ -150,10 +150,10 @@ fn the_album_view_leaves_only_on_a_deleted_answer(cx: &mut TestAppContext) {
             assert_eq!(open.is_none(), leaves);
         }
         // A delete whose op is gone (the page was left) ends the wait too.
-        if let Some(page) = app.stories.page.as_mut() {
-            page.view = AlbumView::album(3);
-            page.view.delete_sent(RequestId(799));
-        }
+        let mut page = StoryPage::new(CHAT, window, cx);
+        page.view = AlbumView::album(3);
+        page.view.delete_sent(RequestId(799));
+        app.stories.page = Some(page);
         app.story_page_upkeep(window, cx);
         let page = app.stories.page.as_ref().expect("the page");
         assert_eq!(page.view, AlbumView::album(3), "the wait ended with it");

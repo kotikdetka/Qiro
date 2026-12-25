@@ -27,7 +27,11 @@ struct Tile {
 impl QiroApp {
     /// Open the picker on an album (its stories start ticked) or for a new
     /// album, and ask for the thumbnails not yet local.
-    pub(super) fn open_album_picker(&mut self, target: AlbumPickerTarget, cx: &mut Context<Self>) {
+    pub(in crate::ui) fn open_album_picker(
+        &mut self,
+        target: AlbumPickerTarget,
+        cx: &mut Context<Self>,
+    ) {
         let Some(chat_id) = self.stories.page.as_ref().map(|page| page.chat_id) else {
             return;
         };

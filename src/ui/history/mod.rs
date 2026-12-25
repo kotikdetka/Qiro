@@ -108,8 +108,9 @@ pub(super) fn apply_ready_albums(session: &mut Session, sink: &Arc<MemorySink>, 
 
 /// kit Phase 9: loading placeholders for the message history — a few
 /// alternating kit `Skeleton` bubbles while the first history batch is
-/// in flight.
-pub(super) fn history_skeleton() -> impl IntoElement {
+/// in flight. `composer` is the height of the floating composer they stop
+/// above.
+pub(super) fn history_skeleton(composer: Pixels) -> impl IntoElement {
     div()
         .id("history-skeleton")
         .flex()
@@ -119,6 +120,7 @@ pub(super) fn history_skeleton() -> impl IntoElement {
         .justify_end()
         .gap_3()
         .p_4()
+        .pb(composer + px(16.))
         .child(Skeleton::new().w(px(220.)).h(px(52.)).rounded(px(16.)))
         .child(
             div()
@@ -274,8 +276,6 @@ pub(super) fn album_history_row(
         )
     } else {
         MediaCorners::in_bubble(
-            cx,
-            first.is_outgoing,
             look.plain,
             true,
             sender.is_none() && header.is_none(),
@@ -327,7 +327,7 @@ pub(super) fn album_history_row(
     // without a caption, the time rides on the picture.
     let has_caption = caption.is_some();
     let avatar_link = avatar_link(&sender_avatar, first, cx);
-    let mut chrome = message_chrome(sender, receipt, sender_avatar, first.date, first.pending());
+    let mut chrome = message_chrome(sender, receipt, sender_avatar, first.date, first.send);
     if let Some(link) = avatar_link
         && let Some(avatar) = chrome.avatar.take()
     {

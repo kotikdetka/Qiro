@@ -9,7 +9,7 @@
 use super::{BusinessFeature, PremiumFeature, PremiumInfo, flag, int, text_of};
 use crate::lang::{keys, tr, tr_with, trn};
 use crate::premium_limits::{LimitPair, PremiumLimitKind};
-use crate::telegram::envelope::format_payment_price;
+use crate::telegram::envelope::{MiniThumbnail, format_payment_price, parse_minithumbnail};
 use serde_json::Value;
 
 /// What a preview page shows: one Premium feature, one Business feature,
@@ -104,6 +104,12 @@ impl PromoPage {
     }
 }
 
+/// Rows with a list of their own instead of a clip: left out of paging.
+const OWN_PAGES: [PremiumFeature; 2] = [
+    PremiumFeature::IncreasedLimits,
+    PremiumFeature::UpgradedStories,
+];
+
 /// The features a preview pages through (tdesktop `PreviewBox`): the
 /// Business list when it holds `at`, else the Premium list when it does,
 /// else `at` alone.
@@ -118,13 +124,16 @@ pub fn preview_order(
             .copied()
             .map(PromoFeature::Business)
             .collect(),
-        PromoFeature::Premium(feature) if premium.contains(&feature) => premium
-            .iter()
-            .copied()
-            // The limits row opens its own page, not a preview.
-            .filter(|feature| *feature != PremiumFeature::IncreasedLimits)
-            .map(PromoFeature::Premium)
-            .collect(),
+        PromoFeature::Premium(feature)
+            if premium.contains(&feature) && !OWN_PAGES.contains(&feature) =>
+        {
+            premium
+                .iter()
+                .copied()
+                .filter(|feature| !OWN_PAGES.contains(feature))
+                .map(PromoFeature::Premium)
+                .collect()
+        }
         at => vec![at],
     }
 }
@@ -189,6 +198,8 @@ pub struct PremiumAnimation {
     pub file_id: i32,
     pub width: i32,
     pub height: i32,
+    /// A tiny first look, shown until the clip plays.
+    pub mini: Option<MiniThumbnail>,
 }
 
 /// `premiumState.animations` and `business_animations`; unknown features
@@ -223,6 +234,7 @@ fn clip_of(row: &Value, feature: PromoFeature) -> Option<PremiumAnimation> {
         file_id,
         width: int(clip.get("width")) as i32,
         height: int(clip.get("height")) as i32,
+        mini: parse_minithumbnail(clip.get("minithumbnail")),
     })
 }
 

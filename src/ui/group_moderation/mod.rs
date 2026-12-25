@@ -13,7 +13,6 @@ use crate::ui::settings_window::rows;
 use crate::ui::status_note::StatusNote;
 use crate::ui::wall_clock::WallClock;
 use gpui_kit::component::button::*;
-use gpui_kit::component::date_picker::DatePicker;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::tab::{Tab, TabBar};
@@ -641,10 +640,9 @@ impl QiroApp {
                         }),
                 );
             if matches!(until, RestrictUntil::Custom(_)) {
-                body = body.child(
-                    DatePicker::new(&dialog_state.custom.state)
-                        .placeholder(tr(keys::Q_PEOPLE_PICK_A_DATE_AND_TIME)),
-                );
+                body = body.child(crate::ui::date_time_row::DateTimeRow::new(
+                    &dialog_state.custom,
+                ));
             }
             if !dialog_state.ban
                 && let Some(line) =

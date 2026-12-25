@@ -11,12 +11,12 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use super::bidi_line::name_line;
 use super::message_media::file_is_downloading;
 use super::stories_state::MediaSave;
 use super::story_video_state::{StoryKey, StoryVideo};
 use super::video_player::{PlayState, Purpose, VideoPlayer, video_frame};
 use gpui_kit::component::button::*;
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::local_path::sandboxed_display_path;
@@ -29,7 +29,7 @@ use std::time::{Duration, Instant};
 
 use super::chat_row::{chat_avatar, saved_messages_avatar};
 use super::chat_theme::danger;
-use super::chrome::person_row::{PERSON_AVATAR, person_row};
+use super::chrome::person_row::{PERSON_AVATAR, avatar_with_check, person_row};
 use super::story_viewer::chrome;
 use crate::ui::stories_state::{PanelKind, ViewerPanel};
 use qiro::lang::{keys, tr, tr_with};
@@ -853,16 +853,33 @@ impl QiroApp {
         }
         for row in rows.iter().take(80) {
             let (user_id, selected) = (row.user_id, edit.contains(row.user_id));
-            // The label as a child: the kit's own label takes the app
-            // theme's foreground, and this sits on the dark chrome.
+            let avatar = avatar_with_check(
+                ("story-close-friends-pop", user_id as u64),
+                self.user_avatar(user_id, &row.name, 32.),
+                32.,
+                selected,
+                cx,
+            );
             list = list.child(
-                Checkbox::new(("story-close-friends-toggle", user_id as u64))
-                    .checked(selected)
-                    .child(div().text_color(chrome::fg()).child(row.name.clone()))
-                    .on_click(cx.listener(move |this, &on, _, cx| {
-                        if on != selected {
-                            this.toggle_close_friend(user_id, cx);
-                        }
+                div()
+                    .id(("story-close-friends-toggle", user_id as u64))
+                    .role(gpui_kit::Role::CheckBox)
+                    .aria_label(row.name.clone())
+                    .tab_index(0)
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(px(12.))
+                    .px_2()
+                    .py_1()
+                    .rounded(px(16.))
+                    .text_color(chrome::fg())
+                    .cursor_pointer()
+                    .hover(|row| row.bg(chrome::fg().opacity(0.08)))
+                    .child(avatar)
+                    .child(name_line(row.name.clone()))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.toggle_close_friend(user_id, cx);
                     })),
             );
         }

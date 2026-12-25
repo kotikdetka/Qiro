@@ -34,6 +34,8 @@ pub(crate) struct SettingsUi {
     pub(super) section_scroll: ScrollHandle,
     /// The section's search field, while it is open.
     pub(super) section_search: super::settings_window::SectionSearch,
+    /// How many times "Show more" was pressed under the kept messages.
+    pub(super) kept_pages: usize,
     /// Holds focus inside the settings window, so Esc steps back.
     pub(super) focus: FocusHandle,
     /// The stickers and masks manager boxes: removals, dragged order and
@@ -152,6 +154,7 @@ impl SettingsUi {
             sub_scroll: ScrollHandle::new(),
             section_scroll: ScrollHandle::new(),
             section_search: Default::default(),
+            kept_pages: 0,
             focus: cx.focus_handle(),
             sticker_manager: Default::default(),
             storage_scroll: super::dialogs::data_storage::StorageScroll::new(),

@@ -28,3 +28,16 @@
 "lng_translate_menu_hide" = "Hide";
 "lng_story_drafts_empty" = "No drafts yet";
 "lng_stories_my_title" = "Posted Stories";
+"lng_stories_album_add" = "Add Album";
+"lng_stories_album_all" = "All Stories";
+"lng_stories_album_delete" = "Delete Album";
+"lng_stories_album_delete_sure" = "Are you sure you want to delete this album?";
+"lng_stories_album_edit" = "Edit Name";
+"lng_stories_album_empty_text" = "Add some of your stories to this album.";
+"lng_stories_album_empty_title" = "Organize Your Stories";
+"lng_stories_album_new_text" = "Choose a name for your album and start adding your stories there.";
+"lng_stories_album_new_title" = "Create a New Album";
+"lng_stories_archive_about" = "Only you can see archived stories unless you choose to post them to your profile.";
+"lng_stories_channel_archive_about" = "Only admins of the channel can see archived stories unless they are posted to the channel page.";
+"lng_stories_empty" = "Your stories will be here.";
+"lng_stories_empty_channel" = "Channel posts will be here.";

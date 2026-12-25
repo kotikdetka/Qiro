@@ -73,7 +73,7 @@ impl QiroApp {
             StoryMenuAction::RemoveUpload(upload) => self.remove_story_upload(upload, cx),
             StoryMenuAction::PostStory => self.start_new_story(id, None, window, cx),
             StoryMenuAction::Drafts => self.open_story_drafts(cx),
-            StoryMenuAction::MyStories => self.open_story_page(id, window, cx),
+            StoryMenuAction::MyStories => self.open_stories_profile(id, window, cx),
             StoryMenuAction::ReturnAddStory => {
                 self.set_chat_prefs(cx, |prefs| prefs.add_story_button_hidden = false);
             }

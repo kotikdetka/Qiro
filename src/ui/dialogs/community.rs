@@ -160,24 +160,17 @@ pub fn build_create_community_dialog(
             let chat_id = *chat_id;
             let is_selected = selected == Some(chat_id);
             let title = title.clone();
-            list = list.child(
-                div()
-                    .id(format!("g10-create-chat-{chat_id}"))
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(
-                        // Single-select: clicking a picked chat clears it.
-                        Checkbox::new(format!("g10-create-toggle-{chat_id}"))
-                            .checked(is_selected)
-                            .label(title)
-                            .on_click(cx.listener(move |this, &on, _, cx| {
-                                if on != is_selected {
-                                    this.toggle_create_community_chat(chat_id, cx);
-                                }
-                            })),
-                    ),
-            );
+            // Single-select: clicking a picked chat clears it.
+            list = list.child(this.peer_pick_row(
+                ("g10-create-toggle", chat_id as u64),
+                chat_id,
+                title,
+                is_selected,
+                cx.listener(move |this, _: &bool, _, cx| {
+                    this.toggle_create_community_chat(chat_id, cx);
+                }),
+                cx,
+            ));
         }
         body = body.child(list);
         if let qiro::state::Submit::Failed(reason) = &dialog_state.submit {

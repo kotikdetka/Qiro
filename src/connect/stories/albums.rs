@@ -9,7 +9,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         &mut self,
         chat_id: ChatId,
     ) -> Result<Option<RequestId>, ConnectSendError> {
-        if !self.story_page_chat(chat_id) {
+        if !self.story_page_peer(chat_id) {
             return Err(ConnectSendError::InvalidRequest);
         }
         if self
@@ -37,7 +37,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         offset: i32,
         limit: i32,
     ) -> Result<Option<RequestId>, ConnectSendError> {
-        if !self.story_page_chat(chat_id) || offset < 0 || limit <= 0 {
+        if !self.story_page_peer(chat_id) || offset < 0 || limit <= 0 {
             return Err(ConnectSendError::InvalidRequest);
         }
         if self.session.requests.has_purpose_for_story_album(
@@ -219,7 +219,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         from_story_id: i32,
         limit: i32,
     ) -> Result<Option<RequestId>, ConnectSendError> {
-        if !self.story_page_chat(chat_id) || from_story_id < 0 || limit <= 0 {
+        if !self.story_page_peer(chat_id) || from_story_id < 0 || limit <= 0 {
             return Err(ConnectSendError::InvalidRequest);
         }
         if self
@@ -280,7 +280,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         limit: i32,
         gallery: Option<bool>,
     ) -> Result<Option<RequestId>, ConnectSendError> {
-        if !self.story_page_chat(chat_id) || from_story_id < 0 || limit <= 0 {
+        if !self.story_page_peer(chat_id) || from_story_id < 0 || limit <= 0 {
             return Err(ConnectSendError::InvalidRequest);
         }
         let purpose = RequestPurpose::GetChatPostedToChatPageStories;

@@ -2,11 +2,10 @@
 //! exceptions.
 
 use super::*;
-use crate::ui::settings_window::rows::ROW_TITLE_SIZE;
-use crate::ui::settings_window::rows::{link_row, switch_row};
+use crate::ui::settings_window::rows::{ROW_TITLE_SIZE, link_row, switch_row};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenu, PopupMenuItem};
-use qiro::lang::{keys, tr, tr_with, trn};
+use qiro::lang::{keys, tr, trn};
 
 impl QiroApp {
     /// Parity slice: apply a scope's sound default
@@ -660,125 +659,5 @@ impl QiroApp {
             section = section.child(self.exceptions_list(cx, scope));
         }
         section.into_any_element()
-    }
-
-    /// Parity slice: the expanded exceptions sub-view for one scope — the
-    /// exception chats (titles resolved from the session chats map) with a
-    /// "Reset to default" button per chat.
-    pub(in crate::ui) fn exceptions_list(
-        &self,
-        cx: &mut Context<Self>,
-        scope: NotificationSettingsScope,
-    ) -> AnyElement {
-        let session = self.session();
-        let fetch = session
-            .as_ref()
-            .and_then(|s| s.settings.notification_exceptions.get(&scope));
-        let failed = fetch.is_some_and(|f| f.error().is_some());
-        let mut list = div().flex().flex_col().gap_1().px_2().py_1();
-        let Some(ids) = fetch.and_then(|f| f.data()) else {
-            // On its way (asked by the page, again after a drop), or failed:
-            // then a Retry, never a request every frame.
-            let muted = cx.theme().muted_foreground;
-            if !failed {
-                return list
-                    .children(crate::ui::chrome::person_row::waiting_people(2))
-                    .into_any_element();
-            }
-            return list
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .child(
-                            div()
-                                .text_size(px(13.))
-                                .text_color(muted)
-                                .child(tr(keys::Q_PREFS_EXCEPTIONS_UNAVAILABLE_REOPEN_THE_DIALOG)),
-                        )
-                        .child(
-                            Button::new(format!("scope-exceptions-retry-{scope:?}"))
-                                .label(tr(keys::Q_CHAT_RETRY))
-                                .secondary()
-                                .rounded_full()
-                                .small()
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    if let Some(live) = this.live.as_mut() {
-                                        let _ = live.driver.retry_notification_exceptions(scope);
-                                    }
-                                    cx.notify();
-                                })),
-                        ),
-                )
-                .into_any_element();
-        };
-        if ids.is_empty() {
-            list = list.child(
-                div()
-                    .text_size(px(13.))
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr(keys::Q_PREFS_NO_EXCEPTIONS_EVERY_CHAT_USES)),
-            );
-        }
-        for &id in ids {
-            let title = session
-                .as_ref()
-                .and_then(|s| s.chats.get(&id))
-                .map(|c| c.title.clone())
-                .unwrap_or_else(|| tr_with(keys::Q_PREFS_CHAT, &[("id", &id.to_string())]));
-            list = list.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap_2()
-                    .child(
-                        div()
-                            .text_size(ROW_TITLE_SIZE)
-                            .min_w_0()
-                            .truncate()
-                            .child(crate::ui::bidi_line::name_line(title)),
-                    )
-                    .child(
-                        Button::new(format!("exception-reset-{id}"))
-                            .small()
-                            .label(tr(keys::Q_PREFS_RESET_TO_DEFAULT))
-                            .ghost()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.reset_notification_exception(ChatId(id), cx);
-                            })),
-                    ),
-            );
-        }
-        list.into_any_element()
-    }
-
-    /// Parity slice: reset one exception chat to the scope defaults
-    /// (`setChatNotificationSettings` with every `use_default_*` flag set).
-    pub(in crate::ui) fn reset_notification_exception(
-        &mut self,
-        chat_id: ChatId,
-        cx: &mut Context<Self>,
-    ) {
-        if let Some(live) = self.live.as_mut() {
-            let result = live.driver.reset_chat_notification_settings(chat_id);
-            self.set_note(match result {
-                Ok(_) => StatusNote::silent(tr(keys::Q_PREFS_EXCEPTION_RESET)),
-                Err(_) => StatusNote::error(tr(keys::Q_PREFS_COULD_NOT_RESET_EXCEPTION)),
-            });
-        } else if let Some(session) = self.demo_session.as_mut() {
-            // Screenshot demo: apply locally so the list reflects it.
-            if let Some(chat) = session.chats.get_mut(&chat_id.0) {
-                chat.notification_settings = ChatNotificationSettings::default();
-            }
-            for list in session.settings.notification_exceptions.values_mut() {
-                if let Some(list) = list.data_mut() {
-                    list.retain(|id| *id != chat_id.0);
-                }
-            }
-            self.set_note(StatusNote::silent(tr(keys::Q_PREFS_EXCEPTION_RESET_2)));
-        }
-        cx.notify();
     }
 }

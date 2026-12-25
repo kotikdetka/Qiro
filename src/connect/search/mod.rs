@@ -4,7 +4,8 @@ use crate::ids::{ChatId, MessageId, RequestId, TopicId};
 use crate::lang::{keys, tr};
 use crate::search_filters::{SearchMediaKind, YearMonth};
 use crate::state::{
-    ChatSearchJumpNeed, RequestPurpose, RequestRollback, SearchStateView, SharedMediaTab,
+    ChatSearchJumpNeed, Leg, RequestPurpose, RequestRollback, SearchStateView, SearchSurface,
+    SharedMediaTab,
 };
 use crate::state::{DateJumpMode, HistoryOpen};
 use crate::state::{MediaPurpose, SearchPurpose};
@@ -56,7 +57,8 @@ impl<S: JsonSender> ConnectDriver<S> {
     }
 
     /// Empty query: `searchRecentlyFoundChats` immediately (official Recent).
-    /// Non-empty: debounce, then `searchChats` + `searchMessages` (`chat_list` null).
+    /// Non-empty: the chats this device knows at once (`searchChats` asks no
+    /// server), the server's searches after the debounce.
     pub fn set_search_query(
         &mut self,
         query: &str,
@@ -120,7 +122,19 @@ impl<S: JsonSender> ConnectDriver<S> {
         {
             return Ok(SearchQueryOutcome::Unchanged);
         }
-        self.session.search.search.begin_query(trimmed);
+        // The last letter's chats stay until this one's are found, so the
+        // list does not blink on every key.
+        let search = &mut self.session.search.search;
+        let shown = if search.surface == SearchSurface::Query {
+            std::mem::take(&mut search.chat_ids)
+        } else {
+            Vec::new()
+        };
+        search.begin_query(trimmed);
+        if self.searches_known_chats() {
+            self.session.search.search.chat_ids = shown;
+            self.send_chats_leg(trimmed)?;
+        }
         let token = self.session.search.search.typed.arm(trimmed.to_string());
         Ok(SearchQueryOutcome::Debounced { token })
     }
@@ -138,31 +152,6 @@ impl<S: JsonSender> ConnectDriver<S> {
 
     fn clear_typed_debounce(&mut self) {
         self.session.search.search.cancel_typed();
-    }
-
-    /// Slice (communities-search-filter): community filter chip in the
-    /// typed-search panel. Stores the selection in
-    /// `SearchState::community_filter` and immediately re-runs the current
-    /// query so `searchMessages` carries `searchMessagesChatTypeFilterCommunity`
-    /// (schema 1.8.67, line 6344); `None` (the "All chats" chip) restores the
-    /// null filter. With no query text the selection is just stored for the
-    /// next search.
-    pub fn set_search_community_filter(
-        &mut self,
-        community_id: Option<i64>,
-    ) -> Result<Option<SearchFlight>, ConnectSendError> {
-        if !self.chats_path_active() {
-            return Err(ConnectSendError::InvalidRequest);
-        }
-        self.clear_typed_debounce();
-        self.session.search.search.community_filter = community_id;
-        let query = self.session.search.search.query.clone();
-        let trimmed = query.trim();
-        if trimmed.is_empty() {
-            return Ok(None);
-        }
-        self.session.search.search.begin_query(trimmed);
-        self.send_typed_search(trimmed)
     }
 
     /// The global-search filter bar changed (chat type, media tab, date
@@ -203,19 +192,44 @@ impl<S: JsonSender> ConnectDriver<S> {
         self.send_typed_search(trimmed)
     }
 
+    /// The tab lists the known chats a query matches: not the public posts,
+    /// nor the apps.
+    fn searches_known_chats(&self) -> bool {
+        let scope = self.session.search.search.filters.scope();
+        scope != crate::search_filters::SearchScope::PublicPosts && scope.searches_messages()
+    }
+
+    /// The offline `searchChats` of a query.
+    fn send_chats_leg(&mut self, trimmed: &str) -> Result<RequestId, ConnectSendError> {
+        let extra = self.session.request_search(RequestPurpose::SearchChats);
+        match self
+            .sender
+            .send_json(&search_chats(extra, trimmed, SEARCH_LIMIT))
+        {
+            Ok(()) => Ok(extra),
+            Err(err) => {
+                self.session.requests.take(extra);
+                self.session.search.search.accept_chats(Vec::new(), true);
+                Err(err)
+            }
+        }
+    }
+
     /// Correlate a failed typed search: drop the pending requests and mark
     /// all three searches errored so the status resolves instead of
     /// stranding the query in `Searching`.
     fn abort_typed_search(
         &mut self,
-        chats_extra: RequestId,
+        chats_extra: Option<RequestId>,
         messages_extra: RequestId,
         public_extra: RequestId,
     ) {
-        self.session.requests.take(chats_extra);
+        if let Some(extra) = chats_extra {
+            self.session.requests.take(extra);
+            self.session.search.search.accept_chats(Vec::new(), true);
+        }
         self.session.requests.take(messages_extra);
         self.session.requests.take(public_extra);
-        self.session.search.search.accept_chats(Vec::new(), true);
         self.session.search.search.accept_messages(Vec::new(), true);
         self.session
             .search
@@ -256,18 +270,15 @@ impl<S: JsonSender> ConnectDriver<S> {
                 .accept_public_chats(Vec::new(), false);
             return Ok(None);
         }
-        let chats_extra = self.session.request_search(RequestPurpose::SearchChats);
+        // Typing sent it already (`set_search_query`).
+        let chats_extra = match self.session.search.search.chats {
+            Leg::Idle => Some(self.send_chats_leg(trimmed)?),
+            leg => leg.request(),
+        };
         let messages_extra = self.session.request_search(RequestPurpose::SearchMessages);
         let public_extra = self
             .session
             .request_search(RequestPurpose::SearchPublicChats);
-        if let Err(err) = self
-            .sender
-            .send_json(&search_chats(chats_extra, trimmed, SEARCH_LIMIT))
-        {
-            self.abort_typed_search(chats_extra, messages_extra, public_extra);
-            return Err(err);
-        }
         let filters = self.current_message_filters();
         if let Err(err) = self.sender.send_json(&search_messages_filtered(
             messages_extra,

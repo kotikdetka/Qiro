@@ -414,7 +414,7 @@ pub(crate) struct ChatListUi {
     /// while it floats over them (`chat_list/header_glass.rs`).
     pub(super) header_inset: super::chat_list::HeaderInset,
     /// Floating's folder pages sliding (`chat_list/folder_slide.rs`).
-    pub(super) folder_slide: super::page_cross::PageStage<super::folder_tabs::FolderSlotKind>,
+    pub(super) folder_slide: super::page_cross::PageStage<super::chat_list::folder_slide::ListPage>,
 }
 
 /// Which list the sidebar shows (the tab strip under its header).

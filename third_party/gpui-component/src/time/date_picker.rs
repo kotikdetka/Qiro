@@ -325,6 +325,16 @@ impl DatePickerState {
         self.update_date(date.into(), false, window, cx);
     }
 
+    /// Set the date as the user would, reporting the change.
+    pub fn pick_date(&mut self, date: impl Into<Date>, window: &mut Window, cx: &mut Context<Self>) {
+        self.update_date(date.into(), true, window, cx);
+    }
+
+    /// The field that edits the time of day, to show outside the popup.
+    pub fn time_field(&self) -> Entity<TimeFieldState> {
+        self.time_field.clone()
+    }
+
     /// Set the date and the time of day.
     pub fn set_date_time(
         &mut self,

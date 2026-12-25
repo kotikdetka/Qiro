@@ -448,6 +448,9 @@ impl Render for QiroApp {
             .when_some(self.privacy_exceptions_overlay(cx), |this, overlay| {
                 this.child(overlay)
             })
+            .when_some(self.privacy_block_overlay(cx), |this, overlay| {
+                this.child(overlay)
+            })
             // Avatar-click profile layer (tdesktop `Info::LayerWidget`).
             .when_some(self.profile_modal_overlay(window, cx), |this, overlay| {
                 this.child(overlay)
@@ -465,7 +468,6 @@ impl Render for QiroApp {
             .when(self.viewer.state.is_open(), |this| {
                 this.child(self.media_viewer_overlay(window, cx))
             })
-            .children(self.first_run_window_cover(cx))
             // Live: the latest status note is a transient toast floating
             // above the composer — no layout shift, no click capture, gone
             // after a few seconds. It paints above the media viewer too

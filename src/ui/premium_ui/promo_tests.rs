@@ -50,6 +50,7 @@ fn the_clip_is_downloaded_whenever_the_premium_state_lands() {
             file_id,
             width: 1,
             height: 1,
+            mini: None,
         })
         .into(),
         ..PremiumStateInfo::default()

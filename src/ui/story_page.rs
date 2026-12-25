@@ -11,15 +11,15 @@ use gpui_kit::gpui::{Context, Entity, ScrollHandle, Window};
 use qiro::ids::ChatId;
 use qiro::lang::{keys, tr};
 use qiro::story_album_picker::AlbumPicker;
-/// Phase 9.7: the chat story page overlay — story albums (list, open,
-/// create, rename, delete, add/remove/reorder stories, reorder albums),
-/// chat-page stories (pin/unpin), and the paginated archive list for one
-/// chat. All mutations round-trip through TDLib; the honest
+/// Phase 9.7: the chat story page overlay — the story archive, a new album,
+/// or one album (rename, delete, add/remove/reorder stories) of one chat;
+/// the posted stories and the albums themselves are on the profile
+/// (`profile_stories.rs`). All mutations round-trip through TDLib; the honest
 /// Checking/Sending/Succeeded/Failed states live in
 /// `Session::story_page_ops` and render as the page's status line.
 pub(crate) struct StoryPage {
     pub(crate) chat_id: ChatId,
-    /// The album list, or one opened album and where its delete stands.
+    /// The archive, the new album form, or one opened album and where its delete stands.
     pub(crate) view: AlbumView,
     /// The mutation the page waits on and what its answer does.
     pub(crate) wait: PageWait,
@@ -32,11 +32,9 @@ pub(crate) struct StoryPage {
     pub(crate) picker: Option<AlbumPicker>,
     /// Scroll of the picker's grid: the next page loads near its end.
     pub(crate) picker_scroll: ScrollHandle,
-    /// Scroll of the posted-stories and archive sections: the next page
-    /// loads near their end (`story_albums/paging.rs`).
-    pub(crate) posted_scroll: ScrollHandle,
+    /// Scroll of the archive: the next page loads near its end
+    /// (`story_albums/paging.rs`).
     pub(crate) archive_scroll: ScrollHandle,
-    pub(crate) posted_asked: crate::ui::scroll_load::Asked,
     pub(crate) archive_asked: crate::ui::scroll_load::Asked,
     /// The picker's candidate count its thumbnails were last asked at: a
     /// page that arrives later asks for its own.
@@ -46,8 +44,14 @@ pub(crate) struct StoryPage {
 /// What the story page shows below its header.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AlbumView {
-    List,
-    Album { id: i32, delete: AlbumDelete },
+    /// The story archive.
+    Archive,
+    /// The "Create a new album" form.
+    New,
+    Album {
+        id: i32,
+        delete: AlbumDelete,
+    },
 }
 
 /// The two-click album delete: the first click arms it, the second sends
@@ -72,7 +76,7 @@ impl AlbumView {
     /// The opened album, if any.
     pub(crate) fn open_album(self) -> Option<i32> {
         match self {
-            Self::List => None,
+            Self::Archive | Self::New => None,
             Self::Album { id, .. } => Some(id),
         }
     }
@@ -149,15 +153,13 @@ impl StoryPage {
         };
         Self {
             chat_id,
-            view: AlbumView::List,
+            view: AlbumView::Archive,
             wait: PageWait::Idle,
             new_album_name: input(tr(keys::Q_MEDIA_ALBUM_NAME_1_12_CHARACTERS)),
             rename_input: input(tr(keys::Q_MEDIA_ALBUM_NAME_1_12_CHARACTERS)),
             picker: None,
             picker_scroll: ScrollHandle::new(),
-            posted_scroll: ScrollHandle::new(),
             archive_scroll: ScrollHandle::new(),
-            posted_asked: Default::default(),
             archive_asked: Default::default(),
             thumbs_asked: Default::default(),
         }

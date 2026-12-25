@@ -3,10 +3,12 @@
 //! "Tabs appearance" choice (text, icons, both).
 #![deny(clippy::indexing_slicing)]
 
-use super::app::{ChatListFilter, QiroApp};
+use super::app::QiroApp;
 use super::chat_theme::{accent, accent_strong, bg_subtle, text_on_fill, unread_bg};
 use super::folder_glyphs::folder_glyph;
-use super::folder_tabs_drag::folder_tab_drag;
+use super::folder_tabs_drag::{
+    DragPlace, FolderTabDrag, folder_drop_area, folder_tab_drag, slot_tab,
+};
 use super::folder_tabs_fit::{FADE_WIDTH, FadeEdges, RevealKey, fade_edges, needs_reveal};
 use super::pressable::PressableDiv;
 use gpui_kit::assets::IconName;
@@ -16,6 +18,7 @@ use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::folder_icons::{FolderTabsMode, FolderTabsView};
+use qiro::folder_order::FolderTab;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::state::FolderBadge;
 
@@ -26,14 +29,11 @@ pub(super) const RAIL_WIDTH_ICONS: f32 = 52.;
 const RAIL_NAME_WIDTH: f32 = 54.;
 
 /// What a slot selects. The order of the slots is the order of the tabs:
-/// the folders with All at its position among them (Premium can move it),
-/// then the Unread and Archived category filters.
+/// the folders with All at its position among them (Premium can move it).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum FolderSlotKind {
     All,
     Folder(i32),
-    Unread,
-    Archived,
 }
 
 pub(super) struct FolderSlot {
@@ -68,33 +68,13 @@ pub(super) fn build_slots(
             badge: None,
         },
     );
-    slots.push(FolderSlot {
-        kind: FolderSlotKind::Unread,
-        name: tr(keys::FILTERS_NAME_UNREAD).into(),
-        glyph: folder_glyph(tr(keys::FILTERS_NAME_UNREAD)),
-        badge: None,
-    });
-    slots.push(FolderSlot {
-        kind: FolderSlotKind::Archived,
-        name: tr(keys::FILTERS_TYPE_NO_ARCHIVED).into(),
-        glyph: IconName::Archive,
-        badge: None,
-    });
     slots
 }
 
-/// Which slot is selected for the current filter and folder tab.
-pub(super) fn selected_slot(
-    slots: &[FolderSlot],
-    filter: ChatListFilter,
-    folder_tab: Option<i32>,
-) -> usize {
-    let wanted = match (filter, folder_tab) {
-        (ChatListFilter::Unread, _) => FolderSlotKind::Unread,
-        (ChatListFilter::Archived, _) => FolderSlotKind::Archived,
-        (_, Some(id)) => FolderSlotKind::Folder(id),
-        _ => FolderSlotKind::All,
-    };
+/// Which slot is selected for the open folder tab. The archive is a page
+/// of "All chats" (tdesktop `openFolder`).
+pub(super) fn selected_slot(slots: &[FolderSlot], folder_tab: Option<i32>) -> usize {
+    let wanted = folder_tab.map_or(FolderSlotKind::All, FolderSlotKind::Folder);
     slots.iter().position(|s| s.kind == wanted).unwrap_or(0)
 }
 
@@ -142,7 +122,7 @@ fn folder_tab(
     on_accent: bool,
     show_icon: bool,
     show_text: bool,
-    premium: bool,
+    (premium, dragged): (bool, Option<FolderTab>),
     weak: &WeakEntity<QiroApp>,
     cx: &App,
 ) -> Tab {
@@ -164,21 +144,21 @@ fn folder_tab(
     }
     // Right-click: Edit / Mark as read / Remove (the All tab:
     // Mark all as read / Edit folders).
-    let menu_folder = match slot.kind {
-        FolderSlotKind::All => Some(None),
-        FolderSlotKind::Folder(id) => Some(Some(id)),
-        FolderSlotKind::Unread | FolderSlotKind::Archived => None,
-    };
-    if let Some(folder) = menu_folder {
-        let menu_weak = weak.clone();
-        tab = tab.on_mouse_down(MouseButton::Right, move |event, _, cx| {
-            let position = event.position;
-            let _ = menu_weak.update(cx, |this, cx| {
-                this.open_folder_tab_menu(folder, position, cx)
-            });
+    let folder = slot_tab(slot.kind).folder_id();
+    let menu_weak = weak.clone();
+    tab = tab.on_mouse_down(MouseButton::Right, move |event, _, cx| {
+        let position = event.position;
+        let _ = menu_weak.update(cx, |this, cx| {
+            this.open_folder_tab_menu(folder, position, cx)
         });
-    }
-    folder_tab_drag(tab, slot.kind, slot.name.clone().into(), premium, weak)
+    });
+    folder_tab_drag(
+        tab,
+        FolderTabDrag::new(DragPlace::Strip, slot.kind, &slot.name),
+        dragged,
+        premium,
+        weak,
+    )
 }
 
 /// The fade over an edge of the strip that hides tabs.
@@ -201,25 +181,26 @@ fn folder_tabs_fade(start: bool, color: Hsla) -> Div {
 
 impl QiroApp {
     pub(super) fn folder_slots(&self) -> Vec<FolderSlot> {
+        let order = self.shown_folder_order();
         let folders: Vec<(i32, String, String)> = self
             .session()
             .map(|s| {
-                s.chat_list
-                    .chat_folders
+                let folders = &s.chat_list.chat_folders;
+                order
+                    .folder_ids
                     .iter()
+                    .filter_map(|id| folders.iter().find(|f| f.id == *id))
                     .map(|f| (f.id, f.name.clone(), f.icon_name.clone()))
                     .collect()
             })
             .unwrap_or_default();
-        let main_position = self.session().map_or(0, |s| s.chat_list.main_list_position);
-        let mut slots = build_slots(&folders, main_position);
+        let mut slots = build_slots(&folders, order.main_position);
         if let Some(session) = self.session() {
             let include_muted = session.settings.badge_prefs.include_muted_folders;
             for slot in &mut slots {
                 let pair = match slot.kind {
                     FolderSlotKind::All => session.shown_unread_totals(false).chats,
                     FolderSlotKind::Folder(id) => session.shown_folder_unread(id),
-                    FolderSlotKind::Unread | FolderSlotKind::Archived => None,
                 };
                 slot.badge = pair.and_then(|pair| pair.folder_badge(include_muted));
             }
@@ -227,9 +208,13 @@ impl QiroApp {
         slots
     }
 
-    /// Whether the folders sit in a column left of the chat list.
+    /// Whether the folders sit in a column left of the chat list. With no
+    /// folders there is no column (tdesktop `ChatFilters::has`).
     pub(super) fn folder_rail_active(&self) -> bool {
         self.appearance.folder_tabs_view == FolderTabsView::Left
+            && self
+                .session()
+                .is_some_and(|s| !s.chat_list.chat_folders.is_empty())
             && self.pane_mode() == super::app::PaneMode::Ready
             // Web K hides its folder column while the list is a drawer.
             && self.list_dock_by_width() == super::shell_layout::ListDock::Beside
@@ -253,30 +238,14 @@ impl QiroApp {
     }
 
     fn select_folder_slot(&mut self, kind: FolderSlotKind, cx: &mut Context<Self>) {
-        match kind {
-            FolderSlotKind::Unread => {
-                self.set_chat_list_view(ChatListFilter::Unread, self.chat_list.view.folder());
-                self.notify_chat_list(cx);
-            }
-            FolderSlotKind::Archived => {
-                self.set_chat_list_view(ChatListFilter::Archived, None);
-                self.notify_chat_list(cx);
-            }
-            FolderSlotKind::All => self.open_folder_tab(None, cx),
-            FolderSlotKind::Folder(id) => self.open_folder_tab(Some(id), cx),
-        }
+        self.open_folder_tab(slot_tab(kind).folder_id(), cx);
     }
 
     /// kit Phase 3: folder tabs as a kit `TabBar` — `Main` plus the
-    /// `updateChatFolders` folders, with the settings button as the bar's
-    /// suffix and the Unread/Archived category filters as trailing tabs.
-    /// Selecting a folder filters the chat list to `chatListFolder` chats
-    /// and fires a single-shot `loadChats(chatListFolder)` when live
-    /// (`open_folder_tab`). Slice CL2: the filters filter the loaded model,
-    /// never the server query; `Archived` is global, so it leaves any
-    /// folder tab. The manage entry stays always present so folders can be
-    /// created even when the account has none yet. Tabs show text, icons
-    /// or both per the "Tabs appearance" setting.
+    /// `updateChatFolders` folders. Selecting a folder filters the chat
+    /// list to `chatListFolder` chats and fires a single-shot
+    /// `loadChats(chatListFolder)` when live (`open_folder_tab`). Tabs show
+    /// text, icons or both per the "Tabs appearance" setting.
     ///
     /// The tab bar is built in its own function: a debug build gives every by-value builder step its own
     /// stack slot (`TabBar` is 11 KB, `Button` 7 KB), and one function
@@ -284,11 +253,7 @@ impl QiroApp {
     /// (docs/decisions/main-thread-stack.md).
     pub(super) fn folder_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let slots = self.folder_slots();
-        let selected = selected_slot(
-            &slots,
-            self.chat_list.view.filter(),
-            self.chat_list.view.folder(),
-        );
+        let selected = selected_slot(&slots, self.chat_list.view.folder());
         let scroll = self.folders.tabs_scroll.clone();
         let key = RevealKey {
             selected,
@@ -336,6 +301,7 @@ impl QiroApp {
                     .min_w_0()
                     .overflow_hidden()
                     .on_scroll(cx.listener(|this, _, _, cx| this.notify_sidebar(cx)))
+                    .map(|this| folder_drop_area(this, DragPlace::Strip, &cx.weak_entity()))
                     .child(self.folder_tab_bar(
                         &slots,
                         selected,
@@ -397,6 +363,7 @@ impl QiroApp {
             .resolved(self.appearance.folder_tabs_view);
         let weak = cx.weak_entity();
         let premium = self.session().is_some_and(|s| s.my_is_premium());
+        let drag = (premium, self.folders.dragged_tab());
         // The selected tab sits on a solid accent pill in Floating unless
         // the pill is glass.
         let accent_pill = super::chrome::list_parts::folder_tabs_pill(self.chrome_metrics())
@@ -406,7 +373,7 @@ impl QiroApp {
             .enumerate()
             .map(|(ix, slot)| {
                 let on_accent = accent_pill && ix == selected;
-                folder_tab(slot, on_accent, show_icon, show_text, premium, &weak, cx)
+                folder_tab(slot, on_accent, show_icon, show_text, drag, &weak, cx)
             })
             .collect();
         let kinds: Vec<FolderSlotKind> = slots.iter().map(|s| s.kind).collect();
@@ -458,11 +425,7 @@ impl QiroApp {
             .appearance
             .folder_tabs_mode
             .resolved(self.appearance.folder_tabs_view);
-        let selected = selected_slot(
-            &slots,
-            self.chat_list.view.filter(),
-            self.chat_list.view.folder(),
-        );
+        let selected = selected_slot(&slots, self.chat_list.view.folder());
         let width = self.folder_rail_width();
         let premium = self.session().is_some_and(|s| s.my_is_premium());
         let weak = cx.weak_entity();
@@ -483,11 +446,7 @@ impl QiroApp {
             };
             let kind = slot.kind;
             let name = slot.name.clone();
-            let menu_folder = match kind {
-                FolderSlotKind::All => Some(None),
-                FolderSlotKind::Folder(id) => Some(Some(id)),
-                FolderSlotKind::Unread | FolderSlotKind::Archived => None,
-            };
+            let folder = slot_tab(kind).folder_id();
             let item = div()
                 .id(("folder-rail-item", ix))
                 .relative()
@@ -513,14 +472,12 @@ impl QiroApp {
                 .aria_label(name.clone())
                 .tab_index(0)
                 .on_click(cx.listener(move |this, _, _, cx| this.select_folder_slot(kind, cx)))
-                .when_some(menu_folder, |this, folder| {
-                    this.on_mouse_down(
-                        MouseButton::Right,
-                        cx.listener(move |this, event: &MouseDownEvent, _, cx| {
-                            this.open_folder_tab_menu(folder, event.position, cx);
-                        }),
-                    )
-                })
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                        this.open_folder_tab_menu(folder, event.position, cx);
+                    }),
+                )
                 // mokaGram's side bar tab: the active one is a pill (lib_ui.patch
                 // side_bar_button.cpp: inset 4/2, radius 16, sideBarBgActive).
                 .when(active, |this| {
@@ -562,12 +519,19 @@ impl QiroApp {
                     )
                 });
             list = list.child(
-                folder_tab_drag(item, kind, slot.name.clone().into(), premium, &weak)
-                    .test_support(),
+                folder_tab_drag(
+                    item,
+                    FolderTabDrag::new(DragPlace::Rail, kind, &slot.name),
+                    self.folders.dragged_tab(),
+                    premium,
+                    &weak,
+                )
+                .test_support(),
             );
         }
         div()
             .id("folder-rail")
+            .map(|this| folder_drop_area(this, DragPlace::Rail, &weak))
             .flex()
             .flex_col()
             .flex_none()
@@ -668,7 +632,6 @@ impl QiroApp {
 #[cfg(test)]
 mod tests {
     use super::{FolderSlotKind, build_slots, selected_slot};
-    use crate::ui::app::ChatListFilter;
 
     fn folders() -> Vec<(i32, String, String)> {
         vec![
@@ -678,7 +641,7 @@ mod tests {
     }
 
     #[test]
-    fn slots_are_all_folders_unread_archived() {
+    fn slots_are_all_and_the_folders() {
         let slots = build_slots(&folders(), 0);
         let kinds: Vec<_> = slots.iter().map(|s| s.kind).collect();
         assert_eq!(
@@ -687,22 +650,18 @@ mod tests {
                 FolderSlotKind::All,
                 FolderSlotKind::Folder(4),
                 FolderSlotKind::Folder(9),
-                FolderSlotKind::Unread,
-                FolderSlotKind::Archived,
             ]
         );
         assert_eq!(slots[1].name, "Work");
     }
 
     #[test]
-    fn selection_follows_filter_then_folder() {
+    fn selection_follows_the_folder() {
         let slots = build_slots(&folders(), 0);
-        assert_eq!(selected_slot(&slots, ChatListFilter::All, None), 0);
-        assert_eq!(selected_slot(&slots, ChatListFilter::All, Some(9)), 2);
-        assert_eq!(selected_slot(&slots, ChatListFilter::Unread, Some(9)), 3);
-        assert_eq!(selected_slot(&slots, ChatListFilter::Archived, None), 4);
+        assert_eq!(selected_slot(&slots, None), 0);
+        assert_eq!(selected_slot(&slots, Some(9)), 2);
         // A folder that vanished falls back to All.
-        assert_eq!(selected_slot(&slots, ChatListFilter::All, Some(77)), 0);
+        assert_eq!(selected_slot(&slots, Some(77)), 0);
     }
 
     #[test]
@@ -719,13 +678,11 @@ mod tests {
                 FolderSlotKind::Folder(4),
                 FolderSlotKind::All,
                 FolderSlotKind::Folder(9),
-                FolderSlotKind::Unread,
-                FolderSlotKind::Archived,
             ]
         );
         assert_eq!(kinds(9).get(2), Some(&FolderSlotKind::All));
         let slots = build_slots(&folders(), 2);
-        assert_eq!(selected_slot(&slots, ChatListFilter::All, None), 2);
+        assert_eq!(selected_slot(&slots, None), 2);
     }
 }
 

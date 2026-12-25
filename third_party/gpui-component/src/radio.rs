@@ -229,8 +229,8 @@ impl RenderOnce for Radio {
             .text_color(cx.theme().foreground)
             .items_start()
             .line_height(relative(1.))
-            .rounded(cx.theme().radius * 0.5)
-            .when(is_focused && self.focus_ring_enabled, |this| {
+            .rounded(gpui::px(10.))
+            .when(is_focused && self.focus_ring_enabled && window.last_input_was_keyboard(), |this| {
                 this.focus_ring_style(window, cx)
             })
             .map(|this| match self.size {

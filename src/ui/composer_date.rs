@@ -16,8 +16,6 @@ use super::scheduled::{TimePicker, picked_unix};
 use crate::ui::status_note::StatusNote;
 use crate::ui::wall_clock::WallClock;
 use gpui_kit::component::button::*;
-use gpui_kit::component::date_picker::{DatePicker, DatePickerState};
-use gpui_kit::component::time_field::{HourCycle, TimePrecision};
 use gpui_kit::{TestSupportExt, *};
 use qiro::composer::{FormatAction, apply_format_markup, date_link, date_link_time};
 use qiro::composer_doc::ComposerTag;
@@ -93,12 +91,7 @@ impl QiroApp {
         };
         let selected = selected.to_string();
         let initial = existing.map_or_else(|| midday_today(&WallClock::of(cx)), i64::from);
-        let state = cx.new(|cx| {
-            DatePickerState::new(window, cx)
-                .time_precision(TimePrecision::Minute)
-                .hour_cycle(HourCycle::H23)
-        });
-        let picker = TimePicker::open(state, initial, window, cx);
+        let picker = TimePicker::any_day(initial, window, cx);
         self.chat_ui.date_dialog = Some(ComposerDateDialog {
             range,
             selected,
@@ -201,10 +194,7 @@ impl QiroApp {
             div()
                 .id("composer-date-dialog")
                 .test_support()
-                .child(
-                    DatePicker::new(&dialog.picker.state)
-                        .placeholder(tr(keys::Q_CHAT_PICK_A_DATE_AND_TIME_2)),
-                )
+                .child(crate::ui::date_time_row::DateTimeRow::new(&dialog.picker).focused())
                 .into_any_element(),
         )
     }

@@ -93,6 +93,15 @@ impl FolderOrder {
         (next != *self).then_some(next)
     }
 
+    /// Whether both name the same folders, in any order.
+    pub fn same_folders(&self, other: &Self) -> bool {
+        self.folder_ids.len() == other.folder_ids.len()
+            && self
+                .folder_ids
+                .iter()
+                .all(|id| other.folder_ids.contains(id))
+    }
+
     /// Whether `tab` can be dragged: every folder, and the main list only
     /// with Premium.
     pub fn can_drag(tab: FolderTab, premium: bool) -> bool {

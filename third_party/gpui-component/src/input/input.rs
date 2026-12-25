@@ -28,6 +28,15 @@ use super::{GutterStyle, InputContentType, InputState, sync_native_content_type}
 
 /// Qiro (Qiro `defaultInputField`): a field's corner radius.
 pub(crate) const FIELD_RADIUS: gpui::Pixels = gpui::px(16.);
+
+/// The corner of a field; a theme without rounding keeps square ones.
+pub(crate) fn field_radius(cx: &App) -> gpui::Pixels {
+    if cx.theme().radius > gpui::px(0.) {
+        FIELD_RADIUS
+    } else {
+        gpui::px(0.)
+    }
+}
 /// Qiro (Qiro): the focus ring, drawn on the field's own edge in the
 /// accent; at rest the edge is transparent, so there is no second frame.
 pub(crate) const FIELD_RING: gpui::Pixels = gpui::px(1.5);

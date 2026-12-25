@@ -108,8 +108,8 @@ pub(in crate::ui) fn rich_block_element(
                 .gap_1();
             for (item_index, item) in items.iter().enumerate() {
                 let marker = match item.checked {
-                    Some(true) => "☑",
-                    Some(false) => "☐",
+                    // Drawn below, in the text's own colour.
+                    Some(_) => "",
                     None if !item.label.is_empty() => &item.label,
                     None if *ordered => &format!("{}.", item_index + 1),
                     None => "•",
@@ -120,11 +120,21 @@ pub(in crate::ui) fn rich_block_element(
                         .flex()
                         .gap_2()
                         .when(rtl, |this| this.flex_row_reverse())
-                        .child(div().text_size(font).child(if rtl {
-                            format!("\u{200F}{marker}")
-                        } else {
-                            marker.to_string()
-                        }))
+                        .child(match item.checked {
+                            Some(done) => div().flex_none().pt(px(2.)).child(
+                                Icon::new(if done {
+                                    gpui_kit::assets::IconName::SquareCheck
+                                } else {
+                                    gpui_kit::assets::IconName::Square
+                                })
+                                .size(px(16.)),
+                            ),
+                            None => div().text_size(font).child(if rtl {
+                                format!("\u{200F}{marker}")
+                            } else {
+                                marker.to_string()
+                            }),
+                        })
                         .child(
                             div()
                                 .flex_1()

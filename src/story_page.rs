@@ -47,9 +47,19 @@ impl ChatPageStories {
         self.page.fail(request);
     }
 
-    /// The cursor for the next page (0 before the first).
+    /// The cursor for the next page (0 before the first): the oldest story
+    /// loaded, past the pinned ones, which come first whatever their age.
     pub fn next_from(&self) -> i32 {
-        self.page.next_from()
+        match self.page {
+            StoryPaging::Asking { from, .. } => from,
+            StoryPaging::More { next } => self
+                .story_ids
+                .iter()
+                .filter(|id| !self.pinned_story_ids.contains(id))
+                .copied()
+                .min()
+                .unwrap_or(next),
+        }
     }
 }
 
@@ -618,6 +628,7 @@ mod tests {
         let state = &session.stories.chat_page_stories[&11];
         assert_eq!(state.pinned_story_ids, vec![301]);
         assert_eq!(state.story_ids, vec![301, 302, 303]);
+        assert_eq!(state.next_from(), 302, "a pinned story is no cursor");
     }
 
     #[test]

@@ -270,6 +270,9 @@ impl QiroApp {
             );
         }
         let pay = Button::new("stars-payment-pay")
+            .w_full()
+            .h(px(44.))
+            .rounded_full()
             .label(tr_with(
                 keys::Q_MONEY_PAY,
                 &[("group_digits", &group_digits(star_count))],

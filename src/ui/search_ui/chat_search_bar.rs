@@ -596,61 +596,6 @@ impl QiroApp {
             )
     }
 
-    /// Slice (communities-search-filter): community filter chips at the top of
-    /// the typed-search panel — "All chats" (null filter) plus one chip per
-    /// accessible community from `SessionState.groups.communities` (fed by
-    /// `updateCommunity`; TDLib 1.8.67 has no list-communities method, and
-    /// `searchMessagesChatTypeFilterCommunity` requires a `community_id`,
-    /// schema line 6344). Omitted when there is nothing to filter by.
-    /// Same kit-Button chip pattern as the event-log filters.
-    pub(in crate::ui) fn search_community_filter_chips(
-        &self,
-        cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        let session = self.session()?;
-        let selected = session.search.search.community_filter;
-        let mut communities: Vec<(i64, String)> = session
-            .groups
-            .communities
-            .iter()
-            .filter(|(_, community)| community.have_access)
-            .map(|(id, community)| (*id, community.name.clone()))
-            .collect();
-        if communities.is_empty() {
-            return None;
-        }
-        communities.sort_by_key(|a| a.1.to_lowercase());
-        let mut chips = div()
-            .id("search-community-filter")
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .w_full()
-            .gap_1();
-        let all_label = if selected.is_none() {
-            tr(keys::Q_CHAT_ALL_CHATS)
-        } else {
-            tr(keys::SEARCH_FILTER_ALL)
-        };
-        chips = chips.child(self.filter_chip(
-            "search-community-filter-all",
-            all_label,
-            selected.is_none(),
-            |this, _, cx| this.set_search_community_filter(None, cx),
-            cx,
-        ));
-        for (id, name) in communities {
-            chips = chips.child(self.filter_chip(
-                ("search-community-filter", id as u64),
-                &name,
-                selected == Some(id),
-                move |this, _, cx| this.set_search_community_filter(Some(id), cx),
-                cx,
-            ));
-        }
-        Some(chips.into_any_element())
-    }
-
     /// The strip of tabs under the field and, once there is a query, the
     /// narrowing of the tab: chat type (tdesktop `lng_search_filter_*`),
     /// archive and date window.

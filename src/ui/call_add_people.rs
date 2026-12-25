@@ -9,22 +9,18 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use super::chrome::person_row::{PERSON_AVATAR, Pick, pick_row};
 use crate::ui::status_note::StatusNote;
 use gpui_base::{Disableable, StyledExt};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::{Icon, Sizable, h_flex};
+use gpui_kit::component::{Icon, Sizable};
 use gpui_kit::*;
 use qiro::lang::{keys, tr};
 use qiro::state::{AddPeopleEmpty, AddPeopleRow, AddPeopleView, ContactsView};
 use qiro::telegram::envelope::CallState;
-
-/// A row's userpic (tdesktop `groupCallInviteMembersList` 42 px items
-/// carry a 36 px photo).
-const USERPIC: f32 = 42.;
 
 /// The open box.
 pub(super) struct AddPeopleBox {
@@ -278,41 +274,25 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let user_id = row.user_id;
-        let photo = self
-            .session()
-            .and_then(|session| session.user_photo_path(user_id))
-            .and_then(|path| {
-                qiro::local_path::sandboxed_display_path(path, &self.media_display_roots())
-            });
-        let checked = row.checked;
-        Checkbox::new(("call-add-person", user_id as u64))
-            .debug_selector(move || format!("call-add-person-{user_id}"))
-            .checked(checked)
-            .disabled(row.already_in)
-            .items_center()
-            .accessibility_label(row.name.clone())
-            .child(
-                h_flex()
-                    .gap(px(16.))
-                    .items_center()
-                    .child(super::message_text::kit_avatar_element(
-                        &row.name,
-                        photo.as_deref(),
-                        px(USERPIC),
-                    ))
-                    .child(crate::ui::chrome::person_row::person_lines(
-                        row.name.clone(),
-                        row.status.clone(),
-                        false,
-                        cx,
-                    )),
-            )
-            .on_click(cx.listener(move |this, &on, _, cx| {
-                if on != checked {
-                    this.toggle_call_add_person(user_id, from_search, cx);
-                }
-            }))
-            .into_any_element()
+        let pick = Pick {
+            name: row.name.clone().into(),
+            status: row.status.clone().into(),
+            online: false,
+            ticked: row.checked,
+            disabled: row.already_in,
+        };
+        pick_row(
+            ("call-add-person", user_id as u64),
+            user_id as u64,
+            self.user_avatar(user_id, &row.name, PERSON_AVATAR),
+            pick,
+            cx.listener(move |this, _: &bool, _, cx| {
+                this.toggle_call_add_person(user_id, from_search, cx);
+            }),
+            cx,
+        )
+        .debug_selector(move || format!("call-add-person-{user_id}"))
+        .into_any_element()
     }
 
     /// The "Add People" box over the call window.

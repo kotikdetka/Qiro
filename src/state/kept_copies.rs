@@ -180,6 +180,13 @@ impl Session {
         }
     }
 
+    /// The user forgot a kept message: its row leaves the chat.
+    pub fn drop_kept_row(&mut self, chat_id: ChatId, message_id: MessageId) {
+        if let Some(history) = self.histories.get_mut(&chat_id.0) {
+            history.remove(message_id, true);
+        }
+    }
+
     /// Before `new` replaces a loaded message's content: keep the old text.
     pub(crate) fn keep_edited_text(
         &mut self,

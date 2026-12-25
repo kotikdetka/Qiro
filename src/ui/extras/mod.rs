@@ -5,6 +5,7 @@
 mod commands_page;
 pub(in crate::ui) mod customize;
 mod deleted_page;
+mod deleted_page_demo;
 mod ghost_page;
 mod streamer_page;
 mod tools_page;

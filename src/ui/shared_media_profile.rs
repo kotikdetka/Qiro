@@ -187,27 +187,15 @@ impl QiroApp {
         let Some(stories_tab) = session.media.shared_media.tab_at(SharedMediaTab::Stories) else {
             return;
         };
-        let keys: Vec<(i64, i32)> = stories_tab
+        let ids: Vec<i32> = stories_tab
             .items
             .iter()
             .filter_map(|item| match item.action {
-                SharedMediaAction::Story(id) => Some((chat_id.0, id)),
+                SharedMediaAction::Story(id) => Some(id),
                 _ => None,
             })
             .collect();
-        let items = qiro::story_viewer::collect_found_story_items(&keys, &session.stories.stories);
-        if let Some(index) = items.iter().position(|item| item.story_id == story_id) {
-            self.begin_story_viewer(items, index, cx);
-        } else {
-            // Not fetched yet (or expired): ask for it; the open waits for
-            // the answer and says so when the story could not be loaded.
-            self.open_story_viewer(
-                chat_id,
-                story_id,
-                qiro::story_viewer::StoryOpenScope::Single,
-                cx,
-            );
-        }
+        self.open_profile_story(chat_id, &ids, story_id, cx);
     }
 
     fn open_shared_media_gifts(&mut self, cx: &mut Context<Self>) {
@@ -574,7 +562,7 @@ impl QiroApp {
     pub(super) fn playlist_music_button(
         &self,
         user_id: i64,
-        fill: Hsla,
+        look: super::profile_panels::TileLook,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let playlist = self.session()?.media.playlists.get(&user_id)?;
@@ -594,8 +582,7 @@ impl QiroApp {
                 ("profile-music-button", user_id as u64),
                 Some(IconName::Music),
                 content,
-                fill,
-                cx,
+                look,
             )
             .flex_shrink(1.)
             .on_click(cx.listener(move |this, _, _, cx| this.open_playlist_ui(user_id, cx)))

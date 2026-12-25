@@ -391,7 +391,6 @@ qro_people_upgrade
 qro_people_username_copied_to_clipboard
 qro_prefs_auto_delete_messages
 qro_prefs_back
-qro_prefs_block_2
 qro_prefs_call_notification_open
 qro_prefs_change
 qro_prefs_custom_2

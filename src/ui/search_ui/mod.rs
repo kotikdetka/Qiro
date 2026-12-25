@@ -522,27 +522,6 @@ impl QiroApp {
         self.sync_chat_search_query(query, cx);
     }
 
-    /// Slice (communities-search-filter): route a community-filter chip click
-    /// to the driver (re-runs the current query with the new filter); in demo
-    /// mode just records the selection for the panel to display.
-    pub(super) fn set_search_community_filter(
-        &mut self,
-        community_id: Option<i64>,
-        cx: &mut Context<Self>,
-    ) {
-        if let Some(live) = self.live.as_mut() {
-            if let Err(err) = live.driver.set_search_community_filter(community_id) {
-                self.set_note(StatusNote::error(user_error_for(
-                    keys::Q_NOTES_FAILED_COMMUNITY_FILTER,
-                    &err,
-                )));
-            }
-        } else if let Some(session) = self.demo_session.as_mut() {
-            session.search.search.community_filter = community_id;
-        }
-        cx.notify();
-    }
-
     pub(super) fn open_chat_search_ui(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.pane_mode() != PaneMode::Ready {
             return;

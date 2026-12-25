@@ -31,7 +31,7 @@ pub struct QiroApp {
     /// native menu bar via `cx.set_menus`). Entity-owned so it survives
     /// re-renders.
     pub(super) menu_bar: Entity<AppMenuBar>,
-    /// The first-run onboarding before sign-in (`ui/first_run_state.rs`).
+    /// The first-run welcome before sign-in (`ui/first_run_state.rs`).
     pub(super) first_run: super::first_run_state::FirstRun,
     /// Window and per-frame bookkeeping: animation demand, focus restore, quit guard (`ui/frame_state.rs`).
     /// Boxed: at 3.6 KB it would push `QiroApp` past the main-thread stack budget.

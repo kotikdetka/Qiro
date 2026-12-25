@@ -332,13 +332,29 @@ pub(in crate::ui) fn profile_top_card(_cx: &App) -> Div {
         .rounded_b(px(22.))
 }
 
-/// The fill of the cover's buttons and pills (Qiro `TopBar`): on a
-/// coloured cover its colour darkened by 16 %, else the card fill at 84 %.
-pub(in crate::ui) fn profile_tile_fill(tinted: bool, cx: &App) -> Hsla {
+/// The colours of the cover's buttons and pills.
+#[derive(Clone, Copy)]
+pub(in crate::ui) struct TileLook {
+    pub(in crate::ui) fill: Hsla,
+    pub(in crate::ui) hover: Hsla,
+    pub(in crate::ui) ink: Hsla,
+}
+
+/// The cover's buttons and pills (Qiro `TopBar`): on a coloured cover its
+/// colour darkened by 16 % under white ink, else the card fill at 84 %.
+pub(in crate::ui) fn profile_tile_look(tinted: bool, cx: &App) -> TileLook {
     if tinted {
-        gpui_kit::black().opacity(0.16)
+        TileLook {
+            fill: gpui_kit::black().opacity(0.16),
+            hover: gpui_kit::black().opacity(0.24),
+            ink: gpui_kit::white(),
+        }
     } else {
-        Into::<Hsla>::into(cx.theme().tokens.group_box).opacity(0.84)
+        TileLook {
+            fill: Into::<Hsla>::into(cx.theme().tokens.group_box).opacity(0.84),
+            hover: crate::ui::pressable::hover_fill(cx.theme()),
+            ink: cx.theme().foreground,
+        }
     }
 }
 
@@ -412,10 +428,8 @@ pub(in crate::ui) fn profile_pill(
     id: impl Into<ElementId>,
     icon: Option<gpui_kit::assets::IconName>,
     content: impl IntoElement,
-    fill: Hsla,
-    cx: &App,
+    look: TileLook,
 ) -> Stateful<Div> {
-    let hover = crate::ui::pressable::hover_fill(cx.theme());
     div()
         .id(id)
         .flex()
@@ -427,9 +441,10 @@ pub(in crate::ui) fn profile_pill(
         .min_w_0()
         .overflow_hidden()
         .rounded_full()
-        .bg(fill)
+        .bg(look.fill)
         .cursor_pointer()
-        .hover(move |s| s.bg(hover))
+        .hover(move |s| s.bg(look.hover))
+        .text_color(look.ink)
         .text_size(px(13.))
         .when_some(icon, |this, icon| {
             this.child(

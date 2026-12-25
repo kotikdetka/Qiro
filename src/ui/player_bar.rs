@@ -830,6 +830,7 @@ impl QiroApp {
 }
 
 mod island;
+mod karaoke;
 mod lyrics_panel;
 pub(in crate::ui) use lyrics_panel::LyricsPanel;
 pub(in crate::ui) use lyrics_panel::LyricsShown;

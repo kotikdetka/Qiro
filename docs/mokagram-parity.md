@@ -178,7 +178,7 @@ mokaGram под GPLv3: переносим значения и поведение
 
 - **ghost** (9): enabled, online, read, typing, stories, offline_on_enable — есть; exceptions, schedule — нет; filters.hide_blocked — есть («Чаты» → «Скрывать сообщения заблокированных»).
 - **streamer** (9): режим стримера — есть («Настройки Qiro» → «Режим стримера»: номер, юзернейм, имя точками в своём профиле и в настройках; текст уведомлений; окно от захвата экрана). ID, ссылки и «что копировать» не перенесены.
-- **appearance** (12): bubbles.enabled + 4 цвета — нет; chats.edited_pencil — есть (short_edited); chats.select_3000 — есть (пачки по 100); look.interface_font — нет; lyrics.* (5) — частично (панель текста есть); music.smart_stream — нет; player.* (6) — нет.
+- **appearance** (12): bubbles.enabled + 4 цвета — нет; chats.edited_pencil — есть (short_edited); chats.select_3000 — есть (пачки по 100); look.interface_font — нет; lyrics.* (5) — есть (панель и проигрыватель, заливка по словам); music.smart_stream — нет; player.* (6) — нет.
 - **effects** (10): fx.delete.* (рассыпание при удалении, 8) — нет; fx.startup.enabled — нет; look.wallpaper.pick — есть в «Оформлении».
 - **history** (14): save_deleted, save_edited, keep_*, mark, dim_deleted — есть (подстраница «Удалёнки»); hide_blocked — есть; save_files, show_ghosts, filters — нет.
 - **forward**: chats.bypass_protection — нет.

@@ -271,10 +271,9 @@ impl QiroApp {
         let slots: Vec<_> = self
             .folder_slots()
             .into_iter()
-            .filter_map(|slot| match slot.kind {
-                FolderSlotKind::All => Some((None, slot.name)),
-                FolderSlotKind::Folder(id) => Some((Some(id), slot.name)),
-                FolderSlotKind::Unread | FolderSlotKind::Archived => None,
+            .map(|slot| match slot.kind {
+                FolderSlotKind::All => (None, slot.name),
+                FolderSlotKind::Folder(id) => (Some(id), slot.name),
             })
             .collect();
         if slots.len() < 2 {
@@ -312,15 +311,6 @@ impl QiroApp {
     /// The search card, the folder tabs, the list, and the comment field
     /// once a chat is ticked.
     fn forward_box_body(&mut self, viewport: Pixels, cx: &mut Context<Self>) -> AnyElement {
-        if self
-            .chat_ui
-            .schedule_picker
-            .as_ref()
-            .is_some_and(|picker| picker.target == ScheduleTarget::Share)
-        {
-            // Schedule is a step of the box, not a second dialog over it.
-            return self.schedule_popup(cx);
-        }
         let query = self.share.search_input.read(cx).value().to_string();
         let rows = self.chooser_rows(&query);
         let (total, searching) = self.session().map_or((0, false), |s| {
@@ -518,14 +508,7 @@ impl QiroApp {
                 this.close_forward_picker(window, cx);
             });
         let owner = app.downgrade();
-        let scheduling = app
-            .read(cx)
-            .chat_ui
-            .schedule_picker
-            .as_ref()
-            .is_some_and(|picker| picker.target == ScheduleTarget::Share);
-        let footer = (!scheduling)
-            .then(|| app.update(cx, |this, cx| this.forward_box_footer(owner.clone(), cx)));
+        let footer = app.update(cx, |this, cx| this.forward_box_footer(owner.clone(), cx));
         let body_app = app.clone();
         let dialog =
             chooser_dialog(dialog, tr(keys::FORWARD_CHOOSE)).content(move |content, window, cx| {
@@ -541,11 +524,7 @@ impl QiroApp {
                 });
                 content.child(body)
             });
-        let dialog = match footer {
-            Some(footer) => dialog.footer(footer),
-            None => dialog,
-        };
-        dialog.on_close(on_close)
+        dialog.footer(footer).on_close(on_close)
     }
 }
 

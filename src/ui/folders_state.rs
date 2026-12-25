@@ -36,6 +36,8 @@ pub(crate) struct FolderUi {
     pub(super) tabs_revealed: std::cell::Cell<Option<super::folder_tabs_fit::RevealKey>>,
     /// Classic underline motion drawn on `Sidebar`'s `AnimationLayer`.
     pub(super) tabs_underline: super::folder_tabs_underline::UnderlineTrack,
+    /// The folder being dragged to another place.
+    pub(super) reorder: Option<super::folder_tabs_drag::FolderReorder>,
 }
 
 impl FolderUi {
@@ -53,7 +55,13 @@ impl FolderUi {
             tabs_scroll: gpui_kit::ScrollHandle::new(),
             tabs_revealed: std::cell::Cell::new(None),
             tabs_underline: super::folder_tabs_underline::UnderlineTrack::default(),
+            reorder: None,
         }
+    }
+
+    /// The folder being dragged.
+    pub(super) fn dragged_tab(&self) -> Option<qiro::folder_order::FolderTab> {
+        self.reorder.as_ref().map(|drag| drag.tab)
     }
 }
 

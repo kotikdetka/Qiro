@@ -536,7 +536,7 @@ fn picking_a_chat_drops_the_typing_debounce() {
         )
         .unwrap();
     assert!(fx.driver.commit_debounced_search(token).unwrap().is_none());
-    assert!(fx.requests("searchChats").is_empty());
+    // The known chats were asked for while typing; the server never is.
     assert!(fx.requests("searchMessages").is_empty());
 }
 

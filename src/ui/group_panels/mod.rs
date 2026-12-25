@@ -143,6 +143,8 @@ impl QiroApp {
                     let _ = live.driver.fetch_pinned_gifts(ChatId(user_id));
                     let _ = live.driver.fetch_user_ton_wallet_address(user_id);
                     let _ = live.driver.ensure_private_chat(user_id);
+                    let own = live.driver.session.my_user_id == Some(user_id);
+                    fetch_profile_stories(live, ChatId(user_id), own);
                     // B10: the groups you share with the user, listed under
                     // the media counts (yourself has none).
                     if live.driver.session.my_user_id != Some(user_id) {
@@ -163,6 +165,13 @@ impl QiroApp {
                         .fetch_supergroup_full_info(supergroup_id)
                         .map(|_| ());
                     if let Some(chat_id) = invite_panel_chat_id {
+                        let own = live
+                            .driver
+                            .session
+                            .chats
+                            .get(&chat_id.0)
+                            .is_some_and(|chat| chat.is_channel() && chat.is_admin_or_creator());
+                        fetch_profile_stories(live, chat_id, own);
                         // Phase D3a: invite-link / join-request lists for
                         // admins; the driver no-ops when the
                         // `can_invite_users` gate is closed.
@@ -312,18 +321,12 @@ impl QiroApp {
                     || session.info_panel_target_for_chat(*chat_id) == open
             })
             .and_then(|chat_id| session.media.chat_media_counts.get(&chat_id.0));
-        // Qiro `SetupSharedMediaClassic` order: stories, gifts, then
-        // photos, videos, files, audio, links, polls, voice, GIFs.
-        use qiro::state::{COUNT_KEY_GIFTS, COUNT_KEY_POLLS, COUNT_KEY_STORIES};
+        // The stories are a grid of their own under this card
+        // (`profile_stories.rs`). The rest: gifts, then photos, videos, files, audio, links, polls, voice, GIFs.
+        use qiro::state::{COUNT_KEY_GIFTS, COUNT_KEY_POLLS};
         let filters = qiro::telegram::requests::MEDIA_COUNT_FILTERS;
         let filter_key = |index: usize| filters.get(index).map(|(_, key)| *key);
-        let order: [(u8, IconName, SharedMediaTab, Option<qiro::lang::PluralKey>); 10] = [
-            (
-                COUNT_KEY_STORIES,
-                IconName::CircleDashed,
-                SharedMediaTab::Stories,
-                Some(keys::Q_MEDIA_COUNT_STORIES),
-            ),
+        let order: [(u8, IconName, SharedMediaTab, Option<qiro::lang::PluralKey>); 9] = [
             (0, IconName::Image, SharedMediaTab::Media, filter_key(0)),
             (1, IconName::Video, SharedMediaTab::Media, filter_key(1)),
             (2, IconName::File, SharedMediaTab::Files, filter_key(2)),
@@ -372,12 +375,8 @@ impl QiroApp {
         if gifts_row.is_none() && profile_gifts > 0 {
             gifts_row = Some(self.gifts_count_row(profile_gifts, cx));
         }
-        // Gifts sit right after stories (first when there are none).
         if let Some(gifts) = gifts_row {
-            let has_stories = counts
-                .and_then(|counts| counts.get(&COUNT_KEY_STORIES))
-                .is_some_and(|count| *count > 0);
-            rows.insert(usize::from(has_stories), gifts);
+            rows.insert(0, gifts);
         }
         if groups_in_common > 0
             && let Some(InfoPanelTarget::User(user_id)) = self.shown_info_target()
@@ -576,7 +575,14 @@ impl QiroApp {
                 // height.
                 .child(
                     self.info_body_frame(
-                        div().flex().flex_col().flex_1().min_h_0().child(body),
+                        div()
+                            .relative()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_h_0()
+                            .child(body)
+                            .children(self.new_story_pill(cx)),
                         cx,
                     ),
                 )
@@ -599,7 +605,10 @@ impl QiroApp {
             .min_h_0()
             .overflow_y_scroll()
             .track_scroll(&self.inline_members.scroll)
-            .on_scroll(cx.listener(|this, _, _, cx| this.maybe_load_more_inline(true, cx)))
+            .on_scroll(cx.listener(|this, _, _, cx| {
+                this.maybe_load_more_inline(true, cx);
+                this.profile_stories_more(true, cx);
+            }))
             .child(content)
     }
 
@@ -762,6 +771,18 @@ pub(super) fn supergroup_info_title(session: &Session, supergroup_id: i64) -> qi
         keys::INFO_CHANNEL_TITLE
     } else {
         keys::INFO_GROUP_TITLE
+    }
+}
+
+/// The stories of the profile that opens; with `own`, also the size of the
+/// archive and the albums. Best effort: the profile opens without them.
+fn fetch_profile_stories(live: &mut qiro::connect::LiveConnect, chat: ChatId, own: bool) {
+    let _ = live
+        .driver
+        .get_chat_posted_to_chat_page_stories(chat, 0, 30);
+    let _ = live.driver.get_chat_story_albums(chat);
+    if own {
+        let _ = live.driver.get_chat_archived_stories(chat, 0, 1);
     }
 }
 

@@ -40,20 +40,22 @@ register_demos![
     .timing(4500, 6500),
 ];
 
-fn story_json(id: i32, posted: i32, content: String) -> String {
+fn story_json(chat: i64, id: i32, posted: i32, content: String) -> String {
     format!(
-        r#"{{"@type":"story","id":{id},"poster_chat_id":{CHANNEL},"date":{posted},"is_edited":false,"can_be_added_to_album":true,"can_be_deleted":true,"can_be_edited":true,"can_be_forwarded":true,"can_be_replied":false,"can_set_privacy_settings":true,"content":{content},"caption":{{"@type":"formattedText","text":"","entities":[]}}}}"#
+        r#"{{"@type":"story","id":{id},"poster_chat_id":{chat},"date":{posted},"is_edited":false,"can_be_added_to_album":true,"can_be_deleted":true,"can_be_edited":true,"can_be_forwarded":true,"can_be_replied":false,"can_set_privacy_settings":true,"content":{content},"caption":{{"@type":"formattedText","text":"","entities":[]}}}}"#
     )
 }
 
 impl QiroApp {
-    /// Stories 1 to 8: six photos, then two videos.
-    fn demo_album_stories(&mut self) -> Vec<i32> {
+    /// Stories 1 to 8 of `chat`: six photos, then two videos.
+    fn demo_album_stories(&mut self, chat: i64) -> Vec<i32> {
         let Some(session) = self.demo_session.as_mut() else {
             return Vec::new();
         };
         self.demo_ui.seq.store(session.last_seq, Ordering::SeqCst);
-        apply_ready_channels(session, &self.demo_ui.sink, &self.demo_ui.seq);
+        if chat == CHANNEL {
+            apply_ready_channels(session, &self.demo_ui.sink, &self.demo_ui.seq);
+        }
         let posted = i32::try_from(unix_ms_now() / 1000 - 3 * 3600).unwrap_or(0);
         let sink: Arc<dyn DiagnosticSink> = self.demo_ui.sink.clone();
         let seq = &self.demo_ui.seq;
@@ -71,6 +73,7 @@ impl QiroApp {
             let file = demo_file_json(file_id, &path.to_string_lossy(), true);
             ingest(file.clone());
             ingest(story_json(
+                chat,
                 id,
                 posted - id * 60,
                 format!(
@@ -89,6 +92,7 @@ impl QiroApp {
             let thumb_json = demo_file_json(thumb_file, &path.to_string_lossy(), true);
             ingest(thumb_json.clone());
             ingest(story_json(
+                chat,
                 id,
                 posted - id * 60,
                 format!(
@@ -100,8 +104,47 @@ impl QiroApp {
         ids
     }
 
+    /// Eight posted stories in `chat`'s profile; `own` adds the archive and
+    /// two albums.
+    pub(in crate::ui) fn demo_profile_stories(&mut self, chat: i64, own: bool) {
+        let ids = self.demo_album_stories(chat);
+        let Some(session) = self.demo_session.as_mut() else {
+            return;
+        };
+        let count = ids.len() as i32;
+        session.stories.chat_page_stories.insert(
+            chat,
+            ChatPageStories {
+                story_ids: ids.clone(),
+                pinned_story_ids: vec![2],
+                total_count: count,
+                page: Default::default(),
+            },
+        );
+        if !own {
+            return;
+        }
+        session.stories.archived_stories.insert(
+            chat,
+            ArchivedStories {
+                story_ids: ids,
+                total_count: count,
+                page: Default::default(),
+            },
+        );
+        session.stories.albums.insert(
+            chat,
+            [(ALBUM, "Harbour"), (ALBUM + 1, "Mountains")]
+                .map(|(id, name)| ParsedStoryAlbum {
+                    id,
+                    name: name.into(),
+                })
+                .to_vec(),
+        );
+    }
+
     fn demo_story_album_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let ids = self.demo_album_stories();
+        let ids = self.demo_album_stories(CHANNEL);
         let Some(session) = self.demo_session.as_mut() else {
             return;
         };
@@ -150,7 +193,7 @@ impl QiroApp {
     }
 
     fn demo_story_cover_strip(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
-        let _ = self.demo_album_stories();
+        let _ = self.demo_album_stories(CHANNEL);
         let Some(session) = self.demo_session.as_ref() else {
             return;
         };

@@ -1,16 +1,8 @@
-//! Force-reply keyboard bar (`parity:bots-force-reply-keyboard`).
+//! A bot's force-reply (`parity:bots-force-reply-keyboard`): a message
+//! carrying `replyMarkupForceReply` makes the composer reply to it, with
+//! the bot's prompt (`input_field_placeholder`) as the field's placeholder.
 //!
-//! A bot message carrying `replyMarkupForceReply` renders the
-//! reply-keyboard bar above the composer — the same slot the custom
-//! keyboard panel uses. The bar shows the bot's prompt
-//! (`input_field_placeholder`, which TGX surfaces via
-//! `setCustomBotPlaceholder`); tapping it focuses the composer.
-//!
-//! Lifetime: the bar shows exactly while the forced reply is still the
-//! composer's reply-to — sending or cancelling the reply clears the
-//! reply-to, which hides the bar (the one-time-keyboard "hides on tap"
-//! analog). Dismissal reuses the custom-keyboard `dismissed_keyboards`
-//! set.
+//! Dismissal reuses the custom-keyboard `dismissed_keyboards` set.
 //!
 //! TGX parity (`BotHelper.processForceReply`): a standalone force-reply
 //! also dismisses the chat's custom keyboard, locally and via
@@ -19,12 +11,9 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::*;
-use gpui_kit::component::button::*;
 use gpui_kit::*;
 use qiro::force_reply::active_force_reply;
 use qiro::ids::{ChatId, MessageId};
-use qiro::lang::{keys, tr};
 use qiro::telegram::envelope::{ReplyKeyboard, ReplyMarkup};
 impl QiroApp {
     /// A window's frame: arm the force-reply waiting for the chat this
@@ -124,39 +113,5 @@ impl QiroApp {
             kb_message,
             placeholder,
         ))
-    }
-
-    /// The force-reply keyboard bar above the composer, or `None` when the
-    /// open chat has no live force-reply. Same slot and border language as
-    /// the custom keyboard panel; the label is the bot's
-    /// `input_field_placeholder`. Tapping the bar focuses the composer.
-    pub(crate) fn force_reply_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (_, message_id, placeholder) = self.open_chat_force_reply()?;
-        let prompt = placeholder.trim();
-        let label = if prompt.is_empty() {
-            tr(keys::Q_LEFTOVERS_REPLY_REQUESTED).to_string()
-        } else {
-            format!("↩ {prompt}")
-        };
-        Some(
-            div()
-                .id(("force-reply-bar", message_id.0 as u64))
-                .flex()
-                .flex_col()
-                .px_3()
-                .py_2()
-                .border_t_1()
-                .border_color(border())
-                .child(
-                    Button::new("force-reply-focus")
-                        .ghost()
-                        .label(label)
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.composer
-                                .update(cx, |input, cx| input.focus(window, cx));
-                        })),
-                )
-                .into_any_element(),
-        )
     }
 }

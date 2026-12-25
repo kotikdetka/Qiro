@@ -1,8 +1,10 @@
 //! The Premium feature preview: the promotion clip that is playing.
 #![deny(clippy::indexing_slicing)]
 
+use super::premium_ui::PromoParticles;
 use super::video_player::VideoPlayer;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 
 /// The clip slot of the open feature preview.
 #[derive(Clone, Default)]
@@ -32,6 +34,10 @@ impl ClipSlot {
 #[derive(Default)]
 pub(super) struct PremiumPreviewUi {
     pub(super) slot: RefCell<ClipSlot>,
+    /// What drifts behind the phone, of the feature last painted.
+    pub(super) particles: Rc<RefCell<Option<PromoParticles>>>,
+    /// The side the page on show came from: -1 left, 1 right, 0 none.
+    pub(super) turned: Cell<f32>,
 }
 
 /// The clip player is dropped with the value; the Premium box that shows

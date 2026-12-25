@@ -47,6 +47,8 @@ pub(crate) enum ChatSettingsBox {
     Ttl(ChatId),
     /// The Add to folder box, with the chat it was opened for.
     Folders(ChatId),
+    /// Choosing the chat a new exception of this scope is for.
+    AddException(NotificationSettingsScope),
 }
 
 pub(crate) struct NotifyUi {
@@ -114,6 +116,26 @@ impl NotifyUi {
         match self.chat_box {
             ChatSettingsBox::Folders(chat) => Some(chat),
             _ => None,
+        }
+    }
+
+    /// The scope an exception is being added to.
+    pub(super) fn add_exception(&self) -> Option<NotificationSettingsScope> {
+        match self.chat_box {
+            ChatSettingsBox::AddException(scope) => Some(scope),
+            _ => None,
+        }
+    }
+
+    /// Open the choice of a chat for a new exception (the others close).
+    pub(super) fn open_add_exception(&mut self, scope: NotificationSettingsScope) {
+        self.chat_box = ChatSettingsBox::AddException(scope);
+    }
+
+    /// Close that choice; another box that is open stays.
+    pub(super) fn close_add_exception(&mut self) {
+        if self.add_exception().is_some() {
+            self.chat_box = ChatSettingsBox::None;
         }
     }
 

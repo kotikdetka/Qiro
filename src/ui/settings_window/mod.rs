@@ -210,6 +210,11 @@ impl QiroApp {
             self.settings_arrive(to, Point::default(), cx);
         }
         if !from.is_open() {
+            // Known before a Premium row is clicked: its preview starts at
+            // once, with the clip's first look.
+            if let Some(live) = self.live.as_mut() {
+                let _ = live.driver.maybe_fetch_premium();
+            }
             // The next pass sends the grams balance probe, which waits for
             // Settings.
             qiro::wake::UPDATES.poke();
@@ -654,8 +659,17 @@ crate::ui::screenshot_demo::register_demos![
         .setup(|app, _, cx| app.demo_settings(Page::Chats, cx)),
     crate::ui::screenshot_demo::DemoSpec::chat_list("ready-settings-telegram")
         .setup(|app, _, cx| app.demo_settings(Page::Telegram, cx)),
-    crate::ui::screenshot_demo::DemoSpec::chat_list("ready-settings-notifications")
-        .setup(|app, _, cx| app.demo_settings(Page::Notifications, cx)),
+    // QIRO_DEMO_EXCEPTIONS opens the private chats' exceptions; `pick` the
+    // box that adds one.
+    crate::ui::screenshot_demo::DemoSpec::chat_list("ready-settings-notifications").setup(
+        |app, _, cx| {
+            app.demo_settings(Page::Notifications, cx);
+            #[cfg(any(test, feature = "demo-capture"))]
+            if let Ok(mode) = std::env::var("QIRO_DEMO_EXCEPTIONS") {
+                app.demo_notification_exceptions(mode == "pick");
+            }
+        }
+    ),
     crate::ui::screenshot_demo::DemoSpec::chat_list("ready-settings-folders").setup(
         |app, _, cx| {
             if let Some(session) = app.demo_session.as_mut() {

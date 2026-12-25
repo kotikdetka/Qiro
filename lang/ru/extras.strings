@@ -83,8 +83,10 @@
 "qro_extras_keep_days_unit" = "дн.";
 "qro_extras_kept_title" = "Сохранённые сообщения";
 "qro_extras_kept_none" = "Пока ничего не сохранено.";
-"qro_extras_kept_counts" = "Удалённых: {deleted} · старых версий: {versions}. Нажмите на сообщение, чтобы скопировать.";
+"qro_extras_kept_counts" = "Удалённых: {deleted} · старых версий: {versions}";
 "qro_extras_kept_clear" = "Очистить сохранённое";
+"qro_extras_kept_clear_sure" = "Удалить все сохранённые сообщения и старые версии? Вернуть их будет нельзя.";
+"qro_extras_kept_remove" = "Убрать из сохранённых";
 "qro_extras_inline_accept" = "Нажмите или Tab, чтобы вставить результат";
 "qro_extras_cmd_need_reply" = "Ответьте на сообщение, к которому применить команду";
 "qro_extras_cmd_failed" = "Эта команда здесь не работает";

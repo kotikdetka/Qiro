@@ -1,6 +1,6 @@
 //! What the story page does when the mutation it waits on is answered
 //! (`PageWait`): the create form clears, the picker closes, a deleted
-//! album's view goes. A refused, failed or lost call changes nothing but
+//! album's or a new album's page goes. A refused, failed or lost call changes nothing but
 //! the status line, so the ticked stories and the typed name survive.
 #![deny(clippy::indexing_slicing)]
 
@@ -66,12 +66,16 @@ impl QiroApp {
             return;
         };
         match delete_answer.flatten() {
-            Some(Answer::Succeeded) => page.view = AlbumView::List,
+            // The album was opened from the profile: back to it.
+            Some(Answer::Succeeded) => {
+                self.close_story_page(cx);
+                return;
+            }
             Some(Answer::Refused) => {
                 page.view = page
                     .view
                     .open_album()
-                    .map_or(AlbumView::List, AlbumView::album);
+                    .map_or(AlbumView::Archive, AlbumView::album);
             }
             None => {}
         }
@@ -83,6 +87,10 @@ impl QiroApp {
                 let picker_target = page.picker.as_ref().map(|picker| picker.target);
                 match wait {
                     PageWait::Idle => {}
+                    PageWait::Creating(_) if page.view == AlbumView::New => {
+                        self.close_story_page(cx);
+                        return;
+                    }
                     PageWait::Creating(_) => {
                         if picker_target == Some(AlbumPickerTarget::NewAlbum) {
                             page.picker = None;

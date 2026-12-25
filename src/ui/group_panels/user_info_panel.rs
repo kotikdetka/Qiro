@@ -19,7 +19,6 @@ impl QiroApp {
         let avatar = self.info_cover_avatar(
             qiro::state::PhotoOwner::Chat(chat_id),
             chat_avatar(title, photo, crate::ui::video_avatar::COVER_SIZE).into_any_element(),
-            self.info_cover_behind(cx),
         );
         let has_photo = self
             .session()
@@ -129,11 +128,7 @@ impl QiroApp {
                 .into_any_element(),
             None => initials_avatar(&name, 80.).into_any_element(),
         };
-        let avatar = self.info_cover_avatar(
-            qiro::state::PhotoOwner::User(user_id),
-            avatar,
-            self.info_cover_behind(cx),
-        );
+        let avatar = self.info_cover_avatar(qiro::state::PhotoOwner::User(user_id), avatar);
         // B10: a profile with a photo opens the photo gallery in the media
         // viewer.
         let has_photo = info.as_ref().is_some_and(|i| i.photo_id.is_some())
@@ -208,7 +203,7 @@ impl QiroApp {
         let mut top = self
             .paint_peer_cover(crate::ui::profile_panels::profile_top_card(cx), peer)
             .child(header);
-        let pill_fill = crate::ui::profile_panels::profile_tile_fill(self.cover_tinted(peer), cx);
+        let pill_look = crate::ui::profile_panels::profile_tile_look(self.cover_tinted(peer), cx);
         // Primary actions as a row of labeled icon tiles
         // (`profile_panels::action_row`).
         if let Some(tiles) = self.profile_action_row(ProfilePeer::User(user_id), cx) {
@@ -260,8 +255,7 @@ impl QiroApp {
                         )
                         .child(div().font_semibold().child(whole))
                         .child(div().font_semibold().text_size(px(11.)).child(fraction)),
-                    pill_fill,
-                    cx,
+                    pill_look,
                 )
                 .flex_none()
                 .relative()
@@ -277,7 +271,7 @@ impl QiroApp {
                 }))
                 .into_any_element()
             });
-        let music = self.playlist_music_button(user_id, pill_fill, cx);
+        let music = self.playlist_music_button(user_id, pill_look, cx);
         if music.is_some() || balance.is_some() {
             top = top.child(
                 div()
@@ -327,6 +321,7 @@ impl QiroApp {
         ) {
             body = body.child(section);
         }
+        body = body.children(self.profile_stories_section(ChatId(user_id), cx));
         // Share, Edit and Delete contact, then Block, one card after the
         // media (tdesktop `ActionsFiller::fillUserActions`); a bot's Report
         // is its own card before it.
@@ -524,6 +519,7 @@ impl QiroApp {
         if let Some(section) = self.media_counts_section(0, 0, cx) {
             body = body.child(section);
         }
+        body = body.children(self.profile_stories_section(chat_id, cx));
         // B10: channels similar to this one (`getChatSimilarChats`).
         if is_channel && let Some(section) = self.similar_channels_section(chat_id, cx) {
             body = body.child(section);
@@ -763,6 +759,7 @@ impl QiroApp {
         if let Some(section) = self.media_counts_section(0, 0, cx) {
             body = body.child(section);
         }
+        body = body.children(self.profile_stories_section(chat_id, cx));
         body = body.children(self.group_management_section(chat_id, false, true, None, cx));
         body = body.children(
             self.inline_members_block(InfoPanelTarget::BasicGroup(basic_group_id), cx)

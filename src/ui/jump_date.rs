@@ -144,6 +144,7 @@ impl QiroApp {
             month: calendar.month,
             chosen: Some(local_day_number(now_unix())),
             marked: calendar.days.keys().copied().collect(),
+            days: super::month_calendar::past_days(),
             on_month: Rc::new(move |month, _, cx| {
                 let _ = app.update(cx, |this, cx| this.jump_date_month(month, cx));
             }),

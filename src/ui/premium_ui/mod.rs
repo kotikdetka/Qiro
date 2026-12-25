@@ -8,6 +8,8 @@
 //! Premium follows the app config (`purchase.rs`).
 #![deny(clippy::indexing_slicing)]
 
+pub(super) use promo_particles::PromoParticles;
+
 use super::app::QiroApp;
 use super::chat_theme::fill_muted;
 use super::gift_backdrop::Place;
@@ -945,7 +947,9 @@ mod open_premium;
 mod paging;
 mod preview;
 mod preview_demo;
+mod preview_stage;
 mod promo;
+mod promo_particles;
 mod public_links;
 mod purchase;
 mod star_packs;

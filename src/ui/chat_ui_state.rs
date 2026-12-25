@@ -334,7 +334,7 @@ pub(crate) struct ChatUi {
 impl ChatUi {
     /// Hide the schedule popup above the composer. The share box's schedule
     /// step is not that popup and stays.
-    pub(super) fn hide_schedule_popup(&mut self) {
+    pub(super) fn drop_schedule_picker(&mut self) {
         if self
             .schedule_picker
             .as_ref()
@@ -342,13 +342,6 @@ impl ChatUi {
         {
             self.schedule_picker = None;
         }
-    }
-
-    /// The popup above the composer is showing.
-    pub(super) fn schedule_popup_shown(&self) -> bool {
-        self.schedule_picker
-            .as_ref()
-            .is_some_and(|picker| picker.target != super::scheduled::ScheduleTarget::Share)
     }
 
     /// A fresh value for `chat`.

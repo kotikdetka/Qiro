@@ -3,7 +3,7 @@
 //! scroll under it, each with the photo, the name and what the chat is.
 #![deny(clippy::indexing_slicing)]
 
-use super::person_row::{PERSON_AVATAR, avatar_with_check, person_row};
+use super::person_row::{PERSON_AVATAR, Pick, avatar_with_check, person_row, pick_row};
 use crate::ui::app::QiroApp;
 use crate::ui::chat_row::{chat_avatar, saved_messages_avatar};
 use crate::ui::pressable::{PressableDiv, row_icon};
@@ -13,7 +13,6 @@ use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::{ActiveTheme, StyledExt};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
-use qiro::ids::ChatId;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::telegram::envelope::ChatKind;
 use std::rc::Rc;
@@ -190,6 +189,81 @@ impl RenderOnce for ChatPicker {
 }
 
 impl QiroApp {
+    /// The photo and the status line of a chat, or of a person there is no
+    /// chat with yet (a private chat has its person's id).
+    fn peer_face(&self, id: i64, title: &str) -> (AnyElement, String) {
+        let session = self.session();
+        let Some((session, chat)) = session.and_then(|s| Some((s, s.chats.get(&id)?))) else {
+            let status = session
+                .and_then(|s| s.user(id))
+                .map(qiro::profile_cover::status_line)
+                .unwrap_or_default();
+            return (self.user_avatar(id, title, PERSON_AVATAR), status);
+        };
+        let status = match chat.kind {
+            ChatKind::Supergroup { is_channel, .. } => tr(if is_channel {
+                keys::CHANNEL_STATUS
+            } else {
+                keys::GROUP_STATUS
+            })
+            .to_string(),
+            _ => peer_status(session, chat).0,
+        };
+        if session.is_saved_messages(chat.id) {
+            return (saved_messages_avatar(PERSON_AVATAR), status);
+        }
+        let photo = self.chat_photo_for_row(chat.id);
+        let avatar = chat_avatar(title, photo.as_deref(), PERSON_AVATAR);
+        (avatar.into_any_element(), status)
+    }
+
+    /// A chat or a person in a list that is not itself a button; the caller
+    /// adds what stands at the end.
+    pub(in crate::ui) fn peer_row(
+        &self,
+        row: (&'static str, u64),
+        id: i64,
+        title: String,
+        cx: &App,
+    ) -> Stateful<Div> {
+        let (avatar, status) = self.peer_face(id, &title);
+        person_row(row, avatar, title, status, cx)
+    }
+
+    /// A chat or a person of a list where several are ticked: a click
+    /// anywhere on the row flips the check on the avatar.
+    pub(in crate::ui) fn peer_pick_row(
+        &self,
+        row: (&'static str, u64),
+        id: i64,
+        title: String,
+        ticked: bool,
+        on_click: impl Fn(&bool, &mut Window, &mut App) + 'static,
+        cx: &App,
+    ) -> Stateful<Div> {
+        let (avatar, status) = self.peer_face(id, &title);
+        let pick = Pick {
+            name: title.into(),
+            status: status.into(),
+            ticked,
+            ..Pick::default()
+        };
+        pick_row(row, row.1, avatar, pick, on_click, cx)
+    }
+
+    /// [`Self::peer_row`] with a line of its own instead of the status.
+    pub(in crate::ui) fn peer_row_with(
+        &self,
+        row: (&'static str, u64),
+        id: i64,
+        title: String,
+        line: impl Into<SharedString>,
+        cx: &App,
+    ) -> Stateful<Div> {
+        let (avatar, _) = self.peer_face(id, &title);
+        person_row(row, avatar, title, line, cx)
+    }
+
     /// One chat of a picker (`peerListBoxItem`); the caller adds `on_click`.
     pub(in crate::ui) fn chat_pick_row(
         &self,
@@ -197,26 +271,7 @@ impl QiroApp {
         chat: &PickChat,
         cx: &App,
     ) -> Stateful<Div> {
-        let id = ChatId(chat.id);
-        let session = self.session();
-        let status = session
-            .zip(session.and_then(|s| s.chats.get(&chat.id)))
-            .map(|(session, chat)| match chat.kind {
-                ChatKind::Supergroup { is_channel, .. } => tr(if is_channel {
-                    keys::CHANNEL_STATUS
-                } else {
-                    keys::GROUP_STATUS
-                })
-                .to_string(),
-                _ => peer_status(session, chat).0,
-            })
-            .unwrap_or_default();
-        let avatar = if session.is_some_and(|s| s.is_saved_messages(id)) {
-            saved_messages_avatar(PERSON_AVATAR)
-        } else {
-            let photo = self.chat_photo_for_row(id);
-            chat_avatar(&chat.title, photo.as_deref(), PERSON_AVATAR).into_any_element()
-        };
+        let (avatar, status) = self.peer_face(chat.id, &chat.title);
         let chosen = chat.mark == Mark::Chosen;
         let avatar = avatar_with_check(("pick-check", row.1), avatar, PERSON_AVATAR, chosen, cx);
         let label = match chat.mark {

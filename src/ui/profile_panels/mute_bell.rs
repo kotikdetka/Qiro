@@ -5,7 +5,7 @@
 
 use crate::ui::lottie_once::{Play, frame_canvas};
 use crate::ui::motion;
-use gpui_kit::component::{ActiveTheme as _, Icon};
+use gpui_kit::component::Icon;
 use gpui_kit::*;
 use std::time::Instant;
 
@@ -30,16 +30,26 @@ pub(super) struct MuteBell {
     chat: i64,
     muted: bool,
     size: Pixels,
+    color: Hsla,
 }
 
-pub(super) fn mute_bell(chat: i64, muted: bool, size: Pixels) -> MuteBell {
-    MuteBell { chat, muted, size }
+pub(super) fn mute_bell(chat: i64, muted: bool, size: Pixels, color: Hsla) -> MuteBell {
+    MuteBell {
+        chat,
+        muted,
+        size,
+        color,
+    }
 }
 
 impl RenderOnce for MuteBell {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { chat, muted, size } = self;
-        let color = cx.theme().foreground;
+        let Self {
+            chat,
+            muted,
+            size,
+            color,
+        } = self;
         let state = window.use_keyed_state(("mute-bell", chat as u64), cx, |_, cx| {
             cx.on_release(|bell: &mut BellState, cx| bell.stop(None, cx))
                 .detach();

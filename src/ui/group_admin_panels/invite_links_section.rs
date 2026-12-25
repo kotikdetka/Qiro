@@ -1,6 +1,7 @@
 //! Methods moved out of `group_admin_panels.rs` to keep files under 1000 lines.
 
 use super::*;
+use crate::ui::chrome::person_row::{PERSON_AVATAR, person_row};
 use crate::ui::lean_buttons::{ghost_icon_button, ghost_text_button};
 use qiro::lang::{keys, tr, tr_with, trn};
 
@@ -437,42 +438,29 @@ impl QiroApp {
                             .unwrap_or_else(|| {
                                 tr_with(keys::Q_PEOPLE_USER, &[("user_id", &user_id.to_string())])
                             });
-                        let mut details = div()
-                            .flex()
-                            .flex_col()
-                            .flex_1()
-                            .gap_1()
-                            .child(div().text_sm().child(name));
-                        if !request.bio.is_empty() {
-                            details = details.child(
-                                div()
-                                    .text_xs()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(request.bio),
-                            );
-                        }
+                        let avatar = self.user_avatar(user_id, &name, PERSON_AVATAR);
                         section = section.child(
-                            div()
-                                .id(("join-request-row", user_id as u64))
-                                .flex()
-                                .items_center()
-                                .w_full()
-                                .gap_1()
-                                .child(details)
-                                .child(ghost_text_button(
-                                    format!("join-request-approve-{user_id}"),
-                                    tr(keys::Q_PEOPLE_APPROVE),
-                                    cx.listener(move |this, _, _, cx| {
-                                        this.process_join_request(chat_id, user_id, true, cx);
-                                    }),
-                                ))
-                                .child(ghost_text_button(
-                                    format!("join-request-decline-{user_id}"),
-                                    tr(keys::Q_PEOPLE_DECLINE),
-                                    cx.listener(move |this, _, _, cx| {
-                                        this.process_join_request(chat_id, user_id, false, cx);
-                                    }),
-                                )),
+                            person_row(
+                                ("join-request-row", user_id as u64),
+                                avatar,
+                                name,
+                                request.bio,
+                                cx,
+                            )
+                            .child(ghost_text_button(
+                                format!("join-request-approve-{user_id}"),
+                                tr(keys::Q_PEOPLE_APPROVE),
+                                cx.listener(move |this, _, _, cx| {
+                                    this.process_join_request(chat_id, user_id, true, cx);
+                                }),
+                            ))
+                            .child(ghost_text_button(
+                                format!("join-request-decline-{user_id}"),
+                                tr(keys::Q_PEOPLE_DECLINE),
+                                cx.listener(move |this, _, _, cx| {
+                                    this.process_join_request(chat_id, user_id, false, cx);
+                                }),
+                            )),
                         );
                     }
                 }

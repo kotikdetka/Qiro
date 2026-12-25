@@ -5,6 +5,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use crate::ui::chrome::person_row::{PERSON_AVATAR, person_row};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
 use gpui_kit::component::*;
@@ -304,19 +305,15 @@ impl QiroApp {
         for member in &state.members {
             let uid = member.user_id;
             let name = self.contact_display_name(uid);
-            block = block.child(
-                div()
-                    .id(("invite-link-member", uid as u64))
-                    .flex()
-                    .items_center()
-                    .w_full()
-                    .gap_1()
-                    .child(div().flex_1().min_w_0().text_sm().truncate().child(name))
-                    .child(div().text_xs().text_color(muted).child(joined_label(
-                        member.joined_chat_date,
-                        member.via_chat_folder_invite_link,
-                    ))),
-            );
+            let joined = joined_label(member.joined_chat_date, member.via_chat_folder_invite_link);
+            let avatar = self.user_avatar(uid, &name, PERSON_AVATAR);
+            block = block.child(person_row(
+                ("invite-link-member", uid as u64),
+                avatar,
+                name,
+                joined,
+                cx,
+            ));
         }
         if let Some(error) = state.error().map(str::to_string) {
             block = block.child(div().text_xs().text_color(muted).child(error));

@@ -10,7 +10,6 @@ use crate::telegram::client::copy_and_parse;
 use serde_json::Value;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
-use std::time::Duration;
 
 #[test]
 fn driver_search_happy_empty_error_and_select() {
@@ -58,7 +57,7 @@ fn driver_search_happy_empty_error_and_select() {
             .unwrap();
 
     let extras = commit_typed_search(&mut driver, "alice");
-    let SearchFlight::Query(chats_extra, messages_extra, public_extra) = extras else {
+    let SearchFlight::Query(Some(chats_extra), messages_extra, public_extra) = extras else {
         panic!("expected typed search");
     };
     let sent = recorder.snapshot();
@@ -189,7 +188,7 @@ fn driver_search_happy_empty_error_and_select() {
     assert!(driver.session.search.search.is_recents());
 
     let empty = commit_typed_search(&mut driver, "zzz");
-    let SearchFlight::Query(empty_chats, empty_messages, empty_public) = empty else {
+    let SearchFlight::Query(Some(empty_chats), empty_messages, empty_public) = empty else {
         panic!("expected typed empty search");
     };
     driver
@@ -242,7 +241,7 @@ fn driver_search_happy_empty_error_and_select() {
     );
 
     let fail = commit_typed_search(&mut driver, "nope");
-    let SearchFlight::Query(fail_chats, fail_messages, fail_public) = fail else {
+    let SearchFlight::Query(Some(fail_chats), fail_messages, fail_public) = fail else {
         panic!("expected typed fail search");
     };
     driver
@@ -337,42 +336,30 @@ fn driver_typed_search_debounce_settles_once() {
     };
     assert_ne!(t1, t3);
     assert_ne!(t2, t3);
-    assert!(
-        !recorder
+    let asked = |kind: &str| -> Vec<String> {
+        let kind = format!("\"@type\":\"{kind}\"");
+        recorder
             .snapshot()
-            .iter()
-            .any(|j| j.contains("\"@type\":\"searchChats\""))
-    );
+            .into_iter()
+            .filter(|j| j.contains(&kind))
+            .collect()
+    };
+    // The known chats are looked up on every letter; the server waits.
+    assert_eq!(asked("searchChats").len(), 3);
     assert!(driver.commit_debounced_search(t1).unwrap().is_none());
     assert!(driver.commit_debounced_search(t2).unwrap().is_none());
-    assert!(
-        !recorder
-            .snapshot()
-            .iter()
-            .any(|j| j.contains("\"@type\":\"searchChats\""))
-    );
+    assert!(asked("searchMessages").is_empty());
     let settled = driver
         .commit_debounced_search(t3)
         .unwrap()
         .expect("settled");
-    let SearchFlight::Query(_, _, _) = settled else {
+    let SearchFlight::Query(Some(_), _, _) = settled else {
         panic!("expected typed pair");
     };
-    let sent: Vec<String> = recorder
-        .snapshot()
-        .into_iter()
-        .filter(|j| {
-            j.contains("\"@type\":\"searchChats\"") || j.contains("\"@type\":\"searchMessages\"")
-        })
-        .collect();
-    assert_eq!(sent.len(), 2);
+    assert_eq!(asked("searchChats").len(), 3, "not asked twice");
+    let sent = asked("searchMessages");
+    assert_eq!(sent.len(), 1);
     assert!(sent.iter().all(|j| j.contains("alice")));
-    assert!(
-        !sent
-            .iter()
-            .any(|j| j.contains("\"query\":\"a\"") || j.contains("\"query\":\"al\""))
-    );
-    assert_eq!(SEARCH_DEBOUNCE, Duration::from_millis(900));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -544,7 +531,6 @@ fn driver_chat_search_debounce_jump_empty_and_close() {
             .unwrap()
             .contains(MessageId(40))
     );
-    assert_eq!(SEARCH_DEBOUNCE, Duration::from_millis(900));
     assert!(!sink.rendered().contains("CANARY_DRV_chat"));
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -115,10 +115,6 @@ impl QiroApp {
             self.focus_caption(window, cx);
             return false;
         }
-        if self.chat_ui.schedule_popup_shown() {
-            self.close_schedule_picker(cx);
-            return false;
-        }
         true
     }
 
@@ -224,7 +220,7 @@ impl QiroApp {
 
     /// The message field as the caption, with the emoji toggle. What hangs
     /// off the field in the composer (mentions, emoji and command menus,
-    /// inline results, the schedule picker) floats over the box from the
+    /// inline results) floats over the box from the
     /// caption's top edge.
     fn send_box_caption(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
@@ -235,9 +231,6 @@ impl QiroApp {
             self.suggest_menu_dropdown(cx),
             self.command_menu_dropdown(cx),
             self.inline_results_dropdown(cx),
-            self.chat_ui
-                .schedule_popup_shown()
-                .then(|| self.schedule_popup(cx)),
         ]
         .into_iter()
         .flatten()

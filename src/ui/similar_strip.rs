@@ -170,7 +170,7 @@ pub(super) fn similar_channels_strip(
                 .relative()
                 .mt(px(ARROW))
                 .max_w(px(STRIP_MAX_WIDTH))
-                .rounded_xl()
+                .rounded(px(22.))
                 .bg(fill)
                 .text_color(cx.theme().secondary_foreground)
                 .child(arrow(fill))

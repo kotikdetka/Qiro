@@ -9,6 +9,8 @@
 use super::app::QiroApp;
 use super::dialogs::{OwnershipDialog, OwnershipStage};
 use super::shell::{DialogKind, QiroShell};
+use crate::ui::chrome::person_row::{PERSON_AVATAR, person_row};
+use crate::ui::pressable::PressableDiv;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
@@ -477,23 +479,19 @@ impl QiroApp {
                     }
                     for (user_id, is_admin) in choices.into_iter().take(100) {
                         let name = this.contact_display_name(user_id);
+                        let avatar = this.user_avatar(user_id, &name, PERSON_AVATAR);
+                        let role = tr(if is_admin {
+                            keys::Q_OPS_OWNER_CANDIDATE_ADMIN
+                        } else {
+                            keys::Q_OPS_OWNER_CANDIDATE_MEMBER
+                        });
+                        let label = format!("{name}, {role}");
                         list = list.child(
-                            div()
-                                .id(("own-candidate", user_id as u64))
-                                .flex()
-                                .items_center()
-                                .gap_2()
-                                .px_2()
-                                .py_1()
-                                .rounded(px(16.))
-                                .cursor_pointer()
-                                .hover(|style| style.bg(cx.theme().accent))
-                                .child(div().flex_1().text_sm().child(name))
-                                .child(div().text_xs().text_color(muted).child(tr(if is_admin {
-                                    keys::Q_OPS_OWNER_CANDIDATE_ADMIN
-                                } else {
-                                    keys::Q_OPS_OWNER_CANDIDATE_MEMBER
-                                })))
+                            person_row(("own-candidate", user_id as u64), avatar, name, role, cx)
+                                .role(Role::Button)
+                                .aria_label(label)
+                                .tab_index(0)
+                                .pressable(cx.theme())
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.set_ownership_stage(
                                         OwnershipStage::Confirm {

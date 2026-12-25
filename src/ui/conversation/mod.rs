@@ -580,6 +580,7 @@ pub(super) enum ConversationPart {
 
 mod composer_field_view;
 mod conversation_part1;
+mod failed_send;
 pub(super) mod forward_bubbles;
 pub(super) mod header_view;
 pub(in crate::ui) use header_view::top_bar_button;

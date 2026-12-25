@@ -6,11 +6,9 @@ use crate::ui::app::QiroApp;
 use crate::ui::quick_replies::View as QuickRepliesView;
 use crate::ui::scheduled::{TimePicker, picked_unix};
 use crate::ui::wall_clock::WallClock;
-use gpui_kit::component::date_picker::{DatePicker, DatePickerState};
 use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::switch_row::SwitchRowExt as _;
-use gpui_kit::component::time_field::{HourCycle, TimePrecision};
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -34,12 +32,7 @@ fn offline_about() -> &'static str {
 /// A date and time picker for the custom away schedule. Unlike the
 /// message scheduler it allows past days (tdesktop's minimum is 2013).
 fn away_picker(window: &mut Window, cx: &mut Context<QiroApp>, unix: i64) -> TimePicker {
-    let state = cx.new(|cx| {
-        DatePickerState::new(window, cx)
-            .time_precision(TimePrecision::Minute)
-            .hour_cycle(HourCycle::H23)
-    });
-    TimePicker::open(state, unix, window, cx)
+    TimePicker::any_day(unix, window, cx)
 }
 
 impl QiroApp {
@@ -364,12 +357,7 @@ impl QiroApp {
                         .justify_between()
                         .gap_3()
                         .child(div().text_sm().child(label))
-                        .child(
-                            div().w(px(240.)).child(
-                                DatePicker::new(&state.state)
-                                    .placeholder(tr(keys::Q_OPS_PICK_A_DATE_AND_TIME)),
-                            ),
-                        ),
+                        .child(crate::ui::date_time_row::DateTimeRow::new(&state)),
                 );
             }
         }

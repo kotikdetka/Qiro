@@ -28,9 +28,12 @@ const RISE: f32 = 8.;
 pub(crate) enum Layer {
     /// A step of signing in.
     SignIn(super::signin_motion::SignInPage),
+    /// A page of the first-run welcome.
+    FirstRun(super::first_run_state::FirstRun),
     Settings,
     PrivacyEditor,
     PrivacyExceptions,
+    PrivacyBlock,
     Profile(InfoPanelTarget),
     Earn,
     InstantView,
@@ -192,6 +195,9 @@ impl QiroApp {
         if let Some(page) = self.signin_page() {
             layers.push(Layer::SignIn(page));
         }
+        if self.first_run.step().is_some() {
+            layers.push(Layer::FirstRun(self.first_run));
+        }
         if self.settings.open() {
             layers.push(Layer::Settings);
         }
@@ -200,6 +206,9 @@ impl QiroApp {
         }
         if self.privacy.layer.exceptions().is_some() {
             layers.push(Layer::PrivacyExceptions);
+        }
+        if self.privacy.layer.block_picker_open() {
+            layers.push(Layer::PrivacyBlock);
         }
         if self.profile_modal_active()
             && let Some(modal) = self.dialogs.profile_modal.as_ref()

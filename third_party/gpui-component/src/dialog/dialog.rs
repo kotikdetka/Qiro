@@ -508,6 +508,12 @@ impl Dialog {
         self
     }
 
+    /// Names the dialog for assistive technology when it shows no title.
+    pub fn accessible_name(mut self, name: impl Into<SharedString>) -> Self {
+        self.accessible_title = Some(name.into());
+        self
+    }
+
     /// Sets the header of the dialog, rendered above the title and content.
     pub(crate) fn header(mut self, header: impl IntoElement) -> Self {
         self.header = Some(header.into_any_element());
@@ -689,7 +695,7 @@ impl Dialog {
         self
     }
 
-    /// Sets how the dialog enters, defaulting to [`DialogEntrance::SlideDown`].
+    /// Sets how the dialog enters, defaulting to [`DialogEntrance::Fade`].
     ///
     /// This controls the surface and backdrop together, and closing animates
     /// both back out. Reduced motion skips both and shows the final state
@@ -1485,7 +1491,7 @@ pub(crate) mod tests {
     fn test_dialog_entrance_builder(cx: &mut TestAppContext) {
         cx.update(crate::init);
         cx.update(|cx| {
-            assert_eq!(Dialog::new(cx).props.entrance, DialogEntrance::SlideDown);
+            assert_eq!(Dialog::new(cx).props.entrance, DialogEntrance::Fade);
             for entrance in [
                 DialogEntrance::SlideDown,
                 DialogEntrance::Fade,
@@ -1540,7 +1546,11 @@ pub(crate) mod tests {
         let cx = window(cx, size(px(1000.), px(800.)));
         cx.update(|_, cx| cx.set_reduce_motion(false));
         open(cx, |dialog, _, _| {
-            dialog.title("Closing").child("body").margin_top(px(300.))
+            dialog
+                .title("Closing")
+                .child("body")
+                .entrance(DialogEntrance::SlideDown)
+                .margin_top(px(300.))
         });
 
         cx.background_executor.advance_clock(*ANIMATION_DURATION);

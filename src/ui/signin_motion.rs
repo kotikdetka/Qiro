@@ -128,6 +128,17 @@ impl Look {
             ..Self::at(elapsed, true)
         }
     }
+
+    /// The logo with `side`, standing in its place.
+    pub(super) fn logo(self, side: f32, cx: &App) -> impl IntoElement + use<> {
+        let ring = cx.theme().primary;
+        canvas(
+            |_, _, _| {},
+            move |place, _, window, _| paint_logo(place, self, ring, window),
+        )
+        .flex_none()
+        .size(px(side))
+    }
 }
 
 impl QiroApp {
@@ -167,19 +178,37 @@ impl QiroApp {
                 (now, false)
             }
         };
-        let elapsed = if interface_animations_off() || cx.reduce_motion() {
-            ENTRANCE
-        } else {
-            elapsed_since(since, now)
-        };
-        if elapsed < ENTRANCE {
-            self.request_app_tick_to_end(60, cx);
-        }
+        let elapsed = self.entrance_elapsed(Some(since), cx);
         if replay {
             Look::replay(elapsed)
         } else {
             Look::at(elapsed, dark)
         }
+    }
+
+    /// The entrance played since `since`, over when there is none (the
+    /// first-run welcome's first page).
+    pub(super) fn entrance_look(
+        &mut self,
+        since: Option<Instant>,
+        dark: bool,
+        cx: &mut Context<Self>,
+    ) -> Look {
+        Look::at(self.entrance_elapsed(since, cx), dark)
+    }
+
+    /// How long the entrance has run; asks for frames while it does.
+    fn entrance_elapsed(&mut self, since: Option<Instant>, cx: &mut Context<Self>) -> Duration {
+        let elapsed = match since {
+            Some(since) if !interface_animations_off() && !cx.reduce_motion() => {
+                elapsed_since(since, cx.background_executor().now())
+            }
+            _ => ENTRANCE,
+        };
+        if elapsed < ENTRANCE {
+            self.request_app_tick_to_end(60, cx);
+        }
+        elapsed
     }
 
     /// The logo with `side` at its place on this step, as far as `look`

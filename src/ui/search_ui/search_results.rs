@@ -241,9 +241,6 @@ impl QiroApp {
             .when_some(confirm, |this, confirm| {
                 this.child(self.search_confirm_row(confirm, cx))
             })
-            .when_some(self.search_community_filter_chips(cx), |this, chips| {
-                this.child(chips)
-            })
             .when(waiting, |this| {
                 this.child(crate::ui::scroll_load::waiting_block("search-waiting"))
             })

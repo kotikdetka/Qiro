@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::ui::status_note::StatusNote;
+use qiro::premium_hub::PremiumFeature;
 use qiro::premium_hub::promo::{PreviewOpen, PromoFeature, PromoPage};
 
 /// The pages the overview leads to have an arrow back to it.
@@ -21,6 +22,15 @@ fn promo_page_has_back(app: &QiroApp) -> bool {
 }
 
 impl QiroApp {
+    /// Whether the page on show is a preview with a stage.
+    fn promo_on_stage(&self) -> bool {
+        matches!(
+            self.promo_page(),
+            PromoPage::Preview { feature, .. }
+                if feature != PromoFeature::Premium(PremiumFeature::UpgradedStories)
+        )
+    }
+
     /// The Premium page (tdesktop `Settings::ShowPremium` with no ref).
     pub(in crate::ui) fn open_premium(&mut self, cx: &mut Context<Self>) {
         self.open_premium_from("", cx);
@@ -133,7 +143,15 @@ impl QiroApp {
                 .session()
                 .is_some_and(|session| session.payments.hub.premium_status().is_some());
             let dialog = dialog.overlay(true);
-            let dialog = if overview && status {
+            // A preview starts with its stage, edge to edge, which holds the
+            // round buttons (`preview_stage.rs`).
+            let staged = this.promo_on_stage();
+            let dialog = if staged {
+                dialog
+                    .accessible_name(this.promo_title())
+                    .close_button(false)
+                    .p_0()
+            } else if overview && status {
                 dialog.title(this.status_dialog_title())
             } else {
                 dialog.title(crate::ui::shell::dialog_title(this.promo_title()))
@@ -154,7 +172,7 @@ impl QiroApp {
                         }
                     },
                 ))
-                .when(promo_page_has_back(this), |dialog| {
+                .when(!staged && promo_page_has_back(this), |dialog| {
                     dialog.on_back(cx.listener(|this, _, _, cx| {
                         this.set_promo_page(PromoPage::Overview, cx);
                     }))

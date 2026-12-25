@@ -54,7 +54,9 @@ impl QiroApp {
         // The demo list holds people only: one of them stands in for the bot.
         if matches!(pick, Pick::Bot)
             && let Some(user) = session.chats.values().find_map(|chat| match &chat.kind {
-                ChatKind::Private { user_id } => Some(user_id.0),
+                ChatKind::Private { user_id } if session.users.contains_key(&user_id.0) => {
+                    Some(user_id.0)
+                }
                 _ => None,
             })
             && let Some(user) = session.users.get_mut(&user)

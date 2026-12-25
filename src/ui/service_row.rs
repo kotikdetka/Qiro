@@ -189,7 +189,7 @@ fn birthday_card(
         .gap_2()
         .px_4()
         .py_2()
-        .rounded_xl()
+        .rounded(px(22.))
         .bg(cx.theme().secondary.opacity(0.85))
         .text_color(cx.theme().secondary_foreground)
         .child(table)

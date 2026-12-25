@@ -16,7 +16,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         let search = &self.session.search.search;
         let now = crate::local_time::now_unix();
         SearchMessagesFilters {
-            community_id: search.community_filter,
+            community_id: None,
             chat_type: search.filters.chat_type(),
             media: search.filters.media(),
             min_date: search.filters.date.min_date(now),

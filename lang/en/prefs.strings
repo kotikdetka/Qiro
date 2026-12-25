@@ -65,6 +65,10 @@
 "lng_months#one" = "{count} month";
 "lng_months#other" = "{count} months";
 "lng_mute_menu_unmute" = "Unmute";
+"lng_notification_exceptions_add" = "Add an exception";
+"lng_notification_exceptions_clear" = "Delete all exceptions";
+"lng_notification_exceptions_clear_sure" = "Are you sure you want to delete all exceptions?";
+"lng_notification_exceptions_clear_button" = "Delete";
 "lng_notification_exceptions_muted" = "Muted";
 "lng_notification_exceptions_unmuted" = "Unmuted";
 "lng_notification_reactions" = "Reactions";
@@ -233,8 +237,6 @@
 "qro_prefs_access_to_your_chats_will" = "Access to your chats will be lost forever. All existing chats will see you as Deleted Account. Using the same phone number will create a new account.";
 "qro_prefs_account" = "Account";
 "qro_prefs_add_group" = "Add group…";
-"qro_prefs_add_to_privacy_exceptions" = "Add {title} to privacy exceptions";
-"qro_prefs_add_to_privacy_exceptions_2" = "Add {name} to privacy exceptions";
 "qro_prefs_add_user" = "Add user…";
 "qro_prefs_all_links" = "All links";
 "qro_prefs_allow_the_device_displaying_this" = "Allow the device displaying this QR code to sign in to your Telegram account? It will have access to your cloud chats.";
@@ -260,7 +262,6 @@
 "qro_prefs_autostart_flatpak" = "To start Qiro when you log in, add it to the startup apps in your desktop settings.";
 "qro_prefs_back" = "Back";
 "qro_prefs_block" = "Block…";
-"qro_prefs_block_2" = "Block {name}";
 "qro_prefs_blocked_users" = "Blocked users";
 "qro_prefs_bold" = "Bold";
 "qro_prefs_bottom_left" = "Bottom left";
@@ -283,9 +284,8 @@
 "qro_prefs_check" = "Check";
 "qro_prefs_check_spelling" = "Check spelling";
 "qro_prefs_checking_two_step_verification_status" = "Checking two-step verification status…";
-"qro_prefs_choose_a_contact" = "Choose a contact:";
-"qro_prefs_choose_a_contact_to_block" = "Choose a contact to block:";
-"qro_prefs_choose_a_group" = "Choose a group:";
+"qro_prefs_choose_a_contact" = "Choose a contact";
+"qro_prefs_choose_a_group" = "Choose a group";
 "qro_prefs_choose_the_types_of_gifts" = "Choose the types of gifts that you accept. Changing them needs Telegram Premium.";
 "qro_prefs_clear_formatting" = "Clear formatting";
 "qro_prefs_clear_saved_payment_shipping_info" = "Clear saved payment/shipping info…";
@@ -670,7 +670,6 @@
 "qro_prefs_reset" = "Reset";
 "qro_prefs_reset_all" = "Reset all";
 "qro_prefs_reset_all_notification_settings_to" = "Reset all notification settings to the server defaults? This cannot be undone.";
-"qro_prefs_reset_to_default" = "Reset to default";
 "qro_prefs_reset_zoom" = "Reset zoom";
 "qro_prefs_resetting_all_notification_settings" = "Resetting all notification settings…";
 "qro_prefs_retry" = "Retry";

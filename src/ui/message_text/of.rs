@@ -11,7 +11,7 @@ impl FooterMeta {
     ) -> Self {
         Self {
             date: message.date,
-            delivery: DeliveryView::of(message.pending(), receipt),
+            delivery: DeliveryView::of(message.send, receipt),
             views,
             signature,
             edited: message.extras.edit_date > 0,
@@ -145,6 +145,19 @@ mod tests {
     };
     use qiro::forward_drag::ForwardDrag;
     use qiro::ids::{ChatId, MessageId};
+
+    #[test]
+    fn a_failed_send_is_never_drawn_as_on_its_way() {
+        use qiro::state::{OutboxReceiptView, SendState};
+        let failed = SendState::Failed { can_retry: true };
+        for receipt in [
+            OutboxReceiptView::None,
+            OutboxReceiptView::Sent,
+            OutboxReceiptView::Read,
+        ] {
+            assert_eq!(DeliveryView::of(failed, receipt), DeliveryView::Failed);
+        }
+    }
 
     struct Footer(FooterMeta);
 

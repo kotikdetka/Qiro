@@ -12,9 +12,12 @@ use crate::ui::status_note::StatusNote;
 use crate::ui::*;
 use gpui_kit::*;
 use qiro::composer::{ComposerEdit, ComposerReplyTo, ForwardDraft};
+use qiro::diagnostics::DiagnosticSink;
 use qiro::ids::{ChatId, MessageId, UserId};
 use qiro::state::MessageReactionsState;
+use qiro::telegram::client::copy_and_parse;
 use qiro::telegram::envelope::ChatKind;
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 register_demos![
@@ -42,6 +45,12 @@ register_demos![
         "screenshot demo — pin / unpin (injected updateMessageIsPinned)"
     )
     .setup(QiroApp::demo_ready_pin),
+    // Two sends that failed: one the server lets the reader repeat, one not.
+    DemoSpec::chats(
+        "ready-failed-send",
+        "screenshot demo — messages that were not sent (injected)"
+    )
+    .setup(QiroApp::demo_ready_failed_send),
     // Emoji react / unreact + chips (injected, no live Telegram).
     DemoSpec::chats(
         "ready-reactions",
@@ -169,6 +178,27 @@ impl QiroApp {
         self.set_note(StatusNote::silent(
             "screenshot demo — pin · unpin · pinned bar",
         ));
+    }
+
+    fn demo_ready_failed_send(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = self.demo_session.as_mut() else {
+            return;
+        };
+        let date = i32::try_from(qiro::local_time::now_unix()).unwrap_or(0) - 120;
+        self.demo_ui.seq.store(session.last_seq, Ordering::SeqCst);
+        let sink: Arc<dyn DiagnosticSink> = self.demo_ui.sink.clone();
+        for (id, text, can_retry) in [
+            (901, "Are you coming tonight?", true),
+            (902, "Call me", false),
+        ] {
+            let json = format!(
+                r#"{{"@type":"updateNewMessage","message":{{"id":{id},"chat_id":11,"is_outgoing":true,"date":{date},"sending_state":{{"@type":"messageSendingStateFailed","can_retry":{can_retry}}},"content":{{"@type":"messageText","text":{{"@type":"formattedText","text":"{text}","entities":[]}}}}}}}}"#
+            );
+            if let Some(owned) = copy_and_parse(&json, &self.demo_ui.seq, &sink) {
+                session.apply(owned);
+            }
+        }
+        cx.notify();
     }
 
     fn demo_ready_reactions(&mut self, _window: &mut Window, _cx: &mut Context<Self>) {

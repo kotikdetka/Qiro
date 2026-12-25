@@ -113,7 +113,7 @@ fn with_cover<R>(id: &'static str, glyph: bool, f: impl FnOnce(&mut Cover, f64) 
     })
 }
 
-fn mix(a: u32, b: u32, k: f32) -> Hsla {
+pub(super) fn mix(a: u32, b: u32, k: f32) -> Hsla {
     let (a, b) = (rgb(a), rgb(b));
     Rgba {
         r: a.r + (b.r - a.r) * k,

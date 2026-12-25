@@ -5,11 +5,10 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::chat_row::chat_avatar;
+use super::chrome::person_row::{PERSON_AVATAR, Pick, pick_row};
 use super::shell::{DialogKind, QiroShell};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::*;
 use gpui_kit::*;
@@ -184,37 +183,25 @@ impl QiroApp {
             .invite_to_bot_people()
             .into_iter()
             .map(|(user_id, name)| {
-                let photo = self
-                    .session()
-                    .and_then(|session| session.user_photo_path(user_id))
-                    .map(std::path::PathBuf::from);
                 let checked = invite.is_picked(user_id);
-                div()
-                    .id(SharedString::from(format!("invite-to-bot-row-{user_id}")))
-                    .debug_selector(move || format!("invite-to-bot-row-{user_id}"))
-                    .flex()
-                    .items_center()
-                    .gap(px(16.))
-                    .px_2()
-                    .py(px(7.))
-                    .rounded(px(16.))
-                    .cursor_pointer()
-                    .hover(|row| row.bg(cx.theme().secondary))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                let avatar = self.user_avatar(user_id, &name, PERSON_AVATAR);
+                let pick = Pick {
+                    name: name.into(),
+                    ticked: checked,
+                    disabled: busy,
+                    ..Pick::default()
+                };
+                pick_row(
+                    ("invite-to-bot-row", user_id as u64),
+                    user_id as u64,
+                    avatar,
+                    pick,
+                    cx.listener(move |this, _: &bool, _, cx| {
                         this.toggle_invite_pick(user_id, checked, cx);
-                    }))
-                    .child(chat_avatar(&name, photo.as_deref(), 42.))
-                    .child(crate::ui::chrome::person_row::person_lines(
-                        name, "", false, cx,
-                    ))
-                    .child(
-                        Checkbox::new(SharedString::from(format!("invite-to-bot-tick-{user_id}")))
-                            .checked(checked)
-                            .disabled(busy)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.toggle_invite_pick(user_id, checked, cx);
-                            })),
-                    )
+                    }),
+                    cx,
+                )
+                .debug_selector(move || format!("invite-to-bot-row-{user_id}"))
             })
             .collect::<Vec<_>>();
         div()

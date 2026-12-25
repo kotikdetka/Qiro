@@ -389,7 +389,7 @@ impl QiroApp {
             MenuAct::Stories => {
                 if let Some(item) = item {
                     self.close_story_viewer(cx);
-                    self.open_story_page(item.chat_id, window, cx);
+                    self.open_stories_profile(item.chat_id, window, cx);
                 }
             }
             MenuAct::React => self.toggle_story_reaction_picker(cx),

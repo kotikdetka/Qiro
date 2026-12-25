@@ -17,6 +17,7 @@ use crate::ui::shell::DialogKind;
 use crate::ui::status_note::StatusNote;
 use geolocation::{PromptGate, Receiver};
 use gpui_kit::*;
+use qiro::connect::SEARCH_DEBOUNCE;
 use qiro::ids::ChatId;
 use qiro::lang::{keys, tr};
 use qiro::location_picker::{GeoOutcome, GeoPoint, LocationSharing, MapView, Venue, country};
@@ -29,8 +30,7 @@ use std::time::Duration;
 const SETTLE_DELAY: Duration = Duration::from_millis(500);
 /// tdesktop `kResolveAddressDelay`.
 const RESOLVE_ADDRESS_DELAY: Duration = Duration::from_secs(3);
-/// tdesktop `kSearchDebounceDelay`.
-const SEARCH_DEBOUNCE: Duration = Duration::from_millis(900);
+
 const LOCATE_TIMEOUT: Duration = Duration::from_secs(30);
 const GEOCODE_TIMEOUT: Duration = Duration::from_secs(15);
 

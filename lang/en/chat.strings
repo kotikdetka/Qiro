@@ -145,7 +145,6 @@
 "qro_chat_ai_rewriting_the_blocks" = "AI rewriting the blocks…";
 "qro_chat_ai_tools_unavailable_here" = "AI tools unavailable here";
 "qro_chat_all" = "All {total}";
-"qro_chat_all_chats" = "✓ All chats";
 "qro_chat_also_delete_for" = "Also delete for {first_name}";
 "qro_chat_and_are_typing" = "{first} and {second} are typing";
 "qro_chat_archive" = "Archive";
@@ -170,7 +169,7 @@
 "qro_chat_chat" = "Chat";
 "qro_chat_chat_actions" = "Chat actions";
 "qro_chat_chat_selected" = "Chat selected";
-"qro_chat_check" = "☑ Check";
+"qro_chat_check" = "Check";
 "qro_chat_checking_the_video_send_again" = "Checking the video… send again in a moment";
 "qro_chat_choose_a_topic" = "Choose a topic";
 "qro_chat_choose_file" = "Choose File";
@@ -293,7 +292,7 @@
 "qro_chat_emoji_word_none" = "No emoji for this word";
 "qro_chat_enter_a_link" = "Enter a link";
 "qro_chat_enter_a_valid_link" = "Enter a valid link";
-"qro_chat_failed_to_send_right_click" = "⚠ Failed to send — right-click → Retry send";
+"qro_chat_failed_to_send" = "Not sent";
 "qro_chat_fetching_message_link" = "Fetching message link…";
 "qro_chat_filename_copied" = "Filename copied";
 "qro_chat_fix" = "✨ Fix";
@@ -407,7 +406,6 @@
 "qro_chat_photo_copied" = "Photo copied";
 "qro_chat_photo_or_video" = "Photo or video";
 "qro_chat_pick_a_date_and_time" = "Pick a date and time";
-"qro_chat_pick_a_date_and_time_2" = "Pick a date and time";
 "qro_chat_pick_a_topic_from_the" = "Pick a topic from the list to read and write in it.";
 "qro_chat_pinned_message" = "Pinned message #{count_index}";
 "qro_chat_pinned_messages" = "Pinned messages";

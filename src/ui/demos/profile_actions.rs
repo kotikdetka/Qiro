@@ -182,6 +182,8 @@ impl QiroApp {
             ));
             apply_all(session, &self.demo_ui.sink, &self.demo_ui.seq, &jsons);
         }
+        #[cfg(feature = "demo-capture")]
+        self.demo_profile_stories(PROFILE_USER, false);
         self.open_info_panel_target(InfoPanelTarget::User(PROFILE_USER), window, cx);
         self.set_note(StatusNote::silent("screenshot demo — contact profile"));
         cx.notify();
