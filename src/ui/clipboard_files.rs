@@ -156,14 +156,13 @@ fn percent_decode(input: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{paths_from_text_with, percent_decode};
+    use super::{pasted_picture, paths_from_text_with, percent_decode};
     use std::path::{Path, PathBuf};
 
     fn always(_: &Path) -> bool {
         true
     }
 
-    #[cfg(not(windows))]
     #[test]
     fn a_pasted_bmp_becomes_a_png() {
         let mut bmp = std::io::Cursor::new(Vec::new());
