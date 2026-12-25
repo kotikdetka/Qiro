@@ -97,12 +97,15 @@ pub fn get_gift_auction_acquired_gifts(extra: RequestId, gift_id: i64) -> String
     .to_string()
 }
 
-/// `getGiftUpgradePreview regular_gift_id`. Answer `giftUpgradePreview`.
+/// `getUpgradedGiftVariants`: every model (upgraded and crafted), symbol and
+/// backdrop of a collection. Answer `giftUpgradeVariants`.
 pub fn get_gift_upgrade_preview(extra: RequestId, gift_id: i64) -> String {
     json!({
-        "@type": "getGiftUpgradePreview",
+        "@type": "getUpgradedGiftVariants",
         "@extra": extra.as_extra(),
         "regular_gift_id": gift_id.to_string(),
+        "return_upgrade_models": true,
+        "return_craft_models": true,
     })
     .to_string()
 }

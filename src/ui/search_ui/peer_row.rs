@@ -31,7 +31,7 @@ pub(in crate::ui) fn search_section_heading(text: impl Into<SharedString>, cx: &
         .px(px(14.))
         .text_size(px(13.))
         .text_color(cx.theme().muted_foreground)
-        .child(text.into())
+        .child(div().min_w_0().truncate().child(text.into()))
 }
 
 /// The grey text link at the right of a section's title (`searchedBarLink`).

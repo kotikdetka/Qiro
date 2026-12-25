@@ -1,5 +1,5 @@
 //! Gift auctions: the about, info, send, bought, change-recipient,
-//! variants and "Active Auctions" boxes and the chat-list bar (tdesktop
+//! and "Active Auctions" boxes and the chat-list bar (tdesktop
 //! `boxes/star_gift_auction_box.cpp`,
 //! `dialogs/suggestions/suggestion_gift_auctions.cpp`). The bid box is in
 //! `gift_auction_bid.rs`.
@@ -23,11 +23,11 @@ use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::gift_market::{
-    AuctionPhase, AuctionState, about_features, active_row, auction_bar, average_tooltip,
-    bought_link, bought_title, change_recipient_text, info_rows, join_button, nice_countdown,
-    seconds_left, send_about, set_auction_about_shown, variants_link,
+    AttributeKind, AuctionPhase, AuctionState, GiftTraits, about_features, active_row, auction_bar,
+    average_tooltip, bought_link, bought_title, change_recipient_text, info_rows, join_button,
+    nice_countdown, seconds_left, send_about, set_auction_about_shown, variants_link,
 };
-use qiro::lang::{keys, tr, tr_with, trn_decimal};
+use qiro::lang::{keys, tr, tr_with};
 use qiro::local_time::now_unix;
 use qiro::premium_hub::group_digits;
 use qiro::state::Session;
@@ -112,6 +112,13 @@ fn auction_cover(
         )
 }
 
+/// Table rows whose values may name Stars.
+fn starred(rows: Vec<(String, String)>) -> Vec<(String, AnyElement)> {
+    rows.into_iter()
+        .map(|(label, value)| (label, super::earn::star_text(value)))
+        .collect()
+}
+
 impl QiroApp {
     fn auction_state(&self, gift_id: i64) -> Option<&AuctionState> {
         self.session()?.payments.gift_market.auctions.get(&gift_id)
@@ -125,7 +132,7 @@ impl QiroApp {
     }
 
     /// "Couldn't load this list." with a Retry button.
-    fn retry_line(
+    pub(super) fn retry_line(
         &self,
         id: &'static str,
         retry: impl Fn(&mut Self, &mut Context<Self>) + 'static,
@@ -274,7 +281,7 @@ impl QiroApp {
                 })),
         );
         let rows = info_rows(state, now, |date| format_unix_date_time(i64::from(date)));
-        body = body.child(super::ton_wallet_details::facts(rows));
+        body = body.child(super::ton_wallet_details::facts(starred(rows)));
         if let AuctionPhase::Finished(done) = &state.phase
             && done.average_price > 0
         {
@@ -298,18 +305,21 @@ impl QiroApp {
                 .previews
                 .get(&gift_id)
                 .and_then(Fetch::data)
-            && !preview.models.is_empty()
+            && preview.upgrade_models().next().is_some()
         {
+            let collection = title.clone();
             body = body.child(
                 Button::new("auction-variants")
                     .label(format!(
                         "{} \u{203A}",
-                        variants_link(preview.models.len() as i32)
+                        variants_link(preview.upgrade_models().count() as i32)
                     ))
                     .ghost()
                     .small()
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.market_push(MarketBox::Variants { gift_id }, cx);
+                        let traits =
+                            GiftTraits::new(gift_id, collection.clone(), AttributeKind::Model);
+                        this.open_gift_traits(traits, cx);
                     })),
             );
         }
@@ -534,75 +544,11 @@ impl QiroApp {
                                 ("n", &gift.round.to_string()),
                             ],
                         )))
-                        .child(super::ton_wallet_details::facts(rows));
+                        .child(super::ton_wallet_details::facts(starred(rows)));
                 }
             }
         }
         BoxView::new(bought_title(count), body)
-    }
-
-    pub(super) fn variants_box(&mut self, gift_id: i64, cx: &mut Context<Self>) -> BoxView {
-        let roots = self.media_display_roots();
-        let Some(session) = self.session() else {
-            return BoxView::new(tr(keys::AUCTION_PREVIEW_MODELS_BUTTON), div());
-        };
-        let muted = cx.theme().muted_foreground;
-        let mut body = div().flex().flex_col().gap_3();
-        let previews = session.payments.gift_market.previews.get(&gift_id);
-        if previews.is_some_and(|fetch| fetch.error().is_some()) {
-            body = body.child(self.retry_line(
-                "variants-retry",
-                move |this, cx| {
-                    if let Some(live) = this.live.as_mut() {
-                        let _ = live.driver.fetch_gift_upgrade_preview(gift_id);
-                    }
-                    cx.notify();
-                },
-                cx,
-            ));
-        }
-        if let Some(preview) = previews.and_then(Fetch::data) {
-            let count = preview.models.len();
-            body = body.child(div().text_sm().text_color(muted).child(trn_decimal(
-                keys::Q_LEFTOVERS_COLLECTIBLE_MODELS,
-                count as i64,
-            )));
-            let mut grid = super::gift_market_ui::collectible_grid();
-            for (ix, model) in preview.models.iter().enumerate() {
-                grid = grid.child(
-                    div()
-                        .p_2()
-                        .rounded(px(16.))
-                        .bg(cx.theme().secondary)
-                        .flex()
-                        .flex_col()
-                        .items_center()
-                        .gap_1()
-                        .child(self.gift_sticker(
-                            ("variant-model", ix as u64),
-                            model.sticker.as_ref(),
-                            64.,
-                            &roots,
-                            cx,
-                        ))
-                        .child(
-                            div()
-                                .text_xs()
-                                .font_semibold()
-                                .truncate()
-                                .child(model.name.clone()),
-                        )
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(muted)
-                                .child(model.rarity.label()),
-                        ),
-                );
-            }
-            body = body.child(grid);
-        }
-        BoxView::new(tr(keys::AUCTION_PREVIEW_MODELS_BUTTON), body).wide()
     }
 
     /// Raise the bid of one of the active auctions.
@@ -700,7 +646,7 @@ impl QiroApp {
                                             } else {
                                                 success().into()
                                             })
-                                            .child(text),
+                                            .child(super::earn::star_text(text)),
                                     ),
                             ),
                     )

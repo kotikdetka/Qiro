@@ -173,6 +173,7 @@ impl QiroApp {
     pub(in crate::ui) fn round_sound_started(&mut self, key: (i64, i64), cx: &mut App) {
         if self.players.inline_videos.is_sounding(key) {
             self.sound_starts(cx);
+            self.pause_for_video();
         }
     }
 

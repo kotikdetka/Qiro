@@ -176,7 +176,11 @@ impl QiroApp {
                         .justify_between()
                         .text_sm()
                         .child(div().child(tr(keys::PAYMENTS_TOTAL_LABEL)))
-                        .child(div().font_semibold().child(total)),
+                        .child(
+                            div()
+                                .font_semibold()
+                                .child(crate::ui::earn::star_text(total)),
+                        ),
                 );
             if let PaymentReceiptKind::Regular {
                 currency,

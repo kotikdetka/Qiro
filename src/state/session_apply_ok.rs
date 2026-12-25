@@ -37,6 +37,7 @@ impl Session {
         }
         if let Some(pending) = pending {
             self.decision_settled(pending.id);
+            self.bots.oauth.code_matched(pending.id);
             self.groups.member_action_confirmed(pending.id);
         }
         if pending.map(|p| p.purpose) == Some(RequestPurpose::RemoveSavedNotificationSound) {

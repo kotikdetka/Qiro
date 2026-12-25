@@ -90,8 +90,6 @@
 "qro_leftovers_call_problem_silent_local" = "Silent — I couldn't hear the other side";
 "qro_leftovers_call_problem_silent_remote" = "Silent — the other side couldn't hear me";
 "qro_leftovers_clear_selected_sure" = "Clear {count} selected {kind} ({size})?";
-"qro_leftovers_collectible_models#one" = "This collectible features {count} unique model.";
-"qro_leftovers_collectible_models#other" = "This collectible features {count} unique models.";
 "qro_leftovers_convert_gift_sure" = "Convert this gift to {count} Stars? The gift will be removed from your profile. This cannot be undone.";
 "qro_leftovers_could_not_load_history" = "Couldn't load history";
 "qro_leftovers_could_not_load_media" = "Couldn't load {tab}.";

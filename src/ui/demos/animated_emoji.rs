@@ -1,7 +1,7 @@
 //! Screenshot demo: messages of only emoji drawn as stickers (injected, no
 //! live Telegram). An incoming lone emoji (`messageAnimatedEmoji`, the demo
-//! hand), the same emoji sent with a skin tone, and messages of two and
-//! three custom emoji. `QIRO_DEMO_EMOJI_TONE=<0-6>` picks the outgoing
+//! hand), the same emoji sent with a skin tone, messages of two and three
+//! custom emoji, and a sent picture built of them. `QIRO_DEMO_EMOJI_TONE=<0-6>` picks the outgoing
 //! one's `fitzpatrick_type` (4 by default).
 #![deny(clippy::indexing_slicing)]
 
@@ -52,11 +52,15 @@ pub(super) fn hand_message_json(id: i64, outgoing: bool, emoji: &str, fitz: i32)
     )
 }
 
-/// A text message of custom emoji `ids`, each over "⭐".
-fn custom_message_json(id: i64, ids: &[i64]) -> String {
-    let text = "⭐".repeat(ids.len());
-    let entities: Vec<String> = (0..)
-        .zip(ids)
+/// A text message of `rows` lines of custom emoji `ids`, each over "⭐".
+fn custom_message_json(id: i64, ids: &[i64], rows: usize, outgoing: bool) -> String {
+    let text = vec!["⭐".repeat(ids.len()); rows].join("\\n");
+    let entities: Vec<String> = (0..rows)
+        .flat_map(|row| {
+            (row * (ids.len() + 1)..)
+                .zip(ids)
+                .collect::<Vec<(usize, &i64)>>()
+        })
         .map(|(index, emoji)| {
             format!(
                 r#"{{"@type":"textEntity","offset":{index},"length":1,"type":{{"@type":"textEntityTypeCustomEmoji","custom_emoji_id":"{emoji}"}}}}"#
@@ -64,7 +68,7 @@ fn custom_message_json(id: i64, ids: &[i64]) -> String {
         })
         .collect();
     format!(
-        r#"{{"@type":"updateNewMessage","message":{{"id":{id},"chat_id":{CHAT},"date":1760000000,"is_outgoing":false,"content":{{"@type":"messageText","text":{{"@type":"formattedText","text":"{text}","entities":[{}]}}}}}}}}"#,
+        r#"{{"@type":"updateNewMessage","message":{{"id":{id},"chat_id":{CHAT},"date":1760000000,"is_outgoing":{outgoing},"content":{{"@type":"messageText","text":{{"@type":"formattedText","text":"{text}","entities":[{}]}}}}}}}}"#,
         entities.join(",")
     )
 }
@@ -110,8 +114,9 @@ impl QiroApp {
             ),
             hand_message_json(FIRST_MESSAGE, false, "👋", 0),
             hand_message_json(FIRST_MESSAGE + 1, true, "👋🏽", tone),
-            custom_message_json(FIRST_MESSAGE + 2, &[a, b]),
-            custom_message_json(FIRST_MESSAGE + 3, &[a, b, c]),
+            custom_message_json(FIRST_MESSAGE + 2, &[a, b], 1, false),
+            custom_message_json(FIRST_MESSAGE + 3, &[a, b, c], 1, false),
+            custom_message_json(FIRST_MESSAGE + 4, &[a, b, c, a, b, c, a], 5, true),
         ];
         for json in updates {
             if let Some(owned) = copy_and_parse(&json, &self.demo_ui.seq, &sink) {
@@ -124,7 +129,7 @@ impl QiroApp {
         if let Some(history) = session.histories.get_mut(&CHAT) {
             history
                 .messages
-                .retain(|id, _| (FIRST_MESSAGE..FIRST_MESSAGE + 4).contains(id));
+                .retain(|id, _| (FIRST_MESSAGE..FIRST_MESSAGE + 5).contains(id));
         }
         cx.notify();
     }

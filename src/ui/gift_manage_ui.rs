@@ -35,7 +35,7 @@ pub(super) fn hint(text: impl Into<SharedString>, cx: &App) -> Div {
     div()
         .text_xs()
         .text_color(cx.theme().muted_foreground)
-        .child(text.into())
+        .child(super::earn::star_text(text))
 }
 
 impl QiroApp {

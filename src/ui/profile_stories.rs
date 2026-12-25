@@ -14,9 +14,9 @@ use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::ids::ChatId;
-use qiro::lang::{keys, tr, tr_with};
+use qiro::lang::{keys, tr, tr_with, trn};
 use qiro::local_path::sandboxed_display_path;
-use qiro::state::{InfoPanelTarget, RequestPurpose, SharedMediaVisual, story_item};
+use qiro::state::{InfoPanelTarget, RequestPurpose, SharedMediaTab, SharedMediaVisual, story_item};
 use qiro::story_album_picker::AlbumPickerTarget;
 use qiro::story_page::{StoryPageOpKind, StoryPageOpState, story_page_op_label};
 use qiro::telegram::envelope::StoryContentView;
@@ -87,16 +87,41 @@ fn pill_shown(left: f32) -> f32 {
 }
 
 impl QiroApp {
-    /// The chat whose stories the open profile shows.
+    /// The chat whose stories the open profile spreads out: your own only.
+    /// Anyone else's are a row of the media card ([`Self::posts_count_row`]).
     pub(super) fn profile_stories_chat(&self) -> Option<ChatId> {
         match self.shown_info_target()? {
             // A private chat's id is its user's.
-            InfoPanelTarget::User(user_id) => Some(ChatId(user_id)),
-            InfoPanelTarget::Supergroup(_) | InfoPanelTarget::BasicGroup(_) => {
-                self.session()?.info_panel_chat()
+            InfoPanelTarget::User(user_id) if self.session()?.my_user_id == Some(user_id) => {
+                Some(ChatId(user_id))
             }
             _ => None,
         }
+    }
+
+    /// "5 posts" in the media card of a channel's or another person's
+    /// profile; a click opens them in the gallery.
+    pub(super) fn posts_count_row(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if self.profile_stories_chat().is_some() {
+            return None;
+        }
+        let session = self.session()?;
+        let chat = session.info_target_chat(self.shown_info_target()?)?;
+        let count = session.stories.chat_page_stories.get(&chat.0)?.total_count;
+        (count > 0).then(|| {
+            super::pressable::profile_row(
+                "info-posts-count",
+                Icon::empty().path("icons/media-stories.svg"),
+                trn(keys::PROFILE_POSTS, count),
+                false,
+                cx,
+            )
+            .test_support()
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.open_shared_media_tab(SharedMediaTab::Stories, cx);
+            }))
+            .into_any_element()
+        })
     }
 
     /// Your own profile, or a channel you post stories to.
@@ -119,10 +144,34 @@ impl QiroApp {
         (of == chat.0 && known).then_some(album)
     }
 
-    /// The stories block of a profile; `None` when there is nothing of it.
-    pub(super) fn profile_stories_section(
+    /// The stories block of your own profile; `None` when there is nothing
+    /// of it.
+    pub(super) fn profile_stories_section(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let chat = self.profile_stories_chat()?;
+        let posted = self
+            .session()?
+            .stories
+            .chat_page_stories
+            .get(&chat.0)
+            .map(|posted| posted.story_ids.clone())
+            .unwrap_or_default();
+        let section = self.stories_block(chat, posted, cx)?;
+        after_layout(cx, |this, cx| this.profile_stories_more(false, cx));
+        Some(
+            div()
+                .child(section)
+                // The floating button never covers the last row for good.
+                .child(div().h(px(PILL_HEIGHT + 8.)).flex_none())
+                .into_any_element(),
+        )
+    }
+
+    /// The archive row, the album chips and the grid of `posted`, or of the
+    /// chosen album.
+    pub(super) fn stories_block(
         &self,
         chat: ChatId,
+        posted: Vec<i32>,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let stories = &self.session()?.stories;
@@ -131,11 +180,6 @@ impl QiroApp {
             .archived_stories
             .get(&chat.0)
             .map_or(0, |archived| archived.total_count);
-        let posted: Vec<i32> = stories
-            .chat_page_stories
-            .get(&chat.0)
-            .map(|posted| posted.story_ids.clone())
-            .unwrap_or_default();
         let albums: Vec<(i32, SharedString)> = stories
             .albums
             .get(&chat.0)
@@ -223,11 +267,6 @@ impl QiroApp {
                     })),
             );
         }
-        if editable {
-            // The floating button never covers the last row for good.
-            section = section.child(div().h(px(PILL_HEIGHT + 8.)).flex_none());
-        }
-        after_layout(cx, |this, cx| this.profile_stories_more(false, cx));
         Some(section.into_any_element())
     }
 

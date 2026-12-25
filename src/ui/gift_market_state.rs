@@ -37,8 +37,6 @@ pub(crate) enum MarketBox {
     ChangeRecipient { gift_id: i64 },
     /// "{n} Active Auctions" from the chat-list bar.
     ActiveAuctions,
-    /// The models a collectible of this gift can get.
-    Variants { gift_id: i64 },
     /// "Gift Crafting": how crafting works, before the craft box.
     CraftInfo,
     /// "Craft Gift": the slots of `session.payments.gift_market.craft`,
@@ -258,6 +256,11 @@ pub(crate) struct GiftMarketUi {
     /// Where the craft stands: the gift its boxes were opened for, and the
     /// forge once it runs.
     pub(super) craft: CraftStage,
+    /// The resale box's scroll, and the length its next page was asked at.
+    pub(super) resale_scroll: gpui_kit::ScrollHandle,
+    pub(super) resale_asked: super::scroll_load::Asked,
+    /// The open box of models, backdrops and symbols.
+    pub(super) traits: Option<super::gift_traits_ui::TraitsBox>,
 }
 
 /// The craft flow of the open boxes: one value, so the forge cannot run
@@ -347,6 +350,9 @@ impl GiftMarketUi {
             #[cfg(test)]
             bar_opens: 0,
             craft: CraftStage::Idle,
+            traits: None,
+            resale_scroll: gpui_kit::ScrollHandle::new(),
+            resale_asked: Default::default(),
         }
     }
 

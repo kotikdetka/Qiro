@@ -7,9 +7,9 @@
 use super::app::QiroApp;
 use super::fragment_password::{PasswordBox, PasswordView, SecurityCheck};
 use super::gift_market_ui::collectible_tile;
-use super::gift_resale_buy::attribute_row;
 use super::gift_transfer_ui::{balance_hint, transfer_price};
 use super::message_text::kit_avatar_element;
+use super::profile_gift_box::{gift_table, trait_rows};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::input::Input;
@@ -403,28 +403,7 @@ fn confirm_peer_view(
         );
     }
     if let Some(c) = collectible {
-        body = body.child(
-            v_flex()
-                .gap_2()
-                .child(attribute_row(
-                    tr(keys::GIFT_RESALE_MODEL),
-                    &c.model.name,
-                    c.model.rarity,
-                    cx,
-                ))
-                .child(attribute_row(
-                    tr(keys::GIFT_RESALE_BACKDROP),
-                    &c.backdrop.name,
-                    c.backdrop.rarity,
-                    cx,
-                ))
-                .child(attribute_row(
-                    tr(keys::GIFT_RESALE_SYMBOL),
-                    &c.symbol.name,
-                    c.symbol.rarity,
-                    cx,
-                )),
-        );
+        body = body.child(v_flex().gap_2().child(gift_table(trait_rows(c, cx))));
     }
     let label = match &price {
         Some(price) => tr_with(keys::GIFT_TRANSFER_BUTTON_FOR, &[("price", price)]),

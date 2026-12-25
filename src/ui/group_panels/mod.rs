@@ -321,8 +321,7 @@ impl QiroApp {
                     || session.info_panel_target_for_chat(*chat_id) == open
             })
             .and_then(|chat_id| session.media.chat_media_counts.get(&chat_id.0));
-        // The stories are a grid of their own under this card
-        // (`profile_stories.rs`). The rest: gifts, then photos, videos, files, audio, links, polls, voice, GIFs.
+        // The posts lead (`posts_count_row`). The rest: gifts, then photos, videos, files, audio, links, polls, voice, GIFs.
         use qiro::state::{COUNT_KEY_GIFTS, COUNT_KEY_POLLS};
         let filters = qiro::telegram::requests::MEDIA_COUNT_FILTERS;
         let filter_key = |index: usize| filters.get(index).map(|(_, key)| *key);
@@ -377,6 +376,9 @@ impl QiroApp {
         }
         if let Some(gifts) = gifts_row {
             rows.insert(0, gifts);
+        }
+        if let Some(posts) = self.posts_count_row(cx) {
+            rows.insert(0, posts);
         }
         if groups_in_common > 0
             && let Some(InfoPanelTarget::User(user_id)) = self.shown_info_target()

@@ -87,6 +87,7 @@ pub mod skeleton;
 pub mod slider;
 pub mod speech;
 pub mod spinner;
+pub mod star_text;
 pub mod status_bar;
 pub mod stepper;
 pub mod switch;

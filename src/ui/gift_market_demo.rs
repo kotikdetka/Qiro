@@ -152,6 +152,24 @@ pub(super) fn resale_page() -> Value {
         "next_offset": "9"})
 }
 
+/// Every variant the gift may become, for its traits box.
+pub(super) fn upgrade_variants() -> qiro::gift_market::UpgradePreview {
+    let models: Vec<Value> = MODELS
+        .iter()
+        .cycle()
+        .take(14)
+        .map(|(id, name)| attribute("upgradedGiftModel", name, *id, 12))
+        .collect();
+    let symbols: Vec<Value> = ["Clover", "Star", "Moon", "Anchor", "Feather"]
+        .iter()
+        .zip(41..)
+        .map(|(name, id)| attribute("upgradedGiftSymbol", name, id, 8))
+        .collect();
+    let backdrops: Vec<Value> = (0..12).map(backdrop).collect();
+    qiro::gift_market::UpgradePreview::parse(&json!({
+        "models": models, "symbols": symbols, "backdrops": backdrops}))
+}
+
 /// The running auction: round 3 of 10, the user in fourth place.
 pub(super) fn auction_state(now: i64, my_bid: Option<i64>) -> Option<AuctionState> {
     let user_bid = my_bid.map_or(Value::Null, |stars| {

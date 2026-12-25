@@ -122,19 +122,39 @@ fn custom_emoji_lines_count_toward_the_size() {
         ("👍", Some(3)),
     ]);
     assert_eq!(emoji_media(&column, true).map(|m| m.side()), Some(58));
-    // Four on a line is past the table, and too many for large glyphs.
-    let four = custom(&[
-        ("😀", Some(1)),
-        ("🎉", Some(2)),
-        ("👍", Some(3)),
-        ("🔥", Some(4)),
-    ]);
-    assert_eq!(emoji_media(&four, true), None);
     // A plain emoji or a space among them: the large glyphs.
     let mixed = custom(&[("😀", Some(1)), ("🎉", None)]);
     assert_eq!(emoji_media(&mixed, true), Some(EmojiMedia::Glyphs));
     let spaced = custom(&[("😀", Some(1)), (" ", None), ("🎉", Some(2))]);
     assert_eq!(emoji_media(&spaced, true), Some(EmojiMedia::Glyphs));
+}
+
+/// A picture built of custom emoji has no bubble, whatever its size; one
+/// letter in it makes it text again.
+#[test]
+fn any_number_of_custom_emoji_is_drawn_without_text() {
+    for (count, side) in [(4, 43), (5, 43), (6, 27), (7, 27), (8, 20), (60, 20)] {
+        let line = custom(&vec![("😀", Some(1)); count]);
+        let media = emoji_media(&line, true).expect("only emoji");
+        assert_eq!(media.side(), side, "{count}");
+        assert!(!media.is_stickers());
+    }
+    let row = [("😀", Some(1)); 7];
+    let mut parts = row.to_vec();
+    for _ in 0..3 {
+        parts.push(("\n", None));
+        parts.extend(row);
+    }
+    let mosaic = emoji_media(&custom(&parts), true).expect("only emoji");
+    assert_eq!(mosaic.side(), 27);
+    assert_eq!(
+        mosaic,
+        EmojiMedia::CustomEmoji {
+            lines: vec![vec![1; 7]; 4]
+        }
+    );
+    parts.push(("a", None));
+    assert_eq!(emoji_media(&custom(&parts), true), None);
 }
 
 #[test]

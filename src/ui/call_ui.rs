@@ -12,6 +12,23 @@ use gpui_kit::*;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::state::{ActiveCall, CallRating, CallSummary, CallUpload};
 use qiro::telegram::envelope::CallState;
+/// One star of the call rating (tdesktop `callRatingStar`): a quiet outline
+/// in a 36 px button, filled in the accent up to the chosen one.
+fn rating_star(id: String, star: i32, filled: bool, cx: &App) -> Button {
+    let (glyph, ink) = if filled {
+        ("icons/premium/star.svg", cx.theme().primary)
+    } else {
+        ("icons/star.svg", cx.theme().muted_foreground)
+    };
+    Button::new(id)
+        .ghost()
+        .rounded_full()
+        .size(px(36.))
+        .p_0()
+        .accessibility_label(format!("{star} \u{2605}"))
+        .child(Icon::empty().path(glyph).size(px(24.)).text_color(ink))
+}
+
 impl QiroApp {
     /// Phase C1: call overlay — incoming / outgoing / active / ended
     /// call UI above everything else. **Signaling only**: when a call
@@ -709,11 +726,11 @@ impl QiroApp {
                     let mut stars = div().flex().gap_2();
                     for star in 1..=5 {
                         stars = stars.child(
-                            Button::new(format!("call-rate-{star}"))
-                                .label(format!("{star} ★"))
-                                .on_click(cx.listener(move |this, _, window, cx| {
+                            rating_star(format!("call-rate-{star}"), star, false, cx).on_click(
+                                cx.listener(move |this, _, window, cx| {
                                     this.open_rating_detail(star, window, cx);
-                                })),
+                                }),
+                            ),
                         );
                     }
                     card = card.child(stars).child(
@@ -765,11 +782,15 @@ impl QiroApp {
         let mut stars = div().flex().gap_2();
         for star in 1..=5 {
             stars = stars.child(
-                Button::new(format!("call-rate-pick-{star}"))
-                    .label(format!("{star} ★"))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.set_rating_stars(star, cx);
-                    })),
+                rating_star(
+                    format!("call-rate-pick-{star}"),
+                    star,
+                    star <= detail.stars,
+                    cx,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.set_rating_stars(star, cx);
+                })),
             );
         }
         let mut chips = div().flex().flex_wrap().gap_1();

@@ -683,6 +683,17 @@ pub(crate) fn parse_message(value: &Value) -> Result<ParsedMessage, ParseError> 
     let ghost_reply = int53(value.get("chat_id"))
         .ok()
         .and_then(|chat| crate::ghost_reply::unpack(ChatId(chat), &mut content));
+    let is_outgoing = value
+        .get("is_outgoing")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    if is_outgoing {
+        // Every way a message arrives passes here, so its bubble, viewer and
+        // player all show the picked original.
+        for path in files.iter().filter_map(ParsedFile::usable_path) {
+            crate::local_path::remember_own_file(path);
+        }
+    }
     Ok(ParsedMessage {
         sender: parse_message_sender(value.get("sender_id")).ok(),
         id: MessageId(int53(value.get("id"))?),
@@ -692,10 +703,7 @@ pub(crate) fn parse_message(value: &Value) -> Result<ParsedMessage, ParseError> 
             .and_then(Value::as_i64)
             .unwrap_or(0)
             .sat_i32(),
-        is_outgoing: value
-            .get("is_outgoing")
-            .and_then(Value::as_bool)
-            .unwrap_or(false),
+        is_outgoing,
         is_pinned: value
             .get("is_pinned")
             .and_then(Value::as_bool)

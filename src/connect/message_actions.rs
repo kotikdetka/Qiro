@@ -3,8 +3,8 @@ use super::*;
 use crate::ids::{ChatId, MessageId, RequestId, TopicId};
 use crate::lang::{keys, tr};
 use crate::settings::InstantViewMode;
-use crate::state::MessagesPurpose;
 use crate::state::fetch::Fetch;
+use crate::state::{MediaPurpose, MessagesPurpose};
 use crate::state::{RequestPurpose, UnreadJumpKind};
 use crate::telegram::requests::{
     add_message_reaction, get_link_preview, get_message_link, get_message_properties,
@@ -276,6 +276,53 @@ impl<S: JsonSender> ConnectDriver<S> {
                 Err(err)
             }
         }
+    }
+
+    /// The chat's voice notes or songs around `current`, for the player to
+    /// go on through; nothing while what it holds reaches far enough.
+    pub fn fetch_player_tracks(
+        &mut self,
+        chat_id: ChatId,
+        voice: bool,
+        current: MessageId,
+    ) -> Result<(), ConnectSendError> {
+        if self
+            .session
+            .player_tracks_to_ask(chat_id, voice, current)
+            .is_none()
+        {
+            return Ok(());
+        }
+        let extra = self.session.request(
+            RequestPurpose::Media(MediaPurpose::GetPlayerTracks),
+            Some(chat_id),
+        );
+        if let Some(tracks) = self.session.media.player_tracks.as_mut() {
+            tracks.fetch.begin_with(extra);
+        }
+        let filter = if voice {
+            "searchMessagesFilterVoiceNote"
+        } else {
+            "searchMessagesFilterAudio"
+        };
+        let json = search_chat_messages(
+            extra,
+            chat_id,
+            &TopicId::None,
+            "",
+            current,
+            -50,
+            100,
+            Some(search_messages_filter_json(filter)),
+        );
+        if let Err(err) = self.sender.send_json(&json) {
+            self.session.requests.take(extra);
+            if let Some(tracks) = self.session.media.player_tracks.as_mut() {
+                tracks.fetch.cancel();
+            }
+            return Err(err);
+        }
+        Ok(())
     }
 
     /// M1: unpin every pinned message in a chat (tdesktop pinned-bar menu /

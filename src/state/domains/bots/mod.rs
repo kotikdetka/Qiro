@@ -3,6 +3,7 @@ mod apply;
 mod callback_press;
 mod commands;
 mod error;
+mod oauth;
 mod owned;
 mod purpose;
 mod state;
@@ -11,5 +12,6 @@ mod widgets;
 pub use purpose::*;
 
 pub use callback_press::{CallbackButtonKey, CallbackPress};
+pub use oauth::*;
 pub use owned::*;
 pub use state::*;

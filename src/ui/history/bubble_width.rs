@@ -74,6 +74,11 @@ impl BubbleRoom {
         MSG_MAX_WIDTH.min(self.room)
     }
 
+    /// The widest a message without a bubble is drawn: all the row leaves.
+    pub(in crate::ui) fn unwrapped(self) -> i32 {
+        self.room.max(1)
+    }
+
     /// The widest a picture is drawn: `maxMediaSize`, or what the room
     /// leaves inside the bubble's border (`led`: the picture leads the
     /// bubble) or inside its padding.

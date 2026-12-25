@@ -5,6 +5,29 @@ use crate::ids::{ChatId, MessageId, UserId};
 use crate::telegram::envelope::*;
 pub(crate) use parse::parse_bots_payload;
 
+/// `oauthLinkInfo`: the site or app that asks for a sign-in, and from where.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct OauthLinkInfo {
+    /// The account it was asked for; 0 for any.
+    pub user_id: i64,
+    pub domain: String,
+    pub from_app: bool,
+    /// Empty when Telegram has not verified the app.
+    pub verified_app_name: String,
+    /// The bot behind the sign-in; it asks for `request_write_access`.
+    pub bot_user_id: i64,
+    pub request_write_access: bool,
+    pub request_phone_number_access: bool,
+    pub browser: String,
+    pub platform: String,
+    pub ip_address: String,
+    pub location: String,
+    /// The emoji is asked for before the box.
+    pub match_code_first: bool,
+    /// The emoji to pick from; the other device shows the right one.
+    pub match_codes: Vec<String>,
+}
+
 /// Payloads for bots: inline queries, callback buttons, commands, games and login URLs; wrapped as
 /// [`EnvelopePayload::Bots`].
 #[derive(Debug, Clone, PartialEq)]
@@ -42,6 +65,10 @@ pub enum BotsPayload {
     /// B1: `loginUrlInfo*` — response to `getLoginUrlInfo` after a
     /// login-URL button press.
     LoginUrlInfo(LoginUrlInfo),
+    /// `oauthLinkInfo` (`getOauthLinkInfo` answer).
+    OauthLinkInfo(OauthLinkInfo),
+    /// `updateNewOauthRequest`: a site asks this account to sign in.
+    UpdateNewOauthRequest { url: SecretCode },
     /// Mini apps: `webAppInfo` (`openWebApp` answer, schema 1.8.68 line 1141).
     WebAppInfo { launch_id: i64, url: String },
     /// Mini apps: `webAppUrl` (`getWebAppUrl` / `getWebAppLinkUrl` answer).

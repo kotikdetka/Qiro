@@ -54,6 +54,7 @@ mod masks;
 mod media;
 mod media_library;
 mod message_effects;
+mod oauth;
 pub use media_library::REACTION_STRIP_SIZE;
 mod attach_bot_icons;
 mod checklists;

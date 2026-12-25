@@ -283,23 +283,6 @@ pub struct FileThumbnail {
 /// tdesktop `kThumbnailSize`: the long side of a file's thumbnail.
 pub const FILE_THUMBNAIL_SIDE: u32 = 320;
 
-/// tdesktop `FileThumbnailUploadRequired`: Telegram makes the thumbnail
-/// itself only for small JPEG, GIF, PNG and WebP files (and MP4 videos), so
-/// any other picture sent as a file uploads one Qiro made.
-pub fn file_thumbnail_upload_required(path: &Path, size: u64) -> bool {
-    const SERVER_THUMBNAIL_MAX: u64 = 5 * 1024 * 1024;
-    let extension = path
-        .extension()
-        .and_then(|ext| ext.to_str())
-        .map(str::to_ascii_lowercase)
-        .unwrap_or_default();
-    size > SERVER_THUMBNAIL_MAX
-        || !matches!(
-            extension.as_str(),
-            "jpg" | "jpeg" | "jfif" | "gif" | "png" | "webp" | "mp4"
-        )
-}
-
 /// A `.gif` file: it is sent as an animation, not a video or a file.
 pub fn is_gif_path(path: &Path) -> bool {
     path.extension()
@@ -483,19 +466,6 @@ mod tests {
             spoiler: false,
             extras: AttachmentExtras::default(),
         }
-    }
-
-    #[test]
-    fn file_thumbnails_upload_where_telegram_makes_none() {
-        let small = 1024;
-        assert!(!file_thumbnail_upload_required(Path::new("a.JPG"), small));
-        assert!(!file_thumbnail_upload_required(Path::new("a.webp"), small));
-        assert!(file_thumbnail_upload_required(Path::new("a.heic"), small));
-        assert!(file_thumbnail_upload_required(Path::new("a.avif"), small));
-        assert!(file_thumbnail_upload_required(
-            Path::new("a.png"),
-            6 * 1024 * 1024
-        ));
     }
 
     #[test]

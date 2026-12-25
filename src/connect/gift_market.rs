@@ -366,7 +366,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         sent
     }
 
-    /// `getGiftUpgradePreview`: once per gift, and again after a failure.
+    /// `getUpgradedGiftVariants`: once per gift, and again after a failure.
     /// Called when a box opens, never from a render.
     pub fn fetch_gift_upgrade_preview(
         &mut self,

@@ -206,9 +206,7 @@ impl QiroApp {
 
     fn compute_media_display_roots(&self) -> Vec<PathBuf> {
         let primary = if let Some(live) = self.live.as_ref() {
-            let mut roots = live.driver.tdlib_media_roots();
-            roots.extend(qiro::local_path::sent_files());
-            roots
+            live.driver.tdlib_media_roots()
         } else if self.demo_session.is_some() {
             let mut roots = vec![demo_media_allowlist()];
             roots.extend(super::demo::demo_stress_avatar_dir());

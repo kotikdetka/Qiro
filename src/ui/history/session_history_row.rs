@@ -575,6 +575,7 @@ pub(in crate::ui) fn session_history_row(
         files,
         media_roots,
         session,
+        room,
         cx,
     );
     let text_body = match effective_content(&message.content, message.ephemeral.as_ref()) {

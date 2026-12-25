@@ -226,3 +226,11 @@ fn auto_delete_opens_for_the_profiles_chat_without_opening_it(cx: &mut TestAppCo
         assert_eq!(app.session().and_then(|s| s.open_chat_id()), shown_chat);
     });
 }
+
+#[gpui_kit::test]
+fn a_channels_posts_are_one_row_and_your_own_profile_shows_them(cx: &mut TestAppContext) {
+    let (_app, mut vcx) = open_demo(cx, "ready-profile-channel");
+    assert!(shown(&mut vcx, "info-posts-count"));
+    let (_app, mut vcx) = open_demo(cx, "ready-my-profile");
+    assert!(!shown(&mut vcx, "info-posts-count"));
+}

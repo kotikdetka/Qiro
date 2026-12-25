@@ -155,7 +155,10 @@ fn sandboxed_display_path_uncached(candidate: &str, allowed_roots: &[PathBuf]) -
             return Some(file);
         }
     }
-    None
+    OWN_FILES
+        .read_or_recover()
+        .contains(candidate)
+        .then_some(file)
 }
 
 static ENSURED_DIRS: LazyLock<Mutex<HashSet<PathBuf>>> =
@@ -178,29 +181,18 @@ pub fn ensure_private_dir(path: &Path) {
     }
 }
 
-/// Files the user sent this run: TDLib shows a sending photo from the path it
-/// was sent from, so these join the display roots as single files.
-static SENT_FILES: LazyLock<RwLock<Vec<PathBuf>>> = LazyLock::new(|| RwLock::new(Vec::new()));
-/// shortcut: keeps the latest 256 sent files only, enough for a run's in-flight sends.
-const SENT_FILES_MAX: usize = 256;
+/// The files of the user's own messages, as TDLib names them. A message being
+/// sent points at the original the user picked, anywhere on the disk, until
+/// (and for a file sent as it is, long after) TDLib keeps a copy of its own.
+static OWN_FILES: LazyLock<RwLock<HashSet<String>>> = LazyLock::new(|| RwLock::new(HashSet::new()));
 
-/// Remember a file the user is sending, so its bubble can show it at once.
-pub fn remember_sent_file(path: &Path) {
-    let Some(file) = canonical_file(path) else {
+/// A file of the user's own message may show from where it lies.
+pub fn remember_own_file(path: &str) {
+    if OWN_FILES.read_or_recover().contains(path) {
         return;
-    };
-    let mut sent = SENT_FILES.write_or_recover();
-    if !sent.contains(&file) {
-        if sent.len() >= SENT_FILES_MAX {
-            sent.remove(0);
-        }
-        sent.push(file);
     }
-}
-
-/// The files [`remember_sent_file`] kept, to add to the display roots.
-pub fn sent_files() -> Vec<PathBuf> {
-    SENT_FILES.read_or_recover().clone()
+    OWN_FILES.write_or_recover().insert(path.to_string());
+    invalidate_display_path(path);
 }
 
 /// Validate a path the user explicitly picked for sending.
@@ -485,6 +477,25 @@ mod tests {
     use super::*;
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    /// A picture sent as a file shows from the folder it was picked in; no
+    /// other file there does.
+    #[test]
+    fn an_own_message_shows_its_file_from_outside_the_roots() {
+        let (root, picked) = (scratch("own-root"), scratch("own-picked"));
+        let (own, other) = (picked.join("own.png"), picked.join("other.png"));
+        fs::write(&own, b"x").unwrap();
+        fs::write(&other, b"x").unwrap();
+        let shown = |file: &Path| {
+            sandboxed_display_path(&file.to_string_lossy(), std::slice::from_ref(&root))
+        };
+        assert_eq!(shown(&own), None);
+        remember_own_file(&own.to_string_lossy());
+        assert_eq!(shown(&own), fs::canonicalize(&own).ok());
+        assert_eq!(shown(&other), None);
+        let _ = fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&picked);
+    }
 
     /// Sweep 03-070: the scope follows the account put on screen, so a
     /// second account's scratch is not under the first one's folder.

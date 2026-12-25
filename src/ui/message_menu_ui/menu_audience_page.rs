@@ -92,7 +92,13 @@ impl QiroApp {
                             }),
                     )
                     .when_some(detail, |this, detail| {
-                        this.child(div().ml_auto().pl_3().text_base().child(detail))
+                        this.child(
+                            div()
+                                .ml_auto()
+                                .pl_3()
+                                .text_base()
+                                .child(crate::ui::earn::star_text(detail)),
+                        )
                     })
                     .when(deletable, |this| {
                         this.child(
@@ -191,7 +197,7 @@ impl QiroApp {
                         .hover(|style| style.bg(accent_bg))
                         .role(gpui_kit::Role::Button)
                         .aria_label(label.clone())
-                        .child(label)
+                        .child(crate::ui::earn::star_text(label))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.select_audience_tab(chat_id, message_id, reaction.clone(), cx);
                         })),

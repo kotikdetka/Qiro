@@ -269,6 +269,12 @@ impl Session {
             self.accept_unread_jump(oldest_message_id(messages.iter().map(|m| m.id)), pending);
             return;
         }
+        if let Some(pending) = pending
+            .filter(|p| p.purpose == RequestPurpose::Media(super::MediaPurpose::GetPlayerTracks))
+        {
+            self.apply_player_tracks(messages, pending);
+            return;
+        }
         if pending.map(|p| p.purpose) == Some(RequestPurpose::GetPinnedMessages) {
             if let Some(chat_id) = pending.and_then(|p| p.chat_id) {
                 for message in &messages {

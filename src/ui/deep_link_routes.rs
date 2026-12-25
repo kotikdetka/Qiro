@@ -109,6 +109,7 @@ impl QiroApp {
             DeepLinkUi::InstantView { url, fallback } => {
                 self.open_instant_view_link(&url, &fallback, cx)
             }
+            DeepLinkUi::Oauth { url } => self.open_oauth_link(url, cx),
             // Straight to the browser: `open_link` would route it back here.
             DeepLinkUi::Browser { url } => {
                 self.open_web_link(&url, tr(keys::Q_CHAT_COULD_NOT_OPEN_LINK), cx);

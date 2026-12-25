@@ -5,9 +5,11 @@
 //!   shows as that sticker, 112 pt, with its skin tone. It plays once the
 //!   first time it is shown, then rests on its first frame; a tap plays it
 //!   again with the interaction effect.
-//! - One, two or three custom emoji (counted on the longest line, or the
-//!   number of lines when that is more) show as stickers of 112, 78 or
-//!   58 pt each, looping like other stickers.
+//! - Any number of custom emoji with nothing else but line breaks: up to
+//!   three (counted on the longest line, or the number of lines when that is
+//!   more) show as stickers of 112, 78 or 58 pt each; more take 43, 27 or
+//!   20 pt. The cells are one size and touch, so a picture built of emoji
+//!   comes out whole.
 //! - Other messages of one to three emoji keep the large glyphs (36 pt).
 //!
 //! [`EmojiPlays`] is the "already played" set of the open chat (tdesktop
@@ -28,18 +30,23 @@ pub const STICKER_SIDE: i32 = 112;
 
 /// Every size an emoji-only message is drawn at, in points: the lone
 /// animated emoji, then custom emoji by the message's dimension (tdesktop
-/// `CustomEmoji` `SizesInfo`: 1, 0.7 and 0.52 of the sticker size, rounded).
-const SIDES: [(EmojiSizeKey, i32); 5] = [
+/// `CustomEmoji` `SizesInfo`: 1, 0.7 and 0.52 of the sticker size, rounded;
+/// past three the `Isolated`, `Large` and `Normal` custom emoji sizes).
+const SIDES: [(EmojiSizeKey, i32); 8] = [
     (EmojiSizeKey::Sticker, STICKER_SIDE),
     (EmojiSizeKey::Custom(1), STICKER_SIDE),
     (EmojiSizeKey::Custom(2), 78),
     (EmojiSizeKey::Custom(3), 58),
+    (EmojiSizeKey::Custom(5), 43),
+    (EmojiSizeKey::Custom(7), 27),
+    (EmojiSizeKey::Custom(usize::MAX), 20),
     (EmojiSizeKey::Glyphs, LARGE_EMOJI_SIZE),
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum EmojiSizeKey {
     Sticker,
+    /// Custom emoji of a dimension up to this.
     Custom(usize),
     Glyphs,
 }
@@ -47,7 +54,10 @@ enum EmojiSizeKey {
 fn side_of(key: EmojiSizeKey) -> Option<i32> {
     SIDES
         .iter()
-        .find(|(entry, _)| *entry == key)
+        .find(|(entry, _)| match (entry, key) {
+            (EmojiSizeKey::Custom(limit), EmojiSizeKey::Custom(dimension)) => dimension <= *limit,
+            _ => *entry == key,
+        })
         .map(|(_, side)| *side)
 }
 
@@ -56,7 +66,7 @@ fn side_of(key: EmojiSizeKey) -> Option<i32> {
 pub enum EmojiMedia {
     /// One emoji as its animated sticker (`TextContent::animated`).
     Sticker,
-    /// Custom emoji by line (ids), at most three on a line and three lines.
+    /// Custom emoji by line (ids).
     CustomEmoji { lines: Vec<Vec<i64>> },
     /// One to three emoji as large glyphs in the text.
     Glyphs,
@@ -71,6 +81,15 @@ impl EmojiMedia {
             Self::Glyphs => EmojiSizeKey::Glyphs,
         };
         side_of(key).unwrap_or(LARGE_EMOJI_SIZE)
+    }
+
+    /// Whether they are stickers, not text-sized emoji (at most three).
+    pub fn is_stickers(&self) -> bool {
+        match self {
+            Self::Sticker => true,
+            Self::CustomEmoji { lines } => dimension(lines) <= 3,
+            Self::Glyphs => false,
+        }
     }
 
     /// One emoji alone, which a tap plays an effect for.
@@ -99,9 +118,7 @@ pub fn emoji_media(text: &TextContent, big_emoji: bool) -> Option<EmojiMedia> {
     if !big_emoji || text.link_preview.is_some() {
         return None;
     }
-    if let Some(lines) = custom_emoji_lines(text)
-        && side_of(EmojiSizeKey::Custom(dimension(&lines))).is_some()
-    {
+    if let Some(lines) = custom_emoji_lines(text) {
         return Some(EmojiMedia::CustomEmoji { lines });
     }
     if text.animated.is_some()

@@ -153,11 +153,11 @@ impl<S: JsonSender> ConnectDriver<S> {
         let content = match direct_media_kind_for(path) {
             Some(AttachmentKind::Photo) => input_message_photo(&local, caption, false, None, false),
             Some(AttachmentKind::Video) => {
-                // TDLib reads the size and length from the file itself.
+                let probe = crate::video::sent_video_size(path);
                 let video = VideoSend {
-                    duration: 0,
-                    width: 0,
-                    height: 0,
+                    duration: probe.duration,
+                    width: probe.width,
+                    height: probe.height,
                     supports_streaming: true,
                     self_destruct: None,
                 };

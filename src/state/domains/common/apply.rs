@@ -335,6 +335,10 @@ impl Session {
                     self.bots
                         .login_url
                         .answer(pending.map(|p| p.id), LoginUrlInfo::Open { url });
+                } else if pending.map(|p| p.purpose)
+                    == Some(RequestPurpose::Bots(BotsPurpose::AcceptOauthRequest))
+                {
+                    self.bots.oauth.accepted(pending.map(|p| p.id), url);
                 } else if pending.map(|p| p.purpose) == Some(RequestPurpose::GetBackgroundUrl)
                     && let Some(id) = pending.map(|p| p.id)
                 {

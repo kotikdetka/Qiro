@@ -105,16 +105,10 @@ impl QiroApp {
         let chat = self.playback.active.chat()?;
         let id = self.active_playback_id()?;
         let session = self.session()?;
-        let cover = session
-            .histories
-            .get(&chat.0)?
-            .ordered()
-            .into_iter()
-            .find(|m| m.id == id)
-            .and_then(|m| match &m.content {
-                MessageContent::Audio(audio) => audio.cover_file_id(),
-                _ => None,
-            })?;
+        let cover = match &self.track_message(chat, id)?.content {
+            MessageContent::Audio(audio) => audio.cover_file_id(),
+            _ => None,
+        }?;
         let roots = self.media_display_roots();
         session
             .media
@@ -362,9 +356,7 @@ impl QiroApp {
                     true,
                 )
                 .on_click(cx.listener(|this, _, _, cx| {
-                    this.playback.player.order = this.playback.player.order.cycled();
-                    this.playback.player.shuffle.clear();
-                    cx.notify();
+                    this.cycle_play_order(cx);
                 })),
             )
             .child(

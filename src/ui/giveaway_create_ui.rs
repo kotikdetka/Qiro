@@ -620,7 +620,12 @@ impl QiroApp {
         if let Some(price) = Self::giveaway_price(&draft, options) {
             body = body
                 .child(section_title(tr(keys::Q_MONEY_PRICE)))
-                .child(div().id("giveaway-price").text_sm().child(price))
+                .child(
+                    div()
+                        .id("giveaway-price")
+                        .text_sm()
+                        .child(super::earn::star_text(price)),
+                )
                 .child(about_line(tr(
                     keys::Q_MONEY_START_GIVEAWAY_OPENS_THE_CHECKOUT,
                 )));

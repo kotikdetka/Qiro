@@ -8,7 +8,7 @@ use super::app::QiroApp;
 use super::gift_craft_ui::gate_notice;
 use super::gift_market_state::MarketBox;
 use super::gift_market_ui::{
-    BoxView, GRID_TILE, GRID_TILE_HEIGHT, collectible_grid, collectible_tile, price_line,
+    BoxView, GRID_TILE, GRID_TILE_HEIGHT, collectible_grid, collectible_tile, sale_tile,
 };
 use super::gift_send_ui::waiting_tiles;
 use crate::ui::status_note::StatusNote;
@@ -269,23 +269,8 @@ impl QiroApp {
                 gift.full_name(),
                 price.map(|price| price.label()).unwrap_or_default()
             );
-            let tile = collectible_tile(
-                self,
-                ("craft-sale", gift.id as u64),
-                gift,
-                &roots,
-                GRID_TILE,
-                cx,
-            )
-            .w_full()
-            .children(price.map(|price| {
-                div()
-                    .px_2()
-                    .py_0p5()
-                    .rounded_full()
-                    .bg(gpui_kit::black().opacity(0.25))
-                    .child(price_line(price, gpui_kit::white()))
-            }));
+            let id = ("craft-sale", gift.id as u64);
+            let tile = sale_tile(self, id, gift, price, &roots, cx);
             sale = sale.child(
                 div()
                     .id(SharedString::from(format!("craft-sale-{name}")))

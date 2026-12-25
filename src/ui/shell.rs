@@ -458,6 +458,7 @@ impl QiroShell {
                             | DialogKind::JumpToDate
                             | DialogKind::ProfileGift
                             | DialogKind::GiftValue
+                            | DialogKind::GiftTraits
                     ) {
                         // Drawn at one fixed width: narrower cuts it. They
                         // stand in the middle, over whatever is behind.

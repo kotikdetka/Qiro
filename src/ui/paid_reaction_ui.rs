@@ -280,7 +280,12 @@ impl QiroApp {
                         .flex()
                         .flex_col()
                         .child(div().text_sm().font_semibold().child(title))
-                        .child(div().text_xs().text_color(text_muted()).child(body)),
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(text_muted())
+                                .child(super::earn::star_text(body)),
+                        ),
                 )
                 .child(
                     Button::new("paid-reaction-undo")
@@ -363,20 +368,22 @@ impl QiroApp {
             );
             body = body.child(Slider::new(&boxed.slider).bg(cx.theme().primary));
             if already > 0 {
-                body = body.child(div().text_xs().text_color(muted).child(tr_with(
-                    keys::Q_LEFTOVERS_YOU_SENT_TO_SUPPORT,
-                    &[(
-                        "amount",
-                        &if already == 1 {
-                            tr(keys::Q_MONEY_1_STAR).to_string()
-                        } else {
-                            tr_with(
-                                keys::Q_MONEY_STARS_4,
-                                &[("group_digits", &group_digits(already))],
-                            )
-                        },
-                    )],
-                )));
+                body = body.child(div().text_xs().text_color(muted).child(
+                    crate::ui::earn::star_text(tr_with(
+                        keys::Q_LEFTOVERS_YOU_SENT_TO_SUPPORT,
+                        &[(
+                            "amount",
+                            &if already == 1 {
+                                tr(keys::Q_MONEY_1_STAR).to_string()
+                            } else {
+                                tr_with(
+                                    keys::Q_MONEY_STARS_4,
+                                    &[("group_digits", &group_digits(already))],
+                                )
+                            },
+                        )],
+                    )),
+                ));
             }
             body = body.child(
                 div()

@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::ui::image_decode::picture_size;
-use std::path::Path;
+use std::path::PathBuf;
 
 /// The size of the shown picture file: not asked for yet, being read off the
 /// UI thread (a step to another file drops the task), or read (`None` when
@@ -49,24 +49,29 @@ impl QiroApp {
         }
     }
 
-    /// Read the size of the picture file on screen, once per file. `shown`
-    /// is the path being drawn: the thumbnail's until the file is here.
+    /// Read the size of the picture file on screen, once per file.
     pub(super) fn read_file_pixels(
         &mut self,
         item: &MediaViewerItem,
         files: &qiro::state::FileMap,
-        shown: Option<&Path>,
+        roots: &[PathBuf],
         cx: &mut Context<Self>,
     ) {
         let file_id = item.download_file_id;
         let saves = self.session().map(|s| &s.media.folder_saves);
         if item.kind != MediaViewerKind::ImageFile
             || self.viewer.extra.file_pixels.file_id() == Some(file_id)
-            || !file_is_ready(file_id, files, saves)
         {
             return;
         }
-        let Some(path) = shown.map(Path::to_path_buf) else {
+        // The file's own path, never its thumbnail's.
+        let file = files.get(&file_id.0);
+        let copy = saves
+            .and_then(|saves| saves.copy_for(file_id.0, file.map(|f| f.remote_unique_id.as_str())));
+        let path = copy
+            .map(|copy| copy.to_path_buf())
+            .or_else(|| sandboxed_display_path(file?.usable_path()?, roots));
+        let Some(path) = path else {
             return;
         };
         let task = self.run_off_ui_scoped_task(

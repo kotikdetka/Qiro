@@ -43,6 +43,11 @@ impl Session {
                     );
                 }
             }
+            Some(RequestPurpose::Bots(
+                BotsPurpose::GetOauthLinkInfo
+                | BotsPurpose::CheckOauthMatchCode
+                | BotsPurpose::AcceptOauthRequest,
+            )) => self.bots.oauth.refused(pending.map(|p| p.id), err),
             // Slice B2: refused `sendBotStartMessage` / `getBotSimilarBots` —
             // a refusal is never shown as success.
             Some(RequestPurpose::SendBotStartMessage) => {

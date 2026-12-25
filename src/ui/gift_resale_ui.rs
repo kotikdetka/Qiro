@@ -5,13 +5,11 @@
 
 use super::app::QiroApp;
 use super::gift_market_state::MarketBox;
-use super::gift_market_ui::{
-    BoxView, GRID_TILE, GRID_TILE_HEIGHT, collectible_grid, collectible_tile, price_line,
-};
+use super::gift_market_ui::{BoxView, GRID_TILE_HEIGHT, collectible_grid, sale_tile};
 use super::gift_send_ui::waiting_tiles;
 use super::image_budget::{Fit, sized_media};
+use super::scroll_load::{load_due, scrolled_near_end, watch_scroll};
 use crate::ui::status_note::StatusNote;
-use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenu, PopupMenuItem};
 use gpui_kit::component::*;
@@ -98,6 +96,7 @@ impl QiroApp {
                     .and_then(|send| send.recipient().cloned());
                 self.gift_market.flow.set_recipient(recipient);
             }
+            self.gift_market.resale_asked.reset();
             self.gift_market.push(MarketBox::Resale);
             self.open_box(crate::ui::shell::DialogKind::GiftMarket);
         } else {
@@ -214,12 +213,7 @@ impl QiroApp {
             .unwrap_or_else(|| tr(keys::Q_MONEY_GIFTS_ON_SALE).into());
         let muted = cx.theme().muted_foreground;
         let filter = search.filter.clone();
-        let mut body = div().flex().flex_col().gap_3().child(
-            div()
-                .text_sm()
-                .text_color(muted)
-                .child(resale_count_label(search.total_count)),
-        );
+        let mut body = div().flex().flex_col().gap(px(16.)).p(px(16.)).pt(px(10.));
         body = body.child(self.resale_pills(session, &filter, &roots, cx));
         if let Some(error) = search.load.error() {
             body = body.child(
@@ -243,32 +237,14 @@ impl QiroApp {
         for listing in &search.listings {
             let gift = &listing.gift;
             let name = gift.name.clone();
+            let price = listing_price(gift, false);
             let label = format!(
                 "{}, {}",
                 gift.full_name(),
-                listing_price(gift, false)
-                    .map(|price| price.label())
-                    .unwrap_or_default()
+                price.map(|price| price.label()).unwrap_or_default()
             );
-            let price =
-                listing_price(gift, false).map(|price| price_line(price, gpui_kit::white()));
-            let tile = collectible_tile(
-                self,
-                ("resale-tile", gift.id as u64),
-                gift,
-                &roots,
-                GRID_TILE,
-                cx,
-            )
-            .w_full()
-            .children(price.map(|price| {
-                div()
-                    .px_2()
-                    .py_0p5()
-                    .rounded_full()
-                    .bg(gpui_kit::black().opacity(0.25))
-                    .child(price)
-            }));
+            let id = ("resale-tile", gift.id as u64);
+            let tile = sale_tile(self, id, gift, price, &roots, cx);
             grid = grid.child(
                 div()
                     .id(SharedString::from(format!("resale-{name}")))
@@ -283,38 +259,98 @@ impl QiroApp {
                     .child(tile),
             );
         }
-        let loading = search.load.is_loading();
-        body = body.child(grid.when(loading, |grid| {
+        body = body.child(grid.when(search.load.is_loading(), |grid| {
             let blank = if search.listings.is_empty() { 12 } else { 3 };
             grid.children(waiting_tiles(blank, GRID_TILE_HEIGHT))
         }));
-        if !loading && search.has_more() {
-            body = body.child(
-                Button::new("resale-more")
-                    .label(tr(keys::Q_MONEY_SHOW_MORE))
-                    .ghost()
-                    .on_click(cx.listener(|this, _, _, cx| this.more_resale(cx))),
-            );
-        }
-        let stars_only = filter.stars_only;
-        let footer = div()
+        let count = resale_count_label(search.total_count);
+        let scroll = self.gift_market.resale_scroll.clone();
+        let (line, list_fill) = (cx.theme().border, cx.theme().secondary);
+        let shell = div()
+            .debug_selector(|| "gift-resale-box".to_string())
             .flex()
-            .justify_between()
-            .gap_2()
-            .flex_wrap_reverse()
+            .flex_col()
+            .min_h_0()
             .child(
-                Button::new("resale-stars-only")
-                    .label(if stars_only {
-                        tr(keys::GIFT_RESALE_ALL_LISTINGS)
-                    } else {
-                        tr(keys::GIFT_RESALE_STARS_ONLY)
-                    })
-                    .ghost()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.edit_resale_filter(|f| f.stars_only = !stars_only, cx);
-                    })),
+                div()
+                    .flex_none()
+                    .h(px(56.))
+                    .px(px(24.))
+                    .flex()
+                    .flex_col()
+                    .justify_center()
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(px(16.))
+                            .line_height(px(19.))
+                            .font_semibold()
+                            .child(title.clone()),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(13.))
+                            .line_height(px(16.))
+                            .text_color(muted)
+                            .child(count),
+                    ),
+            )
+            .child(
+                div()
+                    .relative()
+                    .h(px(878.))
+                    .min_h_0()
+                    .border_t_1()
+                    .border_b_1()
+                    .border_color(line)
+                    .bg(list_fill)
+                    .child(
+                        div()
+                            .id("gift-resale-list")
+                            .size_full()
+                            .overflow_y_scroll()
+                            .track_scroll(&scroll)
+                            .on_scroll(watch_scroll(cx, Self::resale_scrolled))
+                            .child(body),
+                    )
+                    .child(gpui_kit::component::scroll::Scrollbar::vertical(&scroll)),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .h(px(54.))
+                    .px(px(10.))
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .child(
+                        Button::new("resale-back")
+                            .label(tr(keys::Q_MONEY_BACK))
+                            .link()
+                            .font_semibold()
+                            .on_click(cx.listener(|this, _, _, cx| this.market_back(cx))),
+                    ),
             );
-        BoxView::new(title, body).footer(footer).wide()
+        BoxView::new(title, shell).bare()
+    }
+
+    /// The next page, asked near the end of the list.
+    fn resale_scrolled(&mut self, cx: &mut Context<Self>, scrolled: bool) {
+        let Some(search) = self
+            .session()
+            .and_then(|s| s.payments.gift_market.resale.as_ref())
+        else {
+            return;
+        };
+        let near = scrolled_near_end(&self.gift_market.resale_scroll);
+        if load_due(near, search.has_more(), search.load.is_loading())
+            && self
+                .gift_market
+                .resale_asked
+                .allow(search.listings.len(), scrolled)
+        {
+            self.more_resale(cx);
+        }
     }
 
     /// The sort pill and the three attribute pills.
@@ -331,10 +367,8 @@ impl QiroApp {
         let sort_owner = owner.clone();
         let sort_pill = Button::new("resale-sort")
             .label(sort.label())
-            .icon(IconName::SortAscending)
-            .secondary()
-            .small()
-            .dropdown_caret(true)
+            .icon(Icon::empty().path("icons/order-price.svg").size(px(16.)))
+            .map(|button| filter_pill(button, cx))
             .accessibility_label(sort.menu_label())
             .dropdown_menu(move |mut menu, _, _| {
                 for choice in ResaleSort::ALL {
@@ -367,7 +401,7 @@ impl QiroApp {
                 }
                 menu
             });
-        let mut row = div().flex().flex_wrap().gap_2().child(sort_pill);
+        let mut row = div().flex().flex_wrap().gap(px(8.)).child(sort_pill);
         let Some(search) = session.payments.gift_market.resale.as_ref() else {
             return row;
         };
@@ -411,10 +445,35 @@ impl QiroApp {
             if rows.is_empty() {
                 continue;
             }
-            row = row.child(attribute_pill(kind, rows, filter.clone(), owner.clone()));
+            row = row.child(attribute_pill(
+                kind,
+                rows,
+                filter.clone(),
+                owner.clone(),
+                cx,
+            ));
         }
         row
     }
+}
+
+/// The look of the pills over the list (tdesktop `CreateTabs`).
+fn filter_pill(button: Button, cx: &mut App) -> Button {
+    let ink = cx.theme().foreground;
+    button
+        .custom(
+            ButtonCustomVariant::new(cx)
+                .color(ink.opacity(0.12))
+                .foreground(ink)
+                .hover(ink.opacity(0.18))
+                .active(ink.opacity(0.22)),
+        )
+        .xsmall()
+        .h(px(20.))
+        .px(px(8.))
+        .rounded(px(10.))
+        .text_size(px(13.))
+        .font_semibold()
 }
 
 /// "Model" / "2 Models" with its checklist menu.
@@ -423,7 +482,8 @@ fn attribute_pill(
     rows: Vec<AttributeRow>,
     filter: ResaleFilter,
     owner: WeakEntity<QiroApp>,
-) -> impl IntoElement {
+    cx: &mut App,
+) -> impl IntoElement + use<> {
     let selected = filter.selected(kind);
     let id = match kind {
         AttributeKind::Model => "resale-models",
@@ -432,9 +492,8 @@ fn attribute_pill(
     };
     Button::new(id)
         .label(kind.tab_label(selected))
-        .secondary()
-        .small()
         .dropdown_caret(true)
+        .map(|button| filter_pill(button, cx))
         .dropdown_menu(move |mut menu: PopupMenu, _, _| {
             menu = menu.max_h(px(360.)).scrollable(true);
             if selected > 0 {

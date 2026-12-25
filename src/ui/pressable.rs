@@ -109,7 +109,7 @@ pub(super) fn action_row(
         .when_some(icon, |this, icon| {
             this.child(crate::ui::pressable::row_icon(icon).text_color(color))
         })
-        .child(label)
+        .child(super::earn::star_text(label))
 }
 
 /// The icon that leads a row, in a menu, a card or a list: one size for
@@ -130,7 +130,7 @@ pub(in crate::ui) fn row_icon(icon: impl Into<Icon>) -> Div {
 /// [`action_row`].
 pub(super) fn profile_row(
     id: impl Into<ElementId>,
-    icon: gpui_kit::assets::IconName,
+    icon: impl Into<Icon>,
     label: impl Into<SharedString>,
     destructive: bool,
     cx: &App,

@@ -172,8 +172,8 @@ pub(crate) fn apply(colors: &mut ThemeColor, palette: &Palette) {
     colors.accordion = bg;
     colors.group_box = panel;
     colors.group_box_foreground = fg;
-    colors.description_list_label = panel;
-    colors.description_list_label_foreground = sub;
+    colors.description_list_label = over;
+    colors.description_list_label_foreground = fg;
     colors.skeleton = over;
 
     colors.list = bg;

@@ -91,7 +91,7 @@ impl Element for LiveRegion {
         // The text is a bare string child, which GPUI keeps out of the
         // accessibility tree; this element's node is the only one carrying it.
         let base = std::mem::replace(&mut self.base, div());
-        let mut content = base.child(self.text.clone()).into_any_element();
+        let mut content = base.child(crate::star_text::star_text(self.text.clone())).into_any_element();
         (content.request_layout(window, cx), content)
     }
 

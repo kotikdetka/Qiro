@@ -64,6 +64,9 @@ Desktop Authors, licensed under the GNU GPL, version 3 or later
 | `src/peer_qr/pattern.rs` (`behind_card`) | `ui/effects/peer_qr_emoji_field.cpp` (`PeerQrCardCull`) | Rewritten in Rust: which background tiles the card hides. |
 | `src/ui/date_time_row.rs`, `src/ui/schedule_box.rs` | `ui/boxes/choose_date_time.cpp`, `history/view/history_view_schedule_box.cpp` | Rewritten in Rust for GPUI. |
 | `src/ui/notification_settings/exceptions.rs` | `settings/sections/settings_notifications_type.cpp` (`ExceptionsController`) | Rewritten in Rust for GPUI. |
+| `src/ui/gift_traits_ui.rs`, `src/ui/gift_value_ui.rs`, `src/ui/profile_gift_box.rs`, `src/ui/gift_resale_ui.rs` | `boxes/star_gift_box.cpp`, `boxes/star_gift_preview_box.cpp`, `boxes/star_gift_resale_box.cpp`, `boxes/star_gift_cover_box.cpp` | Rewritten in Rust for GPUI. |
+| `src/ui/oauth_box.rs` | `boxes/url_auth_box.cpp`, `boxes/url_auth_box_content.cpp` | Rewritten in Rust for GPUI. No account switcher. |
+| `third_party/gpui-component/src/star_text.rs` | `Telegram/Resources/icons/settings/star.svg` | The golden star, unchanged shape. |
 | `src/ui/profile_stories.rs` | `info/stories/info_stories_inner_widget.cpp` | Rewritten in Rust for GPUI. |
 | `src/ui/premium_ui/promo_particles.rs` | `ui/effects/premium_promo_particles.cpp`, `ui/effects/drifting_particles.cpp` | Rewritten in Rust for GPUI. |
 | `src/ui/premium_ui/preview_stage.rs`, `src/ui/premium_ui/preview.rs` | `boxes/premium_preview_box.cpp` | Rewritten in Rust for GPUI. |

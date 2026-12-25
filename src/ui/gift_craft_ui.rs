@@ -10,7 +10,7 @@
 use super::app::QiroApp;
 use super::gift_market_state::{CraftStage, MarketBox};
 use super::gift_market_ui::{BoxView, collectible_tile, feature_row, two_line_button};
-use super::gift_resale_buy::attribute_row;
+use super::profile_gift_box::{gift_table, trait_rows};
 use super::shell::DialogKind;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
@@ -21,8 +21,9 @@ use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::gift_market::{
-    CRAFT_SLOTS, CraftGate, CraftGift, CraftResult, CraftRun, CraftSession, GiftMarketState,
-    attribute_chances, craft_colors, craft_failed_text, format_percent, shows_craftable_link,
+    AttributeKind, CRAFT_SLOTS, CraftGate, CraftGift, CraftResult, CraftRun, CraftSession,
+    GiftMarketState, GiftTraits, attribute_chances, craft_colors, craft_failed_text,
+    format_percent, shows_craftable_link,
 };
 use qiro::ids::RequestId;
 use qiro::lang::{keys, tr, tr_with};
@@ -210,10 +211,13 @@ impl QiroApp {
     }
 
     fn open_craftable_models(&mut self, gift_id: i64, cx: &mut Context<Self>) {
-        if let Some(live) = self.live.as_mut() {
-            let _ = live.driver.fetch_gift_upgrade_preview(gift_id);
-        }
-        self.market_push(MarketBox::Variants { gift_id }, cx);
+        let title = self
+            .session()
+            .and_then(|session| session.gift_market_title(gift_id))
+            .unwrap_or_default();
+        let mut traits = GiftTraits::new(gift_id, title, AttributeKind::Model);
+        traits.show_crafted(true);
+        self.open_gift_traits(traits, cx);
     }
 
     /// The craft button: `craftGift`, and the forge starts.
@@ -698,24 +702,7 @@ impl QiroApp {
                         160.,
                         cx,
                     )))
-                    .child(attribute_row(
-                        tr(keys::GIFT_RESALE_MODEL),
-                        &gift.model.name,
-                        gift.model.rarity,
-                        cx,
-                    ))
-                    .child(attribute_row(
-                        tr(keys::GIFT_RESALE_BACKDROP),
-                        &gift.backdrop.name,
-                        gift.backdrop.rarity,
-                        cx,
-                    ))
-                    .child(attribute_row(
-                        tr(keys::GIFT_RESALE_SYMBOL),
-                        &gift.symbol.name,
-                        gift.symbol.rarity,
-                        cx,
-                    ));
+                    .child(gift_table(trait_rows(gift, cx)));
                 BoxView::new(gift.full_name(), body)
                     .footer(footer(tr(keys::GIFT_CRAFT_ANOTHER_BUTTON), cx))
             }

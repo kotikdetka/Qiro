@@ -431,7 +431,7 @@
 "qro_money_street_address_line_2_optional" = "Улица, дом (строка 2, необязательно)";
 "qro_money_submit" = "Отправить";
 "qro_money_subscription" = "Подписка";
-"qro_money_subscriptions" = "⭐ Подписки";
+"qro_money_subscriptions" = "Подписки";
 "qro_money_suggest_a_post" = "Предложить пост";
 "qro_money_suggest_a_post_below" = "Предложить пост ниже";
 "qro_money_suggest_changes" = "Предложить изменения";

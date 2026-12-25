@@ -2,8 +2,8 @@
 //! `UnwrappedMedia` around a `Sticker` or a `CustomEmoji`): a lone animated
 //! emoji at 112 pt in its skin tone, which plays once the first time it
 //! shows and again when tapped or when the other side's tap effect plays
-//! on it, and one to three custom emoji at 112, 78 or 58 pt. Which message
-//! gets which, and the sizes: `qiro::animated_emoji`.
+//! on it, and any number of custom emoji, in even touching cells. Which
+//! message gets which, and the sizes: `qiro::animated_emoji`.
 //!
 //! The lone emoji's view is on a play head per message and replay
 //! (`EmojiPlays::generation`), keyed by the id the message was sent with
@@ -65,6 +65,7 @@ pub(in crate::ui) fn message_block(
     files: &FileMap,
     media_roots: &[PathBuf],
     session: Option<&Session>,
+    room: super::history::bubble_width::BubbleRoom,
     cx: &mut Context<QiroApp>,
 ) -> Option<AnyElement> {
     let MessageContent::Text(text) = &message.content else {
@@ -78,11 +79,12 @@ pub(in crate::ui) fn message_block(
             lone_emoji_block(msg_key, &text.text, animated, lone, files, media_roots)
         }
         EmojiMedia::CustomEmoji { lines } => {
-            let side = px(media.side() as f32);
+            let side = media.side();
+            let per_row = (room.unwrapped() / side).max(1) as usize;
             let still = |id: i64| {
                 custom_emoji_still(id, text.animated.as_ref(), session, files, media_roots)
             };
-            custom_emoji_block(msg_key, lines, side, custom, still)
+            custom_emoji_block(msg_key, lines, px(side as f32), per_row, custom, still)
         }
         EmojiMedia::Glyphs => return None,
     };
@@ -164,12 +166,14 @@ fn custom_emoji_still(
     Some(super::emoji_ink::still(item, path))
 }
 
-/// Custom emoji by line, each `side` square: animated, else still, else an
-/// empty cell while it resolves.
+/// Custom emoji by line, each `side` square and touching the next: animated,
+/// else still, else an empty cell while it resolves. A line past `per_row`
+/// goes on in the next row.
 fn custom_emoji_block(
     msg_key: (i64, u64),
     lines: &[Vec<i64>],
     side: Pixels,
+    per_row: usize,
     views: &HashMap<i64, StickerView>,
     still: impl Fn(i64) -> Option<ImageSource>,
 ) -> Stateful<Div> {
@@ -179,18 +183,23 @@ fn custom_emoji_block(
         .flex_none()
         .flex()
         .flex_col()
-        .children(lines.iter().map(|line| {
-            div().flex().children(line.iter().map(|id| {
-                let cell = div().flex_none().w(side).h(side);
-                if let Some(view) = views.get(id) {
-                    cell.child(super::anim_layer::frames(view.clone()).size_full())
-                } else if let Some(source) = still(*id) {
-                    cell.child(img(source).size_full().object_fit(ObjectFit::Contain))
-                } else {
-                    cell
-                }
-            }))
-        }))
+        .children(
+            lines
+                .iter()
+                .flat_map(|line| line.chunks(per_row))
+                .map(|line| {
+                    div().flex().children(line.iter().map(|id| {
+                        let cell = div().flex_none().w(side).h(side);
+                        if let Some(view) = views.get(id) {
+                            cell.child(super::anim_layer::frames(view.clone()).size_full())
+                        } else if let Some(source) = still(*id) {
+                            cell.child(img(source).size_full().object_fit(ObjectFit::Contain))
+                        } else {
+                            cell
+                        }
+                    }))
+                }),
+        )
 }
 
 impl QiroApp {
@@ -287,10 +296,10 @@ impl QiroApp {
         }
     }
 
-    /// Views of a message of one to three custom emoji drawn big, by
-    /// custom emoji id, each at the size the message's emoji take. `None`
-    /// for other messages. Power saving ("Animated stickers" in chats off)
-    /// leaves them still, like tdesktop's custom emoji stickers.
+    /// Views of a message of only custom emoji, by custom emoji id, each at
+    /// the size the message's emoji take. `None` for other messages. Power
+    /// saving leaves them still: up to three go by "Animated stickers" in
+    /// chats, more by "Animated emoji", as in tdesktop.
     pub(in crate::ui) fn big_custom_emoji_views(
         &self,
         message: &HistoryMessage,
@@ -301,7 +310,12 @@ impl QiroApp {
             return None;
         };
         let mut out = HashMap::new();
-        if power_saving::on(power_saving::Flag::StickersChat) {
+        let saving = if media.is_stickers() {
+            power_saving::Flag::StickersChat
+        } else {
+            power_saving::Flag::EmojiChat
+        };
+        if power_saving::on(saving) {
             return Some(out);
         }
         let MessageContent::Text(text) = &message.content else {

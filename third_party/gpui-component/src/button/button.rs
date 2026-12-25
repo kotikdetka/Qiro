@@ -885,7 +885,8 @@ impl RenderOnce for Button {
                         .min_w_0()
                         .whitespace_nowrap()
                         .text_ellipsis()
-                        .child(label),
+                        // qiro: a price names its Stars with Telegram's star.
+                        .child(crate::star_text::star_text(label)),
                 )
             })
             .children(children)

@@ -6,7 +6,9 @@
 
 use super::app::QiroApp;
 use super::gift_manage_ui::hint;
-use super::gift_market_ui::{BoxView, collectible_tile};
+use super::gift_market_ui::BoxView;
+use super::profile_gift_box::gift_table;
+use super::shell::DialogKind;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
 use gpui_kit::component::checkbox::Checkbox;
@@ -17,7 +19,6 @@ use gpui_kit::*;
 use qiro::gift_market::{BuyStep, ResaleBuy, listing_price};
 use qiro::lang::{keys, tr, tr_with};
 use qiro::marketplace::GiftPrice;
-use qiro::premium_hub::upgraded::Rarity;
 
 /// "★1,250" / "12.50 Grams" in sentences and buttons.
 pub(super) fn price_text(price: GiftPrice) -> String {
@@ -46,35 +47,6 @@ pub(super) fn table_pill(ink: Hsla, fill: Hsla) -> Div {
         .text_size(px(12.))
         .line_height(px(18.))
         .text_color(ink)
-}
-
-/// How rare an attribute is: a grey pill for a share, a tinted one for a
-/// named rarity.
-pub(super) fn rarity_pill(rarity: Rarity, cx: &App) -> Div {
-    let (ink, fill) = match super::chat_theme::gift_rarity(rarity) {
-        Some(tone) => (tone.into(), Hsla::from(tone).opacity(0.15)),
-        None => (cx.theme().foreground, cx.theme().secondary),
-    };
-    table_pill(ink, fill).child(rarity.label())
-}
-
-/// One attribute row: label, name and the rarity.
-pub(super) fn attribute_row(label: &'static str, name: &str, rarity: Rarity, cx: &App) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap_3()
-        .text_sm()
-        .child(div().text_color(cx.theme().muted_foreground).child(label))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .child(div().font_medium().child(name.to_string()))
-                .child(rarity_pill(rarity, cx)),
-        )
 }
 
 impl QiroApp {
@@ -157,40 +129,7 @@ impl QiroApp {
         let mut body = div().flex().flex_col().gap_3();
         match buy.step() {
             BuyStep::View => {
-                body = body
-                    .child(div().flex().justify_center().child(collectible_tile(
-                        self,
-                        ("resale-buy-cover", 0),
-                        gift,
-                        &roots,
-                        160.,
-                        cx,
-                    )))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap_2()
-                            .child(attribute_row(
-                                tr(keys::GIFT_RESALE_MODEL),
-                                &gift.model.name,
-                                gift.model.rarity,
-                                cx,
-                            ))
-                            .child(attribute_row(
-                                tr(keys::GIFT_RESALE_BACKDROP),
-                                &gift.backdrop.name,
-                                gift.backdrop.rarity,
-                                cx,
-                            ))
-                            .child(attribute_row(
-                                tr(keys::GIFT_RESALE_SYMBOL),
-                                &gift.symbol.name,
-                                gift.symbol.rarity,
-                                cx,
-                            )),
-                    )
-                    .children(super::gift_value_ui::gift_value_row(session, gift, cx));
+                body = body.child(gift_table(self.collectible_rows(session, gift, cx)));
                 if gift.resale.is_some_and(|r| r.gram_only) {
                     body = body.child(hint(tr(keys::GIFT_BUY_RESALE_ONLY_TON), cx));
                 }
@@ -245,24 +184,24 @@ impl QiroApp {
                                 .font_semibold()
                                 .child(tr(keys::GIFT_BUY_PRICE_CHANGE_TITLE)),
                         )
-                        .child(div().text_sm().child(tr_with(
+                        .child(div().text_sm().child(crate::ui::earn::star_text(tr_with(
                             keys::GIFT_BUY_PRICE_CHANGE_TEXT,
                             &[("price", &(price_text(changed)).to_string())],
-                        )));
+                        ))));
                 } else if buy.recipient.is_self {
-                    body = body.child(div().text_sm().child(tr_with(
+                    body = body.child(div().text_sm().child(crate::ui::earn::star_text(tr_with(
                         keys::GIFT_BUY_RESALE_CONFIRM_SELF,
                         &[("name", &name.to_string()), ("price", &shown.to_string())],
-                    )));
+                    ))));
                 } else {
-                    body = body.child(div().text_sm().child(tr_with(
+                    body = body.child(div().text_sm().child(crate::ui::earn::star_text(tr_with(
                         keys::GIFT_BUY_RESALE_CONFIRM,
                         &[
                             ("name", &name.to_string()),
                             ("price", &shown.to_string()),
                             ("user", &buy.recipient.name.to_string()),
                         ],
-                    )));
+                    ))));
                 }
                 // The other currency's amount (tdesktop "Equals to").
                 let other = listing_price(gift, !buy.pay_in_grams).filter(|p| Some(*p) != price);
@@ -276,10 +215,12 @@ impl QiroApp {
                     ));
                 }
                 if let Some(balance) = session.payments.hub.balance {
-                    body = body.child(div().text_xs().text_color(muted).child(tr_with(
-                        keys::Q_LEFTOVERS_STARS_BALANCE_IS,
-                        &[("amount", &qiro::premium_hub::group_digits(balance.stars))],
-                    )));
+                    body = body.child(div().text_xs().text_color(muted).child(
+                        crate::ui::earn::star_text(tr_with(
+                            keys::Q_LEFTOVERS_STARS_BALANCE_IS,
+                            &[("amount", &qiro::premium_hub::group_digits(balance.stars))],
+                        )),
+                    ));
                 }
             }
         }
@@ -329,6 +270,39 @@ impl QiroApp {
                 tr_with(keys::GIFT_BUY_RESALE_TITLE, &[("name", &name.to_string())])
             }
         };
+        if step == BuyStep::View {
+            // The gift's own card with the price on its button.
+            let app = cx.entity();
+            let cover = self.gift_cover(
+                Some(gift),
+                gift.model.sticker.as_ref(),
+                String::new(),
+                &roots,
+                move |_, window, cx| {
+                    app.update(cx, |this, cx| {
+                        this.market_back(cx);
+                        this.close_kit_dialog_if_done(DialogKind::GiftMarket, window, cx);
+                    });
+                },
+                cx,
+            );
+            let card = div().flex().flex_col().child(cover).child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(16.))
+                    .px(px(24.))
+                    .pt(px(26.))
+                    .pb(px(22.))
+                    .child(body)
+                    .child(
+                        div()
+                            .mx(px(-2.))
+                            .child(action.primary().w_full().h(px(42.)).rounded(px(21.))),
+                    ),
+            );
+            return BoxView::new(title, card).bare();
+        }
         BoxView::new(title, body).footer(div().flex().justify_end().gap_2().child(action.primary()))
     }
 }

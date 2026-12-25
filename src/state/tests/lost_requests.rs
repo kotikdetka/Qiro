@@ -85,6 +85,7 @@ fn every_sweepable_purpose_leaves_the_registry_and_the_session_alive() {
             tab: SharedMediaTab::default(),
         }),
         RequestPurpose::GetPinnedMessages,
+        RequestPurpose::Media(MediaPurpose::GetPlayerTracks),
         RequestPurpose::GetUserFullInfo,
         RequestPurpose::GetSupergroupFullInfo,
         RequestPurpose::GetBasicGroupFullInfo,

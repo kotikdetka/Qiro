@@ -346,6 +346,20 @@ impl QiroApp {
         cx.notify();
     }
 
+    /// The cross in the field, and Escape when the search is on top: a typed
+    /// query goes first, then the search itself.
+    pub(super) fn step_out_of_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let query = self.search_ui.input.read(cx).value().to_string();
+        if query.trim().is_empty() {
+            self.close_search_ui(window, cx);
+        } else {
+            self.search_ui
+                .input
+                .update(cx, |input, cx| input.set_value("", window, cx));
+            self.sync_search_query("", cx);
+        }
+    }
+
     /// Escape: closes the topmost open layer (see `esc_stack`); with none
     /// open, steps back in Settings when it is open, else moves between the chat and the chat list
     /// (`chat_list_keys::escape_to_chat_list`). The lock screen ignores it.

@@ -219,6 +219,7 @@ pub fn input_page_block_json(block: &RichBlock) -> Option<Value> {
             local_path,
         } => {
             let path = local_path.as_ref()?.to_string_lossy().into_owned();
+            let (width, height) = crate::picture_size::sent_size(&path);
             Some(json!({
                 // Schema :6029 (`inputPageBlockPhoto`); `inputPhoto` is
                 // :5837 — thumbnail null uploads from the file, same as
@@ -230,8 +231,8 @@ pub fn input_page_block_json(block: &RichBlock) -> Option<Value> {
                     "thumbnail": Value::Null,
                     "video": Value::Null,
                     "added_sticker_file_ids": [],
-                    "width": 0,
-                    "height": 0,
+                    "width": width,
+                    "height": height,
                 },
                 "caption": page_block_caption(caption),
                 "has_spoiler": false,
@@ -242,9 +243,10 @@ pub fn input_page_block_json(block: &RichBlock) -> Option<Value> {
             local_path,
         } => {
             let path = local_path.as_ref()?.to_string_lossy().into_owned();
+            let video = crate::video::sent_video_size(local_path.as_ref()?);
             Some(json!({
                 // Schema :6035 (`inputPageBlockVideo`); `inputVideo` is
-                // :5856 — zeros let TDLib probe the local file, same as
+                // :5856 — zeros let TDLib probe the local file, as in
                 // `input_message_video` in telegram/requests/media.rs.
                 "@type": "inputPageBlockVideo",
                 "video": {
@@ -254,10 +256,10 @@ pub fn input_page_block_json(block: &RichBlock) -> Option<Value> {
                     "cover": Value::Null,
                     "start_timestamp": 0,
                     "added_sticker_file_ids": [],
-                    "duration": 0,
-                    "width": 0,
-                    "height": 0,
-                    "supports_streaming": false,
+                    "duration": video.duration,
+                    "width": video.width,
+                    "height": video.height,
+                    "supports_streaming": video.supports_streaming,
                 },
                 "caption": page_block_caption(caption),
                 "has_spoiler": false,

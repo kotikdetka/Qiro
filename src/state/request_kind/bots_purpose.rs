@@ -27,7 +27,9 @@ impl BotsPurpose {
             | Self::GetGrossingWebAppBots
             | Self::GetBotEditText { .. }
             | Self::GetWidgetQueryAnswer
-            | Self::GetWidgetPublicData => RequestKind::Lookup,
+            | Self::GetWidgetPublicData
+            | Self::GetOauthLinkInfo
+            | Self::DeclineOauthRequest => RequestKind::Lookup,
             Self::GroupBotUser
             | Self::StopPendingMessage { .. }
             | Self::SendInlineQueryResult
@@ -49,6 +51,8 @@ impl BotsPurpose {
             | Self::SetBotPhoto { .. }
             | Self::CheckBotUsername
             | Self::CreateBot
+            | Self::CheckOauthMatchCode
+            | Self::AcceptOauthRequest
             | Self::InviteUsersToBot => RequestKind::UserAction,
         }
     }

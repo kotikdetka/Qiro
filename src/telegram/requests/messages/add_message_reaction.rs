@@ -218,6 +218,59 @@ pub fn get_login_url(
     .to_string()
 }
 
+/// `getOauthLinkInfo`: who asks for the sign-in behind a `tg://oauth` link.
+pub fn get_oauth_link_info(extra: RequestId, url: &str) -> String {
+    json!({
+        "@type": "getOauthLinkInfo",
+        "@extra": extra.as_extra(),
+        "url": url,
+        "in_app_origin": "",
+    })
+    .to_string()
+}
+
+/// `checkOauthRequestMatchCode`: whether the tapped emoji is the one the
+/// other device shows.
+pub fn check_oauth_request_match_code(extra: RequestId, url: &str, code: &str) -> String {
+    json!({
+        "@type": "checkOauthRequestMatchCode",
+        "@extra": extra.as_extra(),
+        "url": url,
+        "match_code": code,
+    })
+    .to_string()
+}
+
+/// `acceptOauthRequest`: signs in. A TON wallet the site asks for is left
+/// out: Qiro has none. Response is `httpUrl`.
+pub fn accept_oauth_request(
+    extra: RequestId,
+    url: &str,
+    code: &str,
+    allow_write_access: bool,
+    allow_phone_number_access: bool,
+) -> String {
+    json!({
+        "@type": "acceptOauthRequest",
+        "@extra": extra.as_extra(),
+        "url": url,
+        "match_code": code,
+        "allow_write_access": allow_write_access,
+        "allow_phone_number_access": allow_phone_number_access,
+    })
+    .to_string()
+}
+
+/// `declineOauthRequest`.
+pub fn decline_oauth_request(extra: RequestId, url: &str) -> String {
+    json!({
+        "@type": "declineOauthRequest",
+        "@extra": extra.as_extra(),
+        "url": url,
+    })
+    .to_string()
+}
+
 /// B1: `deleteChatReplyMarkup` (TDLib 1.8.67, `schema/td_api.tl:13183`).
 /// Must be called after a one-time custom keyboard has been used.
 pub fn delete_chat_reply_markup(

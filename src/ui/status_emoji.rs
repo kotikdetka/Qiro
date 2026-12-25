@@ -281,10 +281,14 @@ fn still_mark(source: ImageSource) -> AnyElement {
 /// The Premium star, as big as the status it stands for.
 pub(super) fn status_star(color: Hsla) -> AnyElement {
     mark_box()
-        .text_size(px(18.))
-        .line_height(px(STATUS_SIZE))
-        .text_center()
-        .text_color(color)
-        .child("\u{2605}")
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(
+            gpui_kit::component::Icon::empty()
+                .path("icons/premium/star.svg")
+                .size(px(16.))
+                .text_color(color),
+        )
         .into_any_element()
 }

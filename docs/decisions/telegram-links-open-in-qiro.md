@@ -71,7 +71,8 @@ Still without a Qiro screen, so they open their web page (or say so for
 | `PremiumGiftPurchase` | the gift Premium box | gift Premium box |
 | `NewPrivateChat`, `ChatSelection`, `Search`, `NewStory` | the matching screen | navigation |
 | `PhoneNumberConfirmation` | confirm-phone box | `sendPhoneNumberCode` flow |
-| `PassportDataRequest`, `Oauth`, `RestorePurchases` | passport form, OAuth box, mobile only | no Qiro feature |
+| `Oauth` | `boxes/url_auth_box.cpp` | the login box, `src/ui/oauth_box.rs` |
+| `PassportDataRequest`, `RestorePurchases` | passport form, mobile only | no Qiro feature |
 | `QrCodeAuthentication` | — | a message: it's for another device |
 
 These are a follow-up.

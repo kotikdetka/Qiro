@@ -121,47 +121,48 @@ impl QiroApp {
                     );
                 }
                 for (ix, pack) in gift.options().iter().enumerate() {
-                    body = body.child(
-                        div()
-                            .id(("stars-gift-pack", ix as u64))
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .gap_3()
-                            .px_2()
-                            .py_1()
-                            .rounded(px(16.))
-                            .bg(super::chat_theme::fill_muted())
-                            .cursor_pointer()
-                            .tab_index(0)
-                            .role(gpui_kit::Role::Button)
-                            .aria_label(tr_with(
-                                keys::Q_LEFTOVERS_GIFT_STARS_FOR,
-                                &[
-                                    ("count", &group_digits(pack.star_count)),
-                                    (
-                                        "price",
-                                        &(format_payment_price(&pack.currency, pack.amount))
-                                            .to_string(),
-                                    ),
-                                ],
-                            ))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.buy_gifted_stars(ix, window, cx);
-                            }))
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .font_medium()
-                                    .child(format!("\u{2B50} {}", group_digits(pack.star_count))),
-                            )
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .text_color(muted)
-                                    .child(format_payment_price(&pack.currency, pack.amount)),
-                            ),
-                    );
+                    body =
+                        body.child(
+                            div()
+                                .id(("stars-gift-pack", ix as u64))
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .gap_3()
+                                .px_2()
+                                .py_1()
+                                .rounded(px(16.))
+                                .bg(super::chat_theme::fill_muted())
+                                .cursor_pointer()
+                                .tab_index(0)
+                                .role(gpui_kit::Role::Button)
+                                .aria_label(tr_with(
+                                    keys::Q_LEFTOVERS_GIFT_STARS_FOR,
+                                    &[
+                                        ("count", &group_digits(pack.star_count)),
+                                        (
+                                            "price",
+                                            &(format_payment_price(&pack.currency, pack.amount))
+                                                .to_string(),
+                                        ),
+                                    ],
+                                ))
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.buy_gifted_stars(ix, window, cx);
+                                }))
+                                .child(div().text_sm().font_medium().child(
+                                    crate::ui::earn::star_text(format!(
+                                        "\u{2B50} {}",
+                                        group_digits(pack.star_count)
+                                    )),
+                                ))
+                                .child(
+                                    div()
+                                        .text_sm()
+                                        .text_color(muted)
+                                        .child(format_payment_price(&pack.currency, pack.amount)),
+                                ),
+                        );
                 }
                 body = body.child(
                     div()

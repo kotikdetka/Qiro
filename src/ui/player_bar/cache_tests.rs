@@ -282,3 +282,59 @@ fn a_saved_track_row_is_active_from_another_chat(cx: &mut TestAppContext) {
         assert!(app.playback.intent.is_none(), "not started again");
     });
 }
+
+/// The song on screen in the player, and whether the player waits for it.
+fn playing(app: &Entity<QiroApp>, vcx: &mut VisualTestContext) -> (Option<i64>, bool) {
+    app.read_with(vcx, |app, _| {
+        (
+            app.active_playback_id().map(|id| id.0),
+            app.waits_for_sound(),
+        )
+    })
+}
+
+/// Skipping over songs that are not here yet: the player shows each at
+/// once and waits only for the one it landed on.
+#[gpui_kit::test]
+fn quick_skips_land_on_the_last_song(cx: &mut TestAppContext) {
+    use qiro::playlist::Step;
+    let (app, mut vcx) = open_app(cx);
+    let vcx = &mut vcx;
+    for id in [803, 804, 805] {
+        apply(&app, vcx, &new_track(id));
+    }
+    app.update(vcx, |app, cx| {
+        for _ in 0..4 {
+            app.player_step(Step::Next, cx);
+        }
+    });
+    assert_eq!(playing(&app, vcx), (Some(805), true));
+    let waits_for = app.read_with(vcx, |app, _| {
+        app.playback.intent.as_ref().map(|i| i.target.message().0)
+    });
+    assert_eq!(waits_for, Some(805), "only the last is waited for");
+    // The end of the list: nothing moves.
+    app.update(vcx, |app, cx| app.player_step(Step::Next, cx));
+    assert_eq!(playing(&app, vcx).0, Some(805));
+}
+
+/// A song that ran out is followed by the next one; after the last one the
+/// player stays, until the user closes it.
+#[gpui_kit::test]
+fn the_player_goes_on_by_itself_and_stays_after_the_last_song(cx: &mut TestAppContext) {
+    let (app, mut vcx) = open_app(cx);
+    let vcx = &mut vcx;
+    apply(&app, vcx, &new_track(803));
+    app.update(vcx, |app, _| {
+        app.playback.active = crate::ui::playback_state::ActiveTrack::Audio(
+            crate::ui::playback_state::Track::new(qiro::ids::MessageId(802)).in_chat(CHAT),
+        );
+    });
+    app.update(vcx, |app, cx| app.finish_track(cx));
+    assert_eq!(playing(&app, vcx), (Some(803), true));
+    app.update(vcx, |app, cx| {
+        app.playback.intent = None;
+        app.finish_track(cx);
+    });
+    assert_eq!(playing(&app, vcx).0, Some(803), "the last song stays");
+}

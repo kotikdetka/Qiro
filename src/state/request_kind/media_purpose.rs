@@ -12,6 +12,7 @@ impl MediaPurpose {
             | Self::GetSharedMediaMore { .. }
             | Self::GetProfileGifts { .. }
             | Self::GetPinnedGifts
+            | Self::GetPlayerTracks
             | Self::GetProfileAudios { .. }
             | Self::IsProfileAudio { .. }
             | Self::GetMapThumbnailFile

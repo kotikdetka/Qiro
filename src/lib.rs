@@ -191,6 +191,7 @@ pub mod permissions_box;
 pub mod personal_channel;
 pub mod phone;
 pub mod phone_suggestion;
+pub mod picture_size;
 pub mod pin_reorder;
 pub mod pins;
 pub mod pipe_security;

@@ -28,7 +28,6 @@ use qiro::local_time::now_unix;
 use qiro::marketplace::GiftPrice;
 use qiro::premium_hub::group_digits;
 use qiro::premium_hub::upgraded::Collectible;
-use qiro::state::fetch::Fetch;
 use qiro::telegram::envelope::{MessageSender, StickerContent};
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -45,6 +44,8 @@ pub(super) struct BoxView {
     /// A control at the right of the title row (tdesktop's top "⋯").
     pub(super) title_action: Option<AnyElement>,
     pub(super) wide: bool,
+    /// The body draws its own header and footer (the resale box).
+    pub(super) bare: bool,
 }
 
 impl BoxView {
@@ -55,6 +56,7 @@ impl BoxView {
             footer: None,
             title_action: None,
             wide: false,
+            bare: false,
         }
     }
 
@@ -65,6 +67,11 @@ impl BoxView {
 
     pub(super) fn title_action(mut self, action: impl IntoElement) -> Self {
         self.title_action = Some(action.into_any_element());
+        self
+    }
+
+    pub(super) fn bare(mut self) -> Self {
+        self.bare = true;
         self
     }
 
@@ -390,16 +397,6 @@ impl QiroApp {
             Some(MarketBox::Craft | MarketBox::CraftSelect | MarketBox::CraftResult) => {
                 stickers.extend(super::gift_craft_ui::craft_stickers(market));
             }
-            Some(MarketBox::Variants { gift_id }) => {
-                if let Some(preview) = market.previews.get(gift_id).and_then(Fetch::data) {
-                    stickers.extend(
-                        preview
-                            .models
-                            .iter()
-                            .filter_map(|model| model.sticker.as_ref()),
-                    );
-                }
-            }
             Some(top) => {
                 if let Some(state) = top.auction().and_then(|id| market.auctions.get(&id)) {
                     stickers.extend(state.gift.sticker.as_ref());
@@ -407,6 +404,7 @@ impl QiroApp {
             }
             None => {}
         }
+        stickers.extend(self.traits_stickers());
         stickers.extend(
             market
                 .active
@@ -443,13 +441,27 @@ impl QiroApp {
                 MarketBox::AuctionBought { gift_id } => this.auction_bought_box(gift_id, cx),
                 MarketBox::ChangeRecipient { gift_id } => this.change_recipient_box(gift_id, cx),
                 MarketBox::ActiveAuctions => this.active_auctions_box(cx),
-                MarketBox::Variants { gift_id } => this.variants_box(gift_id, cx),
                 MarketBox::CraftInfo => this.craft_info_box(cx),
                 MarketBox::Craft => this.craft_box(cx),
                 MarketBox::CraftSelect => this.craft_select_box(cx),
                 MarketBox::CraftResult => this.craft_result_box(cx),
                 MarketBox::Notice { title, text } => this.notice_box(title, text, cx),
             };
+            if view.bare {
+                let body = Cell::new(Some(view.body));
+                return dialog
+                    .overlay(true)
+                    .centered()
+                    .close_button(false)
+                    .w(px(super::profile_gift_box::BOX_WIDTH))
+                    .p_0()
+                    .content(move |content, window, _| {
+                        // The body's own list gives way in a low window.
+                        let room = window.viewport_size().height - px(40.);
+                        content.child(div().flex().flex_col().max_h(room).children(body.take()))
+                    })
+                    .on_close(on_close);
+            }
             // A box over another one steps back with the header's arrow.
             let has_back = this.gift_market.stack.len() > 1
                 || matches!(this.gift_market.top(), Some(MarketBox::Buy))
@@ -490,12 +502,44 @@ impl QiroApp {
 
 /// A list of collectibles, three to a row (mokaGram's resale box).
 pub(super) fn collectible_grid() -> Div {
-    div().grid().grid_cols(3).gap(px(8.))
+    div().grid().grid_cols(3).gap(px(12.))
 }
 
 /// A tile's side in [`collectible_grid`], and its height with a price.
-pub(super) const GRID_TILE: f32 = 114.;
-pub(super) const GRID_TILE_HEIGHT: f32 = 118.;
+pub(super) const GRID_TILE: f32 = 102.;
+pub(super) const GRID_TILE_HEIGHT: f32 = 164.;
+
+/// A collectible on sale: [`collectible_tile`] with its price in a pill
+/// under the sticker (tdesktop `GiftButton` in the resale box).
+pub(super) fn sale_tile(
+    app: &QiroApp,
+    id: (&'static str, u64),
+    gift: &Collectible,
+    price: Option<GiftPrice>,
+    roots: &[PathBuf],
+    cx: &mut Context<QiroApp>,
+) -> Div {
+    collectible_tile(app, id, gift, roots, GRID_TILE, cx)
+        .w_full()
+        .h(px(GRID_TILE_HEIGHT))
+        .pt(px(28.))
+        .children(price.map(|price| {
+            div()
+                .absolute()
+                .bottom(px(22.))
+                .left_0()
+                .right_0()
+                .flex()
+                .justify_center()
+                .child(
+                    price_line(price, gpui_kit::white())
+                        .h(px(24.))
+                        .px(px(9.))
+                        .rounded_full()
+                        .bg(gpui_kit::white().opacity(0.2)),
+                )
+        }))
+}
 
 /// A collectible on its backdrop: the model sticker and the number
 /// on a ribbon in the right corner (the left one is free for a badge).
@@ -524,7 +568,7 @@ pub(super) fn collectible_tile(
         .pt_3()
         .pb_2()
         .gap_1()
-        .child(app.gift_sticker(id, gift.model.sticker.as_ref(), side * 0.6, roots, cx))
+        .child(app.gift_sticker(id, gift.model.sticker.as_ref(), side * 0.7, roots, cx))
         .children(ribbon)
 }
 
@@ -565,17 +609,26 @@ pub(super) fn feature_row(
 /// "★ 1,250" or the Grams amount, with the currency icon.
 pub(super) fn price_line(price: GiftPrice, color: Hsla) -> Div {
     let (icon, amount) = match price {
-        GiftPrice::Stars(stars) => (super::earn::star_icon(12.), group_digits(stars)),
+        GiftPrice::Stars(stars) => (super::earn::star_icon(13.), group_digits(stars)),
         GiftPrice::TonCents(cents) => (
-            super::earn::ton_icon(12., color),
-            format!("{}.{:02}", group_digits(cents / 100), cents % 100),
+            super::earn::ton_icon(13., color),
+            if cents % 100 == 0 {
+                group_digits(cents / 100)
+            } else {
+                format!(
+                    "{}{}{:02}",
+                    group_digits(cents / 100),
+                    qiro::lang::decimal_mark(),
+                    cents % 100
+                )
+            },
         ),
     };
     div()
         .flex()
         .items_center()
-        .gap_1()
-        .text_sm()
+        .gap(px(3.))
+        .text_size(px(13.))
         .font_semibold()
         .text_color(color)
         .child(icon)

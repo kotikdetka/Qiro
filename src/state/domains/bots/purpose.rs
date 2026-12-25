@@ -170,6 +170,15 @@ pub enum BotsPurpose {
     /// whose `Sending` stage holds the request. Response is `ok`; a
     /// refusal lands in `bots.invite_refusals` under the request.
     InviteUsersToBot,
+    /// `getOauthLinkInfo`: who asks for the sign-in; `bots.oauth` holds the
+    /// request, as for the three below.
+    GetOauthLinkInfo,
+    /// `checkOauthRequestMatchCode`. Response is `ok`.
+    CheckOauthMatchCode,
+    /// `acceptOauthRequest`. Response is `httpUrl`.
+    AcceptOauthRequest,
+    /// `declineOauthRequest`: nobody waits for its answer.
+    DeclineOauthRequest,
 }
 
 flat_purposes!(Bots(BotsPurpose) {

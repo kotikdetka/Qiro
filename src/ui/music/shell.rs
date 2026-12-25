@@ -677,9 +677,7 @@ impl QiroApp {
                         theme,
                     )
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.playback.player.order = this.playback.player.order.cycled();
-                        this.playback.player.shuffle.clear();
-                        cx.notify();
+                        this.cycle_play_order(cx);
                     })),
                 )
             })

@@ -588,7 +588,10 @@ impl QiroApp {
                                         .tooltip(tr(keys::Q_CHAT_CLOSE_SEARCH))
                                         .accessibility_label(tr(keys::Q_CHAT_CLOSE_SEARCH))
                                         .on_click(cx.listener(|this, _, window, cx| {
-                                            this.cancel_search(window, cx);
+                                            // The field under it opens the
+                                            // search on a click.
+                                            cx.stop_propagation();
+                                            this.step_out_of_search(window, cx);
                                         })),
                                 ),
                         )
@@ -690,7 +693,7 @@ impl QiroApp {
             // DESIGN.md: a card in a box is 22, filled, no border.
             .rounded(px(22.))
             .bg(cx.theme().secondary)
-            .child(div().text_sm().child(text))
+            .child(div().text_sm().child(crate::ui::earn::star_text(text)))
             .child(
                 div()
                     .flex()

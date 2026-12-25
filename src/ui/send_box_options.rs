@@ -461,10 +461,12 @@ impl QiroApp {
                 )
                 .child(Input::new(&state.input).aria_label(tr(keys::Q_OPS_STARS_TO_UNLOCK_2)))
                 .when(this.price_too_high(cx), |body| {
-                    body.child(div().text_sm().text_color(danger).child(tr_with(
-                        keys::Q_LEFTOVERS_PRICE_UP_TO_STARS,
-                        &[("count", &(this.paid_media_star_max()).to_string())],
-                    )))
+                    body.child(div().text_sm().text_color(danger).child(
+                        crate::ui::earn::star_text(tr_with(
+                            keys::Q_LEFTOVERS_PRICE_UP_TO_STARS,
+                            &[("count", &(this.paid_media_star_max()).to_string())],
+                        )),
+                    ))
                 })
                 .child(
                     div()

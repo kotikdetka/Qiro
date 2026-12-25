@@ -12,12 +12,12 @@
 
 use super::app::QiroApp;
 use super::entity_links::OpenLinkConfirm;
+use super::gift_resale_buy::table_pill;
+use super::profile_gift_box::{BOX_WIDTH, COVER_STICKER};
 use super::shell::{DialogKind, QiroShell};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
-use gpui_kit::component::description_list::DescriptionList;
 use gpui_kit::component::dialog::Dialog;
-use gpui_kit::component::tag::Tag;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
@@ -32,34 +32,7 @@ use qiro::premium_hub::upgraded::Collectible;
 use qiro::state::Session;
 use qiro::telegram::envelope::StickerContent;
 use qiro::text::LinkTarget;
-use std::cell::Cell;
 use std::path::PathBuf;
-use std::rc::Rc;
-
-/// tdesktop `boxWideWidth`-like width of the value box.
-const BOX_WIDTH: f32 = 420.;
-/// The gift's sticker at the top of the box.
-const STICKER: f32 = 96.;
-
-/// The "Value" row of a gift's page: the label and [`gift_value_cell`].
-pub(super) fn gift_value_row(
-    session: &Session,
-    gift: &Collectible,
-    cx: &mut Context<QiroApp>,
-) -> Option<AnyElement> {
-    let cell = gift_value_cell(session, gift, cx)?;
-    let muted = cx.theme().muted_foreground;
-    Some(
-        div()
-            .flex()
-            .justify_between()
-            .gap_3()
-            .text_sm()
-            .child(div().text_color(muted).child(tr(keys::GIFT_UNIQUE_VALUE)))
-            .child(cell)
-            .into_any_element(),
-    )
-}
 
 /// The value itself: the estimate and "learn more" as a link, a spinner
 /// while the value loads, the error under it when the request failed.
@@ -79,19 +52,19 @@ pub(super) fn gift_value_cell(
     let loading = lookup.is_some_and(|lookup| lookup.is_loading());
     let error = lookup.and_then(|lookup| lookup.error().map(str::to_string));
     let target = GiftValueLookup::new(gift);
-    let learn_more =
-        super::gift_resale_buy::table_pill(cx.theme().foreground, cx.theme().secondary)
-            .id("gift-value-learn-more")
-            .debug_selector(|| "gift-value-learn-more".to_string())
-            .child(tr(keys::GIFT_UNIQUE_VALUE_LEARN_MORE))
-            // Inert while loading; the spinner says why.
-            .when(!loading, |pill| {
-                pill.cursor_pointer()
-                    .hover(|s| s.opacity(0.85))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.open_gift_value(target.clone(), cx);
-                    }))
-            });
+    let learn_more = div()
+        .id("gift-value-learn-more")
+        .debug_selector(|| "gift-value-learn-more".to_string())
+        .text_color(cx.theme().link)
+        .child(tr(keys::GIFT_UNIQUE_VALUE_LEARN_MORE))
+        // Inert while loading; the spinner says why.
+        .when(!loading, |link| {
+            link.cursor_pointer()
+                .hover(|s| s.opacity(0.85))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.open_gift_value(target.clone(), cx);
+                }))
+        });
     let cell = div()
         .id("gift-value-row")
         .debug_selector(|| "gift-value-row".to_string())
@@ -102,7 +75,7 @@ pub(super) fn gift_value_cell(
             div()
                 .flex()
                 .items_center()
-                .gap_2()
+                .gap(px(11.))
                 .child(value)
                 .when(loading, |cell| {
                     cell.child(
@@ -200,6 +173,9 @@ impl QiroApp {
             |gift: Option<&Collectible>| gift.is_some_and(|g| Some(g.name.as_str()) == name);
         let host_shown = named(
             hub.selected_gift()
+                .and_then(|g| g.gift.collectible.as_deref()),
+        ) || named(
+            self.shown_profile_gift()
                 .and_then(|g| g.gift.collectible.as_deref()),
         ) || (self.gift_market.top()
             == Some(&super::gift_market_state::MarketBox::Buy)
@@ -302,45 +278,40 @@ impl QiroApp {
                 return dialog.on_close(on_close);
             };
             let theme = cx.theme();
-            let (muted, primary) = (theme.muted_foreground, theme.primary);
+            let (link_color, accent, accent_ink) =
+                (theme.link, theme.primary, theme.primary_foreground);
 
-            // tdesktop's accent pill (`uniqueGiftValuePrice`): a kit Tag,
-            // like the change pill in the table.
+            // tdesktop's accent pill (`uniqueGiftValuePrice`).
             let price = div()
                 .id("gift-value-price")
                 .debug_selector(|| "gift-value-price".to_string())
-                .child(
-                    Tag::primary()
-                        .rounded_full()
-                        .px_4()
-                        .py_1()
-                        .text_2xl()
-                        .font_semibold()
-                        .child(format_value_price(info.value, &info.currency, false)),
-                );
+                .h(px(36.))
+                .px(px(12.))
+                .rounded_full()
+                .bg(accent)
+                .flex()
+                .items_center()
+                .text_size(px(20.))
+                .font_semibold()
+                .text_color(accent_ink)
+                .child(format_value_price(info.value, &info.currency, false));
             let (about, bold) = about_text(&info, &lookup.title, &lookup.full_name);
             let about = div()
                 .id("gift-value-about")
                 .debug_selector(|| "gift-value-about".to_string())
-                .text_sm()
+                .w_full()
+                .text_size(px(13.))
+                .line_height(px(16.))
                 .text_center()
-                .text_color(muted)
                 .child(with_bold(about, &bold));
 
             let rows = table_rows(&info, &lookup.title);
-            let table = rows.into_iter().fold(
-                DescriptionList::horizontal()
-                    .columns(1)
-                    .bordered(true)
-                    .small()
-                    .radius(px(22.))
-                    .cell_padding(px(13.), px(10.))
-                    .label_width(px(130.)),
-                |list, row| {
-                    let label = SharedString::from(row.label.clone());
-                    list.item(label, value_cell(row, cx), 1)
-                },
-            );
+            let table = super::ton_wallet_details::facts(
+                rows.into_iter()
+                    .map(|row| (row.label.clone(), value_cell(row, cx))),
+            )
+            .cell_padding(px(13.), px(7.))
+            .label_width(px(150.));
 
             let owner = cx.entity().downgrade();
             let links = availability(&info)
@@ -352,109 +323,104 @@ impl QiroApp {
                         lookup.sticker.as_ref(),
                         &roots,
                         owner.clone(),
-                        primary,
+                        link_color,
                         cx,
                     )
                 })
                 .collect::<Vec<_>>();
 
+            let ok_app = owner.clone();
+            let ok = div()
+                .self_stretch()
+                .mx(px(-2.))
+                .debug_selector(|| "gift-value-ok".to_string())
+                .child(
+                    Button::new("gift-value-ok")
+                        .label(tr(keys::BOX_OK))
+                        .primary()
+                        .w_full()
+                        .h(px(42.))
+                        .rounded(px(21.))
+                        .on_click(move |_, window, cx| {
+                            let _ = ok_app.update(cx, |this, cx| {
+                                this.close_gift_value(cx);
+                                this.close_kit_dialog_if_done(DialogKind::GiftValue, window, cx);
+                            });
+                        }),
+                );
             let body = div()
                 .id("gift-value-box")
                 .debug_selector(|| "gift-value-box".to_string())
                 .flex()
                 .flex_col()
                 .items_center()
-                .gap_3()
-                .pt_2()
+                .px(px(24.))
+                .pt(px(12.))
+                .pb(px(22.))
                 .child(this.gift_sticker(
                     ("gift-value-sticker", 0),
                     lookup.sticker.as_ref(),
-                    STICKER,
+                    COVER_STICKER,
                     &roots,
                     cx,
                 ))
-                .child(price)
-                .child(about)
-                .child(div().w_full().child(table))
+                .child(div().mt(px(17.)).child(price))
+                .child(div().w_full().mt(px(7.)).child(about))
+                .child(div().w_full().mt(px(16.)).child(table))
                 .child(
                     div()
+                        .mt(px(11.))
+                        .mb(px(11.))
                         .flex()
                         .flex_col()
                         .items_center()
-                        .gap_1()
                         .children(links),
                 )
+                .child(ok)
                 .into_any_element();
-            let body = Rc::new(Cell::new(Some(body)));
-            let ok_app = owner.clone();
             dialog
                 .overlay(true)
+                .centered()
+                .close_button(false)
                 .w(px(BOX_WIDTH))
-                .content(crate::ui::shell::scrollable_dialog_content(
-                    move |content, _, _| {
-                        let body = body.take().unwrap_or_else(|| div().into_any_element());
-                        content.child(body)
-                    },
-                ))
-                .footer(
-                    div().flex().w_full().child(
-                        div()
-                            .flex()
-                            .flex_1()
-                            .debug_selector(|| "gift-value-ok".to_string())
-                            .child(
-                                Button::new("gift-value-ok")
-                                    .label(tr(keys::BOX_OK))
-                                    .primary()
-                                    .on_click(move |_, window, cx| {
-                                        let _ = ok_app.update(cx, |this, cx| {
-                                            this.close_gift_value(cx);
-                                            this.close_kit_dialog_if_done(
-                                                DialogKind::GiftValue,
-                                                window,
-                                                cx,
-                                            );
-                                        });
-                                    }),
-                            ),
-                    ),
-                )
+                .p_0()
+                .content(crate::ui::shell::one_shot_dialog_content(body))
                 .on_close(on_close)
         })
     }
 }
 
 /// The value side of a table row: the Star sign before the initial
-/// price, the change pill after the last price, the info mark with its
+/// price, the change pill after the last price, the "?" with its
 /// explanation after the minimum and average prices.
 fn value_cell(row: ValueRow, cx: &App) -> AnyElement {
     let id = row.kind.id();
+    let (ink, fill) = (cx.theme().link, cx.theme().secondary);
     div()
         .flex()
         .items_center()
-        .gap_1p5()
+        .gap(px(5.))
         .when(row.stars_icon, |cell| {
-            cell.child(super::earn::star_icon(12.))
+            cell.child(super::earn::star_icon(14.))
         })
         .child(div().child(row.value))
         .when_some(row.change, |cell, change| {
-            cell.child(Tag::secondary().small().rounded_full().child(change))
+            cell.child(table_pill(ink, fill).child(change))
         })
         .when_some(row.tooltip, |cell, tip| {
             let tip = SharedString::from(tip);
             cell.child(
-                div()
+                table_pill(ink, fill)
                     .id(SharedString::from(format!("gift-value-tip-{id}")))
                     .debug_selector(move || format!("gift-value-tip-{id}"))
-                    .text_color(cx.theme().muted_foreground)
-                    .child(Icon::new(IconName::Info).with_size(px(14.)))
+                    .child("?")
                     .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx)),
             )
         })
         .into_any_element()
 }
 
-/// "{count} {emoji} for sale on {platform} {arrow}" as a quiet button:
+/// "{count} {emoji} for sale on {platform} {arrow}" as a link:
 /// the gift's sticker for `{emoji}`, a chevron for `{arrow}`.
 fn availability_button(
     app: &QiroApp,
@@ -464,7 +430,7 @@ fn availability_button(
     owner: WeakEntity<QiroApp>,
     color: Hsla,
     cx: &mut Context<QiroApp>,
-) -> Div {
+) -> Stateful<Div> {
     let (id, platform) = match link.platform {
         Platform::Telegram => ("gift-value-on-telegram", Platform::Telegram),
         Platform::Fragment => ("gift-value-on-fragment", Platform::Fragment),
@@ -476,7 +442,7 @@ fn availability_button(
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
-    let mut content = div().flex().items_center().gap_1().text_color(color);
+    let mut content = div().flex().items_center().gap(px(4.));
     let mut rest = link.text.as_str();
     while !rest.is_empty() {
         let next = [("{emoji}", 0), ("{arrow}", 1)]
@@ -494,21 +460,27 @@ fn availability_button(
         content = if which == 0 {
             content.child(app.gift_sticker((id, 1), sticker, 18., roots, cx))
         } else {
-            content.child(Icon::new(IconName::ChevronRight).with_size(px(16.)))
+            content.child(Icon::new(IconName::ChevronRight).with_size(px(12.)))
         };
         rest = rest.get(at.saturating_add(tag.len())..).unwrap_or_default();
     }
-    let button = Button::new(id)
-        .ghost()
-        .accessibility_label(label)
-        .child(content)
+    content
+        .id(id)
+        .debug_selector(move || id.to_string())
+        .h(px(25.))
+        .text_size(px(14.))
+        .text_color(color)
+        .cursor_pointer()
+        .hover(|s| s.opacity(0.85))
+        .tab_index(0)
+        .role(Role::Link)
+        .aria_label(label)
         .on_click(move |_, window, cx| {
             let _ = owner.update(cx, |this, cx| match platform {
                 Platform::Telegram => this.gift_value_open_resale(window, cx),
                 Platform::Fragment => this.gift_value_open_fragment(cx),
             });
-        });
-    div().debug_selector(move || id.to_string()).child(button)
+        })
 }
 
 #[cfg(test)]

@@ -68,8 +68,8 @@ nothing appears:
   out (`lng_sure_logout_wallet_*`): they only exist because tdesktop stores
   keys; Qiro stores none.
 - `internalLinkTypeOauth` with `request_ton_wallet_access` ("Connect
-  Wallet" login): Qiro handles no OAuth links at all today; it falls to the
-  ordinary unknown-link path. That is a general OAuth gap, not a wallet one.
+  Wallet" login): Qiro signs in and sends no wallet data
+  (`src/ui/oauth_box.rs`).
 - The old custodial wallet bot (`isOldWalletBot`): an ordinary bot here.
 
 ## What changed

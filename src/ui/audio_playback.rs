@@ -7,6 +7,7 @@ use super::play_intent::PlayTarget;
 use super::playback_state::{
     ActiveTrack, ChatMessage, PlaybackTick, Scrub, SeekHover, SeekSite, Track,
 };
+use super::player_bar::TrackSource;
 use super::players_state::BuildsWatch;
 use super::*;
 use crate::ui::status_note::StatusNote;
@@ -113,6 +114,9 @@ impl QiroApp {
             return;
         };
         self.kill_shared_player();
+        if self.playing_cloud_track() {
+            self.stop_cloud_load();
+        }
         self.remember_active_position();
         self.playback.active.take_audio();
         self.drop_play_intent_for_message(message);
@@ -172,15 +176,34 @@ impl QiroApp {
         path: &std::path::Path,
         cx: &mut Context<Self>,
     ) -> bool {
-        self.stop_voice_playback();
-        self.stop_audio_playback();
+        self.leave_track_for(kind);
         self.stop_viewer_video();
         self.sound_starts(cx);
         // The sound was replaced, so a recording preview is over.
         let _ = self.recording.take_preview();
         self.viewer.clip.clear_error();
         let playing = self.start_player(path, offset_secs, duration_secs, cx);
+        self.show_track(kind, chat_id, message_id, duration_secs, cx);
+        playing
+    }
+
+    /// Make the given track the active one, with whatever sound the engine
+    /// has: its own, or none while its file comes or after its end.
+    pub(super) fn show_track(
+        &mut self,
+        kind: PlaybackKind,
+        chat_id: ChatId,
+        message_id: MessageId,
+        duration_secs: f64,
+        cx: &mut Context<Self>,
+    ) {
         qiro::wake::CHROME.poke();
+        let offset_secs = self
+            .playback
+            .positions
+            .get(&ChatMessage::new(chat_id, message_id))
+            .copied()
+            .unwrap_or(0.0);
         let slider = cx.new(|_| {
             SliderState::new()
                 .label(tr(keys::Q_AV_PLAYBACK_POSITION))
@@ -214,7 +237,6 @@ impl QiroApp {
         };
         self.note_track_started(cx);
         self.spawn_playback_tick(cx);
-        playing
     }
 
     /// Start the in-process player on `path` at `offset_secs` with the
@@ -297,6 +319,9 @@ impl QiroApp {
     /// Pause the active track: hold the sound, keep the row active so the
     /// seek bar stays interactive and Play resumes from here.
     pub(super) fn pause_active_playback(&mut self) {
+        if self.waits_for_sound() {
+            self.stop_waiting_for_sound();
+        }
         self.players.audio.pause();
         if let (Some(key), Some(position)) =
             (self.active_playback_key(), self.active_position_secs())
@@ -315,6 +340,16 @@ impl QiroApp {
             self.stop_audio_playback();
             return;
         };
+        if !self.has_sound() {
+            if let Some(key) = self
+                .active_playback_key()
+                .filter(|_| !self.waits_for_sound())
+            {
+                self.play_message(key.chat, key.message, cx);
+            }
+            return;
+        }
+        self.stop_viewer_video();
         self.sound_starts(cx);
         // A failure is kept by the engine (`audio.error()`).
         let _ = self.players.audio.resume(position);
@@ -357,8 +392,11 @@ impl QiroApp {
         if let Some(key) = self.active_playback_key() {
             self.playback.positions.insert(key, offset);
         }
-        // A failure is kept by the engine (`audio.error()`).
-        let _ = self.players.audio.seek(offset, was_playing);
+        // A track still on its way starts from there.
+        if self.has_sound() {
+            // A failure is kept by the engine (`audio.error()`).
+            let _ = self.players.audio.seek(offset, was_playing);
+        }
         qiro::wake::CHROME.poke();
         if was_playing {
             self.set_note(StatusNote::silent(format!(
@@ -415,8 +453,13 @@ impl QiroApp {
                             qiro::media_session::publish(None);
                             return None;
                         }
-                        // Media keys and the OS Now Playing widget.
-                        this.drain_media_commands(cx);
+                        // Media keys and the OS Now Playing widget: a clip
+                        // in the viewer has them while the track is paused.
+                        let viewer_has_keys =
+                            !this.is_playing() && this.viewer.clip.player().is_some();
+                        if !viewer_has_keys {
+                            this.drain_media_commands(cx);
+                        }
                         #[cfg(test)]
                         if let Some(hook) = AFTER_DRAIN.with(|hook| hook.borrow_mut().take()) {
                             hook();
@@ -431,25 +474,12 @@ impl QiroApp {
                         this.players.audio.settle();
                         let finished = this.players.audio.is_ended();
                         if finished && !this.playback.scrub().is_dragging() {
-                            // Capture the id first: the stops below save the
-                            // (now end-of-track) position via remember_active_position,
-                            // then reset to 0.0 so replay-after-finish starts at the top.
-                            let finished_id = this.active_playback_key();
-                            // What the playlist continues with (voice note
-                            // chain, next song, repeat) is decided while
-                            // the finished track is still the active one.
-                            let next = this.next_after_finish();
-                            this.stop_voice_playback();
-                            this.stop_audio_playback();
-                            if let Some(id) = finished_id {
-                                this.playback.positions.insert(id, 0.0);
-                            }
-                            this.set_note(StatusNote::silent(tr(keys::Q_AV_PLAYBACK_FINISHED)));
-                            if let Some((chat, id)) = next {
-                                this.play_message(chat, id, cx);
-                            }
+                            this.finish_track(cx);
                         }
-                        this.publish_now_playing();
+                        this.prepare_next(cx);
+                        if !viewer_has_keys {
+                            this.publish_now_playing();
+                        }
                         // A paused track shows the same every tick: only
                         // the media keys need the tick then, not a redraw.
                         // Unless its chat gains or loses a song: a message
@@ -462,7 +492,7 @@ impl QiroApp {
                         } else if moved {
                             this.notify_playback_position(cx);
                         }
-                        Some((!this.held_paused()).then_some(PLAYBACK_TICK))
+                        Some((this.has_sound() && !this.held_paused()).then_some(PLAYBACK_TICK))
                     })
                     .ok()
                     .flatten();
@@ -630,6 +660,7 @@ impl QiroApp {
                 .active
                 .chat()
                 .is_none_or(|chat| chat == chat_id)
+            && (self.has_sound() || self.waits_for_sound())
         {
             // Active row: pause ↔ resume (the row stays active so the seek
             // bar keeps working and Play resumes from the frozen position).
@@ -647,56 +678,13 @@ impl QiroApp {
             cx.notify();
             return;
         }
-        let path = self.session().and_then(|session| {
-            session
-                .media
-                .files
-                .get(&file_id.0)
-                .and_then(|file| file.playable_path())
-                .map(str::to_string)
-        });
-        let Some(path) = path else {
-            let target = PlayTarget::Voice {
-                chat: chat_id,
-                message: message_id,
-                listened,
-                duration: duration_secs,
-            };
-            self.play_when_ready(file_id, target, cx);
-            return;
+        let source = TrackSource {
+            kind: PlaybackKind::Voice,
+            file: file_id,
+            duration: duration_secs,
+            listened,
         };
-        self.playback.intent = None;
-        self.fetch_the_rest(file_id, cx);
-        let roots = self.media_display_roots();
-        let Some(safe) = sandboxed_display_path(&path, &roots) else {
-            self.set_note(StatusNote::silent(tr(keys::Q_AV_VOICE_FILE_IS_OUTSIDE_THE)));
-            cx.notify();
-            return;
-        };
-        let offset = self
-            .playback
-            .positions
-            .get(&ChatMessage::new(chat_id, message_id))
-            .copied()
-            .unwrap_or(0.0);
-        let playing = self.begin_track_playback(
-            PlaybackKind::Voice,
-            chat_id,
-            message_id,
-            duration_secs,
-            offset,
-            &safe,
-            cx,
-        );
-        if !listened {
-            self.mark_voice_opened(chat_id, message_id);
-        }
-        self.set_note(if playing {
-            StatusNote::silent(tr(keys::Q_AV_PLAYING_VOICE_NOTE))
-        } else {
-            StatusNote::error(tr(keys::Q_AV_VOICE_NOTE_CANT_BE_PLAYED))
-        });
-        cx.notify();
+        self.start_track(chat_id, message_id, source, cx);
     }
 
     pub(super) fn toggle_audio_playback(
@@ -716,6 +704,7 @@ impl QiroApp {
                     .active
                     .chat()
                     .is_none_or(|chat| chat == chat_id))
+            && (self.has_sound() || self.waits_for_sound())
         {
             // Active row: pause ↔ resume (see voice toggle).
             if self.is_playing() {
@@ -732,51 +721,85 @@ impl QiroApp {
             cx.notify();
             return;
         }
-        let path = self.session().and_then(|session| {
-            session
-                .media
-                .files
-                .get(&file_id.0)
-                .and_then(|file| file.playable_path())
-                .map(str::to_string)
-        });
+        let source = TrackSource {
+            kind: PlaybackKind::Audio,
+            file: file_id,
+            duration: duration_secs,
+            listened: true,
+        };
+        self.start_track(chat_id, message_id, source, cx);
+    }
+
+    /// Start a track, or have it start once its file can play.
+    pub(super) fn start_track(
+        &mut self,
+        chat: ChatId,
+        message: MessageId,
+        source: TrackSource,
+        cx: &mut Context<Self>,
+    ) {
+        let TrackSource {
+            kind,
+            file,
+            duration,
+            listened,
+        } = source;
+        let path = self
+            .session()
+            .and_then(|session| session.file(file))
+            .and_then(|file| file.playable_path())
+            .map(str::to_string);
         let Some(path) = path else {
-            let target = PlayTarget::Audio {
-                chat: chat_id,
-                message: message_id,
-                duration: duration_secs,
+            let target = match kind {
+                PlaybackKind::Voice => PlayTarget::Voice {
+                    chat,
+                    message,
+                    listened,
+                    duration,
+                },
+                PlaybackKind::Audio => PlayTarget::Audio {
+                    chat,
+                    message,
+                    duration,
+                },
             };
-            self.play_when_ready(file_id, target, cx);
+            self.play_when_ready(file, target, cx);
             return;
         };
         self.playback.intent = None;
-        self.fetch_the_rest(file_id, cx);
+        self.fetch_the_rest(file, cx);
+        let (outside, plays, fails) = match kind {
+            PlaybackKind::Voice => (
+                keys::Q_AV_VOICE_FILE_IS_OUTSIDE_THE,
+                keys::Q_AV_PLAYING_VOICE_NOTE,
+                keys::Q_AV_VOICE_NOTE_CANT_BE_PLAYED,
+            ),
+            PlaybackKind::Audio => (
+                keys::Q_AV_AUDIO_FILE_IS_OUTSIDE_THE,
+                keys::Q_AV_PLAYING_AUDIO,
+                keys::Q_AV_AUDIO_CANT_BE_PLAYED,
+            ),
+        };
         let roots = self.media_display_roots();
         let Some(safe) = sandboxed_display_path(&path, &roots) else {
-            self.set_note(StatusNote::silent(tr(keys::Q_AV_AUDIO_FILE_IS_OUTSIDE_THE)));
+            self.set_note(StatusNote::silent(tr(outside)));
             cx.notify();
             return;
         };
-        self.stop_animation_playback();
         let offset = self
             .playback
             .positions
-            .get(&ChatMessage::new(chat_id, message_id))
+            .get(&ChatMessage::new(chat, message))
             .copied()
             .unwrap_or(0.0);
-        let playing = self.begin_track_playback(
-            PlaybackKind::Audio,
-            chat_id,
-            message_id,
-            duration_secs,
-            offset,
-            &safe,
-            cx,
-        );
+        let playing = self.begin_track_playback(kind, chat, message, duration, offset, &safe, cx);
+        if kind == PlaybackKind::Voice && !listened {
+            self.mark_voice_opened(chat, message);
+        }
         self.set_note(if playing {
-            StatusNote::silent(tr(keys::Q_AV_PLAYING_AUDIO))
+            StatusNote::silent(tr(plays))
         } else {
-            StatusNote::error(tr(keys::Q_AV_AUDIO_CANT_BE_PLAYED))
+            StatusNote::error(tr(fails))
         });
         cx.notify();
     }

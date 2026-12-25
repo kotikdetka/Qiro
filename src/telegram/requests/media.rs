@@ -165,6 +165,7 @@ pub fn input_message_photo(
     self_destruct: Option<SelfDestructSend>,
     strip_blockquote: bool,
 ) -> Value {
+    let (width, height) = crate::picture_size::sent_size(path);
     json!({
         "@type": "inputMessagePhoto",
         "photo": {
@@ -176,8 +177,8 @@ pub fn input_message_photo(
             "thumbnail": Value::Null,
             "video": Value::Null,
             "added_sticker_file_ids": [],
-            "width": 0,
-            "height": 0
+            "width": width,
+            "height": height
         },
         "caption": formatted_caption(caption, strip_blockquote),
         "show_caption_above_media": caption_above,

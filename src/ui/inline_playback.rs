@@ -47,8 +47,6 @@ impl QiroApp {
     pub(super) fn maybe_autoplay_gif(&mut self, ix: usize, cx: &mut Context<Self>) {
         if self.playback.animation.playing().is_some()
             || self.playback.intent.is_some()
-            || self.playback.active.voice().is_some()
-            || self.playback.active.audio().is_some()
             || self.recording_active()
             || self.viewer.state.is_open()
             || self.stories.viewer.is_open()
@@ -219,8 +217,6 @@ impl QiroApp {
             return;
         };
         self.stop_animation_playback();
-        self.stop_voice_playback();
-        self.stop_audio_playback();
         self.stop_viewer_video();
         let run = self.spawn_gif_decode(chat_id, message_id, file_id, safe, cx);
         self.playback.animation = GifPlayback::Waiting {

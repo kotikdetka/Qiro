@@ -581,10 +581,15 @@ impl QiroApp {
             }
         }
         if let Some(balance) = session.payments.hub.balance {
-            body = body.child(div().text_xs().text_color(muted).child(tr_with(
-                keys::Q_MONEY_YOUR_BALANCE_IS,
-                &[("stars", &stars_text(balance.stars))],
-            )));
+            body = body.child(
+                div()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(crate::ui::earn::star_text(tr_with(
+                        keys::Q_MONEY_YOUR_BALANCE_IS,
+                        &[("stars", &stars_text(balance.stars))],
+                    ))),
+            );
         }
         let bidding = session
             .payments

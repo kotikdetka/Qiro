@@ -78,6 +78,15 @@ impl Session {
         {
             gifts.failed(Some(pending.id), error_reason(err), false);
         }
+        // The player goes on through the loaded tracks; the next one asks again.
+        if let Some(pending) = pending
+            && pending.purpose == RequestPurpose::Media(MediaPurpose::GetPlayerTracks)
+            && let Some(tracks) = self.media.player_tracks.as_mut()
+        {
+            tracks
+                .fetch
+                .failed(Some(pending.id), error_reason(err), false);
+        }
         if let Some(RequestPurpose::Media(MediaPurpose::GetProfileAudios { .. })) =
             pending.map(|p| p.purpose)
             && let Some(user_id) = pending.and_then(|p| p.user_id())

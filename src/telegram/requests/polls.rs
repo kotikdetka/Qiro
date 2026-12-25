@@ -183,18 +183,21 @@ pub(crate) fn option_text_json(markup: &str) -> Value {
 /// the person picked.
 pub fn input_poll_media(media: &PollOptionInput) -> Value {
     match media {
-        PollOptionInput::Photo { path } => json!({
-            "@type": "inputPollMediaPhoto",
-            "photo": {
-                "@type": "inputPhoto",
-                "photo": { "@type": "inputFileLocal", "path": path },
-                "thumbnail": Value::Null,
-                "video": Value::Null,
-                "added_sticker_file_ids": [],
-                "width": 0,
-                "height": 0
-            }
-        }),
+        PollOptionInput::Photo { path } => {
+            let (width, height) = crate::picture_size::sent_size(path);
+            json!({
+                "@type": "inputPollMediaPhoto",
+                "photo": {
+                    "@type": "inputPhoto",
+                    "photo": { "@type": "inputFileLocal", "path": path },
+                    "thumbnail": Value::Null,
+                    "video": Value::Null,
+                    "added_sticker_file_ids": [],
+                    "width": width,
+                    "height": height
+                }
+            })
+        }
         PollOptionInput::Video {
             path,
             duration,

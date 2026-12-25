@@ -1,8 +1,8 @@
 //! Thumbnails for pictures sent as files (tdesktop `PrepareFileThumbnail` /
 //! `FinalizeFileThumbnail`). Telegram makes the thumbnail of a small JPEG,
-//! PNG, GIF or WebP file itself; for a HEIC, AVIF, JPEG XL or large picture
-//! the sender uploads one, or the chat shows a plain file row. Qiro makes
-//! it in the background when the file joins the tray: the picture decoded
+//! PNG, GIF or WebP file itself, but only once it is sent: until then the
+//! chat would show a plain file row, then jump to the picture. So Qiro makes
+//! one for every picture, in the background when the file joins the tray: the picture decoded
 //! at 320 px on its long side, JPEG quality 87. The file itself is sent as
 //! it is.
 #![deny(clippy::indexing_slicing)]
@@ -10,9 +10,7 @@
 use super::app::QiroApp;
 use super::image_decode::{self, DecodeSize};
 use gpui_kit::*;
-use qiro::composer::{
-    AttachmentKind, FILE_THUMBNAIL_SIDE, FileThumbnail, file_thumbnail_upload_required,
-};
+use qiro::composer::{AttachmentKind, FILE_THUMBNAIL_SIDE, FileThumbnail};
 use qiro::media_viewer::is_image_file;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -132,12 +130,8 @@ pub(super) fn write_jpeg(picture: &image::RgbaImage, dir: &Path) -> Option<PathB
 }
 
 /// The thumbnail JPEG in `dir` (`{media cache}/file-thumbs`), or `None` when the
-/// server makes its own or the picture does not decode.
+/// picture does not decode.
 fn write_file_thumbnail(source: &Path, dir: &Path) -> Option<FileThumbnail> {
-    let size = std::fs::metadata(source).ok()?.len();
-    if !file_thumbnail_upload_required(source, size) {
-        return None;
-    }
     // Decoded with its short side at 320 px (no bigger than needed), then
     // fitted to 320 px on the long side.
     let decode = DecodeSize {
@@ -164,7 +158,7 @@ mod tests {
     use std::path::Path;
 
     #[test]
-    fn pictures_telegram_cannot_thumbnail_get_a_jpeg() {
+    fn every_picture_file_gets_a_jpeg_thumbnail() {
         let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/images/halves.jxl");
         let dir = qiro::local_path::media_cache_base().join("file-thumbs");
         let thumb = write_file_thumbnail(&source, &dir).expect("a thumbnail");
@@ -173,10 +167,11 @@ mod tests {
         let decoded = image::open(&thumb.path).expect("a JPEG");
         assert_eq!(decoded.width(), 32);
         let _ = std::fs::remove_file(&thumb.path);
-        // A small PNG gets its thumbnail from the server.
         let png = std::env::temp_dir().join(format!("qiro-thumb-{}.png", std::process::id()));
         image::RgbaImage::new(4, 4).save(&png).expect("a PNG");
-        assert!(write_file_thumbnail(&png, &dir).is_none());
+        let thumb = write_file_thumbnail(&png, &dir).expect("a thumbnail");
+        assert_eq!((thumb.width, thumb.height), (4, 4));
+        let _ = std::fs::remove_file(&thumb.path);
         let _ = std::fs::remove_file(&png);
     }
 }

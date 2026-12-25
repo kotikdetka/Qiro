@@ -450,12 +450,12 @@ fn acquired_and_preview_requests() {
         Some(1)
     );
     f.driver.fetch_gift_upgrade_preview(800).unwrap();
-    assert_eq!(f.last("getGiftUpgradePreview")["regular_gift_id"], "800");
+    assert_eq!(f.last("getUpgradedGiftVariants")["regular_gift_id"], "800");
     // Not twice while in flight.
     assert!(f.driver.fetch_gift_upgrade_preview(800).is_err());
     // A failure is shown, and the next opening of the box asks again.
     f.answer(
-        "getGiftUpgradePreview",
+        "getUpgradedGiftVariants",
         json!({"@type": "error", "code": 500, "message": "TIMEOUT"}),
     );
     assert!(
@@ -465,8 +465,8 @@ fn acquired_and_preview_requests() {
     );
     f.driver.fetch_gift_upgrade_preview(800).unwrap();
     f.answer(
-        "getGiftUpgradePreview",
-        json!({"@type": "giftUpgradePreview", "models": [], "symbols": [], "backdrops": [], "prices": [], "next_prices": []}),
+        "getUpgradedGiftVariants",
+        json!({"@type": "giftUpgradeVariants", "models": [], "symbols": [], "backdrops": []}),
     );
     assert!(
         f.driver

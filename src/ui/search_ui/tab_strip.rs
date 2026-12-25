@@ -98,7 +98,6 @@ impl QiroApp {
             theme.primary_foreground,
             theme.muted_foreground,
         );
-        let line = theme.border;
         let chips: Vec<AnyElement> = tabs
             .iter()
             .map(|&tab| {
@@ -180,15 +179,6 @@ impl QiroApp {
             .mx(-px(self.density().sidebar_inset_x))
             .h(px(HEIGHT))
             .child(strip)
-            .child(
-                div()
-                    .absolute()
-                    .bottom_0()
-                    .left_0()
-                    .right_0()
-                    .h(px(1.))
-                    .bg(line),
-            )
             .into_any_element()
     }
 

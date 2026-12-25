@@ -11,7 +11,7 @@ const MAX_CACHE: u64 = 1024 * 1024 * 1024;
 const MAX_CACHED_FILES: usize = 400;
 const MAX_SEGMENTS: usize = 512;
 /// Segments asked at once.
-const AT_ONCE: usize = 3;
+const AT_ONCE: usize = 6;
 
 impl Client {
     /// Where the audio files are.

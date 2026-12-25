@@ -43,7 +43,7 @@ fn open_demo(cx: &mut TestAppContext) -> (Entity<QiroApp>, VisualTestContext) {
     let slot = std::rc::Rc::new(std::cell::RefCell::new(None));
     let slot_in = slot.clone();
     let demo = ScreenshotDemo::named("ready-animated-emoji");
-    let handle = cx.open_window(size(px(1000.), px(900.)), move |window, cx| {
+    let handle = cx.open_window(size(px(1000.), px(1100.)), move |window, cx| {
         let view = cx.new(|cx| QiroApp::new_with_demo(window, cx, None, Some(demo)));
         // A one-second clip: long enough to tap during a replay.
         for file in [HAND_FILE, CUSTOM_FILE] {
@@ -194,7 +194,11 @@ fn a_lone_emoji_plays_once_and_a_tap_plays_it_again(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn custom_emoji_messages_take_their_sizes(cx: &mut TestAppContext) {
     let (app, mut vcx) = open_demo(cx);
-    for (id, side, count) in [(FIRST_MESSAGE + 2, 78, 2), (FIRST_MESSAGE + 3, 58, 3)] {
+    for (id, side, count) in [
+        (FIRST_MESSAGE + 2, 78, 2),
+        (FIRST_MESSAGE + 3, 58, 3),
+        (FIRST_MESSAGE + 4, 27, 3),
+    ] {
         let message = message(&app, &mut vcx, id);
         let media = app
             .read_with(&vcx, |app, _| message_emoji_media(&message, app.session()))

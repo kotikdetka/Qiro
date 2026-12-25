@@ -688,10 +688,10 @@ fn price_tag(stars: i64) -> impl IntoElement {
                 .text_size(px(14.))
                 .font_semibold()
                 .text_color(white())
-                .child(tr_with(
+                .child(crate::ui::earn::star_text(tr_with(
                     keys::Q_OPS_UNLOCK_FOR_STARS,
                     &[("stars", &stars.to_string())],
-                )),
+                ))),
         )
 }
 

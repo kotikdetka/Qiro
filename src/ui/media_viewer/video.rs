@@ -94,9 +94,8 @@ impl QiroApp {
         // `startStreamingPlayer`); a silent loop leaves it playing.
         if !item.loops() {
             self.sound_starts(cx);
+            self.pause_for_video();
         }
-        self.stop_voice_playback();
-        self.stop_audio_playback();
         self.stop_animation_playback();
         self.viewer.clip.stop();
         let looping = item.loops();
@@ -237,10 +236,10 @@ impl QiroApp {
     }
 
     /// Media keys and the OS Now Playing widget for the viewer's video.
-    /// The audio player owns the session while a track is active.
+    /// The audio player owns the session while a track plays.
     pub(super) fn drive_viewer_media_session(&mut self, cx: &mut Context<Self>) {
         use qiro::viewer_extras::{ViewerMediaAction, viewer_media_action, viewer_now_playing};
-        if self.active_playback_id().is_some() {
+        if self.is_playing() {
             return;
         }
         let Some(item) = self.viewer.state.current().cloned() else {
@@ -299,6 +298,9 @@ impl QiroApp {
         if was_playing && self.active_playback_id().is_none() {
             // The media-session tick that did this ends with the clip.
             qiro::media_session::publish(None);
+        } else if was_playing {
+            // The paused track has the media keys again.
+            qiro::wake::CHROME.poke();
         }
         self.drop_viewer_play_intent_here();
         // The player is gone, so a boost has nothing to restore.

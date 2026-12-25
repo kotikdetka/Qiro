@@ -656,7 +656,7 @@ pub fn parse_acquired_gifts(value: &Value) -> Vec<AcquiredGift> {
     gifts
 }
 
-/// `giftUpgradePreview`: what an upgraded gift of a collection can look
+/// `giftUpgradeVariants`: what an upgraded gift of a collection can look
 /// like (the auction cover cycle and the craftable models).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct UpgradePreview {
@@ -678,6 +678,13 @@ impl UpgradePreview {
         self.models.is_empty() || self.symbols.is_empty() || self.backdrops.is_empty()
     }
 
+    /// The models an upgrade can give; the rest come from crafting only.
+    pub fn upgrade_models(&self) -> impl Iterator<Item = &GiftAttribute> {
+        self.models
+            .iter()
+            .filter(|model| !model.rarity.is_special())
+    }
+
     /// The cover for `step` of the 1 s cycle: model, symbol and backdrop
     /// walk through their lists at different strides so the mix changes
     /// every step.
@@ -687,16 +694,11 @@ impl UpgradePreview {
             usize::try_from(step.wrapping_mul(stride) % len).ok()
         };
         Some((
-            self.models.get(pick(self.models.len(), 1)?)?,
+            self.upgrade_models()
+                .nth(pick(self.upgrade_models().count(), 1)?)?,
             self.symbols.get(pick(self.symbols.len(), 3)?)?,
             self.backdrops.get(pick(self.backdrops.len(), 7)?)?,
         ))
-    }
-
-    /// Models only crafting produces (`is_crafted`), for "View all
-    /// craftable models".
-    pub fn craftable_models(&self) -> impl Iterator<Item = &GiftAttribute> {
-        self.models.iter().filter(|model| model.rarity.is_special())
     }
 
     pub fn files(&self) -> impl Iterator<Item = &crate::telegram::envelope::ParsedFile> {

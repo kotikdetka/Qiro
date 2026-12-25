@@ -304,7 +304,10 @@ fn comment_row(
             .rounded_full()
             .bg(hsla(0., 0., 0., DARK_OVER_OPACITY))
             .text_size(px(12.))
-            .child(format!("\u{2605}{}", group_digits(stars)))
+            .child(crate::ui::earn::star_text(format!(
+                "\u{2605}{}",
+                group_digits(stars)
+            )))
     });
     let admin_badge = admin.then(|| {
         div()
@@ -443,7 +446,7 @@ pub(super) fn live_pinned_strip(
                     .truncate()
                     .text_size(px(TEXT_SIZE))
                     .text_color(chrome::fg())
-                    .child(text),
+                    .child(crate::ui::earn::star_text(text)),
             )
             .on_click(cx.listener(|this, _, _, cx| this.show_live_comments(cx)))
     });

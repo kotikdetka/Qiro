@@ -316,8 +316,6 @@ impl QiroApp {
         let scope = div()
             .flex()
             .flex_col()
-            .border_b_1()
-            .border_color(cx.theme().border)
             .pb_1()
             .child(
                 div()

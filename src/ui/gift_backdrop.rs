@@ -160,9 +160,9 @@ impl GiftLook {
             size(reach * 2., reach * 2.),
         );
         let image = glow(self.center, self.edge);
-        // The outermost pixels mix with the picture's neighbour in the atlas.
+        // Its margin mixes with the picture's neighbour in the atlas.
         let inside = ContentMask {
-            bounds: around.inset(px(1.)),
+            bounds: around.inset(reach - radius),
             rounded: Default::default(),
         };
         let painted = window.with_content_mask(Some(inside), |window| {
@@ -293,15 +293,29 @@ impl QiroApp {
         ink: u32,
         cx: &mut Context<Self>,
     ) -> Option<Arc<RenderImage>> {
-        let [_, r, g, b] = ink.to_be_bytes();
+        self.sticker_still(sticker, SYMBOL * COVER_SCALE.1, Some(ink), cx)
+    }
+
+    /// The first frame of a sticker, in its own colours or all in `ink`.
+    pub(super) fn sticker_still(
+        &self,
+        sticker: &StickerContent,
+        side: f32,
+        ink: Option<u32>,
+        cx: &mut Context<Self>,
+    ) -> Option<Arc<RenderImage>> {
+        let tint = ink.map(|ink| {
+            let [_, r, g, b] = ink.to_be_bytes();
+            Tint::Fill([b, g, r])
+        });
         let ask = ViewAsk::sticker(
             sticker.file_id,
             sticker.format,
             panel_sticker_head(sticker.file_id),
             PlayMode::At(std::time::Duration::ZERO),
-            SYMBOL * COVER_SCALE.1,
+            side,
         )
-        .tinted(Some(Tint::Fill([b, g, r])));
+        .tinted(tint);
         self.sticker_view(ask, cx)?.frame_now()
     }
 

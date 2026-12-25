@@ -244,3 +244,5 @@
 "qro_service_stake_nothing" = "{from} didn't win anything";
 "qro_service_stake_nothing_you" = "You didn't win anything";
 "lng_action_shared_chat_with_bot" = "You shared {chat} with {bot}";
+"lng_profile_posts#one" = "{count} post";
+"lng_profile_posts#other" = "{count} posts";

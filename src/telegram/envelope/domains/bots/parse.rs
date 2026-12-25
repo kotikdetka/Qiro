@@ -72,6 +72,36 @@ pub(crate) fn parse_bots_payload(
         "gameHighScores" => Ok(EnvelopePayload::Bots(BotsPayload::GameHighScores(
             parse_game_high_scores(value),
         ))),
+        "oauthLinkInfo" => {
+            let flag = |key| value.get(key).and_then(Value::as_bool).unwrap_or(false);
+            let int = |key| value.get(key).and_then(Value::as_i64).unwrap_or(0);
+            Ok(EnvelopePayload::Bots(BotsPayload::OauthLinkInfo(
+                OauthLinkInfo {
+                    user_id: int("user_id"),
+                    domain: json_field_str(value, "domain"),
+                    from_app: flag("from_app"),
+                    verified_app_name: json_field_str(value, "verified_app_name"),
+                    bot_user_id: int("bot_user_id"),
+                    request_write_access: flag("request_write_access"),
+                    request_phone_number_access: flag("request_phone_number_access"),
+                    browser: json_field_str(value, "browser"),
+                    platform: json_field_str(value, "platform"),
+                    ip_address: json_field_str(value, "ip_address"),
+                    location: json_field_str(value, "location"),
+                    match_code_first: flag("match_code_first"),
+                    match_codes: value
+                        .get("match_codes")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|code| code.as_str().map(str::to_string))
+                        .collect(),
+                },
+            )))
+        }
+        "updateNewOauthRequest" => Ok(EnvelopePayload::Bots(BotsPayload::UpdateNewOauthRequest {
+            url: SecretCode(json_field_str(value, "url")),
+        })),
         // B1: `getLoginUrlInfo` answers (TDLib 1.8.67, `schema/td_api.tl:3862`
         // / `:3869`).
         "loginUrlInfoOpen" => Ok(EnvelopePayload::Bots(BotsPayload::LoginUrlInfo(

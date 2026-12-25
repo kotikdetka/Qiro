@@ -19,6 +19,7 @@ mod resale;
 mod state;
 #[cfg(test)]
 mod tests;
+mod traits;
 
 pub use auction::*;
 pub use auction_text::*;
@@ -26,6 +27,7 @@ pub use craft::*;
 pub use prefs::*;
 pub use resale::*;
 pub use state::*;
+pub use traits::*;
 
 use serde_json::Value;
 
@@ -51,8 +53,8 @@ pub enum GiftMarketPurpose {
     IncreaseBid { gift_id: i64 },
     /// `getGiftAuctionAcquiredGifts`. Answer `giftAuctionAcquiredGifts`.
     AcquiredGifts { gift_id: i64 },
-    /// `getGiftUpgradePreview` for the auction cover and the craftable
-    /// models. Answer `giftUpgradePreview`.
+    /// `getUpgradedGiftVariants` for the auction cover and the craftable
+    /// models. Answer `giftUpgradeVariants`.
     UpgradePreview { gift_id: i64 },
     /// `getGiftsForCrafting`. Answer `giftsForCrafting`.
     GiftsForCrafting { gift_id: i64 },
@@ -73,7 +75,7 @@ pub enum GiftMarketPayload {
     ActiveAuctions(Vec<AuctionState>),
     /// `giftAuctionAcquiredGifts`.
     AcquiredGifts(Vec<AcquiredGift>),
-    /// `giftUpgradePreview`.
+    /// `giftUpgradeVariants`.
     UpgradePreview(UpgradePreview),
     /// `giftsForCrafting`.
     CraftCandidates(CraftCandidates),
@@ -100,7 +102,7 @@ pub fn parse_payload(type_name: &str, value: &Value) -> Option<GiftMarketPayload
         "giftAuctionAcquiredGifts" => Some(GiftMarketPayload::AcquiredGifts(parse_acquired_gifts(
             value,
         ))),
-        "giftUpgradePreview" => Some(GiftMarketPayload::UpgradePreview(UpgradePreview::parse(
+        "giftUpgradeVariants" => Some(GiftMarketPayload::UpgradePreview(UpgradePreview::parse(
             value,
         ))),
         "giftsForCrafting" => Some(GiftMarketPayload::CraftCandidates(CraftCandidates::parse(

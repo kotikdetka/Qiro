@@ -125,6 +125,18 @@ pub fn probe_local_video(path: &Path) -> Result<VideoProbe, String> {
     Err(crate::lang::tr(crate::lang::keys::Q_OPS_VIDEO_COULD_NOT_READ).to_string())
 }
 
+/// Length and size of a video going out, read from the file with no process
+/// started; zeros (TDLib works them out) when it does not say.
+pub(crate) fn sent_video_size(path: &Path) -> VideoProbe {
+    let supports_streaming = mpeg4_has_moov(path);
+    probe_mp4_boxes(path, supports_streaming).unwrap_or(VideoProbe {
+        duration: 0,
+        width: 0,
+        height: 0,
+        supports_streaming,
+    })
+}
+
 pub(crate) fn probe_with_ffprobe(path: &Path, supports_streaming: bool) -> Option<VideoProbe> {
     let mut command = crate::media_tools::command("ffprobe");
     command

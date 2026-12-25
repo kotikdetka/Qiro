@@ -105,6 +105,10 @@ impl Session {
                     self.bots.login_url.answer(pending.map(|p| p.id), info);
                 }
             }
+            BotsPayload::OauthLinkInfo(info) => {
+                self.bots.oauth.info_landed(pending.map(|p| p.id), info);
+            }
+            BotsPayload::UpdateNewOauthRequest { url } => self.bots.oauth_offer = Some(url),
         }
     }
 }

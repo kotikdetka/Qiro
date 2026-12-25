@@ -1,0 +1,522 @@
+//! What the player goes on with: the chat's songs and voice notes, the
+//! track after the one that ended, the tracks fetched ahead so that a skip
+//! starts at once, and the song a voice note interrupted.
+use super::*;
+use crate::ui::status_note::StatusNote;
+use qiro::connect::AUTO_MEDIA_DOWNLOAD_PRIORITY;
+use qiro::ids::{ChatMessage, FileId};
+use qiro::state::{HistoryMessage, playlist_message_id};
+use qiro::telegram::envelope::ProfileAudio;
+
+/// How many tracks are fetched ahead: several skips in a row still land on
+/// one that is there.
+const AHEAD: usize = 3;
+
+/// What starting a track takes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(in crate::ui) struct TrackSource {
+    pub(in crate::ui) kind: PlaybackKind,
+    pub(in crate::ui) file: FileId,
+    pub(in crate::ui) duration: f64,
+    /// A voice note already heard.
+    pub(in crate::ui) listened: bool,
+}
+
+/// The song a voice note took the player from; it comes back after it.
+pub(super) struct HeldSong {
+    key: ChatMessage,
+    /// `None` for a SoundCloud track, which its queue knows.
+    source: Option<TrackSource>,
+    length: f64,
+    plays: bool,
+}
+
+fn saved_source(track: &ProfileAudio) -> TrackSource {
+    TrackSource {
+        kind: PlaybackKind::Audio,
+        file: track.file_id,
+        duration: f64::from(track.duration),
+        listened: true,
+    }
+}
+
+impl QiroApp {
+    /// A message by id: of the loaded history, else of the list the player
+    /// asked for.
+    pub(in crate::ui) fn track_message(
+        &self,
+        chat: ChatId,
+        id: MessageId,
+    ) -> Option<&HistoryMessage> {
+        let session = self.session()?;
+        let history = session.histories.get(&chat.0);
+        if let Some(message) = history.and_then(|h| h.messages.get(&id.0)) {
+            return Some(message);
+        }
+        if history.is_some_and(|h| h.is_tombstone(id)) {
+            return None;
+        }
+        session
+            .media
+            .player_tracks
+            .as_ref()
+            .filter(|tracks| tracks.chat == chat)?
+            .messages()
+            .iter()
+            .find(|message| message.id == id)
+    }
+
+    fn saved_tracks(&self) -> impl Iterator<Item = (i64, &[ProfileAudio])> {
+        self.session()
+            .into_iter()
+            .flat_map(|session| &session.media.playlists)
+            .map(|(owner, playlist)| (*owner, playlist.tracks()))
+    }
+
+    pub(super) fn saved_track(&self, id: MessageId) -> Option<&ProfileAudio> {
+        self.saved_tracks()
+            .flat_map(|(_, tracks)| tracks)
+            .find(|track| playlist_message_id(track.file_id) == id)
+    }
+
+    /// The user whose saved music holds the active track.
+    pub(in crate::ui) fn saved_track_owner(&self) -> Option<i64> {
+        let id = self.active_playback_id()?;
+        self.saved_tracks()
+            .find(|(_, tracks)| {
+                tracks
+                    .iter()
+                    .any(|track| playlist_message_id(track.file_id) == id)
+            })
+            .map(|(owner, _)| owner)
+    }
+
+    fn track_source(&self, chat: ChatId, id: MessageId) -> Option<TrackSource> {
+        if id.0 < 0 {
+            return self.saved_track(id).map(saved_source);
+        }
+        match self.track_message(chat, id).map(|m| &m.content) {
+            Some(MessageContent::VoiceNote(v)) => Some(TrackSource {
+                kind: PlaybackKind::Voice,
+                file: v.file_id,
+                duration: f64::from(v.duration),
+                listened: v.is_listened,
+            }),
+            Some(MessageContent::Audio(a)) => Some(TrackSource {
+                kind: PlaybackKind::Audio,
+                file: a.file_id,
+                duration: f64::from(a.duration),
+                listened: true,
+            }),
+            Some(_) => None,
+            // Not loaded: a song of the Music list.
+            None => self
+                .shared_music(chat)
+                .into_iter()
+                .find(|song| song.0 == id.0)
+                .map(|(_, file, duration)| TrackSource {
+                    kind: PlaybackKind::Audio,
+                    file,
+                    duration,
+                    listened: true,
+                }),
+        }
+    }
+
+    /// The chat's songs listed in the open shared-media Music tab (the
+    /// profile's Music list), oldest first: `(message, file, seconds)`.
+    /// A song played from there has its neighbours there even when the
+    /// chat's history around it is not loaded.
+    fn shared_music(&self, chat: ChatId) -> Vec<(i64, FileId, f64)> {
+        use qiro::state::{SharedMediaMeta, SharedMediaTab};
+        let Some(media) = self.session().map(|s| &s.media.shared_media) else {
+            return Vec::new();
+        };
+        if media.chat_id() != Some(chat) {
+            return Vec::new();
+        }
+        media
+            .tab_at(SharedMediaTab::Music)
+            .map(|tab| {
+                tab.items
+                    .iter()
+                    .filter_map(|item| match &item.meta {
+                        SharedMediaMeta::Music { duration, .. } if item.file.0 != 0 => {
+                            Some((item.message_id.0, item.file, f64::from(*duration)))
+                        }
+                        _ => None,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// The ids of the list the player asked for, without what was deleted.
+    fn asked_ids(&self, chat: ChatId, voice: bool) -> Vec<i64> {
+        let Some(session) = self.session() else {
+            return Vec::new();
+        };
+        let history = session.histories.get(&chat.0);
+        session
+            .media
+            .player_tracks
+            .as_ref()
+            .filter(|tracks| tracks.chat == chat && tracks.voice == voice)
+            .map(|tracks| {
+                tracks
+                    .messages()
+                    .iter()
+                    .filter(|m| m.self_destruct.is_none())
+                    .map(|m| m.id)
+                    .filter(|id| !history.is_some_and(|h| h.is_tombstone(*id)))
+                    .map(|id| id.0)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    pub(super) fn playlist_audio_ids(&self, chat: ChatId) -> std::rc::Rc<[i64]> {
+        let loaded = self.history_audio_ids(chat);
+        let mut more = self.asked_ids(chat, false);
+        more.extend(self.shared_music(chat).iter().map(|song| song.0));
+        if more.is_empty() {
+            return loaded;
+        }
+        more.extend(loaded.iter());
+        more.sort_unstable();
+        more.dedup();
+        more.into()
+    }
+
+    fn history_audio_ids(&self, chat: ChatId) -> std::rc::Rc<[i64]> {
+        let history = self.session().and_then(|s| s.histories.get(&chat.0));
+        self.playback.player.playlist.ids(
+            chat.0,
+            history.map_or(0, |h| h.messages.revision()),
+            || {
+                history
+                    .map(|h| {
+                        h.ordered()
+                            .into_iter()
+                            .filter(|m| matches!(m.content, MessageContent::Audio(_)))
+                            .map(|m| m.id.0)
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            },
+        )
+    }
+
+    /// The chat's voice notes, oldest first. One that is gone once heard
+    /// plays only when pressed.
+    fn playlist_voice_ids(&self, chat: ChatId) -> Vec<i64> {
+        let mut ids = self.asked_ids(chat, true);
+        if let Some(history) = self.session().and_then(|s| s.histories.get(&chat.0)) {
+            ids.extend(
+                history
+                    .messages
+                    .values()
+                    .filter(|m| {
+                        matches!(m.content, MessageContent::VoiceNote(_))
+                            && m.self_destruct.is_none()
+                    })
+                    .map(|m| m.id.0),
+            );
+        }
+        ids.sort_unstable();
+        ids.dedup();
+        ids
+    }
+
+    /// The list `id` is a song of.
+    fn song_ids(&self, chat: ChatId, id: MessageId) -> std::rc::Rc<[i64]> {
+        if crate::ui::music::is_cloud_message(id) {
+            return self.cloud_queue_ids().into();
+        }
+        if id.0 < 0 {
+            // A saved track goes on through its owner's list, not the chat's.
+            return self
+                .saved_tracks()
+                .map(|(_, tracks)| tracks)
+                .find(|tracks| {
+                    tracks
+                        .iter()
+                        .any(|track| playlist_message_id(track.file_id) == id)
+                })
+                .into_iter()
+                .flatten()
+                .map(|track| playlist_message_id(track.file_id).0)
+                .collect();
+        }
+        self.playlist_audio_ids(chat)
+    }
+
+    /// Whether the bar offers previous / next for the active track.
+    pub(in crate::ui) fn playlist_can_move(&self) -> (bool, bool) {
+        let (Some(key), PlaybackKind::Audio) =
+            (self.active_playback_key(), self.active_playback_kind())
+        else {
+            return (false, false);
+        };
+        let more = self.song_ids(key.chat, key.message).len() > 1;
+        (more, more)
+    }
+
+    /// A saved-music track plays (`playlist_message_id`: a negated file id,
+    /// never a message's).
+    pub(super) fn playing_saved_track(&self) -> bool {
+        self.active_playback_id().is_some_and(|id| id.0 < 0)
+    }
+
+    /// The track beside `from` by the playlist rules; `shuffle` walks along.
+    fn neighbor(
+        &self,
+        kind: PlaybackKind,
+        from: ChatMessage,
+        step: Step,
+        auto: bool,
+        shuffle: &mut ShuffleState,
+    ) -> Option<ChatMessage> {
+        let current = from.message.0;
+        let next = match kind {
+            PlaybackKind::Voice if step == Step::Next && auto => {
+                playlist::next_voice(&self.playlist_voice_ids(from.chat), current)
+            }
+            PlaybackKind::Voice => None,
+            PlaybackKind::Audio => {
+                let mv = Move {
+                    chat: from.chat,
+                    current,
+                    step,
+                    auto,
+                    repeat: self.playback.player.repeat,
+                    order: self.playback.player.order,
+                };
+                // The same pick for the same track, so the one fetched
+                // ahead is the one that plays.
+                let seed = self.playback.player.shuffle_seed ^ current.unsigned_abs();
+                let ids = self.song_ids(from.chat, from.message);
+                playlist::next_track(&ids, mv, shuffle, |n| scattered(seed, n))
+            }
+        };
+        next.map(|id| ChatMessage::new(from.chat, MessageId(id)))
+    }
+
+    fn playlist_neighbor(&mut self, step: Step, auto: bool) -> Option<ChatMessage> {
+        let from = self.active_playback_key()?;
+        let kind = self.active_playback_kind();
+        let mut shuffle = std::mem::take(&mut self.playback.player.shuffle);
+        let next = self.neighbor(kind, from, step, auto, &mut shuffle);
+        self.playback.player.shuffle = shuffle;
+        next
+    }
+
+    /// The next tracks and the previous one, nearest first.
+    fn tracks_near(&self) -> Vec<ChatMessage> {
+        let Some(from) = self.active_playback_key() else {
+            return Vec::new();
+        };
+        let kind = self.active_playback_kind();
+        let kept = &self.playback.player.shuffle;
+        let mut walk = kept.clone();
+        let next = std::iter::successors(Some(from), |at| {
+            self.neighbor(
+                kind,
+                *at,
+                Step::Next,
+                kind == PlaybackKind::Voice,
+                &mut walk,
+            )
+        });
+        let mut near: Vec<ChatMessage> = next.skip(1).take(AHEAD).collect();
+        near.extend(self.neighbor(kind, from, Step::Previous, false, &mut kept.clone()));
+        near
+    }
+
+    /// Fetch what plays next, each file once per track.
+    pub(in crate::ui) fn prepare_next(&mut self, cx: &mut Context<Self>) {
+        let Some(key) = self.active_playback_key() else {
+            return;
+        };
+        let near = self.tracks_near();
+        if self.playing_cloud_track() {
+            self.fetch_cloud_ahead(&near, cx);
+            return;
+        }
+        let saver = self
+            .session()
+            .is_none_or(|session| session.settings.media_prefs.data_saver);
+        for track in std::iter::once(key).chain(near) {
+            let song = self
+                .track_source(track.chat, track.message)
+                .map(|source| source.file)
+                .filter(|_| track != key && !saver);
+            let cover =
+                self.track_message(track.chat, track.message)
+                    .and_then(|m| match &m.content {
+                        MessageContent::Audio(audio) => audio.cover_file_id(),
+                        _ => None,
+                    });
+            for file in song.into_iter().chain(cover) {
+                self.fetch_ahead(file);
+            }
+        }
+    }
+
+    fn fetch_ahead(&mut self, file: FileId) {
+        if self.playback.player.fetched.contains(&file) {
+            return;
+        }
+        self.playback.player.fetched.push(file);
+        if self.file_can_play(file) {
+            return;
+        }
+        if let Some(live) = self.live.as_mut()
+            && !live.driver.session.media.downloads.is_requested(file.0)
+        {
+            // Pressing Next asks again and says what is wrong.
+            let _ = live
+                .driver
+                .download_file(file, AUTO_MEDIA_DOWNLOAD_PRIORITY);
+        }
+    }
+
+    /// The track that starts has its neighbours asked for.
+    pub(super) fn ask_player_tracks(&mut self) {
+        let Some(key) = self.active_playback_key().filter(|key| key.message.0 > 0) else {
+            return;
+        };
+        let voice = self.active_playback_kind() == PlaybackKind::Voice;
+        if let Some(live) = self.live.as_mut() {
+            // Without the answer the player goes on through what is loaded.
+            let _ = live
+                .driver
+                .fetch_player_tracks(key.chat, voice, key.message);
+        }
+    }
+
+    /// Go to a track by message id: it shows in the player at once and
+    /// sounds as soon as its file can play.
+    pub(in crate::ui) fn play_message(
+        &mut self,
+        chat: ChatId,
+        id: MessageId,
+        cx: &mut Context<Self>,
+    ) {
+        if crate::ui::music::is_cloud_message(id) {
+            self.play_cloud_message(id, cx);
+            return;
+        }
+        if self.active_playback_key() == Some(ChatMessage::new(chat, id)) && self.has_sound() {
+            self.toggle_active_playback(cx);
+        } else if let Some(source) = self.track_source(chat, id) {
+            self.go_to_track(chat, id, source, cx);
+        }
+    }
+
+    fn go_to_track(
+        &mut self,
+        chat: ChatId,
+        id: MessageId,
+        source: TrackSource,
+        cx: &mut Context<Self>,
+    ) {
+        self.start_track(chat, id, source, cx);
+        let waits = self.playback.intent.as_ref().is_some_and(|intent| {
+            intent.target.player_chat() == Some(chat) && intent.target.message() == id
+        });
+        if waits && self.active_playback_key() != Some(ChatMessage::new(chat, id)) {
+            let intent = self.playback.intent.take();
+            self.leave_track_for(source.kind);
+            self.playback.intent = intent;
+            self.show_track(source.kind, chat, id, source.duration, cx);
+        }
+    }
+
+    /// The active track ends for one of `kind`: a song waits for the voice
+    /// notes to end, any other song replaces it.
+    pub(in crate::ui) fn leave_track_for(&mut self, kind: PlaybackKind) {
+        match (kind, self.active_playback_key()) {
+            (PlaybackKind::Audio, _) => self.playback.player.held_song = None,
+            (PlaybackKind::Voice, Some(key))
+                if self.active_playback_kind() == PlaybackKind::Audio =>
+            {
+                self.playback.player.held_song = Some(HeldSong {
+                    key,
+                    source: self.track_source(key.chat, key.message),
+                    length: self.playback.track_duration().unwrap_or(0.0),
+                    plays: self.is_playing(),
+                });
+            }
+            (PlaybackKind::Voice, _) => {}
+        }
+        self.stop_voice_playback();
+        self.stop_audio_playback();
+    }
+
+    /// The voice notes ended: the song they interrupted is back, playing
+    /// again if it played.
+    fn return_held_song(&mut self, cx: &mut Context<Self>) {
+        self.stop_voice_playback();
+        let Some(song) = self.playback.player.held_song.take() else {
+            return;
+        };
+        let (chat, id) = (song.key.chat, song.key.message);
+        match song.source {
+            _ if !song.plays => self.show_track(PlaybackKind::Audio, chat, id, song.length, cx),
+            Some(source) => self.go_to_track(chat, id, source, cx),
+            None => self.play_message(chat, id, cx),
+        }
+    }
+
+    /// Previous / next from the bar or the media keys. Does nothing at the
+    /// end of the list, as Telegram Desktop.
+    pub(in crate::ui) fn player_step(&mut self, step: Step, cx: &mut Context<Self>) {
+        if let Some(next) = self.playlist_neighbor(step, false) {
+            self.playback.positions.remove(&next);
+            self.play_message(next.chat, next.message, cx);
+        }
+    }
+
+    /// The sound ran out: the playlist goes on, or the song rests at its
+    /// start in the player, which only the user closes.
+    pub(in crate::ui) fn finish_track(&mut self, cx: &mut Context<Self>) {
+        let Some(key) = self.active_playback_key() else {
+            return;
+        };
+        let kind = self.active_playback_kind();
+        let next = self.playlist_neighbor(Step::Next, true);
+        self.players.audio.stop();
+        self.playback.positions.insert(key, 0.0);
+        self.set_note(StatusNote::silent(tr(keys::Q_AV_PLAYBACK_FINISHED)));
+        match next {
+            Some(next) => {
+                self.playback.positions.remove(&next);
+                self.play_message(next.chat, next.message, cx);
+            }
+            None if kind == PlaybackKind::Voice => self.return_held_song(cx),
+            None => {}
+        }
+    }
+
+    pub(in crate::ui) fn restart_shuffle(&mut self) {
+        self.playback.player.shuffle.clear();
+        self.playback.player.shuffle_seed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| u64::from(d.subsec_nanos()));
+    }
+
+    /// The order button.
+    pub(in crate::ui) fn cycle_play_order(&mut self, cx: &mut Context<Self>) {
+        self.playback.player.order = self.playback.player.order.cycled();
+        self.restart_shuffle();
+        cx.notify();
+    }
+}
+
+/// An index below `n` that looks random and is the same for the same seed.
+fn scattered(seed: u64, n: usize) -> usize {
+    use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
+    let hash = BuildHasherDefault::<DefaultHasher>::default().hash_one((seed, n));
+    (hash % n.max(1) as u64) as usize
+}

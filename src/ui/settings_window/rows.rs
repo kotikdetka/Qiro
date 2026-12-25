@@ -150,7 +150,7 @@ pub(in crate::ui) fn card_note(note: &str, cx: &App) -> Div {
         .text_size(ROW_CAPTION_SIZE)
         .px_4()
         .text_color(cx.theme().muted_foreground)
-        .child(note.to_string())
+        .child(crate::ui::earn::star_text(note.to_string()))
 }
 
 /// A heading and a card holding sections that draw their own rows: they
@@ -582,7 +582,11 @@ pub(in crate::ui) fn switch_row_icon(
                 .flex_col()
                 .flex_1()
                 .min_w_0()
-                .child(div().text_size(ROW_TITLE_SIZE).child(title.clone()))
+                .child(
+                    div()
+                        .text_size(ROW_TITLE_SIZE)
+                        .child(crate::ui::earn::star_text(title.clone())),
+                )
                 .when_some(caption, |this, caption| {
                     this.child(
                         div()

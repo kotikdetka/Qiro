@@ -33,6 +33,9 @@ pub enum MediaPurpose {
     /// page of the user or channel whose profile opened (pinned ones come
     /// first). Response is `receivedGifts`.
     GetPinnedGifts,
+    /// The songs or voice notes around the one that plays:
+    /// `searchChatMessages`. Response is `foundChatMessages`.
+    GetPlayerTracks,
     /// The gallery's Playlist tab: `getUserProfileAudios`. Response is
     /// `audios`.
     GetProfileAudios {

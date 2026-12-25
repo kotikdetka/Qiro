@@ -15,6 +15,7 @@ use super::chat_theme::fill_muted;
 use super::gift_backdrop::Place;
 use super::gift_owner_actions::{gift_action, gift_form};
 use super::message_text::format_unix_date_time;
+use super::profile_gift_box::text_cell;
 use super::scroll_load::{loading_row, watch};
 use super::settings_window::rows;
 use super::shell::{DialogKind, QiroShell};
@@ -785,40 +786,37 @@ fn gift_details(
             ))
             .child(div().text_lg().font_semibold().child(gift.headline())),
     );
-    let from = if gift.is_private && !mine {
-        tr(keys::Q_MONEY_HIDDEN_SENDER).to_string()
-    } else {
-        sender_name(session, gift.sender)
+    let mut table = match gift.gift.collectible.as_deref() {
+        Some(collectible) => app.collectible_rows(session, collectible, cx),
+        None => {
+            let from = if gift.is_private && !mine {
+                tr(keys::Q_MONEY_HIDDEN_SENDER).to_string()
+            } else {
+                sender_name(session, gift.sender)
+            };
+            vec![
+                (tr(keys::Q_MONEY_FROM).to_string(), text_cell(from)),
+                (
+                    tr(keys::GIFT_RESALE_DATE).to_string(),
+                    text_cell(format_unix_date_time(i64::from(gift.date))),
+                ),
+            ]
+        }
     };
-    let mut table = vec![
-        (tr(keys::Q_MONEY_FROM).to_string(), from),
-        (
-            tr(keys::GIFT_RESALE_DATE).to_string(),
-            format_unix_date_time(gift.date as i64),
-        ),
-    ];
     if !gift.gift.upgraded && gift.gift.star_count > 0 {
         table.push((
             tr(keys::Q_MONEY_VALUE).to_string(),
-            tr_with(
-                keys::Q_MONEY_STARS_3,
-                &[("star_count", &group_digits(gift.gift.star_count))],
-            ),
+            crate::ui::earn::stars_label(13., group_digits(gift.gift.star_count))
+                .into_any_element(),
         ));
     }
     if gift.was_refunded {
         table.push((
             tr(keys::Q_MONEY_STATUS).to_string(),
-            tr(keys::Q_MONEY_REFUNDED).to_string(),
+            text_cell(tr(keys::Q_MONEY_REFUNDED).to_string()),
         ));
     }
-    col = col.child(super::ton_wallet_details::facts(table));
-    if let Some(value) = gift.gift.collectible.as_deref() {
-        col = col.children(
-            super::gift_value_ui::gift_value_row(session, value, cx)
-                .map(|row| rows::card(cx).px(px(13.)).py(px(10.)).child(row)),
-        );
-    }
+    col = col.child(super::profile_gift_box::gift_table(table));
     if !gift.text.is_empty() {
         col = col.child(
             rows::card(cx)
@@ -895,10 +893,10 @@ fn convert_part(
         );
     }
     gift_form()
-        .child(div().text_sm().child(tr_with(
+        .child(div().text_sm().child(crate::ui::earn::star_text(tr_with(
             keys::Q_LEFTOVERS_CONVERT_GIFT_SURE,
             &[("count", &gift.sell_star_count.to_string())],
-        )))
+        ))))
         .child(
             div()
                 .flex()

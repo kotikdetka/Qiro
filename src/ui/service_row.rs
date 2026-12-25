@@ -67,21 +67,27 @@ fn pill(id: (&'static str, u64), text: &ServiceText, cx: &mut Context<QiroApp>) 
         .collect();
     let owner = cx.entity().downgrade();
     let body = if ranges.is_empty() {
-        div().child(plain).into_any_element()
+        super::earn::star_text(plain)
     } else {
-        InteractiveText::new(id, StyledText::new(plain).with_highlights(highlights))
-            .on_click(ranges, move |ix, window, cx| {
-                let Some(link) = links.get(ix).cloned() else {
-                    return;
-                };
-                let _ = owner.update(cx, |this, cx| match link {
-                    ServiceLink::Sender(sender) => this.open_avatar_profile(sender, window, cx),
-                    ServiceLink::Message(message_id) => {
-                        this.jump_to_replied_message(MessageId(message_id), cx)
-                    }
-                    ServiceLink::Url(url) => this.open_link(&url, cx),
-                });
-            })
+        let (plain, stars) = super::earn::split_stars(&plain);
+        let styled = StyledText::new(plain.clone()).with_highlights(highlights);
+        let stars = super::earn::star_layer(styled.layout().clone(), plain.into(), stars);
+        let linked = InteractiveText::new(id, styled).on_click(ranges, move |ix, window, cx| {
+            let Some(link) = links.get(ix).cloned() else {
+                return;
+            };
+            let _ = owner.update(cx, |this, cx| match link {
+                ServiceLink::Sender(sender) => this.open_avatar_profile(sender, window, cx),
+                ServiceLink::Message(message_id) => {
+                    this.jump_to_replied_message(MessageId(message_id), cx)
+                }
+                ServiceLink::Url(url) => this.open_link(&url, cx),
+            });
+        });
+        div()
+            .relative()
+            .child(linked)
+            .child(stars)
             .into_any_element()
     };
     div()

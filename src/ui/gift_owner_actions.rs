@@ -268,14 +268,16 @@ fn upgrade_section(
         ));
     };
     let keep = *keep_details;
-    let mut p = gift_form().child(div().text_sm().child(if cost == 0 {
-        tr(keys::Q_MONEY_UPGRADE_THIS_GIFT_TO_A).to_string()
-    } else {
-        tr_with(
-            keys::Q_MONEY_UPGRADE_THIS_GIFT_TO_A_2,
-            &[("stars", &(stars(cost)).to_string())],
-        )
-    }));
+    let mut p = gift_form().child(div().text_sm().child(crate::ui::earn::star_text(
+        if cost == 0 {
+            tr(keys::Q_MONEY_UPGRADE_THIS_GIFT_TO_A).to_string()
+        } else {
+            tr_with(
+                keys::Q_MONEY_UPGRADE_THIS_GIFT_TO_A_2,
+                &[("stars", &(stars(cost)).to_string())],
+            )
+        },
+    )));
     p = p.child(
         Checkbox::new("gift-upgrade-keep")
             .label(tr(keys::Q_MONEY_KEEP_THE_ORIGINAL_SENDER_AND))

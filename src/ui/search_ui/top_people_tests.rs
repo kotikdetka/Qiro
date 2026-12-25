@@ -372,3 +372,33 @@ fn the_menu_has_a_profile_row_for_everyone(cx: &mut TestAppContext) {
     click(vcx, "top-menu-profile");
     assert!(app.update(vcx, |app, _| app.message_ui.menu.row().is_none()));
 }
+
+/// The cross in the field: first it empties the query, then it closes the
+/// search, and it never reaches for another layer or the field under it.
+#[gpui_kit::test]
+fn the_cross_empties_the_query_then_closes_the_search(cx: &mut TestAppContext) {
+    let (app, mut vcx) = open(cx);
+    let vcx = &mut vcx;
+    app.update_in(vcx, |app, window, cx| {
+        app.search_ui
+            .input
+            .update(cx, |input, cx| input.set_value("an", window, cx));
+        app.sync_search_query("an", cx);
+    });
+    frames(vcx);
+    vcx.update(|window, cx| window.click("search-clear", cx));
+    frames(vcx);
+    app.read_with(vcx, |app, cx| {
+        assert!(app.search_ui.input.read(cx).value().is_empty());
+    });
+    assert!(
+        vcx.update(|window, _| window.try_find("search-clear").is_some()),
+        "the search stays"
+    );
+    vcx.update(|window, cx| window.click("search-clear", cx));
+    frames(vcx);
+    assert!(
+        vcx.update(|window, _| window.try_find("search-clear").is_none()),
+        "an empty search closes"
+    );
+}

@@ -315,3 +315,55 @@ fn a_gift_code_check_never_replaces_an_apply_or_a_box_it_could_not_send() {
     );
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// A website sign-in: who asks is read, nothing is accepted before the
+/// user's click, and closing the box says no.
+#[test]
+fn a_website_sign_in_is_accepted_only_by_the_click() {
+    use crate::state::OauthStage;
+    use crate::telegram::envelope::SecretCode;
+    let (dir, prepared) = prepared_tmp(&MemorySecretStore::new());
+    let sink: Arc<dyn DiagnosticSink> = Arc::new(MemorySink::new());
+    let recorder = Arc::new(RecordingSender::new());
+    let seq = AtomicU64::new(0);
+    let mut driver = ready_driver(&recorder, prepared, &sink, &seq);
+    let link = "tg://oauth?token=fake";
+    let open = |driver: &mut ConnectDriver<Arc<RecordingSender>>| {
+        let extra = driver
+            .request_oauth_info(SecretCode(link.into()), false)
+            .unwrap();
+        assert_eq!(sent_request(&recorder, "getOauthLinkInfo")["url"], link);
+        feed(
+            driver,
+            &seq,
+            &sink,
+            json!({"@type":"oauthLinkInfo","@extra":extra.as_extra(),"user_id":0,
+                "url":"https://example.org","domain":"example.org","bot_user_id":0,
+                "request_write_access":false,"request_phone_number_access":false,
+                "browser":"","platform":"","ip_address":"","location":"",
+                "match_code_first":false,"match_codes":[],"is_app":false,
+                "verified_app_name":""}),
+        );
+        assert!(matches!(
+            driver.session.bots.oauth,
+            OauthStage::Confirm { .. }
+        ));
+    };
+    open(&mut driver);
+    assert_eq!(count_sent(&recorder, "acceptOauthRequest"), 0);
+    driver.dismiss_oauth();
+    assert_eq!(count_sent(&recorder, "declineOauthRequest"), 1);
+    assert_eq!(driver.session.bots.oauth, OauthStage::Idle);
+
+    open(&mut driver);
+    driver.accept_oauth(false).unwrap();
+    let sent = sent_request(&recorder, "acceptOauthRequest");
+    assert_eq!(sent["url"], link);
+    assert_eq!(sent["allow_write_access"], false);
+    assert_eq!(sent["allow_phone_number_access"], false);
+    // Sent off: closing the box does not take it back.
+    driver.dismiss_oauth();
+    assert!(driver.session.bots.oauth.accepting());
+    assert_eq!(count_sent(&recorder, "declineOauthRequest"), 1);
+    std::fs::remove_dir_all(dir).unwrap();
+}

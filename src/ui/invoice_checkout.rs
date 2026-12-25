@@ -255,10 +255,15 @@ impl QiroApp {
         }
         let balance = session.payments.hub.balance.map(|b| b.stars);
         if let Some(balance) = balance {
-            body = body.child(div().text_xs().text_color(muted).child(tr_with(
-                keys::Q_MONEY_YOUR_BALANCE_3,
-                &[("group_digits", &group_digits(balance))],
-            )));
+            body = body.child(
+                div()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(crate::ui::earn::star_text(tr_with(
+                        keys::Q_MONEY_YOUR_BALANCE_3,
+                        &[("group_digits", &group_digits(balance))],
+                    ))),
+            );
         }
         let too_poor = balance.is_some_and(|b| b < star_count);
         if too_poor {

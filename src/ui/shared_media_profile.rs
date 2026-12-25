@@ -232,18 +232,36 @@ impl QiroApp {
             return div().into_any_element();
         };
         let roots = self.media_display_roots();
-        let mut grid = if tab == SharedMediaTab::Gifts {
-            div()
-                .grid()
-                .grid_cols(3)
-                .gap(px(GIFT_GAP))
-                .px(px(GIFT_PAD))
-                .pt(px(GIFT_PAD))
-                .pb(px(24.))
+        // The stories look as in your own profile: albums, then the grid.
+        let stories = session
+            .media
+            .shared_media
+            .chat_id()
+            .filter(|_| tab == SharedMediaTab::Stories)
+            .and_then(|chat| {
+                let posted = state
+                    .items
+                    .iter()
+                    .filter_map(|item| match item.action {
+                        SharedMediaAction::Story(id) => Some(id),
+                        _ => None,
+                    })
+                    .collect();
+                self.stories_block(chat, posted, cx)
+            });
+        let mut grid = div()
+            .grid()
+            .grid_cols(3)
+            .gap(px(GIFT_GAP))
+            .px(px(GIFT_PAD))
+            .pt(px(GIFT_PAD))
+            .pb(px(24.));
+        let gifts = if tab == SharedMediaTab::Gifts {
+            state.items.as_slice()
         } else {
-            div().flex().flex_wrap().gap_1().px_2().py_2()
+            &[]
         };
-        for (index, item) in state.items.iter().enumerate() {
+        for (index, item) in gifts.iter().enumerate() {
             let action = item.action;
             let tile = self
                 .shared_media_tile(tab, index, item, &roots, cx)
@@ -266,7 +284,10 @@ impl QiroApp {
             .id(("shared-media-items", tab.index() as u64))
             .flex_1()
             .overflow_y_scroll()
-            .child(grid);
+            .map(|body| match stories {
+                Some(stories) => body.child(div().px(px(qiro::state::GRID_PAD)).child(stories)),
+                None => body.child(grid),
+            });
         let key = super::shared_media_grid_state::PageKey::of(
             session.media.shared_media.chat_id(),
             state,

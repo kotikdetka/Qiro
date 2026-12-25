@@ -37,6 +37,7 @@ impl Session {
         // answered while away: its request goes with its answer. A request
         // still in flight keeps its context for the answer to come.
         self.bots.login_url.forget_answer();
+        let _ = self.bots.oauth.take_outcome();
         let messages = &mut self.messages;
         messages.message_link = None;
         messages.message_link_error.clear();

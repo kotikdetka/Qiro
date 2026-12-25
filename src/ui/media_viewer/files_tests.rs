@@ -87,3 +87,65 @@ fn a_heic_file_opens_in_the_viewer_and_pages_over_files(cx: &mut TestAppContext)
         assert!(card_shown(app));
     });
 }
+
+/// A picture just sent as a file lies where the user picked it, outside
+/// Telegram's folders: the viewer still opens the file, not its thumbnail.
+#[gpui_kit::test]
+fn a_sent_picture_file_opens_from_where_it_was_picked(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx);
+    let vcx = &mut vcx;
+    let picked = std::env::temp_dir().join(format!("qiro-sent-{}.png", std::process::id()));
+    image::RgbaImage::new(900, 600)
+        .save(&picked)
+        .expect("a PNG");
+    let path = picked.to_string_lossy().into_owned();
+    let file = |id: i32, path: &str| {
+        serde_json::json!({
+            "@type": "file", "id": id, "size": 10, "expected_size": 10,
+            "local": {"@type": "localFile", "path": path, "can_be_downloaded": true,
+                "can_be_deleted": false, "is_downloading_active": false,
+                "is_downloading_completed": true, "download_offset": 0,
+                "downloaded_prefix_size": 10, "downloaded_size": 10},
+            "remote": {"@type": "remoteFile", "id": "x", "unique_id": format!("u{id}"),
+                "is_uploading_active": false, "is_uploading_completed": true, "uploaded_size": 10}
+        })
+    };
+    let thumb = crate::ui::demo::demo_media_allowlist().join("showcase/ridge.heic");
+    let update = serde_json::json!({
+        "@type": "updateNewMessage",
+        "message": {
+            "@type": "message", "id": 990, "chat_id": 11, "is_outgoing": true,
+            "content": {
+                "@type": "messageDocument",
+                "document": {
+                    "@type": "document", "file_name": "paste.png", "mime_type": "image/png",
+                    "thumbnail": {"@type": "thumbnail", "width": 320, "height": 213,
+                        "format": {"@type": "thumbnailFormatJpeg"},
+                        "file": file(9901, &thumb.to_string_lossy())},
+                    "document": file(9902, &path)
+                },
+                "caption": {"@type": "formattedText", "text": "", "entities": []}
+            }
+        }
+    });
+    app.update_in(vcx, |app, _, cx| {
+        let session = app.demo_session.as_mut().expect("demo session");
+        let seq = std::sync::atomic::AtomicU64::new(session.last_seq + 1);
+        let sink: std::sync::Arc<dyn qiro::diagnostics::DiagnosticSink> =
+            std::sync::Arc::new(qiro::diagnostics::MemorySink::new());
+        let owned = qiro::telegram::client::copy_and_parse(&update.to_string(), &seq, &sink)
+            .expect("parses");
+        session.apply(owned);
+        app.open_document(ChatId(11), MessageId(990), FileId(9902), cx);
+    });
+    vcx.run_until_parked();
+    app.read_with(vcx, |app, _| {
+        let item = app.viewer.state.current().expect("an item");
+        assert_eq!(app.viewer_natural_size(item), Some((900, 600)));
+        let files = &app.session().expect("demo session").media.files;
+        let shown =
+            crate::ui::message_media::viewer_display_path(item, files, &app.media_display_roots());
+        assert_eq!(shown, std::fs::canonicalize(&picked).ok());
+    });
+    let _ = std::fs::remove_file(&picked);
+}

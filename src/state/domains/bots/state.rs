@@ -170,6 +170,11 @@ pub struct BotsState {
     /// the OS browser, `RequestConfirmation` asks for consent, `Failed`
     /// opens the button's raw URL in the browser.
     pub login_url: LoginUrlStage,
+    /// Signing in on a website through Telegram.
+    pub oauth: OauthStage,
+    /// `updateNewOauthRequest`: the newest sign-in offered, until the UI
+    /// asks about it. TDLib keeps one for a minute.
+    pub oauth_offer: Option<crate::telegram::envelope::SecretCode>,
     /// B1: force-reply targets set when an incoming message carrying
     /// force-reply markup (`replyMarkupForceReply`, or `force_reply` on an
     /// inline / show-keyboard markup) arrives, one per chat (a newer
@@ -250,6 +255,8 @@ impl BotsState {
             callback_presses: Vec::new(),
             web_apps: WebApps::default(),
             login_url: LoginUrlStage::Idle,
+            oauth: OauthStage::Idle,
+            oauth_offer: None,
             pending_force_replies: std::collections::HashMap::new(),
             reply_keyboards: ReplyKeyboardState::default(),
             inline_query: None,

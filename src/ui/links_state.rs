@@ -170,6 +170,8 @@ impl crate::ui::on_screen::Farewell for LinkUi {
         {
             app.close_language_box(cx);
         }
+        // So does the sign-in box.
+        app.close_oauth_box(cx);
         // The running flow lives in the session, which stays alive in the
         // background: without this a Join box left unanswered, or a chat
         // still resolving, popped up on the switch back (`pump_deep_link`).

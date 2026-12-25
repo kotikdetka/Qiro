@@ -53,3 +53,17 @@ fn premium_offer_privacy_policy_and_language_settings_links() {
         LinkRoute::Ui(DeepLinkUi::Settings(SettingsTarget::Language))
     );
 }
+
+#[test]
+fn a_website_sign_in_opens_the_login_box() {
+    let LinkRoute::Ui(DeepLinkUi::Oauth { url }) =
+        route_of(json!({"@type":"internalLinkTypeOauth","url":"tg://oauth?token=fake"}))
+    else {
+        panic!("not the login box");
+    };
+    assert_eq!(url.0, "tg://oauth?token=fake");
+    assert!(
+        !format!("{url:?}").contains("fake"),
+        "the token is not logged"
+    );
+}

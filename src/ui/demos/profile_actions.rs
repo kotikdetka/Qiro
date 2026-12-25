@@ -302,6 +302,8 @@ impl QiroApp {
             apply_all(session, &self.demo_ui.sink, &self.demo_ui.seq, &jsons);
             session.open_chat(ChatId(PROFILE_CHANNEL));
         }
+        #[cfg(feature = "demo-capture")]
+        self.demo_profile_stories(PROFILE_CHANNEL, false);
         self.open_info_panel_target(InfoPanelTarget::Supergroup(PROFILE_CHANNEL), window, cx);
         self.set_note(StatusNote::silent("screenshot demo — channel profile"));
         cx.notify();

@@ -102,15 +102,18 @@ pub enum PaidMediaItem<'a> {
 
 fn input_paid_media(item: &PaidMediaItem<'_>) -> Value {
     match item {
-        PaidMediaItem::Photo { path } => json!({
-            "@type": "inputPaidMedia",
-            "type": { "@type": "inputPaidMediaTypePhoto", "video": Value::Null },
-            "media": { "@type": "inputFileLocal", "path": path },
-            "thumbnail": Value::Null,
-            "added_sticker_file_ids": [],
-            "width": 0,
-            "height": 0
-        }),
+        PaidMediaItem::Photo { path } => {
+            let (width, height) = crate::picture_size::sent_size(path);
+            json!({
+                "@type": "inputPaidMedia",
+                "type": { "@type": "inputPaidMediaTypePhoto", "video": Value::Null },
+                "media": { "@type": "inputFileLocal", "path": path },
+                "thumbnail": Value::Null,
+                "added_sticker_file_ids": [],
+                "width": width,
+                "height": height
+            })
+        }
         PaidMediaItem::Video {
             path,
             duration,

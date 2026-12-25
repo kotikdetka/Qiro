@@ -564,10 +564,10 @@
 "qro_core_gifts_count#many" = "{count} подарков";
 "qro_core_gifts_count#one" = "{count} подарок";
 "qro_core_gifts_count#other" = "{count} подарка";
-"qro_core_gifts_in_resale#few" = "{count} подарка в перепродаже";
-"qro_core_gifts_in_resale#many" = "{count} подарков в перепродаже";
-"qro_core_gifts_in_resale#one" = "{count} подарок в перепродаже";
-"qro_core_gifts_in_resale#other" = "{count} подарка в перепродаже";
+"qro_core_gifts_in_resale#few" = "{count} предложения";
+"qro_core_gifts_in_resale#many" = "{count} предложений";
+"qro_core_gifts_in_resale#one" = "{count} предложение";
+"qro_core_gifts_in_resale#other" = "{count} предложения";
 "qro_core_giveaway_winners" = "Победители розыгрыша";
 "qro_core_grams" = "{number} Gram";
 "qro_core_grams_2" = "{n}.{n2} Gram";

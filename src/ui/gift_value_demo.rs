@@ -3,21 +3,26 @@
 //! live Telegram). `QIRO_DEMO_GIFT_VALUE` picks the view: unset or `box`
 //! for the value box after a last sale on Fragment, `average` for the box
 //! explained by the average price, `row` for the gift box with its Value
-//! row, `loading` for the row while the value loads, `error` for the row
+//! row, `card` for the gift card of a profile, `traits` for the variants
+//! box over it, `loading` for the row while the value loads, `error` for the row
 //! after a failed request.
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::gift_market_demo::{ME, listing, seed_gift_market_session};
+use super::gift_market_demo::{
+    ME, RESALE_GIFT, listing, seed_gift_market_session, upgrade_variants,
+};
 use super::screenshot_demo::{DemoSpec, register_demos};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::*;
 use qiro::diagnostics::MemorySink;
+use qiro::gift_market::AttributeKind;
 use qiro::premium_hub::gift_value::{
     GiftValueInfo, GiftValueLookup, GiftValueStage, parse_gift_value_info,
 };
 use qiro::premium_hub::parse_received_gift;
 use qiro::state::Session;
+use qiro::state::fetch::Fetch;
 use qiro::telegram::envelope::MessageSender;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -94,8 +99,32 @@ impl QiroApp {
         })
     }
 
+    /// The gift as it opens from somebody's profile, and its variants.
+    fn demo_gift_card(&mut self, traits: bool, cx: &mut Context<Self>) {
+        if let Some(session) = self.demo_session.as_mut() {
+            session.payments.hub.received = Default::default();
+            session
+                .payments
+                .gift_market
+                .previews
+                .insert(RESALE_GIFT, Fetch::Ready(upgrade_variants()));
+        }
+        let Some(gift) = parse_received_gift(&received_gift()) else {
+            return;
+        };
+        let collectible = gift.gift.collectible.clone();
+        self.open_received_gift(gift, cx);
+        if let Some(collectible) = collectible.filter(|_| traits) {
+            self.open_traits_of(&collectible, AttributeKind::Backdrop, cx);
+        }
+    }
+
     fn demo_gift_value(&mut self, _: &mut Window, cx: &mut Context<Self>) {
         let view = std::env::var("QIRO_DEMO_GIFT_VALUE").unwrap_or_default();
+        if matches!(view.as_str(), "card" | "traits") {
+            self.demo_gift_card(view == "traits", cx);
+            return;
+        }
         let lookup = match view.as_str() {
             "row" => None,
             "loading" => self

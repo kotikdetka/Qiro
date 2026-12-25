@@ -270,6 +270,7 @@ impl QiroApp {
             });
             progressed = true;
         }
+        progressed |= self.poll_oauth(cx);
         // A saved sticker-set change that did not go through: said once.
         if self
             .live

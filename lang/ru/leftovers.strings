@@ -17,10 +17,6 @@
 "qro_leftovers_call_problem_silent_local" = "Тишина — я не слышал собеседника";
 "qro_leftovers_call_problem_silent_remote" = "Тишина — собеседник не слышал меня";
 "qro_leftovers_clear_selected_sure" = "Очистить выбранное: {count} {kind} ({size})?";
-"qro_leftovers_collectible_models#one" = "У этого коллекционного предмета {count} уникальная модель.";
-"qro_leftovers_collectible_models#few" = "У этого коллекционного предмета {count} уникальные модели.";
-"qro_leftovers_collectible_models#many" = "У этого коллекционного предмета {count} уникальных моделей.";
-"qro_leftovers_collectible_models#other" = "У этого коллекционного предмета {count} уникальной модели.";
 "qro_leftovers_convert_gift_sure" = "Обменять этот подарок на {count} ⭐? Подарок будет удалён из вашего профиля. Это нельзя отменить.";
 "qro_leftovers_could_not_load_history" = "Не удалось загрузить историю";
 "qro_leftovers_could_not_load_media" = "Не удалось загрузить {tab}.";

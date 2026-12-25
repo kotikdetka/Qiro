@@ -94,10 +94,7 @@ fn send_path_scaled(
     }
     let prepared = super::scaled_photo_for_send(attachment.photo_file(), media.hd_photos)
         .map_err(|PhotoScaleTimedOut| PrepareError::TimedOut)?;
-    // The sending bubble shows the photo from this file until TDLib has its own copy.
-    crate::local_path::remember_sent_file(&prepared);
     if prepared == attachment.path {
-        crate::local_path::remember_sent_file(std::path::Path::new(&path));
         Ok(Some(path))
     } else {
         Ok(Some(prepared.to_string_lossy().into_owned()))

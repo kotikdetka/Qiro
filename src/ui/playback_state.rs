@@ -449,7 +449,15 @@ impl PlaybackUi {
     /// Where the active track is, in seconds, from the frames the output
     /// consumed. `None` with no active track.
     pub(super) fn active_position_secs(&self, audio: &super::audio::AudioEngine) -> Option<f64> {
-        let duration = self.track_duration()?;
+        let track = self.active.track()?;
+        let duration = track.length?;
+        // With no sound of its own it rests where it was left.
+        if self.engine_state(audio) == super::audio::EngineView::Idle {
+            let kept = track
+                .chat
+                .and_then(|chat| self.positions.get(&ChatMessage::new(chat, track.id)));
+            return Some(kept.copied().unwrap_or(0.0).clamp(0.0, duration.max(0.0)));
+        }
         Some(audio.position_secs().clamp(0.0, duration.max(0.0)))
     }
 }
@@ -461,7 +469,45 @@ impl super::app::QiroApp {
     }
 
     pub(super) fn is_playing(&self) -> bool {
-        self.playback.is_playing(&self.players.audio)
+        self.playback.is_playing(&self.players.audio) || self.waits_for_sound()
+    }
+
+    /// The engine holds a sound, playing, paused or failed. A track without
+    /// one rests: before its file came, or after the last song ended.
+    pub(super) fn has_sound(&self) -> bool {
+        self.playback.engine_state(&self.players.audio) != super::audio::EngineView::Idle
+    }
+
+    /// The active track is on its way: its file is still coming.
+    pub(super) fn waits_for_sound(&self) -> bool {
+        if self.has_sound() {
+            return false;
+        }
+        if self.playing_cloud_track() {
+            return self.cloud_is_loading();
+        }
+        self.active_playback_key().is_some_and(|key| {
+            self.playback.intent.as_ref().is_some_and(|intent| {
+                intent.target.player_chat() == Some(key.chat)
+                    && intent.target.message() == key.message
+            })
+        })
+    }
+
+    /// Pause before the sound came: the file is no longer waited for.
+    pub(super) fn stop_waiting_for_sound(&mut self) {
+        if self.playing_cloud_track() {
+            self.stop_cloud_load();
+        } else if let Some(id) = self.active_playback_id() {
+            self.drop_play_intent_for_message(id);
+        }
+    }
+
+    /// A video with sound starts: the track pauses and stays in the player.
+    pub(super) fn pause_for_video(&mut self) {
+        if self.is_playing() {
+            self.pause_active_playback();
+        }
     }
 
     pub(super) fn track_shown(&self, can_move: (bool, bool)) -> TrackShown {

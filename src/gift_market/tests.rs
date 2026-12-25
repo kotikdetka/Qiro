@@ -1,4 +1,5 @@
 use super::*;
+use crate::premium_hub::upgraded::parse_collectible;
 use crate::telegram::envelope::MessageSender;
 use serde_json::{Value, json};
 
@@ -20,7 +21,7 @@ fn sticker(id: i64) -> Value {
 
 fn attribute(kind: &str, name: &str, sticker_id: i64) -> Value {
     json!({"@type": kind, "name": name, "sticker": sticker(sticker_id),
-        "rarity": {"@type": "upgradedGiftAttributeRarityRare"}})
+        "rarity": {"@type": "upgradedGiftAttributeRarityPerMille", "per_mille": 10}})
 }
 
 fn collectible(number: i32, backdrop_id: i32, symbol: i64, craft: i32) -> Value {
@@ -37,8 +38,9 @@ fn collectible(number: i32, backdrop_id: i32, symbol: i64, craft: i32) -> Value 
 
 #[test]
 fn collectible_parses_attributes_rarity_and_listing() {
-    let gift =
-        crate::premium_hub::upgraded::parse_collectible(&collectible(12, 3, 70, 125)).unwrap();
+    let mut made = collectible(12, 3, 70, 125);
+    made["model"]["rarity"] = json!({"@type": "upgradedGiftAttributeRarityRare"});
+    let gift = parse_collectible(&made).unwrap();
     assert_eq!(gift.full_name(), "Plush Pepe #12");
     assert_eq!(gift.regular_gift_id, 55);
     assert_eq!(gift.backdrop.id, 3);
@@ -481,18 +483,76 @@ fn auction_updates_and_answers_parse() {
         vec![1, 2]
     );
     assert_eq!(gifts[1].text, "hi");
-    let preview = json!({"@type": "giftUpgradePreview",
+    let preview = json!({"@type": "giftUpgradeVariants",
         "models": [attribute("upgradedGiftModel", "A", 7), attribute("upgradedGiftModel", "B", 8)],
-        "symbols": [attribute("upgradedGiftSymbol", "S", 9)], "backdrops": [backdrop(1, "Onyx")],
-        "prices": [], "next_prices": []});
+        "symbols": [attribute("upgradedGiftSymbol", "S", 9)], "backdrops": [backdrop(1, "Onyx")]});
     let Some(GiftMarketPayload::UpgradePreview(preview)) =
-        parse_payload("giftUpgradePreview", &preview)
+        parse_payload("giftUpgradeVariants", &preview)
     else {
         panic!("not parsed");
     };
     assert_eq!(preview.cover(0).map(|c| c.0.name.as_str()), Some("A"));
     assert_eq!(preview.cover(1).map(|c| c.0.name.as_str()), Some("B"));
     assert!(UpgradePreview::default().cover(0).is_none());
+}
+
+#[test]
+fn picked_traits_hold_the_look_and_a_second_click_lets_go() {
+    let mut crafted = attribute("upgradedGiftModel", "Crafted", 30);
+    crafted["rarity"] = json!({"@type": "upgradedGiftAttributeRarityEpic"});
+    let all = UpgradePreview::parse(&json!({
+        "models": [attribute("upgradedGiftModel", "A", 7), attribute("upgradedGiftModel", "B", 8), crafted],
+        "symbols": [attribute("upgradedGiftSymbol", "S", 9), attribute("upgradedGiftSymbol", "T", 10)],
+        "backdrops": [backdrop(1, "Onyx"), backdrop(2, "Rose")],
+    }));
+    let mut traits = GiftTraits::new(5, "Pepe".into(), AttributeKind::Model);
+    let name = |traits: &GiftTraits, now: i64| {
+        let (model, symbol, backdrop) = traits.look(&all, traits.step(now)).unwrap();
+        format!("{} {} {}", model.name, symbol.name, backdrop.name)
+    };
+    // Named rarities stay out of the upgrade list; the look changes every 3 s.
+    assert_eq!(traits.models(&all).len(), 2);
+    assert_eq!(name(&traits, 0), name(&traits, 2));
+    assert_ne!(name(&traits, 0), name(&traits, 3));
+    // A pick stops the cycle where it was.
+    traits.toggle(AttributeId::Model(7), 3);
+    assert_eq!(name(&traits, 3), "A T Rose");
+    assert_eq!(name(&traits, 300), "A T Rose");
+    traits.toggle(AttributeId::Model(8), 400);
+    assert!(!traits.is_picked(AttributeId::Model(7)));
+    assert_eq!(name(&traits, 500), "B T Rose");
+    traits.toggle(AttributeId::Model(8), 500);
+    assert!(traits.is_random());
+    // The crafted half drops the picked model only.
+    traits.toggle(AttributeId::Backdrop(1), 0);
+    traits.toggle(AttributeId::Model(7), 0);
+    traits.show_crafted(true);
+    assert_eq!(name(&traits, 0), "Crafted S Onyx");
+}
+
+#[test]
+fn a_gifts_own_traits_come_first_and_picked() {
+    let gift = parse_collectible(&collectible(4, 2, 10, 0)).unwrap();
+    let all = UpgradePreview::parse(&json!({
+        "models": [attribute("upgradedGiftModel", "A", 70)],
+        "symbols": [attribute("upgradedGiftSymbol", "S", 9), attribute("upgradedGiftSymbol", "T", 10)],
+        "backdrops": [backdrop(1, "Onyx"), backdrop(2, "Rose")],
+    }));
+    let traits = GiftTraits::of(&gift, AttributeKind::Symbol);
+    let (model, symbol, backdrop) = traits.look(&all, traits.step(99)).unwrap();
+    assert_eq!(model.sticker_id, gift.model.sticker_id);
+    assert_eq!((symbol.sticker_id, backdrop.id), (10, 2));
+    // Listed once, ahead of the others.
+    assert_eq!(traits.models(&all).len(), 2);
+    assert_eq!(
+        traits
+            .symbols(&all)
+            .iter()
+            .map(|s| s.sticker_id)
+            .collect::<Vec<_>>(),
+        [10, 9]
+    );
+    assert_eq!(traits.backdrops(&all).first().map(|b| b.id), Some(2));
 }
 
 fn craft_gift(number: i32, backdrop_id: i32, symbol: i64, craft: i32) -> CraftGift {

@@ -341,7 +341,12 @@ impl RenderOnce for DescriptionList {
                                                 .text_color(
                                                     cx.theme().description_list_label_foreground,
                                                 )
-                                                .text_sm()
+                                                // QIRO: Telegram's gift tables: a bold label, both
+                                                // cells centred on the row.
+                                                .flex()
+                                                .items_center()
+                                                .text_size(px(13.))
+                                                .font_weight(gpui::FontWeight::SEMIBOLD)
                                                 .px(padding_x)
                                                 .py(padding_y)
                                                 .when(self.bordered, |this| {
@@ -379,6 +384,11 @@ impl RenderOnce for DescriptionList {
                                         .child(
                                             div()
                                                 .flex_1()
+                                                .h_full()
+                                                .flex()
+                                                .flex_col()
+                                                .justify_center()
+                                                .text_size(px(13.))
                                                 .px(padding_x)
                                                 .py(padding_y)
                                                 .overflow_hidden()

@@ -4,7 +4,7 @@
 use super::*;
 use crate::ui::playback::PlaybackKind;
 use crate::ui::player_bar::TrackMeta;
-use qiro::ids::{ChatId, MessageId};
+use qiro::ids::{ChatId, ChatMessage, MessageId};
 use qiro::soundcloud::library::Recent;
 use std::path::PathBuf;
 
@@ -37,13 +37,21 @@ pub(super) enum Load {
     },
 }
 
+/// A file asked ahead of its turn.
+enum Ahead {
+    Fetching(Task<()>),
+    /// Answered: asking again gives the kept file at once.
+    Done,
+}
+
 #[derive(Default)]
 pub(super) struct Queue {
     /// What plays in turn, each track once.
     pub(super) tracks: Vec<Track>,
     pub(super) load: Load,
-    /// The next track's file, asked ahead so that the music does not pause.
-    ahead: Option<Task<()>>,
+    /// The files asked ahead, by player id, so that the music does not
+    /// pause and a skip starts at once.
+    ahead: Vec<(MessageId, Ahead)>,
     /// The latest one-off request of a menu or a link.
     pub(super) errand: Option<Task<()>>,
 }
@@ -122,7 +130,7 @@ impl QiroApp {
         self.cloud_now().is_some_and(|track| track.id == id)
     }
 
-    pub(super) fn cloud_is_loading(&self) -> bool {
+    pub(in crate::ui) fn cloud_is_loading(&self) -> bool {
         matches!(self.music.queue.load, Load::Fetching { .. })
     }
 
@@ -158,16 +166,16 @@ impl QiroApp {
             return;
         }
         self.music.queue.set(tracks.iter().cloned());
-        self.playback.player.shuffle.clear();
+        self.restart_shuffle();
         self.play_cloud(track, cx);
     }
 
     /// A song of the queue by its player id.
     pub(in crate::ui) fn play_cloud_message(&mut self, id: MessageId, cx: &mut Context<Self>) {
-        if self.active_playback_id() == Some(id) {
+        if self.active_playback_id() == Some(id) && self.has_sound() {
             self.toggle_active_playback(cx);
         } else if let Some(track) = self.music.queue.by_message(id).cloned() {
-            self.play_cloud(track, cx);
+            self.load_cloud(id, track, cx);
         }
     }
 
@@ -176,30 +184,76 @@ impl QiroApp {
             self.set_note(StatusNote::error(tr(keys::Q_MUSIC_ERR_STREAM)));
             return;
         };
-        self.stop_voice_playback();
-        self.stop_audio_playback();
-        let wanted = track.clone();
+        self.playback
+            .positions
+            .remove(&ChatMessage::new(CLOUD_CHAT, id));
+        self.load_cloud(id, track, cx);
+    }
+
+    /// The track shows in the player at once and sounds when its file is
+    /// here, from where it was left.
+    fn load_cloud(&mut self, id: MessageId, track: Track, cx: &mut Context<Self>) {
         if self.demo_session.is_some() {
-            self.cloud_sound_came(id, wanted, PathBuf::from("demo.m4a"), cx);
+            self.cloud_sound_came(id, track, PathBuf::from("demo.m4a"), cx);
             return;
         }
-        let asked = track.clone();
-        let task = self.ask_cloud(
-            cx,
-            move |client| client.audio(&asked),
-            move |this, answer, cx| match answer {
-                Ok(path) => this.cloud_sound_came(id, wanted, path, cx),
-                Err(error) => {
-                    this.music.queue.load = Load::Idle;
-                    this.set_note(StatusNote::error(error_text(&error)));
-                }
-            },
-        );
+        let ahead = &mut self.music.queue.ahead;
+        let asked = ahead
+            .iter()
+            .position(|(kept, _)| *kept == id)
+            .map(|at| ahead.swap_remove(at).1);
+        self.leave_track_for(PlaybackKind::Audio);
+        let task = match asked {
+            Some(Ahead::Fetching(task)) => task,
+            _ => self.ask_cloud_sound(id, track.clone(), cx),
+        };
+        let duration = track.duration_secs();
         self.music.queue.load = Load::Fetching {
             track: Box::new(track),
             _task: task,
         };
-        cx.notify();
+        self.show_track(PlaybackKind::Audio, CLOUD_CHAT, id, duration, cx);
+    }
+
+    fn ask_cloud_sound(&mut self, id: MessageId, track: Track, cx: &mut Context<Self>) -> Task<()> {
+        self.ask_cloud(
+            cx,
+            move |client| client.audio(&track),
+            move |this, answer, cx| this.cloud_sound_answered(id, answer, cx),
+        )
+    }
+
+    /// The file of the track that waits for it, or of one asked ahead.
+    fn cloud_sound_answered(
+        &mut self,
+        id: MessageId,
+        answer: qiro::soundcloud::Result<PathBuf>,
+        cx: &mut Context<Self>,
+    ) {
+        let waiting = match &self.music.queue.load {
+            Load::Fetching { track, .. } if cloud_message(&track.id) == Some(id) => {
+                (**track).clone()
+            }
+            _ => {
+                for (kept, ahead) in &mut self.music.queue.ahead {
+                    if *kept == id {
+                        *ahead = Ahead::Done;
+                    }
+                }
+                return;
+            }
+        };
+        match answer {
+            Ok(path) => self.cloud_sound_came(id, waiting, path, cx),
+            Err(error) => {
+                self.music.queue.load = Load::Idle;
+                self.set_note(StatusNote::error(error_text(&error)));
+            }
+        }
+    }
+
+    pub(in crate::ui) fn stop_cloud_load(&mut self) {
+        self.music.queue.load = Load::Idle;
     }
 
     fn cloud_sound_came(
@@ -210,12 +264,18 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) {
         self.music.queue.load = Load::Idle;
+        let offset = self
+            .playback
+            .positions
+            .get(&ChatMessage::new(CLOUD_CHAT, id))
+            .copied()
+            .unwrap_or(0.);
         let started = self.begin_track_playback(
             PlaybackKind::Audio,
             CLOUD_CHAT,
             id,
             track.duration_secs(),
-            0.,
+            offset,
             &path,
             cx,
         );
@@ -225,25 +285,30 @@ impl QiroApp {
         }
         self.music.library.note_recent(Recent::Track(track));
         self.save_music_library(cx);
-        self.fetch_ahead(id, cx);
     }
 
-    fn fetch_ahead(&mut self, playing: MessageId, cx: &mut Context<Self>) {
-        let ids = self.music.queue.ids();
-        let next = ids
-            .iter()
-            .position(|id| *id == playing.0)
-            .and_then(|at| ids.get(at + 1))
-            .and_then(|id| self.music.queue.by_message(MessageId(*id)))
-            .cloned();
-        self.music.queue.ahead = next.map(|track| {
-            self.ask_cloud(
-                cx,
-                move |client| client.audio(&track),
-                // Playing it asks again and says what is wrong.
-                |_, _, _| {},
-            )
-        });
+    /// Ask for the files of the tracks `near` the playing one, once its own
+    /// is here.
+    pub(in crate::ui) fn fetch_cloud_ahead(
+        &mut self,
+        near: &[ChatMessage],
+        cx: &mut Context<Self>,
+    ) {
+        if self.cloud_is_loading() || self.demo_session.is_some() {
+            return;
+        }
+        let wanted = |id: MessageId| near.iter().any(|key| key.message == id);
+        self.music.queue.ahead.retain(|(id, _)| wanted(*id));
+        for key in near {
+            let id = key.message;
+            if self.music.queue.ahead.iter().any(|(kept, _)| *kept == id) {
+                continue;
+            }
+            if let Some(track) = self.music.queue.by_message(id).cloned() {
+                let task = self.ask_cloud_sound(id, track, cx);
+                self.music.queue.ahead.push((id, Ahead::Fetching(task)));
+            }
+        }
     }
 
     /// «Радио»: the track, then what sounds like it.

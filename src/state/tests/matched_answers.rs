@@ -188,6 +188,34 @@ fn an_older_pinned_list_never_answers_a_newer_ask() {
 }
 
 #[test]
+fn an_older_track_list_never_answers_a_newer_ask() {
+    let (mut session, _) = session();
+    let chat = ChatId(7);
+    let asks = asked_twice(
+        &mut session,
+        RequestPurpose::Media(MediaPurpose::GetPlayerTracks),
+        Some(chat),
+        |s, id| {
+            let tracks = s
+                .media
+                .player_tracks
+                .get_or_insert_with(|| crate::state::PlayerTracks::new(chat, false));
+            tracks.fetch.begin_with(id);
+        },
+    );
+    let loading = |s: &Session| {
+        s.media
+            .player_tracks
+            .as_ref()
+            .is_some_and(|tracks| tracks.fetch.is_loading())
+    };
+    session.apply_found_chat_messages(Vec::new(), 0, MessageId(0), Some(&asks.first), None, 0);
+    assert!(loading(&session));
+    session.apply_found_chat_messages(Vec::new(), 0, MessageId(0), Some(&asks.second), None, 0);
+    assert!(!loading(&session));
+}
+
+#[test]
 fn an_older_chat_preview_never_answers_a_newer_ask() {
     let (mut session, _) = session();
     let chat = ChatId(7);

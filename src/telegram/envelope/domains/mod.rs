@@ -23,7 +23,7 @@ mod threads;
 mod users;
 
 pub use auth::AuthPayload;
-pub use bots::BotsPayload;
+pub use bots::{BotsPayload, OauthLinkInfo};
 pub use calls::CallsPayload;
 pub use chat_list::{ChatListPayload, LastMessageUpdate};
 pub use chats::ChatsPayload;

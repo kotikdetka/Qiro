@@ -5,7 +5,7 @@
 //! Telegram Desktop's `Media::Player::Instance::moveInPlaylist`
 //! (`media/player/media_player_instance.cpp`) is the model: music honours
 //! repeat (off / one / all) and order (in order / reverse / shuffle); voice
-//! notes just continue to the next newer unread voice note.
+//! notes just continue to the next newer voice note.
 #![deny(clippy::indexing_slicing)]
 
 use crate::ids::ChatId;
@@ -225,30 +225,16 @@ fn shuffled(
     Some(chosen)
 }
 
-/// One voice note in a chat, for [`next_voice`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct VoiceEntry {
-    pub id: i64,
-    pub listened: bool,
-    pub outgoing: bool,
-}
-
-/// The voice note to continue with after `current` finishes: the next
-/// newer one if it is still unread (`entries` oldest first). Outgoing and
-/// already-listened notes end the chain, as in Telegram Desktop.
-pub fn next_voice(entries: &[VoiceEntry], current: i64) -> Option<i64> {
-    let after = entries.iter().position(|e| e.id == current)? + 1;
-    entries
-        .get(after)
-        .filter(|e| !e.listened && !e.outgoing)
-        .map(|e| e.id)
+/// The voice note to continue with after `current` finishes: the next newer
+/// one of `ids` (oldest first), to the end of the chat.
+pub fn next_voice(ids: &[i64], current: i64) -> Option<i64> {
+    let after = ids.iter().position(|id| *id == current)? + 1;
+    ids.get(after).copied()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        ChatId, Move, OrderMode, RepeatMode, ShuffleState, Step, VoiceEntry, next_track, next_voice,
-    };
+    use super::{ChatId, Move, OrderMode, RepeatMode, ShuffleState, Step, next_track, next_voice};
 
     fn mv(current: i64, step: Step, auto: bool, repeat: RepeatMode, order: OrderMode) -> Move {
         Move {
@@ -386,23 +372,11 @@ mod tests {
     }
 
     #[test]
-    fn voice_chain_continues_only_through_unread_incoming_notes() {
-        let e = |id, listened, outgoing| VoiceEntry {
-            id,
-            listened,
-            outgoing,
-        };
-        let list = [
-            e(1, true, false),
-            e(2, false, false),
-            e(3, false, false),
-            e(4, true, false),
-            e(5, false, true),
-        ];
+    fn voice_chain_goes_on_to_the_end_of_the_chat() {
+        let list = [1, 2, 5];
         assert_eq!(next_voice(&list, 1), Some(2));
-        assert_eq!(next_voice(&list, 2), Some(3));
-        assert_eq!(next_voice(&list, 3), None);
-        assert_eq!(next_voice(&list, 4), None);
+        assert_eq!(next_voice(&list, 2), Some(5));
+        assert_eq!(next_voice(&list, 5), None);
         assert_eq!(next_voice(&list, 9), None);
     }
 

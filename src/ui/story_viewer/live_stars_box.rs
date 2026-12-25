@@ -120,7 +120,10 @@ impl QiroApp {
                                 .text_color(rgb(0xffffff))
                                 .text_size(px(20.))
                                 .font_weight(FontWeight::SEMIBOLD)
-                                .child(format!("\u{2605} {}", group_digits(stars))),
+                                .child(crate::ui::earn::star_text(format!(
+                                    "\u{2605} {}",
+                                    group_digits(stars)
+                                ))),
                         ),
                     )
                     .child(Slider::new(&boxed.slider).bg(level_color(level.first_color, 1.0)));
@@ -164,7 +167,10 @@ impl QiroApp {
                                 ))
                                 .text_xs()
                                 .text_color(rgb(0xffffff))
-                                .child(format!("\u{2605}{}", group_digits(donor.star_count))),
+                                .child(crate::ui::earn::star_text(format!(
+                                    "\u{2605}{}",
+                                    group_digits(donor.star_count)
+                                ))),
                         )
                         .child(
                             div()
@@ -234,7 +240,10 @@ impl QiroApp {
                         .gap(px(4.))
                         .text_xs()
                         .text_color(text_muted())
-                        .child(format!("\u{2605} {}", group_digits(balance.stars)))
+                        .child(crate::ui::earn::star_text(format!(
+                            "\u{2605} {}",
+                            group_digits(balance.stars)
+                        )))
                         .child(tr(keys::CREDITS_BALANCE_ME)),
                 );
             }

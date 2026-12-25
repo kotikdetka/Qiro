@@ -12,7 +12,7 @@
 use crate::bot_invite::{Invite, Scope};
 use crate::lang::{keys, tr};
 use crate::state::DeepLinkAction;
-use crate::telegram::envelope::ChatAdminRights;
+use crate::telegram::envelope::{ChatAdminRights, SecretCode};
 use crate::telegram::parse_chat_admin_rights;
 use serde_json::Value;
 
@@ -145,6 +145,10 @@ pub enum InternalLink {
         url: String,
         fallback_url: String,
     },
+    /// `tg://oauth?token=...`: a website asks to sign in.
+    Oauth {
+        url: SecretCode,
+    },
     UnknownDeepLink {
         link: String,
     },
@@ -241,6 +245,10 @@ pub enum DeepLinkUi {
     InstantView {
         url: String,
         fallback: String,
+    },
+    /// `oauth`: the box that asks before signing in on a website.
+    Oauth {
+        url: SecretCode,
     },
     /// A web link Qiro has no screen for: its page in the browser, as
     /// Telegram Desktop leaves a `t.me` link it cannot convert.
@@ -459,6 +467,9 @@ pub fn parse_internal_link(value: &Value) -> Option<InternalLink> {
         "InstantView" => InternalLink::InstantView {
             url: text(value, "url"),
             fallback_url: text(value, "fallback_url"),
+        },
+        "Oauth" => InternalLink::Oauth {
+            url: SecretCode(text(value, "url")),
         },
         "UnknownDeepLink" => InternalLink::UnknownDeepLink {
             link: text(value, "link"),
@@ -797,6 +808,10 @@ pub fn route(link: &InternalLink, original: &str) -> LinkRoute {
                 fallback,
             })
         }
+        InternalLink::Oauth { url } if !url.0.is_empty() => {
+            LinkRoute::Ui(DeepLinkUi::Oauth { url: url.clone() })
+        }
+        InternalLink::Oauth { .. } => unsupported(original),
         // A sign-in token for another device: its web page is no use.
         InternalLink::Other(kind) if kind == "QrCodeAuthentication" => {
             LinkRoute::Message(tr(keys::Q_CHAT_LINK_NOT_SUPPORTED).to_string())

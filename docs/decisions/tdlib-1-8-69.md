@@ -37,7 +37,7 @@ Schema diff: 41 added, 1 removed, 19 changed constructors.
 | `textQuote` / `inputTextQuote` + `rich_texts` | `input_text_quote_json` sends the formatting a quote keeps and, for a quote cut from a rich message, one `RichText` per quoted text (see `parity-msg-quote-rich-text.md`). Incoming quotes and drafts read `rich_texts` when `text` is empty, as TDLib sends a quote from a rich message. Fixtures carry it. |
 | `internalLinkTypePublicChat` / `UserPhoneNumber` / `UserToken` + `unpaid_messages_token` | Ignored; links route as before. Fixtures carry the field. |
 | `getUserLink` + three flags, `userLink` + `can_get_permanent_link` | Not called or parsed. |
-| `acceptOauthRequest` + `ton_connect_connect_data`, `oauthLinkInfo` + TON fields | Not called or parsed (OAuth login requests are not implemented). |
+| `acceptOauthRequest` + `ton_connect_connect_data`, `oauthLinkInfo` + TON fields | The login is handled without the wallet: TON data is sent as null and the TON fields are not parsed. |
 | `userFullInfo` + `ton_wallet_card`, `share_theme`; `supergroupFullInfo` + `share_theme` | Parsers read by name; new fields ignored. |
 | `messageGift` / `receivedGift` + `can_be_deleted`; `upgradedGift` + `can_be_ton_wallet_card_background` | Parsers read by name; new fields ignored. |
 | `getTonWalletSecretPhrase` returns `tonWalletSecretPhrase`; `tonNft` + `gift` | `getTonWalletSecretPhrase` stays in the wallet's forbidden list; `tonNft.gift` is ignored. |

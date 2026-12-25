@@ -307,17 +307,8 @@ pub(super) static ESC_LAYERS: &[EscLayer] = &[
         |app| app.chat_search_is_open(),
         |app, window, cx| app.close_chat_search_ui(window, cx)
     ),
-    layer!("search", |app| app.search_is_open(), |app, window, cx| {
-        let query = app.search_ui.input.read(cx).value().to_string();
-        if query.trim().is_empty() {
-            app.close_search_ui(window, cx);
-        } else {
-            app.search_ui
-                .input
-                .update(cx, |input, cx| input.set_value("", window, cx));
-            app.sync_search_query("", cx);
-        }
-    }),
+    layer!("search", |app| app.search_is_open(), |app, window, cx| app
+        .step_out_of_search(window, cx)),
     // Selection mode first: Escape leaves it before a reply or edit header
     // goes (tdesktop `HistoryWidget::escape`).
     layer!(

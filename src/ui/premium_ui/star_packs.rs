@@ -70,7 +70,10 @@ pub(super) fn star_packs_section(session: &Session, cx: &mut Context<QiroApp>) -
                     div()
                         .text_sm()
                         .font_medium()
-                        .child(format!("\u{2B50} {}", group_digits(pack.star_count))),
+                        .child(crate::ui::earn::star_text(format!(
+                            "\u{2B50} {}",
+                            group_digits(pack.star_count)
+                        ))),
                 )
                 .child(
                     div()

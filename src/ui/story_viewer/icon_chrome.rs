@@ -615,7 +615,7 @@ impl QiroApp {
                     .into_any_element(),
                 None => div().text_xl().child("✨").into_any_element(),
             },
-            StoryChosenExtraReaction::Paid => div().text_xl().child("⭐").into_any_element(),
+            StoryChosenExtraReaction::Paid => crate::ui::earn::star_icon(24.),
         }
     }
 

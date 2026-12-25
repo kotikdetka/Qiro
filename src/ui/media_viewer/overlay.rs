@@ -95,7 +95,7 @@ impl QiroApp {
             let saves = self.session().map(|s| &s.media.folder_saves);
             viewer_display_path_or_saved(&item, &files, saves, &roots)
         };
-        self.read_file_pixels(&item, &files, thumb_path.as_deref(), cx);
+        self.read_file_pixels(&item, &files, &roots, cx);
         // Timed media can't be saved, copied or forwarded (tdesktop hides
         // Save and Share for `ttlSeconds`); its countdown shows in the
         // header and as a ring.

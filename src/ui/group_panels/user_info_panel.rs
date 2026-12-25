@@ -321,7 +321,7 @@ impl QiroApp {
         ) {
             body = body.child(section);
         }
-        body = body.children(self.profile_stories_section(ChatId(user_id), cx));
+        body = body.children(self.profile_stories_section(cx));
         // Share, Edit and Delete contact, then Block, one card after the
         // media (tdesktop `ActionsFiller::fillUserActions`); a bot's Report
         // is its own card before it.
@@ -519,7 +519,6 @@ impl QiroApp {
         if let Some(section) = self.media_counts_section(0, 0, cx) {
             body = body.child(section);
         }
-        body = body.children(self.profile_stories_section(chat_id, cx));
         // B10: channels similar to this one (`getChatSimilarChats`).
         if is_channel && let Some(section) = self.similar_channels_section(chat_id, cx) {
             body = body.child(section);
@@ -759,7 +758,6 @@ impl QiroApp {
         if let Some(section) = self.media_counts_section(0, 0, cx) {
             body = body.child(section);
         }
-        body = body.children(self.profile_stories_section(chat_id, cx));
         body = body.children(self.group_management_section(chat_id, false, true, None, cx));
         body = body.children(
             self.inline_members_block(InfoPanelTarget::BasicGroup(basic_group_id), cx)

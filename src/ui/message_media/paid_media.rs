@@ -101,10 +101,10 @@ fn unlock_overlay(stars: i64) -> Div {
                         .text_color(gpui_kit::white())
                         .text_sm()
                         .font_medium()
-                        .child(tr_with(
+                        .child(crate::ui::earn::star_text(tr_with(
                             keys::PAID_PRICE,
                             &[("price", &(star_price(stars)).to_string())],
-                        )),
+                        ))),
                 ),
         )
 }
