@@ -427,8 +427,8 @@ pub(in crate::ui) fn session_history_row(
         MessageContent::Invoice(invoice) => {
             Some(invoice_body(message.chat_id, message.id, invoice, cx))
         }
-        MessageContent::PaymentSuccessful(success) => Some(payment_success_row(success, cx)),
-        MessageContent::PaymentReceived(received) => Some(payment_received_row(received, cx)),
+        MessageContent::PaymentSuccessful(success) => Some(payment_success_row(success)),
+        MessageContent::PaymentReceived(received) => Some(payment_received_row(received)),
         MessageContent::Location(location) => Some(location_row(
             message.id.0 as u64,
             &location.location,

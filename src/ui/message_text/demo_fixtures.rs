@@ -175,7 +175,11 @@ pub(in crate::ui) fn apply_ready_text_entities(
         r#"{{"@type":"updateNewMessage","message":{{"id":106,"chat_id":14,"is_outgoing":false,"content":{{"@type":"messageText","text":{{"@type":"formattedText","text":{links_json},"entities":[{link_entities}]}}}}}}}}"#
     );
 
-    for json in [text_message, photo_message, links_message] {
+    // The same text in an own bubble, where grey and blue do not read.
+    let own_message = text_message
+        .replace(r#""id":104"#, r#""id":107"#)
+        .replace(r#""is_outgoing":false"#, r#""is_outgoing":true"#);
+    for json in [text_message, photo_message, links_message, own_message] {
         if let Some(owned) = copy_and_parse(&json, seq, &dyn_sink) {
             session.apply(owned);
         }

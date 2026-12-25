@@ -190,12 +190,7 @@ pub(in crate::ui) fn rich_block_element(
                             .child(div().text_size(font).child("▾"))
                             .child(div().flex_1().min_w_0().child(header_line)),
                     )
-                    .child(
-                        div()
-                            .ml_4()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(body_line),
-                    )
+                    .child(div().ml_4().text_color(message_muted()).child(body_line))
                     .into_any_element(),
             )
         }
@@ -263,7 +258,10 @@ pub(in crate::ui) fn rich_block_element(
                         cell_div = cell_div.border_l_1().border_color(border);
                     }
                     if row_index == 0 {
-                        cell_div = cell_div.font_semibold().bg(fill_muted());
+                        cell_div = cell_div
+                            .font_semibold()
+                            .bg(fill_muted())
+                            .text_color(text_primary());
                     }
                     line = line.child(cell_div);
                 }

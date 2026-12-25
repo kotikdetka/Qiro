@@ -548,7 +548,7 @@ fn paint_text_run(
     if style.pre {
         return pre_block(run, &run_id_for_pre(msg_key, is_caption, index), font, cx);
     } else if style.code {
-        el = el.text_color(text_muted());
+        el = el.text_color(message_code());
     }
     if let Some(link) = run.link.clone() {
         el = el
@@ -761,6 +761,25 @@ pub(in crate::ui) fn quote_ink() -> Hsla {
     }
 }
 
+/// Inline code (`msgInMonoFg`, `msgOutMonoFg`): grey, and the bubble's own
+/// text color on an outgoing fill, where grey does not read.
+pub(in crate::ui) fn message_code() -> Hsla {
+    if chat_palette::painting_outgoing() {
+        quote_ink()
+    } else {
+        text_muted().into()
+    }
+}
+
+/// Secondary text that lies right on the bubble (`mediaInFg`, `mediaOutFg`).
+pub(in crate::ui) fn message_muted() -> Hsla {
+    if chat_palette::painting_outgoing() {
+        quote_ink().opacity(footer_alpha(true))
+    } else {
+        text_muted().into()
+    }
+}
+
 /// Quote block geometry in px (Qiro `historyQuoteStyle`); `measure`
 /// reserves the same room.
 pub(super) const QUOTE_BAR: f32 = 3.;
@@ -870,6 +889,24 @@ fn footer_alpha(outgoing: bool) -> f32 {
         (false, true) => 0.39,
         (true, false) => 1.0,
         (false, false) => 0.7,
+    }
+}
+
+#[cfg(test)]
+mod bubble_ink_tests {
+    use super::{message_code, message_muted, quote_ink, text_muted};
+    use crate::ui::chat_palette::with_palette;
+
+    /// Grey inline code and captions do not read on the blue of an own bubble.
+    #[test]
+    fn code_and_captions_leave_grey_on_an_outgoing_fill() {
+        let (code, muted, text) = with_palette(None, true, || {
+            (message_code(), message_muted(), quote_ink())
+        });
+        assert_eq!(code, text);
+        assert_eq!((muted.h, muted.s, muted.l), (text.h, text.s, text.l));
+        let incoming = with_palette(None, false, || (message_code(), message_muted()));
+        assert_eq!(incoming, (text_muted().into(), text_muted().into()));
     }
 }
 

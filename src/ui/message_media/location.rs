@@ -98,7 +98,9 @@ pub(in crate::ui) fn location_row(
         .px_3()
         .py_2()
         .rounded(px(16.))
+        // Its own surface: the bubble's white text does not read on it.
         .bg(bg_subtle())
+        .text_color(text_primary())
         .children(tile)
         .child(
             div()
@@ -117,7 +119,7 @@ pub(in crate::ui) fn location_row(
         body = body.child(
             div()
                 .text_xs()
-                .text_color(crate::ui::message_text::quote_ink())
+                .text_color(accent())
                 .child(live.status_label()),
         );
     } else if location.accuracy_m > 0 {
@@ -143,7 +145,7 @@ pub(in crate::ui) fn location_row(
         div()
             .id(("location-open-map", row_id))
             .text_sm()
-            .text_color(crate::ui::message_text::quote_ink())
+            .text_color(accent())
             .role(gpui_kit::Role::Button)
             .aria_label(tr(keys::Q_MISC_OPEN_LOCATION_IN_MAPS))
             .tab_index(0)
@@ -183,7 +185,9 @@ pub(in crate::ui) fn venue_row(
         .px_3()
         .py_2()
         .rounded(px(16.))
+        // Its own surface: the bubble's white text does not read on it.
         .bg(bg_subtle())
+        .text_color(text_primary())
         .children(tile)
         .child(div().text_sm().font_medium().child(format!("📍 {title}")));
     if !venue.address.is_empty() {
@@ -210,7 +214,7 @@ pub(in crate::ui) fn venue_row(
             div()
                 .id(("venue-open-map", row_id))
                 .text_sm()
-                .text_color(crate::ui::message_text::quote_ink())
+                .text_color(accent())
                 .role(gpui_kit::Role::Button)
                 .aria_label(tr(keys::Q_MISC_OPEN_VENUE_IN_MAPS))
                 .tab_index(0)

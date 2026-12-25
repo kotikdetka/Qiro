@@ -143,7 +143,9 @@ pub(in crate::ui) fn contact_row(
         .py_2()
         // Layers by tone, no outline (DESIGN.md).
         .rounded(px(12.))
+        // Its own surface: the bubble's white text does not read on it.
         .bg(bg_subtle())
+        .text_color(text_primary())
         .child(header)
         .when(
             message_button.is_some() || second_button.is_some(),

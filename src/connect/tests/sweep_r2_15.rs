@@ -441,6 +441,26 @@ fn a_supergroup_admin_status_still_sends_the_probe_and_takes_its_rights() {
     );
 }
 
+/// A member of a group with a hidden member list: the join date is refused
+/// once and not asked for again on every poll.
+#[test]
+fn a_refused_join_date_probe_is_not_repeated() {
+    for status in ["Member", "Administrator", "Creator"] {
+        let mut rig = supergroup_rig(&format!(r#"{{"@type":"chatMemberStatus{status}"}}"#));
+        rig.driver.maybe_probe_channel_membership().unwrap();
+        let asks = rig.sent("getChatMember");
+        assert_eq!(asks.len(), 1, "{status}");
+        rig.ingest(&format!(
+            r#"{{"@type":"error","@extra":"{}","code":400,"message":"CHAT_ADMIN_REQUIRED"}}"#,
+            extra_of(&asks[0])
+        ));
+        for _ in 0..3 {
+            rig.driver.maybe_probe_channel_membership().unwrap();
+        }
+        assert_eq!(rig.sent("getChatMember").len(), 1, "{status}");
+    }
+}
+
 /// Sweep r3-02 (07-003): a refused probe settles a chat whose status came
 /// from `updateSupergroup` as restricted, and the status is kept.
 #[test]

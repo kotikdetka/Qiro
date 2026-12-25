@@ -201,7 +201,8 @@ pub struct ChatSummary {
     /// it drives the composer gate and the join/leave affordance.
     pub my_member: OwnMember,
     /// Own `chatMember.joined_chat_date` (Unix seconds): `None` until a
-    /// member record arrives; shown as "You joined" in the info panel.
+    /// member record arrives or is refused (0: no date to show); shown as
+    /// "You joined" in the info panel.
     pub my_joined_date: Option<i32>,
     /// Phase 5.1: `supergroup.is_forum` (TDLib 1.8.67). `None` until
     /// `updateSupergroup` / the `getSupergroup` response resolves it; only
@@ -545,8 +546,10 @@ impl ChatSummary {
 
     /// The probe found no member record (not a member, no access): there is
     /// no personal restriction to find. A status already known from
-    /// `updateSupergroup` is kept.
+    /// `updateSupergroup` is kept, and the join date is settled as "none",
+    /// or the probe for it would repeat without end.
     pub fn note_no_member_record(&mut self) {
+        self.my_joined_date.get_or_insert(0);
         if !self.rights_fetched() {
             self.my_member = OwnMember::NoRecord(self.member_status());
         }

@@ -82,7 +82,7 @@ pub(in crate::ui) fn fact_check_block(
                 div()
                     .id(("fact-check-about", row_id))
                     .text_xs()
-                    .text_color(cx.theme().muted_foreground)
+                    .text_color(crate::ui::message_text::message_muted())
                     .cursor_pointer()
                     .role(Role::Button)
                     .aria_label(tr(keys::Q_MEDIA_ABOUT_FACT_CHECKS))

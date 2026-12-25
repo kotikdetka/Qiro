@@ -151,8 +151,8 @@ pub(super) fn paragraph_text(
                 });
             }
             if style.code {
-                // Qiro: inline code is plain grey monospace, no chip.
-                highlight.color = Some(text_muted().into());
+                // Plain monospace, no chip.
+                highlight.color = Some(message_code());
                 mono.push((range.clone(), MONO_FONT.into()));
             }
             // tdesktop hides spoiler text under drifting specks of its color;

@@ -44,7 +44,9 @@ pub(super) fn game_card(
         .gap_1()
         .p_3()
         .rounded(px(12.))
-        .bg(bg_canvas());
+        // Its own surface: the bubble's white text does not read on it.
+        .bg(bg_canvas())
+        .text_color(text_primary());
     if game.photo.sizes.is_empty() {
         card = card.child(div().text_2xl().child("🎮"));
     } else {
@@ -69,17 +71,20 @@ pub(super) fn game_card(
         title.to_string()
     }));
     if !game.text.text.is_empty() {
-        card = card.child(rich_text_line(
-            &game.text.text,
-            &game.text.entities,
-            (chat_id.0, row_id),
-            false,
-            revealed,
-            font,
-            // Game cards don't resolve custom emoji in this slice (text fallback).
-            &HashMap::new(),
-            cx,
-        ));
+        // Links too take the card's colors, not the bubble's.
+        card = card.child(super::chat_palette::with_palette(None, false, || {
+            rich_text_line(
+                &game.text.text,
+                &game.text.entities,
+                (chat_id.0, row_id),
+                false,
+                revealed,
+                font,
+                // Game cards don't resolve custom emoji in this slice (text fallback).
+                &HashMap::new(),
+                cx,
+            )
+        }));
     }
     if !game.description.is_empty() {
         card = card.child(

@@ -510,7 +510,9 @@ pub(super) fn invoice_body(
         .gap_1()
         .p_3()
         .rounded(px(12.))
+        // Its own surface: the bubble's white text does not read on it.
         .bg(bg_canvas())
+        .text_color(text_primary())
         .child(
             div()
                 .flex()
@@ -555,10 +557,7 @@ pub(super) fn invoice_body(
 
 /// Slice P1: `messagePaymentSuccessful` / `messagePaymentSuccessfulBot`
 /// compact receipt row.
-pub(super) fn payment_success_row(
-    success: &PaymentSuccessContent,
-    cx: &mut Context<QiroApp>,
-) -> AnyElement {
+pub(super) fn payment_success_row(success: &PaymentSuccessContent) -> AnyElement {
     let mut label = tr_with(
         keys::Q_MONEY_PAYMENT_SUCCESSFUL,
         &[(
@@ -571,15 +570,12 @@ pub(super) fn payment_success_row(
     }
     div()
         .text_xs()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(super::message_text::message_muted())
         .child(label)
         .into_any_element()
 }
 
-pub(super) fn payment_received_row(
-    received: &PaymentReceivedContent,
-    cx: &mut Context<QiroApp>,
-) -> AnyElement {
+pub(super) fn payment_received_row(received: &PaymentReceivedContent) -> AnyElement {
     let mut label = tr_with(
         keys::Q_MONEY_PAYMENT_RECEIVED,
         &[(
@@ -592,7 +588,7 @@ pub(super) fn payment_received_row(
     }
     div()
         .text_xs()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(super::message_text::message_muted())
         .child(label)
         .into_any_element()
 }
