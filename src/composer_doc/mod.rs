@@ -141,6 +141,24 @@ impl ComposerDoc {
         }
     }
 
+    /// Adds `other` after this text, its formatting and emoji with it.
+    pub fn append(&mut self, other: Self) {
+        let base = self.text.len();
+        let moved = |range: Range<usize>| range.start + base..range.end + base;
+        self.text.push_str(&other.text);
+        self.spans.extend(
+            other
+                .spans
+                .into_iter()
+                .map(|span| DocSpan::new(moved(span.range), span.tag)),
+        );
+        self.emoji
+            .extend(other.emoji.into_iter().map(|emoji| DocEmoji {
+                range: moved(emoji.range),
+                ..emoji
+            }));
+    }
+
     /// The document a piece of composer markup describes.
     pub fn from_markup(markup: &str) -> Self {
         let (text, entities) = parse_format_markup(markup);

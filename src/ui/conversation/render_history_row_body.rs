@@ -352,7 +352,8 @@ impl QiroApp {
                                 row_chat,
                                 row_msg,
                                 event.position.x,
-                            ) {
+                            ) && !gpui_kit::base::TextSelection::has_selection(window, cx)
+                            {
                                 this.begin_reply_from_message(row_chat, row_msg, window, cx);
                             }
                             // Double-click runs the quick action setting

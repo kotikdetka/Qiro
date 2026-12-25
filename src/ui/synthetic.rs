@@ -407,6 +407,22 @@ pub(crate) fn media_footer_pill(
     }
 }
 
+/// The time in the bubble's bottom right corner: 5 px under the last
+/// line's own place and 2 px into the side padding (Telegram Desktop
+/// `msgDateDelta`). A `media_led` bubble has no padding of its own.
+pub(crate) fn time_corner(footer: AnyElement, media_led: bool) -> Div {
+    div()
+        .flex_none()
+        .map(|this| {
+            if media_led {
+                this.pr(px(10.)).pb(px(3.))
+            } else {
+                this.mr(px(-2.)).mb(px(-5.))
+            }
+        })
+        .child(footer)
+}
+
 /// Width the time/receipt footer needs inside a bubble (`21:44 ✓✓` at
 /// `text_xs` plus breathing room). Outgoing rows carry delivery marks.
 pub(crate) fn footer_reserve(outgoing: bool) -> Pixels {
@@ -666,16 +682,22 @@ fn message_bubble_with_quote(
         .map(|this| match footer {
             Some(footer) if footer_overlay => this.child(media_footer_pill(footer, footer_rebuild)),
             Some(footer) if footer_inline => {
-                this.child(div().absolute().right(px(12.)).bottom(px(7.)).child(footer))
+                this.child(div().absolute().right(px(10.)).bottom(px(3.)).child(footer))
             }
-            Some(footer) => this.child(
+            // The comments bar closes the bubble, not the time.
+            Some(footer) if bottom_bar.is_some() => this.child(
                 div()
                     .flex()
                     .justify_end()
                     .mt_0p5()
-                    // Media-led bubbles have no padding of their own.
-                    .when(media_led && !look.plain, |line| line.px_2().pb_1())
+                    .when(media_led && !look.plain, |line| line.px_2())
                     .child(footer),
+            ),
+            Some(footer) => this.child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .child(time_corner(footer, media_led && !look.plain)),
             ),
             None => this,
         })

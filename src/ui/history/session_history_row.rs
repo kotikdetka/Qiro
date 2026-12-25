@@ -775,7 +775,7 @@ pub(in crate::ui) fn session_history_row(
                 .items_end()
                 .gap_2()
                 .child(chips.flex_1().min_w_0())
-                .child(div().flex_none().pb_1().pr_2().child(footer))
+                .child(crate::ui::synthetic::time_corner(footer, media_led))
                 .into_any_element(),
             None => chips.into_any_element(),
         }

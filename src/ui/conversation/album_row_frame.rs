@@ -106,6 +106,7 @@ impl QiroApp {
                         .chat_ui
                         .swipe_reply
                         .release_on(chat, first, event.position.x)
+                        && !gpui_kit::base::TextSelection::has_selection(window, cx)
                     {
                         this.begin_reply_from_message(chat, first, window, cx);
                     }

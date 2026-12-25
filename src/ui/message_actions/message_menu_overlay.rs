@@ -32,10 +32,9 @@ impl QiroApp {
         };
         let failed = message.failed();
         let pending = message.pending();
-        let copyable = Self::message_copyable_text(effective_content(
-            &message.content,
-            message.ephemeral.as_ref(),
-        ));
+        // The caption of an album stands on one of its tiles.
+        let copyable = crate::ui::rich_copy::message_text_doc(&message)
+            .or_else(|| self.group_text_doc(chat_id, &album));
         let delete_confirm =
             DeleteConfirm::for_message(chat_id, message_id, message.is_outgoing, message.pending());
         let pinned = message.is_pinned;
@@ -234,8 +233,12 @@ impl QiroApp {
             );
         }
         let copy = match selection {
-            Some(selected) => Some((tr(keys::Q_CHAT_COPY_SELECTED_TEXT), selected)),
-            None => copyable.map(|text| (tr(keys::Q_CHAT_COPY_TEXT), text)),
+            Some(selected) => {
+                let nth = self.message_ui.menu.selection_nth();
+                let doc = self.selected_text_doc(chat_id, message_id, selected.trim(), nth);
+                Some((tr(keys::Q_CHAT_COPY_SELECTED_TEXT), doc))
+            }
+            None => copyable.map(|doc| (tr(keys::Q_CHAT_COPY_TEXT), doc)),
         };
         // Protected chats allow neither copying nor forwarding, before
         // TDLib's per-message answer arrives too.
@@ -248,28 +251,8 @@ impl QiroApp {
             .as_ref()
             .filter(|(label, _)| *label == tr(keys::Q_CHAT_COPY_TEXT))
             .filter(|_| !protected && allows(true, |a| a.can_be_copied))
-            .map(|(_, text)| {
-                use qiro::telegram::envelope::MessageSender;
-                let session = self.session();
-                let chat_title = || {
-                    session
-                        .and_then(|s| s.chats.get(&chat_id.0))
-                        .map(|c| c.title.clone())
-                };
-                let author = match message.sender {
-                    Some(MessageSender::User { user_id }) => session
-                        .and_then(|s| s.users.get(&user_id))
-                        .map(|u| u.display_name()),
-                    Some(MessageSender::Chat { chat_id }) => session
-                        .and_then(|s| s.chats.get(&chat_id))
-                        .map(|c| c.title.clone()),
-                    None => chat_title(),
-                }
-                .unwrap_or_default();
-                let sent = qiro::local_time::civil_local(i64::from(message.date));
-                qiro::message_menu::copy_with_meta(&sent, &author, text)
-            });
-        if let Some(text) = with_meta {
+            .map(|(_, doc)| self.doc_with_meta(chat_id, &message, doc.clone()));
+        if let Some(doc) = with_meta {
             item!(
                 order::COPY_WITH_META,
                 gpui_kit::assets::IconName::Copy,
@@ -279,14 +262,13 @@ impl QiroApp {
                 _window,
                 cx,
                 {
-                    cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+                    crate::ui::rich_copy::copy_doc(&doc, cx);
                     this.close_message_menu();
                     cx.notify();
                 }
             );
         }
-        if let Some((label, text)) =
-            copy.filter(|_| !protected && allows(true, |a| a.can_be_copied))
+        if let Some((label, doc)) = copy.filter(|_| !protected && allows(true, |a| a.can_be_copied))
         {
             item!(
                 // Copy Selected Text leads the menu; Copy Text follows the
@@ -303,7 +285,7 @@ impl QiroApp {
                 _window,
                 cx,
                 {
-                    cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+                    crate::ui::rich_copy::copy_doc(&doc, cx);
                     this.close_message_menu();
                     cx.notify();
                 }

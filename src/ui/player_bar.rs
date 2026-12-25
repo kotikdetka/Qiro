@@ -601,7 +601,7 @@ impl QiroApp {
     }
 }
 
-mod island;
+pub(in crate::ui) mod island;
 mod karaoke;
 mod lyrics_panel;
 mod queue;

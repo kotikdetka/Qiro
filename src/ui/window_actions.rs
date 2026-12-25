@@ -31,7 +31,7 @@ use super::shortcut_pack::HistoryKey;
 use gpui_kit::component::input::{Copy as CopyAction, Paste as PasteAction};
 use gpui_kit::*;
 use qiro::composer::ComposerShortcut;
-use qiro::ids::ChatId;
+use qiro::ids::{ChatId, MessageId};
 use qiro::settings::ThemeChoice;
 
 /// An action handler run with its window's state in place. `false` lets
@@ -114,19 +114,23 @@ pub(super) trait WindowActions: InteractiveElement + Sized {
         // With message text selected, ⌘C copies it even while the composer
         // has focus; in selection mode it copies the selected messages.
         let el = capture::<_, CopyAction>(el, o, scope, |app, _, window, cx| {
-            if let Some(((chat_id, _), text)) =
+            if let Some(((chat_id, message_id), text)) =
                 super::selectable_text::selected_message_text(window, cx)
             {
-                if !app.refuse_protected_copy(ChatId(chat_id), cx) {
-                    cx.write_to_clipboard(ClipboardItem::new_string(text));
+                let chat_id = ChatId(chat_id);
+                if !app.refuse_protected_copy(chat_id, cx) {
+                    let nth = super::selectable_text::selected_occurrence(window, cx, &text);
+                    let message_id = MessageId(message_id as i64);
+                    let doc = app.selected_text_doc(chat_id, message_id, &text, nth);
+                    super::rich_copy::copy_doc(&doc, cx);
                 }
                 return true;
             }
-            let Some((chat_id, text)) = app.selected_messages_text() else {
+            let Some((chat_id, doc)) = app.selected_messages_doc() else {
                 return false;
             };
             if !app.refuse_protected_copy(chat_id, cx) {
-                cx.write_to_clipboard(ClipboardItem::new_string(text));
+                super::rich_copy::copy_doc(&doc, cx);
             }
             true
         });

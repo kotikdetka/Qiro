@@ -3028,6 +3028,21 @@ impl TextSelection {
         }
     }
 
+    /// Selects what a press at `from` dragged to `to` would, with the button
+    /// still down: later moves keep extending it (Qiro patch).
+    pub fn drag_from(from: Point<Pixels>, to: Point<Pixels>, window: &mut Window, cx: &mut App) {
+        let Some(state) = live_text_selection_state(window, cx) else {
+            return;
+        };
+        // By bounds: the pointer is no longer at `from` to hover what is there.
+        state.update(cx, |state, cx| {
+            state.begin_impl(from, false, false, None, cx)
+        });
+        WindowSelectionState::resolve_content_keys(&state, cx);
+        state.update(cx, |state, cx| state.update_in_window(to, window, cx));
+        WindowSelectionState::resolve_content_keys(&state, cx);
+    }
+
     /// Clears selection for a known window identifier.
     ///
     /// Prefer [`Self::clear`] when a window reference is available. This

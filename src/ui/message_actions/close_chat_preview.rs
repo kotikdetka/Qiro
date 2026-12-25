@@ -754,30 +754,7 @@ impl QiroApp {
     /// M1: text that "Copy" can copy — the message text, or a non-empty
     /// media caption.
     pub(in crate::ui) fn message_copyable_text(content: &MessageContent) -> Option<String> {
-        match content {
-            MessageContent::Text(text) if !text.text.is_empty() => Some(text.text.clone()),
-            MessageContent::Photo(photo) if !photo.caption.is_empty() => {
-                Some(photo.caption.clone())
-            }
-            MessageContent::Document(document) if !document.caption.is_empty() => {
-                Some(document.caption.clone())
-            }
-            MessageContent::Animation(animation) if !animation.caption.is_empty() => {
-                Some(animation.caption.clone())
-            }
-            MessageContent::Video(video) if !video.caption.is_empty() => {
-                Some(video.caption.clone())
-            }
-            MessageContent::Audio(audio) if !audio.caption.is_empty() => {
-                Some(audio.caption.clone())
-            }
-            // M2: rich messages copy their plain-text block form.
-            MessageContent::RichMessage(rich) => {
-                let text = rich.copy_text();
-                (!text.is_empty()).then_some(text)
-            }
-            _ => None,
-        }
+        qiro::message_copy::message_doc(content).map(|doc| doc.text)
     }
 
     /// MED4: open a link-preview card tap (TGX `TdlibUi` behavior).

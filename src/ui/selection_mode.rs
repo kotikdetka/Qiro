@@ -14,6 +14,7 @@ use crate::ui::vanish::Deletion;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
+use qiro::composer_doc::ComposerDoc;
 use qiro::ids::{ChatId, MessageId};
 use qiro::lang::{keys, tr, tr_with, trn};
 use qiro::telegram::envelope::effective_content;
@@ -338,13 +339,13 @@ impl QiroApp {
 
     /// "Copy Selected as Text" (Cmd/Ctrl+C does the same).
     pub(super) fn copy_selection_text(&mut self, cx: &mut Context<Self>) {
-        let Some((chat_id, text)) = self.selected_messages_text() else {
+        let Some((chat_id, doc)) = self.selected_messages_doc() else {
             return;
         };
         if self.refuse_protected_copy(chat_id, cx) {
             return;
         }
-        cx.write_to_clipboard(ClipboardItem::new_string(text));
+        super::rich_copy::copy_doc(&doc, cx);
         self.set_note(StatusNote::info(tr(keys::TEXT_COPIED)));
         cx.notify();
     }
@@ -454,7 +455,7 @@ impl QiroApp {
     /// The selected messages as text, as Telegram Desktop copies them: a
     /// single message as its text; several as "[date time] Name: text"
     /// lines, oldest first.
-    pub(super) fn selected_messages_text(&self) -> Option<(ChatId, String)> {
+    pub(super) fn selected_messages_doc(&self) -> Option<(ChatId, ComposerDoc)> {
         let draft = self.forward_draft()?;
         let session = self.session()?;
         let shown = self.shown_history(draft.from_chat_id)?;
@@ -462,36 +463,32 @@ impl QiroApp {
         ids.sort_by_key(|id| id.0);
         let messages: Vec<_> = ids.iter().filter_map(|id| shown.get(&id.0)).collect();
         let body = |message: &qiro::state::HistoryMessage| {
-            Self::message_copyable_text(effective_content(
-                &message.content,
-                message.ephemeral.as_ref(),
-            ))
-            .filter(|text| !text.is_empty())
-            // Media without text reads as its kind ("Sticker", "Video"…).
-            .unwrap_or_else(|| qiro::state::effective_preview(message))
+            super::rich_copy::message_text_doc(message)
+                // Media without text reads as its kind ("Sticker", "Video"…).
+                .unwrap_or_else(|| ComposerDoc::plain(qiro::state::effective_preview(message)))
         };
-        let text = match messages.as_slice() {
+        let doc = match messages.as_slice() {
             [] => return None,
             [only] => body(only),
             many => many
                 .iter()
-                .map(|message| {
+                .fold(ComposerDoc::default(), |mut doc, message| {
                     let date = qiro::local_time::civil_local(i64::from(message.date));
-                    format!(
-                        "[{:02}.{:02}.{:02} {:02}:{:02}] {}: {}",
+                    let line = if doc.text.is_empty() { "" } else { "\n" };
+                    doc.append(ComposerDoc::plain(format!(
+                        "{line}[{:02}.{:02}.{:02} {:02}:{:02}] {}: ",
                         date.day,
                         date.month,
                         date.year.rem_euclid(100),
                         date.hour,
                         date.minute,
                         session.message_author_name(message),
-                        body(message)
-                    )
-                })
-                .collect::<Vec<_>>()
-                .join("\n"),
+                    )));
+                    doc.append(body(message));
+                    doc
+                }),
         };
-        (!text.trim().is_empty()).then_some((draft.from_chat_id, text))
+        (!doc.text.trim().is_empty()).then_some((draft.from_chat_id, doc))
     }
 
     /// "Delete N" for the selection: Telegram Desktop's confirmation, with

@@ -324,7 +324,7 @@ fn comment_row(
     });
     let message_id = message.message_id;
     let sender = message.sender_id;
-    let text = message.text.clone();
+    let (text, entities) = (message.text.clone(), message.entities.clone());
     let can_delete = message.can_be_deleted;
     let when = qiro::message_menu::sent_label(
         &qiro::local_time::civil_local(i64::from(message.date)),
@@ -373,12 +373,12 @@ fn comment_row(
         .context_menu(move |menu, _, _| {
             let copy = owner.clone();
             let delete = owner.clone();
-            let text = text.clone();
+            let (text, entities) = (text.clone(), entities.clone());
             menu.label(when.clone())
                 .item(
                     PopupMenuItem::new(tr(keys::CONTEXT_COPY_TEXT)).on_click(move |_, _, cx| {
-                        let text = text.clone();
-                        let _ = copy.update(cx, |this, cx| this.copy_live_comment(text, cx));
+                        crate::ui::rich_copy::copy_formatted(&text, &entities, cx);
+                        let _ = copy.update(cx, |_, cx| cx.notify());
                     }),
                 )
                 .when(can_delete, |menu| {

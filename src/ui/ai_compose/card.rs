@@ -295,10 +295,12 @@ impl QiroApp {
                 div().text_size(font).child(original).into_any_element()
             }
         };
-        let copy = ai.result().map(|result| result.text.clone());
+        let copy = ai
+            .result()
+            .map(|result| (result.text.clone(), result.entities.clone()));
         card.child(header)
             .child(body)
-            .when_some(copy, |card, text| {
+            .when_some(copy, |card, (text, entities)| {
                 card.child(
                     h_flex().justify_end().child(
                         Button::new("ai-compose-copy")
@@ -308,7 +310,7 @@ impl QiroApp {
                             .tooltip(tr(keys::SR_AI_COMPOSE_COPY_RESULT))
                             .accessibility_label(tr(keys::SR_AI_COMPOSE_COPY_RESULT))
                             .on_click(move |_, _, cx| {
-                                cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+                                crate::ui::rich_copy::copy_formatted(&text, &entities, cx);
                             }),
                     ),
                 )

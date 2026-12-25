@@ -72,6 +72,7 @@ pub(super) fn message_footer(
     delivery: DeliveryView,
     drag: Option<qiro::forward_drag::ForwardDrag>,
     alpha: f32,
+    selects: bool,
 ) -> Option<AnyElement> {
     use gpui_kit::assets::IconName;
     let time = qiro::state::message_time_stamp(date)?;
@@ -99,6 +100,13 @@ pub(super) fn message_footer(
         .gap(px(3.))
         .text_sm()
         .opacity(alpha)
+        .when(selects, |this| {
+            this.debug_selector(|| format!("message-time-{date}"))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    crate::ui::forward_drag_source::note_time_press,
+                )
+        })
         .child(time)
         .when_some(mark, |this, icon| {
             this.child(Icon::new(icon).size(px(14.)).flex_none())
@@ -166,6 +174,8 @@ pub(super) struct FooterMeta {
     pub(super) forward_drag: Option<qiro::forward_drag::ForwardDrag>,
     /// Drawn on a picture's pill, not on the bubble's fill.
     pub(super) on_picture: bool,
+    /// A picture of the footer that takes no press ([`Self::mirrored`]).
+    pub(super) mirror: bool,
 }
 
 /// The time footer of a message: author signature, pin, view count (eye
@@ -176,7 +186,14 @@ pub(super) fn message_footer_meta(meta: &FooterMeta) -> Option<AnyElement> {
     } else {
         footer_alpha(meta.delivery.is_outgoing())
     };
-    let time = message_footer(meta.date, meta.delivery, meta.forward_drag.clone(), alpha);
+    let time = message_footer(
+        meta.date,
+        meta.delivery,
+        meta.forward_drag.clone(),
+        alpha,
+        // On a picture the press is the picture's: it opens it.
+        !meta.mirror && !meta.on_picture,
+    );
     if meta.plain() {
         return time;
     }
@@ -327,7 +344,13 @@ pub(super) fn message_chrome(
                 )
             }
         }),
-        footer: message_footer(date, delivery, None, footer_alpha(delivery.is_outgoing())),
+        footer: message_footer(
+            date,
+            delivery,
+            None,
+            footer_alpha(delivery.is_outgoing()),
+            true,
+        ),
         footer_inline: false,
         footer_overlay: false,
         footer_rebuild: None,

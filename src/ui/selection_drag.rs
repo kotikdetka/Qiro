@@ -94,8 +94,12 @@ enum Press {
     Range {
         origin: Point<Pixels>,
         /// Selection mode: a release without a drag toggles the press row
-        /// (`needItemSelectionToggle`). Outside it a click does nothing.
+        /// (`needItemSelectionToggle`), as does a click on a message's time
+        /// outside it. Any other click does nothing.
         click_toggles: bool,
+        /// Where the top of the pressed row was, for a press on its text:
+        /// on that row the drag selects text, past it whole messages.
+        text_from: Option<f32>,
         drag: RangePress,
     },
 }
@@ -131,8 +135,8 @@ impl DragSelect {
 impl QiroApp {
     /// A left press on a row (`mouseActionStart`). In selection mode a
     /// Shift+click selects the range from the last clicked row; any other
-    /// press waits for a drag or a release. Outside selection mode only a
-    /// press that did not land on text can start a drag.
+    /// press waits for a drag or a release. Outside selection mode a drag
+    /// from a message's text selects text until it leaves the message.
     pub(super) fn selection_press_row(
         &mut self,
         chat: ChatId,
@@ -141,8 +145,8 @@ impl QiroApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let click_toggles = self.selecting_in(chat);
-        if click_toggles {
+        let selecting = self.selecting_in(chat);
+        if selecting {
             // The press owns the pointer: no text selection under it.
             GlobalState::suppress_text_selection(cx);
             window.focus(&self.message_ui.history_focus, cx);
@@ -158,15 +162,11 @@ impl QiroApp {
                 cx.notify();
                 return;
             }
-        } else if TextSelection::has_selection(window, cx) {
-            // A standing text selection: this press clears it (the text
-            // layer does that) and is not the start of a message drag.
-            return;
         }
         let pick = self.press_pick(chat, message_id, event.position);
         // A press on a selected row never selects a range (`PrepareDrag`); when
         // the selection cannot be forwarded the drag simply does nothing.
-        let forward = click_toggles
+        let forward = selecting
             && self.selection_forwardable(chat)
             && self.share.forward.draft().is_some_and(|draft| {
                 draft.from_chat_id == chat && pick.iter().all(|id| draft.contains(*id))
@@ -177,7 +177,11 @@ impl QiroApp {
         } else {
             Press::Range {
                 origin,
-                click_toggles,
+                click_toggles: selecting
+                    || super::forward_drag_source::pressed_time(event.position, cx),
+                text_from: (!selecting && TextSelection::is_selectable_at(origin, window, cx))
+                    .then(|| self.row_top(message_id))
+                    .flatten(),
                 drag: RangePress::Pressed,
             }
         };
@@ -211,6 +215,7 @@ impl QiroApp {
         let Press::Range {
             origin,
             click_toggles,
+            text_from,
             drag: started,
         } = drag.mode
         else {
@@ -222,22 +227,39 @@ impl QiroApp {
             RangePress::Pressed => None,
             RangePress::Dragging(range) => Some(range),
         };
-        if range.is_none() {
-            if !click_toggles && TextSelection::has_selection(window, cx) {
-                // The press landed on text: that drag selects text.
-                self.message_ui.selection_drag.clear();
-                return None;
-            }
-            if !moved_enough(
+        if range.is_none()
+            && !moved_enough(
                 (f32::from(origin.x), f32::from(origin.y)),
                 (f32::from(pointer.x), f32::from(pointer.y)),
-            ) {
-                return None;
-            }
+            )
+        {
+            return None;
         }
         let bands = self.history_row_bands();
         let row = row_under(&bands, f32::from(pointer.y))?;
         let hit = self.history.rows.get(row)?;
+        if !click_toggles && hit.contains(press) {
+            match (range, text_from) {
+                // Back on the message the drag began in: its text again,
+                // from where the press landed.
+                (Some(_), Some(from)) => {
+                    let moved = self.row_top(press).map_or(0., |top| top - from);
+                    if let Some(drag) = self.message_ui.selection_drag.get_mut()
+                        && let Press::Range { drag: started, .. } = &mut drag.mode
+                    {
+                        *started = RangePress::Pressed;
+                    }
+                    let origin = origin + point(px(0.), px(moved));
+                    TextSelection::drag_from(origin, pointer, window, cx);
+                    cx.notify();
+                    return None;
+                }
+                // The text layer selects, and scrolls a long message.
+                (None, Some(_)) => return None,
+                (None, None) if TextSelection::has_selection(window, cx) => return None,
+                _ => {}
+            }
+        }
         // The row's far end from the press, so a whole album row counts.
         let to = if hit.contains(press) {
             press
@@ -281,6 +303,8 @@ impl QiroApp {
                         }
                     })
                     .unwrap_or(press);
+                // Whole messages from here on, no piece of the first one.
+                TextSelection::clear(window, cx);
                 // Drag-selecting gives the history the keyboard
                 // (`updateDragSelection` → `setFocus`).
                 window.focus(&self.message_ui.history_focus, cx);
@@ -466,6 +490,15 @@ impl QiroApp {
     }
 
     /// Where the history rows were painted last, in window pixels.
+    /// Where the top of the row holding `id` was last painted.
+    fn row_top(&self, id: MessageId) -> Option<f32> {
+        let rows = &self.history.rows;
+        self.history_row_bands()
+            .into_iter()
+            .find(|band| rows.get(band.index).is_some_and(|row| row.contains(id)))
+            .map(|band| band.top)
+    }
+
     fn history_row_bands(&self) -> Vec<RowBand> {
         let Ok(rows) = self.history.hit_rows.try_borrow() else {
             return Vec::new();
@@ -549,6 +582,7 @@ mod tests {
     use crate::ui::keybindings::bind_keys;
     use crate::ui::screenshot_demo::ScreenshotDemo;
     use crate::ui::shell::QiroShell;
+    use gpui_kit::base::TextSelection;
     use gpui_kit::component::Root;
     use gpui_kit::test::TestWindowExt;
     use gpui_kit::{
@@ -587,6 +621,7 @@ mod tests {
         id: MessageId,
         outgoing: bool,
         bounds: Bounds<Pixels>,
+        date: i32,
     }
 
     /// The selectable single rows fully on screen, top to bottom (the
@@ -611,6 +646,7 @@ mod tests {
                             id: inputs.message.id,
                             outgoing: inputs.message.is_outgoing,
                             bounds,
+                            date: inputs.message.date,
                         })
                     }
                     _ => None,
@@ -656,6 +692,125 @@ mod tests {
 
     fn release(cx: &mut VisualTestContext, at: Point<Pixels>) {
         cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::default());
+    }
+
+    /// The first and the last selectable point on one line of the row's text,
+    /// far enough apart to drag between.
+    fn text_line(row: &Row, cx: &mut VisualTestContext) -> Option<(Point<Pixels>, Point<Pixels>)> {
+        let bounds = row.bounds;
+        let mut y = bounds.top() + px(2.);
+        while y < bounds.bottom() {
+            let mut line = Vec::new();
+            let mut x = bounds.left();
+            while x < bounds.right() {
+                let at = point(x, y);
+                // The text under the pointer is the one that is hit.
+                cx.simulate_mouse_move(at, None, Modifiers::default());
+                if cx.update(|window, cx| TextSelection::is_selectable_at(at, window, cx)) {
+                    line.push(at);
+                }
+                x += px(10.);
+            }
+            if let (Some(first), Some(last)) = (line.first(), line.last())
+                && last.x - first.x > px(60.)
+            {
+                return Some((*first, *last));
+            }
+            y += px(6.);
+        }
+        None
+    }
+
+    /// Text needs widths to be hit, which the plain test text system has not.
+    fn text_cx() -> TestAppContext {
+        TestAppContext::build_with_text_system(
+            gpui_kit::TestDispatcher::new(0),
+            None,
+            std::sync::Arc::new(crate::ui::composer_rtl::tests::BidiTextSystem { base_rtl: None }),
+        )
+    }
+
+    fn text_selected(cx: &mut VisualTestContext) -> bool {
+        cx.update(|window, cx| TextSelection::has_selection(window, cx))
+    }
+
+    #[test]
+    fn a_text_drag_past_its_message_selects_messages_and_back_selects_text() {
+        let cx = &mut text_cx();
+        let (app, mut vcx) = new_app(cx);
+        let vcx = &mut vcx;
+        let chat = open_chat(&app, vcx);
+        let rows = rows(&app, vcx);
+        let (ix, (from, to)) = rows
+            .iter()
+            .enumerate()
+            .skip(1)
+            .find_map(|(ix, row)| Some((ix, text_line(row, vcx)?)))
+            .expect("a row with text under another row");
+        let (above, row) = (&rows[ix - 1], &rows[ix]);
+
+        // On its own message the drag selects text.
+        drag(vcx, from, to);
+        assert!(text_selected(vcx));
+        assert!(app.read_with(vcx, |app, _| app.selection_drag_in(chat).is_none()));
+
+        // Past it the drag selects whole messages.
+        vcx.simulate_mouse_move(blank_point(above), MouseButton::Left, Modifiers::default());
+        assert!(!text_selected(vcx));
+        assert!(app.read_with(vcx, |app, _| app.selection_shown(chat, above.id)));
+        assert!(app.read_with(vcx, |app, _| app.selection_shown(chat, row.id)));
+
+        // Back on it: its text again.
+        vcx.simulate_mouse_move(to, MouseButton::Left, Modifiers::default());
+        assert!(text_selected(vcx));
+        assert!(app.read_with(vcx, |app, _| app.selection_drag_in(chat).is_none()));
+        release(vcx, to);
+        assert!(text_selected(vcx));
+        assert!(selected(&app, vcx).is_empty());
+
+        // A standing text selection does not stop the next drag.
+        drag(vcx, blank_point(row), blank_point(above));
+        release(vcx, blank_point(above));
+        assert_eq!(selected(&app, vcx), vec![above.id, row.id]);
+    }
+
+    #[test]
+    fn selecting_text_to_the_left_starts_no_reply() {
+        let cx = &mut text_cx();
+        let (app, mut vcx) = new_app(cx);
+        let vcx = &mut vcx;
+        let (left, right) = rows(&app, vcx)
+            .iter()
+            .find_map(|row| text_line(row, vcx))
+            .expect("a row with text");
+        drag(vcx, right, left);
+        release(vcx, left);
+        assert!(text_selected(vcx));
+        assert!(app.read_with(vcx, |app, _| app.chat_ui.reply().is_none()));
+    }
+
+    #[gpui_kit::test]
+    fn a_click_on_the_time_selects_the_message(cx: &mut TestAppContext) {
+        let (app, mut vcx) = new_app(cx);
+        let vcx = &mut vcx;
+        let times: Vec<_> = rows(&app, vcx)
+            .iter()
+            .filter_map(|row| {
+                let selector: &'static str = format!("message-time-{}", row.date).leak();
+                Some((row.id, vcx.debug_bounds(selector)?))
+            })
+            .collect();
+        assert!(!times.is_empty(), "rows with their time");
+        for (id, time) in times {
+            // Anywhere on the time, and the second click lets it go.
+            for part in [0.05, 0.3, 0.5, 0.7, 0.95] {
+                let at = point(time.left() + time.size.width * part, time.center().y);
+                vcx.simulate_click(at, Modifiers::default());
+                assert_eq!(selected(&app, vcx), vec![id], "{part} of {time:?}");
+                vcx.simulate_click(at, Modifiers::default());
+                assert!(selected(&app, vcx).is_empty(), "{part} of {time:?}");
+            }
+        }
     }
 
     #[gpui_kit::test]

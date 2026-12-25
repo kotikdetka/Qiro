@@ -71,21 +71,19 @@ pub(super) fn field_spans(state: &TextareaState) -> Vec<DocSpan> {
 
 /// The field content for a document: its text, emoji tokens and spans.
 pub(super) fn doc_content(doc: &ComposerDoc) -> InputContent {
-    let mut content = InputContent::new(doc.text.clone());
-    for emoji in &doc.emoji {
-        let Some(fallback) = doc.text.get(emoji.range.clone()) else {
-            continue;
-        };
-        let token = emoji_token(emoji.custom_emoji_id, fallback);
-        if let Ok(next) = content.clone().with_token(emoji.range.clone(), token) {
-            content = next;
-        }
-    }
-    content.with_spans(
-        doc.spans
-            .iter()
-            .map(|span| (span.range.clone(), span.tag.to_tag().into())),
-    )
+    InputContent::new(doc.text.clone())
+        .with_tokens(doc.emoji.iter().filter_map(|emoji| {
+            let fallback = doc.text.get(emoji.range.clone())?;
+            Some((
+                emoji.range.clone(),
+                emoji_token(emoji.custom_emoji_id, fallback),
+            ))
+        }))
+        .with_spans(
+            doc.spans
+                .iter()
+                .map(|span| (span.range.clone(), span.tag.to_tag().into())),
+        )
 }
 
 /// Engine spans for document spans.

@@ -265,11 +265,8 @@ impl QiroApp {
         }
     }
 
-    /// MED1: cycle playback speed through the TGX `PlaybackSpeedLayout`
-    /// set (0.5x, 0.7x, 1x, 1.2x, 1.5x, 2x). Applies to the active
-    /// voice/audio track and the viewer video: the clock rate moves the
-    /// playhead and the sound restarts at the new tempo so audio stays in
-    /// sync.
+    /// The next speed of the set (0.5, 0.7, 1, 1.2, 1.5, 2): the music
+    /// island's speed button.
     pub(in crate::ui) fn cycle_playback_speed(&mut self, cx: &mut Context<Self>) {
         const SPEEDS: [f64; 6] = [0.5, 0.7, 1.0, 1.2, 1.5, 2.0];
         let next = SPEEDS

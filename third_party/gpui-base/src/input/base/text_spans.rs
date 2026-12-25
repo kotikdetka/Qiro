@@ -308,6 +308,38 @@ pub(super) struct RichClipboard {
     pub(super) tokens: Vec<(usize, usize, String, String, String)>,
 }
 
+impl InputContent {
+    /// The clipboard item for this content: its text, and for a paste into
+    /// an input its spans and tokens too.
+    pub fn clipboard_item(&self) -> ClipboardItem {
+        let text = self.text().to_string();
+        if self.spans().is_empty() && self.tokens().is_empty() {
+            return ClipboardItem::new_string(text);
+        }
+        let tokens = self
+            .tokens()
+            .iter()
+            .map(|span| {
+                (
+                    span.range().start,
+                    span.range().end,
+                    span.token().id().to_string(),
+                    span.token().text().to_string(),
+                    span.token().label().to_string(),
+                )
+            })
+            .collect();
+        ClipboardItem::new_string_with_json_metadata(
+            text.clone(),
+            RichClipboard {
+                text,
+                spans: self.spans().to_vec(),
+                tokens,
+            },
+        )
+    }
+}
+
 /// Which rows the wrapper wraps again after the span fonts changed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SpanRewrap {
@@ -525,18 +557,19 @@ impl<M: InputModeKind> InputBaseState<M> {
         if rich.text != text {
             return false;
         }
-        let mut content = InputContent::new(text.to_string());
-        for span in rich.spans {
-            if let Ok(next) = content.clone().with_span(span.range(), span.tag().clone()) {
-                content = next;
-            }
-        }
-        for (start, end, id, token_text, label) in rich.tokens {
-            let token = InlineToken::new(id, token_text).with_label(label);
-            if let Ok(next) = content.clone().with_token(start..end, token) {
-                content = next;
-            }
-        }
+        let content = InputContent::new(text.to_string())
+            .with_spans(
+                rich.spans
+                    .iter()
+                    .map(|span| (span.range(), span.tag().clone())),
+            )
+            .with_tokens(
+                rich.tokens
+                    .into_iter()
+                    .map(|(start, end, id, text, label)| {
+                        (start..end, InlineToken::new(id, text).with_label(label))
+                    }),
+            );
         if content.spans().is_empty() && content.tokens().is_empty() {
             return false;
         }

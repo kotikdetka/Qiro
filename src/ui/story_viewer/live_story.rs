@@ -533,12 +533,6 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// Copy Text from a comment's menu.
-    pub(super) fn copy_live_comment(&mut self, text: String, cx: &mut Context<Self>) {
-        cx.write_to_clipboard(ClipboardItem::new_string(text));
-        cx.notify();
-    }
-
     /// Delete from a comment's menu: the confirm box.
     pub(super) fn ask_delete_live_comment(
         &mut self,

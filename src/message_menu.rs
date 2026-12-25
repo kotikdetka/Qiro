@@ -464,11 +464,11 @@ pub fn copy_link_label(is_channel: bool) -> &'static str {
     }
 }
 
-/// What Qiro's "Copy with Date and Author" copies:
-/// `[dd.MM.yyyy HH:mm] Author: text` (`CopyWithAuthor`).
-pub fn copy_with_meta(sent: &CivilTime, author: &str, text: &str) -> String {
+/// What Qiro's "Copy with Date and Author" puts before the text:
+/// `[dd.MM.yyyy HH:mm] Author: ` (`CopyWithAuthor`).
+pub fn copy_meta(sent: &CivilTime, author: &str) -> String {
     format!(
-        "[{:02}.{:02}.{} {:02}:{:02}] {author}: {text}",
+        "[{:02}.{:02}.{} {:02}:{:02}] {author}: ",
         sent.day, sent.month, sent.year, sent.hour, sent.minute
     )
 }
@@ -559,7 +559,7 @@ pub fn noforwards_text(
 #[cfg(test)]
 mod tests {
     #[test]
-    fn copy_with_meta_prefixes_date_and_author() {
+    fn copy_meta_prefixes_date_and_author() {
         let sent = crate::local_time::CivilTime {
             year: 2026,
             month: 3,
@@ -568,10 +568,7 @@ mod tests {
             minute: 5,
             weekday: 5,
         };
-        assert_eq!(
-            super::copy_with_meta(&sent, "Ann", "hi"),
-            "[07.03.2026 09:05] Ann: hi"
-        );
+        assert_eq!(super::copy_meta(&sent, "Ann"), "[07.03.2026 09:05] Ann: ");
     }
 
     #[test]

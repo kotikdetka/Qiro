@@ -305,13 +305,7 @@ pub(in crate::ui) fn voice_note_row(
                                 .when(unheard, |this| {
                                     this.child(div().size(px(6.)).rounded_full().bg(accent))
                                 })
-                                // MED1: speed + mute sit on the time line of
-                                // the playing note, not on a row of their own.
-                                .when(active, |this| {
-                                    this.child(div().flex_1()).child(row_playback_controls(
-                                        row_key, "voice", seek, accent, cx,
-                                    ))
-                                }),
+                                .children(row_playback_error(seek)),
                         ),
                 )
                 .when(offer, |this| {
@@ -471,31 +465,21 @@ pub(in crate::ui) fn audio_row(
                     .child(div().text_size(px(13.)).opacity(0.7).truncate().child(meta)),
             ),
         )
-        // The playing row: the scrubber and its speed / sound pills share
-        // one line under the title, as in the player island.
+        // The playing row: the scrubber under the title.
         .when_some(seek.slider.as_ref(), |this, slider| {
             this.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(
-                        div().flex_1().min_w_0().child(
-                            AudioScrubber::new(
-                                ("audio-scrubber", row_key),
-                                slider,
-                                ScrubberFace::Line,
-                                accent,
-                                QiroApp::seek_hover_handler(SeekSite::Row, cx),
-                            )
-                            .progress(seek.fraction() as f32)
-                            .hover(seek.hover)
-                            .dragging(seek.dragging),
-                        ),
-                    )
-                    // MED1: speed + mute on the active row.
-                    .child(row_playback_controls(row_key, "audio", seek, accent, cx)),
+                AudioScrubber::new(
+                    ("audio-scrubber", row_key),
+                    slider,
+                    ScrubberFace::Line,
+                    accent,
+                    QiroApp::seek_hover_handler(SeekSite::Row, cx),
+                )
+                .progress(seek.fraction() as f32)
+                .hover(seek.hover)
+                .dragging(seek.dragging),
             )
         })
+        .children(row_playback_error(seek))
         .into_any_element()
 }

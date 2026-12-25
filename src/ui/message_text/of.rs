@@ -24,6 +24,7 @@ impl FooterMeta {
             ),
             effect: None,
             on_picture: false,
+            mirror: false,
             forward_drag: None,
         }
     }
@@ -60,6 +61,7 @@ impl FooterMeta {
         Self {
             tooltip: None,
             forward_drag: None,
+            mirror: true,
             ..self.clone()
         }
     }
@@ -201,6 +203,7 @@ mod tests {
             tooltip: Some("Sent".to_string()),
             effect: None,
             on_picture: false,
+            mirror: false,
             forward_drag: ForwardDrag::begin(ChatId(1), MessageId(2), &[], false, |_| true).ok(),
         };
         assert_eq!(interactive_views(meta.clone(), cx), 1, "the row's own");

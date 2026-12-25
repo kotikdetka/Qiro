@@ -751,10 +751,7 @@ impl QiroApp {
             });
 
         let translation = self.dialog_translation();
-        let copy_text = match &translation {
-            Some(Translation::Done { text, .. }) if !copy_blocked => Some(text.clone()),
-            _ => None,
-        };
+        let done = translation.clone().and_then(Translation::into_done);
         let heading = div()
             .flex()
             .items_center()
@@ -767,7 +764,7 @@ impl QiroApp {
                     .text_color(accent())
                     .child(language_name(dialog.to)),
             )
-            .when_some(copy_text, |row, text| {
+            .when_some(done.filter(|_| !copy_blocked), |row, (text, entities)| {
                 row.child(
                     Button::new("translate-copy")
                         .icon(gpui_kit::assets::IconName::Copy)
@@ -775,7 +772,7 @@ impl QiroApp {
                         .small()
                         .accessibility_label(tr(keys::Q_MISC_COPY_TRANSLATION))
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+                            crate::ui::rich_copy::copy_formatted(&text, &entities, cx);
                             this.set_note(StatusNote::info(tr(keys::Q_MISC_TRANSLATION_COPIED)));
                             cx.notify();
                         })),

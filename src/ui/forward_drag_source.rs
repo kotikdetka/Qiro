@@ -126,6 +126,24 @@ pub(super) fn media_block(
     }
 }
 
+/// Where the last press on a message's time landed.
+struct TimePress(Point<Pixels>);
+
+impl Global for TimePress {}
+
+/// A click on the time selects the message (tdesktop
+/// `CursorState::Date`): the press is noted here for the row under it, which
+/// hears of it next, and starts no text selection.
+pub(super) fn note_time_press(event: &MouseDownEvent, _: &mut Window, cx: &mut App) {
+    gpui_kit::base::GlobalState::suppress_text_selection(cx);
+    cx.set_global(TimePress(event.position));
+}
+
+/// Whether the press at `position` is on a message's time.
+pub(super) fn pressed_time(position: Point<Pixels>, cx: &mut App) -> bool {
+    cx.has_global::<TimePress>() && cx.remove_global::<TimePress>().0 == position
+}
+
 /// A message drag is in flight: the active drag carries a message
 /// payload, so no other drag (a file, some text) reads as one, and a
 /// drag that was cancelled leaves nothing behind.

@@ -614,9 +614,7 @@ impl QiroApp {
                 display_secs: display.unwrap_or(0.0),
                 duration_secs,
                 is_playing: self.is_playing(),
-                // Speed, mute and the engine's error show on the active row.
-                speed: self.players.speed,
-                muted: self.players.volume.is_muted(),
+                // The engine's error shows on the active row.
                 error: self.players.audio.error().map(audio_error_text),
                 hover: self
                     .playback
@@ -636,8 +634,6 @@ impl QiroApp {
                     .unwrap_or(0.0),
                 duration_secs,
                 is_playing: false,
-                speed: self.players.speed,
-                muted: false,
                 error: None,
                 hover: None,
                 dragging: false,

@@ -148,7 +148,7 @@ impl QiroApp {
                 cx,
             ));
         }
-        let text = option.text.clone();
+        let (text, entities) = (option.text.clone(), option.entities.clone());
         rows.push(menu_row(
             3,
             IconName::Copy,
@@ -158,7 +158,7 @@ impl QiroApp {
             &self.frame.menu.items,
             cx,
             move |this, _, cx| {
-                cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+                crate::ui::rich_copy::copy_formatted(&text, &entities, cx);
                 this.close_message_menu();
                 cx.notify();
             },

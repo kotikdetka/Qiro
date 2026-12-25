@@ -34,6 +34,14 @@ pub enum Translation {
 }
 
 impl Translation {
+    /// The translated text with its entities, once it is there.
+    pub fn into_done(self) -> Option<(String, Vec<TextEntity>)> {
+        match self {
+            Self::Done { text, entities } => Some((text, entities)),
+            Self::Pending { .. } | Self::Failed { .. } => None,
+        }
+    }
+
     /// A failed translation with no count yet; `finish_translation` adds
     /// the failures that came before it.
     pub fn failed(reason: impl Into<String>) -> Self {

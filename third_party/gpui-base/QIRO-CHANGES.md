@@ -324,3 +324,15 @@ last frame that showed the popup.
 
 `InputContent::with_tokens` attaches many tokens in one pass (one grapheme walk
 instead of one per token), leaving out the refused ones.
+
+## text_spans.rs, content on the clipboard
+
+`InputContent::clipboard_item` gives the clipboard item of a content built by
+the app (a message copied from the history), so a paste into an input restores
+its spans and tokens as it does for a copy from an input.
+
+## text_selection.rs, a drag that comes back to its text
+
+`TextSelection::drag_from` starts a selection again at the place of a press
+that is still held. The app clears the text selection when the drag leaves the
+message (whole messages are selected then) and restores it on the way back.

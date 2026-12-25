@@ -118,7 +118,7 @@ impl QiroApp {
             .and_then(|path| qiro::local_path::sandboxed_display_path(path, &roots))
     }
 
-    fn set_island(&mut self, view: IslandView, cx: &mut Context<Self>) {
+    pub(in crate::ui) fn set_island(&mut self, view: IslandView, cx: &mut Context<Self>) {
         if self.playback.player.island != view {
             self.playback.player.island = view;
             cx.notify();
@@ -453,6 +453,26 @@ impl QiroApp {
                     true,
                 )
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_playback_mute(cx))),
+            )
+            .child(
+                div()
+                    .id("player-island-speed")
+                    .h(px(30.))
+                    .min_w(px(30.))
+                    .px(px(6.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_full()
+                    .role(Role::Button)
+                    .aria_label(tr(keys::Q_AV_PLAYBACK_SPEED_2))
+                    .cursor_pointer()
+                    .hover(|s| s.bg(white_a(0.12)))
+                    .active(|s| s.bg(white_a(0.15)))
+                    .text_size(px(13.))
+                    .font_weight(FontWeight::BOLD)
+                    .child(QiroApp::speed_label(self.players.speed))
+                    .on_click(cx.listener(|this, _, _, cx| this.cycle_playback_speed(cx))),
             )
             .child(
                 island_button(

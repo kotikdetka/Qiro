@@ -581,3 +581,32 @@ fn backspace_after_a_point_takes_the_point_and_keeps_the_letter() {
         .unwrap();
     });
 }
+
+#[test]
+fn a_copied_message_pastes_with_its_custom_emoji_and_formatting() {
+    with_field(|cx, handle, input| {
+        cx.update_window(handle, |_, window, cx| {
+            window.render_frame(cx);
+            window.click("composer", cx);
+            let d = doc(
+                "hi 😀 all",
+                vec![span("hi 😀 all", "hi", ComposerTag::Bold)],
+                vec![DocEmoji {
+                    range: 3..7,
+                    custom_emoji_id: 77,
+                }],
+            );
+            super::rich_copy::copy_doc(&d, cx);
+            // Other apps get the plain text.
+            let copied = cx.read_from_clipboard().and_then(|item| item.text());
+            assert_eq!(copied.as_deref(), Some("hi 😀 all"));
+            window.press("secondary-v", cx);
+            window.render_frame(cx);
+            let pasted = field_doc(input.read(cx));
+            assert_eq!(pasted.text, d.text);
+            assert_eq!(pasted.emoji, d.emoji);
+            assert_eq!(pasted.spans, d.spans);
+        })
+        .unwrap();
+    });
+}
