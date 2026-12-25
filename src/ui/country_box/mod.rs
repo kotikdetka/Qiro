@@ -484,7 +484,13 @@ impl QiroApp {
                             this.country_box_click(host, &iso, window, cx);
                         }))
                         .children(super::emoji_sprites::flag(&country.flag))
-                        .child(div().flex_1().text_sm().child(country.name.clone()))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .text_sm()
+                                .child(country.name.clone()),
+                        )
                         .when(chosen, |row| {
                             row.child(Icon::new(IconName::Check).size(px(16.)))
                         }),

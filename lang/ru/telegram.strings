@@ -2703,10 +2703,6 @@
 "lng_schedule_repeat_promo_link" = "Telegram Premium";
 "lng_scheduled_messages" = "Отложенные сообщения";
 "lng_scheduled_send_until_online" = "Когда будет в сети";
-"lng_search_filter_all" = "Все чаты";
-"lng_search_filter_channel" = "Каналы";
-"lng_search_filter_from_archive" = "Из архива";
-"lng_search_filter_group" = "Группы";
 "lng_search_filter_private" = "Личные чаты";
 "lng_search_tab_my_messages" = "Мои чаты";
 "lng_search_tab_public_posts" = "Публичные посты";

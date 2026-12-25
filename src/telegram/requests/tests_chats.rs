@@ -834,20 +834,16 @@ fn global_search_filters_shape_matches_1_8_67() {
         20,
         &SearchMessagesFilters {
             community_id: None,
-            chat_type: SearchChatType::Groups,
+            chat_type: SearchChatType::Channels,
             media: SearchMediaKind::Music,
-            min_date: 1_700_000_000,
-            max_date: 0,
-            archived: false,
         },
     ))
     .unwrap();
     assert_eq!(
         v["chat_type_filter"],
-        json!({"@type":"searchMessagesChatTypeFilterGroup"})
+        json!({"@type":"searchMessagesChatTypeFilterChannel"})
     );
     assert_eq!(v["filter"], json!({"@type":"searchMessagesFilterAudio"}));
-    assert_eq!(v["min_date"], 1_700_000_000);
     // A community pick wins over the chat-type pick.
     let v: Value = serde_json::from_str(&search_messages_filtered(
         RequestId(67),
@@ -855,30 +851,12 @@ fn global_search_filters_shape_matches_1_8_67() {
         20,
         &SearchMessagesFilters {
             community_id: Some(3),
-            chat_type: SearchChatType::Groups,
+            chat_type: SearchChatType::Channels,
             ..SearchMessagesFilters::default()
         },
     ))
     .unwrap();
     assert_eq!(v["chat_type_filter"]["community_id"], 3);
-}
-
-#[test]
-fn archived_and_max_date_reach_search_messages() {
-    let v: Value = serde_json::from_str(&search_messages_filtered(
-        RequestId(68),
-        "dune",
-        20,
-        &SearchMessagesFilters {
-            archived: true,
-            max_date: 1_600_000_000,
-            ..SearchMessagesFilters::default()
-        },
-    ))
-    .unwrap();
-    assert_eq!(v["chat_list"], json!({"@type":"chatListArchive"}));
-    assert_eq!(v["max_date"], 1_600_000_000);
-    assert_eq!(v["min_date"], 0);
 }
 
 #[test]

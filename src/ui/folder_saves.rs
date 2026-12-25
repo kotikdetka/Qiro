@@ -301,6 +301,7 @@ impl QiroApp {
             }
             self.forget_saved_document(file_id, &remote, cx);
         }
+        self.forget_missing_files(&[file_id]);
         self.session()?
             .file(file_id)
             .and_then(|file| file.usable_path())

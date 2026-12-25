@@ -109,17 +109,10 @@ pub struct SearchMessagesFilters {
     pub community_id: Option<i64>,
     pub chat_type: crate::search_filters::SearchChatType,
     pub media: crate::search_filters::SearchMediaKind,
-    /// `min_date`, 0 = no bound.
-    pub min_date: i32,
-    /// `max_date`, 0 = no bound.
-    pub max_date: i32,
-    /// Search the archive (`chatListArchive`) instead of every list
-    /// (tdesktop `lng_search_filter_from_archive`).
-    pub archived: bool,
 }
 
-/// `searchMessages` (schema 1.8.67, line 11877) with the chat-type, media
-/// and date filters of the global search bar.
+/// `searchMessages` (schema 1.8.67, line 11877) with the chat-type and
+/// media filters of the global search tabs.
 pub fn search_messages_filtered(
     extra: RequestId,
     query: &str,

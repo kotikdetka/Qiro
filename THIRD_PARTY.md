@@ -57,6 +57,7 @@ Desktop Authors, licensed under the GNU GPL, version 3 or later
 | `src/ui/premium_ui/star_model.rs` | `ui/effects/premium_3d_mesh.cpp`, `premium_star_renderer.cpp`, `shaders/premium_star.{vert,frag}` | Rewritten in Rust; the shaders run in software instead of on the GPU. |
 | `src/ui/premium_ui/star_motion.rs` | `ui/effects/premium_star.cpp`, `premium_star_particles.cpp` | Rewritten in Rust. |
 | `src/ui/premium_ui/stars_cover.rs` | `ui/effects/premium_top_bar.cpp` (3D star colours and sizes) | Rewritten in Rust for GPUI. |
+| `src/ui/tag_shape.rs` | `history/view/reactions/history_view_reactions.cpp` (the shape of a Saved Messages tag) | Rewritten in Rust as one outline. |
 | `src/ui/gift_confetti.rs` | `ui/effects/fireworks_animation.cpp` | Rewritten in Rust with fixed 16 ms steps; plays when a received gift comes on screen. |
 | `lang/ru/telegram.strings` | The official Russian language pack (translations.telegram.org) | Only the keys Qiro uses. |
 | `assets/icons/moka/*.svg`, `src/moka_icons.rs` | `Telegram/Resources/icons/**` and `Telegram/lib_ui/icons/**` (the stock masks mokaGram's default icon theme uses), chosen by mokaGram's `icon-themes/map.tsv` | Each @3x mask turned into a white PNG with the mask as its alpha, inside an SVG; each canvas cut to its middle 20 px (the filled profile icons too). Served in place of the Lucide icon of the same name, only where the mask means the same thing (131 icons; the rest stay Lucide). |

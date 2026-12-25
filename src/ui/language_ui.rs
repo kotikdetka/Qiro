@@ -732,6 +732,7 @@ impl QiroApp {
                                         div()
                                             .id("language-load-error")
                                             .flex_1()
+                                            .min_w_0()
                                             .text_size(ROW_TITLE_SIZE)
                                             .text_color(super::danger())
                                             .child(tr(keys::Q_PREFS_COULDNT_LOAD)),

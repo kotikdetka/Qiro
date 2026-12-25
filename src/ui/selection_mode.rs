@@ -398,6 +398,8 @@ impl QiroApp {
         if self.refuse_protected_copy(chat_id, cx) {
             return;
         }
+        let ids: Vec<_> = self.selected_media().iter().map(|(id, _)| *id).collect();
+        self.forget_missing_media(chat_id, &ids);
         let missing = self.selection_missing_files(chat_id);
         if missing.is_empty() {
             return;

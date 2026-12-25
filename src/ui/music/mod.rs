@@ -36,7 +36,7 @@ mod tests;
 mod track_menu;
 
 pub(crate) use now::Playing;
-pub(in crate::ui) use play::is_cloud_message;
+pub(in crate::ui) use play::{Then, is_cloud_message};
 
 /// How long the search waits for more typing (`runSearch`).
 const SEARCH_DELAY: std::time::Duration = std::time::Duration::from_millis(400);

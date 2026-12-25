@@ -599,7 +599,7 @@ impl QiroApp {
                         .items_center()
                         .gap_2()
                         .child(div().text_sm().child("🎮"))
-                        .child(div().text_sm().flex_1().child(title))
+                        .child(div().text_sm().flex_1().min_w_0().child(title))
                         .child(ghost_text_button(
                             format!("bot-send-game-{short_name}"),
                             tr(keys::Q_MEDIA_SEND),

@@ -73,6 +73,7 @@ impl QiroApp {
                         .child(
                             div()
                                 .flex_1()
+                                .min_w_0()
                                 .text_sm()
                                 .text_color(cx.theme().muted_foreground)
                                 .child(tr(keys::Q_PEOPLE_COULD_NOT_REFRESH_INVITE_LINKS)),
@@ -108,6 +109,7 @@ impl QiroApp {
                         .child(
                             div()
                                 .flex_1()
+                                .min_w_0()
                                 .text_sm()
                                 .text_color(cx.theme().muted_foreground)
                                 .child(message),
@@ -197,7 +199,7 @@ impl QiroApp {
                     .items_center()
                     .w_full()
                     .gap_1()
-                    .child(div().flex_1().text_sm().child(name))
+                    .child(div().flex_1().min_w_0().text_sm().child(name))
                     .child(
                         div()
                             .text_xs()
@@ -367,6 +369,7 @@ impl QiroApp {
                         .child(
                             div()
                                 .flex_1()
+                                .min_w_0()
                                 .text_sm()
                                 .text_color(cx.theme().muted_foreground)
                                 .child(tr(keys::Q_CHAT_COULD_NOT_LOAD_JOIN_REQUESTS)),
@@ -402,6 +405,7 @@ impl QiroApp {
                         .child(
                             div()
                                 .flex_1()
+                                .min_w_0()
                                 .text_sm()
                                 .text_color(cx.theme().muted_foreground)
                                 .child(message),
@@ -539,6 +543,7 @@ impl QiroApp {
                     .child(
                         div()
                             .flex_1()
+                            .min_w_0()
                             .text_sm()
                             .text_color(cx.theme().danger)
                             .child(line),
@@ -565,6 +570,7 @@ impl QiroApp {
                         .child(
                             div()
                                 .flex_1()
+                                .min_w_0()
                                 .text_sm()
                                 .text_color(cx.theme().muted_foreground)
                                 .child(tr(keys::Q_PEOPLE_COULD_NOT_REFRESH_ADMINISTRATORS)),
@@ -592,6 +598,7 @@ impl QiroApp {
                         .child(
                             div()
                                 .flex_1()
+                                .min_w_0()
                                 .text_sm()
                                 .text_color(cx.theme().muted_foreground)
                                 .child(message),

@@ -77,8 +77,7 @@ impl SearchTab {
         filters.tab()
     }
 
-    /// `filters` moved onto this tab. The date window and the archive
-    /// toggle carry over; the chat type only where the tab lists chats.
+    /// `filters` moved onto this tab.
     pub fn apply(self, filters: GlobalSearchFilters) -> GlobalSearchFilters {
         filters.on_tab(self)
     }
@@ -102,8 +101,7 @@ impl SearchTab {
         self.media_tab().is_some()
     }
 
-    /// Whether a typed query runs `searchMessages` (and so honours the
-    /// date window).
+    /// Whether a typed query runs `searchMessages`.
     pub fn searches_messages(self) -> bool {
         !matches!(self, Self::Apps | Self::Posts | Self::Downloads)
     }
@@ -113,11 +111,6 @@ impl SearchTab {
     /// Music; Photos, Videos and Voice list everything whatever is typed.
     pub fn takes_query(self) -> bool {
         !matches!(self, Self::Photos | Self::Videos | Self::Voice)
-    }
-
-    /// Whether the chat-type chips make sense on the tab.
-    pub fn has_chat_type(self) -> bool {
-        self == Self::Chats
     }
 
     /// The hint of an empty field.
@@ -141,7 +134,7 @@ impl SearchTab {
 #[cfg(test)]
 mod tests {
     use crate::search_filters::{
-        GlobalSearchFilters, SearchChatType, SearchDateRange, SearchMediaKind, SearchScope,
+        GlobalSearchFilters, SearchChatType, SearchMediaKind, SearchScope,
     };
     use crate::search_tabs::SearchTab;
 
@@ -172,19 +165,13 @@ mod tests {
         isolate_thread();
         let mut pack = Snapshot::new("pt-br", "pt", false);
         let chats = PackValue::Ordinary("Conversas".into());
-        let week = PackValue::Ordinary("Última semana".into());
-        let private = PackValue::Ordinary("Chats privados".into());
         let hint = PackValue::Ordinary("Digite para buscar.".into());
         pack.layer([
             ("lng_recent_chats", &chats),
-            ("qro_search_date_week", &week),
-            ("lng_search_filter_private", &private),
             ("qro_search_hint_chats", &hint),
         ]);
         install(Some(pack));
         assert_eq!(SearchTab::Chats.label(), "Conversas");
-        assert_eq!(SearchDateRange::Week.label(), "Última semana");
-        assert_eq!(SearchChatType::Private.label(), "Chats privados");
         assert_eq!(SearchTab::Chats.idle_hint(), "Digite para buscar.");
         // What the pack does not translate stays English.
         assert_eq!(SearchTab::Channels.label(), "Channels");
@@ -282,34 +269,12 @@ mod tests {
     }
 
     #[test]
-    fn date_window_and_archive_survive_a_tab_change() {
-        let mut filters = GlobalSearchFilters::default().with_chat_type(SearchChatType::Groups);
-        filters.date = SearchDateRange::Month;
-        filters.archived = true;
-        let next = SearchTab::Files.apply(filters);
-        assert_eq!(next.date, SearchDateRange::Month);
-        assert!(next.archived);
-        assert_eq!(next.media(), SearchMediaKind::Files);
-        // The Groups chat type stays so the Chats tab comes back as it was.
-        assert_eq!(
-            SearchTab::Chats.apply(next).chat_type(),
-            SearchChatType::Groups
-        );
-    }
-
-    #[test]
     fn a_scope_and_a_media_kind_cannot_disagree() {
         let posts = GlobalSearchFilters::default()
             .on_tab(SearchTab::Photos)
             .in_scope(SearchScope::PublicPosts);
         assert_eq!(posts.scope(), SearchScope::PublicPosts);
         assert_eq!(posts.media(), SearchMediaKind::All);
-        // The Channels chip is the Channels tab, and any other chip leaves it.
-        let channels = GlobalSearchFilters::default().with_chat_type(SearchChatType::Channels);
-        assert_eq!(channels.tab(), SearchTab::Channels);
-        let groups = channels.with_chat_type(SearchChatType::Groups);
-        assert_eq!(groups.tab(), SearchTab::Chats);
-        assert_eq!(groups.chat_type(), SearchChatType::Groups);
     }
 
     #[test]
@@ -323,6 +288,5 @@ mod tests {
         assert!(!SearchTab::Posts.searches_messages());
         assert!(SearchTab::Voice.is_media());
         assert!(!SearchTab::Channels.is_media());
-        assert!(SearchTab::Chats.has_chat_type());
     }
 }

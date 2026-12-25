@@ -34,6 +34,21 @@ fn the_queue_holds_a_track_once_and_moves_it() {
     assert_eq!(order(&queue), ["1", "4", "2"]);
 }
 
+/// What sounds alike goes where Next leads: after the last track, or
+/// before the first when the queue plays backwards.
+#[test]
+fn the_queue_grows_where_the_music_goes_on() {
+    let found = || ["2", "3", "4"].map(|id| track(id, "a")).to_vec();
+    let mut queue = Queue::default();
+    queue.set(["1", "2"].map(|id| track(id, "a")));
+    assert!(queue.extend(found(), false));
+    assert_eq!(order(&queue), ["1", "2", "3", "4"]);
+    assert!(!queue.extend(found(), false), "all are known");
+    queue.set(["1", "2"].map(|id| track(id, "a")));
+    assert!(queue.extend(found(), true));
+    assert_eq!(order(&queue), ["4", "3", "1", "2"]);
+}
+
 #[test]
 fn a_cloud_track_is_no_message_and_no_saved_track() {
     let id = cloud_message("2147483647123").unwrap();

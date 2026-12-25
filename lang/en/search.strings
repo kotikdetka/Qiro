@@ -1,10 +1,5 @@
 // search filters and tabs (hand-written; tdesktop keys in misc and the other files).
 "qro_search_voice" = "Voice";
-"qro_search_date_any" = "Any time";
-"qro_search_date_week" = "Past week";
-"qro_search_date_month" = "Past month";
-"qro_search_date_year" = "Past year";
-"qro_search_date_older" = "Older";
 "qro_search_hint_chats" = "Type to search chats and messages.";
 "qro_search_hint_channels" = "Type to search channels.";
 "qro_search_hint_posts" = "Type to search posts of public channels.";
@@ -29,8 +24,6 @@
 "lng_search_tab_my_messages" = "My Messages";
 "qro_business_start_page_how" = "How?";
 "lng_search_filter_private" = "Private chats";
-"lng_search_filter_group" = "Group chats";
-"lng_search_filter_channel" = "Channels";
 "qro_search_scope" = "Search scope";
 "qro_search_my_chats" = "My chats";
 "qro_search_all_types" = "All types";

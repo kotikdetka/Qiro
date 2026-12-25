@@ -176,9 +176,15 @@ impl QiroApp {
                         // Phase D3a: invite-link / join-request lists for
                         // admins; the driver no-ops when the
                         // `can_invite_users` gate is closed.
-                        // Phase D3b: administrator list; the driver
-                        // no-ops unless the viewer may manage admins
-                        // (owner or `can_promote_members`).
+                        // Phase D3b: the administrator list, ahead of the
+                        // page only for who manages it (owner or
+                        // `can_promote_members`).
+                        let administrators = if live.driver.session.chat_can_manage_admins(chat_id)
+                        {
+                            live.driver.fetch_chat_administrators(chat_id).map(|_| ())
+                        } else {
+                            Ok(())
+                        };
                         for fetch in [
                             live.driver.fetch_chat_invite_links(chat_id).map(|_| ()),
                             live.driver.fetch_chat_join_requests(chat_id).map(|_| ()),
@@ -186,7 +192,7 @@ impl QiroApp {
                             live.driver
                                 .fetch_chat_invite_link_counts(chat_id)
                                 .map(|_| ()),
-                            live.driver.fetch_chat_administrators(chat_id).map(|_| ()),
+                            administrators,
                         ] {
                             if fetch.is_err() {
                                 result = fetch;

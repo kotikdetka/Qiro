@@ -155,9 +155,8 @@ impl<S: JsonSender> ConnectDriver<S> {
         self.session.search.search.cancel_typed();
     }
 
-    /// The global-search filter bar changed (chat type, media tab, date
-    /// window): store it and rerun the current query so `searchMessages`
-    /// carries the new `chat_type_filter` / `filter` / `min_date`.
+    /// The global-search tab changed: store it and rerun the current query
+    /// so `searchMessages` carries the new `chat_type_filter` / `filter`.
     pub fn set_search_filters(
         &mut self,
         filters: crate::search_filters::GlobalSearchFilters,

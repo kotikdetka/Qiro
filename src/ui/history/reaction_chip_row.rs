@@ -106,12 +106,34 @@ fn reaction_chip_row(
     let outside_bg = super::super::chat_palette::service_bg();
     // Qiro (history_view_reactions.cpp:39): in a bubble the chip is
     // the accent at 12% (18% in your own message), with no outline.
+    let (own_bg, own_fg) = own_bubble_chip(
+        accent().into(),
+        super::super::chat_theme::bg_bubble_outgoing().into(),
+        text_on_fill().into(),
+    );
     let unchosen_bg = if outside {
         outside_bg
+    } else if message.is_outgoing {
+        own_bg.alpha(0.18)
     } else {
-        let mut tint: Hsla = accent().into();
-        tint.a = if message.is_outgoing { 0.18 } else { 0.12 };
-        tint
+        Hsla::from(accent()).alpha(0.12)
+    };
+    // Outside a bubble the chosen chip is the service text's own colour with
+    // the plate's colour on it (tdesktop `msgServiceFg` / `msgServiceBg`).
+    let (chosen_bg, chosen_fg): (Hsla, Hsla) = if outside {
+        (cx.theme().secondary_foreground, outside_bg.alpha(1.))
+    } else if message.is_outgoing {
+        (own_bg, own_fg)
+    } else {
+        (accent().into(), text_on_fill().into())
+    };
+    let unchosen_fg: Hsla = if outside {
+        cx.theme().secondary_foreground
+    } else if message.is_outgoing {
+        // Night `msgOutServiceFg`.
+        Hsla::from(text_on_fill()).alpha(0.75)
+    } else {
+        accent().into()
     };
     let message_id = message.id;
     let chat_id = message.chat_id;
@@ -155,15 +177,21 @@ fn reaction_chip_row(
             } else {
                 Default::default()
             };
-        let glyph: AnyElement = match &choice {
-            qiro::state::ReactionChoice::Emoji(emoji) => {
-                let emoji = super::super::reactions::emoji_presentation(emoji);
-                super::super::emoji_sprites::glyph(&emoji, px(super::super::reactions::CHIP_GLYPH))
-                    .unwrap_or_else(|| div().child(emoji).into_any_element())
-            }
-            qiro::state::ReactionChoice::CustomEmoji(id) => {
-                custom_emoji_chip_glyph(*id, session, files, media_roots)
-            }
+        let glyph = chip_glyph(&choice, session, files, media_roots);
+        // The name you gave the tag shows on it.
+        let tag_label = session.filter(|_| are_tags).and_then(|s| {
+            s.threads
+                .saved
+                .tag_list()
+                .iter()
+                .find(|entry| entry.tag == chip.reaction_type && !entry.label.is_empty())
+                .map(|entry| entry.label.clone())
+        });
+        let named = tag_label.is_some();
+        let (fill, ink) = if chosen {
+            (chosen_bg, chosen_fg)
+        } else {
+            (unchosen_bg, unchosen_fg)
         };
         let label = match &choice {
             qiro::state::ReactionChoice::Emoji(emoji) => format!("{emoji} {count}"),
@@ -218,33 +246,42 @@ fn reaction_chip_row(
             // chat.style reactionInline*: 22 high, padding 5/2/7/2,
             // 3 between the glyph and the count, semibold 12.
             // With userpics: 1 around them instead (reactionInlineUserpicsPadding).
-            .gap(px(if reactors.is_empty() { 3. } else { 1. }))
+            .gap(px(if are_tags || reactors.is_empty() {
+                3.
+            } else {
+                1.
+            }))
             .h(px(22.))
             .pl(px(5.))
-            .pr(px(if reactors.is_empty() { 7. } else { 1. }))
-            .rounded_full()
             .text_xs()
-            .font_semibold()
+            .text_color(ink)
+            .map(|this| {
+                if are_tags {
+                    // reactionInlineTag*: the tag's shape with its dot, 13
+                    // after the glyph or the name.
+                    this.relative()
+                        .pr(px(13.))
+                        .rounded(px(6.))
+                        .child(crate::ui::tag_shape::tag_background(fill, true))
+                } else {
+                    this.pr(px(if reactors.is_empty() { 7. } else { 1. }))
+                        .rounded_full()
+                        .bg(fill)
+                        .font_semibold()
+                }
+            })
             .role(gpui_kit::Role::Button)
             .aria_label(label)
             .tab_index(0)
             .cursor_pointer()
-            .pressable(cx.theme())
-            .when(chosen, |this| this.bg(accent()).text_color(text_on_fill()))
-            .when(!chosen && !outside, |this| {
-                this.bg(unchosen_bg).text_color(accent())
-            })
-            .when(!chosen && outside, |this| {
-                this.bg(unchosen_bg)
-                    .text_color(cx.theme().secondary_foreground)
-            })
+            .focus_ring_visible(cx.theme())
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.toggle_reaction(chat_id, message_id, choice.clone(), cx);
             }))
             .child(glyph)
             .map(|this| {
                 if are_tags {
-                    this
+                    this.children(tag_label)
                 } else if reactors.is_empty() {
                     this.child(count.to_string())
                 } else {
@@ -254,9 +291,10 @@ fn reaction_chip_row(
                         reactors.iter().enumerate().map(|(ix, (name, photo))| {
                             div()
                                 .when(ix > 0, |this| {
-                                    this.ml(px(-7.)).rounded_full().border_1().border_color(
-                                        if chosen { accent().into() } else { unchosen_bg },
-                                    )
+                                    this.ml(px(-7.))
+                                        .rounded_full()
+                                        .border_1()
+                                        .border_color(fill)
                                 })
                                 .child(super::super::message_text::kit_avatar_element(
                                     name,
@@ -270,13 +308,6 @@ fn reaction_chip_row(
         // A Saved Messages tag has its own menu (Filter by Tag, Add or
         // Edit Name, Remove Tag).
         row = row.child(if are_tags {
-            let named = session.is_some_and(|s| {
-                s.threads
-                    .saved
-                    .tag_list()
-                    .iter()
-                    .any(|entry| entry.tag == tag_type && !entry.label.is_empty())
-            });
             let premium = session
                 .and_then(|s| s.my_user_id.and_then(|id| s.user(id)))
                 .is_some_and(|user| user.is_premium);
@@ -296,10 +327,20 @@ fn reaction_chip_row(
             chip_el.into_any_element()
         });
     }
-    // Qiro: the reactions get their own line; the bubble's footer
-    // keeps the time on the line below them.
-    let _ = place;
     row
+}
+
+/// A chosen chip's fill and text in your own bubble (tdesktop `msgFileOutBg`
+/// with `historyFileOutIconFg`): the accent, or on a bubble that is the
+/// accent itself the bubble's text colour with the bubble's colour on it.
+fn own_bubble_chip(accent: Hsla, bubble: Hsla, text: Hsla) -> (Hsla, Hsla) {
+    let light = |color| super::super::chrome::luminance(color) + 0.05;
+    let (a, b) = (light(accent), light(bubble));
+    if a.max(b) / a.min(b) < 1.2 {
+        (text, bubble)
+    } else {
+        (accent, text)
+    }
 }
 
 /// Who left the only reaction when TDLib names nobody: you when it is
@@ -320,4 +361,20 @@ fn lone_reactor(
         }
     };
     Some(MessageSender::User { user_id })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::own_bubble_chip;
+    use gpui_kit::{Hsla, rgb};
+
+    #[test]
+    fn a_chosen_chip_shows_on_a_bubble_of_the_accent_colour() {
+        let c = |hex| Hsla::from(rgb(hex));
+        let white = c(0xffffff);
+        let light = c(0x2f6fe8);
+        assert_eq!(own_bubble_chip(light, light, white), (white, light));
+        let (accent, bubble) = (c(0x3e88f7), c(0x2a64c8));
+        assert_eq!(own_bubble_chip(accent, bubble, white), (accent, white));
+    }
 }

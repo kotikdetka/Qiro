@@ -190,11 +190,14 @@ pub(super) fn reply_header_strip(
         .into_any_element()
 }
 
-/// The "Forwarded from <name>" line (tdesktop `lng_forwarded`): the name is
-/// bold and colored, and leads to the origin's profile, chat or post.
+/// The "Forwarded from <name>" line (tdesktop `lng_forwarded`): one bold
+/// line in one colour, the origin's userpic before its name, which leads to
+/// the origin's profile, chat or post. `origin` is the userpic's name and
+/// photo, `None` for a hidden or imported origin.
 pub(super) fn forward_header_line(
     row_id: MessageId,
     header: ForwardHeader,
+    origin: Option<(String, Option<std::path::PathBuf>)>,
     via_bot: Option<String>,
     original_date: Option<String>,
     on_fill: bool,
@@ -203,15 +206,7 @@ pub(super) fn forward_header_line(
     let color: Hsla = if on_fill {
         text_on_fill().into()
     } else {
-        header
-            .accent
-            .map(super::chat_theme::peer_name_color)
-            .unwrap_or_else(|| accent().into())
-    };
-    let muted: Hsla = if on_fill {
-        Hsla::from(text_on_fill()).opacity(0.75)
-    } else {
-        text_muted().into()
+        accent().into()
     };
     let link = header.link;
     let known = !header.name.is_empty();
@@ -231,41 +226,51 @@ pub(super) fn forward_header_line(
         ForwardLink::User(_) | ForwardLink::Chat { .. } | ForwardLink::Imported
     );
     let imported_note = header.tooltip().map(str::to_string);
-    let name_el = div()
-        .id(("forward-name", row_id.0 as u64))
-        .font_semibold()
-        .text_color(color)
-        .child(name.clone())
-        .when_some(tooltip, |this, text| {
-            this.tooltip(move |window, cx| Tooltip::new(text.clone()).build(window, cx))
-        })
-        .when(clickable, |this| {
-            this.role(Role::Button)
-                .tab_index(0)
-                .cursor_pointer()
-                .on_click(cx.listener(move |this, _, window, cx| match link {
-                    ForwardLink::User(user_id) => {
-                        this.open_avatar_profile(
-                            MessageSender::User { user_id: user_id.0 },
-                            window,
-                            cx,
-                        );
-                    }
-                    ForwardLink::Chat {
-                        chat_id,
-                        message_id: Some(message_id),
-                    } => this.select_search_message(chat_id, message_id, window, cx),
-                    ForwardLink::Chat {
-                        chat_id,
-                        message_id: None,
-                    } => this.select_search_chat(chat_id, window, cx),
-                    ForwardLink::Imported => {
-                        this.set_note(StatusNote::info(imported_note.clone().unwrap_or_default()));
-                        cx.notify();
-                    }
-                    ForwardLink::Hidden | ForwardLink::None => {}
-                }))
-        });
+    let name_el =
+        div()
+            .id(("forward-name", row_id.0 as u64))
+            .flex()
+            .min_w_0()
+            .items_center()
+            .gap(px(3.))
+            .when_some(origin, |this, (peer, photo)| {
+                this.child(div().flex_none().mt(px(1.)).child(
+                    super::message_text::kit_avatar_element(&peer, photo.as_deref(), px(18.)),
+                ))
+            })
+            .child(div().min_w_0().child(name.clone()))
+            .when_some(tooltip, |this, text| {
+                this.tooltip(move |window, cx| Tooltip::new(text.clone()).build(window, cx))
+            })
+            .when(clickable, |this| {
+                this.role(Role::Button)
+                    .tab_index(0)
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, window, cx| match link {
+                        ForwardLink::User(user_id) => {
+                            this.open_avatar_profile(
+                                MessageSender::User { user_id: user_id.0 },
+                                window,
+                                cx,
+                            );
+                        }
+                        ForwardLink::Chat {
+                            chat_id,
+                            message_id: Some(message_id),
+                        } => this.select_search_message(chat_id, message_id, window, cx),
+                        ForwardLink::Chat {
+                            chat_id,
+                            message_id: None,
+                        } => this.select_search_chat(chat_id, window, cx),
+                        ForwardLink::Imported => {
+                            this.set_note(StatusNote::info(
+                                imported_note.clone().unwrap_or_default(),
+                            ));
+                            cx.notify();
+                        }
+                        ForwardLink::Hidden | ForwardLink::None => {}
+                    }))
+            });
     let label = known.then(|| tr(keys::Q_MISC_FORWARDED_FROM_2).to_string());
     let via = via_bot.map(|bot| tr_with(keys::INLINE_BOT_VIA, &[("inline_bot", bot.as_str())]));
     // The label, the name and "via @bot" are separate boxes (the name is a
@@ -283,17 +288,15 @@ pub(super) fn forward_header_line(
         .mb_1()
         .flex()
         .flex_wrap()
-        .items_baseline()
+        .items_center()
         .gap_x_1()
         .text_sm()
+        .font_semibold()
+        .text_color(color)
         .when(rtl, |this| this.flex_row_reverse())
-        .when_some(label, |this, label| {
-            this.child(div().text_color(muted).child(label))
-        })
+        .children(label)
         .child(name_el)
-        .when_some(via, |this, via| {
-            this.child(div().text_color(muted).child(via))
-        })
+        .children(via)
         .into_any_element()
 }
 

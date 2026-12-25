@@ -1,10 +1,7 @@
 //! Search filters and the jump-to-date calendar math (pure, no UI).
 //!
-//! Telegram Desktop's global search narrows by chat type (`lng_search_filter_*`:
-//! All / Private / Groups / Channels); Telegram's mobile clients add the
-//! media tabs (Media / Links / Files / Music / Voice) and a date window.
-//! TDLib expresses all three on `searchMessages` / `searchChatMessages`
-//! (`chat_type_filter`, `filter`, `min_date`). The calendar behind "Jump to
+//! Global search narrows by its tab alone: channels, or a media kind
+//! (`chat_type_filter` and `filter` of `searchMessages`). The calendar behind "Jump to
 //! date" is a Monday-first month grid computed from civil dates.
 #![deny(clippy::indexing_slicing)]
 
@@ -18,30 +15,14 @@ use crate::search_tabs::SearchTab;
 pub enum SearchChatType {
     #[default]
     All,
-    Private,
-    Groups,
     Channels,
 }
 
 impl SearchChatType {
-    pub const ALL: [Self; 4] = [Self::All, Self::Private, Self::Groups, Self::Channels];
-
-    /// tdesktop `lng_search_filter_*`.
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::All => tr(keys::SEARCH_FILTER_ALL),
-            Self::Private => tr(keys::SEARCH_FILTER_PRIVATE),
-            Self::Groups => tr(keys::SEARCH_FILTER_GROUP),
-            Self::Channels => tr(keys::SEARCH_FILTER_CHANNEL),
-        }
-    }
-
     /// The `SearchMessagesChatTypeFilter` constructor; `None` = all chats.
     pub fn constructor(self) -> Option<&'static str> {
         match self {
             Self::All => None,
-            Self::Private => Some("searchMessagesChatTypeFilterPrivate"),
-            Self::Groups => Some("searchMessagesChatTypeFilterGroup"),
             Self::Channels => Some("searchMessagesChatTypeFilterChannel"),
         }
     }
@@ -103,70 +84,13 @@ impl SearchMediaKind {
     }
 }
 
-/// The date window of global search (`min_date`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum SearchDateRange {
-    #[default]
-    Any,
-    Week,
-    Month,
-    Year,
-    /// Older than a year (`max_date` only).
-    Older,
-}
-
-impl SearchDateRange {
-    pub const ALL: [Self; 5] = [Self::Any, Self::Week, Self::Month, Self::Year, Self::Older];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Any => tr(keys::Q_SEARCH_DATE_ANY),
-            Self::Week => tr(keys::Q_SEARCH_DATE_WEEK),
-            Self::Month => tr(keys::Q_SEARCH_DATE_MONTH),
-            Self::Year => tr(keys::Q_SEARCH_DATE_YEAR),
-            Self::Older => tr(keys::Q_SEARCH_DATE_OLDER),
-        }
-    }
-
-    /// `min_date` for `searchMessages` at `now` (0 = no lower bound).
-    pub fn min_date(self, now: i64) -> i32 {
-        let days = match self {
-            Self::Any | Self::Older => return 0,
-            Self::Week => 7,
-            Self::Month => 30,
-            Self::Year => 365,
-        };
-        now.saturating_sub(days * 86_400)
-            .clamp(0, i64::from(i32::MAX)) as i32
-    }
-
-    /// `max_date` for `searchMessages` at `now` (0 = no upper bound): only
-    /// "Older" closes the window, a year back.
-    pub fn max_date(self, now: i64) -> i32 {
-        match self {
-            Self::Older => now
-                .saturating_sub(365 * 86_400)
-                .clamp(0, i64::from(i32::MAX)) as i32,
-            _ => 0,
-        }
-    }
-}
-
-/// Everything the global-search filter bar can narrow by. The tab is the one
+/// What the global search narrows by. The tab is the one
 /// value for what is searched: the scope (my messages, public posts, apps,
 /// downloads) and the media kind are read off it, never stored beside it, so
-/// a scope of public posts with a media kind of photos cannot exist. The
-/// date window and the archive toggle are independent of the tab.
+/// a scope of public posts with a media kind of photos cannot exist.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct GlobalSearchFilters {
     tab: SearchTab,
-    /// The Private / Groups choice of the Chats tab, kept while another tab
-    /// shows so the Chats tab comes back as it was. Never `Channels`: that
-    /// is the Channels tab.
-    chat_type: SearchChatType,
-    pub date: SearchDateRange,
-    /// Search the archive only (`chatListArchive`).
-    pub archived: bool,
 }
 
 /// The tabs of tdesktop's search (`lng_search_tab_my_messages`,
@@ -244,26 +168,18 @@ impl GlobalSearchFilters {
         }
     }
 
-    /// The chat-type filter: Channels on the Channels tab, else the choice
-    /// of the Chats tab.
+    /// The chat-type filter of the tab.
     pub fn chat_type(&self) -> SearchChatType {
         if self.tab == SearchTab::Channels {
             SearchChatType::Channels
         } else {
-            self.chat_type
+            SearchChatType::All
         }
     }
 
-    /// The filters moved onto `tab`. The date window and the archive toggle
-    /// carry over; the Chats tab's chat type stays for when it comes back,
-    /// and the Channels tab starts clean, so leaving it leaves nothing of
-    /// its chat type behind.
-    pub fn on_tab(mut self, tab: SearchTab) -> Self {
-        if tab == SearchTab::Channels {
-            self.chat_type = SearchChatType::All;
-        }
-        self.tab = tab;
-        self
+    /// The filters moved onto `tab`.
+    pub fn on_tab(self, tab: SearchTab) -> Self {
+        Self { tab }
     }
 
     /// The scope's own tab: where a hashtag search with that scope lands.
@@ -279,20 +195,6 @@ impl GlobalSearchFilters {
             SearchScope::Apps => SearchTab::Apps,
             SearchScope::Downloads => SearchTab::Downloads,
         })
-    }
-
-    /// The chat-type choice of the chips: Channels is its own tab, any
-    /// other kind is the Chats tab's (and brings the Chats tab back from
-    /// Channels).
-    pub fn with_chat_type(mut self, kind: SearchChatType) -> Self {
-        if kind == SearchChatType::Channels {
-            return self.on_tab(SearchTab::Channels);
-        }
-        if self.tab == SearchTab::Channels {
-            self.tab = SearchTab::Chats;
-        }
-        self.chat_type = kind;
-        self
     }
 }
 
@@ -480,16 +382,6 @@ mod tests {
     }
 
     #[test]
-    fn min_date_windows() {
-        assert_eq!(SearchDateRange::Any.min_date(1_000_000), 0);
-        assert_eq!(
-            SearchDateRange::Week.min_date(1_000_000),
-            1_000_000 - 604_800
-        );
-        assert_eq!(SearchDateRange::Year.min_date(100), 0);
-    }
-
-    #[test]
     fn media_kinds_map_to_td_filters() {
         assert_eq!(SearchMediaKind::All.constructor(), None);
         assert_eq!(
@@ -518,17 +410,5 @@ mod tests {
         assert_eq!(tag_query("#"), None);
         assert_eq!(tag_query("#two words"), None);
         assert_eq!(tag_query("dune"), None);
-    }
-
-    #[test]
-    fn only_older_closes_the_upper_bound() {
-        let now = 1_800_000_000;
-        assert_eq!(SearchDateRange::Older.min_date(now), 0);
-        assert_eq!(
-            i64::from(SearchDateRange::Older.max_date(now)),
-            now - 365 * 86_400
-        );
-        assert_eq!(SearchDateRange::Week.max_date(now), 0);
-        assert_eq!(SearchDateRange::Any.max_date(now), 0);
     }
 }

@@ -619,3 +619,22 @@ fn a_set_change_is_settled_only_by_its_own_request() {
     mutation.forget_failure();
     assert_eq!(mutation, SetMutation::Idle);
 }
+
+/// The tags bar of Saved Messages resolves its custom-emoji tags even when
+/// no loaded message carries them.
+#[test]
+fn saved_message_tags_count_as_shown_custom_emoji() {
+    let (mut session, sink) = session();
+    let seq = AtomicU64::new(1);
+    session.my_user_id = Some(4);
+    session.open = crate::state::OpenView::of(Some(ChatId(4)));
+    assert!(session.is_saved_messages(ChatId(4)));
+    assert!(session.open_chat_custom_emoji_ids().is_empty());
+    apply_json(
+        &mut session,
+        &seq,
+        &sink,
+        r#"{"@type":"updateSavedMessagesTags","saved_messages_topic_id":"0","tags":{"@type":"savedMessagesTags","tags":[{"tag":{"@type":"reactionTypeCustomEmoji","custom_emoji_id":"777"},"label":"","count":2}]}}"#,
+    );
+    assert_eq!(session.open_chat_custom_emoji_ids(), vec![777]);
+}

@@ -286,7 +286,14 @@ impl QiroApp {
                         h_flex()
                             .gap_1()
                             .items_center()
-                            .child(div().flex_1().text_sm().text_color(muted).child(message))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .text_sm()
+                                    .text_color(muted)
+                                    .child(message),
+                            )
                             .child(
                                 Button::new("group-type-link-retry")
                                     .label(tr(keys::BOT_DOWNLOAD_RETRY))

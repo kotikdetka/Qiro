@@ -190,6 +190,7 @@ impl QiroApp {
         let Some(chat_id) = self.session().and_then(|session| session.open_chat_id()) else {
             return;
         };
+        self.forget_missing_files(&[file_id]);
         let path = self.session().and_then(|session| {
             session
                 .media

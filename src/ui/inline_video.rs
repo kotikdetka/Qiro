@@ -443,6 +443,7 @@ impl QiroApp {
             self.open_media_viewer(chat_id, message_id, cx);
             return;
         }
+        self.forget_missing_files(&[file_id]);
         if !self.file_can_play(file_id) {
             let Some(visit) = self.in_window_scope(window, cx, |app, _| app.chat_ui.visit()) else {
                 return;

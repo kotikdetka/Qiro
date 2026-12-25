@@ -493,8 +493,7 @@ impl QiroApp {
     }
 
     /// Phase D3b: re-request the admin list (bypasses the dedupe cache so
-    /// the Refresh button always hits the server). No-ops when the
-    /// viewer may not manage admins — the gate is deny-by-default.
+    /// the Refresh button always hits the server).
     pub(super) fn refresh_administrators(&mut self, chat_id: ChatId, cx: &mut Context<Self>) {
         if let Some(live) = self.live.as_mut() {
             match live.driver.refresh_chat_administrators(chat_id) {

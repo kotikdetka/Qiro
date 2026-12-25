@@ -149,7 +149,7 @@ fn game_scores_panel(
                 .gap_2()
                 .text_xs()
                 .text_color(cx.theme().muted_foreground)
-                .child(div().flex_1().child(error.to_string()))
+                .child(div().flex_1().min_w_0().child(error.to_string()))
                 .child(
                     Button::new(("game-scores-retry", row_id))
                         .label(tr(keys::BOT_DOWNLOAD_RETRY))
@@ -190,7 +190,7 @@ fn game_scores_panel(
                         .gap_2()
                         .text_xs()
                         .child(div().w(px(28.)).child(format!("#{}", row.position)))
-                        .child(div().flex_1().child(name))
+                        .child(div().flex_1().min_w_0().child(name))
                         .child(div().font_semibold().child(row.score.to_string())),
                 );
             }

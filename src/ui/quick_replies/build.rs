@@ -354,6 +354,7 @@ impl QiroApp {
                     .child(
                         div()
                             .flex_1()
+                            .min_w_0()
                             .text_sm()
                             .child(tr(keys::Q_OPS_DELETE_WITH_ALL_MESSAGES)),
                     )
@@ -392,7 +393,12 @@ impl QiroApp {
                     .text_size(px(13.))
                     .text_color(cx.theme().primary)
                     .child(crate::ui::pressable::row_icon(IconName::Pencil))
-                    .child(div().flex_1().child(tr(keys::Q_OPS_EDITING_A_MESSAGE)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(tr(keys::Q_OPS_EDITING_A_MESSAGE)),
+                    )
                     .child(
                         Button::new("quick-replies-edit-cancel")
                             .icon(IconName::X)

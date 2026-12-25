@@ -14,14 +14,10 @@ impl<S: JsonSender> ConnectDriver<S> {
     /// The narrowing of the open search as `searchMessages` arguments.
     pub(super) fn current_message_filters(&self) -> SearchMessagesFilters {
         let search = &self.session.search.search;
-        let now = crate::local_time::now_unix();
         SearchMessagesFilters {
             community_id: None,
             chat_type: search.filters.chat_type(),
             media: search.filters.media(),
-            min_date: search.filters.date.min_date(now),
-            max_date: search.filters.date.max_date(now),
-            archived: search.filters.archived,
         }
     }
 

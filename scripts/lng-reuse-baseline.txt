@@ -341,7 +341,6 @@ qro_ops_video_chat
 qro_ops_voice_call_2
 qro_people_admin
 qro_people_administrators
-qro_people_all
 qro_people_ban
 qro_people_boosts
 qro_people_checking

@@ -383,6 +383,16 @@ impl QiroApp {
         Some((target.file_id, path.to_path_buf()))
     }
 
+    /// Before the media of `messages` is saved, copied or edited: what is
+    /// gone from the disk counts as not downloaded.
+    pub(super) fn forget_missing_media(&mut self, chat_id: ChatId, messages: &[MessageId]) {
+        let files: Vec<FileId> = messages
+            .iter()
+            .filter_map(|id| Some(self.menu_media_local(chat_id, *id)?.0))
+            .collect();
+        self.forget_missing_files(&files);
+    }
+
     /// "Save As...": pick a place, then copy the downloaded file there.
     pub(super) fn save_message_media_as(
         &mut self,
@@ -393,6 +403,7 @@ impl QiroApp {
         if self.refuse_protected_copy(chat_id, cx) {
             return;
         }
+        self.forget_missing_media(chat_id, &[message_id]);
         let target = self
             .session()
             .and_then(|s| s.histories.get(&chat_id.0)?.messages.get(&message_id.0))
@@ -468,6 +479,7 @@ impl QiroApp {
         if self.refuse_protected_copy(chat_id, cx) {
             return;
         }
+        self.forget_missing_media(chat_id, &[message_id]);
         let Some((_, path)) = self.menu_media_local(chat_id, message_id) else {
             self.set_note(StatusNote::silent(tr(
                 keys::Q_CHAT_DOWNLOAD_THE_PHOTO_FIRST_TO,

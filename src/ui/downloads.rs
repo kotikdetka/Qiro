@@ -32,12 +32,33 @@ impl QiroApp {
         self.request_media_download_to(file_id, sponsored, None, cx);
     }
 
+    /// The user acts on `files`: those gone from the disk since they were
+    /// downloaded are fetched again (`Session::forget_missing_files`).
+    pub(super) fn forget_missing_files(&mut self, files: &[FileId]) {
+        if let Some(session) = self.session_mut() {
+            session.forget_missing_files(files);
+        }
+    }
+
     /// A press on Play downloads `file_id` as the user's, taking over an
     /// automatic download that fetches it (`ConnectDriver::download_file_to_play`).
     pub(super) fn request_play_download(&mut self, file_id: FileId, cx: &mut Context<Self>) {
         if let Some(live) = self.live.as_mut() {
             match live.driver.download_file_to_play(file_id) {
                 Ok(Some(_)) => self.set_note(StatusNote::silent(tr(keys::Q_OPS_DOWNLOADING))),
+                // Not on the disk and not on the server: nothing will land.
+                Ok(None)
+                    if live.driver.session.file(file_id).is_some_and(|file| {
+                        file.playable_path().is_none()
+                            && !file.local.can_be_downloaded()
+                            && !file.local.is_downloading_active()
+                    }) =>
+                {
+                    self.drop_play_intent_for(file_id);
+                    self.set_note(StatusNote::error(tr(
+                        keys::Q_OPS_COULD_NOT_DOWNLOAD_PLEASE_TRY,
+                    )));
+                }
                 Ok(None) => {}
                 Err(_) => {
                     self.drop_play_intent_for(file_id);
@@ -131,6 +152,13 @@ impl QiroApp {
             // B13: tdesktop asks before running executables, unknown types
             // and files that may reveal the IP address.
             Some(path) => self.open_file_guarded(path, cx),
+            // Gone from the disk: the press downloads it again.
+            None if self
+                .session()
+                .is_some_and(|session| session.should_download(file_id)) =>
+            {
+                self.request_media_download(file_id, None, cx);
+            }
             None => {
                 self.set_note(StatusNote::error(tr(keys::Q_OPS_COULD_NOT_OPEN_THE_FILE)));
                 cx.notify();

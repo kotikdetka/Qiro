@@ -83,6 +83,7 @@ impl QiroApp {
                         .child(
                             div()
                                 .flex_1()
+                                .min_w_0()
                                 .text_xs()
                                 .text_color(muted)
                                 .child(tr(keys::Q_MONEY_BOOST_STATUS_UNAVAILABLE)),

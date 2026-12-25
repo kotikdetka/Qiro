@@ -69,6 +69,30 @@ impl Session {
         self.evict_unused_files();
     }
 
+    /// Files TDLib called downloaded that are gone from the disk (the user
+    /// moved, renamed or deleted them): they count as not downloaded again,
+    /// so the next request fetches them. TDLib checks the disk itself when
+    /// asked and downloads anew, but sends no update before that.
+    pub fn forget_missing_files(&mut self, ids: &[FileId]) {
+        for id in ids {
+            let Some(file) = self.file(*id).filter(|file| !file.local.is_uploading()) else {
+                continue;
+            };
+            let gone = file
+                .usable_path()
+                .is_some_and(|path| !std::path::Path::new(path).is_file());
+            if !gone {
+                continue;
+            }
+            let mut file = file.clone();
+            crate::local_path::invalidate_display_path(file.local.path());
+            file.local = crate::telegram::LocalFileState::Absent {
+                can_download: file.local.can_be_downloaded(),
+            };
+            self.upsert_file(file, true);
+        }
+    }
+
     /// `revision` minus the `updateFile`s that moved no usable path: what a
     /// view showing names, avatars and headers (not transfer progress)
     /// depends on.

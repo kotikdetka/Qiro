@@ -1,10 +1,5 @@
 // search filters and tabs (hand-written; tdesktop keys in misc and the other files).
 "qro_search_voice" = "Голосовые";
-"qro_search_date_any" = "За всё время";
-"qro_search_date_week" = "За неделю";
-"qro_search_date_month" = "За месяц";
-"qro_search_date_year" = "За год";
-"qro_search_date_older" = "Более старые";
 "qro_search_hint_chats" = "Введите запрос для поиска по чатам и сообщениям.";
 "qro_search_hint_channels" = "Введите запрос для поиска по каналам.";
 "qro_search_hint_posts" = "Введите запрос для поиска по постам публичных каналов.";

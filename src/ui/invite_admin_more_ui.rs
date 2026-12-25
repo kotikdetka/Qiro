@@ -387,6 +387,7 @@ impl QiroApp {
                 .child(
                     div()
                         .flex_1()
+                        .min_w_0()
                         .text_xs()
                         .font_semibold()
                         .text_color(muted)

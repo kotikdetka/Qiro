@@ -203,3 +203,50 @@ fn stopping_the_voice_note_leaves_an_active_music_file(cx: &mut TestAppContext) 
         assert_eq!(app.playback.active.chat(), None);
     });
 }
+
+/// A song TDLib calls downloaded, moved out of its folder since: the press
+/// downloads it again and plays it when it lands, instead of nothing.
+#[gpui_kit::test]
+fn a_song_moved_away_downloads_again_and_plays(cx: &mut TestAppContext) {
+    use qiro::telegram::{LocalFileState, ParsedFile};
+    let (app, mut vcx) = open_app(cx);
+    let id = qiro::ids::FileId(90_801);
+    let song = track("ui-moved-away.wav", 4);
+    let moved = song.with_file_name("ui-moved-away-renamed.wav");
+    let at = |path: &std::path::Path| ParsedFile {
+        id,
+        size: 10,
+        expected_size: 10,
+        remote_unique_id: "moved".into(),
+        local: LocalFileState::from_parts(path.to_string_lossy(), true, false, true, 10),
+    };
+    std::fs::rename(&song, &moved).unwrap();
+    app.update(&mut vcx, |app, cx| {
+        app.demo_session
+            .as_mut()
+            .unwrap()
+            .media
+            .files
+            .insert(at(&song));
+        assert!(app.file_is_local(id));
+        // Another message than the demo song, which is already the active one.
+        let message = MessageId(DEMO_SONG.0 + 1000);
+        app.toggle_audio_playback(DEMO_CHAT, message, id, DEMO_SONG_SECS, cx);
+        assert!(!app.file_is_local(id));
+        assert_eq!(app.playback.intent.as_ref().map(|i| i.file), Some(id));
+        let session = app.session().unwrap();
+        assert!(session.media.downloads.is_user(id.0), "asked for again");
+    });
+    std::fs::rename(&moved, &song).unwrap();
+    app.update(&mut vcx, |app, cx| {
+        app.demo_session
+            .as_mut()
+            .unwrap()
+            .media
+            .files
+            .insert(at(&song));
+        app.resume_play_intent(cx);
+        assert!(app.playback.intent.is_none(), "it started");
+        assert!(app.file_is_local(id), "a file on the disk stays");
+    });
+}

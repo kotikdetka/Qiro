@@ -787,7 +787,13 @@ impl QiroApp {
                         this.signin_pick_country(&iso, window, cx);
                     }))
                     .children(super::emoji_sprites::flag(&country.flag))
-                    .child(div().flex_1().text_sm().child(country.name.clone()))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_sm()
+                            .child(country.name.clone()),
+                    )
                     .child(
                         div()
                             .text_sm()

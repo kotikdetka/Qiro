@@ -4,6 +4,8 @@
 
 use super::*;
 use qiro::lang::{keys, tr_with};
+use qiro::state::ForwardLink;
+use qiro::telegram::envelope::MessageSender;
 
 /// The headers that open the bubble of `message`: "via @bot", "Forwarded
 /// from" and the reply quote, top to bottom; `None` without any.
@@ -38,7 +40,21 @@ pub(in crate::ui) fn row_header(
                 )],
             )
         });
-        forward_header_line(message.id, header, via_bot.clone(), original, on_fill, cx)
+        let origin = match header.link {
+            ForwardLink::User(user_id) => Some(MessageSender::User { user_id: user_id.0 }),
+            ForwardLink::Chat { chat_id, .. } => Some(MessageSender::Chat { chat_id: chat_id.0 }),
+            ForwardLink::Hidden | ForwardLink::Imported | ForwardLink::None => None,
+        }
+        .map(|sender| reactor_avatar(&sender, session, media_roots));
+        forward_header_line(
+            message.id,
+            header,
+            origin,
+            via_bot.clone(),
+            original,
+            on_fill,
+            cx,
+        )
     });
     let via_strip = via_bot
         .filter(|_| !has_forward)

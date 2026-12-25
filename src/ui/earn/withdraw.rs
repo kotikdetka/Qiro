@@ -235,6 +235,7 @@ impl QiroApp {
                     .child(
                         div()
                             .flex_1()
+                            .min_w_0()
                             .text_sm()
                             .text_color(cx.theme().muted_foreground)
                             .child(line.clone()),

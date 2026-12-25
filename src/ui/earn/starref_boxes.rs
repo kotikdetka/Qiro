@@ -257,7 +257,7 @@ impl QiroApp {
                     .rounded_full()
                     .bg(text_muted()),
             )
-            .child(div().flex_1().child(text))
+            .child(div().flex_1().min_w_0().child(text))
     }
 
     fn close_programs_box(&mut self, cx: &mut Context<Self>) {

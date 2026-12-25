@@ -35,9 +35,7 @@ use qiro::connect::{ChatSearchQueryOutcome, SEARCH_DEBOUNCE, SearchQueryOutcome}
 use qiro::diagnostics::{DiagnosticSink, MemorySink};
 use qiro::ids::{ChatId, MessageId};
 use qiro::lang::{keys, tr};
-use qiro::search_filters::{
-    SearchChatType, SearchDateRange, SearchMediaKind, SearchScope, tag_query,
-};
+use qiro::search_filters::{SearchMediaKind, SearchScope, tag_query};
 use qiro::search_tabs::SearchTab;
 use qiro::state::{
     ChatSearchJump, FromPicker, RequestPurpose, SearchConfirm, SearchStateView, Session,
@@ -519,23 +517,6 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// "This chat" tab of the global search: the same query, inside the
-    /// open chat.
-    pub(super) fn search_query_in_this_chat(
-        &mut self,
-        query: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.close_search_ui(window, cx);
-        self.open_chat_search_ui(window, cx);
-        let text = query.to_string();
-        self.search_ui
-            .chat_input
-            .update(cx, |input, cx| input.set_value(&text, window, cx));
-        self.sync_chat_search_query(query, cx);
-    }
-
     pub(super) fn open_chat_search_ui(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.pane_mode() != PaneMode::Ready {
             return;
@@ -900,7 +881,6 @@ impl QiroApp {
 
 mod chat_search_bar;
 mod chat_search_side;
-mod filter_menus;
 mod global_search_for;
 mod match_ranges;
 mod peer_row;

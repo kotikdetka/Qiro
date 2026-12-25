@@ -698,6 +698,20 @@ impl Session {
                     .filter(|id| *id != 0),
             );
         }
+        // The tags bar over Saved Messages draws its custom-emoji tags.
+        if self
+            .open_chat_id()
+            .is_some_and(|chat| self.is_saved_messages(chat))
+        {
+            ids.extend(
+                self.saved_tag_choices()
+                    .iter()
+                    .filter_map(|entry| match entry.tag {
+                        ReactionType::CustomEmoji { custom_emoji_id } => Some(custom_emoji_id),
+                        _ => None,
+                    }),
+            );
+        }
         let shown: Vec<_> = self.shown_messages().collect();
         for message in shown.into_iter().rev() {
             if let Some(reactions) = message

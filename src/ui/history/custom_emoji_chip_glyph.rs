@@ -2,9 +2,46 @@
 
 use super::*;
 
+/// The picture of a reaction or tag inside its chip, always centred in the
+/// same square.
+pub(in crate::ui) fn chip_glyph(
+    choice: &qiro::state::ReactionChoice,
+    session: Option<&Session>,
+    files: &qiro::state::FileMap,
+    media_roots: &[PathBuf],
+) -> Div {
+    use qiro::state::ReactionChoice;
+    div()
+        .size(px(super::super::reactions::CHIP_GLYPH))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(match choice {
+            ReactionChoice::Emoji(emoji) => {
+                chip_emoji(&super::super::reactions::emoji_presentation(emoji))
+            }
+            ReactionChoice::CustomEmoji(id) => {
+                custom_emoji_chip_glyph(*id, session, files, media_roots)
+            }
+        })
+}
+
+/// A plain emoji filling the chip's square.
+fn chip_emoji(emoji: &str) -> AnyElement {
+    crate::ui::emoji_sprites::glyph(emoji, px(super::super::reactions::CHIP_GLYPH)).unwrap_or_else(
+        || {
+            div()
+                .text_size(px(14.))
+                .child(emoji.to_string())
+                .into_any_element()
+        },
+    )
+}
+
 /// A custom-emoji reaction's image inside a chip; its fallback emoji (or a
 /// blank disc) until the sticker resolves and downloads.
-pub(super) fn custom_emoji_chip_glyph(
+fn custom_emoji_chip_glyph(
     id: i64,
     session: Option<&Session>,
     files: &qiro::state::FileMap,
@@ -23,9 +60,7 @@ pub(super) fn custom_emoji_chip_glyph(
             .aspect_square()
             .object_fit(ObjectFit::Contain)
             .into_any_element(),
-        (None, Some(item)) if !item.emoji.is_empty() => {
-            crate::ui::emoji_sprites::drawn(&item.emoji, px(size * 0.87))
-        }
+        (None, Some(item)) if !item.emoji.is_empty() => chip_emoji(&item.emoji),
         _ => div()
             .size(px(size))
             .rounded_full()

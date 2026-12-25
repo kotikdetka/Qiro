@@ -740,6 +740,7 @@ impl QiroApp {
             duration,
             listened,
         } = source;
+        self.forget_missing_files(&[file]);
         let path = self
             .session()
             .and_then(|session| session.file(file))

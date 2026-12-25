@@ -830,3 +830,14 @@ fn revoked_links_wait_for_the_viewers_id() {
         .expect("sent once the id is known");
     assert_eq!(rig.last_sent("getChatInviteLinks")["creator_user_id"], 777);
 }
+
+/// Anyone who can open the administrators list loads it: a plain member's
+/// request goes out, and so does a refresh.
+#[test]
+fn a_plain_member_loads_the_administrators_list() {
+    let mut rig = Rig::new(false, MEMBER);
+    let asked = rig.driver.fetch_chat_administrators(ChatId(13)).unwrap();
+    assert!(asked.is_some());
+    let again = rig.driver.refresh_chat_administrators(ChatId(13)).unwrap();
+    assert!(again.is_some() && again != asked);
+}

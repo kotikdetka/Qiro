@@ -872,7 +872,7 @@ impl QiroApp {
                 .py_2()
                 .bg(cx.theme().accent.opacity(0.12))
                 .map(|this| self.tinted_tile_frame(this, cx))
-                .child(div().text_sm().flex_1().child(trn_with(
+                .child(div().text_sm().flex_1().min_w_0().child(trn_with(
                     keys::Q_LEFTOVERS_MISSED_CALLS_BUSY,
                     declined.len(),
                     &[("names", &names.join(", "))],

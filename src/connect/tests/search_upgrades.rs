@@ -5,7 +5,7 @@ use super::*;
 use crate::diagnostics::{DiagnosticSink, MemorySink};
 use crate::ids::{AccountKey, ChatId};
 use crate::platform::MemorySecretStore;
-use crate::search_filters::{GlobalSearchFilters, SearchDateRange, SearchScope};
+use crate::search_filters::{GlobalSearchFilters, SearchScope};
 use crate::state::Session;
 use crate::telegram::client::copy_and_parse;
 use serde_json::Value;
@@ -68,20 +68,6 @@ fn a_typed_search_also_asks_the_server_for_chats() {
     assert_eq!(fx.requests("searchChats").len(), 1);
     assert_eq!(fx.requests("searchPublicChats").len(), 1);
     assert_eq!(fx.requests("searchMessages").len(), 1);
-}
-
-#[test]
-fn archived_and_older_filters_reach_search_messages() {
-    let mut fx = Fixture::new();
-    commit_typed_search(&mut fx.driver, "dune");
-    let mut filters = GlobalSearchFilters::default();
-    filters.archived = true;
-    filters.date = SearchDateRange::Older;
-    fx.driver.set_search_filters(filters).unwrap();
-    let search = fx.requests("searchMessages").pop().unwrap();
-    assert_eq!(search["chat_list"]["@type"], "chatListArchive");
-    assert_eq!(search["min_date"], 0);
-    assert!(search["max_date"].as_i64().unwrap() > 0);
 }
 
 #[test]

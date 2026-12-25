@@ -8,8 +8,11 @@
 
 use super::app::{QiroApp, pane_placeholder};
 use super::chat_row::{chat_avatar, saved_messages_avatar};
-use super::pressable::PressableDiv;
+use super::chat_theme::{accent, text_on_fill};
+use super::pressable::{PressableDiv, hover_fill};
+use super::reactions::CHIP_GLYPH;
 use super::shell::{DialogKind, QiroShell};
+use super::tag_shape::{TAG_TEXT_LEFT, accent_tint, tag_chip_frame};
 use crate::ui::chrome::bars::BarLine;
 use crate::ui::scroll_load::{load_due, loading_row, scrolled_near_end, watch_scroll};
 use crate::ui::status_note::StatusNote;
@@ -652,23 +655,19 @@ impl QiroApp {
             .flex_1()
             .min_w_0()
             .items_center()
-            .gap_1()
-            .overflow_x_scroll()
-            .child(
-                Button::new("saved-tag-all")
-                    .label(tr(keys::Q_PEOPLE_ALL))
-                    .ghost()
-                    .selected(active.is_none())
-                    .on_click(cx.listener(|this, _, _, cx| this.filter_saved_tag_ui(None, cx))),
-            );
+            .gap_2()
+            .overflow_x_scroll();
         // tdesktop `SearchTags`: a free account gets "Unlock" first, and
         // every tag opens the tags preview instead of filtering.
         if !premium {
             row = row.child(
-                Button::new("saved-tag-unlock")
-                    .icon(IconName::Lock)
-                    .label(tr(keys::UNLOCK_TAGS))
-                    .ghost()
+                tag_chip_frame("saved-tag-unlock".into(), accent_tint(), cx)
+                    .pl(px(6.))
+                    .gap(px(2.))
+                    .text_color(accent())
+                    .aria_label(tr(keys::UNLOCK_TAGS))
+                    .child(Icon::new(IconName::Lock).size(px(12.)))
+                    .child(tr(keys::UNLOCK_TAGS))
                     .on_click(cx.listener(|this, _, _, cx| this.show_saved_tags_preview(cx))),
             );
         }
@@ -707,35 +706,46 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let selected = active == Some(&entry.tag);
-        let glyph = tag_glyph(&entry.tag);
         let name = if entry.label.is_empty() {
             entry.count.to_string()
         } else {
-            entry.label.clone()
+            format!("{} {}", entry.label, entry.count)
         };
+        let roots = self.media_display_roots();
+        let glyph = self
+            .session()
+            .zip(qiro::state::ReactionChoice::from_type(&entry.tag))
+            .map(|(session, choice)| {
+                crate::ui::history::chip_glyph(&choice, Some(session), &session.media.files, &roots)
+            });
         let named = !entry.label.is_empty();
         let tag = entry.tag.clone();
         let filter_tag = entry.tag.clone();
         let edit_tag = entry.tag.clone();
         let owner = cx.entity().downgrade();
-        let mut button = Button::new(("saved-tag", ix))
-            .ghost()
-            .selected(selected)
-            .accessibility_label(tr_with(keys::Q_PEOPLE_TAG, &[("name", &name.to_string())]));
-        button = match glyph {
-            Some(glyph) => button.label(format!("{glyph} {name}")),
-            None => button.icon(IconName::Tag).label(name),
+        let (fill, ink): (Hsla, Hsla) = if selected {
+            (accent().into(), text_on_fill().into())
+        } else {
+            (hover_fill(cx.theme()), cx.theme().muted_foreground)
         };
-        div()
-            .id(("saved-tag-chip", ix))
-            .flex_none()
-            .child(button.on_click(cx.listener(move |this, _, _, cx| {
-                if premium {
-                    this.filter_saved_tag_ui(Some(tag.clone()), cx);
-                } else {
+        tag_chip_frame(("saved-tag-chip", ix).into(), fill, cx)
+            .pl(px(5.))
+            .gap(px(TAG_TEXT_LEFT - 5. - CHIP_GLYPH))
+            .text_color(ink)
+            .aria_label(tr_with(keys::Q_PEOPLE_TAG, &[("name", &name)]))
+            .aria_selected(selected)
+            .children(glyph)
+            .child(name)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if !premium {
                     this.show_saved_tags_preview(cx);
+                } else if selected {
+                    // A second click shows every message again.
+                    this.filter_saved_tag_ui(None, cx);
+                } else {
+                    this.filter_saved_tag_ui(Some(tag.clone()), cx);
                 }
-            })))
+            }))
             .context_menu(move |menu, _, _| {
                 let filter_owner = owner.clone();
                 let edit_owner = owner.clone();
@@ -951,7 +961,7 @@ fn tag_name(choices: &[SavedMessagesTag], all: &[SavedMessagesTag], tag: &Reacti
         (Some(glyph), Some(label)) => format!("{glyph} {label}"),
         (Some(glyph), None) => glyph,
         (None, Some(label)) => label,
-        (None, None) => "tag".to_owned(),
+        (None, None) => tr(keys::Q_PEOPLE_TAG_2).to_owned(),
     }
 }
 
@@ -1041,7 +1051,7 @@ mod tests {
         assert_eq!(tag_name(&[], &[], &heart), "\u{2764}");
         assert_eq!(
             tag_name(&[], &[], &ReactionType::CustomEmoji { custom_emoji_id: 5 }),
-            "tag"
+            "Tag"
         );
     }
 

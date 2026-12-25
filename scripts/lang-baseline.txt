@@ -1,2 +1,1 @@
 # Hard-coded English strings per UI file (scripts/check-lang.py). May only shrink.
-3 src/ui/premium_ui/promo_particles.rs

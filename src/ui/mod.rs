@@ -675,6 +675,7 @@ mod suggestions_block;
 mod summary_ui;
 mod surface_reveal;
 mod system_unlock;
+mod tag_shape;
 mod text_rows;
 mod threads;
 mod threads_demo;

@@ -44,6 +44,29 @@ enum Ahead {
     Done,
 }
 
+/// What the player does once the queue has grown.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(in crate::ui) enum Then {
+    /// The arrows have somewhere to go.
+    Stay,
+    /// Next was pressed, or the track ended: go on at once.
+    Play,
+}
+
+/// The tracks that go on after the last of the queue.
+#[derive(Default)]
+enum More {
+    #[default]
+    Idle,
+    Asking {
+        after: MessageId,
+        then: Then,
+        _task: Task<()>,
+    },
+    /// Nothing came for this track: only a press asks again.
+    Spent(MessageId),
+}
+
 #[derive(Default)]
 pub(super) struct Queue {
     /// What plays in turn, each track once.
@@ -52,18 +75,41 @@ pub(super) struct Queue {
     /// The files asked ahead, by player id, so that the music does not
     /// pause and a skip starts at once.
     ahead: Vec<(MessageId, Ahead)>,
+    more: More,
     /// The latest one-off request of a menu or a link.
     pub(super) errand: Option<Task<()>>,
 }
 
 impl Queue {
     pub(super) fn set(&mut self, tracks: impl IntoIterator<Item = Track>) {
+        self.more = More::Idle;
         self.tracks.clear();
         for track in tracks {
             if cloud_message(&track.id).is_some() && !self.has(&track.id) {
                 self.tracks.push(track);
             }
         }
+    }
+
+    /// Put the `found` tracks the queue does not have yet where the music
+    /// goes on: at the end, or in front when it plays backwards. False
+    /// when all are known.
+    pub(super) fn extend(&mut self, found: Vec<Track>, backwards: bool) -> bool {
+        let known = self.tracks.len();
+        for track in found {
+            if cloud_message(&track.id).is_some() && !self.has(&track.id) {
+                self.tracks.push(track);
+            }
+        }
+        let grown = self.tracks.len() - known;
+        if backwards {
+            // The nearest one lands right before the queue's first.
+            self.tracks.reverse();
+            if let Some(kept) = self.tracks.get_mut(grown..) {
+                kept.reverse();
+            }
+        }
+        grown > 0
     }
 
     fn has(&self, id: &str) -> bool {
@@ -317,18 +363,72 @@ impl QiroApp {
         if !self.is_cloud_now(&track.id) {
             self.play_cloud(track.clone(), cx);
         }
+        self.ask_cloud_more(Then::Stay, cx);
+    }
+
+    /// The queue ends at the playing track: ask what sounds like it, so
+    /// that Next works and the music goes on.
+    pub(in crate::ui) fn ask_cloud_more(&mut self, then: Then, cx: &mut Context<Self>) {
+        if self.demo_session.is_some() {
+            return;
+        }
+        let Some(track) = self.cloud_now().map(|track| track.id.clone()) else {
+            return;
+        };
+        let Some(now) = cloud_message(&track) else {
+            return;
+        };
+        match &mut self.music.queue.more {
+            More::Asking {
+                after, then: kept, ..
+            } if *after == now => {
+                if then == Then::Play {
+                    *kept = then;
+                }
+                return;
+            }
+            More::Spent(after) if *after == now && then == Then::Stay => return,
+            _ => {}
+        }
         let task = self.ask_cloud(
             cx,
-            move |client| client.related(&track.id, 40),
-            |this, answer, _| match answer {
-                Ok(related) => {
-                    let first = this.music.queue.tracks.clone();
-                    this.music.queue.set(first.into_iter().chain(related));
-                }
-                Err(error) => this.set_note(StatusNote::error(error_text(&error))),
-            },
+            move |client| client.related(&track, 40),
+            |this, answer, cx| this.cloud_more_answered(answer, cx),
         );
-        self.music.queue.errand = Some(task);
+        self.music.queue.more = More::Asking {
+            after: now,
+            then,
+            _task: task,
+        };
+    }
+
+    /// The answer of the request `More::Asking` holds: another one, or
+    /// another queue, drops that request with its answer.
+    fn cloud_more_answered(
+        &mut self,
+        answer: qiro::soundcloud::Result<Vec<Track>>,
+        cx: &mut Context<Self>,
+    ) {
+        let More::Asking { after, then, .. } = std::mem::take(&mut self.music.queue.more) else {
+            return;
+        };
+        let backwards = self.playback.player.order == qiro::playlist::OrderMode::Reverse;
+        let note = match answer {
+            Ok(found) => {
+                if self.music.queue.extend(found, backwards) {
+                    if then == Then::Play && self.active_playback_id() == Some(after) {
+                        self.player_step(qiro::playlist::Step::Next, cx);
+                    }
+                    return;
+                }
+                tr(keys::Q_MUSIC_NO_TRACKS).into()
+            }
+            Err(error) => error_text(&error),
+        };
+        self.music.queue.more = More::Spent(after);
+        if then == Then::Play {
+            self.set_note(StatusNote::error(note));
+        }
     }
 
     pub(super) fn queue_track(&mut self, track: Track, next: bool, cx: &mut Context<Self>) {

@@ -2,6 +2,7 @@
 //! track after the one that ended, the tracks fetched ahead so that a skip
 //! starts at once, and the song a voice note interrupted.
 use super::*;
+use crate::ui::music::Then;
 use crate::ui::status_note::StatusNote;
 use qiro::connect::AUTO_MEDIA_DOWNLOAD_PRIORITY;
 use qiro::ids::{ChatMessage, FileId};
@@ -258,8 +259,13 @@ impl QiroApp {
         else {
             return (false, false);
         };
-        let more = self.song_ids(key.chat, key.message).len() > 1;
-        (more, more)
+        // Previous starts the song over when none is before it. SoundCloud
+        // finds more at the end of its queue.
+        let mut shuffle = self.playback.player.shuffle.clone();
+        let next = self
+            .neighbor(PlaybackKind::Audio, key, Step::Next, false, &mut shuffle)
+            .is_some_and(|next| next != key);
+        (true, next || self.playing_cloud_track())
     }
 
     /// A saved-music track plays (`playlist_message_id`: a negated file id,
@@ -340,6 +346,13 @@ impl QiroApp {
         };
         let near = self.tracks_near();
         if self.playing_cloud_track() {
+            let mut shuffle = self.playback.player.shuffle.clone();
+            if self
+                .neighbor(PlaybackKind::Audio, key, Step::Next, false, &mut shuffle)
+                .is_none()
+            {
+                self.ask_cloud_more(Then::Stay, cx);
+            }
             self.fetch_cloud_ahead(&near, cx);
             return;
         }
@@ -368,6 +381,7 @@ impl QiroApp {
             return;
         }
         self.playback.player.fetched.push(file);
+        self.forget_missing_files(&[file]);
         if self.file_can_play(file) {
             return;
         }
@@ -469,12 +483,29 @@ impl QiroApp {
         }
     }
 
-    /// Previous / next from the bar or the media keys. Does nothing at the
-    /// end of the list, as Telegram Desktop.
+    /// Previous / next from the bar or the media keys. With no song before
+    /// it the song starts over; a chat's last one stays, as in Telegram
+    /// Desktop, and a SoundCloud queue goes on with what sounds alike.
     pub(in crate::ui) fn player_step(&mut self, step: Step, cx: &mut Context<Self>) {
-        if let Some(next) = self.playlist_neighbor(step, false) {
-            self.playback.positions.remove(&next);
-            self.play_message(next.chat, next.message, cx);
+        let current = self.active_playback_key();
+        let to = self
+            .playlist_neighbor(step, false)
+            .filter(|to| Some(*to) != current);
+        match (to, step) {
+            (Some(to), _) => {
+                self.playback.positions.remove(&to);
+                self.play_message(to.chat, to.message, cx);
+            }
+            (None, Step::Next) if self.playing_cloud_track() => {
+                self.ask_cloud_more(Then::Play, cx);
+            }
+            (None, Step::Previous) if self.active_playback_kind() == PlaybackKind::Audio => {
+                self.seek_active_to(0.0, cx);
+                if !self.is_playing() && !self.waits_for_sound() {
+                    self.resume_active_playback(cx);
+                }
+            }
+            (None, _) => {}
         }
     }
 
@@ -495,6 +526,7 @@ impl QiroApp {
                 self.play_message(next.chat, next.message, cx);
             }
             None if kind == PlaybackKind::Voice => self.return_held_song(cx),
+            None if self.playing_cloud_track() => self.ask_cloud_more(Then::Play, cx),
             None => {}
         }
     }

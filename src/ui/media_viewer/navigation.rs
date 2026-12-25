@@ -490,6 +490,10 @@ impl QiroApp {
         let Some(item) = self.viewer.state.current().cloned() else {
             return;
         };
+        let mut files = item.display_file_ids.clone();
+        files.push(item.download_file_id);
+        files.extend(item.play_file_id);
+        self.forget_missing_files(&files);
         // A file downloads only when opened as a picture Qiro shows (a
         // thumbnail being local is not enough), and only under tdesktop's
         // `kReadBytesLimit`; other files wait for the card's Download.

@@ -184,6 +184,7 @@ impl QiroApp {
             .child(
                 div()
                     .flex_1()
+                    .min_w_0()
                     .text_sm()
                     .child(tr(keys::Q_PREFS_DELETE_THIS_WALLPAPER_FROM_YOUR)),
             )

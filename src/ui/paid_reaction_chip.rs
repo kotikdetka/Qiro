@@ -59,7 +59,7 @@ pub(super) fn paid_reaction_chip(
         ))
         .tab_index(0)
         .cursor_pointer()
-        .pressable(cx.theme())
+        .focus_ring_visible(cx.theme())
         // mokaGram: a gold-tinted pill with a gold count, no outline;
         // your own stars fill it a little more.
         .bg(warning().opacity(if mine { 0.35 } else { 0.2 }))

@@ -126,8 +126,8 @@ fn the_playlist_follows_the_messages_and_is_kept_between(cx: &mut TestAppContext
     assert_eq!(&*shrunk, scanned(&app, vcx).as_slice());
     assert_eq!(
         app.read_with(vcx, |app, _| app.playlist_can_move()),
-        (false, false),
-        "one track has no neighbour"
+        (true, false),
+        "one track: only back to its start"
     );
 }
 
@@ -210,7 +210,7 @@ fn next_turns_on_for_a_song_arriving_off_screen_while_paused(cx: &mut TestAppCon
 }
 
 /// A profile's saved-music track plays from a chat with music files, but
-/// those are not its neighbours: Previous and Next stay off, and its end
+/// those are not its neighbours: Next stays off, and its end
 /// does not start the chat's first song.
 #[gpui_kit::test]
 fn a_saved_track_has_no_neighbours_in_the_chat(cx: &mut TestAppContext) {
@@ -219,13 +219,29 @@ fn a_saved_track_has_no_neighbours_in_the_chat(cx: &mut TestAppContext) {
     let saved = qiro::state::playlist_message_id(qiro::ids::FileId(5));
     app.update(vcx, |app, _| {
         app.playback.active = crate::ui::playback_state::ActiveTrack::Audio(
-            crate::ui::playback_state::Track::new(saved),
+            crate::ui::playback_state::Track::new(saved).in_chat(CHAT),
         );
     });
     assert_eq!(
         app.read_with(vcx, |app, _| app.playlist_can_move()),
-        (false, false)
+        (true, false)
     );
+}
+
+/// With no song before it, Previous starts the song over.
+#[gpui_kit::test]
+fn previous_on_the_first_song_starts_it_over(cx: &mut TestAppContext) {
+    let (app, mut vcx) = open_app(cx);
+    let vcx = &mut vcx;
+    let start = app.update(vcx, |app, cx| {
+        let key = app.active_playback_key().expect("a song plays");
+        assert_eq!(key.message.0, 801);
+        app.seek_active_to(5.0, cx);
+        app.player_step(qiro::playlist::Step::Previous, cx);
+        app.playback.positions.get(&key).copied()
+    });
+    assert_eq!(start, Some(0.0));
+    assert_eq!(playing(&app, vcx).0, Some(801));
 }
 
 /// User 77's saved music holds file 5, and it is the active track,

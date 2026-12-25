@@ -16,6 +16,7 @@ register_demos![
     DemoSpec::chat_list("ready-leave-channel-box").setup(QiroApp::demo_leave_channel_box),
     DemoSpec::chat_list("ready-chatbots").setup(QiroApp::demo_chatbots),
     DemoSpec::chat_list("ready-reaction-userpics").setup(QiroApp::demo_reaction_userpics),
+    DemoSpec::chat_list("ready-saved-tags").setup(QiroApp::demo_saved_tags),
     DemoSpec::chat_list("ready-quick-replies").setup(QiroApp::demo_quick_replies),
     DemoSpec::chat_list("ready-gifts-empty").setup(QiroApp::demo_gifts_empty),
     DemoSpec::chat_list("ready-subscriptions-empty").setup(QiroApp::demo_subscriptions_empty),
@@ -46,6 +47,72 @@ impl QiroApp {
         if let Some(owned) = qiro::telegram::client::copy_and_parse(json, &self.demo_ui.seq, &sink)
         {
             session.apply(owned);
+        }
+    }
+
+    /// Saved Messages with its tags bar, tags in a bubble and under a photo
+    /// (a plain one, a named one and a custom emoji), and forwarded lines.
+    /// `QIRO_DEMO_PREMIUM=1`: with Premium, so no "Unlock".
+    fn demo_saved_tags(&mut self, _window: &mut Window, _cx: &mut Context<Self>) {
+        use qiro::diagnostics::DiagnosticSink;
+        let Some(session) = self.demo_session.as_mut() else {
+            return;
+        };
+        session.my_user_id = Some(11);
+        let premium = std::env::var_os("QIRO_DEMO_PREMIUM").is_some();
+        let user = |id: i64, name: &str| {
+            format!(
+                r#"{{"@type":"updateUser","user":{{"id":{id},"first_name":"{name}","is_premium":{premium},"type":{{"@type":"userTypeRegular"}}}}}}"#
+            )
+        };
+        self.demo_ui
+            .seq
+            .store(session.last_seq, std::sync::atomic::Ordering::SeqCst);
+        let photo =
+            crate::ui::demo::demo_file_json(6_201, &crate::ui::demo::demo_thumb_png_path(), true);
+        let emoji = r#"{"@type":"reactionTypeEmoji","emoji":"📆"}"#;
+        let heart = r#"{"@type":"reactionTypeEmoji","emoji":"❤"}"#;
+        let custom = r#"{"@type":"reactionTypeCustomEmoji","custom_emoji_id":"4242"}"#;
+        let tags = |message: i64| {
+            let chips: Vec<String> = [(emoji, true), (heart, true), (custom, false)]
+                .map(|(kind, chosen)| {
+                    format!(
+                        r#"{{"@type":"messageReaction","type":{kind},"total_count":1,"is_chosen":{chosen},"used_sender_id":null,"recent_sender_ids":[]}}"#
+                    )
+                })
+                .to_vec();
+            format!(
+                r#"{{"@type":"updateMessageInteractionInfo","chat_id":11,"message_id":{message},"interaction_info":{{"@type":"messageInteractionInfo","view_count":0,"forward_count":0,"reply_info":null,"reactions":{{"@type":"messageReactions","reactions":[{}],"are_tags":true,"paid_reactors":[],"can_get_added_reactions":false}}}}}}"#,
+                chips.join(",")
+            )
+        };
+        let forwarded = |message: i64, outgoing: bool| {
+            format!(
+                r#"{{"@type":"updateNewMessage","message":{{"id":{message},"chat_id":11,"is_outgoing":{outgoing},"date":1790632400,"forward_info":{{"@type":"messageForwardInfo","origin":{{"@type":"messageOriginUser","sender_user_id":12}},"date":1790632000,"source":null}},"content":{{"@type":"messageText","text":{{"@type":"formattedText","text":"okay","entities":[]}}}}}}}}"#
+            )
+        };
+        let updates = [
+            user(11, "Demo"),
+            user(12, "Ada"),
+            format!(
+                r#"{{"@type":"updateSavedMessagesTags","saved_messages_topic_id":"0","tags":{{"@type":"savedMessagesTags","tags":[{{"tag":{emoji},"label":"","count":3}},{{"tag":{heart},"label":"Love","count":2}},{{"tag":{custom},"label":"","count":1}}]}}}}"#
+            ),
+            forwarded(201, false),
+            forwarded(202, true),
+            format!(
+                r#"{{"@type":"updateNewMessage","message":{{"id":203,"chat_id":11,"is_outgoing":true,"date":1790632500,"content":{{"@type":"messagePhoto","photo":{{"@type":"photo","has_stickers":false,"sizes":[{{"@type":"photoSize","type":"m","photo":{photo},"width":240,"height":160,"progressive_sizes":[]}}]}},"caption":{{"@type":"formattedText","text":"","entities":[]}},"has_spoiler":false,"is_secret":false}}}}}}"#
+            ),
+            tags(201),
+            tags(202),
+            tags(203),
+        ];
+        let sink: std::sync::Arc<dyn DiagnosticSink> = self.demo_ui.sink.clone();
+        for json in &updates {
+            if let Some(owned) =
+                qiro::telegram::client::copy_and_parse(json, &self.demo_ui.seq, &sink)
+            {
+                session.apply(owned);
+            }
         }
     }
 

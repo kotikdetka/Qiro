@@ -28,18 +28,14 @@ pub fn search_messages_page(
     json!({
         "@type": "searchMessages",
         "@extra": extra.as_extra(),
-        "chat_list": if filters.archived {
-            json!({ "@type": "chatListArchive" })
-        } else {
-            Value::Null
-        },
+        "chat_list": Value::Null,
         "query": query,
         "offset": offset,
         "limit": limit,
         "filter": filter,
         "chat_type_filter": chat_type_filter,
-        "min_date": filters.min_date,
-        "max_date": filters.max_date,
+        "min_date": 0,
+        "max_date": 0,
     })
     .to_string()
 }

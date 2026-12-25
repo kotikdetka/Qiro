@@ -132,6 +132,13 @@ impl QiroApp {
     /// "Edit Image": open the photo editor on the staged replacement, or
     /// on the downloaded original of the message's photo.
     fn begin_edit_image(&mut self, cx: &mut Context<Self>) {
+        if let Some((chat, message)) = self
+            .chat_ui
+            .pending_edit()
+            .map(|edit| (edit.chat_id, edit.message_id))
+        {
+            self.forget_missing_media(chat, &[message]);
+        }
         let Some(edit) = self.chat_ui.pending_edit() else {
             return;
         };

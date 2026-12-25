@@ -599,58 +599,16 @@ impl QiroApp {
             )
     }
 
-    /// The strip of tabs under the field and, once there is a query, the
-    /// narrowing of the tab: chat type (tdesktop `lng_search_filter_*`),
-    /// archive and date window.
+    /// The strip of tabs under the field.
     pub(in crate::ui) fn search_filter_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let session = self.session()?;
-        let filters = session.search.search.filters;
-        let tab = SearchTab::of(&filters);
-        let query = session.search.search.query.trim().to_string();
-        let has_chat = session.open_chat_id().is_some();
-        let strip = self.search_tab_strip(tab, cx);
-        // The strip and the chips name no chat: the UI driver keeps them
-        // inside the results list (`redact::CONTROLS`).
-        let controls = |id: &'static str| div().id(id).role(gpui_kit::Role::Group);
-        if query.is_empty() {
-            return Some(controls("search-strip").child(strip).into_any_element());
-        }
-        let mut scopes = Vec::new();
-        if has_chat {
-            let query = query.clone();
-            scopes.push(
-                self.filter_chip(
-                    "search-scope-this-chat",
-                    tr(keys::SEARCH_TAB_THIS_CHAT),
-                    false,
-                    move |this, window, cx| this.search_query_in_this_chat(&query, window, cx),
-                    cx,
-                )
-                .into_any_element(),
-            );
-        }
-        // Apps and Posts have no chat-type, archive or date narrowing.
-        let narrowing = tab.searches_messages();
+        let tab = SearchTab::of(&self.session()?.search.search.filters);
+        // The strip names no chat: the UI driver keeps it inside the
+        // results list (`redact::CONTROLS`).
         Some(
-            controls("search-filters")
-                .flex()
-                .flex_col()
-                .gap_1p5()
-                .child(strip)
-                .when(!scopes.is_empty() || narrowing, |this| {
-                    this.child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .items_center()
-                            .gap_1()
-                            .children(scopes)
-                            .when(narrowing, |row| {
-                                row.child(Self::search_type_menu(filters, tab, cx))
-                                    .child(Self::search_date_menu(filters, cx))
-                            }),
-                    )
-                })
+            div()
+                .id("search-strip")
+                .role(gpui_kit::Role::Group)
+                .child(self.search_tab_strip(tab, cx))
                 .into_any_element(),
         )
     }
