@@ -53,7 +53,7 @@ Features Qiro does not have answer with the bridge's failure events at once (`lo
 - Custom keyboard `keyboardButtonTypeWebApp` (`getWebAppUrl`; the app may send data back).
 - The paperclip menu lists the attachment menu bots (`updateAttachmentMenuBots`) that can open in the current chat, by the bot's `supports_*` flags.
 - A bot's profile shows "Open App" when `userTypeBot.has_main_web_app`.
-- The global search has an Apps tab (`SearchScope::Apps`): "Apps you use" (attachment menu bots) and "Grossing apps" (`getGrossingWebAppBots`), filtered by the query. A chip reaches it from the empty, focused search. No message search runs for that scope.
+- The global search has an Apps tab (`SearchScope::Apps`): "Apps you use" (`getTopChats(topChatCategoryWebAppBots)`) and "Grossing apps" (`getGrossingWebAppBots`); a query lists the matching apps you use and the mini apps among the public chats instead. A chip reaches it from the empty, focused search. No message search runs for that scope.
 - `t.me/bot/app`, `t.me/bot?startapp=` and `t.me/bot?startattach=` links resolve the bot, then search the app or fetch the attachment-menu terms, then open.
 
 ## Per platform

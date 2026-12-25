@@ -209,6 +209,22 @@ pub fn report_supergroup_spam(
     .to_string()
 }
 
+/// `reportSupergroupAntiSpamFalsePositive supergroup_id:int53
+/// message_id:int53 = Ok`: a message the anti-spam filter deleted wrongly.
+pub fn report_supergroup_anti_spam_false_positive(
+    extra: RequestId,
+    supergroup_id: i64,
+    message_id: MessageId,
+) -> String {
+    json!({
+        "@type": "reportSupergroupAntiSpamFalsePositive",
+        "@extra": extra.as_extra(),
+        "supergroup_id": supergroup_id,
+        "message_id": message_id.0,
+    })
+    .to_string()
+}
+
 /// `addProfileAudio audio:inputAudio = Ok` (schema 1.8.67, line 14604):
 /// "Save to... Profile" for a song. The file is sent by its TDLib file id
 /// (`inputFileId`), so nothing is uploaded again.

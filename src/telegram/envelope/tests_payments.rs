@@ -131,6 +131,20 @@ fn p1_payment_form_parsed() {
         }
         other => panic!("{other:?}"),
     }
+    // A monthly Star subscription names its price.
+    let env = parse_envelope(
+            r#"{"@type":"paymentForm","@extra":"26","id":8,"type":{"@type":"paymentFormTypeStarSubscription","pricing":{"@type":"starSubscriptionPricing","period":2592000,"star_count":75}},"seller_bot_user_id":21,"product_info":{"@type":"productInfo","title":"Club","description":{"@type":"formattedText","text":"","entities":[]},"photo":null}}"#,
+        )
+        .unwrap();
+    match env.payload {
+        EnvelopePayload::Payments(PaymentsPayload::PaymentForm(form)) => {
+            assert_eq!(
+                form.form_type,
+                PaymentFormTypeData::StarSubscription { star_count: 75 }
+            );
+        }
+        other => panic!("{other:?}"),
+    }
 }
 
 #[test]

@@ -281,8 +281,6 @@ fn qiro_order(mut entries: Vec<HeaderEntry>) -> Vec<HeaderEntry> {
     entries
 }
 
-/// The label of an entry and, when an existing `NavigationAction` handles
-/// it, that action.
 /// Each entry's icon, as the chat row's and the message's menus carry
 /// theirs (Telegram Desktop's top bar menu has one on every row).
 fn entry_icon(entry: HeaderEntry, muted: bool, archived: bool) -> IconName {
@@ -316,6 +314,8 @@ fn entry_icon(entry: HeaderEntry, muted: bool, archived: bool) -> IconName {
     }
 }
 
+/// The label of an entry and, when an existing `NavigationAction` handles
+/// it, that action.
 fn entry_label(
     entry: HeaderEntry,
     muted: bool,

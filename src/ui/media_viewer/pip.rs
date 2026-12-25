@@ -274,6 +274,7 @@ impl QiroApp {
         player.clear_watchers();
         self.viewer.clip.play(item.message_id, player);
         self.create_viewer_sliders(duration, cx);
+        self.start_video_ads(item);
         self.ensure_viewer_session_tick(cx);
         cx.notify();
     }

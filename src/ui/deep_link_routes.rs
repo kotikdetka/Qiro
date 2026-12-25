@@ -41,10 +41,17 @@ fn settings_action(target: SettingsTarget) -> Option<NavigationAction> {
         SettingsTarget::SavedMessages => Some(NavigationAction::Saved),
         SettingsTarget::Premium => Some(NavigationAction::Premium),
         SettingsTarget::Language => Some(NavigationAction::Language),
+        SettingsTarget::Stars => Some(NavigationAction::Stars),
+        SettingsTarget::Business => Some(NavigationAction::Business),
+        SettingsTarget::EmojiStatus => Some(NavigationAction::EmojiStatus),
         SettingsTarget::PeerColor(_)
         | SettingsTarget::QrCode
         | SettingsTarget::ChangePhone
         | SettingsTarget::Root
+        | SettingsTarget::Row(_)
+        | SettingsTarget::Grams
+        | SettingsTarget::SendGift
+        | SettingsTarget::Search
         | SettingsTarget::Unsupported
         | SettingsTarget::PrivacyPolicy => None,
     }
@@ -60,7 +67,10 @@ pub(super) fn opens_in_main_window(ui: &DeepLinkUi) -> bool {
         DeepLinkUi::Settings(target)
             if !matches!(
                 target,
-                SettingsTarget::ChangePhone | SettingsTarget::QrCode | SettingsTarget::PeerColor(_)
+                SettingsTarget::ChangePhone
+                    | SettingsTarget::QrCode
+                    | SettingsTarget::PeerColor(_)
+                    | SettingsTarget::PrivacyPolicy
             )
     )
 }
@@ -118,6 +128,24 @@ impl QiroApp {
             DeepLinkUi::Settings(SettingsTarget::QrCode) => self.open_own_qr_box(cx),
             DeepLinkUi::Settings(SettingsTarget::PeerColor(tab)) => {
                 self.open_peer_color_dialog(tab, cx);
+            }
+            DeepLinkUi::Settings(SettingsTarget::Row(id)) => {
+                if let Some(target) = qiro::settings_catalog::target(id) {
+                    self.show_settings_target(target, cx);
+                }
+            }
+            DeepLinkUi::Settings(SettingsTarget::Search) => {
+                self.open_settings(None, cx);
+                self.focus_settings_search(None, window, cx);
+            }
+            DeepLinkUi::Settings(SettingsTarget::PrivacyPolicy) => self.open_web_link(
+                qiro::settings_account::PRIVACY_POLICY_URL,
+                tr(keys::Q_CHAT_COULD_NOT_OPEN_LINK),
+                cx,
+            ),
+            DeepLinkUi::Settings(SettingsTarget::Grams) => self.open_grams(cx),
+            DeepLinkUi::Settings(SettingsTarget::SendGift) => {
+                self.open_gift_recipients(window, cx);
             }
             DeepLinkUi::Settings(target) => {
                 match settings_action(target) {

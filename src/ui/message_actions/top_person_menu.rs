@@ -191,15 +191,20 @@ impl QiroApp {
             .menu_aim_row(row_key(60), cx)
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.message_ui.menu.close_menu();
-                if recent {
-                    this.remove_recent_search(chat_id, cx);
-                } else {
-                    this.remove_top_chat(chat_id, cx);
+                match menu.kind {
+                    ChatMenuKind::Recent => this.remove_recent_search(chat_id, cx),
+                    ChatMenuKind::RecentApp => this.remove_recent_app(chat_id, cx),
+                    ChatMenuKind::TopPerson | ChatMenuKind::Row => {
+                        this.remove_top_chat(chat_id, cx);
+                    }
                 }
             }))
             .into_any_element(),
             "top-menu-remove",
         ));
+        if menu.kind == ChatMenuKind::RecentApp {
+            return self.chat_menu_shell(menu.chat_id, menu.position, rows, cx);
+        }
         rows.push(selectable(
             menu_row(
                 "top-menu-disable",

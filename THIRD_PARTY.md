@@ -99,6 +99,15 @@ Desktop Authors, licensed under the GNU GPL, version 3 or later
 | `src/ui/composer_ui/suggest_panel.rs` | `chat_helpers/field_autocomplete.cpp`, `chat_helpers.style` | The `@`, `/` and `#` lists' sizes and layout, rewritten in Rust for GPUI. |
 | `src/ui/music/` | mokaGram's `mokagram/music/` | The player's pages, sizes and layout, rewritten in Rust for GPUI. |
 | `assets/icons/moka/ton-gem.svg` | `Telegram/Resources/icons/chat/mini_ton_bold.svg` | Unchanged but for the title. |
+| `src/event_log_lines.rs`, `src/event_log_lines/`, `src/ui/event_log_text.rs` | `history/admin_log/history_admin_log_item.cpp` | Rewritten in Rust for GPUI. A deleted media message shows its label and caption. |
+| Star subscription payment form (`src/ui/`) | `boxes/send_credits_box.cpp` | Rewritten in Rust for GPUI. |
+| `src/ui/premium_ui/inactive_chats.rs` | `boxes/premium_limits_box.cpp` | Rewritten in Rust for GPUI. |
+| `src/chatlist_suggestions.rs`, `src/ui/suggestions_block.rs` | `dialogs/suggestions/`, `dialogs/ui/dialogs_top_bar_suggestion_content.cpp` | Rewritten in Rust for GPUI. |
+| `src/ui/web_app_tab.rs`, `src/ui/search_ui/tab_results.rs` | `dialogs/ui/dialogs_suggestions.cpp` | Rewritten in Rust for GPUI. |
+| `src/deep_link_types/settings_rows.rs` | `core/deep_links/deep_links_settings.cpp` | The table of settings links, rewritten in Rust. |
+| `src/state/join_steps.rs`, `src/ui/web_app_ui/join_steps.rs` | `inline_bots/bot_attach_web_view.cpp` | Rewritten in Rust for GPUI. |
+| Videos converted before sending (`src/state/`, `src/ui/`) | `history/view/history_view_scheduled_section.cpp` | Rewritten in Rust for GPUI. |
+| `src/video_ads.rs`, `src/ui/media_viewer/video_ads.rs` | `media/view/media_view_playback_sponsored.cpp` | Rewritten in Rust for GPUI. |
 
 ## Rust crates (compiled into the `qiro` binary)
 

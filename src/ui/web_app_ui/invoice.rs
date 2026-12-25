@@ -227,7 +227,11 @@ mod demo {
                 session.payments.checkout = qiro::state::CheckoutForm::ready(
                     PaymentFormData {
                         id: 1,
-                        form_type: PaymentFormTypeData::Stars { star_count: 50 },
+                        form_type: if std::env::var_os("QIRO_DEMO_SUBSCRIPTION").is_some() {
+                            PaymentFormTypeData::StarSubscription { star_count: 75 }
+                        } else {
+                            PaymentFormTypeData::Stars { star_count: 50 }
+                        },
                         seller_bot_user_id: 900,
                         product_title: "Premium skin pack".into(),
                         product_description: "Ordered from the Qirobot mini app.".into(),

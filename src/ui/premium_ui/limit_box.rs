@@ -21,8 +21,8 @@ const PREMIUM_FROM: u32 = 0x6b93ff;
 const PREMIUM_TO: u32 = 0xe46ace;
 
 /// A number on the line, with its unit where it has one.
-fn value_text(kind: PremiumLimitKind, value: i64) -> String {
-    if kind == PremiumLimitKind::FileSize {
+pub(super) fn value_text(kind: Option<PremiumLimitKind>, value: i64) -> String {
+    if kind == Some(PremiumLimitKind::FileSize) {
         tr_with(keys::Q_MONEY_GB, &[("value", &value.to_string())])
     } else {
         value.to_string()
@@ -98,7 +98,7 @@ fn limit_line(kind: PremiumLimitKind, view: &LimitView, cx: &App) -> impl IntoEl
                 .rounded_l(px(16.))
                 .bg(cx.theme().muted)
                 .child(tr(keys::PREMIUM_FREE))
-                .child(value_text(kind, view.pair.default_value)),
+                .child(value_text(Some(kind), view.pair.default_value)),
         )
         .child(
             cell()
@@ -111,7 +111,7 @@ fn limit_line(kind: PremiumLimitKind, view: &LimitView, cx: &App) -> impl IntoEl
                     linear_color_stop(rgb(PREMIUM_TO), 1.),
                 ))
                 .child(tr(keys::AI_COMPOSE_TONE_SAVED_LIMIT_LINK))
-                .child(value_text(kind, view.pair.premium_value)),
+                .child(value_text(Some(kind), view.pair.premium_value)),
         )
 }
 
@@ -132,6 +132,7 @@ impl QiroApp {
     }
 
     pub(in crate::ui) fn dismiss_premium_limit(&mut self) {
+        self.screen.payments.inactive_ticked.clear();
         if let Some(hub) = self.hub_mut() {
             hub.close_limit_box();
         }
@@ -212,9 +213,13 @@ impl QiroApp {
             );
             if kind == PremiumLimitKind::PublicLinks {
                 body = body.child(this.public_links_list(cx));
+            } else if kind == PremiumLimitKind::Channels {
+                body = body.child(this.inactive_chats_list(cx));
             }
             let mut footer = div().flex().justify_end().gap_2();
-            if view.offer_upgrade {
+            if let Some(leave) = this.leave_inactive_button(cx) {
+                footer = footer.child(leave);
+            } else if view.offer_upgrade {
                 footer = footer
                     .child(
                         Button::new("premium-limit-cancel")

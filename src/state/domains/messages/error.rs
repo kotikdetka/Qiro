@@ -197,7 +197,11 @@ impl Session {
                     &[("err", &error_reason(err))],
                 ));
             }
-            Some(RequestPurpose::ReportSupergroupSpam | RequestPurpose::ReportMessageReactions) => {
+            Some(
+                RequestPurpose::ReportSupergroupSpam
+                | RequestPurpose::ReportAntiSpamFalsePositive
+                | RequestPurpose::ReportMessageReactions,
+            ) => {
                 self.messages.message_action_note.push(tr_with(
                     keys::Q_CORE_COULD_NOT_REPORT_THE_SPAM,
                     &[("err", &error_reason(err))],

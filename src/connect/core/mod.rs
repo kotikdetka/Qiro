@@ -94,7 +94,11 @@ impl<S: JsonSender> ConnectDriver<S> {
         let archive_mute_suggested = matches!(
             &owned.envelope.payload,
             EnvelopePayload::Settings(SettingsPayload::UpdateSuggestedActions { added, .. })
-                if added.iter().any(|action| action == crate::archive_mute::ACTION)
+                if added.iter().any(|action| action["@type"] == crate::archive_mute::ACTION)
+        );
+        let paid_suggested = matches!(
+            &owned.envelope.payload,
+            EnvelopePayload::Settings(SettingsPayload::UpdateSuggestedActions { .. })
         );
         let view_purpose = owned
             .envelope
@@ -753,6 +757,9 @@ impl<S: JsonSender> ConnectDriver<S> {
         // tdesktop reloads the global privacy settings on the suggestion.
         if archive_mute_suggested {
             let _ = self.reload_archive_chat_list_settings();
+        }
+        if paid_suggested {
+            self.fetch_paid_suggestion_facts();
         }
         // `parity:proxy-settings`: a proxy mutation marks the list stale.
         let _ = self.refresh_proxies_if_stale();

@@ -333,3 +333,84 @@ fn an_answered_ad_view_is_counted_for_good() {
     );
     drop(dir);
 }
+
+/// Ads over a channel's video: asked once in five minutes, told as seen and
+/// opened, and a reported one goes away.
+#[test]
+fn video_ads_are_fetched_viewed_and_reported() {
+    use crate::state::{ReportedAd, SponsoredChatReport};
+    let store = MemorySecretStore::new();
+    let (dir, prepared) = prepared_tmp(&store);
+    let sink: Arc<dyn DiagnosticSink> = Arc::new(MemorySink::new());
+    let recorder = Arc::new(RecordingSender::new());
+    let session = Session::new(AccountKey::primary(), sink.clone());
+    let mut driver = ConnectDriver::new(session, recorder.clone(), test_credentials(), prepared);
+    let seq = AtomicU64::new(0);
+    let ingest = |driver: &mut ConnectDriver<_>, json: &str| {
+        driver
+            .ingest(copy_and_parse(json, &seq, &sink).unwrap())
+            .unwrap();
+    };
+    for json in [
+        r#"{"@type":"updateAuthorizationState","authorization_state":{"@type":"authorizationStateReady"}}"#,
+        r#"{"@type":"updateNewChat","chat":{"id":13,"title":"Demo channel","type":{"@type":"chatTypeSupergroup","supergroup_id":13,"is_channel":true},"unread_count":0}}"#,
+        r#"{"@type":"updateNewChat","chat":{"id":14,"title":"Demo group","type":{"@type":"chatTypeSupergroup","supergroup_id":14,"is_channel":false},"unread_count":0}}"#,
+    ] {
+        ingest(&mut driver, json);
+    }
+    let (chat, message) = (ChatId(13), crate::ids::MessageId(5));
+    assert_eq!(driver.video_ads_start(ChatId(14), message).unwrap(), None);
+    let extra = driver
+        .video_ads_start(chat, message)
+        .unwrap()
+        .expect("sent");
+    assert_eq!(driver.video_ads_start(chat, message).unwrap(), None);
+    ingest(
+        &mut driver,
+        &format!(
+            r#"{{"@type":"videoMessageAdvertisements","@extra":"{}","start_delay":2,"between_delay":3,"advertisements":[{{"@type":"videoMessageAdvertisement","unique_id":71,"text":"Fly","min_display_duration":5,"max_display_duration":20,"can_be_reported":true,"sponsor":{{"@type":"advertisementSponsor","url":"https://example.com","photo":null,"info":"Ltd"}},"title":"Air","additional_info":""}}]}}"#,
+            extra.as_extra()
+        ),
+    );
+    assert_eq!(driver.video_ads_start(chat, message).unwrap(), None);
+    assert!(driver.session.video_ad(chat).is_none());
+    driver.session.video_ads_played(chat, 2000);
+    let shown = driver.session.video_ad(chat).expect("due").ad.clone();
+    assert_eq!((shown.unique_id, shown.title.as_str()), (71, "Air"));
+
+    driver.view_video_ad(71).unwrap();
+    driver.click_video_ad(71).unwrap();
+    let report = driver
+        .report_ad(ReportedAd::Video {
+            chat_id: chat,
+            unique_id: 71,
+        })
+        .unwrap();
+    for ty in [
+        "viewVideoMessageAdvertisement",
+        "clickVideoMessageAdvertisement",
+        "reportVideoMessageAdvertisement",
+    ] {
+        let sent: Vec<Value> = recorder
+            .snapshot()
+            .iter()
+            .map(|json| serde_json::from_str::<Value>(json).unwrap())
+            .filter(|json| json["@type"] == ty)
+            .collect();
+        assert_eq!(sent.len(), 1, "{ty}");
+        assert_eq!(sent[0]["advertisement_unique_id"], 71);
+    }
+    ingest(
+        &mut driver,
+        &format!(
+            r#"{{"@type":"reportSponsoredResultOk","@extra":"{}"}}"#,
+            report.as_extra()
+        ),
+    );
+    assert!(driver.session.video_ad(chat).is_none());
+    assert_eq!(
+        driver.session.search.search.sponsored.report,
+        SponsoredChatReport::Idle
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}

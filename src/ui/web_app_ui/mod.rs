@@ -81,6 +81,12 @@ pub(super) enum PendingOpen {
     },
     /// `openWebApp` with an empty URL (attachment menu).
     Attach { chat_id: ChatId, bot_id: i64 },
+    /// `getGuardBotWebAppUrl`: a guard bot checks a join request.
+    Guard {
+        chat_id: Option<ChatId>,
+        bot_id: i64,
+        query_id: i64,
+    },
 }
 
 impl PendingOpen {
@@ -90,7 +96,8 @@ impl PendingOpen {
             | Self::Simple { bot_id, .. }
             | Self::Main { bot_id, .. }
             | Self::Link { bot_id, .. }
-            | Self::Attach { bot_id, .. } => *bot_id,
+            | Self::Attach { bot_id, .. }
+            | Self::Guard { bot_id, .. } => *bot_id,
         }
     }
 }
@@ -153,7 +160,6 @@ pub(super) struct MiniAppWindow {
     invoice: Option<invoice::InvoiceWatch>,
 }
 
-/// Everything mini-app related on [`QiroApp`].
 /// The open app's `closeWebApp` goes to its own client, and its helper
 /// window closes. The open calls still waiting in the session (which goes
 /// to the background with the client) are dropped there, and an answer
@@ -168,6 +174,7 @@ impl crate::ui::on_screen::Farewell for MiniApps {
     }
 }
 
+/// Everything mini-app related on [`QiroApp`].
 #[derive(Default)]
 pub(super) struct MiniApps {
     pub(super) window: Option<MiniAppWindow>,
@@ -624,6 +631,13 @@ impl QiroApp {
                 &theme,
                 window,
             ),
+            PendingOpen::Guard {
+                chat_id,
+                bot_id,
+                query_id,
+            } => live
+                .driver
+                .get_guard_bot_web_app_url(*chat_id, *bot_id, *query_id, &theme, window),
         });
         if let Some(Ok(request)) = sent {
             self.warm_mini_app_helper(request, open.bot_id());
@@ -866,6 +880,7 @@ mod emoji_status;
 mod helper_pipe;
 mod inline_results_button;
 mod invoice;
+mod join_steps;
 mod launch_flow;
 mod mini_app_poll;
 mod phone;

@@ -128,6 +128,7 @@ impl RequestPurpose {
                 | RequestPurpose::SearchPublicPostsMore
                 | RequestPurpose::SearchPublicMessagesByTag
                 | RequestPurpose::GetRecommendedChats
+                | RequestPurpose::GetRecentApps
                 | RequestPurpose::CanTransferOwnership
                 | RequestPurpose::SearchChats
                 | RequestPurpose::SearchPublicChats

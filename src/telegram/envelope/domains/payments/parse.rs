@@ -140,6 +140,13 @@ pub(crate) fn parse_payments_payload(
         "starPaymentOptions" => Ok(EnvelopePayload::Payments(PaymentsPayload::StarPackOptions(
             crate::star_packs::parse_star_packs(value),
         ))),
+        "updateDefaultPaidReactionType" => {
+            crate::paid_reaction::PaidSender::from_tdlib(value.get("type"))
+                .map(|sender| {
+                    EnvelopePayload::Payments(PaymentsPayload::UpdateDefaultPaidSender(sender))
+                })
+                .ok_or(ParseError::MissingField)
+        }
         "updateOwnedStarCount" => Ok(EnvelopePayload::Payments(
             PaymentsPayload::UpdateOwnedStarCount(crate::premium_hub::StarAmount::parse(
                 value.get("star_amount"),

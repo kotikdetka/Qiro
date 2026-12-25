@@ -198,7 +198,7 @@ impl QiroApp {
                         .child(div().flex_1().min_w_0().text_sm().child(label))
                         .child(
                             Button::new("custom-emoji-card-view")
-                                .label(tr(keys::Q_MEDIA_VIEW))
+                                .label(tr(keys::SCHEDULED_VIDEO_VIEW))
                                 .primary()
                                 .small()
                                 .on_click(cx.listener(move |this, _, _, cx| {

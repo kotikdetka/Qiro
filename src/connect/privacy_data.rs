@@ -342,6 +342,30 @@ impl<S: JsonSender> ConnectDriver<S> {
         }
     }
 
+    /// TDLib offered or took back suggestions: ask for what the paid ones
+    /// show, the yearly discount and the Stars that subscriptions lack.
+    pub(crate) fn fetch_paid_suggestion_facts(&mut self) {
+        use crate::chatlist_suggestions::{
+            ACTION_PREMIUM, ACTION_PREMIUM_ANNUAL, ACTION_PREMIUM_RESTORE, ACTION_STARS,
+        };
+        let facts = &self.session.chat_list.suggestions;
+        let offer = [
+            ACTION_PREMIUM,
+            ACTION_PREMIUM_ANNUAL,
+            ACTION_PREMIUM_RESTORE,
+        ]
+        .into_iter()
+        .any(|action| facts.has_action(action));
+        let stars = facts.has_action(ACTION_STARS);
+        // Both are optional: without an answer the card stays away.
+        if offer && self.session.premium_possible() && !self.session.my_is_premium() {
+            let _ = self.maybe_fetch_premium();
+        }
+        if stars {
+            let _ = self.maybe_fetch_star_subscriptions();
+        }
+    }
+
     /// `hideSuggestedAction(action)`. The action goes at once; a refusal
     /// brings it back.
     pub fn hide_suggested_action(
@@ -359,7 +383,11 @@ impl<S: JsonSender> ConnectDriver<S> {
             RequestPurpose::Settings(SettingsPurpose::HideSuggestedAction { action }),
             None,
         );
-        if let Err(err) = self.sender.send_json(&hide_suggested_action(extra, action)) {
+        let object = self.session.chat_list.suggestions.object(action);
+        if let Err(err) = self
+            .sender
+            .send_json(&hide_suggested_action(extra, &object))
+        {
             self.session.requests.take(extra);
             return Err(err);
         }

@@ -93,7 +93,7 @@ impl QiroApp {
         if let Some(ad) = ad {
             let options = ["Spam", "Misleading", "Not relevant", "Something else"];
             session.search.search.sponsored.report = SponsoredChatReport::Picking {
-                ad,
+                ad: qiro::state::ReportedAd::Chat(ad),
                 pages: vec![SponsoredChatReportPage {
                     title: "What is wrong with this ad?".into(),
                     options: options

@@ -90,11 +90,6 @@
 "qro_ops_change" = "Изменить…";
 "qro_ops_change_owner" = "Сменить владельца";
 "qro_ops_change_recipient" = "Изменить получателя";
-"qro_ops_changed_s_restrictions" = "изменил(а) ограничения для {name}";
-"qro_ops_changed_s_role" = "изменил(а) роль {name}";
-"qro_ops_changed_the_chat_photo" = "изменил(а) фото чата";
-"qro_ops_changed_the_description_to" = "изменил(а) описание на {quote}";
-"qro_ops_changed_the_title_to" = "изменил(а) название на {quote}";
 "qro_ops_changing_sender" = "Меняем отправителя…";
 "qro_ops_chat" = "Чат {chat_id}";
 "qro_ops_chat_2" = "Чат";
@@ -119,7 +114,6 @@
 "qro_ops_clear_all_cached_files" = "Очистить все кэшированные файлы?";
 "qro_ops_clear_cover" = "Удалить обложку";
 "qro_ops_clear_the_cached_files_of" = "Очистить кэшированные файлы: {storage_chat_title}?";
-"qro_ops_cleared_the_description" = "очистил(а) описание";
 "qro_ops_click_to_view_details" = "Нажмите, чтобы посмотреть подробности ›";
 "qro_ops_close_chat" = "Закрыть чат";
 "qro_ops_close_downloads" = "Закрыть загрузки";
@@ -240,8 +234,6 @@
 "qro_ops_delete_shortcut" = "Удалить сокращение";
 "qro_ops_delete_this_secret_chat" = "Удалить этот секретный чат?";
 "qro_ops_delete_with_all_messages" = "Удалить вместе со всеми сообщениями?";
-"qro_ops_deleted_an_invite_link" = "удалил(а) пригласительную ссылку";
-"qro_ops_deleted_invite_link" = "удалил(а) пригласительную ссылку {quote}";
 "qro_ops_deleting" = "Удаляем…";
 "qro_ops_deleting_invite_link" = "Удаляем пригласительную ссылку…";
 "qro_ops_deleting_revoked_links" = "Удаляем отозванные ссылки…";
@@ -287,7 +279,6 @@
 "qro_ops_edit_my_tag" = "Изменить мой тег";
 "qro_ops_edit_name" = "✏️ Изменить имя";
 "qro_ops_edit_video" = "Изменить видео";
-"qro_ops_edited_an_invite_link" = "изменил(а) пригласительную ссылку";
 "qro_ops_editing_a_message" = "Изменение сообщения.";
 "qro_ops_email_reset_requested_waiting_for" = "Сброс адреса запрошен — ждём Telegram";
 "qro_ops_end_answer" = "Завершить и ответить";
@@ -322,7 +313,6 @@
 "qro_ops_first_name" = "Имя";
 "qro_ops_folder" = "Папка";
 "qro_ops_folder_name_1_12_characters" = "Название папки (1–12 символов)";
-"qro_ops_for" = "{noun} на {when}, {repeat_period_text}";
 "qro_ops_format" = "Формат";
 "qro_ops_forward_bar_ready_press_send" = "Пересылка готова — нажмите «Отправить»";
 "qro_ops_forwarding" = "Пересылаем…";
@@ -380,12 +370,7 @@
 "qro_ops_is_now_the_owner_of_group" = "{name} теперь владелец группы.";
 "qro_ops_israel" = "Израиль";
 "qro_ops_japan" = "Япония";
-"qro_ops_join_request_approved_by" = "запрос на вступление одобрен {user_name}";
 "qro_ops_join_requests_need_a_live" = "Запросам на вступление нужно активное подключение (демо)";
-"qro_ops_joined_the_chat" = "вступил(а) в чат";
-"qro_ops_joined_via_an_approved_join" = "вступил(а) по одобренному запросу";
-"qro_ops_joined_via_an_invite_link" = "вступил(а) по пригласительной ссылке";
-"qro_ops_joined_via_invite_link" = "вступил(а) по пригласительной ссылке {quote}";
 "qro_ops_jumped_to_message" = "Переход к сообщению выполнен";
 "qro_ops_kb" = "{n_1024} КБ";
 "qro_ops_keep" = "Оставить";
@@ -393,7 +378,6 @@
 "qro_ops_learn_more" = "Подробнее";
 "qro_ops_leave_no_trace_on_our" = "Не оставлять следов на наших серверах";
 "qro_ops_let_members_add_and_remove" = "Разрешить участникам добавлять и удалять чаты сообщества";
-"qro_ops_lifted_restrictions_on" = "снял(а) ограничения с {name}";
 "qro_ops_link_name" = "Название ссылки";
 "qro_ops_link_name_optional" = "Название ссылки (необязательно)";
 "qro_ops_links_by" = "Ссылки от {name}";
@@ -493,7 +477,6 @@
 "qro_ops_please_enter_your_two_step" = "Введите пароль двухэтапной проверки, чтобы завершить передачу.";
 "qro_ops_poll_results_dark_mode_wins" = "Результаты опроса: тёмная тема побеждает с большим отрывом.";
 "qro_ops_preset_message" = "Заготовленное сообщение";
-"qro_ops_promoted_to_administrator" = "назначил(а) {name} администратором";
 "qro_ops_purchase_refused_review_the_quote" = "Покупка отклонена. Проверьте цену и длину комментария, затем повторите.";
 "qro_ops_quick_replies_are_a_telegram" = "Быстрые ответы — функция Telegram Premium.";
 "qro_ops_quick_replies_need_a_live" = "Быстрым ответам нужно подключение к Telegram.";
@@ -520,7 +503,6 @@
 "qro_ops_reminders" = "Напоминания";
 "qro_ops_remove" = "Удалить: {title}";
 "qro_ops_remove_from_channel" = "Убрать из канала";
-"qro_ops_removed_as_administrator" = "снял(а) {name} с должности администратора";
 "qro_ops_replies_from_another_chat_cant" = "Ответы из другого чата нельзя отправить в секретные чаты.";
 "qro_ops_reply_options" = "Ответ на сообщение";
 "qro_ops_replying_from_another_chat" = "Ответ из другого чата";
@@ -543,8 +525,6 @@
 "qro_ops_retry_download" = "Повторить загрузку";
 "qro_ops_retry_loading_shared_media" = "Повторить загрузку общих медиа";
 "qro_ops_revoked" = "{base}, отозвано: {revoked}";
-"qro_ops_revoked_an_invite_link" = "отозвал(а) пригласительную ссылку";
-"qro_ops_revoked_invite_link" = "отозвал(а) пригласительную ссылку {quote}";
 "qro_ops_rolling" = "Бросаем…";
 "qro_ops_save_the_history_of_as" = "Сохраните историю чата «{title}» в виде файлов, которые можно открыть и хранить.";
 "qro_ops_save_your_account_information_contacts" = "Сохраните данные аккаунта, контакты, истории, чаты и медиа в виде файлов HTML или JSON.";
@@ -588,7 +568,6 @@
 "qro_ops_send_now" = "Отправить сейчас";
 "qro_ops_send_the_code_again" = "Отправить код ещё раз";
 "qro_ops_send_to_bot" = "Отправить боту";
-"qro_ops_send_when_online" = "отправить, когда я в сети";
 "qro_ops_send_without_sound" = "Отправить без звука";
 "qro_ops_sending" = "Отправляем…";
 "qro_ops_sending_contact" = "Отправляем контакт…";
@@ -630,8 +609,6 @@
 "qro_ops_stop" = "Остановить";
 "qro_ops_stop_sharing_live_location" = "Остановить передачу геопозиции";
 "qro_ops_stop_test" = "Остановить тест";
-"qro_ops_stopped_the_poll" = "остановил(а) опрос";
-"qro_ops_stopped_the_quiz" = "остановил(а) викторину";
 "qro_ops_storage_by_chat" = "Хранилище по чатам";
 "qro_ops_storage_usage" = "Использование хранилища";
 "qro_ops_stream_join_failed" = "Не удалось присоединиться к трансляции.";
@@ -695,7 +672,6 @@
 "qro_ops_video_call_again" = "Позвонить по видео снова";
 "qro_ops_video_connecting_tiles_fill_in" = "Видео подключается — плитки заполняются по мере передачи с камер.";
 "qro_ops_video_unavailable_no_camera_found" = "Видео недоступно — камера не найдена.";
-"qro_ops_view" = "Посмотреть";
 "qro_ops_view_release_on_github" = "Посмотреть выпуск на GitHub";
 "qro_ops_viewed" = " · Просмотрено";
 "qro_ops_voice_call" = "Голосовой звонок";

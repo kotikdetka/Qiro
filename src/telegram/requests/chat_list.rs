@@ -172,26 +172,42 @@ pub fn search_public_messages_by_tag(
     .to_string()
 }
 
+/// Which list of often used chats (`TopChatCategory`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TopChats {
+    People,
+    MiniApps,
+}
+
+impl TopChats {
+    fn td_type(self) -> &'static str {
+        match self {
+            Self::People => "topChatCategoryUsers",
+            Self::MiniApps => "topChatCategoryWebAppBots",
+        }
+    }
+}
+
 /// `getTopChats category:TopChatCategory limit:int32 = Chats;` (schema
-/// 1.8.67, line 11653): the "Frequent contacts" strip. tdesktop shows
-/// people (`topChatCategoryUsers`); `limit` is capped at 30 by TDLib.
-pub fn get_top_chats_users(extra: RequestId, limit: i32) -> String {
+/// 1.8.67, line 11653): the "Frequent contacts" strip or the "Apps you
+/// use" list; `limit` is capped at 30 by TDLib.
+pub fn get_top_chats(extra: RequestId, category: TopChats, limit: i32) -> String {
     json!({
         "@type": "getTopChats",
         "@extra": extra.as_extra(),
-        "category": { "@type": "topChatCategoryUsers" },
+        "category": { "@type": category.td_type() },
         "limit": limit,
     })
     .to_string()
 }
 
 /// `removeTopChat category:TopChatCategory chat_id:int53 = Ok;` (schema
-/// 1.8.67, line 11656): "Remove from Recent" on a frequent contact.
-pub fn remove_top_chat_users(extra: RequestId, chat_id: ChatId) -> String {
+/// 1.8.67, line 11656): "Remove from Recent" on a frequent contact or app.
+pub fn remove_top_chat(extra: RequestId, category: TopChats, chat_id: ChatId) -> String {
     json!({
         "@type": "removeTopChat",
         "@extra": extra.as_extra(),
-        "category": { "@type": "topChatCategoryUsers" },
+        "category": { "@type": category.td_type() },
         "chat_id": chat_id.0,
     })
     .to_string()

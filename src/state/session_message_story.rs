@@ -183,6 +183,103 @@ impl Session {
     }
 }
 
+impl Session {
+    /// What a checkout paid in Stars asks before it takes them, with
+    /// `**bold**` marks (tdesktop `SendCreditsConfirmText`).
+    pub fn stars_confirm_text(&self, form: &crate::telegram::envelope::PaymentFormData) -> String {
+        use crate::lang::format::unmarked;
+        use crate::lang::trn_with;
+        use crate::telegram::envelope::PaymentFormTypeData;
+        let title = unmarked(&form.product_title);
+        let seller_id = form.seller_bot_user_id;
+        let seller = self
+            .user(seller_id)
+            .map(|user| unmarked(&user.display_name()))
+            .unwrap_or_default();
+        match form.form_type {
+            PaymentFormTypeData::StarSubscription { star_count } => trn_with(
+                if self.is_bot_user(seller_id) {
+                    keys::CREDITS_BOX_OUT_SUBSCRIPTION_BOT
+                } else {
+                    keys::CREDITS_BOX_OUT_SUBSCRIPTION_BUSINESS
+                },
+                star_count,
+                &[("title", &title), ("recipient", &seller)],
+            ),
+            PaymentFormTypeData::Stars { star_count } => {
+                self.paid_media_confirm_text(star_count).unwrap_or_else(|| {
+                    trn_with(
+                        keys::CREDITS_BOX_OUT_SURE,
+                        star_count,
+                        &[("text", &title), ("bot", &seller)],
+                    )
+                })
+            }
+            _ => String::new(),
+        }
+    }
+
+    /// The question of a checkout that unlocks a paid photo or video.
+    fn paid_media_confirm_text(&self, stars: i64) -> Option<String> {
+        use crate::lang::format::unmarked;
+        use crate::lang::trn_with;
+        use crate::payment_invoice::InputInvoice;
+        let InputInvoice::Message {
+            chat_id,
+            message_id,
+        } = self.payments.checkout.invoice()?.invoice
+        else {
+            return None;
+        };
+        let message = self
+            .histories
+            .get(&chat_id.0)?
+            .messages
+            .get(&message_id.0)?;
+        let MessageContent::Action(action) = &message.content else {
+            return None;
+        };
+        let ServiceAction::PaidMedia { locked, .. } = action.as_ref() else {
+            return None;
+        };
+        let videos = locked.iter().filter(|item| item.duration > 0).count();
+        let photos = locked.len().saturating_sub(videos);
+        let many = |key, count: usize| {
+            let count = i64::try_from(count).unwrap_or(i64::MAX);
+            format!("**{}**", trn(key, count))
+        };
+        let many_photos = many(keys::CREDITS_BOX_OUT_PHOTOS, photos);
+        let many_videos = many(keys::CREDITS_BOX_OUT_VIDEOS, videos);
+        let media = match (photos, videos) {
+            (0 | 1, 0) => tr(keys::CREDITS_BOX_OUT_PHOTO).to_string(),
+            (_, 0) => many_photos,
+            (0, 1) => tr(keys::CREDITS_BOX_OUT_VIDEO).to_string(),
+            (0, _) => many_videos,
+            _ => tr_with(
+                keys::CREDITS_BOX_OUT_BOTH,
+                &[("photo", &many_photos), ("video", &many_videos)],
+            ),
+        };
+        let chat = self.chats.get(&chat_id.0)?;
+        let name = format!("**{}**", unmarked(&chat.title));
+        Some(
+            if matches!(chat.kind, crate::state::ChatKind::Private { .. }) {
+                trn_with(
+                    keys::CREDITS_BOX_OUT_MEDIA_USER,
+                    stars,
+                    &[("media", &media), ("user", &name)],
+                )
+            } else {
+                trn_with(
+                    keys::CREDITS_BOX_OUT_MEDIA,
+                    stars,
+                    &[("media", &media), ("chat", &name)],
+                )
+            },
+        )
+    }
+}
+
 /// Locked paid media, or the photo and video it turns into.
 fn is_paid_media_content(content: &MessageContent) -> bool {
     match content {

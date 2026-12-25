@@ -152,6 +152,7 @@ impl QiroApp {
         self.viewer.clip.play(item.message_id, player);
         if !looping {
             self.create_viewer_sliders(duration, cx);
+            self.start_video_ads(item);
         }
         self.ensure_viewer_session_tick(cx);
         cx.notify();
@@ -295,6 +296,7 @@ impl QiroApp {
     pub(in crate::ui) fn stop_viewer_video(&mut self) {
         let was_playing = self.viewer.clip.player().is_some();
         self.viewer.clip.stop();
+        self.viewer.extra.video_ad = Default::default();
         if was_playing && self.active_playback_id().is_none() {
             // The media-session tick that did this ends with the clip.
             qiro::media_session::publish(None);

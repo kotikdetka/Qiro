@@ -691,8 +691,29 @@ pub(crate) fn parse_groups_payload(
             ChatJoinResult::RequestSent,
         ))),
         "chatJoinResultGuardBotApprovalRequired" => Ok(EnvelopePayload::Groups(
-            GroupsPayload::JoinChatResult(ChatJoinResult::GuardBotApprovalRequired),
+            GroupsPayload::JoinChatResult(ChatJoinResult::GuardBotApprovalRequired {
+                bot_user_id: int53(value.get("bot_user_id"))?,
+                query_id: int64(value.get("query_id")).unwrap_or(0),
+            }),
         )),
+        "updateChatJoinResult" => {
+            use crate::state::JoinRequestResult;
+            let result = match value.pointer("/result/@type").and_then(Value::as_str) {
+                Some("chatJoinRequestResultApproved") => JoinRequestResult::Approved,
+                Some("chatJoinRequestResultDeclined") => JoinRequestResult::Declined,
+                _ => JoinRequestResult::Queued,
+            };
+            Ok(EnvelopePayload::Groups(
+                GroupsPayload::UpdateChatJoinResult {
+                    query_id: int64(value.get("query_id")).unwrap_or(0),
+                    chat_id: int53(value.get("chat_id"))
+                        .ok()
+                        .filter(|id| *id != 0)
+                        .map(ChatId),
+                    result,
+                },
+            ))
+        }
         "chatJoinResultDeclined" => Ok(EnvelopePayload::Groups(GroupsPayload::JoinChatResult(
             ChatJoinResult::Declined,
         ))),

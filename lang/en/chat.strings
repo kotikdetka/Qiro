@@ -47,6 +47,10 @@
 "lng_from_request_body" = "You received this message because you requested to join {name} on {date}.";
 "lng_from_request_title_group" = "Response to your join request";
 "lng_from_you" = "You";
+"lng_group_request_sent" = "You will be added to the group once an admin approves your request.";
+"lng_group_request_sent_channel" = "You will be added to the channel once its admins approve your request.";
+"lng_group_request_declined" = "Your request to join the group was declined.";
+"lng_group_request_declined_channel" = "Your request to join the channel was declined.";
 "lng_group_requests_none" = "There are no pending join requests.";
 "lng_group_requests_pending#one" = "{count} join request";
 "lng_group_requests_pending#other" = "{count} join requests";
@@ -718,7 +722,6 @@
 "qro_chat_link_style_invalid" = "This style was deleted or the link is invalid.";
 "qro_chat_link_video_chat_broken" = "This video chat link is broken.";
 "qro_chat_link_wallpaper_broken" = "This wallpaper link is broken.";
-"qro_chat_privacy_policy_link" = "The Telegram Privacy Policy is at https://telegram.org/privacy.";
 "qro_chat_sign_in_code_already" = "This is a sign-in code link. Codes are only used while signing in, and you are already signed in.";
 "qro_av_mic_error" = "Couldn't start the microphone: {raw}";
 "qro_av_mic_error_permission_linux" = "Qiro can't use the microphone: {raw}";
@@ -737,3 +740,17 @@
 "qro_chat_send_image" = "Send Image";
 "qro_chat_high_quality" = "High quality";
 "qro_chat_go_to_start" = "Go to start";
+"lng_approximate" = "appx.";
+"lng_repeated_daily" = "daily";
+"lng_repeated_weekly" = "weekly";
+"lng_repeated_biweekly" = "biweekly";
+"lng_repeated_monthly" = "monthly";
+"lng_repeated_every_month#one" = "{count}-monthly";
+"lng_repeated_every_month#other" = "{count}-monthly";
+"lng_repeated_yearly" = "yearly";
+"lng_scheduled_date" = "Scheduled for {date}";
+"lng_scheduled_date_until_online" = "Scheduled until online";
+"lng_scheduled_video_tip_title" = "Improving video…";
+"lng_scheduled_video_tip_text" = "The video will be published after it's optimized for the best viewing experience.";
+"lng_scheduled_video_published" = "Video Published.";
+"lng_scheduled_video_view" = "View";

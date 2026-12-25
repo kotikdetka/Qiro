@@ -166,6 +166,8 @@ pub enum RequestRollback {
     RecentSearchRemoved { chat_id: i64, index: usize },
     /// `removeTopChat`: the frequent contact and where it stood.
     TopChatRemoved { chat_id: i64, index: usize },
+    /// `removeTopChat` of an app you use, and where it stood.
+    RecentAppRemoved { chat_id: i64, index: usize },
     /// `setOption(disable_top_chats)`: the flag before, the one it showed,
     /// and the strip it cleared.
     TopChatsDisabled {
@@ -256,6 +258,10 @@ impl Session {
             }
             RequestRollback::TopChatRemoved { chat_id, index } => {
                 self.search.search.restore_top_chat(ChatId(chat_id), index);
+            }
+            RequestRollback::RecentAppRemoved { chat_id, index } => {
+                let tabs = &mut self.search.search.tabs;
+                tabs.restore_recent_app(ChatId(chat_id), index);
             }
             RequestRollback::TopChatsDisabled {
                 previous,

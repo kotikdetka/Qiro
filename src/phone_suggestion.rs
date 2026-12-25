@@ -48,7 +48,8 @@ mod tests {
     fn hide_request_names_the_phone_action() {
         let json = crate::telegram::requests_privacy::hide_suggested_action(
             crate::ids::RequestId(3),
-            crate::chatlist_suggestions::ACTION_PHONE,
+            &crate::chatlist_suggestions::SuggestionFacts::default()
+                .object(crate::chatlist_suggestions::ACTION_PHONE),
         );
         let v: serde_json::Value = serde_json::from_str(&json).unwrap();
         assert_eq!(v["@type"], "hideSuggestedAction");

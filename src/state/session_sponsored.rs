@@ -1,11 +1,63 @@
 //! Sponsored messages.
 use super::*;
+use crate::lang::{keys, tr};
 use crate::premium_hub::PremiumFeature;
 
 impl Session {
+    /// The answer of `joinChat` or `joinChatByInviteLink`.
+    pub(crate) fn apply_join_chat_result(
+        &mut self,
+        result: ChatJoinResult,
+        pending: Option<&PendingRequest>,
+    ) {
+        let Some(pending) = pending else { return };
+        match pending.purpose {
+            // `parity:platform-deep-links`: a deep-link invite. Success
+            // opens the chat, a guard bot's app opens for its check, the
+            // other variants surface as an honest note.
+            RequestPurpose::Chats(ChatsPurpose::DeepLinkJoin) => {
+                let Some(DeepLinkState::ResolvingChat { action, request }) =
+                    self.chats_state.deep_link_stage().cloned()
+                else {
+                    return;
+                };
+                if request != pending.id {
+                    return;
+                }
+                self.chats_state.enter_deep_link_stage(match result {
+                    ChatJoinResult::Success { chat_id } => DeepLinkState::ChatReady {
+                        chat_id,
+                        action,
+                        request,
+                    },
+                    ChatJoinResult::RequestSent => DeepLinkState::ShowText(
+                        tr(keys::Q_CORE_JOIN_REQUEST_SENT_THE_ADMINS_NEED_TO).into(),
+                    ),
+                    ChatJoinResult::GuardBotApprovalRequired {
+                        bot_user_id,
+                        query_id,
+                    } => {
+                        self.chats_state.end_deep_link_flow();
+                        self.bots.web_apps.joins.guard(bot_user_id, query_id, None);
+                        return;
+                    }
+                    ChatJoinResult::Declined => {
+                        DeepLinkState::ShowText(tr(keys::Q_CORE_THE_INVITE_WAS_DECLINED).into())
+                    }
+                });
+            }
+            RequestPurpose::JoinChat => {
+                if let Some(chat_id) = pending.chat_id {
+                    self.accept_join_chat_result(chat_id, result);
+                }
+            }
+            _ => {}
+        }
+    }
+
     /// Record a `joinChat` outcome. `Success` flips status optimistically;
-    /// `updateChatMember` confirms. The other variants keep the old status and
-    /// are logged (the UI shows a fixed note).
+    /// `updateChatMember` confirms. The other variants keep the old status:
+    /// a guard bot's app opens, or a toast tells the answer.
     pub fn accept_join_chat_result(&mut self, chat_id: ChatId, result: ChatJoinResult) {
         match result {
             ChatJoinResult::Success { .. } => {
@@ -15,6 +67,20 @@ impl Session {
                 self.note_channel_joined(chat_id);
             }
             other => {
+                let joins = &mut self.bots.web_apps.joins;
+                match other {
+                    ChatJoinResult::RequestSent => {
+                        joins.tell(chat_id, crate::state::JoinRequestResult::Queued)
+                    }
+                    ChatJoinResult::Declined => {
+                        joins.tell(chat_id, crate::state::JoinRequestResult::Declined)
+                    }
+                    ChatJoinResult::GuardBotApprovalRequired {
+                        bot_user_id,
+                        query_id,
+                    } => joins.guard(bot_user_id, query_id, Some(chat_id)),
+                    ChatJoinResult::Success { .. } => {}
+                }
                 self.diagnostics.record(Diagnostic {
                     category: "reducer",
                     type_name: Some("joinChat".into()),
@@ -22,7 +88,9 @@ impl Session {
                     seq: None,
                     note: match other {
                         ChatJoinResult::RequestSent => "join-request-sent",
-                        ChatJoinResult::GuardBotApprovalRequired => "join-guard-bot-approval",
+                        ChatJoinResult::GuardBotApprovalRequired { .. } => {
+                            "join-guard-bot-approval"
+                        }
                         ChatJoinResult::Declined => "join-declined",
                         ChatJoinResult::Success { .. } => "join-success",
                     },
@@ -476,7 +544,6 @@ impl Session {
         }
     }
 
-    /// Apply a `ReportSponsoredResult` for a finished `ReportChatSponsoredMessage`.
     /// Apply a `ReportSponsoredResult` for a finished `ReportChatSponsoredMessage`.
     /// `OptionRequired` arms the option picker; any other result closes it.
     pub fn accept_sponsored_report(

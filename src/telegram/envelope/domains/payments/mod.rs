@@ -56,6 +56,8 @@ pub enum PaymentsPayload {
     StarPackOptions(Vec<crate::star_packs::StarPack>),
     /// `updateOwnedStarCount`: the signed-in user's Stars balance changed.
     UpdateOwnedStarCount(crate::premium_hub::StarAmount),
+    /// `updateDefaultPaidReactionType`: who new Star reactions are shown as.
+    UpdateDefaultPaidSender(crate::paid_reaction::PaidSender),
     /// Answers of gift management and sending (`crate::gift_manage`).
     GiftManage(crate::gift_manage::GiftManagePayload),
     /// The read-only TON wallet's answers and updates (`crate::ton_wallet`).

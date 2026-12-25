@@ -21,7 +21,7 @@ impl QiroApp {
             &session.chat_list.suggestions,
             today.month,
             today.day,
-            session.premium_possible(),
+            &session.paid_facts(),
         )
     }
 
@@ -78,7 +78,23 @@ impl QiroApp {
             Suggestion::CheckPassword => {
                 self.navigate(Nav::Privacy, window, cx);
             }
-            Suggestion::UpgradePremium => self.navigate(Nav::Premium, window, cx),
+            Suggestion::LoginEmail { .. } => {
+                self.open_twofa(cx);
+                self.goto_twofa_view(super::dialogs::TwofaView::LoginEmail, window, cx);
+                cx.notify();
+            }
+            // tdesktop drops the offer once it was opened.
+            Suggestion::PremiumOffer { .. } => {
+                self.navigate(Nav::Premium, window, cx);
+                self.dismiss_suggestion(suggestion, cx);
+            }
+            Suggestion::PremiumExpiring { url } if url.is_empty() => {
+                self.open_link("https://t.me/premiumbot?start=status", cx);
+            }
+            Suggestion::PremiumExpiring { url } | Suggestion::Custom { url, .. } => {
+                self.open_link(url, cx);
+            }
+            Suggestion::LowStars { .. } => self.navigate(Nav::Stars, window, cx),
             Suggestion::CheckPhone => {}
         }
     }
@@ -171,6 +187,7 @@ impl QiroApp {
         let theme = cx.theme();
         let (muted, fill) = (theme.muted_foreground, theme.accent.opacity(0.1));
         let phone_check = matches!(suggestion, Suggestion::CheckPhone);
+        let can_hide = !matches!(suggestion, Suggestion::LoginEmail { can_hide: false });
         let tap = suggestion.clone();
         let dismiss = suggestion.clone();
         let keep = suggestion.clone();
@@ -187,7 +204,12 @@ impl QiroApp {
                     .role(gpui_kit::Role::Button)
                     .aria_label(title.clone())
             })
-            .child(div().text_sm().font_semibold().child(title))
+            .child(
+                div()
+                    .text_sm()
+                    .font_semibold()
+                    .child(crate::ui::earn::star_text(title)),
+            )
             .child(div().text_xs().text_color(muted).child(about))
             .when(!phone_check, |this| {
                 this.on_click(cx.listener(move |this, _, window, cx| {
@@ -233,7 +255,7 @@ impl QiroApp {
                 .rounded(px(16.))
                 .bg(fill)
                 .child(body)
-                .child(
+                .children(can_hide.then(|| {
                     Button::new("suggestion-dismiss")
                         .icon(IconName::X)
                         .ghost()
@@ -242,8 +264,8 @@ impl QiroApp {
                         .accessibility_label(tr(keys::Q_MISC_HIDE_SUGGESTION))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.dismiss_suggestion(&dismiss, cx);
-                        })),
-                )
+                        }))
+                }))
                 .into_any_element(),
         )
     }

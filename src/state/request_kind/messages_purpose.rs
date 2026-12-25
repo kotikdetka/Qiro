@@ -36,6 +36,9 @@ impl MessagesPurpose {
             | Self::OpenMessageContent
             | Self::GetChatSponsoredMessages
             | Self::ViewSponsoredMessages
+            | Self::GetVideoAds
+            | Self::ViewVideoAd
+            | Self::ClickVideoAd
             | Self::SearchShareChats
             | Self::SearchShareChatsOnServer
             | Self::GetChatAvailableMessageSenders => RequestKind::Lookup,
@@ -62,6 +65,7 @@ impl MessagesPurpose {
             | Self::DeletePollOption
             | Self::DeleteChatMessagesBySender
             | Self::ReportSupergroupSpam
+            | Self::ReportAntiSpamFalsePositive
             | Self::ReportMessageReactions
             | Self::DeleteMessageReactionsFromSender { .. }
             | Self::ResendMessages

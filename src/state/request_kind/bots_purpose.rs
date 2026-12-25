@@ -19,6 +19,7 @@ impl BotsPurpose {
             | Self::GetChatReplyMarkupMessage
             | Self::GetRecentInlineBots
             | Self::GetWebAppUrl { .. }
+            | Self::GetGuardBotWebAppUrl { .. }
             | Self::GetMainWebApp { .. }
             | Self::GetWebAppLinkUrl { .. }
             | Self::SearchWebApp { .. }

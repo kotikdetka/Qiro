@@ -292,6 +292,12 @@ pub fn get_premium_gift_payment_options(extra: RequestId) -> String {
     json!({"@type":"getPremiumGiftPaymentOptions","@extra":extra.as_extra()}).to_string()
 }
 
+/// `canSendGift`: whether a gift with `next_send_date` ahead can go already.
+pub fn can_send_gift(extra: RequestId, gift_id: i64) -> String {
+    json!({"@type":"canSendGift","@extra":extra.as_extra(),"gift_id":gift_id.to_string()})
+        .to_string()
+}
+
 /// `sendGift`: pays `star_count` (+ the upgrade) from the Stars balance.
 /// The text carries no entities (plain text only).
 pub fn send_gift(

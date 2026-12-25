@@ -49,6 +49,7 @@ impl QiroApp {
         self.settle_left_sends(cx);
         self.settle_scheduled_load(cx);
         self.settle_scheduled_deletes(cx);
+        self.video_notes_upkeep(cx);
         // A bot's Restart sends its /start once the unblock is answered.
         self.pump_bot_restart(cx);
         // The spam bar's report says "done" once both requests are answered.
@@ -115,6 +116,7 @@ impl QiroApp {
         // A Premium limit's toast (a full GIF list, too many pins): claimed
         // by the window of the last press, shown in that window.
         self.premium_limit_toast_upkeep(window, cx);
+        self.join_steps_upkeep(cx);
         self.gift_boxes_upkeep(window, cx);
         // A video chosen for an owned set finished downloading: its editor,
         // in the window the pick was made in.

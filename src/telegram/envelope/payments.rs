@@ -118,18 +118,21 @@ pub struct OrderInfoData {
     pub shipping_address: AddressData,
 }
 
-/// Slice P1: `paymentFormType*` (schema:4716–4730). Stars payments are
-/// parsed so the dialog can decline them honestly — the Stars
-/// credentials flow has no verified TDLib path in this slice. Unknown
+/// Slice P1: `paymentFormType*` (schema:4716–4730). Unknown
 /// future variants parse to `Unknown` (never `None`) so the pending
-/// request resolves and the dialog declines honestly instead of spinning
+/// request resolves and the dialog says so instead of spinning
 /// forever. The regular payload is boxed: `Stars`/`StarSubscription` carry
 /// almost nothing, which tripped clippy's `large_enum_variant` lint.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PaymentFormTypeData {
     Regular(Box<PaymentFormRegular>),
-    Stars { star_count: i64 },
-    StarSubscription,
+    Stars {
+        star_count: i64,
+    },
+    /// A monthly subscription paid in Stars.
+    StarSubscription {
+        star_count: i64,
+    },
     Unknown,
 }
 
@@ -433,7 +436,9 @@ pub(crate) fn parse_payment_form(value: &Value) -> Option<PaymentFormData> {
         "paymentFormTypeStars" => PaymentFormTypeData::Stars {
             star_count: int53(form_type_value.get("star_count")).unwrap_or(0),
         },
-        "paymentFormTypeStarSubscription" => PaymentFormTypeData::StarSubscription,
+        "paymentFormTypeStarSubscription" => PaymentFormTypeData::StarSubscription {
+            star_count: parse_star_subscription_pricing(form_type_value.get("pricing"))?.star_count,
+        },
         _ => PaymentFormTypeData::Unknown,
     };
     let product_info = value.get("product_info")?;

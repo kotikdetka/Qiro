@@ -297,7 +297,14 @@ impl<S: JsonSender> ConnectDriver<S> {
             }),
             None,
         );
-        let json = hide_suggested_action(extra, FIRST_TRANSFER_HINT);
+        let json = hide_suggested_action(
+            extra,
+            &self
+                .session
+                .chat_list
+                .suggestions
+                .object(FIRST_TRANSFER_HINT),
+        );
         self.send_json_request(extra, &json).map(|_| ())
     }
 

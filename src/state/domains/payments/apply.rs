@@ -309,6 +309,9 @@ impl Session {
             PaymentsPayload::Earn(payload) => self.apply_earn(payload, pending),
             PaymentsPayload::SuggestedPost(payload) => self.apply_suggested_post(payload),
             PaymentsPayload::GiftMarket(payload) => self.apply_gift_market(payload, pending),
+            PaymentsPayload::UpdateDefaultPaidSender(sender) => {
+                self.payments.paid.default_sender = Some(sender);
+            }
             PaymentsPayload::UpdateOwnedStarCount(amount) => {
                 // The subscriptions list carries its own copy of the balance.
                 if let Some(subs) = self.payments.star_subscriptions.data_mut() {

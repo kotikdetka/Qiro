@@ -24,7 +24,16 @@ pub struct SponsoredChatReportPage {
     pub options: Vec<ReportOption>,
 }
 
-/// The report of a sponsored chat (`reportSponsoredChat`). `Asking` leaves
+/// The ad a report is about: one found in the search or one over a
+/// channel's video.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReportedAd {
+    Chat(SponsoredChat),
+    Video { chat_id: ChatId, unique_id: i64 },
+}
+
+/// The report of an ad (`reportSponsoredChat`,
+/// `reportVideoMessageAdvertisement`). `Asking` leaves
 /// with the answer to `request`; closing the box leaves every stage.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum SponsoredChatReport {
@@ -33,13 +42,13 @@ pub enum SponsoredChatReport {
     /// An answer is on its way. `pages` are the steps walked so far: none
     /// for the first request, so no box shows yet.
     Asking {
-        ad: SponsoredChat,
+        ad: ReportedAd,
         pages: Vec<SponsoredChatReportPage>,
         request: RequestId,
     },
     /// The last page asks.
     Picking {
-        ad: SponsoredChat,
+        ad: ReportedAd,
         pages: Vec<SponsoredChatReportPage>,
     },
 }
@@ -105,7 +114,7 @@ impl SearchState {
 }
 
 impl Session {
-    /// The answer to `reportSponsoredChat`; only the one the report waits
+    /// The answer to a [`SponsoredChatReport`]; only the one the report waits
     /// for counts.
     pub(crate) fn accept_sponsored_chat_report(
         &mut self,
@@ -128,14 +137,25 @@ impl Session {
                 state.report = SponsoredChatReport::Picking { ad, pages };
             }
             ReportSponsoredResult::Ok => {
-                state.removed.insert(ad.chat_id);
+                match ad {
+                    ReportedAd::Chat(ad) => {
+                        state.removed.insert(ad.chat_id);
+                    }
+                    ReportedAd::Video { chat_id, unique_id } => {
+                        self.end_video_ad(chat_id, unique_id);
+                    }
+                }
                 self.messages.message_action_note.push(tr_with(
                     keys::REPORT_SPONSORED_REPORTED,
                     &[("link", tr(keys::REPORT_SPONSORED_REPORTED_LINK))],
                 ));
             }
             ReportSponsoredResult::AdsHidden => self.accept_sponsored_chats_hidden(),
-            ReportSponsoredResult::PremiumRequired => self.request_no_ads_preview(ad.chat_id),
+            ReportSponsoredResult::PremiumRequired => {
+                let (ReportedAd::Chat(SponsoredChat { chat_id, .. })
+                | ReportedAd::Video { chat_id, .. }) = ad;
+                self.request_no_ads_preview(chat_id);
+            }
             ReportSponsoredResult::Failed => self
                 .chats_state
                 .chat_action_error

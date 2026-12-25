@@ -54,6 +54,18 @@ pub fn get_web_app_url(extra: RequestId, bot_user_id: i64, url: &str, theme: Val
     .to_string()
 }
 
+/// `getGuardBotWebAppUrl`: the app in which a guard bot checks the join
+/// request `query_id` (`chatJoinResultGuardBotApprovalRequired`).
+pub fn get_guard_bot_web_app_url(extra: RequestId, query_id: i64, theme: Value) -> String {
+    json!({
+        "@type": "getGuardBotWebAppUrl",
+        "@extra": extra.as_extra(),
+        "query_id": query_id.to_string(),
+        "parameters": web_app_open_parameters(theme),
+    })
+    .to_string()
+}
+
 /// `getMainWebApp`: the bot's main app (profile "Open App", Apps tab,
 /// `t.me/bot?startapp=`).
 pub fn get_main_web_app(

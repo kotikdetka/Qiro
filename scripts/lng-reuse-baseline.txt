@@ -325,7 +325,6 @@ qro_ops_search
 qro_ops_send
 qro_ops_send_message_as
 qro_ops_send_now
-qro_ops_send_when_online
 qro_ops_send_without_sound
 qro_ops_show
 qro_ops_skip

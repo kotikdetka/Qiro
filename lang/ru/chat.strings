@@ -539,7 +539,6 @@
 "qro_chat_link_style_invalid" = "Этот стиль удалён или ссылка недействительна.";
 "qro_chat_link_video_chat_broken" = "Ссылка на видеочат повреждена.";
 "qro_chat_link_wallpaper_broken" = "Ссылка на обои повреждена.";
-"qro_chat_privacy_policy_link" = "Политика конфиденциальности Telegram: https://telegram.org/privacy.";
 "qro_chat_sign_in_code_already" = "Это ссылка с кодом входа. Коды используются только при входе, а вы уже вошли.";
 "qro_av_mic_error" = "Не удалось запустить микрофон: {raw}";
 "qro_av_mic_error_permission_linux" = "Qiro не может использовать микрофон: {raw}";

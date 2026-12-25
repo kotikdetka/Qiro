@@ -172,6 +172,8 @@ pub enum MessagesPurpose {
     DeleteChatMessagesBySender,
     /// Admin moderation from the delete box: `reportSupergroupSpam`.
     ReportSupergroupSpam,
+    /// Recent actions: `reportSupergroupAntiSpamFalsePositive`.
+    ReportAntiSpamFalsePositive,
     /// "Report reaction": `reportMessageReactions`.
     ReportMessageReactions,
     /// Admin moderation: `deleteMessageReactionsFromSender` (the who-reacted
@@ -242,6 +244,13 @@ pub enum MessagesPurpose {
     ToggleHasSponsoredMessagesEnabled,
     /// `clickChatSponsoredMessage`. Response is `ok`; fire-and-forget.
     ClickChatSponsoredMessage,
+    /// `getVideoMessageAdvertisements`: the ads over a channel's video.
+    /// Videos without them answer with an error nobody sees.
+    GetVideoAds,
+    /// `viewVideoMessageAdvertisement`. Response is `ok`; fire-and-forget.
+    ViewVideoAd,
+    /// `clickVideoMessageAdvertisement`. Response is `ok`; fire-and-forget.
+    ClickVideoAd,
     /// Share box: `searchChats` for the typed query. Response is `chats`;
     /// stored in `Session::share_search`.
     SearchShareChats,
@@ -321,6 +330,7 @@ flat_purposes!(Messages(MessagesPurpose) {
     ReportMessages,
     DeleteChatMessagesBySender,
     ReportSupergroupSpam,
+    ReportAntiSpamFalsePositive,
     ReportMessageReactions,
     GetWebPageInstantView,
     GetLinkPreview,
@@ -337,6 +347,9 @@ flat_purposes!(Messages(MessagesPurpose) {
     ViewSponsoredMessages,
     ToggleHasSponsoredMessagesEnabled,
     ClickChatSponsoredMessage,
+    GetVideoAds,
+    ViewVideoAd,
+    ClickVideoAd,
     SearchShareChats,
     SearchShareChatsOnServer,
     GetChatAvailableMessageSenders,

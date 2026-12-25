@@ -86,6 +86,8 @@ fn toast_kinds_push_a_toast_and_open_no_box(cx: &mut TestAppContext) {
         PremiumLimitKind::SavedGifs,
         PremiumLimitKind::SimilarChats,
         PremiumLimitKind::OwnedBots,
+        PremiumLimitKind::DownloadSpeed,
+        PremiumLimitKind::UploadSpeed,
     ]
     .into_iter()
     .enumerate()

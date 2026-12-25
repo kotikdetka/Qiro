@@ -6,6 +6,7 @@
 //! `preview.rs`.
 
 use super::feature_icons::feature_icon;
+use super::limit_box::value_text;
 use super::*;
 use gpui_kit::assets::IconName;
 use qiro::ids::FileId;
@@ -379,14 +380,14 @@ impl QiroApp {
                             .child(
                                 div()
                                     .text_color(muted)
-                                    .child(line.default_value.to_string()),
+                                    .child(value_text(line.kind, line.default_value)),
                             )
                             .child(Icon::new(IconName::ArrowRight).with_size(px(12.)))
                             .child(
                                 div()
                                     .font_semibold()
                                     .text_color(cx.theme().primary)
-                                    .child(format!("{} {}", line.premium_value, line.unit)),
+                                    .child(value_text(line.kind, line.premium_value)),
                             ),
                     ),
             );

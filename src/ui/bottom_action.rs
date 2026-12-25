@@ -148,12 +148,10 @@ impl QiroApp {
             BottomBar::JoinGroup | BottomBar::ApplyToJoin => {
                 // Only a send that went out gets its own wording: a failed
                 // one keeps `join_channel`'s error note.
-                if self.join_channel(chat_id, cx) {
-                    self.set_note(if bar == BottomBar::ApplyToJoin {
-                        StatusNote::silent(tr(keys::Q_MEDIA_JOIN_REQUEST_SENT))
-                    } else {
-                        StatusNote::silent(tr(keys::Q_MEDIA_JOINING_GROUP))
-                    });
+                // A request's own toast comes with Telegram's answer
+                // (`join_steps_upkeep`).
+                if self.join_channel(chat_id, cx) && bar == BottomBar::JoinGroup {
+                    self.set_note(StatusNote::silent(tr(keys::Q_MEDIA_JOINING_GROUP)));
                 }
             }
             BottomBar::JoinChannel | BottomBar::MuteUnmute { .. } => {}

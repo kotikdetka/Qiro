@@ -531,7 +531,6 @@
 "qro_core_folders_limit_reached#one" = "Достигнут предел: {count} папка.";
 "qro_core_folders_limit_reached#other" = "Достигнут предел: {count} папки.";
 "qro_core_follow_the_auction" = "следить за аукционом";
-"qro_core_for" = "{noun} на {when}";
 "qro_core_forwarded_from" = "Переслано от {title}";
 "qro_core_forwarded_messages_count#few" = "{count} пересланных сообщения";
 "qro_core_forwarded_messages_count#many" = "{count} пересланных сообщений";
@@ -576,6 +575,7 @@
 "qro_core_grapes" = "Виноград";
 "qro_core_greeting_message" = "приветственное сообщение";
 "qro_core_group_checklist" = "Общий список задач";
+"qro_core_h" = "{h} ч";
 "qro_core_h_ago" = "{age} ч назад";
 "qro_core_h_ago_2" = "{secs} ч назад";
 "qro_core_h_min" = "{h} ч {m} мин";
@@ -955,6 +955,7 @@
 "qro_core_restricted_until" = "ограничен до {until_date}";
 "qro_core_resume_recording" = "Продолжить запись";
 "qro_core_review_the_new_login" = "проверить новый вход";
+"qro_core_rich_message" = "Сообщение с оформлением";
 "qro_core_right_now" = "прямо сейчас";
 "qro_core_rolled" = "Выпало {value}";
 "qro_core_s_left" = "осталось {left} с";
@@ -1088,7 +1089,9 @@
 "qro_core_stat_views#other" = "{count} просмотра";
 "qro_core_stickers_arent_allowed_in_this_group" = "В этой группе нельзя отправлять стикеры.";
 "qro_core_story_chat_taken" = "звонок в этом чате использует его трансляцию";
+"qro_core_story_forwarded" = "пересылка";
 "qro_core_story_music" = "Музыка истории";
+"qro_core_story_reposted" = "репост";
 "qro_core_story_update_failed" = "Не удалось изменить историю: {err}";
 "qro_core_subscriptions_count#few" = "{count} подписки";
 "qro_core_subscriptions_count#many" = "{count} подписок";
@@ -1136,6 +1139,7 @@
 "qro_core_that_day_does_not_exist_in_the" = "В этом месяце нет такого дня.";
 "qro_core_that_folder_has_no_files_to_send" = "В этой папке нет файлов для отправки.";
 "qro_core_that_folder_has_too_many_files_for" = "В этой папке слишком много файлов для одного архива.";
+"qro_core_not_enough_stars" = "Недостаточно звёзд.";
 "qro_core_that_is_more_stars_than_one_message" = "Столько звёзд на одно сообщение отправить нельзя.";
 "qro_core_that_theme_file_could_not_be_read" = "Не удалось прочитать этот файл темы.";
 "qro_core_that_theme_file_has_an_error" = "В файле темы ошибка: {why}";
@@ -1239,7 +1243,6 @@
 "qro_core_this_gift_code_link_has_expired_or" = "Ссылка на подарочный код устарела или недействительна.";
 "qro_core_this_gift_has_been_exported_to_the" = "Этот подарок выведен в блокчейн и не может быть основным при создании.";
 "qro_core_this_gift_will_become_available_for_crafting" = "Этот подарок можно будет использовать для создания {day} в {time}.";
-"qro_core_this_invite_needs_a_guard_bots_approval" = "Сначала это приглашение должен одобрить бот-охранник.";
 "qro_core_this_key_cant_be_used_system_wide" = "Эту клавишу нельзя использовать во всей системе.";
 "qro_core_this_language_link_is_not_valid" = "Ссылка на язык недействительна.";
 "qro_core_this_link_isnt_supported_by_qiro" = "Qiro не поддерживает эту ссылку.";
@@ -1328,6 +1331,7 @@
 "qro_core_uses_count#one" = "{count} использование";
 "qro_core_uses_count#other" = "{count} использования";
 "qro_core_venue" = "📍 Место";
+"qro_core_story_viewed" = "просмотр";
 "qro_core_video_chat_invitation" = "📹 Приглашение в видеочат";
 "qro_core_video_from" = "Видео от {trim}";
 "qro_core_video_messages" = "Видеосообщения";

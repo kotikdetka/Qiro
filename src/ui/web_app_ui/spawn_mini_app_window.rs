@@ -171,6 +171,13 @@ impl QiroApp {
         let toggled = std::mem::take(&mut apps.attachment_menu_toggled);
         let found = std::mem::take(&mut apps.found);
         let data_sent = std::mem::take(&mut apps.data_sent);
+        let messages_sent = std::mem::take(&mut apps.messages_sent);
+        // The app sent its message: it is done (tdesktop closes it too).
+        if self.mini_apps.window.as_ref().is_some_and(|window| {
+            window.launch.launch_id != 0 && messages_sent.contains(&window.launch.launch_id)
+        }) {
+            self.close_mini_app_window(cx);
+        }
 
         if let Some(result) = open_result {
             match result {

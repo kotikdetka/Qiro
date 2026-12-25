@@ -69,6 +69,11 @@ impl QiroApp {
         // deterministic; otherwise (or with `QIRO_DEMO_REAL_PLAYER=1`,
         // to capture real playback and seeks) it really plays (with sound).
         self.open_media_viewer(ChatId(11), MessageId(204), cx);
+        // `QIRO_DEMO_VIDEO_AD=1`: an ad over the video that may be closed in
+        // four seconds; `=2`: one that may be closed now.
+        if let Ok(stage) = std::env::var("QIRO_DEMO_VIDEO_AD") {
+            self.demo_video_ad(if stage == "2" { 6000 } else { 1000 }, cx);
+        }
         if let Some(player) = self.viewer.clip.player() {
             // A seek there and back: the picture shown is the decoded
             // first one, after the seek path ran.

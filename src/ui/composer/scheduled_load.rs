@@ -2,9 +2,10 @@
 //! request that fills the open `ScheduledBox`) and its deletes.
 use super::*;
 use crate::ui::scheduled_box::ScheduledLoad;
-use crate::ui::status_note::StatusNote;
+use crate::ui::status_note::{NoteClick, StatusNote};
 use qiro::ids::RequestId;
 use qiro::lang::{keys, tr};
+use qiro::state::VideoNote;
 
 /// A scheduled message's delete that TDLib has not answered. Its row is
 /// already gone from the list; a refusal puts the list back from TDLib. It
@@ -95,6 +96,49 @@ impl QiroApp {
         let load = self.ask_scheduled_list();
         self.chat_ui.scheduled_box.resume(load);
         cx.notify();
+    }
+
+    /// Frame upkeep: a video Telegram converts first moved to the chat's
+    /// scheduled list (which opens, as in tdesktop), or went out.
+    pub(in crate::ui) fn video_notes_upkeep(&mut self, cx: &mut Context<Self>) {
+        if !self.windows.pressed_here() {
+            return;
+        }
+        let Some(live) = self.live.as_mut() else {
+            return;
+        };
+        for note in std::mem::take(&mut live.driver.session.messages.video_notes) {
+            match note {
+                VideoNote::Improving { chat_id } => {
+                    if self.session().and_then(|s| s.open_chat_id()) == Some(chat_id) {
+                        self.open_scheduled_dialog(cx);
+                    }
+                    let text = format!(
+                        "{}\n{}",
+                        tr(keys::SCHEDULED_VIDEO_TIP_TITLE),
+                        tr(keys::SCHEDULED_VIDEO_TIP_TEXT)
+                    );
+                    self.set_status_note(StatusNote::info(text), cx);
+                }
+                VideoNote::Published {
+                    chat_id,
+                    message_id,
+                } => {
+                    let text = format!(
+                        "{} {}",
+                        tr(keys::SCHEDULED_VIDEO_PUBLISHED),
+                        tr(keys::SCHEDULED_VIDEO_VIEW)
+                    );
+                    self.set_status_note(
+                        StatusNote::info(text).with_click(NoteClick::OpenMessage {
+                            chat_id,
+                            message_id,
+                        }),
+                        cx,
+                    );
+                }
+            }
+        }
     }
 
     /// Frame upkeep: the scheduled list's request answered.

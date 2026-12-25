@@ -271,6 +271,15 @@ impl QiroApp {
                 GiftEvent::Transferred(found) => done = Some(found),
                 GiftEvent::Deleted => deleted = true,
                 GiftEvent::PasswordReady => ready = true,
+                // Telegram Desktop `CheckMaybeGiftLocked`.
+                GiftEvent::Locked(reason) => cx.defer_in(window, move |_, window, cx| {
+                    window.open_alert_dialog(cx, move |alert, _, _| {
+                        alert
+                            .title(tr(keys::GIFT_LOCKED_TITLE))
+                            .description(reason.clone())
+                            .ok_text(tr(keys::BOX_OK))
+                    });
+                }),
             }
         }
         let field = &self.screen.payments.gift_export_password;

@@ -100,3 +100,43 @@ fn invite_check_confirm_cancel_and_stale_answers() {
     assert_eq!(recorder.snapshot().len(), before);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// An invite whose chat has a guard bot: the link's flow ends and the bot's
+/// check takes over.
+#[test]
+fn an_invite_with_a_guard_bot_hands_over_to_its_check() {
+    let (dir, prepared) = prepared_tmp(&MemorySecretStore::new());
+    let sink: Arc<dyn DiagnosticSink> = Arc::new(MemorySink::new());
+    let recorder = Arc::new(RecordingSender::new());
+    let seq = AtomicU64::new(0);
+    let mut driver = ready_driver(&recorder, prepared, &sink, &seq);
+    let action = DeepLinkAction::JoinInvite {
+        hash: "AbCd".into(),
+    };
+    let asked = driver.resolve_deep_link(action).unwrap().unwrap();
+    let info = json!({
+        "@type": "chatInviteLinkInfo", "@extra": asked.as_extra(), "title": "Guarded",
+        "member_count": 3, "type": {"@type": "inviteLinkChatTypeChannel"}
+    });
+    driver
+        .ingest(copy_and_parse(&info.to_string(), &seq, &sink).unwrap())
+        .unwrap();
+    let join = driver.confirm_deep_link_invite(asked).unwrap().unwrap();
+    let answer = json!({
+        "@type": "chatJoinResultGuardBotApprovalRequired", "@extra": join.as_extra(),
+        "bot_user_id": 42, "query_id": "9"
+    });
+    driver
+        .ingest(copy_and_parse(&answer.to_string(), &seq, &sink).unwrap())
+        .unwrap();
+    assert_eq!(driver.session.chats_state.deep_link_stage(), None);
+    assert_eq!(
+        driver.session.bots.web_apps.joins.take(),
+        vec![crate::state::JoinStep::OpenGuard {
+            bot_user_id: 42,
+            query_id: 9,
+            chat_id: None,
+        }]
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -39,39 +39,45 @@ use std::rc::Rc;
 
 /// M1: label for a scheduled message's planned send time
 /// (`messageSchedulingState`, schema 1.8.67 lines 5902/5905).
-pub(super) fn scheduled_message_label(message: &ParsedMessage, kind: ScheduleKind) -> String {
-    let noun = match kind {
-        ScheduleKind::Reminder => "reminder",
-        ScheduleKind::Schedule => "scheduled",
+pub(super) fn scheduled_message_label(message: &ParsedMessage) -> String {
+    let at = |send_date: i32, before: &str| {
+        let when = format_unix_date_time(i64::from(send_date));
+        let date = if before.is_empty() {
+            when.to_string()
+        } else {
+            format!("{before} {when}")
+        };
+        tr_with(keys::SCHEDULED_DATE, &[("date", &date)])
     };
     match message.scheduling_state {
         Some(MessageSchedulingState::SendAtDate {
             send_date,
             repeat_period,
         }) => {
-            let when = format_unix_date_time(send_date as i64);
             if repeat_period > 0 {
                 // tdesktop puts the period before the time ("daily 12:30").
-                tr_with(
-                    keys::Q_OPS_FOR,
-                    &[
-                        ("noun", noun),
-                        ("when", &when.to_string()),
-                        ("repeat_period_text", (repeat_period_text(repeat_period))),
-                    ],
-                )
+                at(send_date, &repeat_period_text(repeat_period))
             } else {
-                tr_with(
-                    keys::Q_CORE_FOR,
-                    &[("noun", noun), ("when", &when.to_string())],
-                )
+                at(send_date, "")
             }
         }
-        Some(MessageSchedulingState::SendWhenOnline) => {
-            tr(keys::Q_OPS_SEND_WHEN_ONLINE).to_string()
+        Some(MessageSchedulingState::SendWhenVideoProcessed { send_date }) => {
+            at(send_date, tr(keys::APPROXIMATE))
         }
-        None => noun.to_string(),
+        Some(MessageSchedulingState::SendWhenOnline) => {
+            tr(keys::SCHEDULED_DATE_UNTIL_ONLINE).to_string()
+        }
+        None => String::new(),
     }
+}
+
+/// Telegram converts the video first: neither its time nor its content
+/// changes until it goes out.
+fn converting(message: &ParsedMessage) -> bool {
+    matches!(
+        message.scheduling_state,
+        Some(MessageSchedulingState::SendWhenVideoProcessed { .. })
+    )
 }
 
 /// What a confirmed picker time applies to.
@@ -331,7 +337,16 @@ impl QiroApp {
                 self.resume_scheduled_dialog(cx);
             }
             ScheduleTarget::RescheduleSelected => {
-                for id in self.chat_ui.scheduled_box.take_selected() {
+                let fixed: Vec<MessageId> = self
+                    .session()
+                    .and_then(|s| {
+                        let rows = s.scheduled_in(s.open_chat_id()?);
+                        Some(rows.filter(|m| converting(m)).map(|m| m.id).collect())
+                    })
+                    .unwrap_or_default();
+                let mut ids = self.chat_ui.scheduled_box.take_selected();
+                ids.retain(|id| !fixed.contains(id));
+                for id in ids {
                     self.edit_scheduled_state(id, scheduling, cx);
                 }
                 self.resume_scheduled_dialog(cx);
@@ -642,7 +657,7 @@ impl QiroApp {
         for message in messages {
             let id = message.id;
             let preview = effective_content(&message.content, message.ephemeral.as_ref()).preview();
-            let label = scheduled_message_label(&message, kind);
+            let label = scheduled_message_label(&message);
             // M1: scheduled sends are the user's own — editing routes
             // through the same composer edit flow with `scheduled: true`
             // so `edit_snapshot` validates against the scheduled list.
@@ -653,6 +668,7 @@ impl QiroApp {
                 false,
                 &message.content,
             )
+            .filter(|_| !converting(&message))
             .map(|mut edit| {
                 edit.scheduled = true;
                 edit
@@ -664,18 +680,18 @@ impl QiroApp {
                 .justify_end()
                 .gap_2()
                 .pt_1();
-            actions = actions
-                .child(
-                    Button::new(format!("scheduled-send-now-{}", id.0))
-                        .label(tr(keys::Q_OPS_SEND_NOW))
-                        .secondary()
-                        .small()
-                        .rounded_full()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.edit_scheduled_state(id, ComposerScheduling::None, cx);
-                        })),
-                )
-                .child(
+            actions = actions.child(
+                Button::new(format!("scheduled-send-now-{}", id.0))
+                    .label(tr(keys::Q_OPS_SEND_NOW))
+                    .secondary()
+                    .small()
+                    .rounded_full()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.edit_scheduled_state(id, ComposerScheduling::None, cx);
+                    })),
+            );
+            if !converting(&message) {
+                actions = actions.child(
                     Button::new(format!("scheduled-reschedule-{}", id.0))
                         .label(tr(keys::Q_OPS_RESCHEDULE))
                         .secondary()
@@ -686,6 +702,7 @@ impl QiroApp {
                             this.close_kit_dialog_if_done(DialogKind::Scheduled, window, cx);
                         })),
                 );
+            }
             if let Some(edit) = edit {
                 actions = actions.child(
                     Button::new(format!("scheduled-edit-{}", id.0))

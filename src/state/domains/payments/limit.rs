@@ -34,14 +34,19 @@ impl Session {
     /// Show the box for `kind`, or its toast for the kinds tdesktop tells
     /// about with one.
     pub fn open_premium_limit(&mut self, kind: PremiumLimitKind, extra: i64) {
-        // The public links box lists the chats as they are now (tdesktop's
+        // The two boxes with a list show the chats as they are now (tdesktop's
         // `PublicsController::prepare` asks each time the box is made): an
         // earlier answer or failure is not reused.
-        if kind == PremiumLimitKind::PublicLinks {
-            let fetch = &mut self.groups.group_type.public_chats;
-            if !matches!(fetch, crate::state::PublicChatsFetch::Loading(_)) {
-                *fetch = crate::state::PublicChatsFetch::None;
-            }
+        let lists = &mut self.groups.group_type;
+        let fetch = match kind {
+            PremiumLimitKind::PublicLinks => Some(&mut lists.public_chats),
+            PremiumLimitKind::Channels => Some(&mut lists.inactive_chats),
+            _ => None,
+        };
+        if let Some(fetch) = fetch
+            && !matches!(fetch, crate::state::PublicChatsFetch::Loading(_))
+        {
+            *fetch = crate::state::PublicChatsFetch::None;
         }
         crate::premium_hub::limit_notice::raise(
             &mut self.payments.hub.limit_notice,
@@ -103,5 +108,38 @@ impl Session {
     /// else only where Premium can be bought.
     pub fn premium_badges_shown(&self) -> bool {
         self.my_is_premium() || self.premium_possible()
+    }
+
+    /// What the paid suggestions above the chat list show from.
+    pub fn paid_facts(&self) -> crate::chatlist_suggestions::PaidFacts {
+        let yearly_discount = self.payments.hub.premium_state.data().and_then(|state| {
+            state
+                .options
+                .iter()
+                .find(|plan| plan.months == 12 && plan.discount_percentage > 0)
+                .map(|plan| plan.discount_percentage)
+        });
+        let low_stars = self
+            .payments
+            .star_subscriptions
+            .data()
+            .filter(|subs| subs.required_star_count > 0)
+            .map(|subs| {
+                let chats: Vec<&str> = subs
+                    .subscriptions
+                    .iter()
+                    .filter(|sub| sub.is_expiring)
+                    .filter_map(|sub| self.chats.get(&sub.chat_id))
+                    .map(|chat| chat.title.as_str())
+                    .collect();
+                (subs.required_star_count, chats.join(", "))
+            })
+            .filter(|(_, chats)| !chats.is_empty());
+        crate::chatlist_suggestions::PaidFacts {
+            can_buy: self.premium_possible(),
+            is_premium: self.my_is_premium(),
+            yearly_discount,
+            low_stars,
+        }
     }
 }

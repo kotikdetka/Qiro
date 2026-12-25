@@ -68,3 +68,17 @@ qro_core_offer a verb on a button; lng_gift_offer_table_offer is the noun naming
 qro_media_emoji_symbols the emoji group of signs; lng_auction_preview_symbols_button is the patterns on a gift.
 qro_misc_preview a link preview; lng_bot_media_previews names a bot's profile tab.
 qro_money_duration how long a referral program lasts; lng_gift_offer_table_duration is the time left to answer an offer.
+qro_core_biweekly a choice in the repeat list; lng_repeated_* is the lowercase adverb inside a line.
+qro_core_daily a choice in the repeat list; lng_repeated_* is the lowercase adverb inside a line.
+qro_core_monthly_2 a choice in the repeat list; lng_repeated_* is the lowercase adverb inside a line.
+qro_core_weekly a choice in the repeat list; lng_repeated_* is the lowercase adverb inside a line.
+qro_core_yearly a choice in the repeat list; lng_repeated_* is the lowercase adverb inside a line.
+qro_core_monthly the name of a one-month Premium plan; lng_repeated_monthly says how often a message repeats.
+qro_money_tx_monthly how often a subscription is paid; lng_repeated_monthly says how often a message repeats.
+qro_media_emoji_set a heading; lng_admin_log_changed_emoji_set is the lowercase link inside a recent actions sentence.
+qro_media_sticker_set a window title; lng_admin_log_changed_stickers_set is the lowercase link inside a recent actions sentence.
+qro_misc_menu_view the View menu (a noun); lng_scheduled_video_view is a button that opens a message.
+qro_money_auction_view opens an auction; lng_scheduled_video_view shows a message.
+qro_people_change_info a permission switch; the lng_admin_log_* text is a noun in a list of changed rights.
+qro_people_send_photos a permission switch; the lng_admin_log_* text is a noun in a list of changed rights.
+qro_people_send_polls a permission switch; the lng_admin_log_* text is a noun in a list of changed rights.

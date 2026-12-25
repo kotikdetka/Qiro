@@ -170,6 +170,8 @@ impl WebApps {
         self.emoji_access.clear();
         self.data_sent.clear();
         self.phone_share.clear();
+        self.messages_sent.clear();
+        self.joins = Default::default();
         self.custom_requests.clear();
         self.custom_replies.clear();
     }
@@ -316,6 +318,11 @@ pub struct WebApps {
     /// One-shot: contact cards sent for `web_app_request_phone` that TDLib
     /// took or refused, oldest first, each with the request it answers.
     pub phone_share: Vec<PhoneShare>,
+    /// One-shot: launches whose app sent its message
+    /// (`updateWebAppMessageSent`): their windows close.
+    pub messages_sent: Vec<i64>,
+    /// Join requests a guard bot's app checks, and their decisions.
+    pub joins: crate::state::JoinSteps,
 }
 
 #[cfg(test)]
@@ -342,6 +349,8 @@ mod forget_tests {
             .push((RequestId(3), Err("no such app".to_string())));
         apps.attachment_menu_bot
             .push((RequestId(4), Err("no".to_string())));
+        apps.messages_sent.push(7);
+        apps.joins.guard(1, 2, None);
         apps.forget_answers();
         assert_eq!(apps, WebApps::default());
     }

@@ -549,7 +549,6 @@
 "qro_misc_video_note_mode" = "Режим видеосообщения";
 "qro_misc_video_note_not_sent_its_window_closed" = "Видеосообщение не отправлено — окно его чата закрылось";
 "qro_misc_video_recording_cancelled" = "Запись видео отменена";
-"qro_misc_view" = "Просмотреть";
 "qro_misc_view_contact" = "Просмотреть контакт";
 "qro_misc_view_photo" = "Просмотреть фото";
 "qro_misc_voice_message" = "голосовое сообщение";

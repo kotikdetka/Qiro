@@ -45,6 +45,9 @@ pub enum PremiumLimitKind {
     ActiveStories,
     WeeklyStories,
     MonthlyStories,
+    /// How many times faster files download with Premium.
+    DownloadSpeed,
+    UploadSpeed,
 }
 
 /// The free and the Premium value of one limit.
@@ -74,12 +77,14 @@ impl PremiumLimitKind {
             Self::ActiveStories | Self::WeeklyStories | Self::MonthlyStories => {
                 return "stories".to_string();
             }
+            Self::DownloadSpeed => return "download_limit".to_string(),
+            Self::UploadSpeed => return "upload_limit".to_string(),
         };
         format!("double_limits__{addition}")
     }
 
     /// Every kind, in the order of the "Doubled limits" page.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 16] = [
         Self::Channels,
         Self::Pins,
         Self::PinsArchive,
@@ -94,6 +99,8 @@ impl PremiumLimitKind {
         Self::ActiveStories,
         Self::WeeklyStories,
         Self::MonthlyStories,
+        Self::DownloadSpeed,
+        Self::UploadSpeed,
     ];
 
     /// Whether the "Doubled limits" page lists it (tdesktop
@@ -107,6 +114,8 @@ impl PremiumLimitKind {
                 | Self::ActiveStories
                 | Self::WeeklyStories
                 | Self::MonthlyStories
+                | Self::DownloadSpeed
+                | Self::UploadSpeed
         )
     }
 
@@ -116,7 +125,12 @@ impl PremiumLimitKind {
     pub fn shows_toast(self) -> bool {
         matches!(
             self,
-            Self::SavedGifs | Self::FavoriteStickers | Self::SimilarChats | Self::OwnedBots
+            Self::SavedGifs
+                | Self::FavoriteStickers
+                | Self::SimilarChats
+                | Self::OwnedBots
+                | Self::DownloadSpeed
+                | Self::UploadSpeed
         )
     }
 
@@ -127,6 +141,8 @@ impl PremiumLimitKind {
             Self::FavoriteStickers => Some("favorite_stickers_limit"),
             Self::SavedPins => Some("pinned_saved_messages_topic_count_max"),
             Self::OwnedBots => Some("owned_bot_count_max"),
+            Self::DownloadSpeed => Some("premium_download_speedup"),
+            Self::UploadSpeed => Some("premium_upload_speedup"),
             _ => None,
         }
     }
@@ -149,7 +165,7 @@ impl PremiumLimitKind {
             Self::ActiveStories => Some("premiumLimitTypeActiveStoryCount"),
             Self::WeeklyStories => Some("premiumLimitTypeWeeklyPostedStoryCount"),
             Self::MonthlyStories => Some("premiumLimitTypeMonthlyPostedStoryCount"),
-            Self::FileSize => None,
+            Self::FileSize | Self::DownloadSpeed | Self::UploadSpeed => None,
         }
     }
 
@@ -179,6 +195,7 @@ impl PremiumLimitKind {
             Self::ActiveStories => (3, 100),
             Self::WeeklyStories => (7, 700),
             Self::MonthlyStories => (30, 3000),
+            Self::DownloadSpeed | Self::UploadSpeed => (1, 10),
         };
         LimitPair {
             default_value,
@@ -203,23 +220,8 @@ impl PremiumLimitKind {
             Self::ActiveStories => tr(keys::Q_MONEY_PREMIUM_LIMIT_ACTIVE_STORIES),
             Self::WeeklyStories => tr(keys::Q_MONEY_PREMIUM_LIMIT_WEEKLY_STORIES),
             Self::MonthlyStories => tr(keys::Q_MONEY_PREMIUM_LIMIT_MONTHLY_STORIES),
-        }
-    }
-
-    /// Unit shown after the numbers on the "Doubled limits" page.
-    pub fn unit(self) -> &'static str {
-        match self {
-            Self::Pins | Self::PinsArchive => "chats",
-            Self::Caption => "characters",
-            Self::SavedGifs => "GIFs",
-            Self::Channels => "communities",
-            Self::PublicLinks => "links",
-            Self::FileSize => "GB",
-            Self::FavoriteStickers => "stickers",
-            Self::SavedPins => "chats",
-            Self::SimilarChats => "channels",
-            Self::OwnedBots => "bots",
-            Self::ActiveStories | Self::WeeklyStories | Self::MonthlyStories => "stories",
+            Self::DownloadSpeed => tr(keys::LIMIT_DOWNLOAD_TITLE),
+            Self::UploadSpeed => tr(keys::LIMIT_UPLOAD_TITLE),
         }
     }
 
@@ -338,7 +340,9 @@ pub fn limit_box_text(
         PremiumLimitKind::SavedGifs
         | PremiumLimitKind::FavoriteStickers
         | PremiumLimitKind::SimilarChats
-        | PremiumLimitKind::OwnedBots => return None,
+        | PremiumLimitKind::OwnedBots
+        | PremiumLimitKind::DownloadSpeed
+        | PremiumLimitKind::UploadSpeed => return None,
     };
     let message = match (upsell, alone) {
         (true, _) => format!("{first} {offer}"),
@@ -369,16 +373,6 @@ pub fn line_ratio(kind: PremiumLimitKind, pair: LimitPair, current: i64) -> f32 
         return 0.5;
     }
     (current as f32 / pair.premium_value as f32).clamp(0.05, 1.0)
-}
-
-/// The numbers as one cell of the "Doubled limits" page, `5 -> 10 chats`.
-pub fn pair_text(kind: PremiumLimitKind, pair: LimitPair) -> String {
-    format!(
-        "{} \u{2192} {} {}",
-        pair.default_value,
-        pair.premium_value,
-        kind.unit()
-    )
 }
 
 const MIB: u64 = 1024 * 1024;
@@ -552,7 +546,7 @@ pub fn bots_limit_notice(
 mod tests {
     use super::{
         BotsLimitNotice, LimitPair, LimitStore, PremiumLimitKind as Kind, bots_limit_notice,
-        kind_for_message, limit_box_text, line_ratio, pair_text, saved_list_full, shown_limit,
+        kind_for_message, limit_box_text, line_ratio, saved_list_full, shown_limit,
     };
 
     #[test]
@@ -650,16 +644,6 @@ mod tests {
         let ratio = line_ratio(Kind::Caption, pair, 1024);
         assert!((ratio - 0.25).abs() < 1e-6);
         assert_eq!(line_ratio(Kind::Caption, pair, 100_000), 1.0);
-        assert_eq!(
-            pair_text(
-                Kind::Pins,
-                LimitPair {
-                    default_value: 5,
-                    premium_value: 10
-                }
-            ),
-            "5 \u{2192} 10 chats"
-        );
     }
 
     #[test]

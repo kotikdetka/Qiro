@@ -426,7 +426,9 @@ impl QiroApp {
         let mut parts: Vec<AnyElement> = Vec::new();
         // Faded out, the controls stop taking the pointer: clicks, wheel
         // and double-clicks reach the media under them.
+        let ad = self.viewer_video_ad(&geometry, hidden, window, cx);
         if self.viewer_controls_gone() {
+            parts.extend(ad);
             parts.extend(ttl_badge);
             parts.extend(saved_toast);
             parts.push(key_focus);
@@ -605,6 +607,7 @@ impl QiroApp {
         parts.push(
             fade_controls(bottom_bar, "viewer-bottom-fade", fade_gen, hidden).into_any_element(),
         );
+        parts.extend(ad);
         parts.extend(drag_layer);
         parts.extend(ttl_badge);
         parts.extend(saved_toast);

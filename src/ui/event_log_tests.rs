@@ -6,7 +6,6 @@
 use crate::ui::admin_state::{EventLogAutoload, EventLogPoll};
 use crate::ui::app::QiroApp;
 use crate::ui::dialogs::group_admin_settings::GroupSettingsView;
-use crate::ui::event_log_rows::LogBody;
 use crate::ui::screenshot_demo::ScreenshotDemo;
 use crate::ui::shell::QiroShell;
 use gpui_kit::component::Root;
@@ -54,20 +53,28 @@ fn rows_run_oldest_first_with_the_message_each_action_concerns(cx: &mut TestAppC
             other => panic!("log not loaded: {other:?}"),
         };
         let chronological: Vec<_> = page.events.iter().rev().cloned().collect();
-        let entries = app.event_log_entries(&chronological);
+        let entries = app.event_log_entries(CHANNEL, &chronological);
         assert_eq!(entries.len(), chronological.len());
         assert!(entries.windows(2).all(|pair| pair[0].id < pair[1].id));
         assert!(entries[0].day.is_some(), "the first row opens its day");
         let labels = entries.iter().filter(|entry| entry.day.is_some()).count();
         assert!(labels >= 1 && labels < entries.len());
-        assert!(entries.iter().any(|entry| matches!(
-            &entry.body,
-            LogBody::Edited { original, new } if original == "Draft" && !new.is_empty()
-        )));
+        assert!(entries.iter().any(|entry| {
+            entry.shown.body.as_ref().is_some_and(|body| {
+                let former = body.quote.as_ref().map(|(_, text)| text.text.as_str());
+                former == Some("Draft") && !body.text.text.is_empty()
+            })
+        }));
         assert!(
             entries
                 .iter()
-                .all(|entry| entry.line.starts_with(&entry.actor))
+                .all(|entry| entry.shown.line.text.starts_with(&entry.actor))
+        );
+        assert!(
+            entries
+                .iter()
+                .any(|entry| entry.shown.false_positive.is_some()),
+            "a deletion by the anti-spam filter can be reported"
         );
     });
 }

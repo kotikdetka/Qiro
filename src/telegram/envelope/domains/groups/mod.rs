@@ -436,6 +436,13 @@ pub enum GroupsPayload {
     },
     /// `ChatJoinResult` — `joinChat` response.
     JoinChatResult(ChatJoinResult),
+    /// `updateChatJoinResult`: a request a guard bot checked was decided.
+    /// `chat_id` is known only for an approved one.
+    UpdateChatJoinResult {
+        query_id: i64,
+        chat_id: Option<ChatId>,
+        result: crate::state::JoinRequestResult,
+    },
     /// `canTransferOwnership` answer (TDLib 1.8.67, `schema/td_api.tl:8568`);
     /// honored only for the pending `CanTransferOwnership` purpose.
     CanTransferOwnershipResult { result: CanTransferOwnershipResult },

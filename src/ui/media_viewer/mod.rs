@@ -69,6 +69,9 @@ mod screen_cover;
 mod swipe_indicator;
 mod ttl_ui;
 mod video;
+mod video_ads;
+#[cfg(feature = "demo-capture")]
+mod video_ads_demo;
 mod video_extras;
 
 pub(in crate::ui) use cover::ViewerCover;
@@ -100,6 +103,8 @@ pub(super) struct ViewerExtra {
     pub(in crate::ui) copy: PhotoCopy,
     /// The real size of the shown picture file.
     pub(in crate::ui) file_pixels: file_pixels::FilePixels,
+    /// The ad over a channel's playing video.
+    pub(in crate::ui) video_ad: video_ads::ViewerAd,
 }
 
 /// Cmd+C on a photo: nothing under way, or the encode, whose task the item

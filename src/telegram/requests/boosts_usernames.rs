@@ -68,6 +68,10 @@ pub fn reorder_supergroup_active_usernames(
 
 /// `checkCreatedPublicChatsLimit` (schema/td_api.tl:12598) for chats with
 /// a username: an error when the limit is reached.
+pub fn get_inactive_supergroup_chats(extra: RequestId) -> String {
+    json!({"@type": "getInactiveSupergroupChats", "@extra": extra.0.to_string()}).to_string()
+}
+
 pub fn check_created_public_chats_limit(extra: RequestId) -> String {
     json!({
         "@type": "checkCreatedPublicChatsLimit",

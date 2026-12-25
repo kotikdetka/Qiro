@@ -344,7 +344,7 @@ impl MessageContent {
                 .filter_map(RichBlock::preview_text)
                 .next()
                 .map(|text| text.chars().take(PREVIEW_CHARS).collect())
-                .unwrap_or_else(|| "Rich message".to_string()),
+                .unwrap_or_else(|| tr(keys::Q_CORE_RICH_MESSAGE).to_string()),
             MessageContent::Photo(photo) if photo.caption.is_empty() => {
                 tr(keys::IN_DLG_PHOTO).into()
             }

@@ -299,7 +299,9 @@ fn a_reported_ad_walks_the_questions_and_goes_away() {
     commit_typed_search(&mut fx.driver, "alice");
     answer_last(&mut fx, "getSearchSponsoredChats", AD);
     let ad = fx.driver.session.search.search.shown_sponsored()[0].clone();
-    fx.driver.report_sponsored_chat(ad).unwrap();
+    fx.driver
+        .report_ad(crate::state::ReportedAd::Chat(ad))
+        .unwrap();
     let question = |title: &str| {
         format!(
             r#"{{"@type":"reportSponsoredResultOptionRequired","@extra":"EXTRA","title":"{title}","options":[{{"@type":"reportOption","id":"b3B0","text":"Spam"}}]}}"#
@@ -358,4 +360,54 @@ fn only_premium_turns_the_ads_off() {
         r#"{"@type":"ok","@extra":"EXTRA"}"#,
     );
     assert_eq!(shown_ads(&fx), 0);
+}
+
+#[test]
+fn the_apps_tab_lists_the_apps_in_use_and_takes_one_out() {
+    let mut fx = Fixture::new();
+    let apps = || GlobalSearchFilters::default().in_scope(SearchScope::Apps);
+    fx.driver.set_search_filters(apps()).unwrap();
+    let asked = fx.requests("getTopChats").pop().unwrap();
+    assert_eq!(asked["category"]["@type"], "topChatCategoryWebAppBots");
+    let extra = asked["@extra"].as_str().unwrap().to_string();
+    fx.feed(&format!(
+        r#"{{"@type":"chats","@extra":"{extra}","total_count":2,"chat_ids":[21,22]}}"#
+    ));
+    let recent = |fx: &Fixture| {
+        let tabs = &fx.driver.session.search.search.tabs;
+        tabs.recent_apps.data().cloned()
+    };
+    assert_eq!(recent(&fx), Some(vec![ChatId(21), ChatId(22)]));
+
+    // Taken out at once, put back where it stood when the server refuses.
+    fx.driver.remove_recent_app(ChatId(21)).unwrap();
+    assert_eq!(recent(&fx), Some(vec![ChatId(22)]));
+    let removal = fx.requests("removeTopChat").pop().unwrap();
+    assert_eq!(removal["category"]["@type"], "topChatCategoryWebAppBots");
+    let extra = removal["@extra"].as_str().unwrap().to_string();
+    fx.feed(&format!(
+        r#"{{"@type":"error","@extra":"{extra}","code":400,"message":"NO"}}"#
+    ));
+    assert_eq!(recent(&fx), Some(vec![ChatId(21), ChatId(22)]));
+
+    // The next visit asks again.
+    fx.driver
+        .set_search_filters(GlobalSearchFilters::default())
+        .unwrap();
+    fx.driver.set_search_filters(apps()).unwrap();
+    let mut asked = fx.requests("getTopChats");
+    asked.retain(|json| json["category"]["@type"] == "topChatCategoryWebAppBots");
+    assert_eq!(asked.len(), 2);
+}
+
+#[test]
+fn a_query_on_the_apps_tab_searches_chats_but_no_messages() {
+    let mut fx = Fixture::new();
+    fx.driver
+        .set_search_filters(GlobalSearchFilters::default().in_scope(SearchScope::Apps))
+        .unwrap();
+    commit_typed_search(&mut fx.driver, "game");
+    assert_eq!(fx.requests("searchChats").len(), 1);
+    assert_eq!(fx.requests("searchPublicChats").len(), 1);
+    assert!(fx.requests("searchMessages").is_empty());
 }

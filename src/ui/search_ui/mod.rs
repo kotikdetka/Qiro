@@ -420,6 +420,21 @@ impl QiroApp {
         cx.notify();
     }
 
+    /// "Remove from Recent" on an app you use (`removeTopChat`).
+    pub(in crate::ui) fn remove_recent_app(&mut self, chat_id: ChatId, cx: &mut Context<Self>) {
+        if let Some(live) = self.live.as_mut() {
+            if let Err(err) = live.driver.remove_recent_app(chat_id) {
+                self.set_note(StatusNote::error(user_error_for(
+                    keys::Q_NOTES_FAILED_REMOVE_RECENT,
+                    &err,
+                )));
+            }
+        } else if let Some(session) = self.demo_session.as_mut() {
+            session.search.search.tabs.remove_recent_app(chat_id);
+        }
+        cx.notify();
+    }
+
     /// "Suggest frequent contacts" (Privacy) and "Remove all & Disable".
     pub(crate) fn set_top_chats_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
         if let Some(live) = self.live.as_mut() {
@@ -886,13 +901,14 @@ mod match_ranges;
 mod peer_row;
 mod search_results;
 mod sponsored_chats;
+pub(in crate::ui) use sponsored_chats::AdMenu;
 mod tab_results;
 mod tab_strip;
 mod top_people;
 mod top_people_demo;
 use match_ranges::match_ranges;
-pub(in crate::ui) use peer_row::{peer_status, search_section_heading};
-use peer_row::{public_line, search_section_link};
+use peer_row::public_line;
+pub(in crate::ui) use peer_row::{peer_status, search_section_heading, search_section_link};
 
 #[cfg(test)]
 #[cfg(feature = "demo-capture")]

@@ -9,7 +9,7 @@ use crate::state::{
 };
 use crate::telegram::requests::{
     check_chat_username, check_created_public_chats_limit, disable_all_supergroup_usernames,
-    reorder_supergroup_active_usernames, set_supergroup_username,
+    get_inactive_supergroup_chats, reorder_supergroup_active_usernames, set_supergroup_username,
     upgrade_basic_group_chat_to_supergroup_chat,
 };
 
@@ -113,6 +113,30 @@ impl<S: JsonSender> ConnectDriver<S> {
             return Ok(None);
         }
         self.load_created_public_chats()
+    }
+
+    /// `getInactiveSupergroupChats` for the joined communities limit box
+    /// (tdesktop `InactiveController::prepare`), and its Retry.
+    pub fn load_inactive_chats(&mut self) -> Result<Option<RequestId>, ConnectSendError> {
+        if !self.chats_path_active() {
+            self.session.groups.group_type.inactive_chats = PublicChatsFetch::Failed;
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        if matches!(
+            self.session.groups.group_type.inactive_chats,
+            PublicChatsFetch::Loading(_)
+        ) {
+            return Ok(None);
+        }
+        let extra = self
+            .session
+            .request(purpose(GroupTypePurpose::GetInactiveChats), None);
+        self.session.groups.group_type.inactive_chats = PublicChatsFetch::Loading(extra);
+        let sent = self.send_json_request(extra, &get_inactive_supergroup_chats(extra));
+        if sent.is_err() {
+            self.session.groups.group_type.inactive_chats = PublicChatsFetch::Failed;
+        }
+        sent.map(Some)
     }
 
     /// Revoke from the limit box: the chat loses its link and every

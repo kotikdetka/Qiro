@@ -28,3 +28,14 @@
 "qro_search_my_chats" = "My chats";
 "qro_search_all_types" = "All types";
 "qro_search_messages_hint" = "Search messages";
+"lng_bot_apps_popular" = "Grossing apps";
+"lng_bot_apps_which" = "Which apps are included here? {link}";
+"lng_bot_apps_which_link" = "Learn >";
+"lng_bot_apps_your" = "Apps you use";
+"lng_popular_apps_info_title" = "Top Mini Apps";
+"lng_popular_apps_info_text" = "This catalogue ranks mini apps based on their daily revenue, measured in Stars. To be listed, developers must set their main mini apps in {bot} (as described {link}), have over **1,000** daily users, and earn a daily revenue above **1,000** Stars, based on the weekly average.";
+"lng_popular_apps_info_here" = "here";
+"lng_popular_apps_info_url" = "https://core.telegram.org/bots/webapps#launching-the-main-mini-app";
+"lng_popular_apps_info_confirm" = "Understood";
+"lng_search_global_results" = "Global search results";
+"lng_popular_apps_info_bot" = "@BotFather";

@@ -19,6 +19,12 @@ impl Session {
                     &[("code", &err.code.to_string())],
                 ));
             }
+            Some(RequestPurpose::RemoveRecentApp) => {
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_CORE_COULD_NOT_REMOVE_THE_RECENT_SEARCH_ERROR,
+                    &[("code", &err.code.to_string())],
+                ));
+            }
             Some(RequestPurpose::RemoveTopChat | RequestPurpose::SetTopChatsDisabled) => {
                 self.chats_state.chat_action_error.push(tr_with(
                     keys::Q_CORE_COULD_NOT_UPDATE_FREQUENT_CONTACTS_ERROR,
@@ -41,6 +47,16 @@ impl Session {
             }
             Some(RequestPurpose::GetTopChats) => {
                 self.search.search.top_chats.failed(
+                    pending.map(|p| p.id),
+                    tr_with(
+                        keys::Q_OPS_ERR_ERROR_CODE,
+                        &[("code", &err.code.to_string())],
+                    ),
+                    false,
+                );
+            }
+            Some(RequestPurpose::GetRecentApps) => {
+                self.search.search.tabs.recent_apps.failed(
                     pending.map(|p| p.id),
                     tr_with(
                         keys::Q_OPS_ERR_ERROR_CODE,

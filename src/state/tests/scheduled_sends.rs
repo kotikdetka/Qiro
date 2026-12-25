@@ -132,3 +132,52 @@ fn failed_scheduled_send_stays_in_the_scheduled_list() {
         "the draft stays"
     );
 }
+
+/// An ordinary video send that Telegram converts first: it was in the chat
+/// while it uploaded, waits in the scheduled list, and both steps are told.
+#[test]
+fn a_video_telegram_converts_first_waits_in_the_scheduled_list() {
+    let (mut session, sink) = session();
+    let seq = AtomicU64::new(0);
+    apply_json(
+        &mut session,
+        &seq,
+        &sink,
+        &format!(
+            r#"{{"@type":"updateNewMessage","message":{}}}"#,
+            message(-1, false, true)
+        ),
+    );
+    assert_eq!(history_ids(&session), vec![-1]);
+    let saved = message(1_048_580, true, false).replacen(
+        "messageSchedulingStateSendAtDate",
+        "messageSchedulingStateSendWhenVideoProcessed",
+        1,
+    );
+    apply_json(
+        &mut session,
+        &seq,
+        &sink,
+        &format!(
+            r#"{{"@type":"updateMessageSendSucceeded","old_message_id":-1,"message":{saved}}}"#
+        ),
+    );
+    assert_eq!(history_ids(&session), Vec::<i64>::new());
+    assert_eq!(scheduled_ids(&session), vec![1_048_580]);
+    apply_json(
+        &mut session,
+        &seq,
+        &sink,
+        r#"{"@type":"updateVideoPublished","chat_id":7,"message_id":50}"#,
+    );
+    assert_eq!(
+        session.messages.video_notes,
+        vec![
+            VideoNote::Improving { chat_id: ChatId(7) },
+            VideoNote::Published {
+                chat_id: ChatId(7),
+                message_id: MessageId(50),
+            },
+        ]
+    );
+}

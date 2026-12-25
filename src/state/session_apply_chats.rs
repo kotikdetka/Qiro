@@ -738,6 +738,11 @@ impl Session {
             }
             return;
         }
+        if pending.map(|p| p.purpose) == Some(RequestPurpose::GetRecentApps) {
+            let recent = &mut self.search.search.tabs.recent_apps;
+            recent.answered(pending.map(|p| p.id), chat_ids);
+            return;
+        }
         // `getRecommendedChats`: the Channels tab's list, not a query answer.
         if pending.map(|p| p.purpose) == Some(RequestPurpose::GetRecommendedChats) {
             self.search

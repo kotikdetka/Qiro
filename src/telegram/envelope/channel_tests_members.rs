@@ -146,11 +146,14 @@ fn join_chat_results_parse_without_invented_variants() {
         ("chatJoinResultRequestSent", ChatJoinResult::RequestSent),
         (
             "chatJoinResultGuardBotApprovalRequired",
-            ChatJoinResult::GuardBotApprovalRequired,
+            ChatJoinResult::GuardBotApprovalRequired {
+                bot_user_id: 42,
+                query_id: 7,
+            },
         ),
         ("chatJoinResultDeclined", ChatJoinResult::Declined),
     ] {
-        let json = format!(r#"{{"@type":"{ctor}"}}"#);
+        let json = format!(r#"{{"@type":"{ctor}","bot_user_id":42,"query_id":"7"}}"#);
         let env = parse_envelope(&json).unwrap();
         match env.payload {
             EnvelopePayload::Groups(GroupsPayload::JoinChatResult(result)) => {

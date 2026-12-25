@@ -1,10 +1,2 @@
 // Recent actions (tdesktop history/admin_log wording).
-"qro_admin_log_edited_message" = "Изменённое сообщение:";
-"qro_admin_log_deleted_message" = "Удалённое сообщение:";
-"qro_admin_log_pinned_message" = "Закреплённое сообщение:";
-"qro_admin_log_unpinned_message" = "Откреплённое сообщение";
-"qro_admin_log_invited" = "Пригласил(а) {name}";
-"qro_admin_log_banned" = "Заблокировал(а) {name}";
-"qro_admin_log_unbanned" = "Разблокировал(а) {name}";
-"qro_admin_log_restricted" = "Ограничил(а) {name}";
 "qro_admin_log_loading_older" = "Загрузка более ранних действий…";

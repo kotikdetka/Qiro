@@ -43,6 +43,13 @@ impl SponsoredAbout {
         }
     }
 
+    pub(super) fn for_video(ad: &qiro::video_ads::VideoAd) -> Self {
+        Self {
+            advertiser: advertiser_lines(&ad.sponsor.info, &ad.additional_info),
+            place: AdPlace::Channel,
+        }
+    }
+
     pub(super) fn for_search(ad: &qiro::state::SponsoredChat) -> Self {
         Self {
             advertiser: advertiser_lines(&ad.sponsor_info, &ad.additional_info),

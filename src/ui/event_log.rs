@@ -7,7 +7,7 @@
 use super::admin_state::{EventLogAutoload, EventLogPage, EventLogPoll, EventLogSearch};
 use super::app::QiroApp;
 use super::dialogs::group_admin_settings::GroupSettingsView;
-use super::event_log_rows::{LogEntry, render_entry};
+use super::event_log_rows::LogEntry;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
@@ -523,7 +523,7 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let chronological: Vec<_> = page.events.iter().rev().cloned().collect();
-        let entries: Rc<Vec<LogEntry>> = Rc::new(self.event_log_entries(&chronological));
+        let entries: Rc<Vec<LogEntry>> = Rc::new(self.event_log_entries(chat_id, &chronological));
         let ids: Vec<i64> = entries.iter().map(|entry| entry.id).collect();
         let state = self.admin.event_log_rows.list().clone();
         self.admin.event_log_rows.sync(ids);
@@ -551,9 +551,13 @@ impl QiroApp {
             self.defer_screen(cx, move |this, cx| this.load_more_event_log(chat_id, cx));
         }
         let rows = Rc::clone(&entries);
+        let app = cx.weak_entity();
         let rows_list = list(state, move |ix, _, cx| {
             rows.get(ix)
-                .map(|entry| render_entry(entry, cx))
+                .and_then(|entry| {
+                    app.update(cx, |this, cx| this.event_log_row(chat_id, entry, cx))
+                        .ok()
+                })
                 .unwrap_or_else(|| div().into_any_element())
         })
         .size_full();

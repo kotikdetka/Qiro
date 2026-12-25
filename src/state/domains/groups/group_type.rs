@@ -16,6 +16,8 @@ pub enum GroupTypePurpose {
     CheckPublicChatsLimit,
     /// `getCreatedPublicChats` for the limit box's list.
     GetCreatedPublicChats,
+    /// `getInactiveSupergroupChats` for the joined communities limit box.
+    GetInactiveChats,
     /// `disableAllSupergroupUsernames`.
     DisableAllUsernames,
 }
@@ -50,7 +52,8 @@ pub enum UsernameCheck {
     Failed { chat_id: ChatId, username: String },
 }
 
-/// The owned public chats of the limit box.
+/// The chats a limit box lists: the owned public ones, or the least
+/// active ones.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum PublicChatsFetch {
     #[default]
@@ -145,6 +148,8 @@ pub struct GroupTypeState {
     /// (`PublicGroupsUnavailable`).
     pub public_unavailable: HashSet<i64>,
     pub public_chats: PublicChatsFetch,
+    /// The least active chats, for the joined communities limit box.
+    pub inactive_chats: PublicChatsFetch,
     pub revoke: PublicLinkStage,
     /// The usernames list's last refused toggle, by chat id.
     pub toggle_error: Option<(ChatId, UsernameToggleError)>,
@@ -301,13 +306,22 @@ impl Session {
         });
     }
 
-    /// `getCreatedPublicChats` for the limit box; `true` when ours.
+    /// `getInactiveSupergroupChats` or `getCreatedPublicChats` for a limit
+    /// box; `true` when ours.
     pub(crate) fn apply_created_public_chats(
         &mut self,
         chat_ids: &[ChatId],
         pending: Option<&PendingRequest>,
     ) -> bool {
-        if group_type_purpose(pending) != Some(GroupTypePurpose::GetCreatedPublicChats) {
+        let purpose = group_type_purpose(pending);
+        if purpose == Some(GroupTypePurpose::GetInactiveChats) {
+            let list = &mut self.groups.group_type.inactive_chats;
+            if pending.is_some_and(|p| *list == PublicChatsFetch::Loading(p.id)) {
+                *list = PublicChatsFetch::Loaded(chat_ids.to_vec());
+            }
+            return true;
+        }
+        if purpose != Some(GroupTypePurpose::GetCreatedPublicChats) {
             return false;
         }
         let public: Vec<ChatId> = chat_ids
@@ -365,6 +379,12 @@ impl Session {
                     && self.groups.group_type.public_chats == PublicChatsFetch::Loading(pending.id)
                 {
                     self.groups.group_type.public_chats = PublicChatsFetch::Failed;
+                }
+            }
+            Some(GroupTypePurpose::GetInactiveChats) => {
+                let list = &mut self.groups.group_type.inactive_chats;
+                if pending.is_some_and(|p| *list == PublicChatsFetch::Loading(p.id)) {
+                    *list = PublicChatsFetch::Failed;
                 }
             }
             _ => {}

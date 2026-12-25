@@ -35,6 +35,8 @@ pub enum ChatMenuKind {
     /// A row of the search's Recent list: the same entry menu, whose last
     /// two rows take out this chat or all of them.
     Recent,
+    /// An app of "Apps you use": the same menu, one removal row.
+    RecentApp,
 }
 
 /// Which row of the chat menu has its submenu open.
@@ -66,6 +68,14 @@ impl ChatMenuState {
     pub fn recent(chat_id: ChatId, position: Point<Pixels>) -> Self {
         Self {
             kind: ChatMenuKind::Recent,
+            ..Self::at(chat_id, position)
+        }
+    }
+
+    /// The menu of a row in the search's "Apps you use".
+    pub fn recent_app(chat_id: ChatId, position: Point<Pixels>) -> Self {
+        Self {
+            kind: ChatMenuKind::RecentApp,
             ..Self::at(chat_id, position)
         }
     }

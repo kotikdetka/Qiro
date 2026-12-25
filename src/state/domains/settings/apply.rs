@@ -253,6 +253,17 @@ impl Session {
                     }
                 }
             }
+            SettingsPayload::UpdateSpeedLimit { is_upload } => {
+                use crate::premium_limits::PremiumLimitKind;
+                self.open_premium_limit(
+                    if is_upload {
+                        PremiumLimitKind::UploadSpeed
+                    } else {
+                        PremiumLimitKind::DownloadSpeed
+                    },
+                    0,
+                );
+            }
             SettingsPayload::UpdateContactCloseBirthdays { users } => {
                 // A new list (also an empty one) re-enables the suggestion.
                 self.chat_list.suggestions.close_birthdays = users;

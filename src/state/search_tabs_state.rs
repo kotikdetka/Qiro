@@ -50,7 +50,7 @@ impl PublicPostLimits {
         let (hours, minutes) = (minutes / 60, minutes % 60);
         let span = match (hours, minutes) {
             (0, m) => tr_with(keys::Q_CORE_MIN, &[("m", &m.to_string())]),
-            (h, 0) => format!("{h} h"),
+            (h, 0) => tr_with(keys::Q_CORE_H, &[("h", &h.to_string())]),
             (h, m) => tr_with(
                 keys::Q_CORE_H_MIN,
                 &[("h", &h.to_string()), ("m", &m.to_string())],
@@ -81,6 +81,8 @@ pub struct SearchTabsState {
     /// `getRecommendedChats`, shown under "Recommended channels": asked
     /// once per session; a failed one is asked again at the next visit.
     pub recommended: crate::state::fetch::Fetch<Vec<ChatId>>,
+    /// "Apps you use" of the Apps tab, asked again at every visit.
+    pub recent_apps: crate::state::fetch::Fetch<Vec<ChatId>>,
     /// `next_offset` of the newest page of the open query; empty = no more.
     pub next_offset: String,
     /// The next page: asked once, and a refused or failed one waits for
@@ -96,6 +98,23 @@ impl SearchTabsState {
     pub(crate) fn reset_paging(&mut self) {
         self.next_offset.clear();
         self.paging = SearchPaging::Idle;
+    }
+
+    /// Takes an app out of "Apps you use"; where it stood, if it was there.
+    pub fn remove_recent_app(&mut self, chat_id: ChatId) -> Option<usize> {
+        let list = self.recent_apps.data_mut()?;
+        let index = list.iter().position(|id| *id == chat_id)?;
+        list.remove(index);
+        Some(index)
+    }
+
+    /// Puts it back (the server refused `removeTopChat`).
+    pub(crate) fn restore_recent_app(&mut self, chat_id: ChatId, index: usize) {
+        if let Some(list) = self.recent_apps.data_mut()
+            && !list.contains(&chat_id)
+        {
+            list.insert(index.min(list.len()), chat_id);
+        }
     }
 
     pub fn has_more(&self) -> bool {
@@ -354,6 +373,11 @@ mod tests {
         assert_eq!(
             limits.unlock_line().as_deref(),
             Some("A free search unlocks in 2 h 5 min")
+        );
+        limits.next_free_in = 7_200;
+        assert_eq!(
+            limits.unlock_line().as_deref(),
+            Some("A free search unlocks in 2 h")
         );
     }
 

@@ -184,6 +184,56 @@ pub fn report_sponsored_chat(
     .to_string()
 }
 
+/// `getVideoMessageAdvertisements`: the ads to show while a video plays.
+pub fn get_video_message_advertisements(
+    extra: RequestId,
+    chat_id: ChatId,
+    message_id: i64,
+) -> String {
+    json!({
+        "@type": "getVideoMessageAdvertisements",
+        "@extra": extra.as_extra(),
+        "chat_id": chat_id.0,
+        "message_id": message_id,
+    })
+    .to_string()
+}
+
+/// `viewVideoMessageAdvertisement`: the ad over a video is on screen.
+pub fn view_video_message_advertisement(extra: RequestId, unique_id: i64) -> String {
+    json!({
+        "@type": "viewVideoMessageAdvertisement",
+        "@extra": extra.as_extra(),
+        "advertisement_unique_id": unique_id,
+    })
+    .to_string()
+}
+
+/// `clickVideoMessageAdvertisement`: the user opened the ad over a video.
+pub fn click_video_message_advertisement(extra: RequestId, unique_id: i64) -> String {
+    json!({
+        "@type": "clickVideoMessageAdvertisement",
+        "@extra": extra.as_extra(),
+        "advertisement_unique_id": unique_id,
+    })
+    .to_string()
+}
+
+/// `reportVideoMessageAdvertisement`; an empty `option_id` starts the report.
+pub fn report_video_message_advertisement(
+    extra: RequestId,
+    unique_id: i64,
+    option_id: &str,
+) -> String {
+    json!({
+        "@type": "reportVideoMessageAdvertisement",
+        "@extra": extra.as_extra(),
+        "advertisement_unique_id": unique_id,
+        "option_id": option_id,
+    })
+    .to_string()
+}
+
 /// `clickChatSponsoredMessage` (TDLib 1.8.67). Sent when the user opens a
 /// sponsored message's sponsor link/button (`is_media_click = false`) or its
 /// media (`is_media_click = true`). `from_fullscreen` is true when the media

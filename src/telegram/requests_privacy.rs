@@ -366,11 +366,11 @@ pub fn hide_check_password_suggestion(extra: RequestId) -> String {
 
 /// `hideSuggestedAction` (schema 1.8.67, :13365) for a parameterless
 /// suggested action, by constructor name.
-pub fn hide_suggested_action(extra: RequestId, action: &str) -> String {
+pub fn hide_suggested_action(extra: RequestId, action: &Value) -> String {
     json!({
         "@type": "hideSuggestedAction",
         "@extra": extra.as_extra(),
-        "action": {"@type": action},
+        "action": action,
     })
     .to_string()
 }
@@ -555,7 +555,7 @@ mod b13_tests {
         assert_eq!(v["inactive_session_ttl_days"], 90);
         let v = parse(hide_suggested_action(
             RequestId(7),
-            "suggestedActionSetProfilePhoto",
+            &json!({"@type": "suggestedActionSetProfilePhoto"}),
         ));
         assert_eq!(v["@type"], "hideSuggestedAction");
         assert_eq!(v["action"]["@type"], "suggestedActionSetProfilePhoto");

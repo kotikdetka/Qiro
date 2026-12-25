@@ -147,6 +147,7 @@ mod submit;
 mod supergroup_facts;
 mod topic_history;
 mod unread_revision;
+mod video_ads;
 mod view_book;
 pub use session_forum::{FORUM_COLUMN_COLLAPSE_BELOW, FORUM_COLUMN_WIDTH, ForumColumn};
 mod session_forward;
@@ -176,6 +177,7 @@ mod session_service;
 mod session_share;
 mod session_similar;
 pub use session_similar::*;
+mod join_steps;
 mod session_sponsored;
 mod session_stickers;
 mod session_stories;
@@ -236,6 +238,7 @@ pub use history_trim::{
 };
 pub use history_types::*;
 pub use info_types::*;
+pub use join_steps::{JoinRequestResult, JoinStep, JoinSteps};
 pub use login_url::*;
 pub use map_thumbs::{
     MAP_THUMB_HEIGHT, MAP_THUMB_SCALE, MAP_THUMB_WIDTH, MAP_THUMB_ZOOM, MapKey, MapThumbs,
@@ -316,6 +319,7 @@ pub use supergroup_facts::*;
 pub use thread_types::*;
 pub use topic_history::*;
 pub use updates_sync::*;
+pub use video_ads::*;
 pub use view_book::{ViewBook, ViewStage};
 pub use web_app_types::*;
 

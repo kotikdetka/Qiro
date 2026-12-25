@@ -31,6 +31,11 @@ pub(crate) enum NoteClick {
     /// Put back the emoji status a change replaced (tdesktop's "Emoji
     /// status set. Undo").
     UndoEmojiStatus(qiro::emoji_status_selector::StatusUndo),
+    /// Open this message in its chat ("Video Published. View").
+    OpenMessage {
+        chat_id: qiro::ids::ChatId,
+        message_id: qiro::ids::MessageId,
+    },
 }
 
 impl NoteClick {

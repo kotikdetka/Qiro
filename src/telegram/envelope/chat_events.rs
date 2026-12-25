@@ -1,93 +1,180 @@
 use super::*;
 use serde_json::Value;
 
-/// Phase D3c: `chatEventAction` (TDLib 1.8.67, schema lines 7764–7928).
-/// The 16 high-value constructors are typed below; every other
-/// constructor maps to `Unsupported` carrying its constructor name, so
-/// the UI renders an honest generic row instead of invented details.
-/// (The schema has no `chatEventInviteLinkCreated` — link creation has
-/// no event constructor in 1.8.67.)
+/// A message inside a `chatEvent*` action.
 #[derive(Debug, Clone, PartialEq)]
-pub enum ChatEventAction {
-    /// `chatEventMessageEdited` (line 7764). `text` is a short excerpt of
-    /// the new message's text (empty for non-text content).
-    MessageEdited {
-        message_id: i64,
-        text: String,
-        /// The text before the edit (`old_message`).
-        old_text: String,
-    },
-    /// `chatEventMessageDeleted` (line 7767).
-    MessageDeleted { message_id: i64, text: String },
-    /// `chatEventMessagePinned` (line 7770).
-    MessagePinned { message_id: i64, text: String },
-    /// `chatEventMessageUnpinned` (line 7773).
-    MessageUnpinned { message_id: i64, text: String },
-    /// `chatEventPollStopped` (line 7776) — a poll was stopped by the
-    /// event's actor. `is_quiz` distinguishes TGX's
-    /// `EventLogPollStopped` / `EventLogQuizStopped` copy; it degrades
-    /// to `false` when the embedded `message` can't be parsed.
-    PollStopped { is_quiz: bool },
-    /// `chatEventMemberJoined` (line 7779).
-    MemberJoined,
-    /// `chatEventMemberJoinedByInviteLink` (line 7782).
-    MemberJoinedByInviteLink {
-        invite_link: String,
-        invite_link_name: String,
-    },
-    /// `chatEventMemberJoinedByRequest` (line 7785).
-    MemberJoinedByRequest {
-        approver_user_id: i64,
-        invite_link: String,
-    },
-    /// `chatEventMemberInvited` (line 7788). The invitee's resulting
-    /// status is carried for honest phrasing ("invited"/"added").
-    MemberInvited {
-        user_id: i64,
-        status: ChannelMemberStatus,
-    },
-    /// `chatEventMemberPromoted` (line 7794).
-    MemberPromoted {
-        user_id: i64,
-        old_status: ChannelMemberStatus,
-        new_status: ChannelMemberStatus,
-    },
-    /// `chatEventMemberRestricted` (line 7797). Covers restrictions,
-    /// bans, and their reversals (old/new statuses distinguish them).
-    MemberRestricted {
-        member_id: MessageSender,
-        old_status: ChannelMemberStatus,
-        new_status: ChannelMemberStatus,
-    },
-    /// `chatEventDescriptionChanged` (line 7812).
-    DescriptionChanged {
-        old_description: String,
-        new_description: String,
-    },
-    /// `chatEventPhotoChanged` (line 7830).
-    PhotoChanged,
-    /// `chatEventTitleChanged` (line 7842).
-    TitleChanged {
-        old_title: String,
-        new_title: String,
-    },
-    /// `chatEventInviteLinkEdited` (line 7886).
-    InviteLinkEdited {
-        old_url: String,
-        old_name: String,
-        new_url: String,
-        new_name: String,
-    },
-    /// `chatEventInviteLinkRevoked` (line 7889).
-    InviteLinkRevoked { url: String, name: String },
-    /// `chatEventInviteLinkDeleted` (line 7892).
-    InviteLinkDeleted { url: String, name: String },
-    /// Any other `chatEvent*` constructor — the schema defines 53 (lines
-    /// 7764–7928); the remainder render as generic rows.
-    Unsupported { type_name: String },
+pub struct EventMessage {
+    pub id: i64,
+    /// Who sent it; `None` when TDLib's object names nobody.
+    pub sender: Option<MessageSender>,
+    pub content: MessageContent,
+    /// The files its media names: an edit that swaps the media changes them.
+    pub files: Vec<crate::ids::FileId>,
 }
 
-/// Phase D3c: `chatEvent` (TDLib 1.8.67, `schema/td_api.tl:7935`):
+/// `emojiStatus`: what the log draws of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EventEmojiStatus {
+    pub custom_emoji_id: i64,
+    /// 0 when it never expires.
+    pub expiration_date: i32,
+}
+
+/// `ChatEventAction` (`schema/td_api.tl`): every constructor the schema
+/// has. One a newer TDLib adds is `Unsupported` with its name.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ChatEventAction {
+    MessageEdited {
+        old: Box<EventMessage>,
+        new: Box<EventMessage>,
+    },
+    MessageDeleted {
+        message: Box<EventMessage>,
+        /// The anti-spam filter deleted it and the admin may say it was
+        /// wrong.
+        can_report_false_positive: bool,
+    },
+    MessagePinned(Box<EventMessage>),
+    MessageUnpinned(Box<EventMessage>),
+    PollStopped(Box<EventMessage>),
+    MemberJoined,
+    MemberJoinedByInviteLink {
+        link: Option<Box<ParsedChatInviteLink>>,
+        via_folder: bool,
+    },
+    MemberJoinedByRequest {
+        approver_user_id: i64,
+        /// `None` for a request sent from the public chat itself.
+        link: Option<Box<ParsedChatInviteLink>>,
+    },
+    MemberInvited {
+        user_id: i64,
+        status: MemberStatus,
+    },
+    MemberLeft,
+    MemberPromoted {
+        user_id: i64,
+        old_status: MemberStatus,
+        new_status: MemberStatus,
+    },
+    /// Restrictions, bans and their reversals.
+    MemberRestricted {
+        member_id: MessageSender,
+        old_status: MemberStatus,
+        new_status: MemberStatus,
+        /// When the ban ends; 0 for never, or when it is no ban.
+        banned_until: i32,
+    },
+    MemberTagChanged {
+        user_id: i64,
+        old: String,
+        new: String,
+    },
+    MemberSubscriptionExtended {
+        user_id: i64,
+        until: i32,
+    },
+    AvailableReactionsChanged(ChatAvailableReactions),
+    BackgroundChanged,
+    DescriptionChanged {
+        old: String,
+        new: String,
+    },
+    EmojiStatusChanged {
+        old: Option<EventEmojiStatus>,
+        new: Option<EventEmojiStatus>,
+    },
+    LinkedChatChanged {
+        new_chat_id: i64,
+    },
+    /// The new address; `None` when the location was removed.
+    LocationChanged(Option<String>),
+    MessageAutoDeleteTimeChanged {
+        old: i32,
+        new: i32,
+    },
+    PermissionsChanged {
+        old: ChatPermissions,
+        new: ChatPermissions,
+    },
+    PhotoChanged {
+        removed: bool,
+    },
+    SlowModeDelayChanged(i32),
+    StickerSetChanged {
+        new_set_id: i64,
+    },
+    CustomEmojiStickerSetChanged {
+        new_set_id: i64,
+    },
+    TitleChanged {
+        new: String,
+    },
+    UsernameChanged {
+        old: String,
+        new: String,
+    },
+    ActiveUsernamesChanged {
+        old: Vec<String>,
+        new: Vec<String>,
+    },
+    AccentColorChanged {
+        old_color: i32,
+        new_color: i32,
+        old_emoji: i64,
+        new_emoji: i64,
+    },
+    /// Colour ids are -1 when the profile has none.
+    ProfileAccentColorChanged {
+        old_color: i32,
+        new_color: i32,
+        old_emoji: i64,
+        new_emoji: i64,
+    },
+    HasProtectedContentToggled(bool),
+    InvitesToggled(bool),
+    IsAllHistoryAvailableToggled(bool),
+    HasAggressiveAntiSpamToggled(bool),
+    SignMessagesToggled(bool),
+    ShowMessageSenderToggled(bool),
+    AutomaticTranslationToggled(bool),
+    InviteLinkEdited {
+        old: Option<Box<ParsedChatInviteLink>>,
+        new: Option<Box<ParsedChatInviteLink>>,
+    },
+    InviteLinkRevoked(Option<Box<ParsedChatInviteLink>>),
+    InviteLinkDeleted(Option<Box<ParsedChatInviteLink>>),
+    VideoChatCreated,
+    VideoChatEnded,
+    VideoChatMuteNewParticipantsToggled(bool),
+    VideoChatParticipantIsMutedToggled {
+        participant_id: MessageSender,
+        is_muted: bool,
+    },
+    VideoChatParticipantVolumeLevelChanged {
+        participant_id: MessageSender,
+        /// Hundredths of a percent, 1 to 20000.
+        volume_level: i32,
+    },
+    IsForumToggled(bool),
+    ForumTopicCreated(Option<Box<ForumTopicInfoUpdate>>),
+    ForumTopicEdited {
+        old: Option<Box<ForumTopicInfoUpdate>>,
+        new: Option<Box<ForumTopicInfoUpdate>>,
+    },
+    ForumTopicToggleIsClosed(Option<Box<ForumTopicInfoUpdate>>),
+    ForumTopicToggleIsHidden(Option<Box<ForumTopicInfoUpdate>>),
+    ForumTopicDeleted(Option<Box<ForumTopicInfoUpdate>>),
+    /// Unpinned when there is no new topic.
+    ForumTopicPinned {
+        old: Option<Box<ForumTopicInfoUpdate>>,
+        new: Option<Box<ForumTopicInfoUpdate>>,
+    },
+    Unsupported {
+        type_name: String,
+    },
+}
+
 /// `chatEvent id:int64 date:int32 member_id:MessageSender action:ChatEventAction = ChatEvent;`
 #[derive(Debug, Clone, PartialEq)]
 pub struct ParsedChatEvent {
@@ -97,164 +184,266 @@ pub struct ParsedChatEvent {
     pub action: ChatEventAction,
 }
 
-/// Longest message text kept for a log entry's message bubble.
-const MESSAGE_EXCERPT_CHARS: usize = 1000;
-
-/// Phase D3c: text excerpt of a `message` object inside a
-/// `chatEvent*` action (edited/deleted/pinned). Only `messageText`
-/// content yields text; anything else is an empty string so the UI
-/// falls back to an honest media-neutral phrasing.
-pub(crate) fn chat_event_message_excerpt(message: Option<&Value>) -> (i64, String) {
-    let message = match message {
-        Some(message) => message,
-        None => return (0, String::new()),
-    };
-    let id = int53(message.get("id")).unwrap_or(0);
-    let raw = message
-        .get("content")
-        .filter(|content| content.get("@type").and_then(Value::as_str) == Some("messageText"))
-        .and_then(|content| content.get("text"))
-        .and_then(|text| text.get("text"))
-        .and_then(Value::as_str)
-        .unwrap_or("");
-    let mut excerpt: String = raw.chars().take(MESSAGE_EXCERPT_CHARS).collect();
-    if raw.chars().count() > MESSAGE_EXCERPT_CHARS {
-        excerpt.push('…');
-    }
-    (id, excerpt)
+fn event_message(value: Option<&Value>) -> Box<EventMessage> {
+    let (content, files) = parse_content(value.and_then(|message| message.get("content")));
+    Box::new(EventMessage {
+        id: value
+            .and_then(|message| int53(message.get("id")).ok())
+            .unwrap_or(0),
+        sender: value.and_then(|message| parse_message_sender(message.get("sender_id")).ok()),
+        content,
+        files: files.iter().map(|file| file.id).collect(),
+    })
 }
 
-/// Phase D3c: `chatEventAction` object → typed action. The 17 handled
-/// constructors (schema lines 7764/7767/7770/7773/7776/7779/7782/7785/
-/// 7788/7794/7797/7812/7830/7842/7886/7889/7892) parse their fields; every
-/// other constructor degrades to `ChatEventAction::Unsupported` with its
-/// constructor name (never invented details).
-pub(crate) fn parse_chat_event_action(value: Option<&Value>) -> ChatEventAction {
-    let value = match value {
-        Some(value) => value,
-        None => {
-            return ChatEventAction::Unsupported {
-                type_name: String::new(),
-            };
-        }
-    };
-    let type_name = value
-        .get("@type")
+fn event_emoji_status(value: Option<&Value>) -> Option<EventEmojiStatus> {
+    let status = value.filter(|value| !value.is_null())?;
+    let kind = status.get("type")?;
+    let custom_emoji_id =
+        int64(kind.get("custom_emoji_id")).or_else(|| int64(kind.get("model_custom_emoji_id")))?;
+    Some(EventEmojiStatus {
+        custom_emoji_id,
+        expiration_date: int_field(status, "expiration_date"),
+    })
+}
+
+fn int_field(value: &Value, field: &str) -> i32 {
+    int53(value.get(field)).unwrap_or(0).sat_i32()
+}
+
+fn id_field(value: &Value, field: &str) -> i64 {
+    int53(value.get(field)).unwrap_or(0)
+}
+
+/// An int64 id, sent as a string.
+fn long_field(value: &Value, field: &str) -> i64 {
+    int64(value.get(field)).unwrap_or(0)
+}
+
+fn bool_field(value: &Value, field: &str) -> bool {
+    value.get(field).and_then(Value::as_bool).unwrap_or(false)
+}
+
+fn string_field(value: &Value, field: &str) -> String {
+    value
+        .get(field)
         .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_owned();
-    let member_status = |value: Option<&Value>| {
-        parse_channel_member_status(value)
-            .map(|(status, _)| status)
-            .unwrap_or(ChannelMemberStatus::Unknown)
+        .unwrap_or_default()
+        .to_owned()
+}
+
+fn strings_field(value: &Value, field: &str) -> Vec<String> {
+    value
+        .get(field)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|name| name.as_str().map(str::to_owned))
+        .collect()
+}
+
+/// `chatEventAction` object → typed action.
+pub(crate) fn parse_chat_event_action(value: Option<&Value>) -> ChatEventAction {
+    use ChatEventAction as A;
+    let Some(value) = value else {
+        return A::Unsupported {
+            type_name: String::new(),
+        };
     };
-    let invite_link_url_name = |value: Option<&Value>| {
-        parse_chat_invite_link(value)
-            .map(|link| (link.invite_link, link.name))
-            .unwrap_or_default()
-    };
-    let string_field = |value: &Value, field: &str| {
+    let message = |field: &str| event_message(value.get(field));
+    let status =
+        |field: &str| parse_member_status(value.get(field)).unwrap_or(MemberStatus::Unknown);
+    let link = |field: &str| parse_chat_invite_link(value.get(field)).map(Box::new);
+    let topic = |field: &str| {
         value
             .get(field)
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned()
+            .and_then(parse_forum_topic_info)
+            .map(Box::new)
     };
+    let sender = |field: &str| {
+        parse_message_sender(value.get(field)).unwrap_or(MessageSender::User { user_id: 0 })
+    };
+    let permissions = |field: &str| parse_chat_permissions(value.get(field)).unwrap_or_default();
+    let flag = |field: &str| bool_field(value, field);
+    let text = |field: &str| string_field(value, field);
+    let is_set = |field: &str| value.get(field).is_some_and(|value| !value.is_null());
+    let type_name = string_field(value, "@type");
     match type_name.as_str() {
-        "chatEventMessageEdited" => {
-            let (message_id, text) = chat_event_message_excerpt(value.get("new_message"));
-            let (_, old_text) = chat_event_message_excerpt(value.get("old_message"));
-            ChatEventAction::MessageEdited {
-                message_id,
-                text,
-                old_text,
+        "chatEventMessageEdited" => A::MessageEdited {
+            old: message("old_message"),
+            new: message("new_message"),
+        },
+        "chatEventMessageDeleted" => A::MessageDeleted {
+            message: message("message"),
+            can_report_false_positive: flag("can_report_anti_spam_false_positive"),
+        },
+        "chatEventMessagePinned" => A::MessagePinned(message("message")),
+        "chatEventMessageUnpinned" => A::MessageUnpinned(message("message")),
+        "chatEventPollStopped" => A::PollStopped(message("message")),
+        "chatEventMemberJoined" => A::MemberJoined,
+        "chatEventMemberJoinedByInviteLink" => A::MemberJoinedByInviteLink {
+            link: link("invite_link"),
+            via_folder: flag("via_chat_folder_invite_link"),
+        },
+        "chatEventMemberJoinedByRequest" => A::MemberJoinedByRequest {
+            approver_user_id: id_field(value, "approver_user_id"),
+            link: link("invite_link"),
+        },
+        "chatEventMemberInvited" => A::MemberInvited {
+            user_id: id_field(value, "user_id"),
+            status: status("status"),
+        },
+        "chatEventMemberLeft" => A::MemberLeft,
+        "chatEventMemberPromoted" => A::MemberPromoted {
+            user_id: id_field(value, "user_id"),
+            old_status: status("old_status"),
+            new_status: status("new_status"),
+        },
+        "chatEventMemberRestricted" => A::MemberRestricted {
+            member_id: sender("member_id"),
+            old_status: status("old_status"),
+            new_status: status("new_status"),
+            banned_until: value
+                .get("new_status")
+                .map_or(0, |status| int_field(status, "banned_until_date")),
+        },
+        "chatEventMemberTagChanged" => A::MemberTagChanged {
+            user_id: id_field(value, "user_id"),
+            old: text("old_tag"),
+            new: text("new_tag"),
+        },
+        "chatEventMemberSubscriptionExtended" => A::MemberSubscriptionExtended {
+            user_id: id_field(value, "user_id"),
+            until: value
+                .get("new_status")
+                .map_or(0, |status| int_field(status, "member_until_date")),
+        },
+        "chatEventAvailableReactionsChanged" => A::AvailableReactionsChanged(
+            parse_chat_available_reactions(value.get("new_available_reactions")).unwrap_or(
+                ChatAvailableReactions::Some {
+                    reactions: Vec::new(),
+                    max_reaction_count: 0,
+                },
+            ),
+        ),
+        "chatEventBackgroundChanged" => A::BackgroundChanged,
+        "chatEventDescriptionChanged" => A::DescriptionChanged {
+            old: text("old_description"),
+            new: text("new_description"),
+        },
+        "chatEventEmojiStatusChanged" => A::EmojiStatusChanged {
+            old: event_emoji_status(value.get("old_emoji_status")),
+            new: event_emoji_status(value.get("new_emoji_status")),
+        },
+        "chatEventLinkedChatChanged" => A::LinkedChatChanged {
+            new_chat_id: id_field(value, "new_linked_chat_id"),
+        },
+        "chatEventLocationChanged" => A::LocationChanged(
+            value
+                .get("new_location")
+                .filter(|location| !location.is_null())
+                .map(|location| string_field(location, "address")),
+        ),
+        "chatEventMessageAutoDeleteTimeChanged" => A::MessageAutoDeleteTimeChanged {
+            old: int_field(value, "old_message_auto_delete_time"),
+            new: int_field(value, "new_message_auto_delete_time"),
+        },
+        "chatEventPermissionsChanged" => A::PermissionsChanged {
+            old: permissions("old_permissions"),
+            new: permissions("new_permissions"),
+        },
+        "chatEventPhotoChanged" => A::PhotoChanged {
+            removed: !is_set("new_photo"),
+        },
+        "chatEventSlowModeDelayChanged" => {
+            A::SlowModeDelayChanged(int_field(value, "new_slow_mode_delay"))
+        }
+        "chatEventStickerSetChanged" => A::StickerSetChanged {
+            new_set_id: long_field(value, "new_sticker_set_id"),
+        },
+        "chatEventCustomEmojiStickerSetChanged" => A::CustomEmojiStickerSetChanged {
+            new_set_id: long_field(value, "new_sticker_set_id"),
+        },
+        "chatEventTitleChanged" => A::TitleChanged {
+            new: text("new_title"),
+        },
+        "chatEventUsernameChanged" => A::UsernameChanged {
+            old: text("old_username"),
+            new: text("new_username"),
+        },
+        "chatEventActiveUsernamesChanged" => A::ActiveUsernamesChanged {
+            old: strings_field(value, "old_usernames"),
+            new: strings_field(value, "new_usernames"),
+        },
+        "chatEventAccentColorChanged" => A::AccentColorChanged {
+            old_color: int_field(value, "old_accent_color_id"),
+            new_color: int_field(value, "new_accent_color_id"),
+            old_emoji: long_field(value, "old_background_custom_emoji_id"),
+            new_emoji: long_field(value, "new_background_custom_emoji_id"),
+        },
+        "chatEventProfileAccentColorChanged" => A::ProfileAccentColorChanged {
+            old_color: int_field(value, "old_profile_accent_color_id"),
+            new_color: int_field(value, "new_profile_accent_color_id"),
+            old_emoji: long_field(value, "old_profile_background_custom_emoji_id"),
+            new_emoji: long_field(value, "new_profile_background_custom_emoji_id"),
+        },
+        "chatEventHasProtectedContentToggled" => {
+            A::HasProtectedContentToggled(flag("has_protected_content"))
+        }
+        "chatEventInvitesToggled" => A::InvitesToggled(flag("can_invite_users")),
+        "chatEventIsAllHistoryAvailableToggled" => {
+            A::IsAllHistoryAvailableToggled(flag("is_all_history_available"))
+        }
+        "chatEventHasAggressiveAntiSpamEnabledToggled" => {
+            A::HasAggressiveAntiSpamToggled(flag("has_aggressive_anti_spam_enabled"))
+        }
+        "chatEventSignMessagesToggled" => A::SignMessagesToggled(flag("sign_messages")),
+        "chatEventShowMessageSenderToggled" => {
+            A::ShowMessageSenderToggled(flag("show_message_sender"))
+        }
+        "chatEventAutomaticTranslationToggled" => {
+            A::AutomaticTranslationToggled(flag("has_automatic_translation"))
+        }
+        "chatEventInviteLinkEdited" => A::InviteLinkEdited {
+            old: link("old_invite_link"),
+            new: link("new_invite_link"),
+        },
+        "chatEventInviteLinkRevoked" => A::InviteLinkRevoked(link("invite_link")),
+        "chatEventInviteLinkDeleted" => A::InviteLinkDeleted(link("invite_link")),
+        "chatEventVideoChatCreated" => A::VideoChatCreated,
+        "chatEventVideoChatEnded" => A::VideoChatEnded,
+        "chatEventVideoChatMuteNewParticipantsToggled" => {
+            A::VideoChatMuteNewParticipantsToggled(flag("mute_new_participants"))
+        }
+        "chatEventVideoChatParticipantIsMutedToggled" => A::VideoChatParticipantIsMutedToggled {
+            participant_id: sender("participant_id"),
+            is_muted: flag("is_muted"),
+        },
+        "chatEventVideoChatParticipantVolumeLevelChanged" => {
+            A::VideoChatParticipantVolumeLevelChanged {
+                participant_id: sender("participant_id"),
+                volume_level: int_field(value, "volume_level"),
             }
         }
-        "chatEventMessageDeleted" => {
-            let (message_id, text) = chat_event_message_excerpt(value.get("message"));
-            ChatEventAction::MessageDeleted { message_id, text }
-        }
-        "chatEventMessagePinned" => {
-            let (message_id, text) = chat_event_message_excerpt(value.get("message"));
-            ChatEventAction::MessagePinned { message_id, text }
-        }
-        "chatEventMessageUnpinned" => {
-            let (message_id, text) = chat_event_message_excerpt(value.get("message"));
-            ChatEventAction::MessageUnpinned { message_id, text }
-        }
-        "chatEventPollStopped" => {
-            let poll = value
-                .get("message")
-                .and_then(|message| message.get("content"))
-                .and_then(|content| content.get("poll"));
-            let is_quiz = parse_poll(poll)
-                .is_some_and(|poll| matches!(poll.poll_type, PollType::Quiz { .. }));
-            ChatEventAction::PollStopped { is_quiz }
-        }
-        "chatEventMemberJoined" => ChatEventAction::MemberJoined,
-        "chatEventMemberJoinedByInviteLink" => {
-            let (invite_link, invite_link_name) = invite_link_url_name(value.get("invite_link"));
-            ChatEventAction::MemberJoinedByInviteLink {
-                invite_link,
-                invite_link_name,
-            }
-        }
-        "chatEventMemberJoinedByRequest" => {
-            let (invite_link, _) = invite_link_url_name(value.get("invite_link"));
-            ChatEventAction::MemberJoinedByRequest {
-                approver_user_id: int53(value.get("approver_user_id")).unwrap_or(0),
-                invite_link,
-            }
-        }
-        "chatEventMemberInvited" => ChatEventAction::MemberInvited {
-            user_id: int53(value.get("user_id")).unwrap_or(0),
-            status: member_status(value.get("status")),
+        "chatEventIsForumToggled" => A::IsForumToggled(flag("is_forum")),
+        "chatEventForumTopicCreated" => A::ForumTopicCreated(topic("topic_info")),
+        "chatEventForumTopicEdited" => A::ForumTopicEdited {
+            old: topic("old_topic_info"),
+            new: topic("new_topic_info"),
         },
-        "chatEventMemberPromoted" => ChatEventAction::MemberPromoted {
-            user_id: int53(value.get("user_id")).unwrap_or(0),
-            old_status: member_status(value.get("old_status")),
-            new_status: member_status(value.get("new_status")),
+        "chatEventForumTopicToggleIsClosed" => A::ForumTopicToggleIsClosed(topic("topic_info")),
+        "chatEventForumTopicToggleIsHidden" => A::ForumTopicToggleIsHidden(topic("topic_info")),
+        "chatEventForumTopicDeleted" => A::ForumTopicDeleted(topic("topic_info")),
+        "chatEventForumTopicPinned" => A::ForumTopicPinned {
+            old: topic("old_topic_info"),
+            new: topic("new_topic_info"),
         },
-        "chatEventMemberRestricted" => ChatEventAction::MemberRestricted {
-            member_id: parse_message_sender(value.get("member_id"))
-                .unwrap_or(MessageSender::User { user_id: 0 }),
-            old_status: member_status(value.get("old_status")),
-            new_status: member_status(value.get("new_status")),
-        },
-        "chatEventDescriptionChanged" => ChatEventAction::DescriptionChanged {
-            old_description: string_field(value, "old_description"),
-            new_description: string_field(value, "new_description"),
-        },
-        "chatEventPhotoChanged" => ChatEventAction::PhotoChanged,
-        "chatEventTitleChanged" => ChatEventAction::TitleChanged {
-            old_title: string_field(value, "old_title"),
-            new_title: string_field(value, "new_title"),
-        },
-        "chatEventInviteLinkEdited" => {
-            let (old_url, old_name) = invite_link_url_name(value.get("old_invite_link"));
-            let (new_url, new_name) = invite_link_url_name(value.get("new_invite_link"));
-            ChatEventAction::InviteLinkEdited {
-                old_url,
-                old_name,
-                new_url,
-                new_name,
-            }
-        }
-        "chatEventInviteLinkRevoked" => {
-            let (url, name) = invite_link_url_name(value.get("invite_link"));
-            ChatEventAction::InviteLinkRevoked { url, name }
-        }
-        "chatEventInviteLinkDeleted" => {
-            let (url, name) = invite_link_url_name(value.get("invite_link"));
-            ChatEventAction::InviteLinkDeleted { url, name }
-        }
-        _ => ChatEventAction::Unsupported { type_name },
+        _ => A::Unsupported { type_name },
     }
 }
 
-/// Phase D3c: `chatEvent` (schema 1.8.67, line 7935). Events whose
-/// `member_id` (the actor) fails to parse are dropped rather than
-/// misattributed; `id` and `date` are required.
+/// Events whose `member_id` (the actor) fails to parse are dropped rather
+/// than misattributed; `id` and `date` are required.
 pub(crate) fn parse_chat_event(value: &Value) -> Option<ParsedChatEvent> {
     Some(ParsedChatEvent {
         id: int53(value.get("id")).ok()?,

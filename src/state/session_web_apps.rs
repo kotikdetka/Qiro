@@ -32,7 +32,8 @@ impl Session {
             BotsPayload::WebAppUrl { url } => {
                 if let Some(
                     RequestPurpose::Bots(BotsPurpose::GetWebAppUrl { bot_user_id })
-                    | RequestPurpose::Bots(BotsPurpose::GetWebAppLinkUrl { bot_user_id }),
+                    | RequestPurpose::Bots(BotsPurpose::GetWebAppLinkUrl { bot_user_id })
+                    | RequestPurpose::Bots(BotsPurpose::GetGuardBotWebAppUrl { bot_user_id }),
                 ) = purpose
                 {
                     self.finish_web_app_open(pending, bot_user_id, 0, url);
@@ -71,7 +72,9 @@ impl Session {
                 self.keep_attach_bot_icons(&bots);
                 self.bots.web_apps.attachment_menu_bots = bots;
             }
-            BotsPayload::UpdateWebAppMessageSent { .. } => {}
+            BotsPayload::UpdateWebAppMessageSent { launch_id } => {
+                self.bots.web_apps.messages_sent.push(launch_id);
+            }
             BotsPayload::CustomRequestResult { result } => {
                 if let Some(p) = pending
                     && p.purpose == RequestPurpose::SendWebAppCustomRequest
@@ -214,7 +217,8 @@ impl Session {
             RequestPurpose::Bots(BotsPurpose::OpenWebApp { bot_user_id })
             | RequestPurpose::Bots(BotsPurpose::GetWebAppUrl { bot_user_id })
             | RequestPurpose::Bots(BotsPurpose::GetMainWebApp { bot_user_id })
-            | RequestPurpose::Bots(BotsPurpose::GetWebAppLinkUrl { bot_user_id }) => {
+            | RequestPurpose::Bots(BotsPurpose::GetWebAppLinkUrl { bot_user_id })
+            | RequestPurpose::Bots(BotsPurpose::GetGuardBotWebAppUrl { bot_user_id }) => {
                 // A dropped launch's failure is nobody's to report.
                 if self.take_web_app_pending(pending).is_some() {
                     self.bots.web_apps.answer_launch(WebAppOpenResult::Failed {

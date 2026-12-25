@@ -880,12 +880,18 @@ fn search_upgrade_request_shapes_match_1_8_67() {
     assert_eq!(v["@type"], "searchPublicMessagesByTag");
     assert_eq!(v["tag"], "#dune");
 
-    let v: Value = serde_json::from_str(&get_top_chats_users(RequestId(73), 20)).unwrap();
+    let v: Value =
+        serde_json::from_str(&get_top_chats(RequestId(73), TopChats::People, 20)).unwrap();
     assert_eq!(v["@type"], "getTopChats");
     assert_eq!(v["category"], json!({"@type":"topChatCategoryUsers"}));
     assert_eq!(v["limit"], 20);
 
-    let v: Value = serde_json::from_str(&remove_top_chat_users(RequestId(74), ChatId(11))).unwrap();
+    let v: Value = serde_json::from_str(&remove_top_chat(
+        RequestId(74),
+        TopChats::People,
+        ChatId(11),
+    ))
+    .unwrap();
     assert_eq!(v["@type"], "removeTopChat");
     assert_eq!(v["category"], json!({"@type":"topChatCategoryUsers"}));
     assert_eq!(v["chat_id"], 11);

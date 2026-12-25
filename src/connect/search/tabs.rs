@@ -6,8 +6,9 @@ use crate::lang::{keys, tr};
 use crate::search_filters::SearchScope;
 use crate::search_tabs::SearchTab;
 use crate::telegram::requests::{
-    SearchMessagesFilters, get_public_post_search_limits, get_recommended_chats,
-    search_messages_page, search_public_posts_paid,
+    SearchMessagesFilters, TopChats, get_public_post_search_limits, get_recommended_chats,
+    get_top_chats, remove_top_chat, search_messages_page, search_public_chats,
+    search_public_posts_paid,
 };
 
 impl<S: JsonSender> ConnectDriver<S> {
@@ -207,6 +208,85 @@ impl<S: JsonSender> ConnectDriver<S> {
             .recommended
             .begin_with(extra);
         Ok(Some(extra))
+    }
+
+    /// `getTopChats(web app bots)` for "Apps you use", at every visit of
+    /// the Apps tab: an app opened since moves up the list.
+    pub fn fetch_recent_apps(&mut self) -> Result<Option<RequestId>, ConnectSendError> {
+        if !self.chats_path_active() {
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        if self.session.search.search.tabs.recent_apps.is_loading() {
+            return Ok(None);
+        }
+        let extra = self.session.request(RequestPurpose::GetRecentApps, None);
+        let json = get_top_chats(extra, TopChats::MiniApps, TOP_CHATS_LIMIT);
+        if let Err(err) = self.sender.send_json(&json) {
+            self.session.requests.take(extra);
+            return Err(err);
+        }
+        self.session
+            .search
+            .search
+            .tabs
+            .recent_apps
+            .begin_with(extra);
+        Ok(Some(extra))
+    }
+
+    /// "Remove from Recent" on an app (`removeTopChat`).
+    pub fn remove_recent_app(
+        &mut self,
+        chat_id: ChatId,
+    ) -> Result<Option<RequestId>, ConnectSendError> {
+        if !self.chats_path_active() {
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        let Some(index) = self.session.search.search.tabs.remove_recent_app(chat_id) else {
+            return Ok(None);
+        };
+        let extra = self
+            .session
+            .request(RequestPurpose::RemoveRecentApp, Some(chat_id));
+        let json = remove_top_chat(extra, TopChats::MiniApps, chat_id);
+        if let Err(err) = self.sender.send_json(&json) {
+            self.session.requests.take(extra);
+            let tabs = &mut self.session.search.search.tabs;
+            tabs.restore_recent_app(chat_id, index);
+            return Err(err);
+        }
+        if let Some(pending) = self.session.requests.pending_mut(extra) {
+            pending.rollback = Some(RequestRollback::RecentAppRemoved {
+                chat_id: chat_id.0,
+                index,
+            });
+        }
+        Ok(Some(extra))
+    }
+
+    /// A query on the Apps tab (tdesktop `requestAppsSearch`): the known
+    /// chats and the public ones, of which the tab lists the mini apps.
+    pub(super) fn send_apps_search(
+        &mut self,
+        query: &str,
+    ) -> Result<Option<SearchFlight>, ConnectSendError> {
+        let search = &mut self.session.search.search;
+        search.accept_messages(Vec::new(), false);
+        let known = self.send_chats_leg(query)?;
+        let public = self
+            .session
+            .request_search(RequestPurpose::SearchPublicChats);
+        match self.sender.send_json(&search_public_chats(public, query)) {
+            Ok(()) => Ok(Some(SearchFlight::Apps(known, public))),
+            Err(err) => {
+                self.session.requests.take(public);
+                self.session
+                    .search
+                    .search
+                    .accept_public_chats(Vec::new(), true);
+                Err(err)
+            }
+        }
     }
 
     /// `getPublicPostSearchLimits`: the free searches left, without

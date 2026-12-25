@@ -801,6 +801,32 @@ impl<S: JsonSender> ConnectDriver<S> {
         }
     }
 
+    /// A tap on a gift whose sending is held back (`next_send_date` ahead):
+    /// Telegram says whether it can go already, and why not.
+    pub fn check_send_gift(&mut self, gift: i64) -> Result<RequestId, ConnectSendError> {
+        let send = &self.session.payments.gifts_manage.send;
+        if !self.chats_path_active()
+            || !send.is_open()
+            || matches!(
+                send.step(),
+                Some(SendStep::Sending(_) | SendStep::Checking { .. })
+            )
+            || !send.gifts().iter().any(|found| found.id == gift)
+        {
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        let request = self
+            .session
+            .request(RequestPurpose::Payments(PaymentsPurpose::CanSendGift), None);
+        self.send_json_request(request, &rq::can_send_gift(request, gift))?;
+        self.session
+            .payments
+            .gifts_manage
+            .send
+            .set_step(SendStep::Checking { request, gift });
+        Ok(request)
+    }
+
     /// `sendGift`: pays the gift's Star price (plus the prepaid upgrade)
     /// from the balance. Only called from the confirm button, which shows
     /// the total.

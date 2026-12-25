@@ -535,6 +535,7 @@ impl QiroApp {
                     return;
                 }
                 this.drive_viewer_media_session(cx);
+                this.tick_video_ad(cx);
                 let failed = this
                     .viewer
                     .clip

@@ -253,6 +253,23 @@ impl QiroApp {
         cx.notify();
     }
 
+    /// A gift that is held back: Telegram answers whether it can go, and the
+    /// answer picks it or says why not (`gift_transfer_frame_upkeep`).
+    fn check_send_gift(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        if self
+            .live
+            .as_mut()
+            .is_some_and(|live| live.driver.check_send_gift(id).is_ok())
+        {
+            let is_self = self
+                .session()
+                .and_then(|s| s.payments.gifts_manage.send.recipient())
+                .is_some_and(|r| r.is_self);
+            self.reset_gift_inputs(is_self, window, cx);
+        }
+        cx.notify();
+    }
+
     fn retry_send_gift_lists(&mut self, cx: &mut Context<Self>) {
         if let Some(live) = self.live.as_mut()
             && live.driver.retry_send_gift_lists().is_err()
@@ -464,7 +481,8 @@ fn gift_tile(
         None => TileMarket::None,
     };
     let ready = gate == SendGate::Ready;
-    let clickable = ready || !matches!(market, TileMarket::None);
+    let held_back = matches!(gate, SendGate::Later(_));
+    let clickable = ready || held_back || !matches!(market, TileMarket::None);
     let id = gift.id;
     let reason = match (&market, gate) {
         (TileMarket::None, SendGate::Auction) => Some(tr(keys::Q_MONEY_NOT_FOR_CHANNELS)),
@@ -552,6 +570,8 @@ fn gift_tile(
                 this.open_gift_auction(id, auction_id, OpeningFrom::SendBox, cx);
             } else if resale {
                 this.open_gift_resale(id, &title, cx);
+            } else if held_back {
+                this.check_send_gift(id, window, cx);
             } else {
                 this.pick_send_gift(Some(id), window, cx);
             }

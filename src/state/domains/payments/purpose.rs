@@ -174,6 +174,9 @@ pub enum PaymentsPurpose {
     GetAvailableGifts,
     /// `getPremiumGiftPaymentOptions` for the send-gift dialog.
     GetPremiumGiftOptions,
+    /// `canSendGift` for a gift whose sending is held back. Response is
+    /// `CanSendGiftResult`.
+    CanSendGift,
     /// `sendGift`: spends Stars, sent only on the send button.
     SendStarGift,
     /// `getSupergroupMembers` for a page of the "Choose members" list; the
@@ -211,6 +214,7 @@ impl PaymentsPurpose {
                 | Self::DeleteGift
                 | Self::GetAvailableGifts
                 | Self::GetPremiumGiftOptions
+                | Self::CanSendGift
                 | Self::SendStarGift
         )
     }
@@ -262,5 +266,6 @@ flat_purposes!(Payments(PaymentsPurpose) {
     DeleteGift,
     GetAvailableGifts,
     GetPremiumGiftOptions,
+    CanSendGift,
     SendStarGift,
 });

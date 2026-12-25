@@ -382,11 +382,6 @@
 "qro_ops_change" = "Change…";
 "qro_ops_change_owner" = "Change owner";
 "qro_ops_change_recipient" = "Change recipient";
-"qro_ops_changed_s_restrictions" = "changed {name}'s restrictions";
-"qro_ops_changed_s_role" = "changed {name}'s role";
-"qro_ops_changed_the_chat_photo" = "changed the chat photo";
-"qro_ops_changed_the_description_to" = "changed the description to {quote}";
-"qro_ops_changed_the_title_to" = "changed the title to {quote}";
 "qro_ops_changing_sender" = "Changing sender…";
 "qro_ops_chat" = "Chat {chat_id}";
 "qro_ops_chat_2" = "Chat";
@@ -411,7 +406,6 @@
 "qro_ops_clear_all_cached_files" = "Clear all cached files?";
 "qro_ops_clear_cover" = "Clear Cover";
 "qro_ops_clear_the_cached_files_of" = "Clear the cached files of {storage_chat_title}?";
-"qro_ops_cleared_the_description" = "cleared the description";
 "qro_ops_click_to_view_details" = "Click to view details ›";
 "qro_ops_close_chat" = "Close chat";
 "qro_ops_close_downloads" = "Close downloads";
@@ -532,8 +526,6 @@
 "qro_ops_delete_shortcut" = "Delete Shortcut";
 "qro_ops_delete_this_secret_chat" = "Delete this secret chat?";
 "qro_ops_delete_with_all_messages" = "Delete with all messages?";
-"qro_ops_deleted_an_invite_link" = "deleted an invite link";
-"qro_ops_deleted_invite_link" = "deleted invite link {quote}";
 "qro_ops_deleting" = "Deleting…";
 "qro_ops_deleting_invite_link" = "Deleting invite link…";
 "qro_ops_deleting_revoked_links" = "Deleting revoked links…";
@@ -579,7 +571,6 @@
 "qro_ops_edit_my_tag" = "Edit my tag";
 "qro_ops_edit_name" = "✏️ Edit name";
 "qro_ops_edit_video" = "Edit video";
-"qro_ops_edited_an_invite_link" = "edited an invite link";
 "qro_ops_editing_a_message" = "Editing a message.";
 "qro_ops_email_reset_requested_waiting_for" = "Email reset requested — waiting for Telegram";
 "qro_ops_end_answer" = "End & answer";
@@ -610,7 +601,6 @@
 "qro_ops_first_name" = "First name";
 "qro_ops_folder" = "Folder";
 "qro_ops_folder_name_1_12_characters" = "Folder name (1–12 characters)";
-"qro_ops_for" = "{noun} for {when}, {repeat_period_text}";
 "qro_ops_format" = "Format";
 "qro_ops_forward_bar_ready_press_send" = "Forward bar ready — press Send";
 "qro_ops_forwarding" = "Forwarding…";
@@ -668,12 +658,7 @@
 "qro_ops_is_now_the_owner_of_group" = "{name} is now the owner of the group.";
 "qro_ops_israel" = "Israel";
 "qro_ops_japan" = "Japan";
-"qro_ops_join_request_approved_by" = "join request approved by {user_name}";
 "qro_ops_join_requests_need_a_live" = "Join requests need a live connection (demo)";
-"qro_ops_joined_the_chat" = "joined the chat";
-"qro_ops_joined_via_an_approved_join" = "joined via an approved join request";
-"qro_ops_joined_via_an_invite_link" = "joined via an invite link";
-"qro_ops_joined_via_invite_link" = "joined via invite link {quote}";
 "qro_ops_jumped_to_message" = "Jumped to message";
 "qro_ops_kb" = "{n_1024} KB";
 "qro_ops_keep" = "Keep";
@@ -681,7 +666,6 @@
 "qro_ops_learn_more" = "Learn more";
 "qro_ops_leave_no_trace_on_our" = "Leave no trace on our servers";
 "qro_ops_let_members_add_and_remove" = "Let members add and remove community chats";
-"qro_ops_lifted_restrictions_on" = "lifted restrictions on {name}";
 "qro_ops_link_name" = "Link name";
 "qro_ops_link_name_optional" = "Link name (optional)";
 "qro_ops_links_by" = "Links by {name}";
@@ -782,7 +766,6 @@
 "qro_ops_please_enter_your_two_step" = "Please enter your Two-Step Verification password to complete the transfer.";
 "qro_ops_poll_results_dark_mode_wins" = "Poll results: dark mode wins by a mile.";
 "qro_ops_preset_message" = "Preset message";
-"qro_ops_promoted_to_administrator" = "promoted {name} to administrator";
 "qro_ops_purchase_refused_review_the_quote" = "Purchase refused. Review the quote and comment length, then retry.";
 "qro_ops_quick_replies_are_a_telegram" = "Quick replies are a Telegram Premium feature.";
 "qro_ops_quick_replies_need_a_live" = "Quick replies need a connection to Telegram.";
@@ -809,7 +792,6 @@
 "qro_ops_reminders" = "Reminders";
 "qro_ops_remove" = "Remove {title}";
 "qro_ops_remove_from_channel" = "Remove from channel";
-"qro_ops_removed_as_administrator" = "removed {name} as administrator";
 "qro_ops_replies_from_another_chat_cant" = "Replies from another chat can't go to secret chats.";
 "qro_ops_reply_options" = "Reply to Message";
 "qro_ops_replying_from_another_chat" = "Replying from another chat";
@@ -832,8 +814,6 @@
 "qro_ops_retry_download" = "Retry download";
 "qro_ops_retry_loading_shared_media" = "Retry loading shared media";
 "qro_ops_revoked" = "{base}, {revoked} revoked";
-"qro_ops_revoked_an_invite_link" = "revoked an invite link";
-"qro_ops_revoked_invite_link" = "revoked invite link {quote}";
 "qro_ops_rolling" = "Rolling…";
 "qro_ops_save_the_history_of_as" = "Save the history of {title} as files you can open and keep.";
 "qro_ops_save_your_account_information_contacts" = "Save your account information, contacts, stories, chats and media as HTML or JSON files.";
@@ -877,7 +857,6 @@
 "qro_ops_send_now" = "Send now";
 "qro_ops_send_the_code_again" = "Send the code again";
 "qro_ops_send_to_bot" = "Send to bot";
-"qro_ops_send_when_online" = "send when online";
 "qro_ops_send_without_sound" = "Send without sound";
 "qro_ops_sending" = "Sending…";
 "qro_ops_sending_contact" = "Sending contact…";
@@ -919,8 +898,6 @@
 "qro_ops_stop" = "Stop";
 "qro_ops_stop_sharing_live_location" = "Stop sharing live location";
 "qro_ops_stop_test" = "Stop test";
-"qro_ops_stopped_the_poll" = "stopped the poll";
-"qro_ops_stopped_the_quiz" = "stopped the quiz";
 "qro_ops_storage_by_chat" = "Storage by chat";
 "qro_ops_storage_usage" = "Storage usage";
 "qro_ops_stream_join_failed" = "Couldn't join the live stream.";
@@ -985,7 +962,6 @@
 "qro_ops_video_chat" = "Video chat";
 "qro_ops_video_connecting_tiles_fill_in" = "Video connecting — tiles fill in as cameras stream.";
 "qro_ops_video_unavailable_no_camera_found" = "Video unavailable — no camera found.";
-"qro_ops_view" = "View";
 "qro_ops_view_release_on_github" = "View release on GitHub";
 "qro_ops_viewed" = " · Viewed";
 "qro_ops_voice_call" = "Voice call";

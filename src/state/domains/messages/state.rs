@@ -46,6 +46,18 @@ pub struct SendAnswered {
     pub message_id: MessageId,
 }
 
+/// A video Telegram converts before it sends it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VideoNote {
+    /// The send is saved and waits for the conversion.
+    Improving { chat_id: ChatId },
+    /// It went out as this message.
+    Published {
+        chat_id: ChatId,
+        message_id: MessageId,
+    },
+}
+
 pub struct MessagesState {
     /// The composer's `@` suggestions for the open chat.
     pub mention_search: Option<MentionSearch>,
@@ -176,6 +188,9 @@ pub struct MessagesState {
     /// Send succeeded in this (chat, topic); UI clears the server draft
     /// if the composer is still empty.
     pub draft_clears: Vec<SendAck>,
+    /// What to say about videos Telegram converts before it sends them;
+    /// the window of the last press takes them.
+    pub video_notes: Vec<VideoNote>,
     /// Send failed in this (chat, topic): a draft clear that waited on its
     /// ack is dropped, the draft stays.
     pub failed_sends: Vec<SendAck>,
@@ -187,6 +202,8 @@ pub struct MessagesState {
     pub deferred_captions: Vec<crate::composer::DeferredCaption>,
     /// Sponsored messages per chat (`getChatSponsoredMessages`).
     pub sponsored: HashMap<i64, ChatSponsoredMessages>,
+    /// Ads over the videos of each channel (`getVideoMessageAdvertisements`).
+    pub(crate) video_ads: HashMap<i64, ChatVideoAds>,
     /// The sponsored-message report flow: its target and the request
     /// awaited, the option picker, or the last outcome note
     /// ([`SponsoredReportFlow`]).
@@ -259,10 +276,12 @@ impl MessagesState {
             draft_dirty: HashSet::new(),
             remote_draft_revision: 0,
             draft_clears: Vec::new(),
+            video_notes: Vec::new(),
             failed_sends: Vec::new(),
             sent_answers: Vec::new(),
             deferred_captions: Vec::new(),
             sponsored: HashMap::new(),
+            video_ads: HashMap::new(),
             sponsored_report: SponsoredReportFlow::Idle,
             translate: TranslateState::default(),
             summaries: SummaryState::default(),

@@ -481,3 +481,48 @@ fn a_refused_public_chats_ask_is_a_failed_fetch() {
     assert!(recorder.snapshot().is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_least_active_chats_load_or_say_they_failed() {
+    use crate::state::PublicChatsFetch;
+    let mut rig = Rig::new();
+    let extra = rig.driver.load_inactive_chats().unwrap().unwrap();
+    assert_eq!(rig.sent("getInactiveSupergroupChats").len(), 1);
+    assert_eq!(
+        rig.driver.load_inactive_chats().unwrap(),
+        None,
+        "one at a time"
+    );
+    rig.ingest(&format!(
+        r#"{{"@type":"chats","@extra":"{}","total_count":1,"chat_ids":[13]}}"#,
+        extra.0
+    ));
+    assert_eq!(
+        rig.driver.session.groups.group_type.inactive_chats,
+        PublicChatsFetch::Loaded(vec![ChatId(13)])
+    );
+    let extra = rig.driver.load_inactive_chats().unwrap().unwrap();
+    rig.ingest(&format!(
+        r#"{{"@type":"error","@extra":"{}","code":500,"message":"X"}}"#,
+        extra.0
+    ));
+    assert_eq!(
+        rig.driver.session.groups.group_type.inactive_chats,
+        PublicChatsFetch::Failed
+    );
+}
+
+#[test]
+fn a_slowed_transfer_opens_the_speed_notice() {
+    let mut rig = Rig::new();
+    for (is_upload, kind) in [
+        (true, PremiumLimitKind::UploadSpeed),
+        (false, PremiumLimitKind::DownloadSpeed),
+    ] {
+        rig.ingest(&format!(
+            r#"{{"@type":"updateSpeedLimitNotification","is_upload":{is_upload}}}"#
+        ));
+        let shown = rig.driver.session.payments.hub.take_limit_toast();
+        assert_eq!(shown, Some(kind));
+    }
+}

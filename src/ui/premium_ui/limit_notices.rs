@@ -168,6 +168,54 @@ pub(super) fn limit_toast_text(
                 star: true,
             },
         },
+        PremiumLimitKind::DownloadSpeed | PremiumLimitKind::UploadSpeed => {
+            // Someone who has or can't have Premium gets no offer.
+            let times = session
+                .payments
+                .hub
+                .limits
+                .option(kind)
+                .unwrap_or(pair.premium_value);
+            if session.my_is_premium() || !session.premium_possible() || times <= 1 {
+                return None;
+            }
+            let down = kind == PremiumLimitKind::DownloadSpeed;
+            let (title, text, link) = if down {
+                (
+                    keys::LIMIT_DOWNLOAD_TITLE,
+                    keys::LIMIT_DOWNLOAD_SUBSCRIBE,
+                    keys::LIMIT_DOWNLOAD_SUBSCRIBE_LINK,
+                )
+            } else {
+                (
+                    keys::LIMIT_UPLOAD_TITLE,
+                    keys::LIMIT_UPLOAD_SUBSCRIBE,
+                    keys::LIMIT_UPLOAD_SUBSCRIBE_LINK,
+                )
+            };
+            // `showNonPremiumLimitToast`: up to four times is told in
+            // percent, more in times.
+            let increase = match (times <= 4, down) {
+                (true, true) => tr_with(
+                    keys::LIMIT_DOWNLOAD_INCREASE_SPEED,
+                    &[("percent", &((times - 1) * 100).to_string())],
+                ),
+                (true, false) => tr_with(
+                    keys::LIMIT_UPLOAD_INCREASE_SPEED,
+                    &[("percent", &((times - 1) * 100).to_string())],
+                ),
+                (false, true) => trn(keys::LIMIT_DOWNLOAD_INCREASE_TIMES, times),
+                (false, false) => trn(keys::LIMIT_UPLOAD_INCREASE_TIMES, times),
+            };
+            let text = tr(text).replace("{increase}", &increase);
+            LimitToastText {
+                text: marked(
+                    &format!("**{}**\n{text}", tr(title)),
+                    &[("link", tr(link), LimitLink::Premium(kind))],
+                ),
+                star: false,
+            }
+        }
         _ => return None,
     })
 }

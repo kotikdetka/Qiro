@@ -88,6 +88,10 @@ pub enum BotsPurpose {
     OpenWebApp {
         bot_user_id: i64,
     },
+    /// `getGuardBotWebAppUrl`: the check of a join request.
+    GetGuardBotWebAppUrl {
+        bot_user_id: i64,
+    },
     GetWebAppUrl {
         bot_user_id: i64,
     },

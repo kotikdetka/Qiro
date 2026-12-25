@@ -249,14 +249,16 @@ fn ui_links_route_without_a_request() {
             "{subsection}"
         );
     }
-    // Other subsections keep their page; the color words only count in
+    // Other subsections go to their row; the color words only count in
     // the two sections that have the box.
     assert_eq!(
         route_of(json!({
             "@type": "internalLinkTypeSettings",
             "section": {"@type": "settingsSectionAppearance", "subsection": "night-mode"}
         })),
-        LinkRoute::Ui(DeepLinkUi::Settings(SettingsTarget::Appearance))
+        LinkRoute::Ui(DeepLinkUi::Settings(SettingsTarget::Row(
+            "appearance.night_mode"
+        )))
     );
     assert_eq!(
         route_of(json!({

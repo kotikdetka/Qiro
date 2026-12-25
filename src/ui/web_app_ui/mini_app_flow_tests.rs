@@ -483,6 +483,29 @@ fn a_lost_write_access_request_answers_no(cx: &mut TestAppContext) {
     });
 }
 
+/// The app sent its message, so its window closes; another app's message
+/// leaves the window open.
+#[gpui_kit::test]
+fn a_sent_message_closes_the_app_that_sent_it(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx);
+    app.update(&mut vcx, |app, cx| {
+        let received = open_window(app, cx);
+        app.mini_apps.window.as_mut().unwrap().launch.launch_id = 7;
+        let sent = |app: &mut QiroApp, launch_id| {
+            let live = app.live.as_mut().expect("the demo session is live");
+            let apps = &mut live.driver.session.bots.web_apps;
+            apps.messages_sent.push(launch_id);
+        };
+        sent(app, 8);
+        app.poll_mini_app_session(cx);
+        assert!(app.mini_apps.window.is_some(), "another app's message");
+        sent(app, 7);
+        app.poll_mini_app_session(cx);
+        assert!(app.mini_apps.window.is_none(), "the window closed");
+        assert!(matches!(next(&received), HostCommand::Close));
+    });
+}
+
 /// A `sendWebAppData` whose request left flight with no answer ends with an
 /// error note, and does not stay in the list for the life of the screen.
 #[gpui_kit::test]

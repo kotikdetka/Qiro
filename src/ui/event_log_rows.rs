@@ -1,157 +1,224 @@
 //! Recent actions: how one entry looks. A day label when the day changes,
 //! then the acting admin's avatar beside the service line and, where
-//! tdesktop shows the affected message, that message in a bubble (an edit
-//! carries the original text as a quote, like a reply).
+//! Telegram shows the affected message or text, a bubble with it (what it
+//! was before is a quote above, like in a reply).
 #![deny(clippy::indexing_slicing)]
 
+use super::app::QiroApp;
 use super::history::service_pill;
-use super::message_text::kit_avatar_element;
+use super::message_text::{kit_avatar_element, rich_text_line};
+use super::status_note::StatusNote;
+use gpui_kit::assets::IconName;
 use gpui_kit::component::bubble::{Bubble, BubbleVariant};
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::*;
 use gpui_kit::*;
-use qiro::lang::{keys, tr};
+use qiro::event_log_lines::{LogBody, LogLine, RichText};
+use qiro::ids::{ChatId, MessageId};
+use qiro::lang::{keys, tr, tr_with};
 use std::path::PathBuf;
 
 /// Side of the acting admin's avatar.
 const AVATAR: f32 = 32.;
+/// The service line's text, and the quote's inside a bubble.
+const LINE_TEXT: Pixels = px(14.);
+const QUOTE_TEXT: Pixels = px(12.);
 
-/// The message a row shows under its service line.
-#[derive(Debug, Clone, PartialEq)]
-pub(super) enum LogBody {
-    None,
-    Message(String),
-    Edited { original: String, new: String },
+/// The three texts of a row, each with spoilers of its own.
+#[derive(Clone, Copy)]
+enum Part {
+    Line = 1,
+    Quote,
+    Text,
 }
 
-/// One row of the log, ready to draw (no state is read while drawing).
+/// One row of the log, ready to draw.
 #[derive(Debug, Clone)]
 pub(super) struct LogEntry {
     pub id: i64,
     /// Set on the first row of a day.
     pub day: Option<String>,
     pub time: String,
-    /// The service line: the actor's name, then what they did.
-    pub line: String,
-    /// Length of the actor's name at the start of `line` (bytes).
-    pub actor_len: usize,
+    pub shown: LogLine,
     pub actor: String,
     pub photo: Option<PathBuf>,
-    pub body: LogBody,
 }
 
-pub(super) fn render_entry(entry: &LogEntry, cx: &App) -> AnyElement {
-    let theme = cx.theme();
-    let bold = HighlightStyle {
-        font_weight: Some(FontWeight::SEMIBOLD),
-        ..Default::default()
-    };
-    let line = StyledText::new(entry.line.clone())
-        .with_highlights(vec![(0..entry.actor_len.min(entry.line.len()), bold)]);
-    let head = div()
-        .flex()
-        .items_start()
-        .gap_2()
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .text_sm()
-                .text_color(theme.foreground)
-                .child(line),
-        )
-        .child(
-            div()
-                .flex_none()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(entry.time.clone()),
-        );
-    let mut column = div()
-        .flex()
-        .flex_col()
-        .flex_1()
-        .min_w_0()
-        .gap_1()
-        .child(head);
-    if let Some(bubble) = body_bubble(&entry.body, cx) {
-        column = column.child(bubble);
-    }
-    let mut row = div()
-        .id(("event-log-row", entry.id as u64))
-        .flex()
-        .flex_col()
-        .w_full()
-        .px_1()
-        .py_1p5();
-    if let Some(day) = &entry.day {
-        row = row.child(service_pill(
-            ("event-log-day", entry.id as u64),
-            day.clone(),
-            cx,
-        ));
-    }
-    row.child(
-        div()
+impl QiroApp {
+    pub(super) fn event_log_row(
+        &mut self,
+        chat_id: ChatId,
+        entry: &LogEntry,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let line = self.event_log_rich(entry.id, Part::Line, &entry.shown.line, LINE_TEXT, cx);
+        let bubble = entry
+            .shown
+            .body
+            .as_ref()
+            .filter(|body| body.quote.is_some() || !body.text.text.is_empty())
+            .map(|body| self.event_log_bubble(entry.id, body, cx));
+        let theme = cx.theme();
+        let head = div()
             .flex()
             .items_start()
             .gap_2()
-            .child(div().flex_none().child(kit_avatar_element(
-                &entry.actor,
-                entry.photo.as_deref(),
-                px(AVATAR),
-            )))
-            .child(column),
-    )
-    .into_any_element()
-}
-
-fn body_bubble(body: &LogBody, cx: &App) -> Option<AnyElement> {
-    let theme = cx.theme();
-    match body {
-        LogBody::None => None,
-        LogBody::Message(text) if text.is_empty() => None,
-        LogBody::Message(text) => Some(
-            Bubble::new()
-                .with_variant(BubbleVariant::Muted)
-                .child(div().child(text.clone()))
-                .into_any_element(),
-        ),
-        LogBody::Edited { original, new } => {
-            let mut inner = div().flex().flex_col().gap_1();
-            if !original.is_empty() {
-                // The original text sits above the new one as a quote, the
-                // way a reply shows what it answers.
-                inner = inner.child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .pl_2()
-                        .border_l_2()
-                        .border_color(theme.primary)
-                        .child(
-                            div()
-                                .text_xs()
-                                .font_semibold()
-                                .text_color(theme.primary)
-                                .child(tr(keys::ADMIN_LOG_PREVIOUS_MESSAGE)),
-                        )
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(theme.muted_foreground)
-                                .child(original.clone()),
-                        ),
-                );
-            }
-            if !new.is_empty() {
-                inner = inner.child(div().child(new.clone()));
-            }
-            Some(
-                Bubble::new()
-                    .with_variant(BubbleVariant::Muted)
-                    .child(inner)
-                    .into_any_element(),
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_color(theme.foreground)
+                    .child(line),
             )
+            .child(
+                div()
+                    .flex_none()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(entry.time.clone()),
+            );
+        let column = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .gap_1()
+            .child(head)
+            .children(bubble);
+        let mut row = div()
+            .id(("event-log-row", entry.id as u64))
+            .flex()
+            .flex_col()
+            .w_full()
+            .px_1()
+            .py_1p5();
+        if let Some(day) = &entry.day {
+            row = row.child(service_pill(
+                ("event-log-day", entry.id as u64),
+                day.clone(),
+                cx,
+            ));
         }
+        let row = row.child(
+            div()
+                .flex()
+                .items_start()
+                .gap_2()
+                .child(div().flex_none().child(kit_avatar_element(
+                    &entry.actor,
+                    entry.photo.as_deref(),
+                    px(AVATAR),
+                )))
+                .child(column),
+        );
+        let Some(message) = entry.shown.false_positive.map(MessageId) else {
+            return row.into_any_element();
+        };
+        let app = cx.weak_entity();
+        row.context_menu(move |menu, _, _| {
+            let app = app.clone();
+            menu.item(
+                PopupMenuItem::new(tr(keys::ADMIN_LOG_ANTISPAM_MENU_REPORT))
+                    .icon(IconName::Flag)
+                    .on_click(move |_, _, cx| {
+                        let _ = app.update(cx, |this, cx| {
+                            this.report_event_log_false_positive(chat_id, message, cx)
+                        });
+                    }),
+            )
+        })
+        .into_any_element()
+    }
+
+    fn report_event_log_false_positive(
+        &mut self,
+        chat_id: ChatId,
+        message: MessageId,
+        cx: &mut Context<Self>,
+    ) {
+        let sent = self.live.as_mut().map(|live| {
+            live.driver
+                .report_anti_spam_false_positive(chat_id, message)
+        });
+        if let Some(Err(err)) = sent {
+            self.set_note(StatusNote::error(tr_with(
+                keys::Q_CORE_COULD_NOT_REPORT_THE_SPAM,
+                &[("err", &err.stage_line())],
+            )));
+        }
+        cx.notify();
+    }
+
+    fn event_log_rich(
+        &mut self,
+        event: i64,
+        part: Part,
+        text: &RichText,
+        size: Pixels,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let ink = cx.theme().foreground;
+        let images = self.custom_emoji_images(
+            &text.entities,
+            ink,
+            super::chatlist_style::PREVIEW_EMOJI,
+            super::sticker_player::Part::Chrome,
+            cx,
+        );
+        rich_text_line(
+            &text.text,
+            &text.entities,
+            (event, part as u64),
+            false,
+            &self.message_ui.revealed,
+            size,
+            &images,
+            cx,
+        )
+    }
+
+    fn event_log_bubble(
+        &mut self,
+        event: i64,
+        body: &LogBody,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let mut inner = div().flex().flex_col().gap_1();
+        if let Some(author) = &body.author {
+            inner = inner.child(
+                div()
+                    .text_xs()
+                    .font_semibold()
+                    .text_color(cx.theme().primary)
+                    .child(author.clone()),
+            );
+        }
+        if let Some((title, former)) = &body.quote {
+            let former = self.event_log_rich(event, Part::Quote, former, QUOTE_TEXT, cx);
+            let theme = cx.theme();
+            inner = inner.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .pl_2()
+                    .border_l_2()
+                    .border_color(theme.primary)
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_semibold()
+                            .text_color(theme.primary)
+                            .child(title.clone()),
+                    )
+                    .child(div().text_color(theme.muted_foreground).child(former)),
+            );
+        }
+        if !body.text.text.is_empty() {
+            inner = inner.child(self.event_log_rich(event, Part::Text, &body.text, LINE_TEXT, cx));
+        }
+        Bubble::new()
+            .with_variant(BubbleVariant::Muted)
+            .child(inner)
+            .into_any_element()
     }
 }

@@ -1,6 +1,6 @@
 //! OK routing: maps TDLib acknowledgements onto per-purpose handlers.
 use super::*;
-use crate::lang::{keys, tr};
+use crate::lang::{keys, tr, tr_with};
 
 impl Session {
     #[allow(clippy::too_many_arguments)]
@@ -137,6 +137,12 @@ impl Session {
                 self.messages
                     .message_action_note
                     .push(tr(keys::Q_CORE_SPAM_REPORTED).into());
+            }
+            Some(RequestPurpose::ReportAntiSpamFalsePositive) => {
+                self.messages.message_action_note.push(tr_with(
+                    keys::ADMIN_LOG_ANTISPAM_MENU_REPORT_TOAST,
+                    &[("link", tr(keys::ADMIN_LOG_ANTISPAM_MENU_REPORT_TOAST_LINK))],
+                ));
             }
             Some(RequestPurpose::ReportMessageReactions) => {
                 self.messages

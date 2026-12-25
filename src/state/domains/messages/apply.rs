@@ -1,6 +1,6 @@
 //! Applies TDLib updates and answers for history, sending, editing, reactions, polls, translation and message menus.
 use crate::state::*;
-use crate::telegram::envelope::MessagesPayload;
+use crate::telegram::envelope::{MessageSchedulingState, MessagesPayload};
 
 impl Session {
     /// Keep the temporary message TDLib made for send `request`, so the
@@ -60,9 +60,48 @@ impl Session {
             self.messages.draft_clears.push(ack);
         }
         self.remember_files(&message.files);
+        // An ordinary video send Telegram decided to convert first was in
+        // the chat until now; it waits in the scheduled list instead.
+        self.drop_history_rows(chat_id, &[old_message_id]);
+        if !failed
+            && matches!(
+                message.scheduling_state,
+                Some(MessageSchedulingState::SendWhenVideoProcessed { .. })
+            )
+        {
+            self.messages
+                .video_notes
+                .push(VideoNote::Improving { chat_id });
+        }
         self.messages
             .scheduled_messages
             .replace_id(old_message_id, message);
+    }
+
+    /// `ids` of `chat_id` leave the chat, its topics and every window's
+    /// thread, Saved Messages views and gallery.
+    fn drop_history_rows(&mut self, chat_id: ChatId, ids: &[MessageId]) {
+        // Permanent or "became inaccessible": either way the row must not
+        // come back from a stale page.
+        if let Some(history) = self.histories.get_mut(&chat_id.0) {
+            for id in ids {
+                history.remove(*id, true);
+            }
+        }
+        // Parity slice 4: the topic view reads only `topic_histories`, so
+        // deletions must reach its rows too.
+        for ((topic_chat_id, _), topic) in self.threads.topic_histories.iter_mut() {
+            if *topic_chat_id == chat_id.0 {
+                for id in ids {
+                    topic.remove(*id, true);
+                }
+            }
+        }
+        self.in_every_view(|session| {
+            session.thread_remove(chat_id, ids);
+            session.saved_remove_messages(chat_id, ids);
+            session.media.shared_media.remove_messages(chat_id, ids);
+        });
     }
 
     /// Applies one messages payload; called by
@@ -122,6 +161,13 @@ impl Session {
             MessagesPayload::UpdateActiveLiveLocationMessages { shares } => {
                 self.sync.set_live_shares(shares)
             }
+            MessagesPayload::UpdateVideoPublished {
+                chat_id,
+                message_id,
+            } => self.messages.video_notes.push(VideoNote::Published {
+                chat_id,
+                message_id,
+            }),
             MessagesPayload::UpdateMessageLiveLocationViewed {
                 chat_id,
                 message_id,
@@ -521,37 +567,13 @@ impl Session {
                     self.history_entry(chat_id)
                         .forget_deleted_latest(&message_ids);
                 }
-                for id in message_ids.iter().copied() {
-                    if is_permanent {
+                if is_permanent {
+                    for id in message_ids.iter().copied() {
                         self.forget_deleted_widget(chat_id, id);
                     }
-                    // Permanent or "became inaccessible": either way the
-                    // row must not come back from a stale page.
-                    if let Some(history) = self.histories.get_mut(&chat_id.0) {
-                        history.remove(id, true);
-                    }
+                    self.in_every_view(|session| session.miss_search_jump(chat_id, &message_ids));
                 }
-                // Parity slice 4: the topic view reads only
-                // `topic_histories`, so deletions must reach its rows too.
-                for ((topic_chat_id, _), topic) in self.threads.topic_histories.iter_mut() {
-                    if *topic_chat_id == chat_id.0 {
-                        for id in &message_ids {
-                            topic.remove(*id, true);
-                        }
-                    }
-                }
-                // Every window's thread, Saved Messages views and gallery.
-                self.in_every_view(|session| {
-                    if is_permanent {
-                        session.miss_search_jump(chat_id, &message_ids);
-                    }
-                    session.thread_remove(chat_id, &message_ids);
-                    session.saved_remove_messages(chat_id, &message_ids);
-                    session
-                        .media
-                        .shared_media
-                        .remove_messages(chat_id, &message_ids);
-                });
+                self.drop_history_rows(chat_id, &message_ids);
             }
             MessagesPayload::Messages {
                 messages,
@@ -648,6 +670,13 @@ impl Session {
                     self.upsert_message(message, true);
                 } else {
                     self.upsert_message(message, false);
+                }
+            }
+            MessagesPayload::VideoMessageAdvertisements { ads, files } => {
+                if let Some(pending) = pending.filter(|p| p.purpose == RequestPurpose::GetVideoAds)
+                    && let Some(chat_id) = pending.chat_id
+                {
+                    self.accept_video_ads(chat_id, ads, &files);
                 }
             }
             MessagesPayload::SponsoredMessages {

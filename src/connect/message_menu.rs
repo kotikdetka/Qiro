@@ -12,7 +12,7 @@ use crate::telegram::requests::{
     delete_poll_option, get_installed_sticker_sets, get_message_added_reactions,
     get_message_author, get_message_link_to_item, get_message_read_date, get_message_viewers,
     get_poll_option_properties, get_sticker_set, report_chat_messages, report_message_reactions,
-    report_supergroup_spam,
+    report_supergroup_anti_spam_false_positive, report_supergroup_spam,
 };
 
 /// One page of reactors the menu list asks for (Telegram Desktop loads 50
@@ -412,6 +412,24 @@ impl<S: JsonSender> ConnectDriver<S> {
             &delete_poll_option(extra, chat_id, message_id, option_id),
         )?;
         Ok(Some(extra))
+    }
+
+    /// Recent actions: the anti-spam filter deleted this message wrongly.
+    pub fn report_anti_spam_false_positive(
+        &mut self,
+        chat_id: ChatId,
+        message_id: MessageId,
+    ) -> Result<(), ConnectSendError> {
+        let supergroup_id = self
+            .session
+            .chat_supergroup(chat_id)
+            .filter(|_| self.chats_path_active())
+            .ok_or(ConnectSendError::InvalidRequest)?;
+        let extra = self
+            .session
+            .request(RequestPurpose::ReportAntiSpamFalsePositive, Some(chat_id));
+        let json = report_supergroup_anti_spam_false_positive(extra, supergroup_id, message_id);
+        self.send_audience(extra, &json)
     }
 
     fn send_audience(&mut self, extra: RequestId, json: &str) -> Result<(), ConnectSendError> {

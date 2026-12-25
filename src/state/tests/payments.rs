@@ -609,3 +609,25 @@ fn a_giveaway_verification_with_the_checkout_closed_keeps_start_refused() {
     assert!(session.payments.giveaway.launches.is_done_for(-100));
     assert!(!session.payments.giveaway.launches.is_done_for(-200));
 }
+
+#[test]
+fn a_stars_checkout_asks_what_it_is_about_to_buy() {
+    use crate::telegram::envelope::{PaymentFormData, PaymentFormTypeData};
+    let (session, _sink) = session();
+    let ask = |form_type| {
+        session.stars_confirm_text(&PaymentFormData {
+            id: 1,
+            form_type,
+            seller_bot_user_id: 51,
+            product_title: "**Club**".into(),
+            product_description: String::new(),
+        })
+    };
+    let subscription = ask(PaymentFormTypeData::StarSubscription { star_count: 75 });
+    assert!(subscription.contains("per month"), "{subscription}");
+    assert!(subscription.contains("**75**"), "{subscription}");
+    let once = ask(PaymentFormTypeData::Stars { star_count: 1 });
+    assert!(once.contains("**1 Star**"), "{once}");
+    // A title cannot bring its own bold marks into the question.
+    assert_eq!(once.matches("**").count() % 2, 0, "{once}");
+}

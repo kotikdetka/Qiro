@@ -29,7 +29,6 @@
 "qro_media_allow_to_send_you_messages" = "Разрешить {name} отправлять вам сообщения?";
 "qro_media_already_loading" = "Уже загружается";
 "qro_media_an_emoji_pack_is_already" = "Набор эмодзи уже обновляется";
-"qro_media_apps_you_use" = "Приложения, которыми вы пользуетесь";
 "qro_media_archive_stickers" = "Архивировать стикеры";
 "qro_media_asks_to_read_what_you" = "{bot_name} запрашивает доступ к тому, что вы скопировали.";
 "qro_media_attach" = "Прикрепить";
@@ -237,7 +236,6 @@
 "qro_media_game_sent" = "Игра отправлена";
 "qro_media_games" = "Игры";
 "qro_media_gif" = "GIF";
-"qro_media_grossing_apps" = "Приложения с наибольшей выручкой";
 "qro_media_hiding_stories" = "Скрытие историй…";
 "qro_media_if_you_stop_this_quiz" = "Если остановить викторину сейчас, в ней больше никто не сможет участвовать.\n\nЭто действие нельзя отменить.";
 "qro_media_install" = "Установить";
@@ -251,7 +249,6 @@
 "qro_media_is_added_at_the_end" = "«{suffix}» добавляется в конце.";
 "qro_media_is_no_longer_available" = ", больше недоступна.";
 "qro_media_join_live" = "Присоединиться к трансляции";
-"qro_media_join_request_sent" = "Запрос на вступление отправлен";
 "qro_media_joining_group" = "Вступление в группу…";
 "qro_media_joining_live_story" = "Подключение к трансляции…";
 "qro_media_keep_editing" = "Продолжить редактирование";
@@ -278,7 +275,6 @@
 "qro_media_mini_apps_need_a_telegram" = "Для мини-приложений нужно подключение к Telegram.";
 "qro_media_mini_apps_need_the_microsoft" = "Для мини-приложений нужна среда Microsoft Edge WebView2.";
 "qro_media_mini_apps_need_webkitgtk_libwebkit2gtk" = "Для мини-приложений нужен установленный WebKitGTK (libwebkit2gtk-4.1).";
-"qro_media_mini_apps_open_in_their" = "Мини-приложения открываются в отдельном окне. Платежи в них пока не поддерживаются.";
 "qro_media_more" = "Ещё";
 "qro_media_name" = "Название";
 "qro_media_new_checklist" = "Новый чек-лист";
@@ -532,7 +528,6 @@
 "qro_media_video_3" = "Видео · {duration} — {status}";
 "qro_media_video_message" = "видеосообщение";
 "qro_media_video_uploads_the_full_file" = "Видео — загружается весь файл";
-"qro_media_view" = "Просмотреть";
 "qro_media_view_sticker_pack" = "Открыть набор стикеров";
 "qro_media_view_votes" = "Посмотреть голоса ({total_voter_count})";
 "qro_media_viewers" = "Зрители";

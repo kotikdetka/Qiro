@@ -175,6 +175,12 @@ pub(crate) fn parse_messages_payload(
                 shares: parse_active_live_locations(value),
             },
         )),
+        "updateVideoPublished" => Ok(EnvelopePayload::Messages(
+            MessagesPayload::UpdateVideoPublished {
+                chat_id: ChatId(int53(value.get("chat_id"))?),
+                message_id: MessageId(int53(value.get("message_id"))?),
+            },
+        )),
         "updateMessageLiveLocationViewed" => Ok(EnvelopePayload::Messages(
             MessagesPayload::UpdateMessageLiveLocationViewed {
                 chat_id: ChatId(int53(value.get("chat_id"))?),
@@ -333,6 +339,7 @@ pub(crate) fn parse_messages_payload(
             parse_message(value)?,
         ))),
         "sponsoredMessages" => Ok(parse_sponsored_messages(value)?),
+        "videoMessageAdvertisements" => Ok(parse_video_message_advertisements(value)?),
         "reportSponsoredResultOk" => Ok(EnvelopePayload::Messages(
             MessagesPayload::ReportSponsoredResult(ReportSponsoredResult::Ok),
         )),

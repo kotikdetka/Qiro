@@ -48,6 +48,8 @@ pub enum LaunchSource {
     MainApp,
     /// A named app link `t.me/bot/app` (`getWebAppLinkUrl`).
     Link { short_name: String },
+    /// A guard bot's check of a join request (`getGuardBotWebAppUrl`).
+    JoinChat { query_id: i64 },
 }
 
 impl LaunchSource {
@@ -116,6 +118,7 @@ mod tests {
             LaunchSource::Link {
                 short_name: "shop".into(),
             },
+            LaunchSource::JoinChat { query_id: 7 },
         ] {
             assert!(!source.allows_data_send(), "{source:?}");
         }

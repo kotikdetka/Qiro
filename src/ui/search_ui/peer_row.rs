@@ -35,7 +35,7 @@ pub(in crate::ui) fn search_section_heading(text: impl Into<SharedString>, cx: &
 }
 
 /// The grey text link at the right of a section's title (`searchedBarLink`).
-pub(super) fn search_section_link(
+pub(in crate::ui) fn search_section_link(
     id: &'static str,
     label: impl Into<SharedString>,
     cx: &App,

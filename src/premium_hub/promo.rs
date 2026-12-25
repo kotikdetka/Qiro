@@ -303,7 +303,8 @@ pub struct LimitLine {
     pub label: String,
     pub default_value: i64,
     pub premium_value: i64,
-    pub unit: &'static str,
+    /// Which limit it is, when it is one of ours (folders are not).
+    pub kind: Option<PremiumLimitKind>,
 }
 
 impl PremiumInfo {
@@ -345,8 +346,7 @@ pub fn limit_lines(info: Option<&PremiumInfo>) -> Vec<LimitLine> {
                     label: tr(row.title?).to_string(),
                     default_value: row.default_value,
                     premium_value: row.premium_value,
-                    unit: PremiumLimitKind::from_td_limit_type(&row.type_name)
-                        .map_or("", PremiumLimitKind::unit),
+                    kind: PremiumLimitKind::from_td_limit_type(&row.type_name),
                 })
             })
             .collect(),
@@ -366,7 +366,7 @@ fn line_of(kind: PremiumLimitKind, pair: LimitPair) -> LimitLine {
         label: kind.label().to_string(),
         default_value: pair.default_value,
         premium_value: pair.premium_value,
-        unit: kind.unit(),
+        kind: Some(kind),
     }
 }
 
@@ -525,7 +525,7 @@ mod tests {
             labels,
             ["Pinned chats", "Folders", "Caption length", "File size"]
         );
-        assert_eq!(lines[1].unit, "");
+        assert_eq!(lines[1].kind, None);
         assert_eq!(lines[3].premium_value, 4);
         let known = limit_lines(None);
         assert_eq!(

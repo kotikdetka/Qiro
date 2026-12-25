@@ -60,14 +60,10 @@ impl QiroApp {
             };
             match &form.form_type {
                 PaymentFormTypeData::Stars { star_count } => {
-                    body = this.stars_form_body(body, form, *star_count, session, cx);
+                    body = this.stars_form_body(body, form, *star_count, false, session, cx);
                 }
-                PaymentFormTypeData::StarSubscription => {
-                    body = body.child(
-                        div()
-                            .text_sm()
-                            .child(tr(keys::Q_MONEY_STAR_SUBSCRIPTIONS_ARE_NOT_AVAILABLE)),
-                    );
+                PaymentFormTypeData::StarSubscription { star_count } => {
+                    body = this.stars_form_body(body, form, *star_count, true, session, cx);
                 }
                 PaymentFormTypeData::Unknown => {
                     body = body.child(

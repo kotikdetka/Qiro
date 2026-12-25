@@ -8,9 +8,10 @@ use crate::ids::{ChatId, RequestId};
 use crate::state::{BotsPurpose, RequestPurpose, WebAppPending};
 use crate::telegram::requests::{
     ContactShare, allow_bot_to_send_messages, can_bot_send_messages, close_web_app,
-    get_attachment_menu_bot, get_grossing_web_app_bots, get_main_web_app, get_web_app_link_url,
-    get_web_app_url, open_web_app, search_web_app, send_contact_card, send_web_app_custom_request,
-    send_web_app_data, toggle_bot_can_manage_emoji_status, toggle_bot_is_added_to_attachment_menu,
+    get_attachment_menu_bot, get_grossing_web_app_bots, get_guard_bot_web_app_url,
+    get_main_web_app, get_web_app_link_url, get_web_app_url, open_web_app, search_web_app,
+    send_contact_card, send_web_app_custom_request, send_web_app_data,
+    toggle_bot_can_manage_emoji_status, toggle_bot_is_added_to_attachment_menu,
 };
 use crate::web_app::LaunchSource;
 use crate::web_app::theme::ThemeParams;
@@ -109,6 +110,31 @@ impl<S: JsonSender> ConnectDriver<S> {
             window,
         );
         let json = get_web_app_url(extra, bot_user_id, url, theme.td_json());
+        self.send_web_app_open(pending, &json)
+    }
+
+    /// `getGuardBotWebAppUrl`: the guard bot's check of the join request
+    /// `query_id`.
+    pub fn get_guard_bot_web_app_url(
+        &mut self,
+        chat_id: Option<ChatId>,
+        bot_user_id: i64,
+        query_id: i64,
+        theme: &ThemeParams,
+        window: Option<ChatId>,
+    ) -> Result<RequestId, ConnectSendError> {
+        let extra = self.web_app_extra(
+            RequestPurpose::Bots(BotsPurpose::GetGuardBotWebAppUrl { bot_user_id }),
+            chat_id,
+        )?;
+        let pending = Self::web_app_pending(
+            extra,
+            bot_user_id,
+            chat_id,
+            LaunchSource::JoinChat { query_id },
+            window,
+        );
+        let json = get_guard_bot_web_app_url(extra, query_id, theme.td_json());
         self.send_web_app_open(pending, &json)
     }
 

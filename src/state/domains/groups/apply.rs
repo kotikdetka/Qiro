@@ -1,5 +1,4 @@
 //! Applies TDLib updates and answers for groups and channels: members, admin rights, invite links, join requests, boosts, communities.
-use crate::lang::{keys, tr};
 use crate::state::*;
 use crate::telegram::envelope::GroupsPayload;
 
@@ -918,42 +917,12 @@ impl Session {
                 self.groups.members_changed(chat_id.0);
                 self.accept_own_chat_member(chat_id, member);
             }
-            GroupsPayload::JoinChatResult(result) => {
-                // `parity:platform-deep-links`: `joinChatByInviteLink`
-                // answer for a deep-link invite. Success opens the chat;
-                // the other variants surface as an honest note.
-                if let Some(request) = pending
-                    .filter(|p| p.purpose == RequestPurpose::Chats(ChatsPurpose::DeepLinkJoin))
-                    .map(|p| p.id)
-                    && let Some(DeepLinkState::ResolvingChat {
-                        action,
-                        request: slot,
-                    }) = self.chats_state.deep_link_stage().cloned()
-                    && slot == request
-                {
-                    self.chats_state.enter_deep_link_stage(match result {
-                        ChatJoinResult::Success { chat_id } => DeepLinkState::ChatReady {
-                            chat_id,
-                            action,
-                            request,
-                        },
-                        ChatJoinResult::RequestSent => DeepLinkState::ShowText(
-                            tr(keys::Q_CORE_JOIN_REQUEST_SENT_THE_ADMINS_NEED_TO).into(),
-                        ),
-                        ChatJoinResult::GuardBotApprovalRequired => DeepLinkState::ShowText(
-                            tr(keys::Q_CORE_THIS_INVITE_NEEDS_A_GUARD_BOTS_APPROVAL).into(),
-                        ),
-                        ChatJoinResult::Declined => {
-                            DeepLinkState::ShowText(tr(keys::Q_CORE_THE_INVITE_WAS_DECLINED).into())
-                        }
-                    });
-                } else if pending.map(|p| p.purpose) == Some(RequestPurpose::JoinChat)
-                    && let Some(pending) = pending
-                    && let Some(chat_id) = pending.chat_id
-                {
-                    self.accept_join_chat_result(chat_id, result);
-                }
-            }
+            GroupsPayload::JoinChatResult(result) => self.apply_join_chat_result(result, pending),
+            GroupsPayload::UpdateChatJoinResult {
+                query_id,
+                chat_id,
+                result,
+            } => self.bots.web_apps.joins.decide(query_id, chat_id, result),
             // Checked invite preview; confirmation is a separate driver action.
             GroupsPayload::ChatInviteLinkInfo {
                 title,

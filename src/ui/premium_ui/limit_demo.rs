@@ -4,8 +4,11 @@ use crate::ui::app::QiroApp;
 use crate::ui::screenshot_demo::{DemoSpec, register_demos};
 use gpui_kit::*;
 use qiro::diagnostics::{DiagnosticSink, MemorySink};
+use qiro::ids::ChatId;
 use qiro::premium_limits::PremiumLimitKind;
-use qiro::state::{InfoPanelTarget, ProfileChatsFetch, ProfileChatsKind, Session};
+use qiro::state::{
+    InfoPanelTarget, ProfileChatsFetch, ProfileChatsKind, PublicChatsFetch, Session,
+};
 use qiro::telegram::client::copy_and_parse;
 use qiro::telegram::envelope::CanPostStoryResult;
 use std::sync::Arc;
@@ -66,6 +69,24 @@ impl QiroApp {
             "stickers" => PremiumLimitKind::FavoriteStickers,
             "gifs" => PremiumLimitKind::SavedGifs,
             "similar" => PremiumLimitKind::SimilarChats,
+            "speed" => PremiumLimitKind::DownloadSpeed,
+            "channels" => {
+                if let Some(session) = self.demo_session.as_mut() {
+                    session.open_premium_limit(PremiumLimitKind::Channels, 0);
+                    session.groups.group_type.inactive_chats = PublicChatsFetch::Loaded(
+                        std::iter::once(SIMILAR_SOURCE_CHANNEL)
+                            .chain(SIMILAR.iter().map(|(id, _)| *id))
+                            .map(ChatId)
+                            .collect(),
+                    );
+                }
+                self.screen
+                    .payments
+                    .inactive_ticked
+                    .extend(SIMILAR.iter().take(2).map(|(id, _)| ChatId(*id)));
+                cx.notify();
+                return;
+            }
             "bots" => PremiumLimitKind::OwnedBots,
             "stories" => {
                 self.open_story_composer(window, cx);

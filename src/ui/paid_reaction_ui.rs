@@ -149,6 +149,7 @@ impl QiroApp {
         };
         let max = session.payments.paid.max();
         let amount = DEFAULT_AMOUNT.clamp(1, max);
+        let default_sender = session.payments.paid.default_sender;
         // Start on how the account already shows on this message.
         let shown_as = session
             .histories
@@ -183,7 +184,7 @@ impl QiroApp {
             chat_id,
             message_id,
             amount,
-            sender: shown_as.unwrap_or(PaidSender::Regular),
+            sender: shown_as.or(default_sender).unwrap_or(PaidSender::Regular),
             shown_as,
             slider,
             error: None,

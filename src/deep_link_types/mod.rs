@@ -17,6 +17,7 @@ use crate::telegram::parse_chat_admin_rights;
 use serde_json::Value;
 
 mod link_info_text;
+mod settings_rows;
 pub use link_info_text::{gift_duration, gift_reason, language_progress};
 
 /// One `InternalLinkType` answer, reduced to the fields Qiro acts on.
@@ -183,10 +184,25 @@ pub enum SettingsTarget {
     Premium,
     /// Your own QR code box (`settingsSectionQrCode`, any subsection).
     QrCode,
-    /// "Privacy Policy": a web page, so Qiro says where it is.
+    /// "Privacy Policy": a web page, opened in the browser.
     PrivacyPolicy,
-    /// The language page: Qiro ships English only.
+    /// The language page.
     Language,
+    /// A page or row of the settings window by its `settings_catalog` id;
+    /// the row lights up.
+    Row(&'static str),
+    /// `settingsSectionMyStars`.
+    Stars,
+    /// `settingsSectionMyGrams`.
+    Grams,
+    /// `settingsSectionBusiness`.
+    Business,
+    /// `settingsSectionSendGift`: whom to send a gift to.
+    SendGift,
+    /// `edit/emoji-status`: the status picker.
+    EmojiStatus,
+    /// `settingsSectionSearch`: the settings list with its search focused.
+    Search,
     /// A page Qiro has no screen for; the settings list opens instead.
     Unsupported,
 }
@@ -310,6 +326,13 @@ fn settings_target(section: Option<&str>, subsection: &str) -> SettingsTarget {
     {
         return SettingsTarget::ChangePhone;
     }
+    if section == Some("settingsSectionEditProfile") && subsection == "emoji-status" {
+        return SettingsTarget::EmojiStatus;
+    }
+    if let Some(row) = section.and_then(|section| settings_rows::settings_row(section, subsection))
+    {
+        return SettingsTarget::Row(row);
+    }
     match section.unwrap_or("settingsSectionFeatures") {
         "settingsSectionAppearance" => SettingsTarget::Appearance,
         "settingsSectionChatFolders" => SettingsTarget::ChatFolders,
@@ -322,6 +345,11 @@ fn settings_target(section: Option<&str>, subsection: &str) -> SettingsTarget {
         "settingsSectionQrCode" => SettingsTarget::QrCode,
         "settingsSectionPrivacyPolicy" => SettingsTarget::PrivacyPolicy,
         "settingsSectionLanguage" => SettingsTarget::Language,
+        "settingsSectionMyStars" => SettingsTarget::Stars,
+        "settingsSectionMyGrams" => SettingsTarget::Grams,
+        "settingsSectionBusiness" => SettingsTarget::Business,
+        "settingsSectionSendGift" => SettingsTarget::SendGift,
+        "settingsSectionSearch" => SettingsTarget::Search,
         _ => SettingsTarget::Unsupported,
     }
 }
@@ -677,9 +705,6 @@ pub fn route(link: &InternalLink, original: &str) -> LinkRoute {
             } else {
                 LinkRoute::Ui(DeepLinkUi::Share { text: text.clone() })
             }
-        }
-        InternalLink::Settings(SettingsTarget::PrivacyPolicy) => {
-            LinkRoute::Message(tr(keys::Q_CHAT_PRIVACY_POLICY_LINK).into())
         }
         InternalLink::Settings(target) => LinkRoute::Ui(DeepLinkUi::Settings(*target)),
         InternalLink::AuthenticationCode { .. } => {

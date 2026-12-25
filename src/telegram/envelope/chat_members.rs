@@ -404,34 +404,6 @@ pub struct ChatAdministratorEntry {
     pub can_be_edited: bool,
 }
 
-/// `chatMemberStatus*` (TDLib 1.8.67). Unknown constructors map to `Unknown`;
-/// the field itself stays required. Also returns `rights.can_post_messages`
-/// (`Some`) when the status is `chatMemberStatusAdministrator` and the
-/// `rights` block parses; `None` otherwise.
-pub(crate) fn parse_channel_member_status(
-    value: Option<&Value>,
-) -> Option<(ChannelMemberStatus, Option<bool>)> {
-    let value = value?;
-    let status = match value.get("@type").and_then(Value::as_str) {
-        Some("chatMemberStatusCreator") => ChannelMemberStatus::Creator,
-        Some("chatMemberStatusAdministrator") => ChannelMemberStatus::Administrator,
-        Some("chatMemberStatusMember") => ChannelMemberStatus::Member,
-        Some("chatMemberStatusRestricted") => ChannelMemberStatus::Restricted,
-        Some("chatMemberStatusLeft") => ChannelMemberStatus::Left,
-        Some("chatMemberStatusBanned") => ChannelMemberStatus::Banned,
-        _ => ChannelMemberStatus::Unknown,
-    };
-    let admin_can_post_messages = if status == ChannelMemberStatus::Administrator {
-        value
-            .get("rights")
-            .and_then(|rights| rights.get("can_post_messages"))
-            .and_then(Value::as_bool)
-    } else {
-        None
-    };
-    Some((status, admin_can_post_messages))
-}
-
 /// `chatMember` (TDLib 1.8.67). Returns `None` when `member_id` or `status`
 /// is missing or unparseable.
 pub(crate) fn parse_chat_member(value: Option<&Value>) -> Option<ParsedChatMember> {

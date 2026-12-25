@@ -7,7 +7,7 @@
 //! "schedule".
 #![deny(clippy::indexing_slicing)]
 
-use crate::lang::{keys, tr};
+use crate::lang::{keys, tr, trn};
 use crate::local_time::{CivilTime, civil_at};
 
 /// `kMinimalSchedule` in `choose_date_time.cpp`.
@@ -66,22 +66,32 @@ pub fn repeat_choice_for(period: i32, test_dc: bool) -> RepeatChoice {
 
 /// The word before a scheduled message's time (`SchedulePeriodText` in
 /// `history_view_bottom_info.cpp`), e.g. "daily" or "3-monthly".
-pub fn repeat_period_text(period: i32) -> &'static str {
-    const ENTRIES: [(i32, &str); 9] = [
-        (60, "minutely"),
-        (300, "5-minutely"),
-        (DAY, "daily"),
-        (7 * DAY, "weekly"),
-        (14 * DAY, "biweekly"),
-        (30 * DAY, "monthly"),
-        (91 * DAY, "3-monthly"),
-        (182 * DAY, "6-monthly"),
-        (365 * DAY, "yearly"),
-    ];
-    ENTRIES
-        .iter()
-        .find(|(entry, _)| *entry >= period)
-        .map_or("yearly", |(_, text)| text)
+pub fn repeat_period_text(period: i32) -> String {
+    const WEEK: i32 = 7 * DAY;
+    const TWO_WEEKS: i32 = 14 * DAY;
+    const MONTH: i32 = 30 * DAY;
+    const QUARTER: i32 = 91 * DAY;
+    const HALF_YEAR: i32 = 182 * DAY;
+    // The first two exist on the test servers only, untranslated there too.
+    if period <= 60 {
+        "minutely".to_owned()
+    } else if period <= 300 {
+        "5-minutely".to_owned()
+    } else if period <= DAY {
+        tr(keys::REPEATED_DAILY).to_owned()
+    } else if period <= WEEK {
+        tr(keys::REPEATED_WEEKLY).to_owned()
+    } else if period <= TWO_WEEKS {
+        tr(keys::REPEATED_BIWEEKLY).to_owned()
+    } else if period <= MONTH {
+        tr(keys::REPEATED_MONTHLY).to_owned()
+    } else if period <= QUARTER {
+        trn(keys::REPEATED_EVERY_MONTH, 3)
+    } else if period <= HALF_YEAR {
+        trn(keys::REPEATED_EVERY_MONTH, 6)
+    } else {
+        tr(keys::REPEATED_YEARLY).to_owned()
+    }
 }
 
 /// The picker's initial send time.

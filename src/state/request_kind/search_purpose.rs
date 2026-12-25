@@ -18,6 +18,7 @@ impl SearchPurpose {
             | Self::GetRecommendedChats
             | Self::GetPublicPostSearchLimits
             | Self::GetTopChats
+            | Self::GetRecentApps
             | Self::SearchChatMessages
             | Self::SearchChatMessagesMore
             | Self::SearchFromMembers
@@ -28,6 +29,7 @@ impl SearchPurpose {
             | Self::OpenSponsoredChat => RequestKind::Lookup,
             Self::AddRecentlyFoundChat
             | Self::RemoveTopChat
+            | Self::RemoveRecentApp
             | Self::RemoveRecentlyFoundChat
             | Self::SetTopChatsDisabled
             | Self::ReportSponsoredChat

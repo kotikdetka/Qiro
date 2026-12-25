@@ -102,6 +102,9 @@ pub enum SearchFlight {
     /// `searchChats` + `searchMessages` + `searchPublicChats` extras. No
     /// first one: the known chats were found while typing.
     Query(Option<RequestId>, RequestId, RequestId),
+    /// The Apps tab: `searchChats` + `searchPublicChats`, whose bots with a
+    /// mini app the tab lists.
+    Apps(RequestId, RequestId),
     /// The "Public posts" scope: one `searchPublicPosts` /
     /// `searchPublicMessagesByTag` request.
     PublicPosts(RequestId),

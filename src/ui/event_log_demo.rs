@@ -29,6 +29,22 @@ register_demos![
 
 const CHANNEL: ChatId = ChatId(13);
 
+/// One event of each group of kinds, in turn.
+const SETTINGS: [&str; 12] = [
+    r#"{"@type":"chatEventMemberPromoted","user_id":21,"old_status":{"@type":"chatMemberStatusMember"},"new_status":{"@type":"chatMemberStatusAdministrator","can_be_edited":true,"rights":{"@type":"chatAdministratorRights","can_change_info":true,"can_post_messages":true,"can_pin_messages":true}}}"#,
+    r#"{"@type":"chatEventDescriptionChanged","old_description":"News","new_description":"News and release notes"}"#,
+    r#"{"@type":"chatEventMemberRestricted","member_id":{"@type":"messageSenderUser","user_id":21},"old_status":{"@type":"chatMemberStatusMember"},"new_status":{"@type":"chatMemberStatusBanned","banned_until_date":1900000000}}"#,
+    r#"{"@type":"chatEventUsernameChanged","old_username":"qiro_old","new_username":"qiro_news"}"#,
+    r#"{"@type":"chatEventAvailableReactionsChanged","new_available_reactions":{"@type":"chatAvailableReactionsSome","reactions":[{"@type":"reactionTypeEmoji","emoji":"👍"},{"@type":"reactionTypeEmoji","emoji":"🔥"}],"max_reaction_count":11}}"#,
+    r#"{"@type":"chatEventMemberJoined"}"#,
+    r#"{"@type":"chatEventTitleChanged","old_title":"News","new_title":"Qiro News"}"#,
+    r#"{"@type":"chatEventMessageAutoDeleteTimeChanged","old_message_auto_delete_time":0,"new_message_auto_delete_time":604800}"#,
+    r#"{"@type":"chatEventSignMessagesToggled","sign_messages":true}"#,
+    r#"{"@type":"chatEventPhotoChanged","new_photo":{"@type":"chatPhoto"}}"#,
+    r#"{"@type":"chatEventVideoChatCreated","group_call_id":1}"#,
+    r#"{"@type":"chatEventMemberLeft"}"#,
+];
+
 fn event(id: i64, minutes_ago: i64, actor: i64, action: &str) -> String {
     let date = now_unix() - minutes_ago * 60;
     format!(
@@ -75,14 +91,18 @@ fn seed_event_log_session(sink: Arc<MemorySink>) -> Session {
         let text = texts.get(usize::try_from(ix).unwrap_or(0) % texts.len());
         let text = text.copied().unwrap_or_default();
         let action = match ix % 4 {
-            0 => r#"{"@type":"chatEventMemberJoined"}"#.to_string(),
+            0 => SETTINGS
+                .get(usize::try_from(ix / 4).unwrap_or(0) % SETTINGS.len())
+                .copied()
+                .unwrap_or_default()
+                .to_string(),
             1 => format!(
                 r#"{{"@type":"chatEventMessageEdited","old_message":{},"new_message":{}}}"#,
                 message(300 + ix, "Draft"),
                 message(300 + ix, text)
             ),
             2 => format!(
-                r#"{{"@type":"chatEventMessageDeleted","message":{}}}"#,
+                r#"{{"@type":"chatEventMessageDeleted","message":{},"can_report_anti_spam_false_positive":true}}"#,
                 message(400 + ix, text)
             ),
             _ => format!(

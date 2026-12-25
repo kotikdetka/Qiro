@@ -72,8 +72,9 @@ fn b13_answers_parse() {
     .payload
     {
         EnvelopePayload::Settings(SettingsPayload::UpdateSuggestedActions { added, removed }) => {
+            let names: Vec<_> = added.iter().map(|a| a["@type"].as_str().unwrap()).collect();
             assert_eq!(
-                added,
+                names,
                 ["suggestedActionCheckPassword", "suggestedActionUpgradePremium"]
             );
             assert!(removed.is_empty());

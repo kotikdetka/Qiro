@@ -213,11 +213,13 @@ impl Session {
                 true
             }
             SettingsPayload::UpdateSuggestedActions { added, removed } => {
-                for name in added {
-                    self.chat_list.suggestions.add_action(name);
-                }
+                // Removed first: a new notice replaces an old one of the
+                // same constructor in one update.
                 for name in removed {
                     self.chat_list.suggestions.remove_action(name);
+                }
+                for action in added {
+                    self.chat_list.suggestions.offer(action);
                 }
                 true
             }

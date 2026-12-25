@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::ui::glass::{GlassRole, GlassSurface as _};
+use crate::ui::links_state::{PendingOpen, ResolvedStep};
 use crate::ui::status_note::{NoteClick, NoteKind, StatusNote};
 use crate::ui::surface_reveal;
 use gpui_kit::TestSupportExt;
@@ -257,7 +258,7 @@ impl QiroApp {
 
     /// A click on the toast sends it away and brings the next one; a
     /// "saved" toast first shows its file in the file manager, an emoji
-    /// status toast first undoes its change.
+    /// status toast first undoes its change, a published video's opens it.
     fn dismiss_status_toast(&mut self, cx: &mut Context<Self>) {
         let click = self
             .connection
@@ -270,6 +271,22 @@ impl QiroApp {
         match click {
             Some(NoteClick::Reveal(path)) => self.reveal_in_folder(&path, cx),
             Some(NoteClick::UndoEmojiStatus(undo)) => self.undo_emoji_status(undo, cx),
+            Some(NoteClick::OpenMessage {
+                chat_id,
+                message_id,
+            }) => {
+                let action = qiro::state::DeepLinkAction::OpenChatById {
+                    chat_id: chat_id.0,
+                    message_id: message_id.0,
+                    media_timestamp: None,
+                    thread_id: None,
+                };
+                self.hold_resolved_link(
+                    ResolvedStep::Open(PendingOpen::user(chat_id, action)),
+                    self.windows.scope,
+                    cx,
+                );
+            }
             Some(NoteClick::Dismiss) | None => {}
         }
         cx.notify();

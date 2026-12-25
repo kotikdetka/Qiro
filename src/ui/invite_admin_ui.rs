@@ -392,7 +392,7 @@ impl QiroApp {
                     )
                     .child(
                         Button::new(("invite-link-count-open", uid as u64))
-                            .label(tr(keys::Q_OPS_VIEW))
+                            .label(tr(keys::SCHEDULED_VIDEO_VIEW))
                             .ghost()
                             .small()
                             .on_click(cx.listener(move |this, _, _, cx| {

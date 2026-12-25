@@ -126,6 +126,11 @@ pub enum MessagesPayload {
     UpdateActiveLiveLocationMessages {
         shares: Vec<ActiveLiveShare>,
     },
+    /// `updateVideoPublished`: a video Telegram converted went out.
+    UpdateVideoPublished {
+        chat_id: ChatId,
+        message_id: MessageId,
+    },
     /// `updateMessageLiveLocationViewed` (schema line 10837).
     UpdateMessageLiveLocationViewed {
         chat_id: ChatId,
@@ -197,10 +202,14 @@ pub enum MessagesPayload {
         files: Vec<ParsedFile>,
         messages_between: i32,
     },
+    /// `videoMessageAdvertisements` — `getVideoMessageAdvertisements`.
+    VideoMessageAdvertisements {
+        ads: crate::video_ads::VideoAds,
+        files: Vec<ParsedFile>,
+    },
     /// `ReportSponsoredResult` — `reportChatSponsoredMessage` /
     /// `reportSponsoredChat` response.
     ReportSponsoredResult(ReportSponsoredResult),
-    /// `updateMessageInteractionInfo` — views / forwards / `messageReactions`.
     /// `updateMessageFactCheck` (TDLib 1.8.68, schema line 10826): the
     /// fact check of a message changed; `None` removes it.
     UpdateMessageFactCheck {
@@ -208,6 +217,7 @@ pub enum MessagesPayload {
         message_id: MessageId,
         fact_check: Option<FactCheck>,
     },
+    /// `updateMessageInteractionInfo` — views / forwards / `messageReactions`.
     UpdateMessageInteractionInfo {
         chat_id: ChatId,
         message_id: MessageId,

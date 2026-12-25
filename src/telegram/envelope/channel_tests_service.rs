@@ -301,14 +301,14 @@ fn format_ttl_setting_cases() {
     // values other clients may set.
     assert_eq!(format_ttl_setting(0), "Off");
     assert_eq!(format_ttl_setting(-5), "Off");
-    assert_eq!(format_ttl_setting(5), "5s");
-    assert_eq!(format_ttl_setting(30), "30s");
-    assert_eq!(format_ttl_setting(60), "1m");
-    assert_eq!(format_ttl_setting(90), "90s");
-    assert_eq!(format_ttl_setting(3600), "1h");
-    assert_eq!(format_ttl_setting(86400), "1d");
-    assert_eq!(format_ttl_setting(604800), "7d");
-    assert_eq!(format_ttl_setting(2592000), "30d");
+    assert_eq!(format_ttl_setting(5), "5 seconds");
+    assert_eq!(format_ttl_setting(30), "30 seconds");
+    assert_eq!(format_ttl_setting(60), "1 minute");
+    assert_eq!(format_ttl_setting(90), "90 seconds");
+    assert_eq!(format_ttl_setting(3600), "1 hour");
+    assert_eq!(format_ttl_setting(86400), "1 day");
+    assert_eq!(format_ttl_setting(604800), "1 week");
+    assert_eq!(format_ttl_setting(2592000), "4 weeks 2 days");
 }
 
 #[test]
@@ -316,7 +316,7 @@ fn chat_ttl_service_label_wording() {
     // Phase B4: secret chats say "Self-destruct", others "Auto-delete".
     assert_eq!(
         chat_ttl_service_label(3600, true),
-        "Self-destruct timer set to 1h"
+        "Self-destruct timer set to 1 hour"
     );
     assert_eq!(
         chat_ttl_service_label(0, true),
@@ -324,7 +324,7 @@ fn chat_ttl_service_label_wording() {
     );
     assert_eq!(
         chat_ttl_service_label(86400, false),
-        "Auto-delete timer set to 1d"
+        "Auto-delete timer set to 1 day"
     );
     assert_eq!(
         chat_ttl_service_label(0, false),

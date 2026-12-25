@@ -113,12 +113,15 @@ pub enum SettingsPayload {
     /// B13: `recoveryEmailAddress` — the answer that proves a typed
     /// password right (`getRecoveryEmailAddress`).
     RecoveryEmailAddress,
-    /// B13: `updateSuggestedActions` (schema 1.8.67, :11070): constructor
-    /// names of the added and removed actions.
+    /// B13: `updateSuggestedActions` (schema 1.8.67, :11070): the added
+    /// actions as TDLib sent them, constructor names of the removed ones.
     UpdateSuggestedActions {
-        added: Vec<String>,
+        added: Vec<serde_json::Value>,
         removed: Vec<String>,
     },
+    /// `updateSpeedLimitNotification`: a free account's transfer was slowed
+    /// down. TDLib spaces these out itself.
+    UpdateSpeedLimit { is_upload: bool },
     /// `updateContactCloseBirthdays` (schema 1.8.67): contacts whose
     /// birthday is yesterday, today or tomorrow.
     UpdateContactCloseBirthdays {

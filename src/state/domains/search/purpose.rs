@@ -35,6 +35,11 @@ pub enum SearchPurpose {
     /// `removeTopChat`; response is `ok`, the entry left the strip
     /// optimistically.
     RemoveTopChat,
+    /// `getTopChats(topChatCategoryWebAppBots)`: "Apps you use" on the
+    /// Apps tab.
+    GetRecentApps,
+    /// `removeTopChat` of an app; it left the list optimistically.
+    RemoveRecentApp,
     /// `removeRecentlyFoundChat`; response is `ok`, the row left the Recent
     /// list optimistically.
     RemoveRecentlyFoundChat,
@@ -78,6 +83,8 @@ flat_purposes!(Search(SearchPurpose) {
     GetPublicPostSearchLimits,
     GetTopChats,
     RemoveTopChat,
+    GetRecentApps,
+    RemoveRecentApp,
     RemoveRecentlyFoundChat,
     SetTopChatsDisabled,
     SearchChatMessages,

@@ -165,9 +165,9 @@ impl StoryInteractionView {
             return emoji.to_string();
         }
         match self.kind {
-            StoryInteractionKind::View => "viewed".into(),
-            StoryInteractionKind::Forward => "forwarded".into(),
-            StoryInteractionKind::Repost => "reposted".into(),
+            StoryInteractionKind::View => tr(keys::Q_CORE_STORY_VIEWED).into(),
+            StoryInteractionKind::Forward => tr(keys::Q_CORE_STORY_FORWARDED).into(),
+            StoryInteractionKind::Repost => tr(keys::Q_CORE_STORY_REPOSTED).into(),
         }
     }
 }
@@ -228,6 +228,51 @@ pub(crate) fn parse_sponsored_messages(value: &Value) -> Result<EnvelopePayload,
                 .and_then(Value::as_i64)
                 .unwrap_or(0)
                 .sat_i32(),
+        },
+    ))
+}
+
+/// `videoMessageAdvertisements`; an ad that does not read is left out.
+pub(crate) fn parse_video_message_advertisements(
+    value: &Value,
+) -> Result<EnvelopePayload, ParseError> {
+    let secs = |entry: &Value, key: &str| {
+        entry
+            .get(key)
+            .and_then(Value::as_i64)
+            .unwrap_or(0)
+            .max(0)
+            .sat_i32()
+    };
+    let mut ads = Vec::new();
+    let mut files = Vec::new();
+    let entries = value.get("advertisements").and_then(Value::as_array);
+    for entry in entries.into_iter().flatten() {
+        let Ok(unique_id) = int53(entry.get("unique_id")) else {
+            continue;
+        };
+        let (sponsor, photo_files) = parse_advertisement_sponsor(entry.get("sponsor"));
+        files.extend(photo_files);
+        ads.push(crate::video_ads::VideoAd {
+            unique_id,
+            title: json_field_str(entry, "title"),
+            text: json_field_str(entry, "text"),
+            min_secs: secs(entry, "min_display_duration"),
+            max_secs: secs(entry, "max_display_duration"),
+            can_be_reported: json_bool(entry.get("can_be_reported"), false),
+            sponsor,
+            additional_info: json_field_str(entry, "additional_info"),
+        });
+    }
+    files.retain(|file| file.id.0 != 0);
+    Ok(EnvelopePayload::Messages(
+        MessagesPayload::VideoMessageAdvertisements {
+            ads: crate::video_ads::VideoAds {
+                ads,
+                start_delay: secs(value, "start_delay"),
+                between_delay: secs(value, "between_delay"),
+            },
+            files,
         },
     ))
 }

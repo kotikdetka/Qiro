@@ -928,3 +928,57 @@ fn closing_a_mini_app_drops_its_custom_requests_and_answers() {
     assert_eq!(apps.custom_replies.len(), 1);
     assert_eq!(apps.custom_replies[0].launch_id, 20);
 }
+
+/// A guard bot's app opens for the join request, and Telegram's decision on
+/// it is told once.
+#[test]
+fn a_guard_bot_checks_the_join_request() {
+    use crate::state::{JoinRequestResult, JoinStep};
+    let mut h = Harness::ready();
+    let join = h
+        .driver
+        .session
+        .request(crate::state::RequestPurpose::JoinChat, Some(ChatId(5)));
+    h.ingest(&format!(
+        r#"{{"@type":"chatJoinResultGuardBotApprovalRequired","@extra":"{}","bot_user_id":42,"query_id":"9"}}"#,
+        join.as_extra()
+    ));
+    assert_eq!(
+        h.driver.session.bots.web_apps.joins.take(),
+        vec![JoinStep::OpenGuard {
+            bot_user_id: 42,
+            query_id: 9,
+            chat_id: Some(ChatId(5)),
+        }]
+    );
+    let extra = h
+        .driver
+        .get_guard_bot_web_app_url(Some(ChatId(5)), 42, 9, &ThemeParams::light_default(), None)
+        .expect("sent");
+    assert_eq!(h.last("getGuardBotWebAppUrl")["query_id"], "9");
+    h.ingest(&format!(
+        r#"{{"@type":"webAppUrl","@extra":"{}","url":"https://guard.example/check","require_same_origin":false}}"#,
+        extra.as_extra()
+    ));
+    assert!(matches!(
+        h.driver.session.bots.web_apps.take_open_result(),
+        Some(WebAppOpenResult::Opened {
+            source: LaunchSource::JoinChat { query_id: 9 },
+            bot_user_id: 42,
+            ..
+        })
+    ));
+    for _ in 0..2 {
+        h.ingest(
+            r#"{"@type":"updateChatJoinResult","query_id":"9","chat_id":5,"result":{"@type":"chatJoinRequestResultApproved"}}"#,
+        );
+    }
+    assert_eq!(
+        h.driver.session.bots.web_apps.joins.take(),
+        vec![JoinStep::Decided {
+            query_id: 9,
+            chat_id: Some(ChatId(5)),
+            result: JoinRequestResult::Approved,
+        }]
+    );
+}

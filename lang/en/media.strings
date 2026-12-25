@@ -208,7 +208,6 @@
 "qro_media_allow_to_send_you_messages" = "Allow {name} to send you messages?";
 "qro_media_already_loading" = "Already loading";
 "qro_media_an_emoji_pack_is_already" = "An emoji pack is already updating";
-"qro_media_apps_you_use" = "Apps you use";
 "qro_media_archive_stickers" = "Archive Stickers";
 "qro_media_asks_to_read_what_you" = "{bot_name} asks to read what you copied.";
 "qro_media_attach" = "Attach";
@@ -415,7 +414,6 @@
 "qro_media_game_sent" = "Game sent";
 "qro_media_games" = "Games";
 "qro_media_gif" = "GIF";
-"qro_media_grossing_apps" = "Grossing apps";
 "qro_media_hiding_stories" = "Hiding stories…";
 "qro_media_if_you_stop_this_quiz" = "If you stop this quiz now, nobody will be able to participate in it anymore.\n\nThis action cannot be undone.";
 "qro_media_install" = "Install";
@@ -429,7 +427,6 @@
 "qro_media_is_added_at_the_end" = "\"{suffix}\" is added at the end.";
 "qro_media_is_no_longer_available" = " is no longer available.";
 "qro_media_join_live" = "Join live";
-"qro_media_join_request_sent" = "Join request sent";
 "qro_media_joining_group" = "Joining group…";
 "qro_media_joining_live_story" = "Joining live story…";
 "qro_media_keep_editing" = "Keep editing";
@@ -456,7 +453,6 @@
 "qro_media_mini_apps_need_a_telegram" = "Mini apps need a Telegram connection.";
 "qro_media_mini_apps_need_the_microsoft" = "Mini apps need the Microsoft Edge WebView2 runtime.";
 "qro_media_mini_apps_need_webkitgtk_libwebkit2gtk" = "Mini apps need WebKitGTK (libwebkit2gtk-4.1) installed.";
-"qro_media_mini_apps_open_in_their" = "Mini apps open in their own window. Payments inside them aren't supported yet.";
 "qro_media_more" = "More";
 "qro_media_name" = "Name";
 "qro_media_new_checklist" = "New Checklist";
@@ -710,7 +706,6 @@
 "qro_media_video_3" = "Video · {duration} — {status}";
 "qro_media_video_message" = "video message";
 "qro_media_video_uploads_the_full_file" = "Video — uploads the full file";
-"qro_media_view" = "View";
 "qro_media_view_sticker_pack" = "View sticker pack";
 "qro_media_view_votes" = "View Votes ({total_voter_count})";
 "qro_media_viewers" = "Viewers";

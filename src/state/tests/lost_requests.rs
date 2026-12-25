@@ -75,6 +75,7 @@ fn every_sweepable_purpose_leaves_the_registry_and_the_session_alive() {
         RequestPurpose::SearchPublicPostsMore,
         RequestPurpose::SearchPublicMessagesByTag,
         RequestPurpose::GetRecommendedChats,
+        RequestPurpose::GetRecentApps,
         RequestPurpose::CanTransferOwnership,
         RequestPurpose::SearchChats,
         RequestPurpose::SearchPublicChats,

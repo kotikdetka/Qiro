@@ -107,6 +107,14 @@ impl Session {
                 }
                 send.set_premium_fetch(GiftListFetch::Answered(options));
             }
+            (GiftManagePayload::CanSend(reason), PaymentsPurpose::CanSendGift) => {
+                let manage = &mut self.payments.gifts_manage;
+                if manage.send.checked(pending, reason.is_none())
+                    && let Some(reason) = reason
+                {
+                    manage.events.push(GiftEvent::Locked(reason));
+                }
+            }
             (
                 GiftManagePayload::TemporaryPassword { has_password },
                 PaymentsPurpose::GiftExportTempPassword,
@@ -499,6 +507,14 @@ impl Session {
             }
             PaymentsPurpose::GiftExportProbe => {
                 self.apply_gift_export_probe_error(err, pending.map(|p| p.id))
+            }
+            PaymentsPurpose::CanSendGift => {
+                if manage.send.checked(pending, false) {
+                    manage.send.set_step(SendStep::Failed(tr_with(
+                        keys::Q_CORE_COULDNT_SEND_THE_GIFT_THE_GIFT_MAY,
+                        &[("reason", &reason.to_string())],
+                    )));
+                }
             }
             PaymentsPurpose::SendStarGift => {
                 let ours = manage.send.waits_for(pending);

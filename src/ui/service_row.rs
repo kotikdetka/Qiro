@@ -202,7 +202,7 @@ fn birthday_card(
         .when(!outgoing && parts.is_some(), |this| {
             this.child(
                 Button::new(format!("suggested-birthday-view-{row_id}"))
-                    .label(tr(keys::Q_MISC_VIEW))
+                    .label(tr(keys::SCHEDULED_VIDEO_VIEW))
                     .small()
                     .primary()
                     .on_click(cx.listener(move |this, _, window, cx| {

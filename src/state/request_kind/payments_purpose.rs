@@ -39,6 +39,7 @@ impl PaymentsPurpose {
             | Self::GetGiftCollections { .. }
             | Self::GetAvailableGifts
             | Self::GetPremiumGiftOptions
+            | Self::CanSendGift
             | Self::GetAwardMembers { .. } => RequestKind::Lookup,
             Self::SendMarketplaceGift
             | Self::ValidateOrderInfo

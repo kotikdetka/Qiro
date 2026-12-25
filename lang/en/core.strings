@@ -505,7 +505,6 @@
 "qro_core_folders_limit_reached#one" = "You have reached the limit of {count} folder.";
 "qro_core_folders_limit_reached#other" = "You have reached the limit of {count} folders.";
 "qro_core_follow_the_auction" = "follow the auction";
-"qro_core_for" = "{noun} for {when}";
 "qro_core_forwarded_from" = "Forwarded from {title}";
 "qro_core_forwarded_messages_count#one" = "{count} forwarded message";
 "qro_core_forwarded_messages_count#other" = "{count} forwarded messages";
@@ -542,6 +541,7 @@
 "qro_core_grapes" = "Grapes";
 "qro_core_greeting_message" = "greeting message";
 "qro_core_group_checklist" = "Group Checklist";
+"qro_core_h" = "{h} h";
 "qro_core_h_ago" = "{age}h ago";
 "qro_core_h_ago_2" = "{secs}h ago";
 "qro_core_h_min" = "{h} h {m} min";
@@ -863,6 +863,7 @@
 "qro_core_restricted_until" = "restricted until {until_date}";
 "qro_core_resume_recording" = "Resume recording";
 "qro_core_review_the_new_login" = "review the new login";
+"qro_core_rich_message" = "Rich message";
 "qro_core_right_now" = "right now";
 "qro_core_rolled" = "Rolled {value}";
 "qro_core_s_left" = "{left} s left";
@@ -970,7 +971,9 @@
 "qro_core_stat_views#other" = "{count} views";
 "qro_core_stickers_arent_allowed_in_this_group" = "Stickers aren’t allowed in this group.";
 "qro_core_story_chat_taken" = "a call in this chat is using its stream";
+"qro_core_story_forwarded" = "forwarded";
 "qro_core_story_music" = "Story music";
+"qro_core_story_reposted" = "reposted";
 "qro_core_story_update_failed" = "Story update failed: {err}";
 "qro_core_subscriptions_count#one" = "{count} subscription";
 "qro_core_subscriptions_count#other" = "{count} subscriptions";
@@ -1014,6 +1017,7 @@
 "qro_core_that_day_does_not_exist_in_the" = "That day does not exist in the month.";
 "qro_core_that_folder_has_no_files_to_send" = "That folder has no files to send.";
 "qro_core_that_folder_has_too_many_files_for" = "That folder has too many files for one archive.";
+"qro_core_not_enough_stars" = "Not enough Stars.";
 "qro_core_that_is_more_stars_than_one_message" = "That is more Stars than one message can take.";
 "qro_core_that_theme_file_could_not_be_read" = "That theme file could not be read.";
 "qro_core_that_theme_file_has_an_error" = "That theme file has an error: {why}";
@@ -1117,7 +1121,6 @@
 "qro_core_this_gift_code_link_has_expired_or" = "This gift code link has expired or is not valid.";
 "qro_core_this_gift_has_been_exported_to_the" = "This gift has been exported to the blockchain and can't be used as the primary gift for crafting.";
 "qro_core_this_gift_will_become_available_for_crafting" = "This gift will become available for crafting on {day} at {time}.";
-"qro_core_this_invite_needs_a_guard_bots_approval" = "This invite needs a guard bot's approval first.";
 "qro_core_this_key_cant_be_used_system_wide" = "This key can't be used system-wide.";
 "qro_core_this_language_link_is_not_valid" = "This language link is not valid.";
 "qro_core_this_link_isnt_supported_by_qiro" = "This link isn't supported by Qiro.";
@@ -1198,6 +1201,7 @@
 "qro_core_uses_count#one" = "{count} use";
 "qro_core_uses_count#other" = "{count} uses";
 "qro_core_venue" = "📍 Venue";
+"qro_core_story_viewed" = "viewed";
 "qro_core_video_chat_invitation" = "📹 Video chat invitation";
 "qro_core_video_from" = "Video from {trim}";
 "qro_core_video_messages" = "Video messages";

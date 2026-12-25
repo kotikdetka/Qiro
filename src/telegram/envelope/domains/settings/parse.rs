@@ -392,11 +392,23 @@ pub(crate) fn parse_settings_payload(
             };
             Ok(EnvelopePayload::Settings(
                 SettingsPayload::UpdateSuggestedActions {
-                    added: names("added_actions"),
+                    added: value
+                        .get("added_actions")
+                        .and_then(Value::as_array)
+                        .cloned()
+                        .unwrap_or_default(),
                     removed: names("removed_actions"),
                 },
             ))
         }
+        "updateSpeedLimitNotification" => Ok(EnvelopePayload::Settings(
+            SettingsPayload::UpdateSpeedLimit {
+                is_upload: value
+                    .get("is_upload")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+            },
+        )),
         "updateContactCloseBirthdays" => {
             let users = value
                 .get("close_birthday_users")

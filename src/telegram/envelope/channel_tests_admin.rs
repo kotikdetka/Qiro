@@ -300,7 +300,7 @@ fn chat_events_parse_handled_actions() {
     let member_status = r#"{"@type":"chatMemberStatusMember","member_until_date":0}"#;
     let admin_status = r#"{"@type":"chatMemberStatusAdministrator","can_be_edited":true}"#;
     let restricted_status = r#"{"@type":"chatMemberStatusRestricted"}"#;
-    let banned_status = r#"{"@type":"chatMemberStatusBanned"}"#;
+    let banned_status = r#"{"@type":"chatMemberStatusBanned","banned_until_date":1800000000}"#;
     let user = |id: i64| format!(r#"{{"@type":"messageSenderUser","user_id":{id}}}"#);
     let event = |id: i64, actor: i64, action: &str| {
         format!(
@@ -457,152 +457,125 @@ fn chat_events_parse_handled_actions() {
         other => panic!("unexpected {other:?}"),
     };
     assert_eq!(events.len(), 19);
-    assert_eq!(
-        events[0].action,
-        ChatEventAction::MessageEdited {
-            message_id: 55,
-            text: "after".to_owned(),
-            old_text: "before".to_owned()
-        }
-    );
-    assert_eq!(
-        events[1].action,
-        ChatEventAction::MessageDeleted {
-            message_id: 56,
-            text: "gone".to_owned()
-        }
-    );
-    assert_eq!(
-        events[2].action,
-        ChatEventAction::MessagePinned {
-            message_id: 57,
-            text: "pinned post".to_owned()
-        }
-    );
-    assert_eq!(
-        events[3].action,
-        ChatEventAction::MessageUnpinned {
-            message_id: 57,
-            text: "pinned post".to_owned()
-        }
-    );
-    assert_eq!(events[4].action, ChatEventAction::MemberJoined);
-    assert_eq!(
-        events[5].action,
-        ChatEventAction::MemberJoinedByInviteLink {
-            invite_link: "https://t.me/+mods".to_owned(),
-            invite_link_name: "Mods".to_owned(),
-        }
-    );
-    assert_eq!(
-        events[6].action,
-        ChatEventAction::MemberJoinedByRequest {
-            approver_user_id: 777,
-            invite_link: "https://t.me/+req".to_owned(),
-        }
-    );
-    assert_eq!(
-        events[7].action,
+    let text = |message: &EventMessage| message.content.preview();
+    let action = |ix: usize| &events[ix].action;
+    assert!(matches!(
+        action(0),
+        ChatEventAction::MessageEdited { old, new }
+            if new.id == 55 && text(old) == "before" && text(new) == "after"
+    ));
+    assert!(matches!(
+        action(1),
+        ChatEventAction::MessageDeleted { message, can_report_false_positive: false }
+            if message.id == 56 && text(message) == "gone"
+    ));
+    assert!(matches!(
+        action(2),
+        ChatEventAction::MessagePinned(message) if message.id == 57
+    ));
+    assert!(matches!(
+        action(3),
+        ChatEventAction::MessageUnpinned(message) if message.id == 57
+    ));
+    assert_eq!(action(4), &ChatEventAction::MemberJoined);
+    assert!(matches!(
+        action(5),
+        ChatEventAction::MemberJoinedByInviteLink { link: Some(link), via_folder: false }
+            if link.invite_link == "https://t.me/+mods" && link.name == "Mods"
+    ));
+    assert!(matches!(
+        action(6),
+        ChatEventAction::MemberJoinedByRequest { approver_user_id: 777, link: Some(link) }
+            if link.invite_link == "https://t.me/+req"
+    ));
+    assert!(matches!(
+        action(7),
         ChatEventAction::MemberInvited {
             user_id: 8,
-            status: ChannelMemberStatus::Member,
+            status: MemberStatus::Member
         }
-    );
-    assert_eq!(
-        events[8].action,
+    ));
+    assert!(matches!(
+        action(8),
         ChatEventAction::MemberPromoted {
             user_id: 8,
-            old_status: ChannelMemberStatus::Member,
-            new_status: ChannelMemberStatus::Administrator,
+            old_status: MemberStatus::Member,
+            new_status: MemberStatus::Administrator { .. },
         }
-    );
-    assert_eq!(
-        events[9].action,
+    ));
+    assert!(matches!(
+        action(9),
         ChatEventAction::MemberPromoted {
             user_id: 9,
-            old_status: ChannelMemberStatus::Administrator,
-            new_status: ChannelMemberStatus::Member,
+            old_status: MemberStatus::Administrator { .. },
+            new_status: MemberStatus::Member,
         }
-    );
-    assert_eq!(
-        events[10].action,
+    ));
+    assert!(matches!(
+        action(10),
         ChatEventAction::MemberRestricted {
             member_id: MessageSender::User { user_id: 10 },
-            old_status: ChannelMemberStatus::Member,
-            new_status: ChannelMemberStatus::Restricted,
+            new_status: MemberStatus::Restricted(_),
+            ..
         }
-    );
-    assert_eq!(
-        events[11].action,
+    ));
+    assert!(matches!(
+        action(11),
         ChatEventAction::MemberRestricted {
-            member_id: MessageSender::User { user_id: 11 },
-            old_status: ChannelMemberStatus::Member,
-            new_status: ChannelMemberStatus::Banned,
+            new_status: MemberStatus::Banned,
+            banned_until: 1_800_000_000,
+            ..
         }
-    );
-    assert_eq!(
-        events[12].action,
+    ));
+    assert!(matches!(
+        action(12),
         ChatEventAction::MemberRestricted {
-            member_id: MessageSender::User { user_id: 12 },
-            old_status: ChannelMemberStatus::Restricted,
-            new_status: ChannelMemberStatus::Member,
+            old_status: MemberStatus::Restricted(_),
+            new_status: MemberStatus::Member,
+            ..
+        }
+    ));
+    assert_eq!(
+        action(13),
+        &ChatEventAction::DescriptionChanged {
+            old: "old".to_owned(),
+            new: "new".to_owned(),
         }
     );
     assert_eq!(
-        events[13].action,
-        ChatEventAction::DescriptionChanged {
-            old_description: "old".to_owned(),
-            new_description: "new".to_owned(),
-        }
-    );
-    assert_eq!(events[14].action, ChatEventAction::PhotoChanged);
-    assert_eq!(
-        events[15].action,
-        ChatEventAction::TitleChanged {
-            old_title: "Old name".to_owned(),
-            new_title: "New name".to_owned(),
-        }
+        action(14),
+        &ChatEventAction::PhotoChanged { removed: false }
     );
     assert_eq!(
-        events[16].action,
-        ChatEventAction::InviteLinkEdited {
-            old_url: "https://t.me/+old".to_owned(),
-            old_name: "Old".to_owned(),
-            new_url: "https://t.me/+new".to_owned(),
-            new_name: "New".to_owned(),
+        action(15),
+        &ChatEventAction::TitleChanged {
+            new: "New name".to_owned(),
         }
     );
-    assert_eq!(
-        events[17].action,
-        ChatEventAction::InviteLinkRevoked {
-            url: "https://t.me/+gone".to_owned(),
-            name: "Gone".to_owned(),
-        }
-    );
-    assert_eq!(
-        events[18].action,
-        ChatEventAction::InviteLinkDeleted {
-            url: "https://t.me/+del".to_owned(),
-            name: "Del".to_owned(),
-        }
-    );
+    assert!(matches!(
+        action(16),
+        ChatEventAction::InviteLinkEdited { old: Some(old), new: Some(new) }
+            if old.name == "Old" && new.name == "New"
+    ));
+    assert!(matches!(
+        action(17),
+        ChatEventAction::InviteLinkRevoked(Some(link)) if link.name == "Gone"
+    ));
+    assert!(matches!(
+        action(18),
+        ChatEventAction::InviteLinkDeleted(Some(link)) if link.name == "Del"
+    ));
     assert_eq!(events[0].id, 101);
     assert_eq!(events[0].date, 1_700_000_000);
     assert_eq!(events[0].member_id, MessageSender::User { user_id: 777 });
 }
 
-/// Phase D3c: unhandled `chatEvent*` constructors degrade to an honest
-/// generic `Unsupported` (the constructor name is kept for the
-/// schema-pin test, never rendered as fabricated details), and events
-/// whose `member_id` fails to parse are dropped, never misattributed.
-/// B4: `chatEventPollStopped` parses to `PollStopped`; its minimal
-/// `{"id":60}` message carries no poll content, so `is_quiz` is
-/// honestly false rather than guessed.
+/// An event this version doesn't know stays, without made-up details; one
+/// whose `member_id` fails to parse is dropped, never misattributed.
 #[test]
 fn chat_events_unsupported_and_actorless() {
     let json = r#"{"@type":"chatEvents","events":[
-            {"@type":"chatEvent","id":201,"date":1700000000,"member_id":{"@type":"messageSenderUser","user_id":777},"action":{"@type":"chatEventPollStopped","message":{"id":60}}},
-            {"@type":"chatEvent","id":202,"date":1700000000,"member_id":{"@type":"messageSenderChat","chat_id":13},"action":{"@type":"chatEventMemberLeft"}},
+            {"@type":"chatEvent","id":202,"date":1700000000,"member_id":{"@type":"messageSenderChat","chat_id":13},"action":{"@type":"chatEventFromTheFuture"}},
             {"@type":"chatEvent","id":203,"date":1700000000,"member_id":{"@type":"bogus"},"action":{"@type":"chatEventMemberLeft"}},
             {"@type":"chatEvent","id":204,"date":1700000000,"action":{"@type":"chatEventMemberLeft"}}
         ]}"#;
@@ -611,31 +584,34 @@ fn chat_events_unsupported_and_actorless() {
         EnvelopePayload::Groups(GroupsPayload::ChatEvents { events }) => events,
         other => panic!("unexpected {other:?}"),
     };
-    // The two actor-less events are dropped; `chatEventMemberLeft`
-    // stays an honest generic `Unsupported`.
-    assert_eq!(events.len(), 2);
+    assert_eq!(events.len(), 1);
     assert_eq!(
         events[0].action,
-        ChatEventAction::PollStopped { is_quiz: false }
-    );
-    assert_eq!(
-        events[1].action,
         ChatEventAction::Unsupported {
-            type_name: "chatEventMemberLeft".to_owned()
+            type_name: "chatEventFromTheFuture".to_owned()
         }
     );
-    assert_eq!(events[1].member_id, MessageSender::Chat { chat_id: 13 });
+    assert_eq!(events[0].member_id, MessageSender::Chat { chat_id: 13 });
 }
 
-/// B4: `chatEventPollStopped` with a quiz message content parses
-/// `is_quiz: true` (TGX `EventLogQuizStopped` vs
-/// `EventLogPollStopped` copy).
+/// Every event kind of the pinned schema has its own action.
 #[test]
-fn chat_event_poll_stopped_quiz_detected() {
-    let json = r#"{"@type":"chatEvent","id":205,"date":1700000000,"member_id":{"@type":"messageSenderUser","user_id":777},"action":{"@type":"chatEventPollStopped","message":{"id":60,"content":{"@type":"messagePoll","poll":{"@type":"poll","id":1,"question":{"@type":"formattedText","text":"Q?","entities":[]},"options":[],"total_voter_count":0,"is_anonymous":true,"allows_multiple_answers":false,"allows_revoting":false,"is_closed":true,"type":{"@type":"pollTypeQuiz","correct_option_ids":[0],"explanation":{"@type":"formattedText","text":"","entities":[]}}},"description":{"@type":"formattedText","text":"","entities":[]},"can_add_option":false}}}}"#;
-    let value: serde_json::Value = serde_json::from_str(json).unwrap();
-    let event = parse_chat_event(&value).unwrap();
-    assert_eq!(event.action, ChatEventAction::PollStopped { is_quiz: true });
+fn every_chat_event_of_the_schema_is_known() {
+    let schema = include_str!("../../../schema/td_api.tl");
+    let mut seen = 0;
+    for line in schema
+        .lines()
+        .filter(|l| l.ends_with(" = ChatEventAction;"))
+    {
+        let name = line.split(' ').next().unwrap();
+        let action = parse_chat_event_action(Some(&serde_json::json!({ "@type": name })));
+        assert!(
+            !matches!(action, ChatEventAction::Unsupported { .. }),
+            "{name} is not handled"
+        );
+        seen += 1;
+    }
+    assert!(seen > 50, "only {seen} events found");
 }
 
 /// Phase D3c: every constructor this slice relies on must exist verbatim

@@ -1,9 +1,7 @@
 //! Connect driver: sponsored chats in the global search.
 use super::*;
 use crate::search_tabs::SearchTab;
-use crate::state::{
-    SPONSORED_QUERY_MIN, SponsoredChat, SponsoredChatReport, SponsoredChatReportPage,
-};
+use crate::state::{ReportedAd, SPONSORED_QUERY_MIN, SponsoredChatReport, SponsoredChatReportPage};
 
 impl<S: JsonSender> ConnectDriver<S> {
     /// The ads of a typed search, next to its other requests. Telegram asks
@@ -53,10 +51,7 @@ impl<S: JsonSender> ConnectDriver<S> {
     }
 
     /// "Report Ad": the server answers with the first question.
-    pub fn report_sponsored_chat(
-        &mut self,
-        ad: SponsoredChat,
-    ) -> Result<RequestId, ConnectSendError> {
+    pub fn report_ad(&mut self, ad: ReportedAd) -> Result<RequestId, ConnectSendError> {
         self.send_sponsored_chat_report(ad, Vec::new(), "")
     }
 
@@ -76,7 +71,7 @@ impl<S: JsonSender> ConnectDriver<S> {
 
     fn send_sponsored_chat_report(
         &mut self,
-        ad: SponsoredChat,
+        ad: ReportedAd,
         pages: Vec<SponsoredChatReportPage>,
         option_id: &str,
     ) -> Result<RequestId, ConnectSendError> {
@@ -86,10 +81,13 @@ impl<S: JsonSender> ConnectDriver<S> {
         let extra = self
             .session
             .request(RequestPurpose::ReportSponsoredChat, None);
-        self.send_json_request(
-            extra,
-            &report_sponsored_chat(extra, ad.unique_id, option_id),
-        )?;
+        let json = match &ad {
+            ReportedAd::Chat(ad) => report_sponsored_chat(extra, ad.unique_id, option_id),
+            ReportedAd::Video { unique_id, .. } => {
+                report_video_message_advertisement(extra, *unique_id, option_id)
+            }
+        };
+        self.send_json_request(extra, &json)?;
         self.session.search.search.sponsored.report = SponsoredChatReport::Asking {
             ad,
             pages,

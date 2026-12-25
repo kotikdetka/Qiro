@@ -137,6 +137,12 @@ impl<T> GiftListFetch<T> {
 pub enum SendStep {
     /// The dialog is open and nothing is out.
     Idle,
+    /// `canSendGift` in flight for `gift`, whose sending is held back: it
+    /// is picked once the answer allows it.
+    Checking {
+        request: crate::ids::RequestId,
+        gift: i64,
+    },
     /// The `sendGift` in flight, its dialog open.
     Sending(crate::ids::RequestId),
     /// The `sendGift` in flight, its dialog closed: the answer is told as a
@@ -295,6 +301,39 @@ impl SendGiftState {
         pending.is_some_and(|pending| {
             matches!(self.step(), Some(SendStep::Sending(id) | SendStep::SendingClosed(id)) if *id == pending.id)
         })
+    }
+
+    /// The `canSendGift` answer for `pending`: an allowed gift is picked, a
+    /// refused one is not. False when the box moved on meanwhile.
+    pub(crate) fn checked(
+        &mut self,
+        pending: Option<&crate::state::PendingRequest>,
+        allowed: bool,
+    ) -> bool {
+        let SendStage::Open {
+            step,
+            gifts_fetch,
+            selected,
+            ..
+        } = &mut self.stage
+        else {
+            return false;
+        };
+        let gift = match step {
+            SendStep::Checking { request, gift } if pending.is_some_and(|p| p.id == *request) => {
+                *gift
+            }
+            _ => return false,
+        };
+        *step = SendStep::Idle;
+        if allowed
+            && let GiftListFetch::Answered(gifts) = gifts_fetch
+            && let Some(found) = gifts.iter_mut().find(|found| found.id == gift)
+        {
+            found.next_send_date = 0;
+            *selected = Some(gift);
+        }
+        true
     }
 
     /// The dialog is closed: a `sendGift` in flight carries on without it.
@@ -511,6 +550,8 @@ impl CollectionsFetch {
 /// A result the UI shows once.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GiftEvent {
+    /// `canSendGift` refused: why the gift cannot be sent now.
+    Locked(String),
     /// A gift was deleted: the "Gift Deleted" toast.
     Deleted,
     /// A finished transfer: the toast and the recipient's chat.

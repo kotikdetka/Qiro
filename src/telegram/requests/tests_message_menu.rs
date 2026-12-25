@@ -83,6 +83,16 @@ fn moderation_requests_match_the_schema() {
     assert_eq!(spam["@type"], "reportSupergroupSpam");
     assert_eq!(spam["supergroup_id"], 9);
     assert_eq!(spam["message_ids"], serde_json::json!([4]));
+    let wrong = parse(
+        &crate::telegram::requests::report_supergroup_anti_spam_false_positive(
+            RequestId(3),
+            9,
+            MessageId(4),
+        ),
+    );
+    assert_eq!(wrong["@type"], "reportSupergroupAntiSpamFalsePositive");
+    assert_eq!(wrong["supergroup_id"], 9);
+    assert_eq!(wrong["message_id"], 4);
 }
 
 #[test]

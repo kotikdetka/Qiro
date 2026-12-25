@@ -949,6 +949,7 @@ mod gift_flow_tests;
 mod grams;
 mod grams_demo;
 mod grams_withdraw;
+mod inactive_chats;
 mod limit_box;
 mod limit_demo;
 mod limit_notices;

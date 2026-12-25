@@ -311,6 +311,35 @@ fn owned_star_count_updates_the_balance() {
 }
 
 #[test]
+fn the_default_sender_follows_the_account() {
+    use crate::paid_reaction::PaidSender;
+    let (mut driver, _recorder, sink, seq) = driver_parts();
+    assert_eq!(driver.session.payments.paid.default_sender, None);
+    for (json, expected) in [
+        (
+            r#"{"@type":"paidReactionTypeAnonymous"}"#,
+            PaidSender::Anonymous,
+        ),
+        (
+            r#"{"@type":"paidReactionTypeChat","chat_id":-1007}"#,
+            PaidSender::Chat(-1007),
+        ),
+        (
+            r#"{"@type":"paidReactionTypeRegular"}"#,
+            PaidSender::Regular,
+        ),
+    ] {
+        feed(
+            &mut driver,
+            &seq,
+            &sink,
+            &format!(r#"{{"@type":"updateDefaultPaidReactionType","type":{json}}}"#),
+        );
+        assert_eq!(driver.session.payments.paid.default_sender, Some(expected));
+    }
+}
+
+#[test]
 fn the_star_cap_follows_the_option() {
     let (mut driver, _recorder, sink, seq) = driver_parts();
     assert_eq!(

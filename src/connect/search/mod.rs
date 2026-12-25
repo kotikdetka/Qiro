@@ -12,14 +12,17 @@ use crate::state::{MediaPurpose, SearchPurpose};
 use crate::telegram::envelope::ChatKind;
 use crate::telegram::envelope::MessageSender;
 use crate::telegram::requests::{
-    SendReply, add_recently_found_chat, click_chat_sponsored_message, get_chat_message_by_date,
-    get_chat_message_calendar, get_chat_sponsored_messages, get_search_sponsored_chats,
-    get_top_chats_users, open_sponsored_chat, remove_recently_found_chat, remove_top_chat_users,
-    report_chat_sponsored_message, report_sponsored_chat, search_chat_members,
-    search_chat_messages, search_chat_messages_from, search_chats, search_chats_on_server,
-    search_messages_filter_json, search_messages_filtered, search_public_chats,
-    search_public_messages_by_tag, search_public_posts, search_recently_found_chats,
-    set_option_boolean, toggle_has_sponsored_messages_enabled, view_messages, view_sponsored_chat,
+    SendReply, TopChats, add_recently_found_chat, click_chat_sponsored_message,
+    click_video_message_advertisement, get_chat_message_by_date, get_chat_message_calendar,
+    get_chat_sponsored_messages, get_search_sponsored_chats, get_top_chats,
+    get_video_message_advertisements, open_sponsored_chat, remove_recently_found_chat,
+    remove_top_chat, report_chat_sponsored_message, report_sponsored_chat,
+    report_video_message_advertisement, search_chat_members, search_chat_messages,
+    search_chat_messages_from, search_chats, search_chats_on_server, search_messages_filter_json,
+    search_messages_filtered, search_public_chats, search_public_messages_by_tag,
+    search_public_posts, search_recently_found_chats, set_option_boolean,
+    toggle_has_sponsored_messages_enabled, view_messages, view_sponsored_chat,
+    view_video_message_advertisement,
 };
 
 mod chat_search;
@@ -28,6 +31,7 @@ mod shared_media_search;
 mod sponsored;
 mod sponsored_chats;
 mod tabs;
+mod video_ads;
 
 impl<S: JsonSender> ConnectDriver<S> {
     pub fn open_search(&mut self) -> Result<Option<SearchFlight>, ConnectSendError> {
@@ -173,6 +177,9 @@ impl<S: JsonSender> ConnectDriver<S> {
         if tab == crate::search_tabs::SearchTab::Channels {
             let _ = self.fetch_recommended_chats();
         }
+        if tab == crate::search_tabs::SearchTab::Apps {
+            let _ = self.fetch_recent_apps();
+        }
         if tab.is_media() && !tab.takes_query() {
             return self.browse_media();
         }
@@ -200,7 +207,7 @@ impl<S: JsonSender> ConnectDriver<S> {
     }
 
     /// The offline `searchChats` of a query.
-    fn send_chats_leg(&mut self, trimmed: &str) -> Result<RequestId, ConnectSendError> {
+    pub(super) fn send_chats_leg(&mut self, trimmed: &str) -> Result<RequestId, ConnectSendError> {
         let extra = self.session.request_search(RequestPurpose::SearchChats);
         match self
             .sender
@@ -249,8 +256,11 @@ impl<S: JsonSender> ConnectDriver<S> {
         {
             return self.send_public_posts_search(trimmed);
         }
-        // The Apps tab lists bots the session already knows; nothing to
-        // search for, so the query resolves at once.
+        if self.search_tab() == crate::search_tabs::SearchTab::Apps {
+            return self.send_apps_search(trimmed);
+        }
+        // The Downloads tab filters its own list: nothing to search for, so
+        // the query resolves at once.
         if !self
             .session
             .search
@@ -426,9 +436,9 @@ impl<S: JsonSender> ConnectDriver<S> {
             return Ok(None);
         }
         let extra = self.session.request(RequestPurpose::GetTopChats, None);
-        if let Err(err) = self
-            .sender
-            .send_json(&get_top_chats_users(extra, TOP_CHATS_LIMIT))
+        if let Err(err) =
+            self.sender
+                .send_json(&get_top_chats(extra, TopChats::People, TOP_CHATS_LIMIT))
         {
             self.session.requests.take(extra);
             // Not asked again until the search is closed and opened.
@@ -467,7 +477,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             .request(RequestPurpose::RemoveTopChat, Some(chat_id));
         if let Err(err) = self
             .sender
-            .send_json(&remove_top_chat_users(extra, chat_id))
+            .send_json(&remove_top_chat(extra, TopChats::People, chat_id))
         {
             self.session.requests.take(extra);
             if let Some(index) = index {

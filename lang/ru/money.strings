@@ -310,7 +310,6 @@
 "qro_money_outgoing" = "Исходящие";
 "qro_money_overview" = "Обзор";
 "qro_money_paid_with" = "Способ оплаты";
-"qro_money_pay" = "Оплатить ⭐ {group_digits}";
 "qro_money_pay_via" = "Оплатить через {title}";
 "qro_money_pay_with_stars_instead" = "Оплатить звёздами";
 "qro_money_payment_form_not_loaded" = "Форма оплаты не загружена";
@@ -405,7 +404,6 @@
 "qro_money_star_reaction_stars_click_to" = "Реакция звездой · {count} ⭐. Нажмите, чтобы отправить звезду.";
 "qro_money_star_sent" = "Звезда отправлена!";
 "qro_money_star_sent_anonymously" = "Звезда отправлена анонимно!";
-"qro_money_star_subscriptions_are_not_available" = "Звёздные подписки пока недоступны.";
 "qro_money_stars" = "Звёзды";
 "qro_money_stars_2" = "{title}, {signed_label} ⭐";
 "qro_money_stars_3" = "{star_count} ⭐";
@@ -545,7 +543,6 @@
 "qro_money_your_balance_is" = "Ваш баланс: {stars}.";
 "qro_money_your_balance_is_buy_more" = "Ваш баланс: {stars_text}. Сначала купите ещё звёзды.";
 "qro_money_your_balance_is_too_low" = "Для этого подарка недостаточно средств на балансе.";
-"qro_money_your_balance_is_too_low_2" = "Недостаточно средств. Купите ещё звёзды в разделе «Звёзды».";
 "qro_money_your_balance_is_too_low_3" = "Недостаточно средств на балансе ({unwrap_or_default}).";
 "qro_money_your_channel_needs_to_reach" = "Чтобы отключить рекламу, ваш канал должен достичь уровня {level}.";
 "qro_money_your_first_grams" = "Ваши первые Grams!";

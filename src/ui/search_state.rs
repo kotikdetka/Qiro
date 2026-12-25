@@ -15,6 +15,8 @@ pub(crate) struct SearchUi {
     pub(super) placeholder_lang: usize,
     /// The Channels tab lists all joined channels, not the first five.
     pub(super) channels_expanded: bool,
+    /// The Apps tab lists all the apps you use, not the first five.
+    pub(super) apps_expanded: bool,
     /// Sideways scroll of the tab strip.
     pub(super) tabs_scroll: ScrollHandle,
     /// The accent pill sliding to a newly picked tab.
@@ -72,6 +74,7 @@ impl SearchUi {
             member_input: member_search_input,
             placeholder_lang: 0,
             channels_expanded: false,
+            apps_expanded: false,
             tabs_scroll: ScrollHandle::new(),
             tab_slide: std::cell::Cell::new(None),
             results_scroll: ScrollHandle::new(),

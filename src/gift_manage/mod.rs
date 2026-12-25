@@ -505,6 +505,8 @@ pub enum GiftManagePayload {
     Upgraded(UpgradeSummary),
     Available(Vec<AvailableGift>),
     PremiumOptions(Vec<PremiumGiftOption>),
+    /// `CanSendGiftResult`: why the gift cannot be sent now; `None` = it can.
+    CanSend(Option<String>),
     /// `temporaryPasswordState`: whether TDLib now holds a temporary
     /// password.
     TemporaryPassword {
@@ -524,6 +526,14 @@ pub fn parse_payload(type_name: &str, value: &Value) -> Option<GiftManagePayload
                 number: int(gift.and_then(|g| g.get("number"))) as i32,
             })
         }
+        "canSendGiftResultOk" => GiftManagePayload::CanSend(None),
+        "canSendGiftResultFail" => GiftManagePayload::CanSend(Some(
+            value
+                .pointer("/reason/text")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string(),
+        )),
         "availableGifts" => GiftManagePayload::Available(parse_available_gifts(value)),
         "premiumGiftPaymentOptions" => {
             GiftManagePayload::PremiumOptions(parse_premium_gift_options(value))

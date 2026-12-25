@@ -34,6 +34,8 @@ ShareUi.forward.Bar.dest | the chat the forward bar waits in; kept across chats 
 ShareUi.forward.Picking.bar | the forward bar the share box was opened over, which leaving the box returns to; it goes with the bar (dismiss_forward_for_view)
 ViewerUi.clip.Playing.item | the media viewer's clip, which outlives a chat change (the viewer is the screen's)
 ViewerUi.clip.Gif.item | the media viewer's GIF clip, as ViewerUi.clip.Playing.item
+ViewerUi.extra.video_ad.card.Shown.unique_id | the ad over the viewer's video, as ViewerUi.clip.Playing.item
+ViewerUi.extra.video_ad.card.Leaving.shown_ms | milliseconds the leaving ad was shown, not an id
 ViewerUi.pending_seek | a media-timestamp link's seek for the viewer's clip, as ViewerUi.clip.Playing.item
 
 ViewerUi.pending_seek | a media-timestamp link's seek for the viewer's clip, as ViewerUi.video

@@ -437,7 +437,7 @@ pub(in crate::ui) fn gift_card_element(
                             .text_size(px(16.))
                             .font_semibold()
                             .text_color(fg)
-                            .child(tr(keys::Q_OPS_VIEW)),
+                            .child(tr(keys::SCHEDULED_VIDEO_VIEW)),
                     )
                     .on_click(cx.listener(|this, _, _, cx| this.open_my_gifts(cx))),
             )

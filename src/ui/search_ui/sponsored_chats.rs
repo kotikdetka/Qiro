@@ -4,16 +4,108 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::*;
+use crate::ui::chat_window::ScopedApp;
 use crate::ui::os_open::open_link_in;
 use crate::ui::shell::{DialogKind, QiroShell};
-use crate::ui::sponsored_about::{SponsoredAbout, advertiser_lines};
+use crate::ui::sponsored_about::SponsoredAbout;
 use gpui_kit::component::dialog::Dialog;
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use qiro::lang::{keys, tr, tr_with};
-use qiro::state::{SponsoredChat, SponsoredChatReport};
+use qiro::state::{ReportedAd, SponsoredChat, SponsoredChatReport};
 
 /// The page the report's first step links to.
 const AD_GUIDELINES_URL: &str = "https://promote.telegram.org/guidelines";
+
+/// The "Ad ⋮" menu of an ad in the search or over a video.
+pub(in crate::ui) struct AdMenu {
+    pub(in crate::ui) about: SponsoredAbout,
+    pub(in crate::ui) chat_id: ChatId,
+    /// `None`: this ad can't be reported.
+    pub(in crate::ui) report: Option<ReportedAd>,
+}
+
+impl AdMenu {
+    pub(in crate::ui) fn fill(
+        self,
+        owner: &ScopedApp,
+        mut menu: PopupMenu,
+        window: &mut Window,
+        cx: &mut Context<PopupMenu>,
+    ) -> PopupMenu {
+        let Self {
+            about,
+            chat_id,
+            report,
+        } = self;
+        let info = about.advertiser.clone();
+        if !info.is_empty() {
+            let owner = owner.clone();
+            menu = menu
+                .submenu_with_icon(
+                    Some(gpui_kit::assets::IconName::Megaphone.into()),
+                    tr(keys::SPONSORED_INFO_MENU),
+                    window,
+                    cx,
+                    move |mut sub, _, _| {
+                        for line in &info {
+                            let (copied, owner) = (line.clone(), owner.clone());
+                            sub = sub.item(PopupMenuItem::new(line.clone()).on_click(
+                                move |_, _, cx| {
+                                    cx.write_to_clipboard(ClipboardItem::new_string(
+                                        copied.clone(),
+                                    ));
+                                    let _ = owner.update(cx, |this, cx| {
+                                        this.set_note(StatusNote::info(tr(keys::TEXT_COPIED)));
+                                        cx.notify();
+                                    });
+                                },
+                            ));
+                        }
+                        sub
+                    },
+                )
+                .separator();
+        }
+        let about_owner = owner.clone();
+        menu = menu.item(
+            PopupMenuItem::new(tr(keys::SPONSORED_MENU_REVENUED_ABOUT))
+                .icon(IconName::Info)
+                .on_click(move |_, _, cx| {
+                    let _ = about_owner.update(cx, |this, cx| {
+                        this.message_ui.sponsored_about = Some(about.clone());
+                        cx.notify();
+                    });
+                }),
+        );
+        if let Some(ad) = report {
+            let owner = owner.clone();
+            menu = menu.item(
+                PopupMenuItem::new(tr(keys::SPONSORED_MENU_REVENUED_REPORT))
+                    .icon(IconName::Ban)
+                    .on_click(move |_, _, cx| {
+                        let ad = ad.clone();
+                        let _ = owner.update(cx, |this, cx| {
+                            this.open_box(DialogKind::SponsoredChatReport);
+                            this.quick_edit(|driver| driver.report_ad(ad), cx)
+                        });
+                    }),
+            );
+        }
+        let owner = owner.clone();
+        menu.separator().item(
+            PopupMenuItem::new(tr(keys::Q_OPS_HIDE_ADS_PREMIUM))
+                .icon(IconName::CircleX)
+                .on_click(move |_, _, cx| {
+                    let _ = owner.update(cx, |this, cx| {
+                        if let Some(live) = this.live.as_mut() {
+                            let _ = live.driver.hide_sponsored_chats(chat_id);
+                        }
+                        cx.notify();
+                    });
+                }),
+        )
+    }
+}
 
 impl QiroApp {
     /// An ad above the public chats: a chat row with the "Ad ⋮" button.
@@ -80,96 +172,27 @@ impl QiroApp {
     }
 
     fn sponsored_chat_button(&self, ad: SponsoredChat, cx: &mut Context<Self>) -> impl IntoElement {
-        let owner = cx.entity().downgrade();
+        let owner = self.scoped_app(cx);
+        let id = ad.chat_id.0 as u64;
         div()
             .flex_none()
             // The button's press is not the row's.
-            .id(("sponsored-chat-button-box", ad.chat_id.0 as u64))
+            .id(("sponsored-chat-button-box", id))
             .on_click(|_, _, cx| cx.stop_propagation())
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
-                Button::new(("sponsored-chat-menu", ad.chat_id.0 as u64))
+                Button::new(("sponsored-chat-menu", id))
                     .label(tr(keys::SEARCH_SPONSORED_BUTTON))
                     .xsmall()
                     .rounded_full()
                     .accessibility_label(tr(keys::Q_OPS_AD_OPTIONS))
-                    .dropdown_menu(move |mut menu, window, cx| {
-                        let info = advertiser_lines(&ad.sponsor_info, &ad.additional_info);
-                        if !info.is_empty() {
-                            let owner = owner.clone();
-                            menu = menu
-                                .submenu_with_icon(
-                                    Some(gpui_kit::assets::IconName::Megaphone.into()),
-                                    tr(keys::SPONSORED_INFO_MENU),
-                                    window,
-                                    cx,
-                                    move |mut sub, _, _| {
-                                        for line in &info {
-                                            let (copied, owner) = (line.clone(), owner.clone());
-                                            sub = sub.item(
-                                                PopupMenuItem::new(line.clone()).on_click(
-                                                    move |_, _, cx| {
-                                                        cx.write_to_clipboard(
-                                                            ClipboardItem::new_string(
-                                                                copied.clone(),
-                                                            ),
-                                                        );
-                                                        let _ = owner.update(cx, |this, cx| {
-                                                            this.set_note(StatusNote::info(tr(
-                                                                keys::TEXT_COPIED,
-                                                            )));
-                                                            cx.notify();
-                                                        });
-                                                    },
-                                                ),
-                                            );
-                                        }
-                                        sub
-                                    },
-                                )
-                                .separator();
+                    .dropdown_menu(move |menu, window, cx| {
+                        AdMenu {
+                            about: SponsoredAbout::for_search(&ad),
+                            chat_id: ad.chat_id,
+                            report: Some(ReportedAd::Chat(ad.clone())),
                         }
-                        let (about, about_ad) = (owner.clone(), ad.clone());
-                        let (report, report_ad) = (owner.clone(), ad.clone());
-                        let (hide, chat_id) = (owner.clone(), ad.chat_id);
-                        menu.item(
-                            PopupMenuItem::new(tr(keys::SPONSORED_MENU_REVENUED_ABOUT))
-                                .icon(IconName::Info)
-                                .on_click(move |_, _, cx| {
-                                    let _ = about.update(cx, |this, cx| {
-                                        this.message_ui.sponsored_about =
-                                            Some(SponsoredAbout::for_search(&about_ad));
-                                        cx.notify();
-                                    });
-                                }),
-                        )
-                        .item(
-                            PopupMenuItem::new(tr(keys::SPONSORED_MENU_REVENUED_REPORT))
-                                .icon(IconName::Ban)
-                                .on_click(move |_, _, cx| {
-                                    let _ = report.update(cx, |this, cx| {
-                                        let ad = report_ad.clone();
-                                        this.open_box(DialogKind::SponsoredChatReport);
-                                        this.quick_edit(
-                                            |driver| driver.report_sponsored_chat(ad),
-                                            cx,
-                                        )
-                                    });
-                                }),
-                        )
-                        .separator()
-                        .item(
-                            PopupMenuItem::new(tr(keys::Q_OPS_HIDE_ADS_PREMIUM))
-                                .icon(IconName::CircleX)
-                                .on_click(move |_, _, cx| {
-                                    let _ = hide.update(cx, |this, cx| {
-                                        if let Some(live) = this.live.as_mut() {
-                                            let _ = live.driver.hide_sponsored_chats(chat_id);
-                                        }
-                                        cx.notify();
-                                    });
-                                }),
-                        )
+                        .fill(&owner, menu, window, cx)
                     }),
             )
     }

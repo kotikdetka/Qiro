@@ -232,11 +232,7 @@ pub(crate) fn parse_poll_vote_restriction_reason(
 
 /// `poll` (TDLib 1.8.67, `schema/td_api.tl:711`). `None` when the `poll`
 /// object itself is missing or null.
-pub(crate) fn parse_poll(value: Option<&Value>) -> Option<Poll> {
-    parse_poll_with_files(value).map(|(poll, _)| poll)
-}
-
-/// [`parse_poll`] with the files the options' media name.
+/// Also the files the options' media name.
 pub(crate) fn parse_poll_with_files(value: Option<&Value>) -> Option<(Poll, Vec<ParsedFile>)> {
     let value = value?;
     if value.is_null() {

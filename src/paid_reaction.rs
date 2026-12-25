@@ -60,6 +60,17 @@ pub enum PaidSender {
 }
 
 impl PaidSender {
+    /// A `PaidReactionType` object; `None` for anything else.
+    pub fn from_tdlib(value: Option<&Value>) -> Option<Self> {
+        let value = value?;
+        match value.get("@type").and_then(Value::as_str)? {
+            "paidReactionTypeRegular" => Some(Self::Regular),
+            "paidReactionTypeAnonymous" => Some(Self::Anonymous),
+            "paidReactionTypeChat" => value.get("chat_id").and_then(Value::as_i64).map(Self::Chat),
+            _ => None,
+        }
+    }
+
     /// JSON for the `type` field of `addPendingPaidMessageReaction`.
     pub fn to_tdlib_json(self) -> Value {
         match self {
@@ -95,7 +106,7 @@ pub enum Refusal {
 impl Refusal {
     pub fn message(self) -> &'static str {
         match self {
-            Self::NotEnough => "Not enough Stars. Buy more in the Telegram app or @PremiumBot.",
+            Self::NotEnough => tr(keys::Q_CORE_NOT_ENOUGH_STARS),
             Self::TooMany => tr(keys::Q_CORE_THAT_IS_MORE_STARS_THAN_ONE_MESSAGE),
         }
     }
@@ -222,6 +233,9 @@ pub struct PaidReactions {
     pending: Vec<PendingPaid>,
     /// `paid_reaction_star_count_max`, once known.
     pub max_stars: Option<i64>,
+    /// Who the account's Stars are shown as unless a message says otherwise
+    /// (`updateDefaultPaidReactionType`), once known.
+    pub default_sender: Option<PaidSender>,
     /// Channels the account may send Stars as in each chat
     /// (`getChatAvailablePaidMessageReactionSenders`), by chat.
     senders: HashMap<i64, Fetch<Vec<i64>>>,

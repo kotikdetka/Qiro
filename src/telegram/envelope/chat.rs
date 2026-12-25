@@ -84,9 +84,15 @@ pub struct ChatPositionUpdate {
 /// a fixed note (no TDLib text).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ChatJoinResult {
-    Success { chat_id: ChatId },
+    Success {
+        chat_id: ChatId,
+    },
     RequestSent,
-    GuardBotApprovalRequired,
+    /// The guard bot's mini app must approve the request `query_id` first.
+    GuardBotApprovalRequired {
+        bot_user_id: i64,
+        query_id: i64,
+    },
     Declined,
 }
 

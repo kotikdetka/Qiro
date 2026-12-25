@@ -177,6 +177,11 @@ impl QiroApp {
         let recent = recent.clone();
         qiro::settings::save_settings_search_recent(&QiroApp::appearance_paths(), &recent);
         self.clear_settings_search(window, cx);
+        self.show_settings_target(target, cx);
+    }
+
+    /// Settings on the page of `target`, its row lit up.
+    pub(in crate::ui) fn show_settings_target(&mut self, target: Target, cx: &mut Context<Self>) {
         // A screen of the page may be covering the row.
         // Leaving and arriving are one reset: the page's drafts go and its
         // visit asks again, though the page itself does not change.
@@ -209,7 +214,7 @@ impl QiroApp {
     }
 
     /// ⌘F / Ctrl+F, or a letter typed anywhere in Settings.
-    pub(super) fn focus_settings_search(
+    pub(in crate::ui) fn focus_settings_search(
         &mut self,
         typed: Option<&str>,
         window: &mut Window,

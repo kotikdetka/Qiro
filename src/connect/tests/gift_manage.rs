@@ -603,6 +603,56 @@ fn sending_a_gift_needs_an_open_dialog_a_sendable_gift_and_enough_stars() {
     assert_eq!(send.done_line(), Some("Gift sent."));
 }
 
+/// A gift held back asks Telegram first: a refusal gives its reason and
+/// picks nothing, a yes picks the gift, and an answer for a box that moved
+/// on is dropped.
+#[test]
+fn a_held_back_gift_is_checked_before_it_is_picked() {
+    use crate::gift_manage::{GiftEvent, GiftListFetch, SendGate};
+    let mut p = parts();
+    open_send_dialog(&mut p);
+    let send = &mut p.0.session.payments.gifts_manage.send;
+    let mut gifts = send.gifts().to_vec();
+    gifts[0].next_send_date = i32::MAX;
+    send.set_gifts_fetch(GiftListFetch::Answered(gifts));
+
+    let extra = p.0.check_send_gift(55).unwrap();
+    assert_eq!(sent_request(&p.1, "canSendGift")["gift_id"], "55");
+    assert!(p.0.check_send_gift(55).is_err(), "one check at a time");
+    feed(
+        &mut p,
+        json!({"@type": "canSendGiftResultFail", "@extra": extra.as_extra(),
+            "reason": {"@type": "formattedText", "text": "Wait a week", "entities": []}}),
+    );
+    let manage = &mut p.0.session.payments.gifts_manage;
+    assert_eq!(manage.send.selected(), None);
+    assert_eq!(
+        manage.take_events(),
+        vec![GiftEvent::Locked("Wait a week".into())]
+    );
+
+    let dropped = p.0.check_send_gift(55).unwrap();
+    p.0.select_send_gift(None);
+    feed(
+        &mut p,
+        json!({"@type": "canSendGiftResultOk", "@extra": dropped.as_extra()}),
+    );
+    assert_eq!(p.0.session.payments.gifts_manage.send.selected(), None);
+
+    let extra = p.0.check_send_gift(55).unwrap();
+    feed(
+        &mut p,
+        json!({"@type": "canSendGiftResultOk", "@extra": extra.as_extra()}),
+    );
+    let send = &p.0.session.payments.gifts_manage.send;
+    assert_eq!(send.selected(), Some(55));
+    let gate = send
+        .selected_gift()
+        .zip(send.recipient())
+        .map(|(gift, to)| gift.gate(to, false, 1));
+    assert_eq!(gate, Some(SendGate::Ready));
+}
+
 #[test]
 fn a_failed_send_releases_the_dialog_and_says_so() {
     let mut p = parts();

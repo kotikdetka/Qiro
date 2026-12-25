@@ -9,14 +9,19 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use super::navigation::NavigationAction;
+use crate::ui::earn::star_text;
+use crate::ui::os_open::open_link_in;
+use crate::ui::screen_chooser::bold_marked;
 use crate::ui::status_note::StatusNote;
 use gpui_base::{Disableable, StyledExt};
 use gpui_kit::component::button::*;
 use gpui_kit::component::*;
+use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::gift_manage::PremiumGiftOption;
 use qiro::ids::{ChatId, MessageId};
-use qiro::lang::{keys, tr, tr_with};
+use qiro::lang::{keys, tr, tr_with, trn, trn_with};
 use qiro::payment_invoice::{
     InputInvoice, giveaway_invoice, invoice_link_invoice, premium_gift_invoice,
     premium_gift_stars_invoice, stars_pack_invoice,
@@ -192,7 +197,7 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// "Pay" on a form paid in Stars (`paymentFormTypeStars`): the Stars
+    /// "Pay" on a form paid in Stars, once or monthly: the Stars
     /// come from the balance, so there are no credentials.
     pub(super) fn submit_stars_payment(&mut self, cx: &mut Context<Self>) {
         let snapshot = self.session().map(|session| {
@@ -205,7 +210,10 @@ impl QiroApp {
         let Some((Some(form), Some(request), false)) = snapshot else {
             return;
         };
-        if !matches!(form.form_type, PaymentFormTypeData::Stars { .. }) {
+        if !matches!(
+            form.form_type,
+            PaymentFormTypeData::Stars { .. } | PaymentFormTypeData::StarSubscription { .. }
+        ) {
             return;
         }
         let sent = self.live.as_mut().map(|live| {
@@ -227,70 +235,111 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// The body of a form paid in Stars (`paymentFormTypeStars`): the
-    /// product, the price, the balance and Pay. Pay is the only thing that
-    /// sends `sendPaymentForm`.
+    /// The body of a form paid in Stars, a purchase or a monthly
+    /// subscription (tdesktop `SendCreditsBox`): who sells it, what is asked
+    /// and the button. The button is the only thing that sends
+    /// `sendPaymentForm`; with too few Stars it leads to buying them.
     pub(super) fn stars_form_body(
         &self,
-        mut body: Div,
+        body: Div,
         form: &PaymentFormData,
         star_count: i64,
+        subscription: bool,
         session: &Session,
         cx: &mut Context<Self>,
     ) -> Div {
         let muted = cx.theme().muted_foreground;
-        body = body.child(
-            div()
-                .text_sm()
-                .font_semibold()
-                .child(form.product_title.clone()),
+        let seller_id = form.seller_bot_user_id;
+        let seller = session
+            .user(seller_id)
+            .map(|user| user.display_name())
+            .unwrap_or_else(|| form.product_title.clone());
+        let title = if subscription {
+            form.product_title.clone()
+        } else {
+            tr(keys::CREDITS_BOX_OUT_TITLE).to_string()
+        };
+        let balance = session.payments.hub.balance.map(|balance| balance.stars);
+        let missing = balance.map_or(0, |balance| star_count.saturating_sub(balance));
+        let digits = group_digits(star_count);
+        let label = trn_with(
+            if subscription {
+                keys::CREDITS_BOX_OUT_SUBSCRIPTION_CONFIRM
+            } else {
+                keys::CREDITS_BOX_OUT_CONFIRM
+            },
+            star_count,
+            &[("emoji", "⭐"), ("count", &digits)],
         );
-        if !form.product_description.is_empty() {
-            body = body.child(
-                div()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(form.product_description.clone()),
-            );
-        }
-        let balance = session.payments.hub.balance.map(|b| b.stars);
-        if let Some(balance) = balance {
-            body = body.child(
-                div()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(crate::ui::earn::star_text(tr_with(
-                        keys::Q_MONEY_YOUR_BALANCE_3,
-                        &[("group_digits", &group_digits(balance))],
-                    ))),
-            );
-        }
-        let too_poor = balance.is_some_and(|b| b < star_count);
-        if too_poor {
-            body = body.child(
-                div()
-                    .text_sm()
-                    .text_color(cx.theme().danger)
-                    .child(tr(keys::Q_MONEY_YOUR_BALANCE_IS_TOO_LOW_2)),
-            );
-        }
-        let pay = Button::new("stars-payment-pay")
+        let button = Button::new("stars-payment-pay")
             .w_full()
             .h(px(44.))
             .rounded_full()
-            .label(tr_with(
-                keys::Q_MONEY_PAY,
-                &[("group_digits", &group_digits(star_count))],
-            ))
             .primary();
-        body.child(if session.payments.checkout_sending() {
-            pay.label(tr(keys::Q_MONEY_PROCESSING)).disabled(true)
+        let button = if session.payments.checkout_sending() {
+            button.label(tr(keys::Q_MONEY_PROCESSING)).disabled(true)
         } else if session.payments.checkout.is_paid() {
-            pay.label(tr(keys::SR_MESSAGE_INVOICE_PAID)).disabled(true)
-        } else if too_poor {
-            pay.disabled(true)
+            button
+                .label(tr(keys::SR_MESSAGE_INVOICE_PAID))
+                .disabled(true)
+        } else if missing > 0 {
+            button
+                .label(tr(keys::CREDITS_BUY_BUTTON_SHORT))
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.close_payment_dialog(cx);
+                    this.navigate(NavigationAction::Stars, window, cx);
+                }))
         } else {
-            pay.on_click(cx.listener(|this, _, _, cx| this.submit_stars_payment(cx)))
-        })
+            button
+                .accessibility_label(label.clone())
+                .child(star_text(label))
+                .on_click(cx.listener(|this, _, _, cx| this.submit_stars_payment(cx)))
+        };
+        body.items_center()
+            .child(self.user_avatar(seller_id, &seller, 80.))
+            .child(div().text_lg().font_semibold().text_center().child(title))
+            .child(bold_marked(&session.stars_confirm_text(form)).text_center())
+            .when_some(balance, |body, balance| {
+                body.child(div().text_xs().text_color(muted).child(star_text(tr_with(
+                    keys::Q_MONEY_YOUR_BALANCE_3,
+                    &[("group_digits", &group_digits(balance))],
+                ))))
+            })
+            .when(missing > 0, |body| {
+                body.child(
+                    div()
+                        .text_sm()
+                        .text_color(cx.theme().danger)
+                        .child(trn(keys::CREDITS_SMALL_BALANCE_TITLE, missing)),
+                )
+            })
+            .child(button)
+            .when(subscription, |body| body.child(self.stars_terms_line(cx)))
+    }
+
+    /// "By subscribing you agree to the Terms of Service" with its link.
+    fn stars_terms_line(&self, cx: &mut Context<Self>) -> Div {
+        let link = tr(keys::PAID_REACT_AGREE_LINK);
+        let text = tr_with(keys::CHANNEL_INVITE_SUBSCRIPTION_TERMS, &[("link", link)]);
+        let start = text.find(link).unwrap_or(text.len());
+        let range = start..start.saturating_add(link.len()).min(text.len());
+        let color = HighlightStyle {
+            color: Some(cx.theme().link),
+            ..Default::default()
+        };
+        let app = cx.weak_entity();
+        div()
+            .text_xs()
+            .text_center()
+            .text_color(cx.theme().muted_foreground)
+            .child(
+                InteractiveText::new(
+                    "stars-payment-terms",
+                    StyledText::new(text).with_highlights(vec![(range.clone(), color)]),
+                )
+                .on_click(vec![range], move |_, _, cx| {
+                    open_link_in(&app, "https://telegram.org/tos/stars", cx)
+                }),
+            )
     }
 }

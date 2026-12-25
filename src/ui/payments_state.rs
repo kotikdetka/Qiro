@@ -78,9 +78,6 @@ pub(crate) struct PaymentUi {
     /// (`gift_transfer_ui`); emptied when it is sent and when the box
     /// closes.
     pub(super) gift_export_password: super::fragment_password::PasswordField,
-    /// The 2-step verification password of the Gram withdrawal
-    /// (`premium_ui::grams_withdraw`); emptied when it is sent and when the
-    /// box closes.
     /// A Premium limit toast claimed by the window it shows in (the one
     /// last pressed when it appeared). It lives with the account on
     /// screen, so a switch drops it.
@@ -88,6 +85,12 @@ pub(crate) struct PaymentUi {
         qiro::premium_limits::PremiumLimitKind,
         Option<qiro::ids::ChatId>,
     )>,
+    /// The least active communities ticked in the joined communities limit
+    /// box; emptied when it closes.
+    pub(super) inactive_ticked: std::collections::BTreeSet<qiro::ids::ChatId>,
+    /// The 2-step verification password of the Gram withdrawal
+    /// (`premium_ui::grams_withdraw`); emptied when it is sent and when the
+    /// box closes.
     pub(super) grams_withdraw_password: super::fragment_password::PasswordField,
     /// The transfer picker's people for the current search
     /// (`gift_transfer_view`).
@@ -252,6 +255,7 @@ impl PaymentUi {
                 gift_export_password,
             ),
             limit_toast: None,
+            inactive_ticked: Default::default(),
             grams_withdraw_password: super::fragment_password::PasswordField::new(
                 grams_withdraw_password,
             ),

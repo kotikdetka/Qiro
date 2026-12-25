@@ -817,6 +817,13 @@ impl Session {
             }
             ids.extend(crate::bot_verification::leading_icon(me.verification));
         }
+        // The rows of a chat's recent actions.
+        for log in self.groups.event_logs.values() {
+            if let crate::state::ChatEventLogFetch::Loaded(page) = &log.fetch {
+                let events = page.events.iter();
+                ids.extend(events.flat_map(crate::event_log_lines::event_custom_emoji));
+            }
+        }
         // The emoji repeated behind reply strips.
         ids.extend(self.reply_background_emoji_ids());
         // Captions of the Shared Media lists the viewer pages over.

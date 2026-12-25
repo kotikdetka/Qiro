@@ -44,7 +44,10 @@ fn premium_offer_privacy_policy_and_language_settings_links() {
     let policy = route_of(
         json!({"@type":"internalLinkTypeSettings","section":{"@type":"settingsSectionPrivacyPolicy"}}),
     );
-    assert!(matches!(&policy, LinkRoute::Message(text) if text.contains("telegram.org/privacy")));
+    assert_eq!(
+        policy,
+        LinkRoute::Ui(DeepLinkUi::Settings(SettingsTarget::PrivacyPolicy))
+    );
     let language = route_of(
         json!({"@type":"internalLinkTypeSettings","section":{"@type":"settingsSectionLanguage","subsection":""}}),
     );

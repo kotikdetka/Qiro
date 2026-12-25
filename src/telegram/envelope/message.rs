@@ -1,6 +1,6 @@
 use super::*;
 use crate::ids::{ChatId, MessageId, UserId};
-use crate::lang::{keys, tr, tr_with};
+use crate::lang::{keys, tr, tr_with, trn};
 use serde_json::Value;
 
 /// `messageSenderUser` / `messageSenderChat` (TDLib 1.8.67).
@@ -287,6 +287,10 @@ pub enum MessageSchedulingState {
         repeat_period: i32,
     },
     SendWhenOnline,
+    /// Telegram converts the video first; the date is approximate.
+    SendWhenVideoProcessed {
+        send_date: i32,
+    },
 }
 
 pub(crate) fn parse_message_scheduling_state(
@@ -311,6 +315,15 @@ pub(crate) fn parse_message_scheduling_state(
         }),
         Some("messageSchedulingStateSendWhenOnline") => {
             Some(MessageSchedulingState::SendWhenOnline)
+        }
+        Some("messageSchedulingStateSendWhenVideoProcessed") => {
+            Some(MessageSchedulingState::SendWhenVideoProcessed {
+                send_date: value
+                    .get("send_date")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0)
+                    .sat_i32(),
+            })
         }
         _ => None,
     }
@@ -595,23 +608,28 @@ pub fn format_countdown_secs(secs: u64) -> String {
     }
 }
 
-/// Phase B4: compact label for a chat-level TTL setting in seconds —
-/// "5s" / "30s" / "1m" / "1h" / "1d" / "7d" for the values the picker
-/// offers, exact units for arbitrary values other clients may set
-/// (90 → "2m" would be wrong; 90s → "90s"). Picks the largest unit that
-/// divides the value evenly.
+/// An auto-delete or self-destruct timer in words, as Telegram's
+/// `Ui::FormatTTL` writes it: "5 seconds", "1 day", "4 weeks 2 days".
 pub fn format_ttl_setting(secs: i32) -> String {
+    const HOUR: i32 = 3600;
+    const DAY: i32 = 24 * HOUR;
     if secs <= 0 {
         return tr(keys::Q_CHAT_OFF).to_string();
     }
-    if secs % 86400 == 0 {
-        format!("{}d", secs / 86400)
-    } else if secs % 3600 == 0 {
-        format!("{}h", secs / 3600)
-    } else if secs % 60 == 0 {
-        format!("{}m", secs / 60)
-    } else {
-        format!("{secs}s")
+    let days = secs / DAY;
+    match secs {
+        _ if secs < HOUR && secs % 60 != 0 => trn(keys::SECONDS, secs),
+        _ if secs < HOUR => trn(keys::MINUTES, secs / 60),
+        _ if secs < DAY => trn(keys::HOURS, secs / HOUR),
+        _ if days < 7 => trn(keys::DAYS, days),
+        _ if days < 31 && days % 7 == 0 => trn(keys::WEEKS, days / 7),
+        _ if days < 31 => format!(
+            "{} {}",
+            trn(keys::WEEKS, days / 7),
+            trn(keys::DAYS, days % 7)
+        ),
+        _ if days <= 341 => trn(keys::MONTHS, days / 31),
+        _ => trn(keys::YEARS, (days + 182) / 365),
     }
 }
 

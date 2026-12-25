@@ -965,3 +965,35 @@ fn network_usage_takes_only_its_own_answer() {
     assert!(f.1.session.settings.privacy_data.network.data().is_some());
     cleanup(f);
 }
+
+#[test]
+fn a_premium_offer_asks_for_its_discount_and_a_notice_hides_whole() {
+    let mut f = fixture();
+    ingest(
+        &mut f,
+        r#"{"@type":"updateOption","name":"is_premium_available","value":{"@type":"optionValueBoolean","value":true}}"#,
+    );
+    ingest(
+        &mut f,
+        r#"{"@type":"updateSuggestedActions","added_actions":[{"@type":"suggestedActionSubscribeToAnnualPremium"}],"removed_actions":[]}"#,
+    );
+    assert_eq!(last_request(&f)["@type"], "getPremiumState");
+
+    let notice = serde_json::json!({
+        "@type": "suggestedActionCustom", "name": "X",
+        "title": {"@type": "formattedText", "text": "T", "entities": []},
+        "description": {"@type": "formattedText", "text": "D", "entities": []},
+        "url": "https://telegram.org",
+    });
+    let update = serde_json::json!({
+        "@type": "updateSuggestedActions",
+        "added_actions": [notice.clone()], "removed_actions": [],
+    });
+    ingest(&mut f, &update.to_string());
+    f.1.hide_suggested_action(crate::chatlist_suggestions::ACTION_CUSTOM)
+        .unwrap();
+    let hide = last_request(&f);
+    assert_eq!(hide["@type"], "hideSuggestedAction");
+    assert_eq!(hide["action"], notice);
+    cleanup(f);
+}
