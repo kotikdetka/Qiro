@@ -352,6 +352,20 @@ fn open_chat_live_location_refresh_follows_running_shares_only() {
     assert_eq!(session.open_chat_live_location_refresh(now), Some(1));
     // Long after both ended nothing is left to refresh.
     assert_eq!(session.open_chat_live_location_refresh(now + 10_000), None);
+    // A waiting gift offer counts its minutes the same way.
+    let offer = |id: i64, state: &str| {
+        format!(
+            r#"{{"@type":"updateNewMessage","message":{{"id":{id},"chat_id":42,"is_outgoing":false,"content":{{"@type":"messageUpgradedGiftPurchaseOffer","gift":{{"@type":"upgradedGift","id":"7","title":"Pepe","name":"Pepe-1","number":1}},"state":{{"@type":"giftPurchaseOfferState{state}"}},"price":{{"@type":"giftResalePriceStar","star_count":50}},"expiration_date":{}}}}}}}"#,
+            now + 20_030
+        )
+    };
+    apply_json(&mut session, &seq, &sink, &offer(5, "Accepted"));
+    assert_eq!(session.open_chat_live_location_refresh(now + 10_000), None);
+    apply_json(&mut session, &seq, &sink, &offer(6, "Pending"));
+    assert_eq!(
+        session.open_chat_live_location_refresh(now + 10_000),
+        Some(10)
+    );
 }
 
 #[test]

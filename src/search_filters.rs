@@ -417,6 +417,12 @@ pub fn local_day_number(unix: i64) -> i64 {
     civil_local(unix).day_number()
 }
 
+/// The first and the last second of the local days `first..=last`.
+pub fn days_dates(first: i64, last: i64) -> (i32, i32) {
+    let start = local_midnight(first).clamp(0, i64::from(i32::MAX)) as i32;
+    (start, before_day_date(last.saturating_add(1)))
+}
+
 /// The `getChatMessageByDate` argument that makes "the last message no
 /// later than `date`" the one just before `day_number` begins; the message
 /// after it is the first of the day.
@@ -435,6 +441,15 @@ mod tests {
         assert_eq!(days_in_month(2024, 2), 29);
         assert_eq!(days_in_month(2100, 2), 28);
         assert_eq!(days_in_month(2000, 2), 29);
+    }
+
+    #[test]
+    fn days_run_from_midnight_to_midnight() {
+        let (from, to) = days_dates(20_000, 20_001);
+        assert_eq!(local_day_number(i64::from(from)), 20_000);
+        assert_eq!(local_day_number(i64::from(from) - 1), 19_999);
+        assert_eq!(local_day_number(i64::from(to)), 20_001);
+        assert_eq!(local_day_number(i64::from(to) + 1), 20_002);
     }
 
     #[test]

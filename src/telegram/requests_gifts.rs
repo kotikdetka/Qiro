@@ -182,6 +182,60 @@ pub fn create_gift_collection(
     .to_string()
 }
 
+/// `reorderGiftCollections`: every collection id in its new order.
+pub fn reorder_gift_collections(extra: RequestId, owner: MessageSender, ids: &[i32]) -> String {
+    json!({
+        "@type": "reorderGiftCollections",
+        "@extra": extra.as_extra(),
+        "owner_id": sender(owner),
+        "collection_ids": ids,
+    })
+    .to_string()
+}
+
+/// `dropGiftOriginalDetails`: spends Stars.
+pub fn drop_gift_original_details(
+    extra: RequestId,
+    received_gift_id: &str,
+    star_count: i64,
+) -> String {
+    json!({
+        "@type": "dropGiftOriginalDetails",
+        "@extra": extra.as_extra(),
+        "received_gift_id": received_gift_id,
+        "star_count": star_count,
+    })
+    .to_string()
+}
+
+/// `buyGiftUpgrade`: pays for the upgrade of someone else's gift.
+pub fn buy_gift_upgrade(
+    extra: RequestId,
+    owner: MessageSender,
+    prepaid_upgrade_hash: &str,
+    star_count: i64,
+) -> String {
+    json!({
+        "@type": "buyGiftUpgrade",
+        "@extra": extra.as_extra(),
+        "owner_id": sender(owner),
+        "prepaid_upgrade_hash": prepaid_upgrade_hash,
+        "star_count": star_count,
+    })
+    .to_string()
+}
+
+/// `toggleChatGiftNotifications`.
+pub fn toggle_chat_gift_notifications(extra: RequestId, chat_id: i64, enabled: bool) -> String {
+    json!({
+        "@type": "toggleChatGiftNotifications",
+        "@extra": extra.as_extra(),
+        "chat_id": chat_id,
+        "are_enabled": enabled,
+    })
+    .to_string()
+}
+
 pub fn delete_gift_collection(
     extra: RequestId,
     owner: MessageSender,

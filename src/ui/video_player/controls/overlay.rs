@@ -287,7 +287,7 @@ fn live_content(row_id: u64, state: PictureState, cx: &App) -> Result<AnyElement
             .when_some(on_retry, |this, retry| {
                 this.child(
                     Button::new(("live-failed-retry", row_id))
-                        .label(tr(keys::Q_AV_RETRY))
+                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                         .small()
                         .custom(overlay_button(cx))
                         .mt_1()

@@ -240,7 +240,7 @@ fn driver_search_happy_empty_error_and_select() {
         SearchStateView::Empty
     );
 
-    let fail = commit_typed_search(&mut driver, "nope");
+    let fail = commit_typed_search(&mut driver, "nop");
     let SearchFlight::Query(Some(fail_chats), fail_messages, fail_public) = fail else {
         panic!("expected typed fail search");
     };

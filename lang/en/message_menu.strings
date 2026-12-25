@@ -6,3 +6,9 @@
 "lng_context_save_html" = "Save as HTML";
 "qro_chat_couldnt_block_the_sender_try_again" = "Couldn't block the sender. Try again.";
 "lng_new_contact_block_done" = "{user} is now blocked";
+"lng_context_rate_transcription" = "Rate transcription";
+"lng_toast_sent_rate_transcription" = "Thank you for your feedback!";
+"lng_report_reaction_title" = "Report reaction";
+"lng_report_reaction_about" = "Are you sure you want to report reactions from this user?";
+"lng_report_and_ban_button" = "Ban user";
+"lng_delete_sub_reactions" = "Delete all reactions";

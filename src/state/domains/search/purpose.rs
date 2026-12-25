@@ -53,6 +53,14 @@ pub enum SearchPurpose {
     GetChatMessageCalendar,
     /// `viewSponsoredChat`. Response is `ok`.
     ViewSponsoredChat,
+    /// `getSearchSponsoredChats`: the ads above the public chats.
+    GetSponsoredChats,
+    /// `openSponsoredChat`. Response is `ok`.
+    OpenSponsoredChat,
+    /// `reportSponsoredChat`: one step of the ad's report.
+    ReportSponsoredChat,
+    /// `toggleHasSponsoredMessagesEnabled(false)` from an ad in the search.
+    HideSponsoredChats,
 }
 
 flat_purposes!(Search(SearchPurpose) {
@@ -77,4 +85,8 @@ flat_purposes!(Search(SearchPurpose) {
     SearchFromMembers,
     GetChatMessageByDate,
     ViewSponsoredChat,
+    GetSponsoredChats,
+    OpenSponsoredChat,
+    ReportSponsoredChat,
+    HideSponsoredChats,
 });

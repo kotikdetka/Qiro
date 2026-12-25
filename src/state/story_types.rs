@@ -374,6 +374,8 @@ pub enum InfoPanelTarget {
     SimilarChannels(i64),
     /// The groups shared with a user: a page of that user's profile.
     CommonGroups(i64),
+    /// The media previews of a bot, by its user id: a page of its profile.
+    BotPreviews(i64),
     /// Revenue and affiliate pages (`crate::earn`).
     Earn(crate::earn::EarnPanel),
 }

@@ -287,13 +287,16 @@ pub(super) fn gift_collection_tabs(
     );
     for collection in manage.collections() {
         let id = collection.id;
-        tabs = tabs.child(
-            Button::new(format!("gift-collection-{id}"))
-                .label(format!("{} ({})", collection.name, collection.gift_count))
-                .small()
-                .selected(active == id)
-                .on_click(cx.listener(move |this, _, _, cx| this.pick_gift_collection(id, cx))),
-        );
+        let tab = Button::new(format!("gift-collection-{id}"))
+            .label(format!("{} ({})", collection.name, collection.gift_count))
+            .small()
+            .selected(active == id)
+            .on_click(cx.listener(move |this, _, _, cx| this.pick_gift_collection(id, cx)));
+        tabs = tabs.child(if mine && !busy {
+            super::gift_extras::draggable_collection(id, collection.name.clone(), tab, cx)
+        } else {
+            tab.into_any_element()
+        });
     }
     if manage.collections_fetch.is_failed() {
         tabs = tabs.child(
@@ -301,7 +304,7 @@ pub(super) fn gift_collection_tabs(
                 .label(format!(
                     "{} {}",
                     tr(keys::Q_MONEY_COULD_NOT_LOAD_THE_COLLECTIONS),
-                    tr(keys::Q_MONEY_RETRY)
+                    tr(keys::BOT_DOWNLOAD_RETRY)
                 ))
                 .small()
                 .ghost()

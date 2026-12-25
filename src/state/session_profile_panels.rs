@@ -45,7 +45,9 @@ impl Session {
     pub fn info_list_page_parent(&self, page: InfoPanelTarget) -> Option<InfoPanelTarget> {
         match page {
             InfoPanelTarget::SimilarChannels(chat) => self.info_panel_target_for_chat(ChatId(chat)),
-            InfoPanelTarget::CommonGroups(user) => Some(InfoPanelTarget::User(user)),
+            InfoPanelTarget::CommonGroups(user) | InfoPanelTarget::BotPreviews(user) => {
+                Some(InfoPanelTarget::User(user))
+            }
             _ => None,
         }
     }

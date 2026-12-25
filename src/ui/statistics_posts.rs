@@ -457,7 +457,7 @@ impl QiroApp {
                     .child(div().text_sm().text_color(danger()).child(message.clone()))
                     .child(
                         Button::new("message-stats-retry")
-                            .label(tr(keys::Q_MONEY_RETRY))
+                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
                             .small()
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 let is_dark = super::chat_theme::is_dark_palette();
@@ -527,7 +527,7 @@ impl QiroApp {
                         .child(div().text_sm().text_color(danger()).child(message.clone()))
                         .child(
                             Button::new("message-poll-votes-retry")
-                                .label(tr(keys::Q_MONEY_RETRY))
+                                .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                 .small()
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     let is_dark = super::chat_theme::is_dark_palette();
@@ -572,7 +572,7 @@ impl QiroApp {
                 // asks for it again.
                 Some(
                     Button::new("message-forwards-retry")
-                        .label(tr(keys::Q_MONEY_RETRY))
+                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                         .secondary()
                         .rounded_full()
                         .small()
@@ -681,7 +681,7 @@ impl QiroApp {
                     .child(div().text_sm().text_color(danger()).child(message.clone()))
                     .child(
                         Button::new("story-stats-retry")
-                            .label(tr(keys::Q_MONEY_RETRY))
+                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
                             .small()
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 let is_dark = super::chat_theme::is_dark_palette();

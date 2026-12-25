@@ -366,7 +366,7 @@ fn history(
         col = col.child(div().text_sm().child(error.to_string())).child(
             div().debug_selector(|| "grams-retry".to_string()).child(
                 Button::new("grams-retry")
-                    .label(tr(keys::Q_CHAT_RETRY))
+                    .label(tr(keys::BOT_DOWNLOAD_RETRY))
                     .secondary()
                     .small()
                     .rounded_full()

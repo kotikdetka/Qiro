@@ -672,7 +672,6 @@
 "qro_prefs_reset_all_notification_settings_to" = "Reset all notification settings to the server defaults? This cannot be undone.";
 "qro_prefs_reset_zoom" = "Reset zoom";
 "qro_prefs_resetting_all_notification_settings" = "Resetting all notification settings…";
-"qro_prefs_retry" = "Retry";
 "qro_prefs_right_click_files_in_explorer" = "Right-click files in Explorer, choose Send to, then Qiro to pick a chat for them.";
 "qro_prefs_route_calls_through_the_enabled" = "Route calls through the enabled proxy";
 "qro_prefs_run" = "Run";

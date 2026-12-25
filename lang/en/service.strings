@@ -246,3 +246,10 @@
 "lng_action_shared_chat_with_bot" = "You shared {chat} with {bot}";
 "lng_profile_posts#one" = "{count} post";
 "lng_profile_posts#other" = "{count} posts";
+"lng_action_gift_offer_accept" = "Accept";
+"lng_action_gift_offer_decline" = "Reject";
+"lng_action_gift_offer_state_expired" = "This offer has expired.";
+"lng_action_gift_offer_state_expires" = "This offer expires in {time}.";
+"lng_action_gift_offer_time_large" = "{hours} h";
+"lng_action_gift_offer_time_medium" = "{hours} h {minutes} m";
+"lng_action_gift_offer_time_small" = "{minutes} m";

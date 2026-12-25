@@ -223,7 +223,7 @@ impl QiroApp {
                 )
                 .child(
                     Button::new("storage-usage-retry")
-                        .label(tr(keys::Q_MONEY_RETRY))
+                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                         .small()
                         .on_click(cx.listener(|this, _, _, cx| this.refresh_storage_usage(cx))),
                 ),

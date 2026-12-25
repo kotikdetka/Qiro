@@ -84,14 +84,15 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// Open the viewer on the picture or clip of a poll option. The item is
-    /// not a message of its own, so the message actions stay out of it.
-    pub(in crate::ui) fn open_poll_option_viewer(
+    /// Open the viewer on the media of a poll option or on a bot's previews.
+    /// The items are no messages, so the message actions stay out of it.
+    pub(in crate::ui) fn open_loose_viewer(
         &mut self,
-        item: MediaViewerItem,
+        items: Vec<MediaViewerItem>,
+        index: usize,
         cx: &mut Context<Self>,
     ) {
-        self.viewer.state = MediaViewer::open_poll(item);
+        self.viewer.state = MediaViewer::open_loose(items, index);
         self.viewer_note_activity(cx);
         self.reset_viewer_item_state(cx);
         cx.notify();

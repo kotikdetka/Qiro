@@ -384,7 +384,7 @@ impl QiroApp {
                     .child(div().text_sm().text_color(muted).child(error))
                     .child(
                         Button::new("business-links-retry")
-                            .label(tr(keys::Q_CHAT_RETRY))
+                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
                             .small()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if let Some(live) = this.live.as_mut() {

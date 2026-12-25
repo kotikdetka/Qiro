@@ -4,10 +4,11 @@
 #![deny(clippy::indexing_slicing)]
 
 use crate::ui::app::QiroApp;
-use crate::ui::pressable::action_row;
+use crate::ui::pressable::{action_row, action_row_with};
 use crate::ui::shell::DialogKind;
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
+use qiro::lang::{keys, tr};
 use qiro::profile_forms::PersonalPhotoMode;
 
 /// The box the rows sit in. A pick from the Add contact box closes it
@@ -54,6 +55,22 @@ impl QiroApp {
             ),
         ];
         let mut column = div().flex().flex_col().w_full().gap_0p5();
+        // tdesktop leads the photo buttons with it, in the edit box only.
+        if host == PhotoRowsHost::EditContact && session.can_suggest_birthday(user_id) {
+            column = column.child(
+                action_row_with(
+                    "contact-suggest-birthday",
+                    Some(gpui_kit::component::Icon::empty().path("icons/birthday-add.svg")),
+                    tr(keys::SUGGEST_BIRTHDAY),
+                    false,
+                    cx,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.open_suggest_birthday(user_id, cx);
+                }))
+                .test_support(),
+            );
+        }
         for (shown, mode, id, icon) in rows {
             if !shown {
                 continue;

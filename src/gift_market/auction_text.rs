@@ -71,7 +71,7 @@ pub fn join_button(state: &AuctionState, now: i64, place: bool) -> (String, Stri
     let (hours, minutes) = (left / 60, left % 60);
     let time = if hours > 0 {
         tr_with(
-            keys::Q_MONEY_AUCTION_TIME_HM,
+            keys::ACTION_GIFT_OFFER_TIME_MEDIUM,
             &[
                 ("hours", &hours.to_string()),
                 ("minutes", &minutes.to_string()),
@@ -79,7 +79,7 @@ pub fn join_button(state: &AuctionState, now: i64, place: bool) -> (String, Stri
         )
     } else {
         tr_with(
-            keys::Q_MONEY_AUCTION_TIME_M,
+            keys::ACTION_GIFT_OFFER_TIME_SMALL,
             &[("minutes", &minutes.to_string())],
         )
     };

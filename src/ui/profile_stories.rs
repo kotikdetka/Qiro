@@ -4,7 +4,6 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::image_budget;
 use super::scroll_load::{after_layout, load_due, loading_row, scrolled_near_end};
 use gpui_kit::TestSupportExt;
 use gpui_kit::assets::IconName;
@@ -15,17 +14,13 @@ use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::ids::ChatId;
 use qiro::lang::{keys, tr, tr_with, trn};
-use qiro::local_path::sandboxed_display_path;
-use qiro::state::{InfoPanelTarget, RequestPurpose, SharedMediaTab, SharedMediaVisual, story_item};
+use qiro::profile_tab::ProfileTab;
+use qiro::state::{InfoPanelTarget, RequestPurpose, SharedMediaTab};
 use qiro::story_album_picker::AlbumPickerTarget;
 use qiro::story_page::{StoryPageOpKind, StoryPageOpState, story_page_op_label};
-use qiro::telegram::envelope::StoryContentView;
 
 /// Telegram Desktop `infoMediaSkip` and its story tile's proportions.
-const TILE_GAP: f32 = 2.;
-const TILE_RATIO: f32 = 1. / 1.46;
-/// The frame a tile's picture is decoded for (three across a profile).
-const TILE_SIZE: (f32, f32) = (150., 219.);
+pub(super) const TILE_GAP: f32 = 2.;
 const PAGE: i32 = 50;
 /// How far from the end of the scroll the "New story" button starts to
 /// show, and the way it takes to show in full.
@@ -53,23 +48,28 @@ struct AlbumDrag {
 
 impl Render for AlbumDrag {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        div()
-            .px_3()
-            .py_1()
-            .rounded(px(16.))
-            .bg(theme.popover)
-            .text_color(theme.popover_foreground)
-            .shadow_md()
-            .text_sm()
-            .font_weight(FontWeight::SEMIBOLD)
-            .child(self.name.clone())
+        drag_chip(self.name.clone(), cx)
     }
+}
+
+/// The chip that follows the pointer while a tab is dragged.
+pub(super) fn drag_chip(name: SharedString, cx: &App) -> Div {
+    let theme = cx.theme();
+    div()
+        .px_3()
+        .py_1()
+        .rounded(px(16.))
+        .bg(theme.popover)
+        .text_color(theme.popover_foreground)
+        .shadow_md()
+        .text_sm()
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(name)
 }
 
 /// `ids` with `moved` put at the place of `over`; `None` when that changes
 /// nothing.
-fn moved_to(ids: &[i32], moved: i32, over: i32) -> Option<Vec<i32>> {
+pub(super) fn moved_to<T: Copy + PartialEq>(ids: &[T], moved: T, over: T) -> Option<Vec<T>> {
     let from = ids.iter().position(|id| *id == moved)?;
     let to = ids.iter().position(|id| *id == over)?;
     if from == to {
@@ -101,7 +101,7 @@ impl QiroApp {
 
     /// "5 posts" in the media card of a channel's or another person's
     /// profile; a click opens them in the gallery.
-    pub(super) fn posts_count_row(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn posts_count_row(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
         if self.profile_stories_chat().is_some() {
             return None;
         }
@@ -116,11 +116,9 @@ impl QiroApp {
                 false,
                 cx,
             )
-            .test_support()
             .on_click(cx.listener(|this, _, _, cx| {
                 this.open_shared_media_tab(SharedMediaTab::Stories, cx);
             }))
-            .into_any_element()
         })
     }
 
@@ -336,8 +334,8 @@ impl QiroApp {
             .px(px(20.))
             .py(px(16.))
             .role(Role::TabList)
-            .child(
-                chip(
+            .child({
+                let all = chip(
                     "profile-album-all",
                     tr(keys::STORIES_ALBUM_ALL),
                     chosen.is_none(),
@@ -346,8 +344,18 @@ impl QiroApp {
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.stories.profile_album = None;
                     cx.notify();
-                })),
-            );
+                }));
+                // Your own posts again after another main tab.
+                let other_main = self
+                    .session()
+                    .and_then(|session| session.main_profile_tab(chat))
+                    .is_some_and(|main| main != ProfileTab::Posts);
+                if other_main && self.profile_stories_chat() == Some(chat) {
+                    self.with_main_tab_menu(all, chat, ProfileTab::Posts, cx)
+                } else {
+                    all.into_any_element()
+                }
+            });
         for (album, name) in albums {
             let album = *album;
             let chip = chip(
@@ -656,75 +664,19 @@ impl QiroApp {
         is_pinned: bool,
         cx: &mut Context<Self>,
     ) -> Div {
-        let roots = self.media_display_roots();
-        let base = div()
-            .relative()
-            .w_full()
-            .aspect_ratio(TILE_RATIO)
-            .rounded(px(8.))
-            .clip_rounded()
-            .bg(cx.theme().secondary);
-        let Some(session) = self.session() else {
-            return base;
-        };
-        let story = session.stories.stories.get(&(chat.0, id));
-        let picture = match story_item(story, id).visual {
-            SharedMediaVisual::Story {
-                thumbs,
-                width,
-                height,
-            } => thumbs
-                .iter()
-                .find_map(|thumb| {
-                    let file = session.media.files.get(&thumb.0)?;
-                    sandboxed_display_path(file.usable_path()?, &roots)
-                })
-                .map(|path| {
-                    img(image_budget::sized_media(
-                        &path,
-                        (px(TILE_SIZE.0), px(TILE_SIZE.1)),
-                        Some((width, height)),
-                        image_budget::Fit::Cover,
-                    ))
-                    .size_full()
-                    .object_fit(ObjectFit::Cover)
-                }),
-            _ => None,
-        };
-        let length = match story.map(|story| &story.content) {
-            Some(StoryContentView::Video { duration_secs, .. }) => Some(
-                qiro::story_cover::time_label(i64::from(*duration_secs) * 1000),
-            ),
-            _ => None,
-        };
-        let badge = || {
-            div()
-                .absolute()
-                .rounded(px(4.))
-                .bg(gpui_kit::black().opacity(0.45))
-                .text_color(gpui_kit::white())
-                .text_size(px(11.))
-                .line_height(px(16.))
-        };
-        base.children(picture)
-            .when_some(length, |tile, length| {
-                tile.child(
-                    badge()
-                        .bottom(px(3.))
-                        .right(px(3.))
-                        .px(px(6.))
-                        .child(length),
-                )
-            })
-            .when(is_pinned, |tile| {
-                tile.child(
-                    badge()
-                        .top(px(3.))
-                        .right(px(3.))
-                        .p(px(3.))
-                        .child(Icon::new(IconName::Pin).size(px(12.))),
-                )
-            })
+        let content = self
+            .session()
+            .and_then(|session| session.stories.stories.get(&(chat.0, id)))
+            .map(|story| &story.content);
+        self.media_tile(content, cx).when(is_pinned, |tile| {
+            tile.child(
+                super::bot_previews::tile_badge()
+                    .top(px(3.))
+                    .right(px(3.))
+                    .p(px(3.))
+                    .child(Icon::new(IconName::Pin).size(px(12.))),
+            )
+        })
     }
 
     /// Open `story_id` in the viewer, with the rest of `ids` to go through.
@@ -900,7 +852,7 @@ impl QiroApp {
 }
 
 /// One album chip (Telegram Desktop `SubTabs`).
-fn chip(
+pub(super) fn chip(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
     active: bool,

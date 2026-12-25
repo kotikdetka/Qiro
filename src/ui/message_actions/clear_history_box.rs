@@ -52,7 +52,36 @@ impl QiroApp {
             return;
         };
         let text = question(&box_plan, &chat.title);
-        let checkbox_label = (box_plan.revoke == Revoke::Choose).then(|| match &chat.kind {
+        self.ask_clear(
+            chat_id,
+            text,
+            box_plan.revoke,
+            window,
+            cx,
+            move |this, revoke, _, cx| {
+                this.clear_history_now(chat_id, revoke, cx);
+            },
+        );
+    }
+
+    /// The question of a box that empties a chat, with the checkbox that
+    /// does it for the other side too.
+    pub(in crate::ui) fn ask_clear(
+        &self,
+        chat_id: ChatId,
+        text: String,
+        choice: Revoke,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        clear: impl Fn(&mut Self, bool, &mut Window, &mut Context<Self>) + 'static,
+    ) {
+        let Some(session) = self.session() else {
+            return;
+        };
+        let Some(chat) = session.chats.get(&chat_id.0) else {
+            return;
+        };
+        let checkbox_label = (choice == Revoke::Choose).then(|| match &chat.kind {
             ChatKind::Private { user_id } | ChatKind::Secret { user_id, .. } => session
                 .user(user_id.0)
                 .map(|user| {
@@ -64,14 +93,15 @@ impl QiroApp {
                 .unwrap_or_else(|| tr(keys::DELETE_FOR_EVERYONE_CHECK).to_string()),
             _ => tr(keys::DELETE_FOR_EVERYONE_CHECK).to_string(),
         });
-        let fixed = match box_plan.revoke {
+        let fixed = match choice {
             Revoke::Fixed(revoke) => revoke,
             Revoke::Choose => false,
         };
         let revoke = Rc::new(Cell::new(fixed));
         let app = cx.entity().downgrade();
+        let clear = Rc::new(clear);
         window.open_alert_dialog(cx, move |alert, _, _| {
-            let (app, revoke) = (app.clone(), revoke.clone());
+            let (app, revoke, clear) = (app.clone(), revoke.clone(), clear.clone());
             let checkbox_state = revoke.clone();
             alert
                 .description(text.clone())
@@ -93,9 +123,9 @@ impl QiroApp {
                 .ok_variant(gpui_kit::component::button::ButtonVariant::Danger)
                 .cancel_text(tr(keys::CANCEL))
                 .show_cancel(true)
-                .on_ok(move |_, _, cx| {
+                .on_ok(move |_, window, cx| {
                     let revoke = revoke.get();
-                    let _ = app.update(cx, |this, cx| this.clear_history_now(chat_id, revoke, cx));
+                    let _ = app.update(cx, |this, cx| clear(this, revoke, window, cx));
                     true
                 })
         });

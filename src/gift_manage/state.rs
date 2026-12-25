@@ -435,6 +435,15 @@ impl CollectionsFetch {
         matches!(self, Self::Failed(_))
     }
 
+    pub fn set_order(&mut self, order: &[i32]) {
+        let (Self::Ready(list)
+        | Self::Stale(list)
+        | Self::Failed(list)
+        | Self::Loading { held: list, .. }
+        | Self::LoadingStale { held: list, .. }) = self;
+        list.sort_by_key(|c| order.iter().position(|id| *id == c.id));
+    }
+
     fn take_list(&mut self) -> Vec<GiftCollection> {
         match std::mem::take(self) {
             Self::Ready(list) | Self::Stale(list) | Self::Failed(list) => list,

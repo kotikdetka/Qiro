@@ -70,3 +70,39 @@ fn the_checkbox_clears_for_everyone() {
     assert_eq!(value["revoke"], true);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn chosen_days_are_deleted_by_their_dates() {
+    let store = MemorySecretStore::new();
+    let recorder = ViewCtlSender::new();
+    let (mut driver, dir) = driver_with_chat(&recorder, &store);
+    assert!(
+        driver
+            .delete_chat_days(ChatId(10), (20_000, 20_001), true)
+            .is_err()
+    );
+    driver
+        .delete_chat_days(ChatId(9), (20_000, 20_001), true)
+        .unwrap()
+        .expect("sent");
+    // A second press waits for the first.
+    assert_eq!(
+        driver
+            .delete_chat_days(ChatId(9), (20_000, 20_001), true)
+            .unwrap(),
+        None
+    );
+    let sent: Vec<Value> = recorder
+        .snapshot()
+        .iter()
+        .filter(|json| json.contains("deleteChatMessagesByDate"))
+        .map(|json| serde_json::from_str(json).unwrap())
+        .collect();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0]["chat_id"], 9);
+    assert_eq!(sent[0]["revoke"], true);
+    let days = crate::search_filters::days_dates(20_000, 20_001);
+    assert_eq!(sent[0]["min_date"], days.0);
+    assert_eq!(sent[0]["max_date"], days.1);
+    let _ = std::fs::remove_dir_all(&dir);
+}

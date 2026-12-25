@@ -282,6 +282,9 @@ impl QiroApp {
         {
             self.gift_market_frame_upkeep(window, cx);
         }
+        if self.windows.dialog_may_show_in(DialogKind::GiftOffer, here) {
+            self.settle_gift_offer(window, cx);
+        }
         // Gift transfer: Fragment's export page, the transferred and
         // deleted toasts, in the window of the transfer box or else of the
         // gifts box they started from (a delete opens no transfer box).

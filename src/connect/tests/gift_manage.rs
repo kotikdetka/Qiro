@@ -93,7 +93,10 @@ fn opening_my_gifts_loads_collections_and_limits_once() {
     let mut p = parts();
     open_my_gifts(&mut p, vec![received("a", json!({}))]);
     assert_eq!(count(&p.1, "getGiftCollections"), 1);
-    assert_eq!(count(&p.1, "getOption"), 5);
+    assert_eq!(
+        count(&p.1, "getOption"),
+        crate::gift_manage::GiftOption::ALL.len()
+    );
     let sent = sent_request(&p.1, "getGiftCollections");
     assert_eq!(sent["owner_id"]["user_id"], 7);
     feed(
@@ -116,7 +119,10 @@ fn opening_my_gifts_loads_collections_and_limits_once() {
     assert_eq!(p.0.session.payments.gifts_manage.limits.pinned(), 3);
     // Reopening does not ask for the options again.
     open_my_gifts(&mut p, vec![]);
-    assert_eq!(count(&p.1, "getOption"), 5);
+    assert_eq!(
+        count(&p.1, "getOption"),
+        crate::gift_manage::GiftOption::ALL.len()
+    );
 }
 
 #[test]
@@ -834,4 +840,79 @@ fn a_gifts_form_ends_with_its_panel_on_every_path() {
     open_form(&mut p, "b");
     p.0.session.payments.hub.received.close();
     assert_eq!(p.0.session.payments.hub.received.view.form(), None);
+}
+
+#[test]
+fn collections_are_reordered_whole() {
+    let mut p = parts();
+    open_my_gifts(&mut p, vec![received("a", json!({}))]);
+    let list = sent_request(&p.1, "getGiftCollections");
+    feed(
+        &mut p,
+        json!({"@type": "giftCollections", "@extra": list["@extra"], "collections": [
+            {"@type": "giftCollection", "id": 4, "name": "Cats", "gift_count": 0},
+            {"@type": "giftCollection", "id": 5, "name": "Dogs", "gift_count": 0}]}),
+    );
+    assert!(p.0.reorder_gift_collections(&[5]).is_err());
+    let extra = p.0.reorder_gift_collections(&[5, 4]).unwrap();
+    let sent = sent_request(&p.1, "reorderGiftCollections");
+    assert_eq!(sent["collection_ids"], json!([5, 4]));
+    assert_eq!(sent["owner_id"]["user_id"], 7);
+    feed(&mut p, json!({"@type": "ok", "@extra": extra.as_extra()}));
+    let ids: Vec<i32> =
+        p.0.session
+            .payments
+            .gifts_manage
+            .collections()
+            .iter()
+            .map(|c| c.id)
+            .collect();
+    assert_eq!(ids, [5, 4]);
+}
+
+#[test]
+fn removing_the_gifted_by_line_costs_what_the_gift_says() {
+    let mut p = parts();
+    let details = json!({"@type": "upgradedGiftOriginalDetails", "date": 5,
+        "receiver_id": {"@type": "messageSenderUser", "user_id": 7},
+        "text": {"@type": "formattedText", "text": "", "entities": []}});
+    let mut gift = received("a", json!({"drop_original_details_star_count": 25}));
+    gift["gift"]["gift"]["original_details"] = details;
+    open_my_gifts(&mut p, vec![gift, received("b", json!({}))]);
+    p.0.session.payments.hub.balance = Some(StarAmount {
+        stars: 24,
+        nanos: 0,
+    });
+    assert!(
+        p.0.drop_gift_original_details("a").is_err(),
+        "too few Stars"
+    );
+    p.0.session.payments.hub.balance = Some(StarAmount {
+        stars: 25,
+        nanos: 0,
+    });
+    assert!(p.0.drop_gift_original_details("b").is_err(), "no such line");
+    p.0.drop_gift_original_details("a").unwrap();
+    let sent = sent_request(&p.1, "dropGiftOriginalDetails");
+    assert_eq!(sent["received_gift_id"], "a");
+    assert_eq!(sent["star_count"], 25);
+}
+
+#[test]
+fn an_upgrade_for_someone_else_is_paid_once() {
+    let mut p = parts();
+    p.0.session.payments.hub.balance = Some(StarAmount {
+        stars: 100,
+        nanos: 0,
+    });
+    let owner = MessageSender::User { user_id: 9 };
+    assert!(p.0.buy_gift_upgrade(owner, "", 30).is_err());
+    assert!(p.0.buy_gift_upgrade(owner, "hash", 101).is_err());
+    p.0.buy_gift_upgrade(owner, "hash", 30).unwrap();
+    assert!(p.0.buy_gift_upgrade(owner, "hash", 30).is_err());
+    assert_eq!(count(&p.1, "buyGiftUpgrade"), 1);
+    let sent = sent_request(&p.1, "buyGiftUpgrade");
+    assert_eq!(sent["owner_id"]["user_id"], 9);
+    assert_eq!(sent["prepaid_upgrade_hash"], "hash");
+    assert_eq!(sent["star_count"], 30);
 }

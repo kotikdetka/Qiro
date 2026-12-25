@@ -149,6 +149,41 @@ pub fn view_sponsored_chat(extra: RequestId, sponsored_chat_unique_id: i64) -> S
     .to_string()
 }
 
+/// `getSearchSponsoredChats`: the ads for a typed search.
+pub fn get_search_sponsored_chats(extra: RequestId, query: &str) -> String {
+    json!({
+        "@type": "getSearchSponsoredChats",
+        "@extra": extra.as_extra(),
+        "query": query,
+    })
+    .to_string()
+}
+
+/// `openSponsoredChat`: the user opened the ad's chat from the search.
+pub fn open_sponsored_chat(extra: RequestId, sponsored_chat_unique_id: i64) -> String {
+    json!({
+        "@type": "openSponsoredChat",
+        "@extra": extra.as_extra(),
+        "sponsored_chat_unique_id": sponsored_chat_unique_id,
+    })
+    .to_string()
+}
+
+/// `reportSponsoredChat`; an empty `option_id` starts the report.
+pub fn report_sponsored_chat(
+    extra: RequestId,
+    sponsored_chat_unique_id: i64,
+    option_id: &str,
+) -> String {
+    json!({
+        "@type": "reportSponsoredChat",
+        "@extra": extra.as_extra(),
+        "sponsored_chat_unique_id": sponsored_chat_unique_id,
+        "option_id": option_id,
+    })
+    .to_string()
+}
+
 /// `clickChatSponsoredMessage` (TDLib 1.8.67). Sent when the user opens a
 /// sponsored message's sponsor link/button (`is_media_click = false`) or its
 /// media (`is_media_click = true`). `from_fullscreen` is true when the media

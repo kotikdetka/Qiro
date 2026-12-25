@@ -278,7 +278,7 @@ impl QiroApp {
         }
     }
 
-    fn demo_ready_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn demo_ready_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.search_ui.input.update(cx, |input, cx| {
             input.set_value("hello", window, cx);
             input.focus(window, cx);

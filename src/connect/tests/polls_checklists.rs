@@ -301,6 +301,35 @@ fn checklist_toggle_and_add_need_premium_and_permission() {
 }
 
 #[test]
+fn an_edited_checklist_keeps_the_ids_of_its_tasks() {
+    let (dir, mut driver, recorder, _sink, dyn_sink, seq) = poll_driver();
+    ingest(&mut driver, &seq, &dyn_sink, CHECKLIST_JSON);
+    let list = match &driver.session.histories[&7].messages[&130].content {
+        MessageContent::Checklist(content) => content.list.clone(),
+        other => panic!("expected a checklist, got {other:?}"),
+    };
+    let rows = [(Some(4), "Hotel".to_string()), (None, "Pack".to_string())];
+    let draft = ChecklistDraft {
+        title: "Trip".into(),
+        tasks: vec!["Hotel".into(), "Pack".into()],
+        others_can_add_tasks: false,
+        others_can_mark_tasks_as_done: true,
+    };
+    driver.session.payments.premium_option = Some(false);
+    assert_invalid(driver.edit_checklist(ChatId(7), MessageId(130), &list, &draft, &rows));
+    driver.session.payments.premium_option = Some(true);
+    driver
+        .edit_checklist(ChatId(7), MessageId(130), &list, &draft, &rows)
+        .unwrap();
+    let v = last_json(&recorder);
+    assert_eq!(v["@type"], "editMessageChecklist");
+    assert_eq!(v["checklist"]["tasks"][0]["id"], 4);
+    // A new task is numbered after the highest id the list had.
+    assert_eq!(v["checklist"]["tasks"][1]["id"], 5);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn checklist_mutation_errors_surface_a_note() {
     let (dir, mut driver, _recorder, _sink, dyn_sink, seq) = poll_driver();
     ingest(&mut driver, &seq, &dyn_sink, CHECKLIST_JSON);

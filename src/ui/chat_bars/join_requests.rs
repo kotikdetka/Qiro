@@ -348,7 +348,7 @@ impl QiroApp {
                         )
                         .child(
                             Button::new("join-requests-retry")
-                                .label(tr(keys::Q_MEDIA_RETRY))
+                                .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                 .small()
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.retry_join_requests(chat_id, cx);

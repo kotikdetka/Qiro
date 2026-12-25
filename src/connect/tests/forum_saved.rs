@@ -452,3 +452,22 @@ fn a_reentered_sublist_takes_only_its_own_page() {
     assert_eq!(view.history.messages.len(), 1);
     assert!(!view.history.loaded_complete());
 }
+
+#[test]
+fn saved_chats_and_the_paid_sender_send_their_requests() {
+    use crate::paid_reaction::PaidSender;
+    let mut f = Fixture::new();
+    f.saved_chat();
+    f.driver.reorder_pinned_saved_topics(&[8, 6]).unwrap();
+    let order = f.sent("setPinnedSavedMessagesTopics");
+    assert_eq!(
+        order[0]["saved_messages_topic_ids"],
+        serde_json::json!([8, 6])
+    );
+    f.driver
+        .set_paid_reaction_sender(ChatId(ME), crate::ids::MessageId(4), PaidSender::Anonymous)
+        .unwrap();
+    let paid = f.sent("setPaidMessageReactionType");
+    assert_eq!(paid[0]["message_id"], 4);
+    assert_eq!(paid[0]["type"]["@type"], "paidReactionTypeAnonymous");
+}

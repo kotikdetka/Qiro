@@ -14,6 +14,22 @@ pub fn set_main_profile_tab(extra: RequestId, tab: ProfileTab) -> String {
     .to_string()
 }
 
+/// `setSupergroupMainProfileTab supergroup_id main_profile_tab = Ok;` for a
+/// channel whose info you may edit.
+pub fn set_supergroup_main_profile_tab(
+    extra: RequestId,
+    supergroup_id: i64,
+    tab: ProfileTab,
+) -> String {
+    json!({
+        "@type": "setSupergroupMainProfileTab",
+        "@extra": extra.as_extra(),
+        "supergroup_id": supergroup_id,
+        "main_profile_tab": tab.to_value(),
+    })
+    .to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::set_main_profile_tab;

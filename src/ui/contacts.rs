@@ -292,7 +292,7 @@ impl QiroApp {
                 .child(note(tr(keys::Q_PEOPLE_COULDN_T_LOAD_CONTACTS), cx))
                 .child(
                     Button::new("contacts-retry")
-                        .label(tr(keys::Q_PEOPLE_RETRY))
+                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                         .secondary()
                         .small()
                         .rounded_full()

@@ -1,5 +1,5 @@
 //! Parses TDLib objects for global and in-chat search, top chats and date jumps.
-use crate::ids::MessageId;
+use crate::ids::{ChatId, MessageId};
 use crate::telegram::envelope::*;
 use serde_json::Value;
 
@@ -64,6 +64,28 @@ pub(crate) fn parse_search_payload(
                     .unwrap_or("")
                     .to_string(),
             }))
+        }
+        "sponsoredChats" => {
+            let text = |ad: &Value, key: &str| {
+                ad.get(key)
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string()
+            };
+            let ads = value
+                .get("chats")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .map(|ad| crate::state::SponsoredChat {
+                    unique_id: int53_or_zero(ad.get("unique_id")),
+                    chat_id: ChatId(int53_or_zero(ad.get("chat_id"))),
+                    sponsor_info: text(ad, "sponsor_info"),
+                    additional_info: text(ad, "additional_info"),
+                })
+                .filter(|ad| ad.chat_id.0 != 0)
+                .collect();
+            Ok(EnvelopePayload::Search(SearchPayload::SponsoredChats(ads)))
         }
         "messageCalendar" => {
             let days = value

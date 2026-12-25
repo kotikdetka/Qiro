@@ -422,7 +422,10 @@ impl<S: JsonSender> ConnectDriver<S> {
         let Some(chat_id) = self.session.open_chat_id() else {
             return Err(ConnectSendError::InvalidRequest);
         };
-        self.read_all_chat_unread_markers(chat_id, kind)
+        match self.read_all_topic_markers(chat_id, kind) {
+            Some(sent) => sent,
+            None => self.read_all_chat_unread_markers(chat_id, kind),
+        }
     }
 
     /// Chat row menu: mark every mention, reaction or poll vote of any

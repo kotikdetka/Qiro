@@ -166,6 +166,33 @@ impl Session {
                 manage.collections_fetch.mark_stale();
                 manage.note = Some(tr(keys::Q_CORE_COLLECTION_DELETED).into());
             }
+            PaymentsPurpose::ReorderGiftCollections => {
+                hub.received.op.changed(request);
+                hub.received.notice = None;
+                manage.collections_fetch.mark_stale();
+            }
+            PaymentsPurpose::DropGiftDetails => {
+                hub.received.op.changed(request);
+                hub.received.notice = None;
+                hub.stars.page.invalidate();
+                let id = pending.and_then(|p| p.subject_id());
+                if let Some(gift) = hub
+                    .received
+                    .rows
+                    .iter_mut()
+                    .find(|gift| Some(gift.id.as_str()) == id)
+                {
+                    gift.manage.original = None;
+                    manage.note = Some(tr_with(
+                        keys::GIFT_UNIQUE_INFO_REMOVED,
+                        &[("name", &gift.headline())],
+                    ));
+                }
+            }
+            PaymentsPurpose::BuyGiftUpgrade => {
+                hub.stars.page.invalidate();
+                self.finish_gifted_upgrade(pending);
+            }
             PaymentsPurpose::DeleteGift => self.finish_gift_delete(
                 pending.and_then(|p| p.subject_id().map(str::to_owned)),
                 request,
@@ -346,6 +373,62 @@ impl Session {
         manage.password_ready();
     }
 
+    /// Someone else's gift can now be upgraded by them: say so, and take the
+    /// offer to pay away from every place that shows the gift.
+    fn finish_gifted_upgrade(&mut self, pending: Option<&PendingRequest>) {
+        use crate::telegram::envelope::MessageSender;
+        let Some(chat) = pending.and_then(|p| p.chat_id) else {
+            return;
+        };
+        let (owner, about) = if chat.0 > 0 {
+            let owner = MessageSender::User { user_id: chat.0 };
+            (owner, keys::GIFT_UPGRADE_GIFTED_ABOUT)
+        } else {
+            let owner = MessageSender::Chat { chat_id: chat.0 };
+            (owner, keys::GIFT_UPGRADE_GIFTED_ABOUT_CHANNEL)
+        };
+        let name = self.sender_label(owner);
+        self.payments.notices.push(PaymentNotice::new(
+            NoticeKind::Info,
+            format!(
+                "{}. {}",
+                tr(keys::GIFT_UPGRADE_GIFTED_TITLE),
+                tr_with(about, &[("name", &name)])
+            ),
+        ));
+        let Some(hash) = pending.and_then(|p| p.subject_id()) else {
+            return;
+        };
+        let tiles = self
+            .media
+            .shared_media
+            .tab_state(SharedMediaTab::Gifts)
+            .items
+            .iter_mut()
+            .filter_map(|item| match &mut item.visual {
+                SharedMediaVisual::Gift(gift) => Some(gift.as_mut()),
+                _ => None,
+            });
+        for gift in self.payments.hub.received.rows.iter_mut().chain(tiles) {
+            if gift.manage.prepaid_upgrade_hash == hash {
+                gift.manage.prepaid_upgrade_hash.clear();
+            }
+        }
+    }
+
+    /// The channel whose open gifts list has "Notify About New Gifts":
+    /// one you post in.
+    pub fn gift_notifications_chat(&self) -> Option<ChatId> {
+        match self.payments.hub.received.owner? {
+            crate::telegram::envelope::MessageSender::Chat { chat_id } => self
+                .chats
+                .get(&chat_id)
+                .is_some_and(|chat| chat.is_channel() && chat.can_post())
+                .then_some(ChatId(chat_id)),
+            _ => None,
+        }
+    }
+
     /// A failed gift management request: release the lock and say why.
     pub(crate) fn apply_gift_manage_error(
         &mut self,
@@ -403,6 +486,14 @@ impl Session {
                     &[("reason", &reason)],
                 ));
             }
+            // Its box is closed by now, and no list is locked for it.
+            PaymentsPurpose::BuyGiftUpgrade => self.payments.notify(
+                NoticeKind::Error,
+                tr_with(
+                    keys::Q_CORE_COULDNT_UPDATE_THE_GIFT_2,
+                    &[("reason", &reason.to_string())],
+                ),
+            ),
             PaymentsPurpose::GiftExportTempPassword | PaymentsPurpose::GiftExportUrl => {
                 Self::apply_gift_export_error(manage, err, &reason, pending.map(|p| p.id))
             }
@@ -428,6 +519,9 @@ impl Session {
                 }
             }
             _ => {
+                if purpose == PaymentsPurpose::ReorderGiftCollections {
+                    manage.collections_fetch.mark_stale();
+                }
                 self.payments.hub.received.op.failed(pending.map(|p| p.id));
                 self.payments.hub.received.notice = Some(tr_with(
                     keys::Q_CORE_COULDNT_UPDATE_THE_GIFT_2,

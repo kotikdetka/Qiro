@@ -183,6 +183,8 @@ pub struct SearchState {
     /// `searchChats` hits (see [`Self::merged_chat_ids`]). They never gate
     /// the status: the server answer is a supplement, not a requirement.
     pub server_chats: crate::state::fetch::Fetch<Vec<ChatId>>,
+    /// The ads above the public chats, and the report of one of them.
+    pub sponsored: SponsoredChats,
     /// "Frequent contacts" (`getTopChats` users), shown on an empty search.
     /// Only the answer of the `getTopChats` the strip waits for fills it; a
     /// failed one is not asked again until the search is closed.
@@ -220,6 +222,7 @@ impl Default for SearchState {
             public_chat_ids: Vec::new(),
             filters: crate::search_filters::GlobalSearchFilters::default(),
             server_chats: Default::default(),
+            sponsored: Default::default(),
             top_chats: Default::default(),
             top_chats_disabled: false,
             confirm: None,
@@ -262,6 +265,10 @@ impl SearchState {
             RequestPurpose::SearchPublicChats => &mut self.public,
             RequestPurpose::SearchChatsOnServer => {
                 self.server_chats.begin_with(request);
+                return;
+            }
+            RequestPurpose::GetSponsoredChats => {
+                self.sponsored.found.begin_with(request);
                 return;
             }
             _ => return,
@@ -331,8 +338,15 @@ impl SearchState {
         let any = !self.chat_ids.is_empty()
             || !self.server_chats.items().is_empty()
             || !self.messages.is_empty()
+            || !self.sponsored.found.items().is_empty()
             || !self.public_chat_ids.is_empty();
-        if any {
+        // Public chats show only with the ads' answer: until then a list
+        // of nothing else is still searching.
+        let public_held = self.sponsored.found.is_loading();
+        let shown = self.chat_ids.len() + self.server_chats.items().len() + self.messages.len();
+        if public_held && shown == 0 {
+            SearchStateView::Searching
+        } else if any {
             SearchStateView::Ready
         } else if legs.contains(&Leg::Idle) {
             SearchStateView::Idle
@@ -385,6 +399,7 @@ impl SearchState {
         self.messages.clear();
         self.public_chat_ids.clear();
         self.server_chats = Default::default();
+        self.sponsored.found = Default::default();
         self.tabs.reset_paging();
         self.chats = Leg::Idle;
         self.messages_leg = Leg::Idle;
@@ -414,6 +429,9 @@ impl SearchState {
             RequestPurpose::SearchPublicChats => self.public,
             RequestPurpose::SearchChatsOnServer => {
                 return self.server_chats.waits_for(pending.id);
+            }
+            RequestPurpose::GetSponsoredChats => {
+                return self.sponsored.found.waits_for(pending.id);
             }
             RequestPurpose::GetPublicPostSearchLimits => {
                 return self.tabs.limits.waits_for(pending.id);
@@ -483,9 +501,15 @@ impl SearchState {
         merged
     }
 
-    /// The public-chats section without anything already in the chats one.
+    /// The public-chats section without anything already in the chats one
+    /// or shown as an ad. Empty while the ads are on their way: they go on
+    /// top, and the rows must not jump.
     pub fn public_only_chat_ids(&self) -> Vec<ChatId> {
-        let merged = self.merged_chat_ids();
+        if self.sponsored.found.is_loading() {
+            return Vec::new();
+        }
+        let mut merged = self.merged_chat_ids();
+        merged.extend(self.shown_sponsored().iter().map(|ad| ad.chat_id));
         self.public_chat_ids
             .iter()
             .copied()

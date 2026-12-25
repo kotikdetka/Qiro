@@ -59,6 +59,7 @@ impl Session {
                 self.stories.stealth_periods.apply_option(&name, &value);
                 if let OptionValue::Integer(number) = &value {
                     self.payments.hub.limits.apply_option(&name, *number);
+                    self.bots.previews.apply_option(&name, *number);
                 }
                 if name == "disable_contact_registered_notifications"
                     && let OptionValue::Boolean(off) = &value

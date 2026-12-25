@@ -5,6 +5,8 @@
 
 use super::*;
 use crate::lang::{keys, tr, tr_with, trn, trn_decimal};
+use crate::marketplace::GiftPrice;
+use crate::premium_hub::upgraded::{Collectible, parse_collectible};
 use crate::premium_hub::{group_digits, parse_gift_sticker};
 use serde_json::Value;
 
@@ -13,11 +15,22 @@ use serde_json::Value;
 pub enum GiftCardKind {
     Regular,
     Collectible,
+    /// An offer to buy a collectible.
+    Offer,
     Premium,
     Stars,
     GiftCode,
     Giveaway,
     GiveawayWinners,
+}
+
+/// `messageUpgradedGiftPurchaseOffer`, beyond the action's state.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GiftOffer {
+    pub gift: Collectible,
+    pub price: GiftPrice,
+    /// When it can no longer be accepted.
+    pub ends: i64,
 }
 
 /// Card data parsed next to the [`ServiceAction`] it decorates.
@@ -44,6 +57,7 @@ pub struct GiftCard {
     pub giveaway: Option<GiveawaySummary>,
     /// The code of a Premium gift code card; the card opens its box.
     pub gift_code: SecretCode,
+    pub offer: Option<Box<GiftOffer>>,
 }
 
 fn str_of(value: &Value, key: &str) -> String {
@@ -92,6 +106,35 @@ fn sticker_of(value: Option<&Value>, files: &mut Vec<ParsedFile>) -> Option<Stic
     sticker
 }
 
+impl ServiceAction {
+    /// The offer to buy a collectible this message makes, while nobody
+    /// accepted or rejected it. It may have run out since.
+    pub fn waiting_offer(&self) -> Option<&GiftOffer> {
+        match self {
+            ServiceAction::WithCard { action, card } => match action.as_ref() {
+                ServiceAction::GiftOffer {
+                    state: GiftOfferState::Pending | GiftOfferState::Unknown,
+                    ..
+                } => card.offer.as_deref(),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+}
+
+impl GiftCard {
+    /// The model, the backdrop and the pattern of an `upgradedGift`.
+    fn dress_as_collectible(&mut self, gift: &Value, files: &mut Vec<ParsedFile>) {
+        self.sticker = sticker_of(gift.get("model").and_then(|m| m.get("sticker")), files);
+        let colors = gift.get("backdrop").and_then(|b| b.get("colors"));
+        let color = |c: &Value, key| (int_of(c, key) as u32) & 0x00FF_FFFF;
+        self.backdrop = colors.map(|c| (color(c, "center_color"), color(c, "edge_color")));
+        self.symbol = sticker_of(gift.get("symbol").and_then(|s| s.get("sticker")), files)
+            .zip(colors.map(|c| color(c, "symbol_color")));
+    }
+}
+
 /// Build the card for a gift/giveaway constructor; `None` for every other
 /// service constructor (they stay centered pills).
 pub(crate) fn build_gift_card(
@@ -112,6 +155,7 @@ pub(crate) fn build_gift_card(
         can_be_deleted: false,
         giveaway: None,
         gift_code: SecretCode::default(),
+        offer: None,
     };
     match kind {
         "messageGift" => {
@@ -158,18 +202,7 @@ pub(crate) fn build_gift_card(
             card.subtitle = tr(keys::Q_MONEY_TX_COLLECTIBLE_GIFT).into();
             card.text = text_field(value);
             card.received_gift_id = str_of(value, "received_gift_id");
-            card.sticker = sticker_of(gift.get("model").and_then(|m| m.get("sticker")), files);
-            card.backdrop = gift.get("backdrop").and_then(|b| b.get("colors")).map(|c| {
-                (
-                    (int_of(c, "center_color") as u32) & 0x00FF_FFFF,
-                    (int_of(c, "edge_color") as u32) & 0x00FF_FFFF,
-                )
-            });
-            card.symbol = sticker_of(gift.get("symbol").and_then(|s| s.get("sticker")), files).zip(
-                gift.get("backdrop")
-                    .and_then(|b| b.get("colors"))
-                    .map(|c| (int_of(c, "symbol_color") as u32) & 0x00FF_FFFF),
-            );
+            card.dress_as_collectible(gift, files);
             for (label, key) in [
                 (tr(keys::GIFT_RESALE_MODEL), "model"),
                 (tr(keys::GIFT_RESALE_BACKDROP), "backdrop"),
@@ -180,6 +213,18 @@ pub(crate) fn build_gift_card(
                     card.facts.push((label.into(), name));
                 }
             }
+        }
+        "messageUpgradedGiftPurchaseOffer" => {
+            let gift = value.get("gift")?;
+            card.kind = GiftCardKind::Offer;
+            card.dress_as_collectible(gift, files);
+            let offer = GiftOffer {
+                gift: parse_collectible(gift)?,
+                price: GiftPrice::parse(value.get("price")?)?,
+                ends: int_of(value, "expiration_date"),
+            };
+            card.title = offer.gift.full_name();
+            card.offer = Some(Box::new(offer));
         }
         "messageGiftedPremium" => {
             card.kind = GiftCardKind::Premium;
@@ -305,6 +350,31 @@ mod tests {
                "sticker": {"@type": "file", "id": 21, "size": 10, "expected_size": 10,
                            "local": {"path": "", "is_downloading_completed": false, "can_be_downloaded": true},
                            "remote": {"id": "r", "unique_id": "u"}}})
+    }
+
+    #[test]
+    fn a_purchase_offer_keeps_the_gift_its_price_and_when_it_ends() {
+        let offer = |price: Value| {
+            json!({"gift": {"@type": "upgradedGift", "title": "Pepe", "name": "Pepe-7", "number": 7,
+                            "model": {"sticker": sticker_json()},
+                            "backdrop": {"colors": {"center_color": 1, "edge_color": 2}},
+                            "value_usd_amount": 900},
+                   "state": {"@type": "giftPurchaseOfferStatePending"},
+                   "price": price, "expiration_date": 77})
+        };
+        let (card, files) = build(
+            "messageUpgradedGiftPurchaseOffer",
+            offer(json!({"@type": "giftResalePriceGram", "gram_cent_count": 1250})),
+        );
+        let card = card.unwrap();
+        assert_eq!(card.kind, GiftCardKind::Offer);
+        assert_eq!((card.backdrop, files), (Some((1, 2)), 1));
+        let offer_of = card.offer.unwrap();
+        assert_eq!(offer_of.price, GiftPrice::TonCents(1250));
+        assert_eq!((offer_of.ends, offer_of.gift.value_usd_amount), (77, 900));
+        // A price this client does not know leaves the plain notice.
+        let (none, _) = build("messageUpgradedGiftPurchaseOffer", offer(Value::Null));
+        assert!(none.is_none());
     }
 
     #[test]

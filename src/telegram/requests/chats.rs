@@ -218,6 +218,26 @@ pub fn delete_chat_history(
     .to_string()
 }
 
+/// `deleteChatMessagesByDate`: what was sent from `min_date` to `max_date`,
+/// both included.
+pub fn delete_chat_messages_by_date(
+    extra: RequestId,
+    chat_id: i64,
+    (min_date, max_date): (i32, i32),
+    revoke: bool,
+) -> String {
+    crate::kept_history::note_own_clear_days(chat_id, min_date, max_date);
+    json!({
+        "@type": "deleteChatMessagesByDate",
+        "@extra": extra.as_extra(),
+        "chat_id": chat_id,
+        "min_date": min_date,
+        "max_date": max_date,
+        "revoke": revoke,
+    })
+    .to_string()
+}
+
 /// Phase D3c: `chatEventLogFilters` (TDLib 1.8.67,
 /// `schema/td_api.tl:7956`). Mirrors the schema field order exactly.
 /// Slice G2: the event-log section's filter chips edit a per-chat set;

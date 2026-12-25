@@ -476,7 +476,7 @@ impl QiroApp {
                     .when(failed.is_some(), |this| {
                         this.child(
                             Button::new("thread-pane-retry")
-                                .label(tr(keys::Q_OPS_RETRY))
+                                .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     let sent = this
                                         .live

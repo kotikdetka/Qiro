@@ -295,7 +295,7 @@ impl QiroApp {
                 .when(!loading, |footer| {
                     footer.child(
                         Button::new("add-bot-retry")
-                            .label(tr(keys::Q_MEDIA_RETRY))
+                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.retry_add_bot_info(bot_id, cx);
                             })),

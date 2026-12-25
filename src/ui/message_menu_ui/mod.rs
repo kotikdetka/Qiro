@@ -644,7 +644,9 @@ mod media_order_tests;
 mod menu_add_to_set_rows;
 mod menu_audience_page;
 mod menu_save_to_rows;
+mod noforwards_row;
 pub(in crate::ui) mod origin_rows;
+mod rate_transcription;
 mod read_date_row;
 
 #[cfg(test)]

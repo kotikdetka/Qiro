@@ -587,7 +587,6 @@
 "qro_media_restart_bot" = "Restart bot";
 "qro_media_result" = "Result";
 "qro_media_resume" = "Resume";
-"qro_media_retry" = "Retry";
 "qro_media_save_story" = "Save story";
 "qro_media_saved" = "Saved.";
 "qro_media_saved_to" = "Saved to {display}";
@@ -856,9 +855,9 @@
 "qro_media_story_who_sees" = "Who can see";
 "qro_media_story_privacy_close_short" = "Close friends";
 "qro_media_story_keep_for" = "How long to keep";
-"qro_media_story_hours" = "{hours} h";
 "qro_media_story_keep_in_profile" = "Keep in profile";
 "qro_media_story_protect" = "Disallow forwarding and screenshots";
 "qro_media_story_publish" = "Publish";
 "qro_media_open_app_agree" = "By launching this mini app, you agree to the {terms}.";
 "qro_media_play_sound" = "Play";
+"lng_todo_create_settings" = "Settings";

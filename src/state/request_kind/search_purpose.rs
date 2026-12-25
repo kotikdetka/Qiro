@@ -23,11 +23,15 @@ impl SearchPurpose {
             | Self::SearchFromMembers
             | Self::GetChatMessageByDate
             | Self::GetChatMessageCalendar
-            | Self::ViewSponsoredChat => RequestKind::Lookup,
+            | Self::ViewSponsoredChat
+            | Self::GetSponsoredChats
+            | Self::OpenSponsoredChat => RequestKind::Lookup,
             Self::AddRecentlyFoundChat
             | Self::RemoveTopChat
             | Self::RemoveRecentlyFoundChat
-            | Self::SetTopChatsDisabled => RequestKind::UserAction,
+            | Self::SetTopChatsDisabled
+            | Self::ReportSponsoredChat
+            | Self::HideSponsoredChats => RequestKind::UserAction,
         }
     }
 }

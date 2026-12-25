@@ -1,6 +1,7 @@
 //! Batch 4: presence and account notices — the TDLib `online` option, the
 //! new-login alert review and the terms of service accept.
 use super::*;
+use crate::business_bots::{confirm_connected_bot_request, delete_connected_bot_request};
 use crate::ids::RequestId;
 use crate::lang::{keys, tr};
 use crate::state::RequestPurpose;
@@ -33,7 +34,8 @@ impl<S: JsonSender> ConnectDriver<S> {
     /// The new-login alert's answer: "Yes, it's me" confirms every
     /// unconfirmed session (`confirmSession`), "No, it's not me!"
     /// terminates them (`terminateSession`) — tdesktop reviews them all
-    /// at once. The session ids come from `getActiveSessions`
+    /// at once. A connected bot is confirmed or disconnected by its user
+    /// id instead. The session ids come from `getActiveSessions`
     /// (`is_unconfirmed`); the alert only offers the buttons once they
     /// are known.
     pub fn review_unconfirmed_sessions(&mut self, confirmed: bool) -> Result<(), ConnectSendError> {
@@ -45,16 +47,16 @@ impl<S: JsonSender> ConnectDriver<S> {
         {
             return Err(ConnectSendError::InvalidRequest);
         }
-        let ids: Vec<i64> = self
+        let asked: Vec<(i64, bool)> = self
             .session
             .settings
             .notices
             .unconfirmed_entries()
             .iter()
-            .map(|entry| entry.id)
+            .map(|entry| (entry.id, entry.bot))
             .collect();
         self.session.begin_login_review(confirmed);
-        for (at, id) in ids.iter().copied().enumerate() {
+        for (at, (id, bot)) in asked.iter().copied().enumerate() {
             let extra = self.session.request(
                 RequestPurpose::Settings(SettingsPurpose::ReviewUnconfirmedSession {
                     confirmed,
@@ -62,15 +64,16 @@ impl<S: JsonSender> ConnectDriver<S> {
                 }),
                 None,
             );
-            let json = if confirmed {
-                confirm_session(extra, id)
-            } else {
-                terminate_session(extra, id)
+            let json = match (bot, confirmed) {
+                (false, true) => confirm_session(extra, id),
+                (false, false) => terminate_session(extra, id),
+                (true, true) => confirm_connected_bot_request(&extra.as_extra(), id),
+                (true, false) => delete_connected_bot_request(&extra.as_extra(), id),
             };
             if let Err(err) = self.sender.send_json(&json) {
                 self.session.requests.take(extra);
                 // This one and the ones not sent yet will not be answered.
-                for id in ids.iter().skip(at).copied() {
+                for (id, _) in asked.iter().skip(at).copied() {
                     self.session.login_review_unsent(
                         id,
                         tr(keys::Q_CORE_COULD_NOT_REVIEW_THE_NEW_LOGIN).into(),

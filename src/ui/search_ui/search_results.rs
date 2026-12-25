@@ -126,7 +126,21 @@ impl QiroApp {
         };
         let chats = only_channels(chats);
         let public_chats = only_channels(public_chats);
-        let has_results = !chats.is_empty() || !public_chats.is_empty() || !messages.is_empty();
+        let ads: Vec<qiro::state::SponsoredChat> = session
+            .filter(|_| tab == SearchTab::Chats)
+            .map(|s| {
+                s.search
+                    .search
+                    .shown_sponsored()
+                    .into_iter()
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        let has_results = !chats.is_empty()
+            || !ads.is_empty()
+            || !public_chats.is_empty()
+            || !messages.is_empty();
         // Only states the results don't already show: still loading with
         // nothing yet, nothing found, failure.
         let mut waiting = false;
@@ -330,39 +344,53 @@ impl QiroApp {
             .when_some(self.story_search_section(&query, cx), |this, section| {
                 this.child(section)
             })
-            .when(!public_chats.is_empty() && show_chats, |this| {
-                let keys: Vec<SearchRow> = public_chats
-                    .iter()
-                    .map(|(id, ..)| SearchRow::PublicChat(*id))
-                    .collect();
-                let mut block = div()
-                    .on_children_prepainted(self.chat_list.keys.section_bounds_recorder(keys))
-                    .id("search-public-chats")
-                    .flex()
-                    .flex_col()
-                    .mx(-px(self.density().sidebar_inset_x))
-                    .child(search_section_heading(tr(keys::Q_CHAT_PUBLIC_CHATS), cx));
-                for (id, title, preview) in public_chats {
-                    let photo = self.chat_photo_for_row(id);
-                    let row = search_hit_row(
-                        ("search-public-chat", id.0 as u64),
-                        title,
-                        preview,
-                        None,
-                        &query,
-                        photo,
-                        self.row_density(),
-                        cx,
-                        move |this, window, cx| {
-                            this.select_search_chat(id, window, cx);
-                            this.focus_clicked_chat(id, window, cx);
-                        },
-                    );
-                    block =
-                        block.child(self.chat_search_nav_row(row, SearchRow::PublicChat(id), cx));
-                }
-                this.child(block)
-            })
+            .when(
+                (!public_chats.is_empty() || !ads.is_empty()) && show_chats,
+                |this| {
+                    let keys: Vec<SearchRow> = ads
+                        .iter()
+                        .map(|ad| ad.chat_id)
+                        .chain(public_chats.iter().map(|(id, ..)| *id))
+                        .map(SearchRow::PublicChat)
+                        .collect();
+                    let mut block = div()
+                        .on_children_prepainted(self.chat_list.keys.section_bounds_recorder(keys))
+                        .id("search-public-chats")
+                        .flex()
+                        .flex_col()
+                        .mx(-px(self.density().sidebar_inset_x))
+                        .child(search_section_heading(tr(keys::Q_CHAT_PUBLIC_CHATS), cx));
+                    // Telegram puts the ads first among the public chats.
+                    for ad in ads {
+                        let row = SearchRow::PublicChat(ad.chat_id);
+                        let hit = self.sponsored_chat_row(ad, &query, cx);
+                        block = block.child(self.chat_search_nav_row(hit, row, cx));
+                    }
+                    for (id, title, preview) in public_chats {
+                        let photo = self.chat_photo_for_row(id);
+                        let row = search_hit_row(
+                            ("search-public-chat", id.0 as u64),
+                            title,
+                            preview,
+                            None,
+                            &query,
+                            photo,
+                            self.row_density(),
+                            cx,
+                            move |this, window, cx| {
+                                this.select_search_chat(id, window, cx);
+                                this.focus_clicked_chat(id, window, cx);
+                            },
+                        );
+                        block = block.child(self.chat_search_nav_row(
+                            row,
+                            SearchRow::PublicChat(id),
+                            cx,
+                        ));
+                    }
+                    this.child(block)
+                },
+            )
             .when(!messages.is_empty() && show_messages, |this| {
                 if let Some(media) = tab.media_tab() {
                     return this.children(self.search_media_block(media, cx));

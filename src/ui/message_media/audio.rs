@@ -83,11 +83,14 @@ pub(in crate::ui) fn transcription_row(
                 &[("message", &message.to_string())],
             )))
             .child(
-                inline_link(("transcribe-retry", row), tr(keys::Q_AV_RETRY), accent).on_click(
-                    cx.listener(move |this, _, _, cx| {
-                        this.request_transcription(chat_id, message_id, cx);
-                    }),
-                ),
+                inline_link(
+                    ("transcribe-retry", row),
+                    tr(keys::BOT_DOWNLOAD_RETRY),
+                    accent,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.request_transcription(chat_id, message_id, cx);
+                })),
             )
             .into_any_element(),
     }

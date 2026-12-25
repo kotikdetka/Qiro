@@ -342,7 +342,7 @@ impl QiroApp {
                         .child(
                             div().flex().child(
                                 Button::new("folder-delete-chats-retry")
-                                    .label(tr(keys::Q_MONEY_RETRY))
+                                    .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                     .small()
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.retry_folder_chats_to_leave(folder_id, cx);
@@ -701,7 +701,7 @@ impl QiroApp {
                     .child(
                         div().flex().child(
                             Button::new("folder-editor-load-retry")
-                                .label(tr(keys::Q_MONEY_RETRY))
+                                .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                 .small()
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.retry_folder_editor_load(cx);

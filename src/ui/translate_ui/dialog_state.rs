@@ -50,6 +50,8 @@ pub(super) enum TranslateStage {
     /// Pick the "Do Not Translate" languages (Settings); `note` is the
     /// last refused toggle.
     SkipList { note: Option<String> },
+    /// Pick the language of a bot's new media previews.
+    BotLanguage,
 }
 
 pub(in crate::ui) struct TranslateDialog {
@@ -65,7 +67,7 @@ impl TranslateDialog {
         match &self.stage {
             TranslateStage::Box(shown) => Some(shown),
             TranslateStage::Choosing { under } => under.as_ref(),
-            TranslateStage::SkipList { .. } => None,
+            TranslateStage::SkipList { .. } | TranslateStage::BotLanguage => None,
         }
     }
 
@@ -73,7 +75,7 @@ impl TranslateDialog {
         match &mut self.stage {
             TranslateStage::Box(shown) => Some(shown),
             TranslateStage::Choosing { under } => under.as_mut(),
-            TranslateStage::SkipList { .. } => None,
+            TranslateStage::SkipList { .. } | TranslateStage::BotLanguage => None,
         }
     }
 

@@ -326,6 +326,13 @@ impl Session {
                 market.auction = AuctionFetch::Idle;
                 market.events.push(MarketEvent::Note(note));
             }
+            GiftMarketPurpose::SendOffer | GiftMarketPurpose::AnswerOffer => {
+                market.events.push(if low {
+                    MarketEvent::BalanceLow
+                } else {
+                    MarketEvent::Note(note)
+                });
+            }
             GiftMarketPurpose::PlaceBid { .. } | GiftMarketPurpose::IncreaseBid { .. } => {
                 if market
                     .bidding

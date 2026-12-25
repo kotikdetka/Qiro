@@ -153,7 +153,7 @@ impl QiroApp {
                 .child(div().text_sm().child(message))
                 .child(
                     Button::new("statistics-retry")
-                        .label(tr(keys::Q_MONEY_RETRY))
+                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.refresh_statistics(chat_id, cx);
                         })),

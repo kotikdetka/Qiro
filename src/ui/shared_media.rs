@@ -229,7 +229,7 @@ impl QiroApp {
                     .hint(error.clone())
                     .action(
                         Button::new("shared-media-retry")
-                            .label(tr(keys::Q_OPS_RETRY))
+                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
                             .secondary()
                             .small()
                             .rounded_full()

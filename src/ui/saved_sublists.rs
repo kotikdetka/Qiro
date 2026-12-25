@@ -523,6 +523,9 @@ impl QiroApp {
             .aria_label(format!("{row_title}, {preview}"))
             .tab_index(0)
             .on_click(cx.listener(move |this, _, _, cx| this.open_saved_sublist_ui(id, cx)))
+            .when(pinned, |row| {
+                self.draggable_saved_pin(row, id, &row_title, cx)
+            })
             .child(avatar)
             .child(
                 div()

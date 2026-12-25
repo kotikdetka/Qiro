@@ -21,7 +21,9 @@ pub(super) enum ListRow {
 pub(in crate::ui) fn is_list_page(target: InfoPanelTarget) -> bool {
     matches!(
         target,
-        InfoPanelTarget::SimilarChannels(_) | InfoPanelTarget::CommonGroups(_)
+        InfoPanelTarget::SimilarChannels(_)
+            | InfoPanelTarget::CommonGroups(_)
+            | InfoPanelTarget::BotPreviews(_)
     )
 }
 
@@ -31,6 +33,7 @@ pub(in crate::ui) fn list_page_body(target: InfoPanelTarget, content: AnyElement
     let id = match target {
         InfoPanelTarget::SimilarChannels(chat_id) => ("info-similar-page", chat_id.unsigned_abs()),
         InfoPanelTarget::CommonGroups(user_id) => ("info-common-page", user_id.unsigned_abs()),
+        InfoPanelTarget::BotPreviews(bot) => ("info-previews-page", bot.unsigned_abs()),
         _ => ("info-page", 0),
     };
     div()

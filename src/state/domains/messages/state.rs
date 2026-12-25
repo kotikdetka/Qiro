@@ -117,6 +117,8 @@ pub struct MessagesState {
     /// error fell into the `_ => {}` swallower and the user saw
     /// "transcription requested" followed by silence.
     pub recognize_speech_error: Notes,
+    /// The transcripts already rated: their menu asks no more.
+    pub rated_transcriptions: std::collections::HashSet<crate::ids::ChatMessage>,
     /// "Load full message" of a partial rich message, per message: loading
     /// from the send until the answer (which removes the entry, the message
     /// is full now) or the error (`Failed`, tap again to retry).
@@ -238,6 +240,7 @@ impl MessagesState {
             instant_view_requests: HashMap::new(),
             composer_previews: Default::default(),
             recognize_speech_error: Notes::default(),
+            rated_transcriptions: Default::default(),
             full_rich_loads: HashMap::new(),
             resend_error: Notes::default(),
             send_permission_error: Notes::default(),

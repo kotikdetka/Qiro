@@ -107,12 +107,21 @@ impl QiroApp {
         match outcome {
             SaveOutcome::Saving => {}
             SaveOutcome::Saved => {
-                let Some(ProfileDialog::Saving { saved, .. }) = self.dialogs.profile_dialog.take()
+                let Some(ProfileDialog::Saving { saved, dialog, .. }) =
+                    self.dialogs.profile_dialog.take()
                 else {
                     return;
                 };
                 self.set_note(saved);
                 self.close_kit_dialog_if_done(DialogKind::ProfilePanel, window, cx);
+                // The suggestion is a message in their chat: show it.
+                if let ProfileDialog::Birthday(BirthdayDialog {
+                    suggest_to: Some(user_id),
+                    ..
+                }) = *dialog
+                {
+                    self.open_user_chat(user_id, window, cx);
+                }
                 cx.notify();
             }
             // No answer to act on: the wait was dropped under it.

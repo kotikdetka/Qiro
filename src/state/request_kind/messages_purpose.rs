@@ -53,6 +53,7 @@ impl MessagesPurpose {
             | Self::AddPollOption
             | Self::MarkChecklistTasks
             | Self::AddChecklistTasks
+            | Self::EditChecklist
             | Self::StopPoll
             | Self::StopLiveLocation
             | Self::UnpinChatMessage
@@ -61,11 +62,13 @@ impl MessagesPurpose {
             | Self::DeletePollOption
             | Self::DeleteChatMessagesBySender
             | Self::ReportSupergroupSpam
+            | Self::ReportMessageReactions
             | Self::DeleteMessageReactionsFromSender { .. }
             | Self::ResendMessages
             | Self::EditMessageSchedulingState { .. }
             | Self::SendChatAction
             | Self::RecognizeSpeech
+            | Self::RateSpeechRecognition
             | Self::SetMessageFactCheck
             | Self::SetChatDraftMessage
             | Self::ReportChatSponsoredMessage

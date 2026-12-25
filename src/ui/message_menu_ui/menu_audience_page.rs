@@ -32,17 +32,14 @@ impl QiroApp {
         };
         // An admin may drop one member's reaction when TDLib says this
         // message allows it (`messageProperties.can_delete_reactions`).
-        let can_delete_reactions = session
-            .messages
-            .menu_actions
-            .get(chat_id, message_id)
-            .is_some_and(|a| a.can_delete_reactions);
+        let actions = session.messages.menu_actions.get(chat_id, message_id);
+        let can_delete_reactions = actions.is_some_and(|a| a.can_delete_reactions);
         let items = &self.frame.menu.items;
         let person = |ix: u64,
                       sender: MessageSender,
                       detail: Option<String>,
                       when: i32,
-                      deletable: bool,
+                      reacted: bool,
                       cx: &mut Context<Self>|
          -> MenuRow {
             let (name, photo) =
@@ -55,6 +52,8 @@ impl QiroApp {
             let when_label = (when > 0)
                 .then(|| read_date_label(&qiro::local_time::civil_local(i64::from(when)), &now));
             let row_hover = cx.theme().accent;
+            let deletable = reacted && can_delete_reactions;
+            let reportable = reacted && self.can_report_reaction(actions, sender);
             (
                 10,
                 div()
@@ -79,6 +78,7 @@ impl QiroApp {
                         div()
                             .flex()
                             .flex_col()
+                            .flex_1()
                             .min_w_0()
                             .child(
                                 div()
@@ -88,7 +88,13 @@ impl QiroApp {
                                     .child(name),
                             )
                             .when_some(when_label, |this, label| {
-                                this.child(div().text_xs().text_color(text_muted()).child(label))
+                                this.child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(text_muted())
+                                        .truncate()
+                                        .child(label),
+                                )
                             }),
                     )
                     .when_some(detail, |this, detail| {
@@ -118,6 +124,30 @@ impl QiroApp {
                                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.delete_member_reaction(chat_id, message_id, sender, cx);
+                                })),
+                        )
+                    })
+                    .when(reportable, |this| {
+                        this.child(
+                            div()
+                                .id(("menu-audience-report-reaction", ix))
+                                .ml_2()
+                                .px_2()
+                                .py_0p5()
+                                .rounded(px(16.))
+                                .text_xs()
+                                .text_color(danger_bright())
+                                .hover(|style| style.bg(row_hover))
+                                .role(gpui_kit::Role::Button)
+                                .aria_label(tr(keys::REPORT_REACTION_TITLE))
+                                .child(tr(keys::REPORT_BUTTON))
+                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    cx.stop_propagation();
+                                    this.close_message_menu();
+                                    this.ask_report_reaction(
+                                        chat_id, message_id, sender, window, cx,
+                                    );
                                 })),
                         )
                     })
@@ -227,7 +257,7 @@ impl QiroApp {
                     reaction.sender,
                     Some(glyph),
                     reaction.date,
-                    can_delete_reactions,
+                    true,
                     cx,
                 ));
             }
@@ -288,7 +318,7 @@ impl QiroApp {
                 10,
                 IconName::RefreshCw,
                 "menu-audience-tab-retry",
-                tr(keys::Q_CHAT_RETRY),
+                tr(keys::BOT_DOWNLOAD_RETRY),
                 false,
                 &self.frame.menu.items,
                 cx,
@@ -329,7 +359,7 @@ impl QiroApp {
                     10,
                     IconName::RefreshCw,
                     "menu-audience-retry",
-                    tr(keys::Q_CHAT_RETRY),
+                    tr(keys::BOT_DOWNLOAD_RETRY),
                     false,
                     &self.frame.menu.items,
                     cx,

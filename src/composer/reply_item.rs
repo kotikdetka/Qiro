@@ -61,15 +61,18 @@ mod tests {
         MessageContent::Checklist(ChecklistContent {
             list: Checklist {
                 title: "Trip".into(),
+                title_entities: Default::default(),
                 tasks: vec![
                     ChecklistTask {
                         id: 3,
                         text: "Passport".into(),
+                        entities: Default::default(),
                         completion: None,
                     },
                     ChecklistTask {
                         id: 7,
                         text: "Tickets".into(),
+                        entities: Default::default(),
                         completion: None,
                     },
                 ],

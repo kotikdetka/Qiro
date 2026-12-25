@@ -89,7 +89,7 @@ impl QiroApp {
                         )
                         .child(
                             Button::new("boosts-status-retry")
-                                .label(tr(keys::Q_MONEY_RETRY))
+                                .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                 .secondary()
                                 .rounded_full()
                                 .small()

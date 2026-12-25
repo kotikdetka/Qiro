@@ -176,7 +176,11 @@ fn a_checklist_drops_a_reply_to_a_deleted_message(cx: &mut TestAppContext) {
     let (app, mut vcx) = app_with_a_deleted_reply(cx);
     let kept = vcx.update(|window, cx| {
         app.update(cx, |app, cx| {
-            let dialog = ChecklistDialog::new(None, window, cx);
+            let dialog = ChecklistDialog::new(
+                crate::ui::dialogs::checklist::ChecklistMode::New,
+                window,
+                cx,
+            );
             dialog
                 .title_input
                 .update(cx, |input, cx| input.set_value("Trip", window, cx));

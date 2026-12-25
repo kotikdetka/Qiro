@@ -152,7 +152,7 @@ fn game_scores_panel(
                 .child(div().flex_1().child(error.to_string()))
                 .child(
                     Button::new(("game-scores-retry", row_id))
-                        .label(tr(keys::Q_PEOPLE_RETRY))
+                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                         .ghost()
                         .small()
                         .on_click(cx.listener(move |this, _, _, cx| {

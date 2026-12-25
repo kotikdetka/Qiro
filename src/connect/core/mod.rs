@@ -834,6 +834,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         // Parity slice: chat-list avatars download on every ingest; each
         // photo is requested at most once (in-flight / completed dedupe).
         self.maybe_download_chat_list_photos()?;
+        self.maybe_continue_bot_previews()?;
         self.maybe_download_profile_thumbs()?;
         let _ = self.refresh_stale_playlists();
         self.pump_sticker_manager();

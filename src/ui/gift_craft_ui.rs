@@ -83,7 +83,7 @@ pub(super) fn gate_notice(gate: CraftGate) -> Option<MarketBox> {
 }
 
 /// `text` with `bold` in bold, wherever it appears.
-fn with_bold(text: String, bold: &[&str]) -> StyledText {
+pub(super) fn with_bold(text: String, bold: &[&str]) -> StyledText {
     let mut highlights = Vec::new();
     for part in bold.iter().filter(|part| !part.is_empty()) {
         if let Some(start) = text.find(part) {

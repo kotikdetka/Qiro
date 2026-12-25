@@ -581,7 +581,7 @@ impl QiroApp {
                             .child(error.to_string())
                             .child(
                                 Button::new("giveaway-award-retry")
-                                    .label(tr(keys::Q_MONEY_RETRY))
+                                    .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                     .secondary()
                                     .rounded_full()
                                     .small()

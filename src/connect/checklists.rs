@@ -1,14 +1,16 @@
 //! Connect driver: checklists and poll extras (B15).
 use super::*;
-use crate::checklist::{ChecklistDraft, next_task_ids, toggle_task_request, validate_added_tasks};
+use crate::checklist::{
+    ChecklistDraft, edited_tasks, next_task_ids, toggle_task_request, validate_added_tasks,
+};
 use crate::ids::{ChatId, MessageId, RequestId};
 use crate::poll::{can_offer_add_option, validate_new_option};
 use crate::state::MessagesPurpose;
 use crate::state::{PollStatsFetch, RequestPurpose};
 use crate::telegram::envelope::{Checklist, MessageContent};
 use crate::telegram::requests::{
-    ChecklistSend, SendReply, add_checklist_tasks, add_poll_option, get_poll_vote_statistics,
-    mark_checklist_tasks_as_done, send_checklist,
+    ChecklistEdit, ChecklistSend, ChecklistText, SendReply, add_checklist_tasks, add_poll_option,
+    edit_message_checklist, get_poll_vote_statistics, mark_checklist_tasks_as_done, send_checklist,
 };
 
 impl<S: JsonSender> ConnectDriver<S> {
@@ -182,6 +184,49 @@ impl<S: JsonSender> ConnectDriver<S> {
             .collect();
         self.send_tracked(RequestPurpose::AddChecklistTasks, chat_id, |extra| {
             add_checklist_tasks(extra, chat_id, message_id, &pairs)
+        })
+    }
+
+    /// `editMessageChecklist`: "Edit" on an own checklist, sent or still
+    /// scheduled. `list` is the list as the box opened on it, `rows` its
+    /// task rows with the ids they came with.
+    pub fn edit_checklist(
+        &mut self,
+        chat_id: ChatId,
+        message_id: MessageId,
+        list: &Checklist,
+        draft: &ChecklistDraft,
+        rows: &[(Option<i32>, String)],
+    ) -> Result<RequestId, ConnectSendError> {
+        if !self.chats_path_active()
+            || message_id.0 <= 0
+            || !self.session.my_is_premium()
+            || draft.validate().is_some()
+        {
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        let title = if draft.title == list.title {
+            ChecklistText {
+                text: &draft.title,
+                entities: Some(&list.title_entities),
+            }
+        } else {
+            ChecklistText {
+                text: draft.title.trim(),
+                entities: None,
+            }
+        };
+        let edit = ChecklistEdit {
+            title,
+            tasks: edited_tasks(list, rows)
+                .into_iter()
+                .map(|(id, text, entities)| (id, ChecklistText { text, entities }))
+                .collect(),
+            others_can_add_tasks: draft.others_can_add_tasks,
+            others_can_mark_tasks_as_done: draft.others_can_mark_tasks_as_done,
+        };
+        self.send_tracked(RequestPurpose::EditChecklist, chat_id, |extra| {
+            edit_message_checklist(extra, chat_id, message_id, &edit)
         })
     }
 

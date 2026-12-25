@@ -35,7 +35,7 @@ impl QiroApp {
             .child(
                 div().flex().child(
                     Button::new("folder-share-load-retry")
-                        .label(tr(keys::Q_MONEY_RETRY))
+                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                         .small()
                         .on_click(cx.listener(|this, _, _, cx| this.retry_folder_share(cx))),
                 ),

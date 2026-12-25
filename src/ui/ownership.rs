@@ -359,7 +359,7 @@ impl QiroApp {
                         body = body.child(
                             div().flex().child(
                                 Button::new("own-lookup-retry")
-                                    .label(tr(keys::Q_PEOPLE_RETRY))
+                                    .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                     .secondary()
                                     .small()
                                     .rounded_full()
@@ -456,7 +456,7 @@ impl QiroApp {
                                     )
                                     .child(
                                         Button::new("own-candidates-retry")
-                                            .label(tr(keys::Q_PEOPLE_RETRY))
+                                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                             .secondary()
                                             .small()
                                             .rounded_full()
@@ -556,7 +556,7 @@ impl QiroApp {
                             body = body.child(
                                 div().flex().child(
                                     Button::new("own-check-retry")
-                                        .label(tr(keys::Q_PEOPLE_RETRY))
+                                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                         .secondary()
                                         .small()
                                         .rounded_full()

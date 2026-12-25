@@ -468,7 +468,7 @@ pub fn render_community_info_panel(
                 .child(
                     Button::new(format!("community-info-retry-{community_id}"))
                         .debug_selector(|| "community-info-retry".into())
-                        .label(tr(keys::Q_PEOPLE_RETRY))
+                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                         .secondary()
                         .small()
                         .rounded_full()

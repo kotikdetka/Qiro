@@ -487,6 +487,7 @@ impl QiroApp {
                 });
             }),
             on_title: None,
+            selecting: None,
         };
         // The calendar has its own side margins.
         let body = div().mx_auto().child(body);

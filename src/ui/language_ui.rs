@@ -738,7 +738,7 @@ impl QiroApp {
                                     )
                                     .child(
                                         Button::new("language-retry")
-                                            .label(tr(keys::Q_CHAT_RETRY))
+                                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.retry_language_packs(cx)
                                             })),

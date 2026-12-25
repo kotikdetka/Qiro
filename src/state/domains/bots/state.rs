@@ -172,6 +172,8 @@ pub struct BotsState {
     pub login_url: LoginUrlStage,
     /// Signing in on a website through Telegram.
     pub oauth: OauthStage,
+    /// The media previews of the bot whose page is open.
+    pub previews: BotPreviewsState,
     /// `updateNewOauthRequest`: the newest sign-in offered, until the UI
     /// asks about it. TDLib keeps one for a minute.
     pub oauth_offer: Option<crate::telegram::envelope::SecretCode>,
@@ -256,6 +258,7 @@ impl BotsState {
             web_apps: WebApps::default(),
             login_url: LoginUrlStage::Idle,
             oauth: OauthStage::Idle,
+            previews: BotPreviewsState::default(),
             oauth_offer: None,
             pending_force_replies: std::collections::HashMap::new(),
             reply_keyboards: ReplyKeyboardState::default(),

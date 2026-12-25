@@ -13,19 +13,20 @@ use crate::telegram::envelope::ChatKind;
 use crate::telegram::envelope::MessageSender;
 use crate::telegram::requests::{
     SendReply, add_recently_found_chat, click_chat_sponsored_message, get_chat_message_by_date,
-    get_chat_message_calendar, get_chat_sponsored_messages, get_top_chats_users,
-    remove_recently_found_chat, remove_top_chat_users, report_chat_sponsored_message,
-    search_chat_members, search_chat_messages, search_chat_messages_from, search_chats,
-    search_chats_on_server, search_messages_filter_json, search_messages_filtered,
-    search_public_chats, search_public_messages_by_tag, search_public_posts,
-    search_recently_found_chats, set_option_boolean, toggle_has_sponsored_messages_enabled,
-    view_messages, view_sponsored_chat,
+    get_chat_message_calendar, get_chat_sponsored_messages, get_search_sponsored_chats,
+    get_top_chats_users, open_sponsored_chat, remove_recently_found_chat, remove_top_chat_users,
+    report_chat_sponsored_message, report_sponsored_chat, search_chat_members,
+    search_chat_messages, search_chat_messages_from, search_chats, search_chats_on_server,
+    search_messages_filter_json, search_messages_filtered, search_public_chats,
+    search_public_messages_by_tag, search_public_posts, search_recently_found_chats,
+    set_option_boolean, toggle_has_sponsored_messages_enabled, view_messages, view_sponsored_chat,
 };
 
 mod chat_search;
 mod shared_media_calendar;
 mod shared_media_search;
 mod sponsored;
+mod sponsored_chats;
 mod tabs;
 
 impl<S: JsonSender> ConnectDriver<S> {
@@ -302,6 +303,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             self.session.requests.take(server_extra);
             self.session.search.search.server_chats.cancel();
         }
+        self.send_sponsored_search(trimmed);
         match self
             .sender
             .send_json(&search_public_chats(public_extra, trimmed))

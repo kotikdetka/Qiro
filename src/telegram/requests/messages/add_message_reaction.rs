@@ -313,6 +313,24 @@ pub fn recognize_speech(extra: RequestId, chat_id: ChatId, message_id: MessageId
     .to_string()
 }
 
+/// `rateSpeechRecognition chat_id:int53 message_id:int53 is_good:Bool = Ok`
+/// (line 13788).
+pub fn rate_speech_recognition(
+    extra: RequestId,
+    chat_id: ChatId,
+    message_id: MessageId,
+    good: bool,
+) -> String {
+    json!({
+        "@type": "rateSpeechRecognition",
+        "@extra": extra.as_extra(),
+        "chat_id": chat_id.0,
+        "message_id": message_id.0,
+        "is_good": good
+    })
+    .to_string()
+}
+
 /// B11: `setDefaultReactionType reaction_type:ReactionType = Ok` (TDLib
 /// 1.8.67, line 12852): Settings, "Quick reaction".
 pub fn set_default_reaction_type(extra: RequestId, reaction_type: Value) -> String {

@@ -57,6 +57,7 @@ SendBox | - | the flag is the open chat's tray (`composer_sends`, kept per accou
 SendGift | close_send_gift_dialog | `payments.gifts_manage.send.open`
 SessionDetails | - | the id is `privacy.extra.session_details` (screen)
 SharingRequest | close_sharing_request_box | `groups.private_sharing` request box
+SponsoredChatReport | close_sponsored_chat_report | `search.search.sponsored.report`
 Stars | close_stars | `payments.hub.stars_open`
 StarsGift | close_stars_gift_dialog | `payments.stars_gift.open`
 Subscriptions | close_subscriptions | `payments.subscriptions_open`

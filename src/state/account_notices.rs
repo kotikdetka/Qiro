@@ -11,9 +11,48 @@ use crate::telegram::envelope::{ResetPasswordOutcome, TermsOfService, Unconfirme
 /// (`session.is_unconfirmed`), the only place its id is available.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnconfirmedEntry {
+    /// The session, or the user id of the connected bot when `bot`.
     pub id: i64,
+    /// A connected bot rather than a login.
+    pub bot: bool,
     pub device: String,
     pub location: String,
+}
+
+/// One refused attempt as the follow-up box lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeniedPlace {
+    /// `location (device)`.
+    pub place: String,
+    pub bot: bool,
+}
+
+/// How many of the reviewed connections were bots: the follow-up is worded
+/// by it (tdesktop `ShowAuthToast`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BotShare {
+    None,
+    Some,
+    All,
+}
+
+impl BotShare {
+    fn of(bots: impl Iterator<Item = bool>) -> Self {
+        let (mut any, mut all) = (false, true);
+        for bot in bots {
+            any |= bot;
+            all &= bot;
+        }
+        match (any, all) {
+            (false, _) => Self::None,
+            (true, true) => Self::All,
+            (true, false) => Self::Some,
+        }
+    }
+
+    pub fn of_places(places: &[DeniedPlace]) -> Self {
+        Self::of(places.iter().map(|place| place.bot))
+    }
 }
 
 /// What the user decided on the new-login alert, shown once as the
@@ -21,10 +60,10 @@ pub struct UnconfirmedEntry {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LoginReview {
     /// "Yes, it's me": "New Login Allowed".
-    Allowed,
+    Allowed(BotShare),
     /// "No, it's not me!": "New Login Prevented" with the terminated
     /// attempts (`location (device)` lines).
-    Prevented { places: Vec<String> },
+    Prevented { places: Vec<DeniedPlace> },
 }
 
 /// One session of a review: it is answered by its own request, which is
@@ -360,13 +399,26 @@ impl Session {
             return;
         }
         // The sessions already resolved stay until the answer replaces them.
-        let entries = self
+        let mut entries = self
             .settings
             .notices
             .unconfirmed
             .take()
             .map(|alert| alert.entries)
             .unwrap_or_default();
+        entries.retain(|entry| !entry.bot);
+        // A connected bot has no session to look up: the update names it.
+        if let Some((first, id)) = session.as_ref().and_then(|first| Some((first, first.bot?))) {
+            entries.insert(
+                0,
+                UnconfirmedEntry {
+                    id,
+                    bot: true,
+                    device: first.device_model.clone(),
+                    location: first.location.clone(),
+                },
+            );
+        }
         self.settings.notices.unconfirmed = Some(UnconfirmedAlert {
             first: session,
             count,
@@ -384,15 +436,18 @@ impl Session {
         let Some(alert) = self.settings.notices.unconfirmed.as_mut() else {
             return;
         };
-        alert.entries = sessions
-            .iter()
-            .filter(|session| session.is_unconfirmed)
-            .map(|session| UnconfirmedEntry {
-                id: session.id,
-                device: session.device_model.clone(),
-                location: session.location.clone(),
-            })
-            .collect();
+        alert.entries.retain(|entry| entry.bot);
+        alert.entries.extend(
+            sessions
+                .iter()
+                .filter(|session| session.is_unconfirmed)
+                .map(|session| UnconfirmedEntry {
+                    id: session.id,
+                    bot: false,
+                    device: session.device_model.clone(),
+                    location: session.location.clone(),
+                }),
+        );
     }
 
     pub(crate) fn apply_service_notification(&mut self, kind: String, text: String) {
@@ -513,19 +568,22 @@ impl Session {
         match failed.take() {
             Some(error) => notices.review = ReviewStage::Failed { error, done },
             None => {
-                let places = if confirmed {
-                    Vec::new()
-                } else {
-                    done.iter()
-                        .map(|entry| unconfirmed_place(&entry.device, &entry.location))
-                        .collect()
-                };
                 notices.review = ReviewStage::Reviewed(if confirmed {
-                    LoginReview::Allowed
+                    LoginReview::Allowed(BotShare::of(done.iter().map(|entry| entry.bot)))
                 } else {
+                    let places = done
+                        .iter()
+                        .map(|entry| DeniedPlace {
+                            place: unconfirmed_place(&entry.device, &entry.location),
+                            bot: entry.bot,
+                        })
+                        .collect();
                     LoginReview::Prevented { places }
                 });
-                notices.unconfirmed = None;
+                // The next bot may have been announced before this answer.
+                if notices.unconfirmed_entries().is_empty() {
+                    notices.unconfirmed = None;
+                }
             }
         }
         self.settings.sessions_op.mark_stale();
@@ -613,9 +671,28 @@ pub fn unconfirmed_place(device: &str, location: &str) -> String {
 }
 
 /// tdesktop `FormatUnconfirmedAuthMessage` (`lng_unconfirmed_auth_*`).
-pub fn unconfirmed_login_message(entries: &[UnconfirmedEntry]) -> String {
+/// `bot_name` names the connected bot, when there is one.
+pub fn unconfirmed_login_message(entries: &[UnconfirmedEntry], bot_name: Option<&str>) -> String {
     match entries {
         [] => String::new(),
+        [only] if only.bot => {
+            let from = [only.device.as_str(), only.location.as_str()]
+                .into_iter()
+                .filter(|part| !part.is_empty())
+                .collect::<Vec<_>>()
+                .join(", ");
+            let bot = bot_name
+                .filter(|name| !name.is_empty())
+                .unwrap_or_else(|| tr(keys::STATUS_BOT));
+            tr_with(
+                keys::UNCONFIRMED_AUTH_SINGLE_BOT,
+                &[("bot", bot), ("from", &from)],
+            )
+        }
+        [_, _, ..] if entries.iter().any(|entry| entry.bot) => trn(
+            keys::UNCONFIRMED_AUTH_CONNECTIONS,
+            i64::try_from(entries.len()).unwrap_or(i64::MAX),
+        ),
         [only] => tr_with(
             keys::Q_CORE_WE_DETECTED_A_NEW_LOGIN_TO_YOUR,
             &[
@@ -645,16 +722,32 @@ pub fn unconfirmed_login_message(entries: &[UnconfirmedEntry]) -> String {
 }
 
 /// tdesktop `lng_unconfirmed_auth_denied_single/multiple`.
-pub fn prevented_login_message(places: &[String]) -> String {
+pub fn prevented_login_message(places: &[DeniedPlace]) -> String {
+    let single = |one: &DeniedPlace| {
+        if one.bot {
+            tr_with(
+                keys::UNCONFIRMED_AUTH_DENIED_SINGLE_BOT,
+                &[("country", &one.place)],
+            )
+        } else {
+            tr_with(
+                keys::Q_CORE_WE_HAVE_TERMINATED_THE_LOGIN_ATTEMPT_FROM,
+                &[("only", &one.place)],
+            )
+        }
+    };
     match places {
-        [only] => tr_with(
-            keys::Q_CORE_WE_HAVE_TERMINATED_THE_LOGIN_ATTEMPT_FROM,
-            &[("only", &only.to_string())],
-        ),
+        [only] => single(only),
+        _ if places.iter().any(|one| one.bot) => {
+            let lines: Vec<String> = places.iter().take(10).map(single).collect();
+            lines.join("\n")
+        }
         _ => {
             let mut text =
                 String::from(tr(keys::Q_CORE_WE_HAVE_TERMINATED_THE_LOGIN_ATTEMPTS_FROM));
-            for place in places.iter().take(10).filter(|place| !place.is_empty()) {
+            for DeniedPlace { place, .. } in
+                places.iter().take(10).filter(|one| !one.place.is_empty())
+            {
                 text.push_str("\n\u{2022} ");
                 text.push_str(place);
             }
@@ -685,6 +778,7 @@ mod tests {
     fn entry(id: i64, device: &str, location: &str) -> UnconfirmedEntry {
         UnconfirmedEntry {
             id,
+            bot: false,
             device: device.into(),
             location: location.into(),
         }
@@ -778,7 +872,7 @@ mod tests {
     #[test]
     fn single_login_message_names_device_and_place() {
         assert_eq!(
-            unconfirmed_login_message(&[entry(1, "Pixel 9", "Berlin, Germany")]),
+            unconfirmed_login_message(&[entry(1, "Pixel 9", "Berlin, Germany")], None),
             "We detected a new login to your account from Pixel 9, Berlin, Germany. Is it you?"
         );
     }
@@ -787,24 +881,28 @@ mod tests {
     fn several_logins_share_a_country_only_when_they_agree() {
         let same = [entry(1, "a", "Germany"), entry(2, "b", "Germany")];
         assert_eq!(
-            unconfirmed_login_message(&same),
+            unconfirmed_login_message(&same, None),
             "We detected new 2 logins to your account from Germany. Is it you?"
         );
         let mixed = [entry(1, "a", "Germany"), entry(2, "b", "France")];
         assert_eq!(
-            unconfirmed_login_message(&mixed),
+            unconfirmed_login_message(&mixed, None),
             "We detected new 2 logins to your account. Is it you?"
         );
     }
 
     #[test]
     fn prevented_message_lists_places() {
+        let place = |place: &str| DeniedPlace {
+            place: place.into(),
+            bot: false,
+        };
         assert_eq!(
-            prevented_login_message(&["Berlin (Pixel)".into()]),
+            prevented_login_message(&[place("Berlin (Pixel)")]),
             "We have terminated the login attempt from Berlin (Pixel)."
         );
         assert_eq!(
-            prevented_login_message(&["A".into(), "B".into()]),
+            prevented_login_message(&[place("A"), place("B")]),
             "We have terminated the login attempts from:\n\u{2022} A\n\u{2022} B"
         );
     }

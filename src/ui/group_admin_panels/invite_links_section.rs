@@ -79,7 +79,7 @@ impl QiroApp {
                         )
                         .child(ghost_text_button(
                             "invite-links-retry-load",
-                            tr(keys::Q_PEOPLE_RETRY),
+                            tr(keys::BOT_DOWNLOAD_RETRY),
                             cx.listener(move |this, _, _, cx| {
                                 this.refresh_invite_links(chat_id, cx);
                             }),
@@ -114,7 +114,7 @@ impl QiroApp {
                         )
                         .child(ghost_text_button(
                             "invite-links-retry",
-                            tr(keys::Q_PEOPLE_RETRY),
+                            tr(keys::BOT_DOWNLOAD_RETRY),
                             cx.listener(move |this, _, _, cx| {
                                 this.refresh_invite_links(chat_id, cx);
                             }),
@@ -373,7 +373,7 @@ impl QiroApp {
                         )
                         .child(ghost_text_button(
                             "join-requests-retry-load",
-                            tr(keys::Q_PEOPLE_RETRY),
+                            tr(keys::BOT_DOWNLOAD_RETRY),
                             cx.listener(move |this, _, _, cx| {
                                 this.refresh_join_requests(chat_id, cx);
                             }),
@@ -408,7 +408,7 @@ impl QiroApp {
                         )
                         .child(ghost_text_button(
                             "join-requests-retry",
-                            tr(keys::Q_PEOPLE_RETRY),
+                            tr(keys::BOT_DOWNLOAD_RETRY),
                             cx.listener(move |this, _, _, cx| {
                                 this.refresh_join_requests(chat_id, cx);
                             }),
@@ -571,7 +571,7 @@ impl QiroApp {
                         )
                         .child(ghost_text_button(
                             "admin-list-retry-load",
-                            tr(keys::Q_PEOPLE_RETRY),
+                            tr(keys::BOT_DOWNLOAD_RETRY),
                             cx.listener(move |this, _, _, cx| {
                                 this.refresh_administrators(chat_id, cx);
                             }),
@@ -598,7 +598,7 @@ impl QiroApp {
                         )
                         .child(ghost_text_button(
                             "admin-list-retry",
-                            tr(keys::Q_PEOPLE_RETRY),
+                            tr(keys::BOT_DOWNLOAD_RETRY),
                             cx.listener(move |this, _, _, cx| {
                                 this.refresh_administrators(chat_id, cx);
                             }),

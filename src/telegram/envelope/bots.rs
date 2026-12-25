@@ -25,6 +25,9 @@ pub struct BotCommand {
 /// Photo, rights, and the edit links are intentionally not kept.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct BotInfo {
+    /// `botInfo.has_media_previews`: the profile shows pictures and clips
+    /// of the bot's mini app.
+    pub has_media_previews: bool,
     pub short_description: String,
     pub description: String,
     /// The links, mentions, hashtags and commands in the trimmed
@@ -152,6 +155,10 @@ pub(crate) fn parse_bot_info(value: Option<&Value>) -> Option<BotInfo> {
             _ => (None, Vec::new()),
         };
     Some(BotInfo {
+        has_media_previews: value
+            .get("has_media_previews")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
         short_description: value
             .get("short_description")
             .and_then(Value::as_str)

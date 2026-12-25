@@ -600,7 +600,7 @@ impl QiroApp {
                     .child(
                         div().flex().child(
                             Button::new("scheduled-retry")
-                                .label(tr(keys::Q_MONEY_RETRY))
+                                .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                 .small()
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.resume_scheduled_dialog(cx);
@@ -696,6 +696,21 @@ impl QiroApp {
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.close_scheduled_dialog();
                             this.begin_edit(edit.clone(), window, cx);
+                            this.close_kit_dialog_if_done(DialogKind::Scheduled, window, cx);
+                        })),
+                );
+            }
+            if let qiro::telegram::envelope::MessageContent::Checklist(content) = &message.content {
+                let (chat_id, list) = (message.chat_id, content.list.clone());
+                actions = actions.child(
+                    Button::new(format!("scheduled-edit-{}", id.0))
+                        .label(tr(keys::Q_OPS_EDIT))
+                        .secondary()
+                        .small()
+                        .rounded_full()
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.close_scheduled_dialog();
+                            this.open_checklist_edit(chat_id, id, list.clone(), window, cx);
                             this.close_kit_dialog_if_done(DialogKind::Scheduled, window, cx);
                         })),
                 );

@@ -398,7 +398,8 @@ impl QiroApp {
                                 this.profile_modal_back(window, cx);
                             })),
                     )
-                    .child(div().font_semibold().truncate().child(title)),
+                    .child(div().flex_1().font_semibold().truncate().child(title))
+                    .children(self.bot_previews_menu(cx)),
             )
             .child(body)
             .into_any_element()

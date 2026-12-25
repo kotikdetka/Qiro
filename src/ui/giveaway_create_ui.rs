@@ -484,7 +484,7 @@ impl QiroApp {
         section.child(
             div().flex().child(
                 Button::new("giveaway-options-retry")
-                    .label(tr(keys::Q_PEOPLE_RETRY))
+                    .label(tr(keys::BOT_DOWNLOAD_RETRY))
                     .small()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(live) = this.live.as_mut() {

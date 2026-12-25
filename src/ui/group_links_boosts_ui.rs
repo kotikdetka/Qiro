@@ -146,7 +146,7 @@ impl QiroApp {
                             .child(div().text_xs().text_color(muted).child(error.to_string()))
                             .child(
                                 Button::new("boosts-retry")
-                                    .label(tr(keys::Q_PEOPLE_RETRY))
+                                    .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                     .secondary()
                                     .rounded_full()
                                     .small()

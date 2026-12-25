@@ -887,8 +887,8 @@ impl Session {
         })
     }
 
-    /// Seconds until the soonest status line of a running live location in
-    /// the open chat's loaded history reads differently, or `None` when
+    /// Seconds until the soonest status line of a running live location or
+    /// a waiting gift offer in the open chat's loaded history reads differently, or `None` when
     /// the chat shows none. Drives the redraw that keeps the countdown
     /// current (`ensure_live_location_tick`), at the pace the labels
     /// change rather than every frame.
@@ -901,6 +901,10 @@ impl Session {
             .filter_map(|message| match &message.content {
                 crate::telegram::envelope::MessageContent::Location(location) => {
                     location.live.as_ref()?.refresh_in_at(now)
+                }
+                // A waiting offer counts its minutes the same way.
+                crate::telegram::envelope::MessageContent::Action(action) => {
+                    crate::gift_market::offer_refresh_in(action.waiting_offer()?.ends, now)
                 }
                 _ => None,
             })

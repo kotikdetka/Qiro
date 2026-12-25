@@ -315,11 +315,10 @@ pub(in crate::ui) fn document_chip(
                         .child(div().opacity(0.7).child(meta))
                         .when(failed_now, |this| {
                             this.child(
-                                link(("doc-action", row_id), tr(keys::Q_MISC_RETRY)).on_click(
-                                    cx.listener(move |this, _, _, cx| {
+                                link(("doc-action", row_id), tr(keys::BOT_DOWNLOAD_RETRY))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
                                         this.request_document_download(file_id, origin, cx);
-                                    }),
-                                ),
+                                    })),
                             )
                         })
                         .when_some(pause_label, |this, label| {

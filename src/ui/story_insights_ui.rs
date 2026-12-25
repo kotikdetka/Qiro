@@ -277,7 +277,7 @@ impl QiroApp {
                     .child(div().text_sm().text_color(danger()).child(message.clone()))
                     .child(
                         Button::new("story-stats-retry")
-                            .label(tr(keys::Q_MEDIA_RETRY))
+                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
                             .small()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if let Some(item) = this.stories.viewer.current().cloned() {

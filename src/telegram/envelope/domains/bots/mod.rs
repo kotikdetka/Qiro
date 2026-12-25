@@ -69,6 +69,18 @@ pub enum BotsPayload {
     OauthLinkInfo(OauthLinkInfo),
     /// `updateNewOauthRequest`: a site asks this account to sign in.
     UpdateNewOauthRequest { url: SecretCode },
+    /// `botMediaPreviews`, or `botMediaPreviewInfo` with the languages that
+    /// have previews of their own.
+    MediaPreviews {
+        previews: Vec<StoryContentView>,
+        languages: Option<Vec<String>>,
+        files: Vec<ParsedFile>,
+    },
+    /// `botMediaPreview`: the one just published.
+    MediaPreview {
+        preview: StoryContentView,
+        files: Vec<ParsedFile>,
+    },
     /// Mini apps: `webAppInfo` (`openWebApp` answer, schema 1.8.68 line 1141).
     WebAppInfo { launch_id: i64, url: String },
     /// Mini apps: `webAppUrl` (`getWebAppUrl` / `getWebAppLinkUrl` answer).

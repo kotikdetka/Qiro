@@ -155,6 +155,7 @@ impl QiroApp {
                     total_count: 0,
                     gifts: Vec::new(),
                     next_offset: String::new(),
+                    notifications: false,
                 },
                 false,
             );

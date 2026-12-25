@@ -346,6 +346,7 @@ pub(super) fn service_message_row(
         super::premium_ui::gift_card_element(
             row_id,
             inner,
+            message.is_outgoing,
             card,
             gift_sticker,
             gift_symbol,
@@ -355,6 +356,9 @@ pub(super) fn service_message_row(
             cx,
         )
     });
+    // An offer's card carries the whole text.
+    let offer = matches!(super::premium_ui::gift_card_of(&message.content), Some((_, card)) if card.offer.is_some());
+    let offer_buttons = super::gift_offers::offer_buttons(row_id, message, cx);
     let learn_more = super::premium_ui::gift_card_of(&message.content).and_then(|(_, card)| {
         super::giveaway_info_ui::giveaway_learn_more(row_id, message.chat_id, message.id, card, cx)
     });
@@ -395,6 +399,8 @@ pub(super) fn service_message_row(
                 }))
                 .child(pill(("service-pill", row_id), &text, cx))
                 .into_any_element()
+        } else if offer {
+            gpui_kit::Empty.into_any_element()
         } else {
             pill(("service-pill", row_id), &text, cx)
         })
@@ -403,6 +409,7 @@ pub(super) fn service_message_row(
         .when_some(mention_extras, |this, extras| this.child(extras))
         .when_some(birthday, |this, birthday| this.child(birthday))
         .when_some(card, |this, card| this.child(card))
+        .when_some(offer_buttons, |this, buttons| this.child(buttons))
         .when_some(ton_transfer, |this, card| this.child(card))
         .when_some(connect_review, |this, button| this.child(button))
         .when_some(learn_more, |this, button| this.child(button))

@@ -371,6 +371,17 @@ impl QiroApp {
         cx.notify();
     }
 
+    /// The languages a bot's previews can be made for.
+    pub(super) fn open_bot_language_chooser(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let to = self.translate_to_code();
+        self.new_translate_dialog(TranslateStage::BotLanguage, to, window, cx);
+        cx.notify();
+    }
+
     /// Message menu → Translate Selected Text.
     pub(super) fn open_translate_selection(
         &mut self,
@@ -402,27 +413,25 @@ impl QiroApp {
             .unwrap_or_default()
     }
 
+    /// The language of Settings → Translate To.
+    fn translate_to_code(&self) -> &'static str {
+        let prefs = &self.preferences.translate.prefs;
+        prefs.to_language(&self.translate_ui_language())
+    }
+
     /// Settings → Translate To.
     pub(super) fn open_translate_to_setting(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let to = self
-            .preferences
-            .translate
-            .prefs
-            .to_language(&self.translate_ui_language());
+        let to = self.translate_to_code();
         self.open_translate_chooser(to, window, cx);
     }
 
     /// Settings → Do Not Translate.
     pub(super) fn open_translate_skip_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let to = self
-            .preferences
-            .translate
-            .prefs
-            .to_language(&self.translate_ui_language());
+        let to = self.translate_to_code();
         self.new_translate_dialog(TranslateStage::SkipList { note: None }, to, window, cx);
         cx.notify();
     }
@@ -506,6 +515,12 @@ impl QiroApp {
 
     /// A language was picked in the chooser.
     fn choose_translate_language(&mut self, code: &'static str, cx: &mut Context<Self>) {
+        let dialog = self.translate.dialog.as_ref();
+        if dialog.is_some_and(|dialog| matches!(dialog.stage, TranslateStage::BotLanguage)) {
+            self.close_translate_dialog(cx);
+            self.add_previews_language(code, cx);
+            return;
+        }
         self.set_translate_prefs(cx, |prefs| prefs.translate_to = code.to_string());
         let Some(dialog) = self.translate.dialog.as_mut() else {
             return;
@@ -547,6 +562,7 @@ impl QiroApp {
                 TranslateStage::Box(_) => Page::Box,
                 TranslateStage::Choosing { .. } => Page::ChooseTo,
                 TranslateStage::SkipList { .. } => Page::SkipList,
+                TranslateStage::BotLanguage => Page::BotLanguage,
             }) else {
                 return dialog
                     .overlay(true)
@@ -561,6 +577,11 @@ impl QiroApp {
                 ),
                 Page::ChooseTo => (
                     tr(keys::Q_MISC_LANGUAGE),
+                    this.translate_language_list(false, cx),
+                    this.translate_back_footer(tr(keys::CANCEL), cx),
+                ),
+                Page::BotLanguage => (
+                    tr(keys::BOT_LANGUAGES_ADD),
                     this.translate_language_list(false, cx),
                     this.translate_back_footer(tr(keys::CANCEL), cx),
                 ),
@@ -826,8 +847,11 @@ impl QiroApp {
         let query = dialog.search.read(cx).value().to_string();
         let skip_note = match &dialog.stage {
             TranslateStage::SkipList { note } => note.clone(),
-            TranslateStage::Box(_) | TranslateStage::Choosing { .. } => None,
+            TranslateStage::Box(_)
+            | TranslateStage::Choosing { .. }
+            | TranslateStage::BotLanguage => None,
         };
+        let for_bot = matches!(dialog.stage, TranslateStage::BotLanguage);
         let ui = self.translate_ui_language();
         let skip = self.preferences.translate.prefs.skip(&ui);
         let current = dialog.to;
@@ -839,7 +863,7 @@ impl QiroApp {
                 let selected = if multi {
                     skip.contains(&code)
                 } else {
-                    code == current
+                    !for_bot && code == current
                 };
                 div()
                     .id(SharedString::from(format!("translate-lang-{code}")))
@@ -943,18 +967,6 @@ impl QiroApp {
         }
         views
     }
-
-    // ---------------------------------------------------------------------
-    // Translated chat
-    // ---------------------------------------------------------------------
-
-    // ---------------------------------------------------------------------
-    // Screenshot demo
-    // ---------------------------------------------------------------------
-
-    // ---------------------------------------------------------------------
-    // Settings
-    // ---------------------------------------------------------------------
 }
 
 /// Which page `build_translate_dialog` draws.
@@ -963,6 +975,7 @@ enum Page {
     Box,
     ChooseTo,
     SkipList,
+    BotLanguage,
 }
 
 fn muted_fg(cx: &App) -> Hsla {

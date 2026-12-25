@@ -70,6 +70,17 @@ Desktop Authors, licensed under the GNU GPL, version 3 or later
 | `src/ui/profile_stories.rs` | `info/stories/info_stories_inner_widget.cpp` | Rewritten in Rust for GPUI. |
 | `src/ui/premium_ui/promo_particles.rs` | `ui/effects/premium_promo_particles.cpp`, `ui/effects/drifting_particles.cpp` | Rewritten in Rust for GPUI. |
 | `src/ui/premium_ui/preview_stage.rs`, `src/ui/premium_ui/preview.rs` | `boxes/premium_preview_box.cpp` | Rewritten in Rust for GPUI. |
+| `src/gift_market/offer.rs`, `src/ui/gift_offers.rs` | `history/view/media/history_view_theme_document.cpp`, `boxes/transfer_gift_box.cpp`, `boxes/star_gift_box.cpp` (offers to buy a gift) | Rewritten in Rust for GPUI. |
+| `src/ui/gift_extras.rs` | `info/peer_gifts/info_peer_gifts_widget.cpp`, `boxes/gift_premium_box.cpp`, `boxes/star_gift_box.cpp`, `settings/settings_credits_graphics.cpp` | Rewritten in Rust for GPUI. |
+| `src/checklist.rs`, `src/ui/checklist_box.rs` | `boxes/edit_todo_list_box.cpp` | Rewritten in Rust for GPUI. |
+| Date of birth suggestions (`src/connect/peer_edits.rs`, `src/state/session_offers.rs`) | `boxes/peers/edit_contact_box.cpp` | Rewritten in Rust for GPUI. |
+| `src/ui/message_menu_ui/rate_transcription.rs` | `menu/menu_item_rate_transcribe.cpp` | Rewritten in Rust for GPUI. |
+| `src/ui/group_panels/main_tab.rs` | `info/profile/tabs/info_profile_tabs_host.cpp` | Rewritten in Rust for GPUI. |
+| Reporting and deleting reactions (`src/ui/`) | `info/profile/info_profile_actions.cpp`, `boxes/moderate_messages_box.cpp` | Rewritten in Rust for GPUI. |
+| Connected bot confirmation (`src/state/account_notices.rs`) | `dialogs/suggestions/suggestion_unreviewed_auth.cpp`, `dialogs/ui/dialogs_top_bar_suggestion_content.cpp` | Rewritten in Rust for GPUI. |
+| Deleting messages by dates (`src/ui/`) | `ui/boxes/calendar_box.cpp`, `boxes/delete_messages_box.cpp` | Rewritten in Rust for GPUI. |
+| `src/ui/bot_previews.rs` | `info/profile/info_profile_bot_media_previews.cpp` | Rewritten in Rust for GPUI. No cancelling of an upload and no cover from a frame. |
+| `src/ui/search_ui/sponsored_chats.rs`, `src/ui/sponsored_about.rs` | `api/api_peer_search.cpp`, `menu/menu_sponsored.cpp`, `dialogs/dialogs_inner_widget.cpp` | Rewritten in Rust for GPUI. |
 | `assets/icons/premium/*.svg` | `Telegram/Resources/icons/premium/`, `Telegram/Resources/icons/settings/star.svg` | Unchanged shapes, one colour; the sparkle was drawn for Qiro. |
 | `src/story_sibling_layout.rs` | `media/stories/media_stories_controller.cpp`, `media_stories_view.style` | The layout arithmetic, rewritten in Rust. |
 | `crates/webview-host/src/shell/icons.css` | `Telegram/Resources/icons/menu/` | The mini app menu's masks as embedded PNGs. |

@@ -7,13 +7,14 @@
 use super::ai_compose::marked_link;
 use super::app::QiroApp;
 use super::dialogs::OptionMediaSlot;
-use super::dialogs::checklist::DialogSend;
+use super::dialogs::checklist::{ChecklistMode, DialogSend};
 use super::polls::AttachTarget;
 use super::*;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Textarea, TextareaState};
+use gpui_kit::component::switch::Switch;
+use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::checklist::{
@@ -64,7 +65,7 @@ impl QiroApp {
             self.checklist_premium_toast(keys::TODO_CREATE_PREMIUM, window, cx);
             return;
         }
-        self.chat_ui.checklist_dialog = Some(ChecklistDialog::new(None, window, cx));
+        self.chat_ui.checklist_dialog = Some(ChecklistDialog::new(ChecklistMode::New, window, cx));
         cx.notify();
     }
 
@@ -81,7 +82,29 @@ impl QiroApp {
             return;
         }
         self.chat_ui.checklist_dialog = Some(ChecklistDialog::new(
-            Some((chat_id, message_id)),
+            ChecklistMode::AddTo(chat_id, message_id),
+            window,
+            cx,
+        ));
+        cx.notify();
+    }
+
+    /// "Edit" on an own checklist (`editMessageChecklist`): the same box,
+    /// filled with the list.
+    pub(super) fn open_checklist_edit(
+        &mut self,
+        chat_id: ChatId,
+        message_id: MessageId,
+        list: qiro::telegram::envelope::Checklist,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.session().is_some_and(|s| s.my_is_premium()) {
+            self.checklist_premium_toast(keys::TODO_ADD_PREMIUM, window, cx);
+            return;
+        }
+        self.chat_ui.checklist_dialog = Some(ChecklistDialog::new(
+            ChecklistMode::Edit(chat_id, message_id, Box::new(list)),
             window,
             cx,
         ));
@@ -93,7 +116,7 @@ impl QiroApp {
         let waiting = closed.as_ref().and_then(|dialog| dialog.send.request());
         // A new checklist already out still goes as the reply it was sent
         // as; the bar has done its job.
-        if waiting.is_some() && closed.is_some_and(|dialog| dialog.add_to.is_none()) {
+        if waiting.is_some() && closed.is_some_and(|dialog| dialog.mode == ChecklistMode::New) {
             self.chat_ui.set_reply(None);
         }
         self.forget_dialog_request(waiting);
@@ -102,7 +125,7 @@ impl QiroApp {
 
     /// A dialog that waited for `request` is gone: nothing waits for its
     /// answer any more.
-    fn forget_dialog_request(&mut self, request: Option<RequestId>) {
+    pub(super) fn forget_dialog_request(&mut self, request: Option<RequestId>) {
         if let Some(request) = request
             && let Some(live) = self.live.as_mut()
         {
@@ -128,7 +151,24 @@ impl QiroApp {
         let Some(mut dialog) = self.chat_ui.checklist_dialog.take() else {
             return;
         };
-        let adding = dialog.add_to.is_some();
+        // The list it edits was deleted: nothing is left to save to.
+        if let ChecklistMode::AddTo(chat_id, message_id)
+        | ChecklistMode::Edit(chat_id, message_id, _) = &dialog.mode
+            && self
+                .session()
+                .is_some_and(|session| session.message_deleted(*chat_id, *message_id))
+        {
+            if let (Some(request), Some(live)) = (dialog.send.request(), self.live.as_mut()) {
+                live.driver.session.acks.forget(request);
+            }
+            cx.notify();
+            return;
+        }
+        let refused = match dialog.mode {
+            ChecklistMode::New => keys::Q_MEDIA_COULD_NOT_SEND_THE_CHECKLIST,
+            ChecklistMode::AddTo(..) => keys::Q_MEDIA_COULD_NOT_ADD_THE_TASKS,
+            ChecklistMode::Edit(..) => keys::Q_MEDIA_COULD_NOT_UPDATE_THE_CHECKLIST,
+        };
         let answer = self
             .live
             .as_mut()
@@ -141,23 +181,19 @@ impl QiroApp {
             // The reply bar is spent when the send is acknowledged; a
             // refusal keeps it, so the retried Create is still a reply.
             Answer::Done => {
-                if !adding {
+                if dialog.mode == ChecklistMode::New {
                     self.chat_ui.set_reply(None);
                 }
             }
             Answer::Failed(_) => {
                 self.chat_ui.checklist_dialog = Some(dialog);
-                self.set_note(StatusNote::error(tr(if adding {
-                    keys::Q_MEDIA_COULD_NOT_ADD_THE_TASKS
-                } else {
-                    keys::Q_MEDIA_COULD_NOT_SEND_THE_CHECKLIST
-                })));
+                self.set_note(StatusNote::error(tr(refused)));
             }
         }
         cx.notify();
     }
 
-    fn checklist_of(
+    pub(in crate::ui) fn checklist_of(
         &self,
         chat_id: ChatId,
         message_id: MessageId,
@@ -180,13 +216,15 @@ impl QiroApp {
         if dialog.send.request().is_some() {
             return;
         }
-        let add_to = dialog.add_to;
+        let mode = dialog.mode.clone();
         let draft = dialog.draft(cx);
+        let rows = dialog.edited_rows(cx);
+        let unchanged = dialog.unchanged(cx);
         // Surface validation inline, like tdesktop's field shake + toast.
-        let error = match add_to {
-            None => draft.validate(),
-            Some((chat_id, message_id)) => self
-                .checklist_of(chat_id, message_id)
+        let error = match &mode {
+            ChecklistMode::New | ChecklistMode::Edit(..) => draft.validate(),
+            ChecklistMode::AddTo(chat_id, message_id) => self
+                .checklist_of(*chat_id, *message_id)
                 .and_then(|list| validate_added_tasks(&list, &draft.tasks).err()),
         };
         if let Some(reason) = error {
@@ -196,7 +234,30 @@ impl QiroApp {
             cx.notify();
             return;
         }
-        if let Some((chat_id, message_id)) = add_to {
+        if let ChecklistMode::Edit(chat_id, message_id, list) = &mode {
+            // Nothing changed: Telegram would answer "not modified".
+            if unchanged {
+                self.close_checklist_dialog(cx);
+                return;
+            }
+            if let Some(live) = self.live.as_mut() {
+                match live
+                    .driver
+                    .edit_checklist(*chat_id, *message_id, list, &draft, &rows)
+                {
+                    Ok(request) => self.checklist_dialog_sending(request),
+                    Err(_) => self.set_note(StatusNote::error(tr(
+                        keys::Q_MEDIA_COULD_NOT_UPDATE_THE_CHECKLIST,
+                    ))),
+                }
+            } else {
+                self.chat_ui.checklist_dialog = None;
+                self.set_note(StatusNote::silent(tr(keys::Q_MEDIA_CHECKLIST_UPDATED_DEMO)));
+            }
+            cx.notify();
+            return;
+        }
+        if let ChecklistMode::AddTo(chat_id, message_id) = mode {
             if let Some(live) = self.live.as_mut() {
                 let result = live
                     .driver
@@ -347,6 +408,7 @@ impl QiroApp {
                 .push(qiro::telegram::envelope::ChecklistTask {
                     id,
                     text,
+                    entities: Default::default(),
                     completion: None,
                 });
         }
@@ -366,13 +428,13 @@ impl QiroApp {
     #[inline(never)]
     fn checklist_dialog_panel_body(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let dialog = self.chat_ui.checklist_dialog.as_ref()?;
-        let adding = dialog.add_to.is_some();
-        let remaining = match dialog.add_to {
-            Some((chat_id, message_id)) => self
+        let adding = matches!(dialog.mode, ChecklistMode::AddTo(..));
+        let remaining = match dialog.mode {
+            ChecklistMode::AddTo(chat_id, message_id) => self
                 .checklist_of(chat_id, message_id)
                 .map(|list| tasks_left(&list))
                 .unwrap_or(CHECKLIST_TASKS_MAX),
-            None => CHECKLIST_TASKS_MAX,
+            ChecklistMode::New | ChecklistMode::Edit(..) => CHECKLIST_TASKS_MAX,
         };
         let mut panel = div().id("checklist-dialog").flex().flex_col().gap_2();
         if !adding {
@@ -407,10 +469,8 @@ impl QiroApp {
                         .ghost()
                         .tooltip(tr(keys::Q_MEDIA_REMOVE_TASK))
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            if let Some(dialog) = this.chat_ui.checklist_dialog.as_mut()
-                                && index < dialog.task_inputs.len()
-                            {
-                                dialog.task_inputs.remove(index);
+                            if let Some(dialog) = this.chat_ui.checklist_dialog.as_mut() {
+                                dialog.remove_task_row(index);
                             }
                             cx.notify();
                         })),
@@ -456,27 +516,25 @@ impl QiroApp {
         if !adding {
             panel = panel
                 .child(
-                    Checkbox::new("checklist-others-add")
-                        .checked(dialog.others.add_tasks)
-                        .label(tr(keys::TODO_CREATE_ALLOW_ADD))
-                        .on_click(cx.listener(|this, &on, _, cx| {
-                            if let Some(dialog) = this.chat_ui.checklist_dialog.as_mut() {
-                                dialog.others.add_tasks = on;
-                            }
-                            cx.notify();
-                        })),
+                    div()
+                        .text_sm()
+                        .font_semibold()
+                        .child(tr(keys::TODO_CREATE_SETTINGS)),
                 )
-                .child(
-                    Checkbox::new("checklist-others-mark")
-                        .checked(dialog.others.mark_tasks)
-                        .label(tr(keys::TODO_CREATE_ALLOW_MARK))
-                        .on_click(cx.listener(|this, &on, _, cx| {
-                            if let Some(dialog) = this.chat_ui.checklist_dialog.as_mut() {
-                                dialog.others.mark_tasks = on;
-                            }
-                            cx.notify();
-                        })),
-                );
+                .child(Self::checklist_switch(
+                    "checklist-others-add",
+                    tr(keys::TODO_CREATE_ALLOW_ADD),
+                    dialog.others.add_tasks,
+                    |others, on| others.add_tasks = on,
+                    cx,
+                ))
+                .child(Self::checklist_switch(
+                    "checklist-others-mark",
+                    tr(keys::TODO_CREATE_ALLOW_MARK),
+                    dialog.others.mark_tasks,
+                    |others, on| others.mark_tasks = on,
+                    cx,
+                ));
         }
         if let Some(error) = dialog.error {
             panel = panel.child(
@@ -490,10 +548,39 @@ impl QiroApp {
         Some(panel.into_any_element())
     }
 
-    /// Cancel and Create (or Add), pinned under the checklist box.
+    /// One of the box's two switches.
+    fn checklist_switch(
+        id: &'static str,
+        title: &'static str,
+        on: bool,
+        set: fn(&mut OthersMay, bool),
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap_2()
+            .child(div().flex_1().min_w_0().text_sm().child(title))
+            .child(
+                Switch::new(id)
+                    .checked(on)
+                    .accessibility_label(title)
+                    .on_click(cx.listener(move |this, &next: &bool, _, cx| {
+                        if let Some(dialog) = this.chat_ui.checklist_dialog.as_mut() {
+                            set(&mut dialog.others, next);
+                        }
+                        cx.notify();
+                    })),
+            )
+            .switch_row()
+            .into_any_element()
+    }
+
+    /// Cancel and Create (or Save), pinned under the checklist box.
     pub(super) fn checklist_box_footer(&self, cx: &mut Context<Self>) -> AnyElement {
         let dialog = self.chat_ui.checklist_dialog.as_ref();
-        let adding = dialog.is_some_and(|dialog| dialog.add_to.is_some());
+        let new = dialog.is_none_or(|dialog| dialog.mode == ChecklistMode::New);
         let sending = dialog.is_some_and(|dialog| dialog.send.request().is_some());
         div()
             .flex()
@@ -510,10 +597,10 @@ impl QiroApp {
             )
             .child(
                 Button::new("checklist-create")
-                    .label(if adding {
-                        tr(keys::Q_MEDIA_ADD)
-                    } else {
+                    .label(if new {
                         tr(keys::Q_MEDIA_CREATE)
+                    } else {
+                        tr(keys::SETTINGS_SAVE)
                     })
                     .primary()
                     .loading(sending)

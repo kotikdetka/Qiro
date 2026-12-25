@@ -7,7 +7,7 @@ use crate::diagnostics::DiagnosticSink;
 use crate::diagnostics::MemorySink;
 use crate::ids::RequestId;
 use crate::platform::MemorySecretStore;
-use crate::state::{LoginReview, PasswordOp, TwofaNotice};
+use crate::state::{BotShare, DeniedPlace, LoginReview, PasswordOp, TwofaNotice};
 use crate::telegram::client::copy_and_parse;
 use serde_json::Value;
 use std::sync::Arc;
@@ -111,6 +111,58 @@ fn sessions_answer(extra: u64) -> String {
     )
 }
 
+fn denied(place: &str, bot: bool) -> DeniedPlace {
+    DeniedPlace {
+        place: place.into(),
+        bot,
+    }
+}
+
+/// A connected bot comes with the update itself: it is confirmed or
+/// disconnected by its user id, never as a session.
+#[test]
+fn a_connected_bot_is_reviewed_by_its_user_id() {
+    for (confirmed, request, outcome) in [
+        (
+            true,
+            "confirmBusinessConnectedBot",
+            LoginReview::Allowed(BotShare::All),
+        ),
+        (
+            false,
+            "deleteBusinessConnectedBot",
+            LoginReview::Prevented {
+                places: vec![denied("Paris, France (iPhone)", true)],
+            },
+        ),
+    ] {
+        let mut f = fixture();
+        ingest(
+            &mut f.1,
+            &f.4,
+            &f.3,
+            r#"{"@type":"updateUnconfirmedSession","session":{"@type":"unconfirmedSession","type":{"@type":"sessionTypeConnectedBot","bot_user_id":901},"date":1760000000,"device_model":"iPhone","location":"Paris, France"},"unconfirmed_session_count":1}"#,
+        );
+        f.1.review_unconfirmed_sessions(confirmed).unwrap();
+        let sent = requests_of(&f.2, request);
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0]["bot_user_id"], 901);
+        assert!(requests_of(&f.2, "confirmSession").is_empty());
+        assert!(requests_of(&f.2, "terminateSession").is_empty());
+        let extra = sent[0]["@extra"].as_str().unwrap().to_string();
+        ingest(
+            &mut f.1,
+            &f.4,
+            &f.3,
+            &format!(r#"{{"@type":"ok","@extra":"{extra}"}}"#),
+        );
+        let notices = &f.1.session.settings.notices;
+        assert_eq!(notices.review.outcome(), Some(&outcome));
+        assert!(notices.unconfirmed.is_none());
+        cleanup(f);
+    }
+}
+
 /// An unconfirmed login resolves its session id through the sessions
 /// list, and the user's answer confirms or terminates exactly that session.
 fn unconfirmed_alert(f: &mut Fixture) {
@@ -146,7 +198,7 @@ fn new_login_yes_confirms_the_unconfirmed_session() {
     );
     assert_eq!(
         f.1.session.settings.notices.review.outcome(),
-        Some(&LoginReview::Allowed)
+        Some(&LoginReview::Allowed(BotShare::None))
     );
     assert_eq!(f.1.session.settings.notices.unconfirmed_count(), 0);
     assert!(
@@ -177,7 +229,7 @@ fn new_login_no_terminates_and_names_the_attempt() {
     assert_eq!(
         f.1.session.settings.notices.review.outcome(),
         Some(&LoginReview::Prevented {
-            places: vec!["Berlin, Germany (Pixel 9)".into()]
+            places: vec![denied("Berlin, Germany (Pixel 9)", false)]
         })
     );
     cleanup(f);
@@ -927,6 +979,7 @@ fn a_retried_review_skips_the_sessions_already_reviewed() {
     unconfirmed_alert(&mut f);
     let entry = |id| UnconfirmedEntry {
         id,
+        bot: false,
         device: format!("Device {id}"),
         location: format!("City {id}"),
     };
@@ -954,7 +1007,10 @@ fn a_retried_review_skips_the_sessions_already_reviewed() {
     assert_eq!(
         f.1.session.settings.notices.review.outcome(),
         Some(&LoginReview::Prevented {
-            places: vec!["City 5 (Device 5)".into(), "City 6 (Device 6)".into()]
+            places: vec![
+                denied("City 5 (Device 5)", false),
+                denied("City 6 (Device 6)", false),
+            ]
         })
     );
     cleanup(f);

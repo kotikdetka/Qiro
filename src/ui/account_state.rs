@@ -48,7 +48,7 @@ pub(crate) enum OpenNotice {
     None,
     /// "New Login Prevented": the attempts the user just terminated from
     /// the new-login alert, until acknowledged.
-    LoginPrevented(Vec<String>),
+    LoginPrevented(Vec<qiro::state::DeniedPlace>),
     /// The frozen-account details.
     Frozen,
     /// The age verification prompt.

@@ -49,7 +49,7 @@ impl QiroApp {
                             )
                             .child(
                                 Button::new("public-links-retry")
-                                    .label(tr(keys::Q_CHAT_RETRY))
+                                    .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                     .secondary()
                                     .rounded_full()
                                     .small()

@@ -7,11 +7,12 @@ use crate::state::RequestPurpose;
 use crate::state::{Audience, MessagesPurpose, PackTitle, StickersPurpose};
 use crate::telegram::envelope::{ChatKind, ChatPermissions, MessageActions, MessageSender};
 use crate::telegram::requests::{
-    MessageSenderRef, add_profile_audio, delete_chat_messages_by_sender,
-    delete_message_reactions_from_sender, delete_messages, delete_poll_option,
-    get_installed_sticker_sets, get_message_added_reactions, get_message_author,
-    get_message_link_to_item, get_message_read_date, get_message_viewers,
-    get_poll_option_properties, get_sticker_set, report_chat_messages, report_supergroup_spam,
+    MessageSenderRef, add_profile_audio, delete_all_recent_reactions_from_user,
+    delete_chat_messages_by_sender, delete_message_reactions_from_sender, delete_messages,
+    delete_poll_option, get_installed_sticker_sets, get_message_added_reactions,
+    get_message_author, get_message_link_to_item, get_message_read_date, get_message_viewers,
+    get_poll_option_properties, get_sticker_set, report_chat_messages, report_message_reactions,
+    report_supergroup_spam,
 };
 
 /// One page of reactors the menu list asks for (Telegram Desktop loads 50
@@ -458,16 +459,13 @@ impl<S: JsonSender> ConnectDriver<S> {
                     let json = delete_chat_messages_by_sender(extra, chat_id, user_id);
                     self.send_audience(extra, &json).map(|()| true)
                 }
-                ModerationStep::DeleteReactionsFromSender => match message_ids.first() {
-                    Some(message_id) => self
-                        .delete_message_reactions_from(
-                            chat_id,
-                            *message_id,
-                            MessageSender::User { user_id },
-                        )
-                        .map(|sent| sent.is_some()),
-                    None => Ok(false),
-                },
+                ModerationStep::DeleteReactionsFromSender => {
+                    let extra = self
+                        .session
+                        .request(RequestPurpose::PeerEdit, Some(chat_id));
+                    let json = delete_all_recent_reactions_from_user(extra, chat_id, user_id);
+                    self.send_audience(extra, &json).map(|()| true)
+                }
                 // Reports and deletes name the user's messages, so the ban
                 // goes last; both are gated on `can_restrict_members`.
                 ModerationStep::Ban => self
@@ -529,6 +527,35 @@ impl<S: JsonSender> ConnectDriver<S> {
             delete_message_reactions_from_sender(extra, chat_id, message_id, &sender.to_value());
         self.send_audience(extra, &json)?;
         Ok(Some(extra))
+    }
+
+    /// "Report reaction" on a row of the who-reacted list
+    /// (`Api::ReportReaction`), where the message allows it.
+    pub fn report_message_reactions(
+        &mut self,
+        chat_id: ChatId,
+        message_id: MessageId,
+        sender: MessageSender,
+    ) -> Result<RequestId, ConnectSendError> {
+        let allowed = self
+            .session
+            .messages
+            .menu_actions
+            .get(chat_id, message_id)
+            .is_some_and(|a| a.can_report_reactions);
+        if !allowed || !self.chats_path_active() {
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        let extra = self
+            .session
+            .request(RequestPurpose::ReportMessageReactions, Some(chat_id));
+        let sender = match sender {
+            MessageSender::User { user_id } => MessageSenderRef::User(user_id),
+            MessageSender::Chat { chat_id } => MessageSenderRef::Chat(chat_id),
+        };
+        let json = report_message_reactions(extra, chat_id, message_id, &sender.to_value());
+        self.send_audience(extra, &json)?;
+        Ok(extra)
     }
 
     /// "Save to... Profile": add a song to the profile's music. Like

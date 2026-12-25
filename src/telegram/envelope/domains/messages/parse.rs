@@ -266,6 +266,7 @@ pub(crate) fn parse_messages_payload(
                     can_get_read_date: flag("can_get_read_date"),
                     can_report_supergroup_spam: flag("can_report_supergroup_spam"),
                     can_delete_reactions: flag("can_delete_reactions"),
+                    can_report_reactions: flag("can_report_reactions"),
                     can_edit_scheduling_state: flag("can_edit_scheduling_state"),
                     can_get_poll_vote_statistics: flag("can_get_poll_vote_statistics"),
                     can_get_statistics: flag("can_get_statistics"),

@@ -34,13 +34,22 @@ impl QiroApp {
         // The boxes are the chat's (`ChatUi`): the view takes the chat first.
         self.sync_chat_ui(cx);
         use crate::ui::ChecklistDialog;
+        use crate::ui::dialogs::checklist::ChecklistMode;
         match mode.as_str() {
             "checklist" => {
-                self.chat_ui.checklist_dialog = Some(ChecklistDialog::new(None, window, cx));
+                self.chat_ui.checklist_dialog =
+                    Some(ChecklistDialog::new(ChecklistMode::New, window, cx));
             }
             "add-tasks" => {
-                let add_to = Some((GROUP, qiro::ids::MessageId(21)));
-                self.chat_ui.checklist_dialog = Some(ChecklistDialog::new(add_to, window, cx));
+                let mode = ChecklistMode::AddTo(GROUP, qiro::ids::MessageId(21));
+                self.chat_ui.checklist_dialog = Some(ChecklistDialog::new(mode, window, cx));
+            }
+            "edit-checklist" => {
+                let id = qiro::ids::MessageId(21);
+                if let Some(list) = self.checklist_of(GROUP, id) {
+                    let mode = ChecklistMode::Edit(GROUP, id, Box::new(list));
+                    self.chat_ui.checklist_dialog = Some(ChecklistDialog::new(mode, window, cx));
+                }
             }
             "stop-poll" => {
                 self.begin_stop_poll(GROUP, qiro::ids::MessageId(20), false, cx);

@@ -1284,3 +1284,4 @@
 "qro_core_you_wont_receive_stars_for_the_post" = "You won't receive Stars for the post if you delete it now. The post must remain visible for at least 24 hours after it was published.";
 "qro_core_your_bid" = "your bid";
 "qro_core_your_channel_will_receive_of_the_selected" = "Your channel will receive {per_mille} of the selected fee for each incoming message.";
+"qro_core_answer_the_offer" = "answer the offer";

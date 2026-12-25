@@ -177,7 +177,7 @@ impl QiroApp {
                     )
                     .child(
                         Button::new("send-as-retry")
-                            .label(tr(keys::Q_CHAT_RETRY))
+                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
                             .on_click(cx.listener(|this, _, _, cx| this.retry_send_as(cx))),
                     ),
             );

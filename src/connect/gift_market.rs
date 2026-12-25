@@ -5,15 +5,15 @@
 //! called from a button that names the price or the gifts.
 use super::*;
 use crate::gift_market::{
-    AuctionFetch, AuctionFollow, CraftGift, CraftRun, CraftSession, GiftMarketPurpose, PageLoad,
-    ResaleBuy, ResaleFilter, ResaleSearch,
+    AuctionFetch, AuctionFollow, CraftGift, CraftRun, CraftSession, GiftMarketPurpose, OFFER_HOURS,
+    PageLoad, ResaleBuy, ResaleFilter, ResaleSearch,
 };
-use crate::ids::RequestId;
+use crate::ids::{ChatId, MessageId, RequestId};
 use crate::lang::{keys, tr};
 use crate::local_time::now_unix;
 use crate::marketplace::GiftPrice;
 use crate::state::{PaymentsPurpose, RequestPurpose};
-use crate::telegram::envelope::MessageSender;
+use crate::telegram::envelope::{MessageContent, MessageSender};
 use crate::telegram::requests as rq;
 
 impl<S: JsonSender> ConnectDriver<S> {
@@ -221,6 +221,75 @@ impl<S: JsonSender> ConnectDriver<S> {
             buy.begin_send(extra.0);
         }
         result
+    }
+
+    // ---- Purchase offers ------------------------------------------------
+
+    /// `sendGiftPurchaseOffer`, from the box that named the price. The
+    /// answer is waited for in `Session::acks`.
+    pub fn send_gift_offer(
+        &mut self,
+        owner_user_id: i64,
+        gift_name: &str,
+        price: GiftPrice,
+        hours: i32,
+        paid_message_stars: i64,
+    ) -> Result<RequestId, ConnectSendError> {
+        let stars = match price {
+            GiftPrice::Stars(stars) => stars.saturating_add(paid_message_stars),
+            GiftPrice::TonCents(_) => paid_message_stars,
+        };
+        if owner_user_id <= 0
+            || gift_name.is_empty()
+            || !price.valid()
+            || !OFFER_HOURS.contains(&hours)
+            || !self.market_balance_covers(stars)
+        {
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        let request = self.send_market(GiftMarketPurpose::SendOffer, |extra| {
+            rq::send_gift_purchase_offer(
+                extra,
+                owner_user_id,
+                gift_name,
+                price,
+                hours,
+                paid_message_stars,
+            )
+        })?;
+        self.session.acks.expect(request);
+        Ok(request)
+    }
+
+    /// `processGiftPurchaseOffer` for an offer still waiting in the loaded
+    /// history of `chat_id`.
+    pub fn answer_gift_offer(
+        &mut self,
+        chat_id: ChatId,
+        message_id: MessageId,
+        accept: bool,
+    ) -> Result<RequestId, ConnectSendError> {
+        let now = now_unix();
+        let waiting = self
+            .session
+            .histories
+            .get(&chat_id.0)
+            .and_then(|history| history.messages.get(&message_id.0))
+            .is_some_and(|message| match &message.content {
+                MessageContent::Action(action) => {
+                    !message.is_outgoing
+                        && action.waiting_offer().is_some_and(|offer| offer.ends > now)
+                }
+                _ => false,
+            });
+        if !waiting {
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        let request = self.send_market(GiftMarketPurpose::AnswerOffer, |extra| {
+            rq::process_gift_purchase_offer(extra, message_id.0, accept)
+        })?;
+        self.session.acks.expect(request);
+        Ok(request)
     }
 
     // ---- Auctions -----------------------------------------------------

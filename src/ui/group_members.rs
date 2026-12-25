@@ -383,7 +383,7 @@ impl QiroApp {
                             )
                             .child(
                                 Button::new("g1-member-retry")
-                                    .label(tr(keys::Q_PEOPLE_RETRY))
+                                    .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                     .secondary()
                                     .small()
                                     .rounded_full()

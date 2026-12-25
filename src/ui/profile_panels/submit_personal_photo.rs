@@ -177,6 +177,21 @@ impl QiroApp {
         cx.notify();
     }
 
+    fn contact_first_name(&self, user_id: i64) -> String {
+        self.session()
+            .and_then(|s| s.user(user_id))
+            .map(|user| user.first_name.clone())
+            .unwrap_or_default()
+    }
+
+    /// "Suggest Date of Birth" of the Edit contact box.
+    pub(in crate::ui) fn open_suggest_birthday(&mut self, user_id: i64, cx: &mut Context<Self>) {
+        let today = qiro::local_time::civil_local(qiro::local_time::now_unix());
+        let dialog = BirthdayDialog::suggest(user_id, (today.day as u8, today.month as u8));
+        self.open_profile_dialog(ProfileDialog::Birthday(dialog));
+        cx.notify();
+    }
+
     /// "Choose who can see your birthday": close the form and open the
     /// Privacy editor for the date-of-birth rule (tdesktop links the same
     /// `Privacy::Key::Birthday` box from the birthday row).
@@ -194,6 +209,10 @@ impl QiroApp {
     /// `remove` clears the birthday; otherwise the form is validated first
     /// and a bad value stays in the dialog with its message.
     pub(super) fn submit_birthday(&mut self, remove: bool, cx: &mut Context<Self>) -> bool {
+        let suggest_to = match &self.dialogs.profile_dialog {
+            Some(ProfileDialog::Birthday(dialog)) => dialog.suggest_to,
+            _ => None,
+        };
         let parsed = if remove {
             Ok(None)
         } else {
@@ -227,9 +246,19 @@ impl QiroApp {
             cx.notify();
             return true;
         };
-        match live.driver.set_birthdate(parts) {
+        let sent = match (suggest_to, parts) {
+            (Some(user_id), Some(date)) => live.driver.suggest_user_birthdate(user_id, date),
+            _ => live.driver.set_birthdate(parts),
+        };
+        match sent {
             Ok(request) => {
-                let saved = if remove {
+                let saved = if let Some(user_id) = suggest_to {
+                    let name = self.contact_first_name(user_id);
+                    StatusNote::info(tr_with(
+                        keys::SETTINGS_BIRTHDAY_SUGGESTED,
+                        &[("user", &name)],
+                    ))
+                } else if remove {
                     StatusNote::silent(tr(keys::Q_PEOPLE_BIRTHDAY_REMOVED))
                 } else {
                     StatusNote::silent(tr(keys::Q_PEOPLE_BIRTHDAY_SAVED))
@@ -483,36 +512,46 @@ impl QiroApp {
                 ))
             }
             ProfileDialog::Birthday(dialog) => {
-                let has_birthday = self
-                    .session()
-                    .and_then(|s| s.my_user_id.and_then(|me| s.user_full_info(me)))
-                    .is_some_and(|i| i.extras.birthdate.is_some());
+                let suggest_to = dialog.suggest_to;
+                let own = suggest_to.is_none();
+                let has_birthday = own
+                    && self
+                        .session()
+                        .and_then(|s| s.my_user_id.and_then(|me| s.user_full_info(me)))
+                        .is_some_and(|i| i.extras.birthdate.is_some());
                 let mut body = div()
                     .flex()
                     .flex_col()
                     .gap_3()
-                    .child(self.birthday_wheels(dialog, cx))
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(muted)
-                            .child(tr(keys::Q_PEOPLE_THE_YEAR_IS_OPTIONAL_YOUR)),
-                    )
-                    .child(
-                        div()
-                            .id("birthday-privacy-link")
-                            .role(gpui_kit::Role::Button)
-                            .aria_label(tr(keys::Q_PEOPLE_CHANGE_WHO_CAN_SEE_YOUR))
-                            .tab_index(0)
-                            .cursor_pointer()
-                            .text_sm()
-                            .text_color(accent())
-                            .child(tr(keys::Q_PEOPLE_CHOOSE_WHO_CAN_SEE_YOUR))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.open_birthday_privacy(cx);
-                                this.close_kit_dialog_if_done(DialogKind::ProfilePanel, window, cx);
-                            })),
-                    );
+                    .child(self.birthday_wheels(dialog, cx));
+                if own {
+                    body = body
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(muted)
+                                .child(tr(keys::Q_PEOPLE_THE_YEAR_IS_OPTIONAL_YOUR)),
+                        )
+                        .child(
+                            div()
+                                .id("birthday-privacy-link")
+                                .role(gpui_kit::Role::Button)
+                                .aria_label(tr(keys::Q_PEOPLE_CHANGE_WHO_CAN_SEE_YOUR))
+                                .tab_index(0)
+                                .cursor_pointer()
+                                .text_sm()
+                                .text_color(accent())
+                                .child(tr(keys::Q_PEOPLE_CHOOSE_WHO_CAN_SEE_YOUR))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.open_birthday_privacy(cx);
+                                    this.close_kit_dialog_if_done(
+                                        DialogKind::ProfilePanel,
+                                        window,
+                                        cx,
+                                    );
+                                })),
+                        );
+                }
                 if let Some(error) = dialog.shown_error() {
                     body = body.child(
                         div()
@@ -548,7 +587,11 @@ impl QiroApp {
                     .child(cancel("birthday-cancel", tr(keys::CANCEL), cx))
                     .child(
                         Button::new("birthday-save")
-                            .label(tr(keys::SETTINGS_SAVE))
+                            .label(tr(if own {
+                                keys::SETTINGS_SAVE
+                            } else {
+                                keys::SUGGEST_BIRTHDAY_BOX_CONFIRM
+                            }))
                             .on_click(cx.listener(|this, _, window, cx| {
                                 if this.submit_birthday(false, cx) {
                                     this.close_profile_dialog(cx);
@@ -556,11 +599,14 @@ impl QiroApp {
                                 this.close_kit_dialog_if_done(DialogKind::ProfilePanel, window, cx);
                             })),
                     );
-                Some((
-                    tr(keys::Q_PEOPLE_YOUR_BIRTHDAY).into(),
-                    body.into_any_element(),
-                    footer.into_any_element(),
-                ))
+                let title = match suggest_to {
+                    Some(user_id) => tr_with(
+                        keys::SUGGEST_BIRTHDAY_BOX_TITLE,
+                        &[("user", &self.contact_first_name(user_id))],
+                    ),
+                    None => tr(keys::Q_PEOPLE_YOUR_BIRTHDAY).into(),
+                };
+                Some((title, body.into_any_element(), footer.into_any_element()))
             }
             ProfileDialog::PersonalChannel => {
                 let session = self.session()?;

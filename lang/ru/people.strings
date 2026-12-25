@@ -380,7 +380,6 @@
 "qro_people_restrict_members" = "Ограничивать участников";
 "qro_people_restricted_until" = "Ограничен до";
 "qro_people_retake" = "Переснять";
-"qro_people_retry" = "Повторить";
 "qro_people_rights" = "Права ({summary})";
 "qro_people_rights_are_still_loading" = "Права ещё загружаются";
 "qro_people_saturation" = "Насыщенность";

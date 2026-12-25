@@ -16,7 +16,9 @@ impl GiftMarketPurpose {
             | Self::CloseAuction
             | Self::PlaceBid { .. }
             | Self::IncreaseBid { .. }
-            | Self::Craft => RequestKind::UserAction,
+            | Self::Craft
+            | Self::SendOffer
+            | Self::AnswerOffer => RequestKind::UserAction,
         }
     }
 }

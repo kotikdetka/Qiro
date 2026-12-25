@@ -14,6 +14,8 @@ pub struct SupergroupProfileFacts {
     /// TDLib 1.8.70 `community_id`: the community the chat was added to,
     /// 0 for none.
     pub community_id: i64,
+    /// `main_profile_tab`: the tab a channel's profile opens on.
+    pub main_profile_tab: Option<crate::profile_tab::ProfileTab>,
 }
 
 impl SupergroupProfileFacts {
@@ -25,6 +27,9 @@ impl SupergroupProfileFacts {
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
             community_id: super::int53_or_zero(info.and_then(|info| info.get("community_id"))),
+            main_profile_tab: crate::profile_tab::ProfileTab::from_value(
+                info.and_then(|info| info.get("main_profile_tab")),
+            ),
         }
     }
 }
@@ -38,6 +43,7 @@ mod tests {
     fn reads_the_location_and_the_gift_flag() {
         let info = json!({
             "can_send_gift": true,
+            "main_profile_tab": {"@type": "profileTabLinks"},
             "location": {
                 "@type": "chatLocation",
                 "location": {"latitude": 51.5, "longitude": -0.12},
@@ -46,6 +52,10 @@ mod tests {
         });
         let facts = SupergroupProfileFacts::parse(Some(&info));
         assert!(facts.can_send_gift);
+        assert_eq!(
+            facts.main_profile_tab,
+            Some(crate::profile_tab::ProfileTab::Links)
+        );
         let location = facts.location.unwrap_or_default();
         assert_eq!(location.address, "London");
         assert_eq!(location.point_e6, Some((51_500_000, -120_000)));

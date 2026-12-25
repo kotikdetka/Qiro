@@ -179,6 +179,13 @@ pub enum BotsPurpose {
     AcceptOauthRequest,
     /// `declineOauthRequest`: nobody waits for its answer.
     DeclineOauthRequest,
+    /// `getBotMediaPreviews`, or `getBotMediaPreviewInfo` for your own bot;
+    /// `bots.previews` holds the stage of this and the next two.
+    LoadMediaPreviews,
+    /// `addBotMediaPreview` and `editBotMediaPreview`.
+    PublishMediaPreview,
+    /// `deleteBotMediaPreviews` and `reorderBotMediaPreviews`. Answer `ok`.
+    SaveMediaPreviews,
 }
 
 flat_purposes!(Bots(BotsPurpose) {

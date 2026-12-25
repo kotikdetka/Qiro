@@ -74,6 +74,43 @@ fn party_title(inner: &ServiceAction, session: Option<&Session>) -> Option<Strin
     Some(tr_with(key, &[("user", &session.sender_label(who))]))
 }
 
+/// An offer's card says it all under the picture: who offers what, then how
+/// it stands. With the same text for a screen reader.
+fn offer_lines(
+    inner: &ServiceAction,
+    outgoing: bool,
+    card: &GiftCard,
+    now: i64,
+) -> Option<(String, Div)> {
+    let (ServiceAction::GiftOffer { state, .. }, Some(offer)) = (inner, card.offer.as_deref())
+    else {
+        return None;
+    };
+    let cost = crate::ui::gift_offers::offer_cost(offer.price);
+    let name = offer.gift.full_name();
+    let what = if outgoing {
+        tr_with(
+            keys::ACTION_GIFT_OFFER_YOU,
+            &[("cost", &cost), ("name", &name)],
+        )
+    } else {
+        tr_with(keys::ACTION_GIFT_OFFER_INCOMING, &[("amount", &cost)])
+    };
+    let (stands, time) = qiro::gift_market::offer_state_line(*state, offer.ends, now);
+    let label = format!("{what} {stands}");
+    let lines = div()
+        .mt(px(14.))
+        .flex()
+        .flex_col()
+        .gap(px(14.))
+        .text_size(px(14.5))
+        .line_height(px(20.))
+        .text_center()
+        .child(crate::ui::gift_craft_ui::with_bold(what, &[&cost, &name]))
+        .child(crate::ui::gift_craft_ui::with_bold(stands, &[&time]));
+    Some((label, lines))
+}
+
 /// The sender's comment as their message: their avatar, then a bubble whose
 /// tail points at it.
 fn comment_bubble(
@@ -254,6 +291,7 @@ pub(in crate::ui) fn gift_card_of(
 pub(in crate::ui) fn gift_card_element(
     row_id: u64,
     inner: &ServiceAction,
+    outgoing: bool,
     card: &GiftCard,
     playing: Option<crate::ui::sticker_player::StickerView>,
     symbol: Option<Arc<RenderImage>>,
@@ -310,7 +348,12 @@ pub(in crate::ui) fn gift_card_element(
         GiftCardKind::Regular | GiftCardKind::Collectible => &[],
         _ => card.facts.as_slice(),
     };
-    let label = format!("{title}, {subtitle}");
+    let offer = offer_lines(inner, outgoing, card, qiro::local_time::now_unix());
+    let label = match &offer {
+        Some((label, _)) => label.clone(),
+        None => format!("{title}, {subtitle}"),
+    };
+    let plain = offer.is_none();
     let card_box = base
         .relative()
         .w(px(CARD_WIDTH))
@@ -337,23 +380,28 @@ pub(in crate::ui) fn gift_card_element(
                 fallback,
             ),
         })
-        .child(
-            div()
-                .mt(px(14.))
-                .text_size(px(16.))
-                .line_height(px(21.))
-                .font_semibold()
-                .text_center()
-                .child(title),
-        )
-        .child(
-            div()
-                .text_size(px(14.5))
-                .line_height(px(20.))
-                .text_center()
-                .text_color(sub_fg)
-                .child(subtitle),
-        )
+        .children(offer.map(|(_, lines)| lines))
+        .when(plain, |t| {
+            t.child(
+                div()
+                    .mt(px(14.))
+                    .text_size(px(16.))
+                    .line_height(px(21.))
+                    .font_semibold()
+                    .text_center()
+                    .child(title),
+            )
+        })
+        .when(plain, |t| {
+            t.child(
+                div()
+                    .text_size(px(14.5))
+                    .line_height(px(20.))
+                    .text_center()
+                    .text_color(sub_fg)
+                    .child(subtitle),
+            )
+        })
         .when(!card.text.is_empty(), |t| {
             // A giveaway's text describes its prize: nobody said it.
             if from_giveaway {

@@ -364,7 +364,7 @@ impl QiroApp {
                 body = body.child(
                     div().flex().justify_center().child(
                         Button::new("earn-boost-link-retry")
-                            .label(tr(keys::Q_CHAT_RETRY))
+                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
                             .secondary()
                             .small()
                             .rounded_full()

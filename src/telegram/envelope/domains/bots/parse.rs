@@ -186,6 +186,39 @@ pub(crate) fn parse_bots_payload(
                 .and_then(|period| i32::try_from(period).ok())
                 .unwrap_or(0),
         })),
+        "botMediaPreviews" | "botMediaPreviewInfo" => {
+            let mut files = Vec::new();
+            let previews = value
+                .get("previews")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .map(|preview| parse_story_content(preview.get("content"), &mut files))
+                .collect();
+            let languages = value
+                .get("language_codes")
+                .and_then(Value::as_array)
+                .map(|codes| {
+                    codes
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_string)
+                        .collect()
+                });
+            Ok(EnvelopePayload::Bots(BotsPayload::MediaPreviews {
+                previews,
+                languages,
+                files,
+            }))
+        }
+        "botMediaPreview" => {
+            let mut files = Vec::new();
+            let preview = parse_story_content(value.get("content"), &mut files);
+            Ok(EnvelopePayload::Bots(BotsPayload::MediaPreview {
+                preview,
+                files,
+            }))
+        }
         _ => return Ok(None),
     };
     payload.map(Some)

@@ -36,6 +36,24 @@ fn regular_gift(id: &str, stars: i64, can_be_deleted: bool) -> Value {
             "@type": "gift", "id": "9", "star_count": stars}}})
 }
 
+/// A collectible that still says who gifted it (`QIRO_DEMO_GIFT_DELETE=details`).
+fn unique_gift() -> Value {
+    let mut listed = super::gift_market_demo::listing(1204, 0, 0, 0);
+    let mut gift = listed.get_mut("gift").map(Value::take).unwrap_or_default();
+    if let Some(gift) = gift.as_object_mut() {
+        gift.insert(
+            "original_details".into(),
+            json!({"@type": "upgradedGiftOriginalDetails", "date": 1_760_000_000,
+                "sender_id": {"@type": "messageSenderUser", "user_id": 503},
+                "receiver_id": {"@type": "messageSenderUser", "user_id": ME},
+                "text": {"@type": "formattedText", "text": "Happy birthday!", "entities": []}}),
+        );
+    }
+    json!({"@type": "receivedGift", "received_gift_id": DELETABLE, "date": 1_760_000_000,
+        "is_saved": true, "drop_original_details_star_count": 25,
+        "gift": {"@type": "sentGiftUpgraded", "gift": gift}})
+}
+
 /// The channel of `QIRO_DEMO_GIFT_DELETE=channel`, created by the user.
 pub(super) const CHANNEL: i64 = -1_002_000_000_777;
 /// A second channel where the user is only an admin.
@@ -64,6 +82,9 @@ pub(super) fn seed_gift_delete_session(sink: Arc<MemorySink>) -> Session {
     hub.received.total = 2;
     hub.received.page = qiro::premium_hub::page_stage::PageStage::Ready;
     hub.received.view.select(Some(DELETABLE.into()));
+    if channel.as_deref() == Some("details") {
+        hub.received.rows = parse_received_gift(&unique_gift()).into_iter().collect();
+    }
     session
 }
 

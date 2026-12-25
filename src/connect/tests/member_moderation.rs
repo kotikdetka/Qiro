@@ -535,3 +535,33 @@ fn a_failed_owner_lookup_is_reported() {
         Some(OwnerLookup::Failed(_))
     ));
 }
+
+#[test]
+fn a_reaction_is_reported_only_when_the_message_allows_it() {
+    let (mut driver, recorder, sink, seq) = group_driver();
+    feed(&mut driver, &seq, &sink, GROUP_CHAT);
+    feed(&mut driver, &seq, &sink, MESSAGE);
+    let sender = MessageSender::User { user_id: 8 };
+    assert!(
+        driver
+            .report_message_reactions(ChatId(-100), MessageId(50), sender)
+            .is_err()
+    );
+    driver
+        .fetch_message_menu_actions(ChatId(-100), MessageId(50))
+        .unwrap();
+    answer(
+        &mut driver,
+        &recorder,
+        &seq,
+        &sink,
+        "getMessageProperties",
+        r#"{"@type":"messageProperties","can_report_reactions":true}"#,
+    );
+    driver
+        .report_message_reactions(ChatId(-100), MessageId(50), sender)
+        .unwrap();
+    let sent = sent_request(&recorder, "reportMessageReactions");
+    assert_eq!(sent["message_id"], 50);
+    assert_eq!(sent["sender_id"]["user_id"], 8);
+}

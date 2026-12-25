@@ -66,6 +66,16 @@
 "lng_todo_create_premium" = "Only subscribers of {link} can create Checklists.";
 "lng_todo_mark_premium" = "Only subscribers of {link} can mark tasks as done.";
 "lng_todo_premium_link" = "Telegram Premium";
+"lng_unconfirmed_auth_connections#one" = "We detected {count} new connection to your account. Was this you?";
+"lng_unconfirmed_auth_connections#other" = "We detected {count} new connections to your account. Was this you?";
+"lng_unconfirmed_auth_connections_denied" = "Access Revoked";
+"lng_unconfirmed_auth_title_bot" = "A bot just got access to your messages!";
+"lng_unconfirmed_auth_single_bot" = "{bot} connected to your account from {from}. Was this you?";
+"lng_unconfirmed_auth_confirmed_bot" = "New Bot Allowed";
+"lng_unconfirmed_auth_confirmed_bot_message" = "You can manage your connected bot in {link}.";
+"lng_unconfirmed_auth_denied_title_bot" = "Bot Disconnected";
+"lng_unconfirmed_auth_denied_single_bot" = "We have disconnected the bot connected from {country}.";
+"lng_unconfirmed_auth_denied_warning_bot" = "Only connect bots you trust. Connected bots can access your messages and act on your behalf!";
 "lng_unconfirmed_auth_confirm" = "Yes, it’s me";
 "lng_unconfirmed_auth_denied_warning" = "Never send your login code to anyone or you can lose your Telegram account!";
 "lng_unconfirmed_auth_deny" = "No, it’s not me!";

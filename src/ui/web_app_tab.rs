@@ -147,7 +147,7 @@ impl QiroApp {
             if grossing.error().is_some() {
                 block = block.child(
                     Button::new("search-apps-retry")
-                        .label(tr(keys::Q_MEDIA_RETRY))
+                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                         .secondary()
                         .rounded_full()
                         .small()

@@ -7,10 +7,11 @@ use crate::telegram::envelope::{ChatFolderSpec, ChatKind};
 use crate::telegram::requests::{
     ArchiveChatListSettings, add_chat_to_list, add_chat_to_list_value, clear_recently_found_chats,
     create_chat_folder, create_private_chat, delete_chat, delete_chat_folder, delete_chat_history,
-    edit_chat_folder, get_archive_chat_list_settings, get_chat_folder, get_chat_lists_to_add_chat,
-    leave_chat, load_chats_list, read_chat_list, remove_chat_action_bar, reorder_chat_folders,
-    report_chat, set_archive_chat_list_settings, set_pinned_chats, toggle_chat_folder_tags,
-    toggle_chat_is_marked_as_unread, toggle_chat_is_pinned, view_messages,
+    delete_chat_messages_by_date, edit_chat_folder, get_archive_chat_list_settings,
+    get_chat_folder, get_chat_lists_to_add_chat, leave_chat, load_chats_list, read_chat_list,
+    remove_chat_action_bar, reorder_chat_folders, report_chat, set_archive_chat_list_settings,
+    set_pinned_chats, toggle_chat_folder_tags, toggle_chat_is_marked_as_unread,
+    toggle_chat_is_pinned, view_messages,
 };
 
 mod folders;
@@ -562,6 +563,27 @@ impl<S: JsonSender> ConnectDriver<S> {
             return Err(err);
         }
         Ok(Some(extra))
+    }
+
+    /// Delete what was sent in a private chat on the days `first..=last`
+    /// (local day numbers). TDLib takes no secret chat here.
+    pub fn delete_chat_days(
+        &mut self,
+        chat_id: ChatId,
+        (first, last): (i64, i64),
+        revoke: bool,
+    ) -> Result<Option<RequestId>, ConnectSendError> {
+        if !self.chats_path_active() || !self.session.can_delete_chat_days(chat_id) {
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        let purpose = RequestPurpose::DeleteChatHistory;
+        if self.session.requests.has_purpose_for_chat(purpose, chat_id) {
+            return Ok(None);
+        }
+        let dates = crate::search_filters::days_dates(first, last);
+        let extra = self.session.request(purpose, Some(chat_id));
+        let json = delete_chat_messages_by_date(extra, chat_id.0, dates, revoke);
+        self.send_json_request(extra, &json).map(Some)
     }
 
     /// Slice CL1: remove a chat from the chat list the way Telegram X

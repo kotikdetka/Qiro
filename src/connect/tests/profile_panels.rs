@@ -102,20 +102,36 @@ fn main_profile_tab_request_goes_out() {
     let recorder = Arc::new(RecordingSender::new());
     let seq = AtomicU64::new(0);
     let mut driver = ready_driver(&recorder, prepared, &sink, &seq);
+    use crate::profile_tab::ProfileTab;
+    driver.session.my_user_id = Some(7);
+    // Telegram lets you put only Posts or Gifts first in your own profile.
     assert!(
         driver
-            .set_main_profile_tab(crate::profile_tab::ProfileTab::Files)
-            .is_ok()
+            .set_main_profile_tab(ChatId(7), ProfileTab::Files)
+            .is_err()
     );
-    let sent = recorder.snapshot();
-    assert_eq!(
-        sent.iter()
-            .filter(
-                |j| j.contains(r#""@type":"setMainProfileTab""#) && j.contains("profileTabFiles")
-            )
-            .count(),
-        1
+    driver
+        .set_main_profile_tab(ChatId(7), ProfileTab::Gifts)
+        .unwrap();
+    let own = sent_request(&recorder, "setMainProfileTab");
+    assert_eq!(own["main_profile_tab"]["@type"], "profileTabGifts");
+
+    // Any tab of a channel, for who may change its info.
+    let channel = r#"{"@type":"updateNewChat","chat":{"id":-200,"title":"News","type":{"@type":"chatTypeSupergroup","supergroup_id":200,"is_channel":true},"unread_count":0}}"#;
+    ingest(&mut driver, channel, &seq, &sink);
+    assert!(
+        driver
+            .set_main_profile_tab(ChatId(-200), ProfileTab::Files)
+            .is_err()
     );
+    let creator = r#"{"@type":"updateSupergroup","supergroup":{"@type":"supergroup","id":200,"is_channel":true,"status":{"@type":"chatMemberStatusCreator","is_member":true}}}"#;
+    ingest(&mut driver, creator, &seq, &sink);
+    driver
+        .set_main_profile_tab(ChatId(-200), ProfileTab::Files)
+        .unwrap();
+    let theirs = sent_request(&recorder, "setSupergroupMainProfileTab");
+    assert_eq!(theirs["supergroup_id"], 200);
+    assert_eq!(theirs["main_profile_tab"]["@type"], "profileTabFiles");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -244,4 +260,76 @@ fn a_refused_personal_chats_ask_is_a_failed_list() {
         Some(ProfileChatsFetch::Failed(_))
     ));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_birthday_is_suggested_only_to_who_has_none() {
+    let (dir, prepared) = prepared_tmp(&MemorySecretStore::new());
+    let sink: Arc<dyn DiagnosticSink> = Arc::new(MemorySink::new());
+    let recorder = Arc::new(RecordingSender::new());
+    let seq = AtomicU64::new(0);
+    let mut driver = ready_driver(&recorder, prepared, &sink, &seq);
+    ingest(
+        &mut driver,
+        r#"{"@type":"updateUser","user":{"@type":"user","id":31,"first_name":"Ann","type":{"@type":"userTypeRegular"}}}"#,
+        &seq,
+        &sink,
+    );
+    // Their profile is not known yet.
+    assert!(
+        driver
+            .suggest_user_birthdate(31, (9, 10, Some(1990)))
+            .is_err()
+    );
+    ingest(
+        &mut driver,
+        r#"{"@type":"updateUserFullInfo","user_id":31,"user_full_info":{"@type":"userFullInfo"}}"#,
+        &seq,
+        &sink,
+    );
+    assert!(driver.suggest_user_birthdate(31, (32, 1, None)).is_err());
+    driver
+        .suggest_user_birthdate(31, (9, 10, Some(1990)))
+        .unwrap();
+    let sent = sent_request(&recorder, "suggestUserBirthdate");
+    assert_eq!(sent["user_id"], 31);
+    assert_eq!(sent["birthdate"]["day"], 9);
+    assert_eq!(sent["birthdate"]["month"], 10);
+    assert_eq!(sent["birthdate"]["year"], 1990);
+    ingest(
+        &mut driver,
+        r#"{"@type":"updateUserFullInfo","user_id":31,"user_full_info":{"@type":"userFullInfo","birthdate":{"@type":"birthdate","day":1,"month":2,"year":0}}}"#,
+        &seq,
+        &sink,
+    );
+    assert!(driver.suggest_user_birthdate(31, (9, 10, None)).is_err());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_transcript_is_rated_once() {
+    let (dir, prepared) = prepared_tmp(&MemorySecretStore::new());
+    let sink: Arc<dyn DiagnosticSink> = Arc::new(MemorySink::new());
+    let recorder = Arc::new(RecordingSender::new());
+    let seq = AtomicU64::new(0);
+    let mut driver = ready_driver(&recorder, prepared, &sink, &seq);
+    for json in [
+        r#"{"@type":"updateNewChat","chat":{"id":11,"title":"Ann","type":{"@type":"chatTypePrivate","user_id":11},"unread_count":0}}"#,
+        r#"{"@type":"updateNewMessage","message":{"id":90,"chat_id":11,"is_outgoing":false,"content":{"@type":"messageVoiceNote","voice_note":{"@type":"voiceNote","duration":3,"waveform":"","mime_type":"audio/ogg","speech_recognition_result":{"@type":"speechRecognitionResultText","text":"hello"},"voice":{"@type":"file","id":81,"size":10,"local":{"@type":"localFile"},"remote":{"@type":"remoteFile"}}},"is_listened":false}}}"#,
+    ] {
+        ingest(&mut driver, json, &seq, &sink);
+    }
+    let message = crate::ids::MessageId(90);
+    driver
+        .rate_speech_recognition(ChatId(11), message, true)
+        .unwrap();
+    let sent = sent_request(&recorder, "rateSpeechRecognition");
+    assert_eq!(sent["message_id"], 90);
+    assert_eq!(sent["is_good"], true);
+    assert!(
+        driver
+            .rate_speech_recognition(ChatId(11), message, false)
+            .is_err()
+    );
+    let _ = std::fs::remove_dir_all(dir);
 }

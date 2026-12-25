@@ -14,6 +14,7 @@ use crate::lang::{keys, tr, tr_with};
 mod auction;
 mod auction_text;
 mod craft;
+mod offer;
 mod prefs;
 mod resale;
 mod state;
@@ -24,6 +25,7 @@ mod traits;
 pub use auction::*;
 pub use auction_text::*;
 pub use craft::*;
+pub use offer::*;
 pub use prefs::*;
 pub use resale::*;
 pub use state::*;
@@ -60,6 +62,10 @@ pub enum GiftMarketPurpose {
     GiftsForCrafting { gift_id: i64 },
     /// `craftGift`. Answer `craftGiftResult*`.
     Craft,
+    /// `sendGiftPurchaseOffer`. Answer `ok`.
+    SendOffer,
+    /// `processGiftPurchaseOffer`. Answer `ok`.
+    AnswerOffer,
 }
 
 /// Updates and answers of this feature (in `PaymentsPayload`).
@@ -128,6 +134,8 @@ pub fn error_note(purpose: GiftMarketPurpose, reason: &str) -> String {
         }
         GiftMarketPurpose::PlaceBid { .. } => tr(keys::Q_CORE_PLACE_THE_BID),
         GiftMarketPurpose::IncreaseBid { .. } => tr(keys::Q_CORE_RAISE_THE_BID),
+        GiftMarketPurpose::SendOffer => tr(keys::Q_CORE_SEND_THE_OFFER),
+        GiftMarketPurpose::AnswerOffer => tr(keys::Q_CORE_ANSWER_THE_OFFER),
         GiftMarketPurpose::AcquiredGifts { .. } => tr(keys::Q_CORE_LOAD_THE_BOUGHT_GIFTS),
         GiftMarketPurpose::UpgradePreview { .. } => tr(keys::Q_CORE_LOAD_THE_GIFT_VARIANTS),
         GiftMarketPurpose::GiftsForCrafting { .. } => tr(keys::Q_CORE_LOAD_THE_GIFTS_FOR_CRAFTING),

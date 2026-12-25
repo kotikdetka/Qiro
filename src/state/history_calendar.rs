@@ -72,6 +72,55 @@ pub enum CalendarPage {
     Days,
     /// The month and year drums, on this month; Show or Cancel leaves it.
     Choose(YearMonth),
+    /// Choosing the days whose messages to delete; Cancel leaves it.
+    Select(DaySelection),
+}
+
+/// The days chosen in the calendar (local day numbers).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DaySelection {
+    Empty,
+    /// One day: the next one pressed ends the range.
+    Started(i64),
+    /// From the day it began on to the last one, either way round.
+    Range {
+        start: i64,
+        end: i64,
+    },
+}
+
+impl DaySelection {
+    /// A press on `day`: it ends a range just started (Shift: any range),
+    /// or starts another.
+    pub fn press(self, day: i64, shift: bool) -> Self {
+        match self {
+            Self::Started(start) => Self::Range { start, end: day },
+            Self::Range { start, .. } if shift => Self::Range { start, end: day },
+            _ => Self::Started(day),
+        }
+    }
+
+    /// The pressed pointer came over `day`.
+    pub fn drag(self, day: i64) -> Self {
+        match self {
+            Self::Started(start) if start != day => Self::Range { start, end: day },
+            Self::Range { start, .. } => Self::Range { start, end: day },
+            _ => self,
+        }
+    }
+
+    /// The first and the last day.
+    pub fn days(self) -> Option<(i64, i64)> {
+        match self {
+            Self::Empty => None,
+            Self::Started(day) => Some((day, day)),
+            Self::Range { start, end } => Some((start.min(end), start.max(end))),
+        }
+    }
+
+    pub fn count(self) -> i64 {
+        self.days().map_or(0, |(first, last)| last - first + 1)
+    }
 }
 
 /// One open calendar box.
@@ -195,7 +244,20 @@ impl HistoryCalendar {
 
     pub fn show_month(&mut self, month: YearMonth) {
         self.month = month;
-        self.page = CalendarPage::Days;
+        if !matches!(self.page, CalendarPage::Select(_)) {
+            self.page = CalendarPage::Days;
+        }
+    }
+}
+
+impl Session {
+    /// The history calendar can delete whole days: Telegram offers it in a
+    /// chat with a person.
+    pub fn can_delete_chat_days(&self, chat_id: ChatId) -> bool {
+        self.chats.get(&chat_id.0).is_some_and(|chat| {
+            matches!(chat.kind, ChatKind::Private { .. })
+                && (chat.can_be_deleted_only_for_self || chat.can_be_deleted_for_all_users)
+        })
     }
 }
 
@@ -216,6 +278,31 @@ mod tests {
     fn calendar() -> HistoryCalendar {
         // 2026-10-08 12:00 UTC-ish; the exact zone does not matter below.
         HistoryCalendar::new(ChatId(1), SearchMediaKind::Media, 1_791_460_800)
+    }
+
+    #[test]
+    fn a_second_press_ends_the_range_and_a_third_starts_anew() {
+        let one = DaySelection::Empty.press(10, false);
+        assert_eq!((one.days(), one.count()), (Some((10, 10)), 1));
+        let range = one.press(7, false);
+        assert_eq!((range.days(), range.count()), (Some((7, 10)), 4));
+        assert_eq!(range.press(12, true).days(), Some((10, 12)));
+        assert_eq!(range.press(12, false), DaySelection::Started(12));
+        assert_eq!(one.drag(10), one);
+        assert_eq!(one.drag(12).drag(14).days(), Some((10, 14)));
+        assert_eq!(DaySelection::Empty.drag(3).count(), 0);
+    }
+
+    #[test]
+    fn turning_the_month_keeps_the_chosen_days() {
+        let mut c = calendar();
+        let page = CalendarPage::Select(DaySelection::Started(3));
+        c.page = page;
+        c.show_month(c.month.prev());
+        assert_eq!(c.page, page);
+        c.page = CalendarPage::Choose(c.month);
+        c.show_month(c.month.prev());
+        assert_eq!(c.page, CalendarPage::Days);
     }
 
     #[test]

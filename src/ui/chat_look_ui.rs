@@ -581,7 +581,7 @@ impl QiroApp {
                     .child(div().text_xs().text_color(muted).child(error))
                     .child(
                         Button::new("chat-look-wallpaper-retry")
-                            .label(tr(keys::Q_MONEY_RETRY))
+                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
                             .secondary()
                             .small()
                             .rounded_full()

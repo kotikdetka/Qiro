@@ -315,7 +315,7 @@ impl QiroApp {
                             .secondary()
                             .small()
                             .rounded_full()
-                            .label(tr(keys::Q_LOCATION_VENUES_RETRY))
+                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.location_retry_venues(cx);
                             })),

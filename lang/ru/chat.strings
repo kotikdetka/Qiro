@@ -337,7 +337,6 @@
 "qro_chat_results_for" = "Результаты: {subject}";
 "qro_chat_results_for_2" = "Результаты: {subject} · {jump_note}";
 "qro_chat_retract_vote" = "Отозвать голос";
-"qro_chat_retry" = "Повторить";
 "qro_chat_retrying_send" = "Повторная отправка…";
 "qro_chat_rewrite" = "✨ Переписать";
 "qro_chat_rewrite_rich" = "✨ Переписать с оформлением";

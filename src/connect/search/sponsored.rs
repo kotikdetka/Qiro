@@ -198,28 +198,4 @@ impl<S: JsonSender> ConnectDriver<S> {
             }
         }
     }
-
-    /// `viewSponsoredChat` (TDLib 1.8.67): the user fully viewed a sponsored
-    /// chat. The unique id comes from `sponsoredChat` search results.
-    pub fn view_sponsored_chat(
-        &mut self,
-        sponsored_chat_unique_id: i64,
-    ) -> Result<RequestId, ConnectSendError> {
-        if !self.chats_path_active() {
-            return Err(ConnectSendError::InvalidRequest);
-        }
-        let extra = self
-            .session
-            .request(RequestPurpose::ViewSponsoredChat, None);
-        match self
-            .sender
-            .send_json(&view_sponsored_chat(extra, sponsored_chat_unique_id))
-        {
-            Ok(()) => Ok(extra),
-            Err(err) => {
-                self.session.requests.take(extra);
-                Err(err)
-            }
-        }
-    }
 }

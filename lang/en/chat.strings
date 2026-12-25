@@ -469,7 +469,6 @@
 "qro_chat_results_for" = "Results for {subject}";
 "qro_chat_results_for_2" = "Results for {subject} · {jump_note}";
 "qro_chat_retract_vote" = "Retract vote";
-"qro_chat_retry" = "Retry";
 "qro_chat_retrying_send" = "retrying send…";
 "qro_chat_rewrite" = "✨ Rewrite";
 "qro_chat_rewrite_rich" = "✨ Rewrite rich";

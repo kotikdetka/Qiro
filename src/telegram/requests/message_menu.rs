@@ -159,6 +159,40 @@ pub fn delete_message_reactions_from_sender(
     .to_string()
 }
 
+/// `reportMessageReactions chat_id message_id sender_id = Ok` (schema line
+/// 17740): "Report reaction" (`messageProperties.can_report_reactions`).
+pub fn report_message_reactions(
+    extra: RequestId,
+    chat_id: ChatId,
+    message_id: MessageId,
+    sender: &Value,
+) -> String {
+    json!({
+        "@type": "reportMessageReactions",
+        "@extra": extra.as_extra(),
+        "chat_id": chat_id.0,
+        "message_id": message_id.0,
+        "sender_id": sender,
+    })
+    .to_string()
+}
+
+/// `deleteAllRecentMessageReactionsFromSender chat_id sender_id = Ok`
+/// (schema line 14473): the delete box's "Delete all reactions".
+pub fn delete_all_recent_reactions_from_user(
+    extra: RequestId,
+    chat_id: ChatId,
+    user_id: i64,
+) -> String {
+    json!({
+        "@type": "deleteAllRecentMessageReactionsFromSender",
+        "@extra": extra.as_extra(),
+        "chat_id": chat_id.0,
+        "sender_id": { "@type": "messageSenderUser", "user_id": user_id },
+    })
+    .to_string()
+}
+
 /// `reportSupergroupSpam supergroup_id:int53 message_ids:vector<int53> =
 /// Ok` (schema 1.8.67, line 15226): the admin "Report Spam" checkbox.
 pub fn report_supergroup_spam(

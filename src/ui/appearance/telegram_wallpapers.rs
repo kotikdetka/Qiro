@@ -48,7 +48,7 @@ impl QiroApp {
             None if list_error.is_some() => {
                 grid = grid.child(
                     Button::new("appearance-tg-wallpaper-retry")
-                        .label(tr(keys::Q_MONEY_RETRY))
+                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                         .small()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(live) = this.live.as_mut() {

@@ -113,6 +113,17 @@ impl Session {
                     );
                 }
             }
+            SearchPayload::SponsoredChats(ads) => {
+                if self.search.search.awaits(pending)
+                    && pending.map(|p| p.purpose) == Some(RequestPurpose::GetSponsoredChats)
+                {
+                    self.search
+                        .search
+                        .sponsored
+                        .found
+                        .answered(pending.map(|p| p.id), ads);
+                }
+            }
             SearchPayload::MessageCalendar { days, .. } => {
                 self.apply_message_calendar(days, pending);
             }

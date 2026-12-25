@@ -197,7 +197,7 @@ impl Session {
                     &[("err", &error_reason(err))],
                 ));
             }
-            Some(RequestPurpose::ReportSupergroupSpam) => {
+            Some(RequestPurpose::ReportSupergroupSpam | RequestPurpose::ReportMessageReactions) => {
                 self.messages.message_action_note.push(tr_with(
                     keys::Q_CORE_COULD_NOT_REPORT_THE_SPAM,
                     &[("err", &error_reason(err))],
@@ -268,7 +268,7 @@ impl Session {
                         tr(keys::Q_CORE_COULD_NOT_DELETE_THE_ITEM),
                     ));
             }
-            Some(RequestPurpose::MarkChecklistTasks) => {
+            Some(RequestPurpose::MarkChecklistTasks | RequestPurpose::EditChecklist) => {
                 self.messages
                     .message_action_note
                     .push(call_request_error_line(

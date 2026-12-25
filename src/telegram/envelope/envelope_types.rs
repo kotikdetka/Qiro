@@ -205,6 +205,8 @@ pub struct MessageActions {
     pub can_report_supergroup_spam: bool,
     /// An admin may delete other members' reactions on it.
     pub can_delete_reactions: bool,
+    /// Reactions on it may be reported (`reportMessageReactions`).
+    pub can_report_reactions: bool,
     /// A scheduled message may be rescheduled or sent now.
     pub can_edit_scheduling_state: bool,
     /// B15: `getPollVoteStatistics` works (poll creator / admin view).

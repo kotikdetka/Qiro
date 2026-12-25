@@ -409,7 +409,6 @@
 "qro_media_restart_bot" = "Перезапустить бота";
 "qro_media_result" = "Результат";
 "qro_media_resume" = "Продолжить";
-"qro_media_retry" = "Повторить";
 "qro_media_save_story" = "Сохранить историю";
 "qro_media_saved" = "Сохранено.";
 "qro_media_saved_to" = "Сохранено: {display}";
@@ -661,7 +660,6 @@
 "qro_media_story_who_sees" = "Кто увидит";
 "qro_media_story_privacy_close_short" = "Близкие";
 "qro_media_story_keep_for" = "Сколько держать";
-"qro_media_story_hours" = "{hours} ч";
 "qro_media_story_keep_in_profile" = "Оставить в профиле";
 "qro_media_story_protect" = "Запретить пересылку и скриншоты";
 "qro_media_story_publish" = "Опубликовать";

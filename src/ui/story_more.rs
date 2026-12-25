@@ -802,7 +802,7 @@ impl QiroApp {
             if failed {
                 buttons = buttons.child(
                     Button::new("story-close-friends-retry")
-                        .label(tr(keys::Q_PEOPLE_RETRY))
+                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.open_close_friends_editor(window, cx);
                         })),

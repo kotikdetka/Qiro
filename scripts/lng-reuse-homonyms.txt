@@ -64,3 +64,7 @@ qro_music_trending the service's chart of tracks; lng_stickers_featured_tab name
 qro_media_edit_name a sticker set's title; lng_stories_album_edit renames a story album
 qro_people_edit_name a bot right and a saved-message tag's name; lng_stories_album_edit renames a story album
 qro_people_edit_name_title title of the box with a person's own name; lng_stories_album_edit renames a story album
+qro_core_offer a verb on a button; lng_gift_offer_table_offer is the noun naming a table row.
+qro_media_emoji_symbols the emoji group of signs; lng_auction_preview_symbols_button is the patterns on a gift.
+qro_misc_preview a link preview; lng_bot_media_previews names a bot's profile tab.
+qro_money_duration how long a referral program lasts; lng_gift_offer_table_duration is the time left to answer an offer.

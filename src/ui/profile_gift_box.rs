@@ -165,6 +165,11 @@ impl QiroApp {
                 cx,
             );
             let table = this.profile_gift_table(&gift, cx);
+            let details = this
+                .session()
+                .and_then(|s| super::gift_extras::original_details_card(s, &gift, false, cx));
+            let upgrade =
+                super::gift_extras::gifted_upgrade_button(&gift, this.profile_gift_owner(), cx);
             let unique = gift.gift.collectible.is_some();
             let markets = unique.then(|| market_buttons(cx));
             let ok = Button::new("profile-gift-ok")
@@ -193,8 +198,10 @@ impl QiroApp {
                             .pt(px(26.))
                             .pb(px(22.))
                             .children(table)
+                            .children(details.map(|card| div().pt(px(12.)).child(card)))
                             .child(div().h(px(16.)).flex_none())
                             .children(markets)
+                            .children(upgrade.map(|b| div().mx(px(-2.)).pb(px(8.)).child(b)))
                             .child(div().mx(px(-2.)).child(ok)),
                     )
                     .into_any_element(),
@@ -243,7 +250,7 @@ impl QiroApp {
             fg,
         )
         .on_click(on_close);
-        let menu = collectible.map(|c| gift_link_menu(c, fg, cx));
+        let menu = collectible.map(|c| self.gift_link_menu(c, fg, cx));
         let cover = div().relative().rounded_t(px(BOX_RADIUS));
         let cover = match look {
             Some(look) => cover.child(look.layer(
@@ -594,45 +601,65 @@ pub(super) fn cover_button(
         .child(icon.size(px(18.)).text_color(ink))
 }
 
-/// ⋮ on the cover: the gift's link, copied or shared.
-fn gift_link_menu(gift: &Collectible, ink: Hsla, cx: &mut Context<QiroApp>) -> AnyElement {
-    let link = format!("https://t.me/nft/{}", gift.name);
-    let app = cx.entity();
-    Button::new("profile-gift-menu")
-        .custom(
-            ButtonCustomVariant::new(cx)
-                .foreground(ink)
-                .hover(ink.opacity(0.14))
-                .active(ink.opacity(0.2)),
-        )
-        .icon(Icon::new(IconName::EllipsisVertical).text_color(ink))
-        .size(px(36.))
-        .rounded(px(18.))
-        .accessibility_label(tr(keys::Q_CHAT_MORE))
-        .dropdown_menu(move |menu, _, _| {
-            let (copy, share) = (link.clone(), link.clone());
-            let (copy_app, share_app) = (app.clone(), app.clone());
-            menu.item(
-                PopupMenuItem::new(tr(keys::CONTEXT_COPY_LINK))
-                    .icon(Icon::empty().path("icons/link.svg"))
-                    .on_click(move |_, _, cx| {
-                        cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()));
-                        copy_app.update(cx, |this, cx| {
-                            this.set_note(StatusNote::info(tr(keys::CHANNEL_PUBLIC_LINK_COPIED)));
-                            cx.notify();
-                        });
-                    }),
+impl QiroApp {
+    /// ⋮ on the cover: the gift's link, copied or shared, and an offer to
+    /// its owner.
+    fn gift_link_menu(&self, gift: &Collectible, ink: Hsla, cx: &mut Context<Self>) -> AnyElement {
+        let offered = self
+            .offer_owner(gift)
+            .map(|_| std::rc::Rc::new(gift.clone()));
+        let link = format!("https://t.me/nft/{}", gift.name);
+        let app = cx.entity();
+        Button::new("profile-gift-menu")
+            .custom(
+                ButtonCustomVariant::new(cx)
+                    .foreground(ink)
+                    .hover(ink.opacity(0.14))
+                    .active(ink.opacity(0.2)),
             )
-            .item(
-                PopupMenuItem::new(tr(keys::PROXY_EDIT_SHARE))
-                    .icon(Icon::empty().path("icons/share-2.svg"))
-                    .on_click(move |_, _, cx| {
-                        let url = format!("https://t.me/share/url?url={share}");
-                        share_app.update(cx, |this, cx| this.open_link(&url, cx));
-                    }),
-            )
-        })
-        .into_any_element()
+            .icon(Icon::new(IconName::EllipsisVertical).text_color(ink))
+            .size(px(36.))
+            .rounded(px(18.))
+            .accessibility_label(tr(keys::Q_CHAT_MORE))
+            .dropdown_menu(move |menu, _, _| {
+                let (copy, share) = (link.clone(), link.clone());
+                let (copy_app, share_app) = (app.clone(), app.clone());
+                let menu = menu
+                    .item(
+                        PopupMenuItem::new(tr(keys::CONTEXT_COPY_LINK))
+                            .icon(Icon::empty().path("icons/link.svg"))
+                            .on_click(move |_, _, cx| {
+                                cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()));
+                                copy_app.update(cx, |this, cx| {
+                                    this.set_note(StatusNote::info(tr(
+                                        keys::CHANNEL_PUBLIC_LINK_COPIED,
+                                    )));
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .item(
+                        PopupMenuItem::new(tr(keys::PROXY_EDIT_SHARE))
+                            .icon(Icon::empty().path("icons/share-2.svg"))
+                            .on_click(move |_, _, cx| {
+                                let url = format!("https://t.me/share/url?url={share}");
+                                share_app.update(cx, |this, cx| this.open_link(&url, cx));
+                            }),
+                    );
+                let Some(gift) = offered.clone() else {
+                    return menu;
+                };
+                let app = app.clone();
+                menu.item(
+                    PopupMenuItem::new(tr(keys::GIFT_OFFER_BUTTON))
+                        .icon(Icon::empty().path("icons/earn.svg"))
+                        .on_click(move |_, window, cx| {
+                            app.update(cx, |this, cx| this.open_gift_offer(&gift, window, cx));
+                        }),
+                )
+            })
+            .into_any_element()
+    }
 }
 
 /// "Portals" and "MRKT": the two gift markets.

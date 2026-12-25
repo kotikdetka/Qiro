@@ -462,7 +462,7 @@ impl QiroApp {
                     .child(
                         div().flex().child(
                             Button::new("folder-menu-retry")
-                                .label(tr(keys::Q_MONEY_RETRY))
+                                .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                 .secondary()
                                 .small()
                                 .rounded_full()

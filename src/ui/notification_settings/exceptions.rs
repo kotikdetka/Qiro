@@ -75,7 +75,7 @@ impl QiroApp {
                 .child(note(cx).child(tr(keys::Q_PREFS_EXCEPTIONS_UNAVAILABLE_REOPEN_THE_DIALOG)))
                 .child(
                     Button::new(format!("scope-exceptions-retry-{scope:?}"))
-                        .label(tr(keys::Q_CHAT_RETRY))
+                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                         .secondary()
                         .rounded_full()
                         .small()

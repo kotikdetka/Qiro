@@ -1,10 +1,11 @@
 use super::super::app::QiroApp;
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::*;
-use qiro::checklist::{CHECKLIST_TASKS_MAX, ChecklistDraft};
+use qiro::checklist::{CHECKLIST_TASKS_MAX, ChecklistDraft, edited_tasks};
 use qiro::ids::{ChatId, MessageId, RequestId};
 use qiro::lang::{keys, tr};
 use qiro::state::{Answer, RequestAcks};
+use qiro::telegram::envelope::Checklist;
 
 /// Where a dialog's Create / Add stands. The dialog stays open, with what
 /// was typed, while its request is out: the matching answer closes it, a
@@ -64,17 +65,18 @@ mod tests {
     }
 }
 
-/// B15: the checklist composer ("New Checklist") or, with `add_to` set, the
-/// "Add Tasks" box for an existing list. Mirrors tdesktop's
+/// B15: the checklist composer ("New Checklist"), the "Add Tasks" box for
+/// an existing list or the edit of one ([`ChecklistMode`]). Mirrors tdesktop's
 /// `EditTodoListBox`: a title, a task list that grows as you type, and the
 /// "Allow Others to Add Tasks" / "Allow Others to Mark As Done" switches.
 /// Text areas are created when the dialog opens (the rows are dynamic);
 /// "Create" freezes them into a validated [`ChecklistDraft`].
 pub struct ChecklistDialog {
-    /// `Some` = adding tasks to this message's checklist.
-    pub(crate) add_to: Option<(ChatId, MessageId)>,
+    pub(crate) mode: ChecklistMode,
     pub(crate) title_input: Entity<TextareaState>,
     pub(crate) task_inputs: Vec<Entity<TextareaState>>,
+    /// The id each row's task came with, by row; rows past the end are new.
+    row_ids: Vec<i32>,
     pub(crate) others: OthersMay,
     /// Whether Create / Add is out (`checklists.rs`).
     pub(crate) send: DialogSend,
@@ -88,32 +90,65 @@ pub struct ChecklistDialog {
     pub(crate) focus_on_mount: Option<Entity<TextareaState>>,
 }
 
+/// What the box is for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum ChecklistMode {
+    New,
+    /// "Add Tasks" to this message's checklist.
+    AddTo(ChatId, MessageId),
+    /// "Edit" of this message's checklist, as it was when the box opened.
+    Edit(ChatId, MessageId, Box<Checklist>),
+}
+
 /// What other members may do with the list: the two switches, one value.
-#[derive(Debug, Default, Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub struct OthersMay {
     pub(crate) add_tasks: bool,
     pub(crate) mark_tasks: bool,
 }
 
 impl ChecklistDialog {
-    pub(crate) fn new(
-        add_to: Option<(ChatId, MessageId)>,
-        window: &mut Window,
-        cx: &mut Context<QiroApp>,
-    ) -> Self {
+    pub(crate) fn new(mode: ChecklistMode, window: &mut Window, cx: &mut Context<QiroApp>) -> Self {
         let title_input = Self::textarea(window, cx, tr(keys::Q_MEDIA_TITLE));
-        let task_inputs = vec![Self::textarea(window, cx, tr(keys::Q_MEDIA_ADD_A_TASK))];
-        let focus_on_mount = if add_to.is_some() {
+        let mut task_inputs = Vec::new();
+        let mut row_ids = Vec::new();
+        // tdesktop starts a new list with both on.
+        let mut others = OthersMay {
+            add_tasks: true,
+            mark_tasks: true,
+        };
+        if let ChecklistMode::Edit(_, _, list) = &mode {
+            title_input.update(cx, |input, cx| {
+                input.set_value(list.title.clone(), window, cx);
+            });
+            for task in &list.tasks {
+                let row = Self::textarea(window, cx, tr(keys::Q_MEDIA_ADD_A_TASK));
+                row.update(cx, |input, cx| {
+                    input.set_value(task.text.clone(), window, cx);
+                });
+                task_inputs.push(row);
+                row_ids.push(task.id);
+            }
+            others = OthersMay {
+                add_tasks: list.others_can_add_tasks,
+                mark_tasks: list.others_can_mark_tasks_as_done,
+            };
+        }
+        if task_inputs.len() < CHECKLIST_TASKS_MAX {
+            task_inputs.push(Self::textarea(window, cx, tr(keys::Q_MEDIA_ADD_A_TASK)));
+        }
+        let focus_on_mount = if matches!(mode, ChecklistMode::AddTo(..)) {
             task_inputs.first().cloned()
         } else {
             Some(title_input.clone())
         };
         let mut dialog = Self {
-            add_to,
+            mode,
             title_input,
             task_inputs,
+            row_ids,
             focus_on_mount,
-            others: OthersMay::default(),
+            others,
             send: DialogSend::Editing,
             error: None,
             watchers: Vec::new(),
@@ -161,6 +196,41 @@ impl ChecklistDialog {
             self.watchers.push(Self::watch(&row, cx));
             self.task_inputs.push(row);
         }
+    }
+
+    /// Take a row out, with the id its task had.
+    pub(crate) fn remove_task_row(&mut self, index: usize) {
+        if index < self.task_inputs.len() {
+            self.task_inputs.remove(index);
+        }
+        if index < self.row_ids.len() {
+            self.row_ids.remove(index);
+        }
+    }
+
+    /// The rows with the ids their tasks came with.
+    pub(crate) fn edited_rows(&self, cx: &App) -> Vec<(Option<i32>, String)> {
+        let ids = self.row_ids.iter().copied().map(Some);
+        ids.chain(std::iter::repeat(None))
+            .zip(self.task_texts(cx))
+            .collect()
+    }
+
+    /// Whether an edit would leave the list as it was.
+    pub(crate) fn unchanged(&self, cx: &App) -> bool {
+        let ChecklistMode::Edit(_, _, list) = &self.mode else {
+            return false;
+        };
+        let rows = self.edited_rows(cx);
+        let tasks = edited_tasks(list, &rows);
+        self.title_input.read(cx).value().trim() == list.title.trim()
+            && self.others.add_tasks == list.others_can_add_tasks
+            && self.others.mark_tasks == list.others_can_mark_tasks_as_done
+            && tasks.len() == list.tasks.len()
+            && tasks
+                .iter()
+                .zip(&list.tasks)
+                .all(|((id, text, _), task)| *id == task.id && *text == task.text.trim())
     }
 
     pub(crate) fn task_texts(&self, cx: &App) -> Vec<String> {

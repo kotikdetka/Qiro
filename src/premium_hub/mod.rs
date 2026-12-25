@@ -392,6 +392,8 @@ pub struct GiftsPage {
     pub total_count: i32,
     pub gifts: Vec<ReceivedGift>,
     pub next_offset: String,
+    /// The channel's admins hear about new gifts.
+    pub notifications: bool,
 }
 
 pub fn parse_received_gifts(value: &Value) -> GiftsPage {
@@ -403,6 +405,7 @@ pub fn parse_received_gifts(value: &Value) -> GiftsPage {
             .map(|rows| rows.iter().filter_map(parse_received_gift).collect())
             .unwrap_or_default(),
         next_offset: text_of(value, "next_offset"),
+        notifications: flag(value, "are_notifications_enabled"),
     }
 }
 
@@ -639,6 +642,7 @@ impl PremiumHub {
             list.op.refetched();
         }
         list.total = page.total_count;
+        list.notifications = page.notifications;
         list.offset = page.next_offset;
         if append {
             list.rows.extend(page.gifts);

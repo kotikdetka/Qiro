@@ -94,8 +94,9 @@ impl super::on_screen::Farewell for SearchUi {
     fn farewell(
         app: &mut super::app::QiroApp,
         _window: &mut Window,
-        _cx: &mut Context<super::app::QiroApp>,
+        cx: &mut Context<super::app::QiroApp>,
     ) {
+        app.close_sponsored_chat_report(cx);
         // The in-chat bar closes with the screen, and its typed query
         // waiting out the quiet window goes with it: back on this account
         // the bar must not read "Searching…" for a commit that never comes.

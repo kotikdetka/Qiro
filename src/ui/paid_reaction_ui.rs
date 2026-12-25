@@ -150,12 +150,12 @@ impl QiroApp {
         let max = session.payments.paid.max();
         let amount = DEFAULT_AMOUNT.clamp(1, max);
         // Start on how the account already shows on this message.
-        let sender = session
+        let shown_as = session
             .histories
             .get(&chat_id.0)
             .and_then(|history| history.messages.get(&message_id.0))
             .and_then(|message| message.paid_reactors().iter().find(|r| r.is_me))
-            .map_or(PaidSender::Regular, |mine| match mine.sender {
+            .map(|mine| match mine.sender {
                 _ if mine.is_anonymous => PaidSender::Anonymous,
                 Some(qiro::telegram::envelope::MessageSender::Chat { chat_id }) => {
                     PaidSender::Chat(chat_id)
@@ -183,7 +183,8 @@ impl QiroApp {
             chat_id,
             message_id,
             amount,
-            sender,
+            sender: shown_as.unwrap_or(PaidSender::Regular),
+            shown_as,
             slider,
             error: None,
         });
@@ -197,8 +198,19 @@ impl QiroApp {
         cx.notify();
     }
 
+    /// Closing without sending still saves a changed "show as" for the
+    /// Stars already sent, as Telegram Desktop does.
     fn close_paid_box(&mut self, cx: &mut Context<Self>) {
-        self.paid_reaction.boxed = None;
+        if let Some(boxed) = self.paid_reaction.boxed.take()
+            && boxed.shown_as.is_some_and(|before| before != boxed.sender)
+        {
+            self.quick_edit(
+                |driver| {
+                    driver.set_paid_reaction_sender(boxed.chat_id, boxed.message_id, boxed.sender)
+                },
+                cx,
+            );
+        }
         cx.notify();
     }
 

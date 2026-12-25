@@ -178,6 +178,8 @@ pub struct ReceivedGifts {
     pub owner: Option<MessageSender>,
     pub rows: Vec<ReceivedGift>,
     pub total: i32,
+    /// "Notify About New Gifts" of a channel's list.
+    pub notifications: bool,
     /// Where the next page starts; empty when there is none.
     pub offset: String,
     /// The list request: only the newest one's answer counts.

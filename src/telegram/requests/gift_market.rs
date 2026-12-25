@@ -2,6 +2,7 @@
 //! auctions and crafting. `int64` gift ids go as strings.
 use crate::gift_market::{CRAFT_PAGE_SIZE, RESALE_PAGE_SIZE, ResaleFilter};
 use crate::ids::RequestId;
+use crate::marketplace::GiftPrice;
 use serde_json::json;
 
 /// `searchGiftsForResale gift_id order for_crafting for_stars for_grams
@@ -129,6 +130,40 @@ pub fn craft_gift(extra: RequestId, received_gift_ids: &[String]) -> String {
         "@type": "craftGift",
         "@extra": extra.as_extra(),
         "received_gift_ids": received_gift_ids,
+    })
+    .to_string()
+}
+
+/// `sendGiftPurchaseOffer`: offer the owner of the collectible `gift_name`
+/// a price; the message it sends can cost Stars too. Answer `ok`.
+pub fn send_gift_purchase_offer(
+    extra: RequestId,
+    owner_user_id: i64,
+    gift_name: &str,
+    price: GiftPrice,
+    hours: i32,
+    paid_message_star_count: i64,
+) -> String {
+    json!({
+        "@type": "sendGiftPurchaseOffer",
+        "@extra": extra.as_extra(),
+        "owner_id": {"@type": "messageSenderUser", "user_id": owner_user_id},
+        "gift_name": gift_name,
+        "price": price.json(),
+        "duration": hours.saturating_mul(3600),
+        "paid_message_star_count": paid_message_star_count,
+    })
+    .to_string()
+}
+
+/// `processGiftPurchaseOffer message_id accept`: `message_id` is the
+/// offer's own message. Answer `ok`.
+pub fn process_gift_purchase_offer(extra: RequestId, message_id: i64, accept: bool) -> String {
+    json!({
+        "@type": "processGiftPurchaseOffer",
+        "@extra": extra.as_extra(),
+        "message_id": message_id,
+        "accept": accept,
     })
     .to_string()
 }

@@ -245,7 +245,7 @@ impl QiroApp {
         }
         if show_retry {
             form = form.child(
-                primary_action("retry-connection", tr(keys::Q_MISC_RETRY), false)
+                primary_action("retry-connection", tr(keys::BOT_DOWNLOAD_RETRY), false)
                     .on_click(cx.listener(|this, _, _, cx| this.restart_live_connection(cx))),
             );
         }

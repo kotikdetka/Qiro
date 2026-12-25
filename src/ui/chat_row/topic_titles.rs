@@ -165,7 +165,7 @@ fn retry_chip(
         .px_2()
         .rounded(px(11.))
         .bg(chip_fill(muted_fg))
-        .child(tr(keys::Q_MEDIA_RETRY))
+        .child(tr(keys::BOT_DOWNLOAD_RETRY))
         // While selecting the chip is plain: the row toggles the check.
         .when(!selecting, |this| {
             this.cursor_pointer()

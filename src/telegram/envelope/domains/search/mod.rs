@@ -37,6 +37,8 @@ pub enum SearchPayload {
         messages: Vec<ParsedMessage>,
         next_from_message_id: MessageId,
     },
+    /// `sponsoredChats` — `getSearchSponsoredChats`.
+    SponsoredChats(Vec<crate::state::SponsoredChat>),
     /// `messageCalendar` — `getChatMessageCalendar` (schema line 3194):
     /// per-day counts, newest day first.
     MessageCalendar {

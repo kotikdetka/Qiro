@@ -18,6 +18,7 @@ use gpui_kit::*;
 use qiro::ids::ChatId;
 use qiro::lang::{keys, tr, tr_with, trn, trn_with};
 use qiro::local_path::sandboxed_display_path;
+use qiro::profile_tab::ProfileTab;
 use qiro::state::Session;
 use qiro::state::{InfoPanelTarget, SupergroupMembersFetch};
 use qiro::telegram::envelope::ChatKind;
@@ -251,6 +252,7 @@ impl QiroApp {
                 InfoPanelTarget::CommonGroups(user_id) => {
                     live.driver.fetch_groups_in_common(user_id).map(|_| ())
                 }
+                InfoPanelTarget::BotPreviews(bot) => live.driver.open_bot_previews(bot),
                 // Loaded below, once the driver borrow ends.
                 InfoPanelTarget::Earn(_) => Ok(()),
             };
@@ -346,8 +348,8 @@ impl QiroApp {
             (6, IconName::Film, SharedMediaTab::Gifs, filter_key(6)),
             (COUNT_KEY_GIFTS, IconName::Gift, SharedMediaTab::Gifts, None),
         ];
-        let mut rows: Vec<AnyElement> = Vec::new();
-        let mut gifts_row: Option<AnyElement> = None;
+        let mut rows: Vec<main_tab::TabRow> = Vec::new();
+        let mut gifts_row: Option<Stateful<Div>> = None;
         for (count_key, icon, tab, key) in order {
             let Some(&count) = counts
                 .and_then(|counts| counts.get(&count_key))
@@ -359,7 +361,10 @@ impl QiroApp {
                 gifts_row = Some(self.gifts_count_row(count, cx));
                 continue;
             };
-            rows.push(
+            rows.push((
+                ProfileTab::ALL
+                    .into_iter()
+                    .find(|main| main.shared_media_tab() == Some(tab)),
                 crate::ui::pressable::profile_row(
                     ("info-media-count", u64::from(count_key)),
                     icon,
@@ -367,19 +372,19 @@ impl QiroApp {
                     false,
                     cx,
                 )
-                .on_click(cx.listener(move |this, _, _, cx| this.open_shared_media_tab(tab, cx)))
-                .into_any_element(),
-            );
+                .on_click(cx.listener(move |this, _, _, cx| this.open_shared_media_tab(tab, cx))),
+            ));
         }
         if gifts_row.is_none() && profile_gifts > 0 {
             gifts_row = Some(self.gifts_count_row(profile_gifts, cx));
         }
         if let Some(gifts) = gifts_row {
-            rows.insert(0, gifts);
+            rows.insert(0, (Some(ProfileTab::Gifts), gifts));
         }
         if let Some(posts) = self.posts_count_row(cx) {
-            rows.insert(0, posts);
+            rows.insert(0, (Some(ProfileTab::Posts), posts));
         }
+        let mut rows = self.main_tab_rows(rows, cx);
         if groups_in_common > 0
             && let Some(InfoPanelTarget::User(user_id)) = self.shown_info_target()
         {
@@ -397,6 +402,7 @@ impl QiroApp {
                 .into_any_element(),
             );
         }
+        rows.extend(self.bot_previews_row(cx));
         (!rows.is_empty()).then(|| {
             crate::ui::pressable::panel_card(cx)
                 .children(rows)
@@ -405,7 +411,7 @@ impl QiroApp {
     }
 
     /// Qiro: "N gifts" with the first three gifts' stickers after it.
-    fn gifts_count_row(&self, count: i32, cx: &mut Context<Self>) -> AnyElement {
+    fn gifts_count_row(&self, count: i32, cx: &mut Context<Self>) -> Stateful<Div> {
         use qiro::state::SharedMediaTab;
         let roots = self.media_display_roots();
         let previews: Vec<AnyElement> = self
@@ -451,7 +457,6 @@ impl QiroApp {
         .on_click(cx.listener(|this, _, _, cx| {
             this.open_shared_media_tab(qiro::state::SharedMediaTab::Gifts, cx)
         }))
-        .into_any_element()
     }
 
     /// Open the shared-media gallery on `tab`.
@@ -558,6 +563,7 @@ impl QiroApp {
                                 .flex()
                                 .items_center()
                                 .children(self.profile_header_more(cx))
+                                .children(self.bot_previews_menu(cx))
                                 .child(
                                     Button::new("info-panel-close")
                                         .accessibility_label(tr(
@@ -660,6 +666,10 @@ impl QiroApp {
                 tr(keys::PROFILE_COMMON_GROUPS_SECTION),
                 self.common_groups_page(user_id, cx),
             ),
+            InfoPanelTarget::BotPreviews(bot) => (
+                tr(keys::BOT_MEDIA_PREVIEWS),
+                self.bot_previews_page(bot, cx),
+            ),
             InfoPanelTarget::Earn(panel) => (
                 panel.title(),
                 div()
@@ -751,6 +761,7 @@ mod info_title_tests;
 #[cfg(feature = "demo-capture")]
 mod invite_disclosure_tests;
 mod link_rows;
+mod main_tab;
 mod user_info_panel;
 
 /// The info panel title of a person (`Info::Profile::Widget::title`):

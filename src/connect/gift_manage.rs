@@ -100,6 +100,19 @@ impl<S: JsonSender> ConnectDriver<S> {
     /// collections.
     pub(super) fn begin_gift_manage(&mut self, owner: MessageSender) {
         self.session.payments.gifts_manage.reset_for_owner();
+        self.ensure_gift_limits();
+        if self.fetch_gift_collections(owner).is_err() {
+            // A refused send keeps the wish: the next ingest asks again.
+            self.session
+                .payments
+                .gifts_manage
+                .collections_fetch
+                .unsent();
+        }
+    }
+
+    /// Asks for the gift limits once per session.
+    pub fn ensure_gift_limits(&mut self) {
         if self.session.payments.gifts_manage.limits_ask.may_ask() {
             let mut waiting = Vec::new();
             let mut refused = false;
@@ -118,14 +131,6 @@ impl<S: JsonSender> ConnectDriver<S> {
             }
             self.session.payments.gifts_manage.limits_ask =
                 crate::state::fetch::BatchAsk::sent(waiting, refused);
-        }
-        if self.fetch_gift_collections(owner).is_err() {
-            // A refused send keeps the wish: the next ingest asks again.
-            self.session
-                .payments
-                .gifts_manage
-                .collections_fetch
-                .unsent();
         }
     }
 
@@ -539,6 +544,104 @@ impl<S: JsonSender> ConnectDriver<S> {
             .payments
             .gifts_manage
             .flow_sent(FlowForm::Delete(id), extra);
+        Ok(extra)
+    }
+
+    /// `reorderGiftCollections`: `order` must hold every collection once.
+    pub fn reorder_gift_collections(
+        &mut self,
+        order: &[i32],
+    ) -> Result<RequestId, ConnectSendError> {
+        let mut known: Vec<i32> = self
+            .session
+            .payments
+            .gifts_manage
+            .collections()
+            .iter()
+            .map(|c| c.id)
+            .collect();
+        let mut asked = order.to_vec();
+        known.sort_unstable();
+        asked.sort_unstable();
+        if known != asked {
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        let sent = self
+            .mutate_own_gifts(PaymentsPurpose::ReorderGiftCollections, |extra, owner| {
+                rq::reorder_gift_collections(extra, owner, order)
+            })?;
+        // Where they were dropped, until the list is read again.
+        self.session
+            .payments
+            .gifts_manage
+            .collections_fetch
+            .set_order(order);
+        Ok(sent)
+    }
+
+    /// `dropGiftOriginalDetails`: pays to remove the "Gifted by …" line.
+    pub fn drop_gift_original_details(&mut self, id: &str) -> Result<RequestId, ConnectSendError> {
+        let owner = self.gifts_owner_if_mine()?;
+        let cost = self
+            .own_gift(id)?
+            .drop_details_cost(true)
+            .filter(|cost| self.can_pay(*cost))
+            .ok_or(ConnectSendError::InvalidRequest)?;
+        self.send_gift_mutation(
+            owner,
+            PaymentsPurpose::DropGiftDetails,
+            Some(id),
+            |extra, _| rq::drop_gift_original_details(extra, id, cost),
+        )
+    }
+
+    /// `buyGiftUpgrade`: pays so that `owner` can upgrade the gift. One at
+    /// a time for an owner: the price is taken on every send.
+    pub fn buy_gift_upgrade(
+        &mut self,
+        owner: MessageSender,
+        prepaid_upgrade_hash: &str,
+        star_count: i64,
+    ) -> Result<RequestId, ConnectSendError> {
+        let chat = Some(ChatId(match owner {
+            MessageSender::User { user_id } => user_id,
+            MessageSender::Chat { chat_id } => chat_id,
+        }));
+        let purpose = RequestPurpose::Payments(PaymentsPurpose::BuyGiftUpgrade);
+        if !self.chats_path_active()
+            || prepaid_upgrade_hash.is_empty()
+            || star_count <= 0
+            || !self.can_pay(star_count)
+            || self
+                .session
+                .requests
+                .pending_extra_for(purpose, chat)
+                .is_some()
+        {
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        let extra = self
+            .session
+            .request_for_subject_in(purpose, chat, prepaid_upgrade_hash);
+        self.send_json_request(
+            extra,
+            &rq::buy_gift_upgrade(extra, owner, prepaid_upgrade_hash, star_count),
+        )
+    }
+
+    /// `toggleChatGiftNotifications` of the open channel list.
+    pub fn set_gift_notifications(&mut self, enabled: bool) -> Result<RequestId, ConnectSendError> {
+        let chat = self
+            .session
+            .gift_notifications_chat()
+            .filter(|_| self.chats_path_active())
+            .ok_or(ConnectSendError::InvalidRequest)?;
+        let extra = self.session.request(RequestPurpose::PeerEdit, Some(chat));
+        self.send_json_request(
+            extra,
+            &rq::toggle_chat_gift_notifications(extra, chat.0, enabled),
+        )?;
+        self.session.payments.hub.received.notifications = enabled;
         Ok(extra)
     }
 

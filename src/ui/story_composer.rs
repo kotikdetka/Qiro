@@ -583,7 +583,7 @@ impl QiroApp {
                     let hours = (option.seconds() / 3600).to_string();
                     (
                         *option,
-                        tr_with(keys::Q_MEDIA_STORY_HOURS, &[("hours", &hours)]).into(),
+                        tr_with(keys::ACTION_GIFT_OFFER_TIME_LARGE, &[("hours", &hours)]).into(),
                     )
                 })
                 .collect(),

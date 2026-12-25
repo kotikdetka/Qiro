@@ -90,6 +90,7 @@ pub enum MessagesPurpose {
     MarkChecklistTasks,
     /// B15: `addChecklistTasks` (schema 1.8.67 line 12960).
     AddChecklistTasks,
+    EditChecklist,
     /// B4: `stopPoll` (schema 1.8.67 line 12953). Response is `ok`; the
     /// poll closes via `updatePoll`.
     StopPoll,
@@ -171,6 +172,8 @@ pub enum MessagesPurpose {
     DeleteChatMessagesBySender,
     /// Admin moderation from the delete box: `reportSupergroupSpam`.
     ReportSupergroupSpam,
+    /// "Report reaction": `reportMessageReactions`.
+    ReportMessageReactions,
     /// Admin moderation: `deleteMessageReactionsFromSender` (the who-reacted
     /// list's "Delete reaction" and the delete box's reactions checkbox).
     DeleteMessageReactionsFromSender {
@@ -214,6 +217,9 @@ pub enum MessagesPurpose {
     /// later via `updateMessageContent` on the message's
     /// `speech_recognition_result`.
     RecognizeSpeech,
+    /// `rateSpeechRecognition`. Response is `ok`; a refusal is not shown,
+    /// as in Telegram Desktop.
+    RateSpeechRecognition,
     /// The message menu's "Add Fact Check" / "Edit Fact Check"
     /// (`setMessageFactCheck`). Response is `ok`; `updateMessageFactCheck`
     /// carries the new text.
@@ -305,6 +311,7 @@ flat_purposes!(Messages(MessagesPurpose) {
     AddPollOption,
     MarkChecklistTasks,
     AddChecklistTasks,
+    EditChecklist,
     StopPoll,
     DeletePollOption,
     StopLiveLocation,
@@ -314,6 +321,7 @@ flat_purposes!(Messages(MessagesPurpose) {
     ReportMessages,
     DeleteChatMessagesBySender,
     ReportSupergroupSpam,
+    ReportMessageReactions,
     GetWebPageInstantView,
     GetLinkPreview,
     ResendMessages,
@@ -321,6 +329,7 @@ flat_purposes!(Messages(MessagesPurpose) {
     SendChatAction,
     OpenMessageContent,
     RecognizeSpeech,
+    RateSpeechRecognition,
     SetMessageFactCheck,
     SetChatDraftMessage,
     GetChatSponsoredMessages,

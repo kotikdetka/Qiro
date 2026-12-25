@@ -17,7 +17,9 @@ use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::lang::{keys, tr, tr_with};
-use qiro::state::{LoginReview, prevented_login_message, unconfirmed_login_message};
+use qiro::state::{
+    BotShare, DeniedPlace, LoginReview, prevented_login_message, unconfirmed_login_message,
+};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -89,6 +91,28 @@ fn terms_sorry() -> &'static str {
 fn terms_delete_warning() -> &'static str {
     tr(keys::Q_LEFTOVERS_TERMS_DELETE_WARNING)
 }
+/// The toast after "Yes, it's me" (tdesktop `ShowAuthToast`).
+fn allowed_note(bots: BotShare) -> String {
+    let in_automation = || {
+        tr_with(
+            keys::UNCONFIRMED_AUTH_CONFIRMED_BOT_MESSAGE,
+            &[("link", tr(keys::Q_OPS_CHAT_AUTOMATION))],
+        )
+    };
+    match bots {
+        BotShare::None => tr(keys::Q_OPS_NEW_LOGIN_ALLOWED_YOU_CAN).to_string(),
+        BotShare::All => format!(
+            "{}. {}",
+            tr(keys::UNCONFIRMED_AUTH_CONFIRMED_BOT),
+            in_automation()
+        ),
+        BotShare::Some => format!(
+            "{} {}",
+            tr(keys::Q_OPS_NEW_LOGIN_ALLOWED_YOU_CAN),
+            in_automation()
+        ),
+    }
+}
 fn prevented_warning() -> &'static str {
     tr(keys::UNCONFIRMED_AUTH_DENIED_WARNING)
 }
@@ -145,10 +169,8 @@ impl QiroApp {
             .as_mut()
             .and_then(|live| live.driver.session.settings.notices.review.take_outcome());
         match outcome {
-            Some(LoginReview::Allowed) => {
-                self.set_note(StatusNote::silent(tr(
-                    keys::Q_OPS_NEW_LOGIN_ALLOWED_YOU_CAN,
-                )));
+            Some(LoginReview::Allowed(bots)) => {
+                self.set_note(StatusNote::silent(allowed_note(bots)));
             }
             // box-host: opened by an answer; review_new_login named the window
             Some(LoginReview::Prevented { places }) => {
@@ -179,7 +201,15 @@ impl QiroApp {
         if notices.unconfirmed_entries().is_empty() {
             return None;
         }
-        let message = unconfirmed_login_message(notices.unconfirmed_entries());
+        let entries = notices.unconfirmed_entries();
+        let bot = entries.iter().find(|entry| entry.bot);
+        let bot_name = bot.and_then(|bot| session.user(bot.id).map(|user| user.display_name()));
+        let message = unconfirmed_login_message(entries, bot_name.as_deref());
+        let title = if entries.len() == 1 && bot.is_some() {
+            tr(keys::UNCONFIRMED_AUTH_TITLE_BOT)
+        } else {
+            tr(keys::UNCONFIRMED_AUTH_TITLE)
+        };
         let busy = notices.review.busy();
         let error = notices.review.error().map(str::to_string);
         Some(
@@ -196,12 +226,7 @@ impl QiroApp {
                 .py_3()
                 .map(crate::ui::chrome::bars::notice_tile)
                 .bg(cx.theme().warning.opacity(0.1))
-                .child(
-                    div()
-                        .font_semibold()
-                        .text_sm()
-                        .child(tr(keys::UNCONFIRMED_AUTH_TITLE)),
-                )
+                .child(div().font_semibold().text_sm().child(title))
                 .child(div().text_sm().text_center().max_w(px(520.)).child(message))
                 .when_some(error, |this, error| {
                     this.child(div().text_size(px(13.)).text_color(danger()).child(error))
@@ -250,8 +275,10 @@ impl QiroApp {
                 demo.settings.notices.unconfirmed = None;
             }
             if !confirmed {
-                self.account_boxes.notice =
-                    OpenNotice::LoginPrevented(vec![tr(keys::Q_OPS_BERLIN_GERMANY_PIXEL_9).into()]);
+                self.account_boxes.notice = OpenNotice::LoginPrevented(vec![DeniedPlace {
+                    place: tr(keys::Q_OPS_BERLIN_GERMANY_PIXEL_9).into(),
+                    bot: false,
+                }]);
             }
         }
         cx.notify();
@@ -647,10 +674,17 @@ impl QiroApp {
             OpenNotice::LoginPrevented(places) => places.clone(),
             _ => Vec::new(),
         };
-        let title = if places.len() == 1 {
-            tr(keys::Q_OPS_NEW_LOGIN_PREVENTED)
+        let bots = BotShare::of_places(&places);
+        let title = match (places.len(), bots) {
+            (1, BotShare::All) => tr(keys::UNCONFIRMED_AUTH_DENIED_TITLE_BOT),
+            (1, _) => tr(keys::Q_OPS_NEW_LOGIN_PREVENTED),
+            (_, BotShare::None) => tr(keys::Q_OPS_NEW_LOGINS_PREVENTED),
+            _ => tr(keys::UNCONFIRMED_AUTH_CONNECTIONS_DENIED),
+        };
+        let warning = if bots == BotShare::All {
+            tr(keys::UNCONFIRMED_AUTH_DENIED_WARNING_BOT)
         } else {
-            tr(keys::Q_OPS_NEW_LOGINS_PREVENTED)
+            prevented_warning()
         };
         let body = div()
             .flex()
@@ -662,7 +696,7 @@ impl QiroApp {
                     .text_sm()
                     .font_semibold()
                     .text_color(danger())
-                    .child(prevented_warning()),
+                    .child(warning),
             );
         let footer = div().flex().justify_end().child(
             Button::new("login-prevented-ok")

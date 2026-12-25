@@ -289,7 +289,7 @@ impl QiroApp {
                             .child(div().flex_1().text_sm().text_color(muted).child(message))
                             .child(
                                 Button::new("group-type-link-retry")
-                                    .label(tr(keys::Q_PEOPLE_RETRY))
+                                    .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                     .secondary()
                                     .small()
                                     .rounded_full()

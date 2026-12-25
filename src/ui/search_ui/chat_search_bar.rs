@@ -292,7 +292,7 @@ impl QiroApp {
                         )
                         .child(
                             Button::new("chat-search-more-retry")
-                                .label(tr(keys::Q_CHAT_RETRY))
+                                .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                 .secondary()
                                 .small()
                                 .rounded_full()

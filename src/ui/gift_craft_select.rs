@@ -51,7 +51,7 @@ fn retry_row(
         .child(div().text_sm().text_color(color).child(error.to_string()))
         .child(
             Button::new(id)
-                .label(tr(keys::Q_CHAT_RETRY))
+                .label(tr(keys::BOT_DOWNLOAD_RETRY))
                 .ghost()
                 .small()
                 .on_click(on_retry),
@@ -236,7 +236,7 @@ impl QiroApp {
                     )
                     .child(
                         Button::new("craft-own-retry")
-                            .label(tr(keys::Q_CHAT_RETRY))
+                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
                             .secondary()
                             .rounded_full()
                             .small()

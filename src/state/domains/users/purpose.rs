@@ -8,7 +8,9 @@ pub enum UsersPurpose {
     /// Media counts: one `getChatMessageCounts` whose answer's `counts`
     /// land under the count keys `first`, `first + 1`, ... (keys 0-6 are
     /// `MEDIA_COUNT_FILTERS`, 7 and on `EXTRA_COUNT_FILTERS`).
-    GetChatMessageCounts { first: u8 },
+    GetChatMessageCounts {
+        first: u8,
+    },
     /// `openChatSimilarChat` (TDLib 1.8.68, schema line 12016): a channel
     /// was opened from the similar-channels strip. Response is `ok`.
     OpenChatSimilarChat,
@@ -90,7 +92,9 @@ pub enum UsersPurpose {
     /// value so the `ok` arm can update the cached
     /// `UserFullInfoData.blocked` authoritatively (the `ok` response
     /// itself carries no state).
-    SetMessageSenderBlockList { block: bool },
+    SetMessageSenderBlockList {
+        block: bool,
+    },
     /// `blockMessageSenderFromReplies` (the Replies chat's "Block" box).
     /// Response is `ok`.
     BlockSenderFromReplies,
@@ -99,6 +103,9 @@ pub enum UsersPurpose {
     SetBirthdate,
     /// `setMainProfileTab` (schema 1.8.68, line 15238). Response is `ok`;
     /// the new value arrives via `updateUserFullInfo`.
+    /// A small edit whose value comes back by an update: only a refusal
+    /// is told ("could not save the change").
+    PeerEdit,
     SetMainProfileTab,
     /// B10: `setPersonalChat` (line 14847). Response is `ok`.
     SetPersonalChat,
@@ -139,7 +146,9 @@ pub enum UsersPurpose {
     /// The QR box's gifts panel: `getReceivedGifts` for the upgraded
     /// gifts the box's peer owns. The list's stage holds the request it
     /// waits for; `first` is the first page. Response is `receivedGifts`.
-    GetShareThemeGifts { first: bool },
+    GetShareThemeGifts {
+        first: bool,
+    },
     /// `setProfileShareTheme` (TDLib 1.8.69), kept by request in
     /// `PeerQrData::saves`. Response is `ok`.
     SetProfileShareTheme,
@@ -172,6 +181,7 @@ flat_purposes!(Users(UsersPurpose) {
     SharePhoneNumber,
     BlockSenderFromReplies,
     SetBirthdate,
+    PeerEdit,
     SetMainProfileTab,
     SetPersonalChat,
     SetUserNote,

@@ -450,7 +450,7 @@ impl QiroApp {
     }
 
     /// The member's balance in the active currency, when known.
-    fn suggest_balance(&self, ton: bool, cx: &App) -> Option<AnyElement> {
+    pub(super) fn suggest_balance(&self, ton: bool, cx: &App) -> Option<AnyElement> {
         let session = self.session()?;
         let price = if ton {
             let nanos = session

@@ -19,7 +19,7 @@ use crate::ui::demo::{demo_file_json, demo_media_allowlist, seed_ready_chats_ses
 use crate::ui::screenshot_demo::{DemoSpec, register_demos};
 use gpui_kit::*;
 use qiro::diagnostics::{DiagnosticSink, MemorySink};
-use qiro::ids::ChatId;
+use qiro::ids::{ChatId, MessageId};
 use qiro::state::Session;
 use qiro::telegram::client::copy_and_parse;
 use std::sync::Arc;
@@ -53,6 +53,29 @@ register_demos![
         seed_gift_card,
         "screenshot demo — received gift cards with a comment and confetti"
     ),
+    DemoSpec::ready(
+        "ready-gift-offers",
+        seed_gift_offers,
+        "screenshot demo — offers to buy a collectible: waiting, sent, accepted"
+    ),
+    DemoSpec::ready(
+        "ready-gift-offer-accept",
+        seed_gift_offers,
+        "screenshot demo — accepting an offer to buy a collectible"
+    )
+    .setup(|app, _, cx| app.open_gift_offer_answer(ChatId(43), MessageId(930), true, cx)),
+    DemoSpec::ready(
+        "ready-gift-offer-reject",
+        seed_gift_offers,
+        "screenshot demo — rejecting an offer to buy a collectible"
+    )
+    .setup(|app, _, cx| app.open_gift_offer_answer(ChatId(43), MessageId(930), false, cx)),
+    DemoSpec::ready(
+        "ready-gift-offer-make",
+        seed_gift_offers,
+        "screenshot demo — offering a price for a collectible"
+    )
+    .setup(QiroApp::demo_make_gift_offer),
 ];
 
 const BOT: i64 = 4_100;
@@ -219,7 +242,79 @@ fn seed_gift_card(sink: Arc<MemorySink>) -> Session {
     session
 }
 
+/// `messageUpgradedGiftPurchaseOffer` of a gift owned by `owner`.
+fn gift_offer(owner: i64, state: &str, price: &str) -> String {
+    let sticker = |id: i32, name: &str| {
+        let path = demo_media_allowlist().join(name);
+        let file = demo_file_json(id, &path.to_string_lossy(), true);
+        format!(
+            r#"{{"@type":"sticker","id":"{id}","set_id":"77","width":512,"height":512,"emoji":"🎁","format":{{"@type":"stickerFormatTgs"}},"full_type":{{"@type":"stickerFullTypeRegular","premium_animation":null}},"thumbnail":null,"sticker":{file}}}"#
+        )
+    };
+    let model = sticker(9202, "demo-gift-model.tgs");
+    let symbol = sticker(9203, "demo-gift-symbol.tgs");
+    let ends = qiro::local_time::now_unix() + 23 * 3600 + 11 * 60;
+    let rare =
+        |n: i32| format!(r#"{{"@type":"upgradedGiftAttributeRarityPerMille","per_mille":{n}}}"#);
+    let (r1, r2, r3) = (rare(15), rare(4), rare(20));
+    format!(
+        r#"{{"@type":"messageUpgradedGiftPurchaseOffer","gift":{{"@type":"upgradedGift","id":"77","regular_gift_id":"5","title":"Desk Calendar","name":"DeskCalendar-49442","number":49442,"owner_id":{{"@type":"messageSenderUser","user_id":{owner}}},"can_send_purchase_offer":true,"value_currency":"USD","value_amount":1900,"value_usd_amount":1900,"model":{{"@type":"upgradedGiftModel","name":"Paper","sticker":{model},"rarity":{r1}}},"symbol":{{"@type":"upgradedGiftSymbol","name":"Moon","sticker":{symbol},"rarity":{r2}}},"backdrop":{{"@type":"upgradedGiftBackdrop","id":1,"name":"Onyx","colors":{{"@type":"upgradedGiftBackdropColors","center_color":3553080,"edge_color":1052688,"symbol_color":9211020,"text_color":16777215}},"rarity":{r3}}}}},"state":{{"@type":"giftPurchaseOfferState{state}"}},"price":{price},"expiration_date":{ends}}}"#
+    )
+}
+
+fn seed_gift_offers(sink: Arc<MemorySink>) -> Session {
+    let mut session = seed_ready_chats_session(sink.clone());
+    let me = *session.my_user_id.get_or_insert(777);
+    let stars = r#"{"@type":"giftResalePriceStar","star_count":1500}"#;
+    let grams = r#"{"@type":"giftResalePriceGram","gram_cent_count":1250}"#;
+    let mut jsons = people();
+    jsons.push(message(
+        928,
+        43,
+        false,
+        43,
+        &gift_offer(me, "Accepted", stars),
+    ));
+    jsons.push(message(
+        929,
+        43,
+        true,
+        me,
+        &gift_offer(43, "Pending", grams),
+    ));
+    jsons.push(message(
+        930,
+        43,
+        false,
+        43,
+        &gift_offer(me, "Pending", stars),
+    ));
+    apply_all(&mut session, sink, &jsons);
+    session.open_chat(ChatId(43));
+    session
+}
+
 impl QiroApp {
+    /// The offer box for the gift of the demo's own offer (43 owns it).
+    pub(in crate::ui) fn demo_make_gift_offer(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let gift = self
+            .session()
+            .and_then(|s| s.histories.get(&43)?.messages.get(&929))
+            .and_then(|message| match &message.content {
+                qiro::telegram::envelope::MessageContent::Action(action) => {
+                    action.waiting_offer().map(|offer| offer.gift.clone())
+                }
+                _ => None,
+            });
+        if let Some(gift) = gift {
+            self.open_gift_offer(&gift, window, cx);
+        }
+    }
+
     fn demo_owned_bot_profile(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.open_info_panel_target(qiro::state::InfoPanelTarget::User(BOT), window, cx);
         cx.notify();

@@ -12,6 +12,9 @@ pub struct UnconfirmedLogin {
     pub date: i32,
     pub device_model: String,
     pub location: String,
+    /// The connected bot behind it (`sessionTypeConnectedBot`): it has no
+    /// session of its own and is confirmed by its user id.
+    pub bot: Option<i64>,
 }
 
 /// `termsOfService` (schema 1.8.67, line 180).
@@ -42,6 +45,11 @@ pub(crate) fn parse_unconfirmed_session_update(value: &Value) -> EnvelopePayload
             date: json_i32(session.get("date"), 0),
             device_model: json_field_str(session, "device_model"),
             location: json_field_str(session, "location"),
+            bot: session
+                .get("type")
+                .and_then(|kind| kind.get("bot_user_id"))
+                .and_then(Value::as_i64)
+                .filter(|id| *id > 0),
         });
     EnvelopePayload::Settings(SettingsPayload::UpdateUnconfirmedSession {
         session,

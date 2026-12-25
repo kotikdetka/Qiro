@@ -16,9 +16,9 @@ use crate::telegram::requests::{
     edit_message_scheduling_state, edit_message_text, fix_rich_message_with_ai, fix_text_with_ai,
     forward_messages_to_topic, get_chat_scheduled_messages, get_full_rich_message,
     input_message_document, input_message_photo, input_message_video, open_message_content,
-    recognize_speech, resend_messages, send_animation, send_document, send_local_animation,
-    send_message_album, send_photo, send_rich_message, send_sticker, send_text, send_video,
-    send_video_note, send_voice_note,
+    rate_speech_recognition, recognize_speech, resend_messages, send_animation, send_document,
+    send_local_animation, send_message_album, send_photo, send_rich_message, send_sticker,
+    send_text, send_video, send_video_note, send_voice_note,
 };
 use crate::voice::VoiceDraft;
 

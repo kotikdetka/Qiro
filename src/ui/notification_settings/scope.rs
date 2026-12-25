@@ -479,7 +479,7 @@ impl QiroApp {
                     .child(tr(keys::Q_PREFS_COULD_NOT_LOAD_NOTIFICATION_DEFAULTS))
                     .child(
                         Button::new(format!("scope-retry-{scope:?}"))
-                            .label(tr(keys::Q_CHAT_RETRY))
+                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
                             .small()
                             .secondary()
                             .rounded_full()

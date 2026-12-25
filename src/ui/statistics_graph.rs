@@ -124,7 +124,7 @@ impl QiroApp {
             )
             .child(
                 Button::new(format!("stat-graph-retry-{id}"))
-                    .label(tr(keys::Q_MONEY_RETRY))
+                    .label(tr(keys::BOT_DOWNLOAD_RETRY))
                     .small()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.retry_stat_graph(chat_id, &token, cx);

@@ -131,7 +131,7 @@ impl QiroApp {
                             .child(tr(keys::Q_PEOPLE_COULDN_T_LOAD_CONTACTS))
                             .child(
                                 Button::new("gift-recipients-retry")
-                                    .label(tr(keys::Q_PEOPLE_RETRY))
+                                    .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                     .secondary()
                                     .rounded_full()
                                     .small()

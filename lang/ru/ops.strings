@@ -31,6 +31,7 @@
 "qro_ops_answer" = "Ответить";
 "qro_ops_answering" = "Отвечаем…";
 "qro_ops_anyone_can_create_an_ad" = "Любой может создать объявление для показа в этом канале с минимальным бюджетом. Подробности — на рекламной платформе Telegram.";
+"qro_ops_anyone_can_create_a_search_ad" = "Любой может создать объявление для показа в результатах поиска по любому запросу. Подробности — на рекламной платформе Telegram.";
 "qro_ops_appeal_before_deactivation" = "Подать апелляцию до деактивации";
 "qro_ops_appeal_via_spambot_before_or" = "Подайте апелляцию через @SpamBot до {deadline}, иначе аккаунт будет удалён.";
 "qro_ops_appoint_another_owner" = "Назначить другого владельца";
@@ -539,7 +540,6 @@
 "qro_ops_restrict_user" = "Ограничить пользователя";
 "qro_ops_restricted" = "Ограниченные";
 "qro_ops_resume_download" = "Возобновить загрузку";
-"qro_ops_retry" = "Повторить";
 "qro_ops_retry_download" = "Повторить загрузку";
 "qro_ops_retry_loading_shared_media" = "Повторить загрузку общих медиа";
 "qro_ops_revoked" = "{base}, отозвано: {revoked}";

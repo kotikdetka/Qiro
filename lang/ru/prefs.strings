@@ -412,7 +412,6 @@
 "qro_prefs_reset_all_notification_settings_to" = "Сбросить все настройки уведомлений до серверных значений по умолчанию? Это действие нельзя отменить.";
 "qro_prefs_reset_zoom" = "Сбросить масштаб";
 "qro_prefs_resetting_all_notification_settings" = "Сброс всех настроек уведомлений…";
-"qro_prefs_retry" = "Повторить";
 "qro_prefs_right_click_files_in_explorer" = "Щёлкните правой кнопкой мыши по файлам в Проводнике, выберите «Отправить», затем Qiro, чтобы выбрать для них чат.";
 "qro_prefs_route_calls_through_the_enabled" = "Направлять звонки через включённый прокси";
 "qro_prefs_run" = "Запустить";

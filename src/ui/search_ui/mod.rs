@@ -905,6 +905,7 @@ mod global_search_for;
 mod match_ranges;
 mod peer_row;
 mod search_results;
+mod sponsored_chats;
 mod tab_results;
 mod tab_strip;
 mod top_people;

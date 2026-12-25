@@ -894,7 +894,7 @@ fn history_load_failed(cx: &mut Context<QiroApp>) -> AnyElement {
         )
         .child(
             Button::new("history-retry")
-                .label(tr(keys::Q_CHAT_RETRY))
+                .label(tr(keys::BOT_DOWNLOAD_RETRY))
                 .secondary()
                 .small()
                 .rounded_full()

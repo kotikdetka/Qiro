@@ -20,17 +20,33 @@ use std::rc::Rc;
 /// The ad platform page the footer's "Learn more" opens.
 pub(super) const ADS_PLATFORM_URL: &str = "https://ads.telegram.org";
 
+/// Where the ad was shown: the box words two of its points for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum AdPlace {
+    Channel,
+    Search,
+}
+
 /// What the open box shows about the ad it was opened from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct SponsoredAbout {
     /// Non-empty advertiser lines, in the order tdesktop lists them.
     pub(super) advertiser: Vec<String>,
+    pub(super) place: AdPlace,
 }
 
 impl SponsoredAbout {
     pub(super) fn for_message(message: &SponsoredMessage) -> Self {
         Self {
             advertiser: advertiser_lines(&message.sponsor.info, &message.additional_info),
+            place: AdPlace::Channel,
+        }
+    }
+
+    pub(super) fn for_search(ad: &qiro::state::SponsoredChat) -> Self {
+        Self {
+            advertiser: advertiser_lines(&ad.sponsor_info, &ad.additional_info),
+            place: AdPlace::Search,
         }
     }
 }
@@ -87,6 +103,16 @@ impl QiroApp {
                     .child(div().text_sm().font_semibold().child(title))
                     .child(div().text_sm().text_color(muted).child(text))
             };
+            let (privacy, launch) = match about.place {
+                AdPlace::Channel => (
+                    keys::SPONSORED_REVENUED_INFO1_DESCRIPTION,
+                    keys::Q_OPS_ANYONE_CAN_CREATE_AN_AD,
+                ),
+                AdPlace::Search => (
+                    keys::SPONSORED_REVENUED_INFO1_SEARCH_DESCRIPTION,
+                    keys::Q_OPS_ANYONE_CAN_CREATE_A_SEARCH_AD,
+                ),
+            };
             let mut body = div()
                 .flex()
                 .flex_col()
@@ -97,14 +123,14 @@ impl QiroApp {
                         .text_color(muted)
                         .child(tr(keys::SPONSORED_REVENUED_SUBTITLE)),
                 )
-                .child(point(
-                    tr(keys::SPONSORED_REVENUED_INFO1_TITLE),
-                    tr(keys::SPONSORED_REVENUED_INFO1_DESCRIPTION),
-                ))
-                .child(point(
-                    tr(keys::SPONSORED_REVENUED_INFO2_TITLE),
-                    tr(keys::SPONSORED_REVENUED_INFO2_DESCRIPTION),
-                ))
+                .child(point(tr(keys::SPONSORED_REVENUED_INFO1_TITLE), tr(privacy)))
+                // Only a channel's owner gets a share.
+                .children((about.place == AdPlace::Channel).then(|| {
+                    point(
+                        tr(keys::SPONSORED_REVENUED_INFO2_TITLE),
+                        tr(keys::SPONSORED_REVENUED_INFO2_DESCRIPTION),
+                    )
+                }))
                 .child(
                     point(
                         tr(keys::SPONSORED_REVENUED_INFO3_TITLE),
@@ -126,11 +152,7 @@ impl QiroApp {
                     ),
                 )
                 .child(
-                    point(
-                        tr(keys::SPONSORED_REVENUED_FOOTER_TITLE),
-                        tr(keys::Q_OPS_ANYONE_CAN_CREATE_AN_AD),
-                    )
-                    .child(
+                    point(tr(keys::SPONSORED_REVENUED_FOOTER_TITLE), tr(launch)).child(
                         div().flex().child(
                             Button::new("sponsored-about-learn-more")
                                 .label(tr(keys::Q_OPS_LEARN_MORE))

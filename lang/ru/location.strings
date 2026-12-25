@@ -1,6 +1,5 @@
 // Send Location's map picker (tdesktop ui/controls/location_picker.cpp).
 "qro_location_venues_failed" = "Не удалось загрузить места.";
-"qro_location_venues_retry" = "Повторить";
 "qro_location_denied" = "Qiro не может использовать вашу геопозицию. Включите её в настройках конфиденциальности системы или перетащите карту к нужному месту.";
 "qro_location_unavailable" = "Ваша геопозиция сейчас недоступна. Перетащите карту к нужному месту.";
 "qro_location_my_location" = "Показать мою геопозицию";

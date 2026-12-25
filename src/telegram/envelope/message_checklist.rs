@@ -7,6 +7,9 @@ use serde_json::Value;
 pub struct ChecklistTask {
     pub id: i32,
     pub text: String,
+    /// The text's `entities` as they came: an edit that leaves the text
+    /// alone sends them back.
+    pub entities: Value,
     pub completion: Option<TaskCompletion>,
 }
 
@@ -29,6 +32,8 @@ impl ChecklistTask {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Checklist {
     pub title: String,
+    /// The title's `entities` as they came.
+    pub title_entities: Value,
     pub tasks: Vec<ChecklistTask>,
     pub others_can_add_tasks: bool,
     pub can_add_tasks: bool,
@@ -48,11 +53,18 @@ pub struct ChecklistContent {
     pub list: Checklist,
 }
 
+fn raw_entities(text: Option<&Value>) -> Value {
+    text.and_then(|text| text.get("entities"))
+        .cloned()
+        .unwrap_or_default()
+}
+
 /// `checklist` object parsed from its JSON.
 pub(crate) fn parse_checklist(value: &Value) -> Checklist {
     let flag = |name: &str| value.get(name).and_then(Value::as_bool).unwrap_or(false);
     Checklist {
         title: parse_formatted_text(value.get("title")),
+        title_entities: raw_entities(value.get("title")),
         tasks: value
             .get("tasks")
             .and_then(Value::as_array)
@@ -65,6 +77,7 @@ pub(crate) fn parse_checklist(value: &Value) -> Checklist {
                     .unwrap_or(0)
                     .sat_i32(),
                 text: parse_formatted_text(task.get("text")),
+                entities: raw_entities(task.get("text")),
                 completion: {
                     let date = task
                         .get("completion_date")

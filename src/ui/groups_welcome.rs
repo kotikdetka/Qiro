@@ -360,7 +360,7 @@ impl QiroApp {
                             )
                             .child(
                                 Button::new("g2-welcome-retry")
-                                    .label(tr(keys::Q_PEOPLE_RETRY))
+                                    .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                     .secondary()
                                     .small()
                                     .rounded_full()

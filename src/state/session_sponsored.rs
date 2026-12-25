@@ -371,7 +371,7 @@ impl Session {
 
     /// tdesktop `ShowPremiumPreviewBox(PremiumFeature::NoAds)`, opened by
     /// the UI on its next frame.
-    fn request_no_ads_preview(&mut self, chat_id: ChatId) {
+    pub(crate) fn request_no_ads_preview(&mut self, chat_id: ChatId) {
         self.payments.hub.promo_request = Some(crate::premium_hub::PromoRequest {
             feature: PremiumFeature::DisabledAds.into(),
             chat_id,
@@ -399,7 +399,7 @@ impl Session {
     /// full info is wanted: the driver asks for it, and its answer carries
     /// the new setting. No placeholder is stored, so the real info is
     /// still fetched.
-    fn hide_own_sponsored(&mut self) {
+    pub(crate) fn hide_own_sponsored(&mut self) {
         let Some(me) = self.my_user_id else {
             return;
         };

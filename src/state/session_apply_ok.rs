@@ -38,6 +38,9 @@ impl Session {
         if let Some(pending) = pending {
             self.decision_settled(pending.id);
             self.bots.oauth.code_matched(pending.id);
+            if let Some(open) = self.bots.previews.open.as_mut() {
+                open.saved(pending.id);
+            }
             self.groups.member_action_confirmed(pending.id);
         }
         if pending.map(|p| p.purpose) == Some(RequestPurpose::RemoveSavedNotificationSound) {
@@ -134,6 +137,11 @@ impl Session {
                 self.messages
                     .message_action_note
                     .push(tr(keys::Q_CORE_SPAM_REPORTED).into());
+            }
+            Some(RequestPurpose::ReportMessageReactions) => {
+                self.messages
+                    .message_action_note
+                    .push(tr(keys::REPORT_THANKS).into());
             }
             // Forum extras and Saved Messages sublists (batch B16).
             Some(RequestPurpose::Threads(ThreadsPurpose::DeleteSavedMessagesTopicHistory {
@@ -649,6 +657,9 @@ impl Session {
             && let Some(chat_id) = pending.and_then(|p| p.chat_id)
         {
             self.accept_sponsored_hidden(chat_id);
+        }
+        if pending.map(|p| p.purpose) == Some(RequestPurpose::HideSponsoredChats) {
+            self.accept_sponsored_chats_hidden();
         }
         if let Some(view) = pending.filter(|p| p.purpose == RequestPurpose::ViewSponsoredMessages)
             && let Some(chat_id) = view.chat_id

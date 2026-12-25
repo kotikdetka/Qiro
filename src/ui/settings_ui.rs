@@ -176,7 +176,7 @@ impl QiroApp {
                     )
                     .child(
                         Button::new("archive-settings-retry")
-                            .label(tr(keys::Q_PREFS_RETRY))
+                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
                             .secondary()
                             .small()
                             .rounded_full()
@@ -546,7 +546,7 @@ impl QiroApp {
             .child(
                 div().debug_selector(|| format!("{id}-retry")).child(
                     Button::new(format!("{id}-retry"))
-                        .label(tr(keys::Q_PREFS_RETRY))
+                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                         .secondary()
                         .small()
                         .rounded_full()

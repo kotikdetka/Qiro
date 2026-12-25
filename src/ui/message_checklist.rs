@@ -219,6 +219,7 @@ mod tests {
         let task = ChecklistTask {
             id: 1,
             text: "Passport".into(),
+            entities: Default::default(),
             completion: None,
         };
         assert_eq!(completion_caption(None, &task), None);
@@ -229,6 +230,7 @@ mod tests {
         let task = ChecklistTask {
             id: 1,
             text: "Passport".into(),
+            entities: Default::default(),
             completion: Some(qiro::telegram::envelope::TaskCompletion {
                 by: Some(MessageSender::User { user_id: 7 }),
                 date: 1_700_000_000,

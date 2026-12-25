@@ -1,8 +1,60 @@
 //! Applies TDLib updates and answers for bots: inline queries, callback buttons, commands, games and login URLs.
+use crate::lang::{keys, tr};
 use crate::state::*;
 use crate::telegram::envelope::BotsPayload;
 
 impl Session {
+    /// tdesktop `BotMediaPreviews::CanManage`: your own bot with a main
+    /// mini app.
+    pub fn can_manage_bot_previews(&self, bot_user_id: i64) -> bool {
+        self.user(bot_user_id)
+            .is_some_and(|user| user.is_bot && user.has_main_web_app && user.can_be_edited)
+    }
+
+    /// Whether the bot's profile has a page of previews.
+    pub fn has_bot_previews(&self, bot_user_id: i64) -> bool {
+        self.can_manage_bot_previews(bot_user_id)
+            || matches!(
+                self.bots.bot_info.get(&bot_user_id),
+                Some(Some(info)) if info.has_media_previews
+            )
+    }
+
+    fn want_preview_thumbs(&mut self, items: &[BotPreview]) {
+        let thumbs: Vec<_> = items
+            .iter()
+            .filter_map(|item| story_thumbs(&item.content).0.first().copied())
+            .collect();
+        self.want_profile_thumbs(thumbs);
+    }
+
+    /// Says how a change of a bot's previews ended.
+    pub(super) fn note_previews_news(&mut self, news: Option<PreviewsNews>) {
+        let Some(news) = news else {
+            return;
+        };
+        match news {
+            PreviewsNews::Published => {
+                self.messages
+                    .message_action_note
+                    .push(tr(keys::BOT_MEDIA_PREVIEWS_PUBLISHED).to_string());
+            }
+            PreviewsNews::Updated => {
+                self.messages
+                    .message_action_note
+                    .push(tr(keys::BOT_MEDIA_PREVIEWS_UPDATED).to_string());
+            }
+            PreviewsNews::NotUploaded => self
+                .chats_state
+                .chat_action_error
+                .push(tr(keys::BOT_MEDIA_PREVIEWS_UPLOAD_FAILED).to_string()),
+            PreviewsNews::NotSaved => self
+                .chats_state
+                .chat_action_error
+                .push(tr(keys::BOT_MEDIA_PREVIEWS_SAVE_FAILED).to_string()),
+        }
+    }
+
     /// A bot answered an inline button press on a message of `chat_id`.
     pub(crate) fn note_callback_answer(
         &mut self,
@@ -109,6 +161,27 @@ impl Session {
                 self.bots.oauth.info_landed(pending.map(|p| p.id), info);
             }
             BotsPayload::UpdateNewOauthRequest { url } => self.bots.oauth_offer = Some(url),
+            BotsPayload::MediaPreviews {
+                previews,
+                languages,
+                files,
+            } => {
+                self.remember_files(&files);
+                let items: Vec<_> = previews.into_iter().filter_map(BotPreview::new).collect();
+                self.want_preview_thumbs(&items);
+                if let (Some(pending), Some(open)) = (pending, self.bots.previews.open.as_mut()) {
+                    open.landed(pending.id, items, languages);
+                }
+            }
+            BotsPayload::MediaPreview { preview, files } => {
+                self.remember_files(&files);
+                let item = BotPreview::new(preview);
+                self.want_preview_thumbs(item.as_slice());
+                let news = pending.and_then(|pending| {
+                    self.bots.previews.open.as_mut()?.uploaded(pending.id, item)
+                });
+                self.note_previews_news(news);
+            }
         }
     }
 }

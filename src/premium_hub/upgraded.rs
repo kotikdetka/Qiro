@@ -150,6 +150,10 @@ pub struct Collectible {
     /// row only when both are set (`crate::premium_hub::gift_value`).
     pub value_currency: String,
     pub value_amount: i64,
+    /// The same estimate in US cents, 0 when unknown.
+    pub value_usd_amount: i64,
+    /// Its owner takes offers to buy it.
+    pub can_send_purchase_offer: bool,
 }
 
 /// `giftResaleParameters`.
@@ -213,5 +217,7 @@ pub fn parse_collectible(gift: &Value) -> Option<Collectible> {
         resale,
         value_currency: text_of(gift, "value_currency"),
         value_amount: int(gift.get("value_amount")).max(0),
+        value_usd_amount: int(gift.get("value_usd_amount")).max(0),
+        can_send_purchase_offer: flag(gift, "can_send_purchase_offer"),
     })
 }

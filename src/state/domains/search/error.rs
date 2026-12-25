@@ -28,6 +28,17 @@ impl Session {
             _ => {}
         }
         match pending.map(|p| p.purpose) {
+            Some(RequestPurpose::ReportSponsoredChat) => {
+                if let Some(pending) = pending {
+                    self.accept_sponsored_chat_report(pending, ReportSponsoredResult::Failed);
+                }
+            }
+            Some(RequestPurpose::HideSponsoredChats) => {
+                self.chats_state.chat_action_error.push(tr_with(
+                    keys::Q_OPS_ERR_ERROR_CODE,
+                    &[("code", &err.code.to_string())],
+                ));
+            }
             Some(RequestPurpose::GetTopChats) => {
                 self.search.search.top_chats.failed(
                     pending.map(|p| p.id),
@@ -70,6 +81,10 @@ impl Session {
                 // The supplement failing changes nothing the user sees.
                 Some(RequestPurpose::SearchChatsOnServer) => {
                     self.search.search.server_chats.cancel();
+                }
+                // No ads: the public chats show without them.
+                Some(RequestPurpose::GetSponsoredChats) => {
+                    self.search.search.sponsored.found.cancel();
                 }
                 // No quota line: the search goes on without it.
                 Some(RequestPurpose::GetPublicPostSearchLimits) => {

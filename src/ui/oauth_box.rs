@@ -520,9 +520,9 @@ fn demo_stage(page: &str) -> OauthStage {
             bot_user_id: 502,
             request_write_access: page == "bot",
             platform: "Windows".into(),
-            browser: "Chrome 142".into(),
+            browser: "Chrome".into(),
             ip_address: "192.0.2.17".into(),
-            location: "Amsterdam, Netherlands".into(),
+            location: "Amsterdam".into(),
             match_codes: ["🐶", "🍋", "🚀"].map(String::from).to_vec(),
             ..Default::default()
         },

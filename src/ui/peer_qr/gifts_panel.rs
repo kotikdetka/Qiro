@@ -127,7 +127,7 @@ impl QiroApp {
                         Button::new("peer-qr-gifts-retry")
                             .primary()
                             .rounded_full()
-                            .label(tr(keys::Q_MISC_RETRY))
+                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.qr_act(QrAction::RetryGifts, cx);
                             })),

@@ -424,7 +424,7 @@ impl QiroApp {
                         )
                         .child(
                             Button::new("business-bot-retry")
-                                .label(tr(keys::Q_CHAT_RETRY))
+                                .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                 .small()
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     if let Some(live) = this.live.as_mut() {
@@ -590,7 +590,7 @@ impl QiroApp {
                                 )
                                 .child(
                                     Button::new("business-bot-lookup-retry")
-                                        .label(tr(keys::Q_CHAT_RETRY))
+                                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                         .small()
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             let text = input.read(cx).value().to_string();

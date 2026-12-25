@@ -31,6 +31,88 @@ impl QiroApp {
         cx.notify();
     }
 
+    /// Whether "Report" stands on `sender`'s row of the who-reacted list:
+    /// not for yourself or a contact, and not where you delete instead.
+    pub(super) fn can_report_reaction(
+        &self,
+        actions: Option<MessageActions>,
+        sender: MessageSender,
+    ) -> bool {
+        actions.is_some_and(|a| a.can_report_reactions && !a.can_delete_reactions)
+            && match sender {
+                MessageSender::User { user_id } => self.session().is_some_and(|session| {
+                    session.my_user_id != Some(user_id)
+                        && !session.user(user_id).is_some_and(|user| user.is_contact)
+                }),
+                MessageSender::Chat { .. } => true,
+            }
+    }
+
+    /// The "Report reaction" box (`ReportReactionBox`): with "Ban user"
+    /// ticked for who may restrict members.
+    pub(super) fn ask_report_reaction(
+        &mut self,
+        chat_id: ChatId,
+        message_id: MessageId,
+        sender: MessageSender,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let banned = match sender {
+            MessageSender::User { user_id }
+                if self
+                    .session()
+                    .is_some_and(|session| session.chat_can_restrict_members(chat_id)) =>
+            {
+                Some(user_id)
+            }
+            _ => None,
+        };
+        let ban = std::rc::Rc::new(std::cell::Cell::new(true));
+        let app = self.scoped_app(cx);
+        window.open_alert_dialog(cx, move |alert, _, _| {
+            let (app, ban) = (app.clone(), ban.clone());
+            let ticked = ban.clone();
+            alert
+                .title(tr(keys::REPORT_REACTION_TITLE))
+                .description(tr(keys::REPORT_REACTION_ABOUT))
+                .when(banned.is_some(), |alert| {
+                    alert.content(move |content, _, _| {
+                        let ban = ban.clone();
+                        content.child(
+                            gpui_kit::component::checkbox::Checkbox::new("report-reaction-ban")
+                                .label(tr(keys::REPORT_AND_BAN_BUTTON))
+                                .checked(ban.get())
+                                .on_click(move |checked, window, _| {
+                                    ban.set(*checked);
+                                    window.refresh();
+                                }),
+                        )
+                    })
+                })
+                .ok_text(tr(keys::REPORT_BUTTON))
+                .ok_variant(gpui_kit::component::button::ButtonVariant::Danger)
+                .cancel_text(tr(keys::CANCEL))
+                .show_cancel(true)
+                .on_ok(move |_, _, cx| {
+                    let banned = banned.filter(|_| ticked.get());
+                    let _ = app.update(cx, |this, cx| {
+                        let sent = this.quick_edit(
+                            |driver| driver.report_message_reactions(chat_id, message_id, sender),
+                            cx,
+                        );
+                        if let (true, Some(user_id), Some(live)) =
+                            (sent, banned, this.live.as_mut())
+                            && live.driver.ban_chat_member(chat_id, user_id, 0).is_err()
+                        {
+                            this.set_note(StatusNote::error(tr(keys::Q_CORE_NOT_CONNECTED)));
+                        }
+                    });
+                    true
+                })
+        });
+    }
+
     /// The admin checkboxes the delete box adds for `message_id`
     /// (`boxes/moderate_messages_box.cpp`): Report Spam, Delete all from
     /// the user, Ban the user. `None` when nothing applies.
@@ -69,8 +151,9 @@ impl QiroApp {
             sender_is_self: message.is_outgoing || session.my_user_id == Some(user_id),
             can_report_spam: actions.can_report_supergroup_spam,
             can_delete_for_all: actions.can_be_deleted_for_all_users,
-            // Reactions are removed from the who-reacted list, not here.
-            can_delete_reactions: false,
+            // "Delete all reactions" goes with "Delete all messages".
+            can_delete_reactions: actions.can_be_deleted_for_all_users
+                && flavor == GroupFlavor::Supergroup,
             viewer_can_restrict: session.chat_can_restrict_members(chat_id),
             sender_status,
             sender_can_be_edited,

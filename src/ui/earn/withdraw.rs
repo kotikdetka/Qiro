@@ -241,7 +241,7 @@ impl QiroApp {
                     )
                     .child(
                         Button::new("earn-buy-ads-retry")
-                            .label(tr(keys::Q_CHAT_RETRY))
+                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
                             .secondary()
                             .rounded_full()
                             .small()

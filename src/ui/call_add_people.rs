@@ -336,7 +336,7 @@ impl QiroApp {
             let retry = (view.contacts == ContactsView::Failed).then(|| {
                 Button::new("call-add-people-retry")
                     .debug_selector(|| "call-add-people-retry".into())
-                    .label(tr(keys::Q_MONEY_RETRY))
+                    .label(tr(keys::BOT_DOWNLOAD_RETRY))
                     .secondary()
                     .small()
                     .rounded_full()

@@ -11,18 +11,36 @@ use serde_json::{Value, json};
 /// the birthday. The year is optional (0 = not shared), like `birthdate`
 /// (line 868).
 pub fn set_birthdate(extra: RequestId, birthdate: Option<(u8, u8, Option<i32>)>) -> String {
-    let value = birthdate.map_or(Value::Null, |(day, month, year)| {
-        json!({
-            "@type": "birthdate",
-            "day": day,
-            "month": month,
-            "year": year.unwrap_or(0),
-        })
-    });
+    let value = birthdate.map_or(Value::Null, birthdate_value);
     json!({
         "@type": "setBirthdate",
         "@extra": extra.as_extra(),
         "birthdate": value,
+    })
+    .to_string()
+}
+
+fn birthdate_value((day, month, year): (u8, u8, Option<i32>)) -> Value {
+    json!({
+        "@type": "birthdate",
+        "day": day,
+        "month": month,
+        "year": year.unwrap_or(0),
+    })
+}
+
+/// `suggestUserBirthdate user_id:int53 birthdate:birthdate = Ok;`
+/// (line 16384).
+pub fn suggest_user_birthdate(
+    extra: RequestId,
+    user_id: i64,
+    birthdate: (u8, u8, Option<i32>),
+) -> String {
+    json!({
+        "@type": "suggestUserBirthdate",
+        "@extra": extra.as_extra(),
+        "user_id": user_id,
+        "birthdate": birthdate_value(birthdate),
     })
     .to_string()
 }

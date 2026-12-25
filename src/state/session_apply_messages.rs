@@ -158,7 +158,7 @@ impl Session {
         let ids: Vec<i32> = stories.iter().map(|(story, _)| story.id).collect();
         let thumbs: Vec<_> = stories
             .iter()
-            .filter_map(|(story, _)| story_thumbs(story).0.first().copied())
+            .filter_map(|(story, _)| story_thumbs(&story.content).0.first().copied())
             .collect();
         self.want_profile_thumbs(thumbs);
         match pending.map(|p| p.purpose) {

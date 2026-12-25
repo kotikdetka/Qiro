@@ -427,7 +427,7 @@ impl QiroApp {
                         .child(div().text_sm().text_color(muted).child(message))
                         .child(
                             Button::new("event-log-retry")
-                                .label(tr(keys::Q_OPS_RETRY))
+                                .label(tr(keys::BOT_DOWNLOAD_RETRY))
                                 .small()
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.refresh_event_log(chat_id, cx);
@@ -580,7 +580,7 @@ impl QiroApp {
                     .child(line.clone())
                     .child(
                         Button::new("event-log-older-retry")
-                            .label(tr(keys::Q_PEOPLE_RETRY))
+                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
                             .secondary()
                             .rounded_full()
                             .small()

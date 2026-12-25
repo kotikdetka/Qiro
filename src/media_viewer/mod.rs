@@ -404,9 +404,10 @@ impl MediaViewer {
         count
     }
 
-    /// Open on the media of one poll option.
-    pub fn open_poll(item: MediaViewerItem) -> Self {
-        let mut viewer = Self::open(vec![item], 0);
+    /// Open on media that is no message of its own: a poll option's, a
+    /// bot's previews.
+    pub fn open_loose(items: Vec<MediaViewerItem>, index: usize) -> Self {
+        let mut viewer = Self::open(items, index);
         viewer.origin = Origin::Poll;
         viewer
     }
@@ -652,7 +653,7 @@ mod tests {
     fn every_open_is_a_new_one_and_a_closed_viewer_remembers_the_last() {
         let never = MediaViewer::closed().opened();
         let mut first = MediaViewer::open(vec![item(MediaViewerKind::Photo, 10)], 0);
-        let second = MediaViewer::open_poll(item(MediaViewerKind::Photo, 11));
+        let second = MediaViewer::open_loose(vec![item(MediaViewerKind::Photo, 11)], 0);
         assert_ne!(first.opened(), never);
         assert_ne!(first.opened(), second.opened());
         let id = first.opened();

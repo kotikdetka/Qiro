@@ -31,6 +31,63 @@ pub fn mark_checklist_tasks_as_done(
     .to_string()
 }
 
+/// A checklist text with the entities it came with, when it still reads the
+/// same.
+pub struct ChecklistText<'a> {
+    pub text: &'a str,
+    pub entities: Option<&'a Value>,
+}
+
+impl ChecklistText<'_> {
+    fn value(&self) -> Value {
+        match self.entities.filter(|entities| entities.is_array()) {
+            Some(entities) => {
+                json!({ "@type": "formattedText", "text": self.text, "entities": entities })
+            }
+            None => plain_formatted(self.text),
+        }
+    }
+}
+
+/// The list `editMessageChecklist` puts in place of the old one. A kept
+/// task keeps its id, and with it who marked it done.
+pub struct ChecklistEdit<'a> {
+    pub title: ChecklistText<'a>,
+    pub tasks: Vec<(i32, ChecklistText<'a>)>,
+    pub others_can_add_tasks: bool,
+    pub others_can_mark_tasks_as_done: bool,
+}
+
+/// `editMessageChecklist chat_id:int53 message_id:int53
+/// reply_markup:ReplyMarkup checklist:inputChecklist = Message;`.
+pub fn edit_message_checklist(
+    extra: RequestId,
+    chat_id: ChatId,
+    message_id: MessageId,
+    edit: &ChecklistEdit<'_>,
+) -> String {
+    let tasks: Vec<Value> = edit
+        .tasks
+        .iter()
+        .map(|(id, text)| json!({ "@type": "inputChecklistTask", "id": id, "text": text.value() }))
+        .collect();
+    json!({
+        "@type": "editMessageChecklist",
+        "@extra": extra.as_extra(),
+        "chat_id": chat_id.0,
+        "message_id": message_id.0,
+        "reply_markup": Value::Null,
+        "checklist": {
+            "@type": "inputChecklist",
+            "title": edit.title.value(),
+            "tasks": tasks,
+            "others_can_add_tasks": edit.others_can_add_tasks,
+            "others_can_mark_tasks_as_done": edit.others_can_mark_tasks_as_done,
+        }
+    })
+    .to_string()
+}
+
 /// `inputChecklistTask` list (schema line 523): `(id, text)` pairs.
 fn input_checklist_tasks(tasks: &[(i32, &str)]) -> Vec<Value> {
     tasks
@@ -128,6 +185,38 @@ mod tests {
         assert_eq!(value["message_id"], 9);
         assert_eq!(value["marked_as_done_task_ids"], json!([1, 2]));
         assert_eq!(value["marked_as_not_done_task_ids"], json!([4]));
+    }
+
+    #[test]
+    fn edit_checklist_shape() {
+        let entities = json!([{ "@type": "textEntity", "offset": 0, "length": 4 }]);
+        let plain = |text| ChecklistText {
+            text,
+            entities: None,
+        };
+        let value = parse(&edit_message_checklist(
+            RequestId(3),
+            ChatId(7),
+            MessageId(9),
+            &ChecklistEdit {
+                title: ChecklistText {
+                    text: "Trip",
+                    entities: Some(&entities),
+                },
+                tasks: vec![(4, plain("Hotel")), (5, plain("Pack"))],
+                others_can_add_tasks: true,
+                others_can_mark_tasks_as_done: false,
+            },
+        ));
+        assert_eq!(value["@type"], "editMessageChecklist");
+        assert_eq!(value["message_id"], 9);
+        let list = &value["checklist"];
+        assert_eq!(list["@type"], "inputChecklist");
+        assert_eq!(list["title"]["entities"], entities);
+        assert_eq!(list["tasks"][0]["id"], 4);
+        assert_eq!(list["tasks"][1]["text"]["text"], "Pack");
+        assert_eq!(list["others_can_add_tasks"], true);
+        assert_eq!(list["others_can_mark_tasks_as_done"], false);
     }
 
     #[test]

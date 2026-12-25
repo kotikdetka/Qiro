@@ -6,6 +6,13 @@
 "lng_media_size_up_to" = "up to {size}";
 "lng_mute_box_title" = "Mute notifications for...";
 "lng_mute_menu_mute" = "Mute";
+"lng_calendar_select_days" = "Select days";
+"lng_calendar_days#one" = "{count} day";
+"lng_calendar_days#other" = "{count} days";
+"lng_sure_delete_by_date_one" = "Are you sure you want to delete all messages for **{date}**?\n\nThis action cannot be undone.";
+"lng_sure_delete_by_date_many" = "Are you sure you want to delete all messages for the **{days}**?\n\nThis action cannot be undone.";
+"lng_sure_delete_selected_days#one" = "{count} selected day";
+"lng_sure_delete_selected_days#other" = "{count} selected days";
 "lng_sure_delete_channel_history" = "Are you sure you want to delete all messages in \"{channel}\"?\n\nThis action cannot be undone.";
 "lng_sure_delete_group_history" = "Are you sure you want to delete all messages in \"{group}\"?\n\nThis action cannot be undone.";
 "lng_sure_delete_history" = "Are you sure you want to delete all message history with {contact}?\n\nThis action cannot be undone.";

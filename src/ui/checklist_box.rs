@@ -7,6 +7,7 @@
 
 use super::app::QiroApp;
 use super::dialog_focus::focus_after_mount;
+use super::dialogs::checklist::ChecklistMode;
 use super::shell::{DialogKind, QiroShell};
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::*;
@@ -27,7 +28,7 @@ impl QiroApp {
             .chat_ui
             .checklist_dialog
             .as_ref()
-            .is_some_and(|dialog| dialog.add_to.is_some());
+            .is_some_and(|dialog| matches!(dialog.mode, ChecklistMode::AddTo(..)));
         let title = if adding {
             tr(keys::Q_MEDIA_ADD_TASKS)
         } else {

@@ -12,6 +12,9 @@ pub(crate) struct PaidBox {
     pub(super) amount: i64,
     /// How the Stars show in Top Senders.
     pub(super) sender: qiro::paid_reaction::PaidSender,
+    /// How the Stars already sent to the message show; `None` before the
+    /// first ones.
+    pub(super) shown_as: Option<qiro::paid_reaction::PaidSender>,
     pub(super) slider: Entity<SliderState>,
     /// Why the last Send was refused or could not go out; the box stays
     /// open with it.

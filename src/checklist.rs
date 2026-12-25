@@ -93,6 +93,30 @@ pub fn next_task_ids(list: &Checklist, count: usize) -> Vec<i32> {
         .collect()
 }
 
+/// The tasks of an edited `list` as `(id, text, entities)`: a kept row
+/// (`rows` names its old id) keeps its id, a new one is numbered after the
+/// highest id the list ever had, an emptied one goes. Entities stay only
+/// with a text nobody changed.
+pub fn edited_tasks<'a>(
+    list: &'a Checklist,
+    rows: &'a [(Option<i32>, String)],
+) -> Vec<(i32, &'a str, Option<&'a serde_json::Value>)> {
+    let mut fresh = next_task_ids(list, rows.len()).into_iter();
+    rows.iter()
+        .filter(|(_, text)| !text.trim().is_empty())
+        .filter_map(|(id, text)| {
+            let old = id.and_then(|id| list.tasks.iter().find(|task| task.id == id));
+            match old {
+                Some(task) if task.text == *text => {
+                    Some((task.id, text.as_str(), Some(&task.entities)))
+                }
+                Some(task) => Some((task.id, text.trim(), None)),
+                None => fresh.next().map(|id| (id, text.trim(), None)),
+            }
+        })
+        .collect()
+}
+
 /// How many more tasks `list` can take (`lng_todo_create_limit`).
 pub fn tasks_left(list: &Checklist) -> usize {
     CHECKLIST_TASKS_MAX.saturating_sub(list.tasks.len())
@@ -186,6 +210,7 @@ mod tests {
         ChecklistTask {
             id,
             text: format!("task {id}"),
+            entities: Default::default(),
             completion: done.then_some(crate::telegram::envelope::TaskCompletion {
                 by: Some(MessageSender::User { user_id: 5 }),
                 date: 1_700_000_000,
@@ -196,6 +221,7 @@ mod tests {
     fn list(tasks: Vec<ChecklistTask>) -> Checklist {
         Checklist {
             title: "Trip".into(),
+            title_entities: Default::default(),
             tasks,
             others_can_add_tasks: false,
             can_add_tasks: true,
@@ -245,6 +271,28 @@ mod tests {
         let checklist = list(vec![task(3, false), task(7, true)]);
         assert_eq!(next_task_ids(&checklist, 2), vec![8, 9]);
         assert_eq!(next_task_ids(&list(vec![]), 1), vec![1]);
+    }
+
+    #[test]
+    fn an_edit_keeps_ids_and_the_entities_of_untouched_tasks() {
+        let mut checklist = list(vec![task(3, true), task(7, false), task(9, false)]);
+        checklist.tasks[0].entities = serde_json::json!([{"offset": 0}]);
+        checklist.tasks[1].entities = serde_json::json!([{"offset": 1}]);
+        let rows = vec![
+            (Some(3), "task 3".to_string()),
+            (Some(7), " Leave ".to_string()),
+            (Some(9), "  ".to_string()),
+            (None, "Pack".to_string()),
+        ];
+        let entities = serde_json::json!([{"offset": 0}]);
+        assert_eq!(
+            super::edited_tasks(&checklist, &rows),
+            vec![
+                (3, "task 3", Some(&entities)),
+                (7, "Leave", None),
+                (10, "Pack", None),
+            ]
+        );
     }
 
     #[test]

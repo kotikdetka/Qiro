@@ -1430,3 +1430,4 @@
 "qro_core_you_wont_receive_stars_for_the_post" = "Вы не получите звёзды за пост, если удалите его сейчас. Пост должен быть виден не меньше 24 часов после публикации.";
 "qro_core_your_bid" = "ваша ставка";
 "qro_core_your_channel_will_receive_of_the_selected" = "Ваш канал получит {per_mille} выбранной платы за каждое входящее сообщение.";
+"qro_core_answer_the_offer" = "ответить на предложение";

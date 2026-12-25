@@ -518,6 +518,7 @@ impl QiroApp {
                 if !hub.received.offset.is_empty() && hub.received.page.is_loading() {
                     body = body.child(loading_row("gifts-loading", cx));
                 }
+                body = body.children(super::gift_extras::gift_notifications_row(session, cx));
             }
             let scroll = this.payments.gifts_scroll.clone();
             let body = watch(body, cx, Self::gifts_more);
@@ -817,6 +818,16 @@ fn gift_details(
         ));
     }
     col = col.child(super::profile_gift_box::gift_table(table));
+    col = col.children(super::gift_extras::original_details_card(
+        session, gift, mine, cx,
+    ));
+    if !mine {
+        col = col.children(super::gift_extras::gifted_upgrade_button(
+            gift,
+            hub.received.owner,
+            cx,
+        ));
+    }
     if !gift.text.is_empty() {
         col = col.child(
             rows::card(cx)

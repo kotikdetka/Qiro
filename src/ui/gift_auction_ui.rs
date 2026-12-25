@@ -151,7 +151,7 @@ impl QiroApp {
             )
             .child(
                 Button::new(id)
-                    .label(tr(keys::Q_CHAT_RETRY))
+                    .label(tr(keys::BOT_DOWNLOAD_RETRY))
                     .ghost()
                     .small()
                     .on_click(cx.listener(move |this, _, _, cx| retry(this, cx))),

@@ -357,7 +357,7 @@ impl QiroApp {
                 if this.drop_topic_failed() {
                     list = list.child(
                         Button::new("drop-topic-retry")
-                            .label(tr(keys::Q_MEDIA_RETRY))
+                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
                             .secondary()
                             .small()
                             .rounded_full()

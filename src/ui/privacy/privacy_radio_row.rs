@@ -432,7 +432,7 @@ impl QiroApp {
                 .child(
                     Button::new("privacy-contacts-retry")
                         .small()
-                        .label(tr(keys::Q_PEOPLE_RETRY))
+                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                         .secondary()
                         .rounded_full()
                         .on_click(cx.listener(|this, _, _, cx| this.retry_contacts(cx))),

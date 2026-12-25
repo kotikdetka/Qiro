@@ -307,7 +307,7 @@ pub(super) fn tx_details(
                 format_gram_amount_with(tx.fee_amount.saturating_abs(), 5)
             )
         };
-        rows.push((tr(keys::Q_MONEY_FEE).to_string(), fee));
+        rows.push((tr(keys::GIFT_OFFER_TABLE_FEE).to_string(), fee));
     }
     rows.push((
         tr(keys::GIFT_RESALE_DATE).to_string(),

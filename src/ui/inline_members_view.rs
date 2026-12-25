@@ -142,7 +142,7 @@ impl QiroApp {
             let message = message.clone();
             list = list.child(hint(message)).child(ghost_text_button(
                 "inline-members-retry",
-                tr(keys::Q_MEDIA_RETRY),
+                tr(keys::BOT_DOWNLOAD_RETRY),
                 cx.listener(move |this, _, _, cx| {
                     this.inline_members_retry(cx);
                 }),

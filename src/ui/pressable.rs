@@ -77,6 +77,17 @@ pub(super) fn action_row(
     destructive: bool,
     cx: &App,
 ) -> gpui_kit::Stateful<Div> {
+    action_row_with(id, icon.map(Icon::new), label, destructive, cx)
+}
+
+/// [`action_row`] led by any icon, such as one of Telegram's own.
+pub(super) fn action_row_with(
+    id: impl Into<ElementId>,
+    icon: Option<Icon>,
+    label: impl Into<SharedString>,
+    destructive: bool,
+    cx: &App,
+) -> gpui_kit::Stateful<Div> {
     let label = label.into();
     let id = id.into();
     let selector = id.clone();

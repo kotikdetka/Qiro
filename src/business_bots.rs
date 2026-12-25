@@ -296,6 +296,16 @@ pub fn set_connected_bot_request(extra: &str, bot: &ConnectedBot) -> String {
     .to_string()
 }
 
+/// "Yes, it's me" for a bot connected from another device.
+pub fn confirm_connected_bot_request(extra: &str, bot_user_id: i64) -> String {
+    json!({
+        "@type": "confirmBusinessConnectedBot",
+        "@extra": extra,
+        "bot_user_id": bot_user_id,
+    })
+    .to_string()
+}
+
 pub fn delete_connected_bot_request(extra: &str, bot_user_id: i64) -> String {
     json!({
         "@type": "deleteBusinessConnectedBot",

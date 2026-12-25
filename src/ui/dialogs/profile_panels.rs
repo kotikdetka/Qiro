@@ -58,6 +58,8 @@ pub(crate) enum ContactNote {
 /// picked on three wheels. Day and month are required, the year is
 /// optional (`None`).
 pub struct BirthdayDialog {
+    /// The contact this date is suggested to; `None` for your own birthday.
+    pub(crate) suggest_to: Option<i64>,
     pub(crate) day: u8,
     pub(crate) month: u8,
     pub(crate) year: Option<i32>,
@@ -234,10 +236,19 @@ impl BirthdayDialog {
     pub(crate) fn new(current: Option<(u8, u8, Option<i32>)>) -> Self {
         let (day, month, year) = current.unwrap_or((1, 1, None));
         Self {
+            suggest_to: None,
             day,
             month,
             year,
             refusal: None,
+        }
+    }
+
+    /// "Suggest Date of Birth": the wheels start at `today` with no year.
+    pub(crate) fn suggest(user_id: i64, today: (u8, u8)) -> Self {
+        Self {
+            suggest_to: Some(user_id),
+            ..Self::new(Some((today.0, today.1, None)))
         }
     }
 }

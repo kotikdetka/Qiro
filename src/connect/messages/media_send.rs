@@ -1,5 +1,6 @@
 //! Connect driver: sending animations, stickers, albums, voice and video notes; speech recognition.
 use super::*;
+use crate::ids::ChatMessage;
 
 impl<S: JsonSender> ConnectDriver<S> {
     /// `sendMessage` + `inputMessageAnimation` / `inputAnimation` / `inputFileId`.
@@ -417,6 +418,37 @@ impl<S: JsonSender> ConnectDriver<S> {
                 Err(err)
             }
         }
+    }
+
+    /// `rateSpeechRecognition`: the reader says whether the transcript is
+    /// good. One vote per message (tdesktop `Transcribes::isRated`).
+    pub fn rate_speech_recognition(
+        &mut self,
+        chat_id: ChatId,
+        message_id: MessageId,
+        good: bool,
+    ) -> Result<RequestId, ConnectSendError> {
+        if !self.chats_path_active()
+            || !self
+                .session
+                .can_rate_transcription(ChatMessage::new(chat_id, message_id))
+        {
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        let extra = self.session.request_for_message(
+            RequestPurpose::RateSpeechRecognition,
+            chat_id,
+            message_id,
+        );
+        let sent = self.send_json_request(
+            extra,
+            &rate_speech_recognition(extra, chat_id, message_id, good),
+        )?;
+        self.session
+            .messages
+            .rated_transcriptions
+            .insert(ChatMessage::new(chat_id, message_id));
+        Ok(sent)
     }
 
     /// `openMessageContent` when playback of a voice note starts.

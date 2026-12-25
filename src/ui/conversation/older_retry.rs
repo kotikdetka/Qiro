@@ -61,7 +61,7 @@ pub(in crate::ui) fn with_newer_retry(
                 )
                 .child(
                     Button::new("newer-retry")
-                        .label(tr(keys::Q_CHAT_RETRY))
+                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                         .secondary()
                         .small()
                         .rounded_full()
@@ -107,7 +107,7 @@ pub(in crate::ui) fn with_older_retry(
                 )
                 .child(
                     Button::new("older-retry")
-                        .label(tr(keys::Q_CHAT_RETRY))
+                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                         .secondary()
                         .small()
                         .rounded_full()

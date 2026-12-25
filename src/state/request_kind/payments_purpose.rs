@@ -63,6 +63,9 @@ impl PaymentsPurpose {
             | Self::SetGiftResalePrice
             | Self::ChangeGiftCollection
             | Self::DeleteGiftCollection
+            | Self::ReorderGiftCollections
+            | Self::DropGiftDetails
+            | Self::BuyGiftUpgrade
             | Self::DeleteGift
             | Self::SendStarGift => RequestKind::UserAction,
         }

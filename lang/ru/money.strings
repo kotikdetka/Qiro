@@ -205,7 +205,6 @@
 "qro_money_expiring" = "Истекает {date}";
 "qro_money_export_to_file" = "Экспорт в файл…";
 "qro_money_failed" = "Ошибка";
-"qro_money_fee" = "Комиссия";
 "qro_money_followers" = "Подписчики";
 "qro_money_for_stars" = "{amount} за {star_count} ⭐";
 "qro_money_for_publishing_anytime" = " — публикация в любое время.";
@@ -371,7 +370,6 @@
 "qro_money_replace_boost" = "Заменить буст";
 "qro_money_resale_price_in_stars" = "Цена перепродажи в звёздах";
 "qro_money_restricting_new_chats_needs_telegram" = "Для ограничения новых чатов нужен Telegram Premium.";
-"qro_money_retry" = "Повторить";
 "qro_money_review_request" = "Проверить запрос";
 "qro_money_revoke_link" = "Отозвать ссылку";
 "qro_money_save_message" = "Сохранить сообщение";
@@ -791,8 +789,6 @@
 "qro_money_auction_view" = "Открыть";
 "qro_money_auction_view_results" = "Результаты";
 "qro_money_auction_starts_in" = "начнётся через {time}";
-"qro_money_auction_time_hm" = "{hours} ч {minutes} м";
-"qro_money_auction_time_m" = "{minutes} м";
 "qro_money_auction_time_left" = "осталось {time}";
 "qro_money_auction_bid_increased" = "Ваша ставка повышена";
 "qro_money_auction_bid_placed" = "Ваша ставка сделана";

@@ -310,12 +310,12 @@ impl SharedMediaState {
 
 /// Thumbnail candidates of a story, best first: the photo size nearest a
 /// grid tile, or the video's thumbnail.
-pub(crate) fn story_thumbs(
-    story: &crate::telegram::envelope::ParsedStory,
+pub fn story_thumbs(
+    content: &crate::telegram::envelope::StoryContentView,
 ) -> (Vec<FileId>, i32, i32) {
     use crate::telegram::envelope::StoryContentView;
     const TILE: i32 = 200;
-    match &story.content {
+    match content {
         StoryContentView::Photo { sizes } => {
             let mut sorted: Vec<_> = sizes.iter().collect();
             sorted.sort_by_key(|size| (size.width - TILE).abs());
@@ -348,7 +348,9 @@ pub fn story_item(
     let caption: String = story
         .map(|story| story.caption.chars().take(60).collect())
         .unwrap_or_default();
-    let (thumbs, width, height) = story.map(story_thumbs).unwrap_or_default();
+    let (thumbs, width, height) = story
+        .map(|story| story_thumbs(&story.content))
+        .unwrap_or_default();
     SharedMediaItem {
         message_id: MessageId(0),
         glyph: SharedMediaTab::Stories.glyph(),

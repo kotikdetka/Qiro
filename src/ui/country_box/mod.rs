@@ -241,7 +241,7 @@ impl QiroApp {
             .child(tr(keys::Q_MONEY_COUNTRIES_FAILED))
             .child(
                 Button::new(SharedString::from(format!("countries-retry-{id}")))
-                    .label(tr(keys::Q_MONEY_RETRY))
+                    .label(tr(keys::BOT_DOWNLOAD_RETRY))
                     .ghost()
                     .small()
                     .on_click(cx.listener(|this, _, _, cx| {

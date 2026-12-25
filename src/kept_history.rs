@@ -67,6 +67,9 @@ struct Stored {
     /// Chats whose history the user cleared, and when: what was sent up to
     /// then does not come back into the chat.
     cleared: BTreeMap<i64, i32>,
+    /// Days the user deleted from a chat: the chat, the first and the last
+    /// second.
+    cleared_days: Vec<(i64, i32, i32)>,
 }
 
 static SAVE_DELETED: AtomicBool = AtomicBool::new(false);
@@ -197,6 +200,16 @@ pub fn note_own_clear(chat_id: i64) {
     });
 }
 
+/// The user deletes what was sent in a chat from `min` to `max`: the same
+/// as [`note_own_clear`], for those days alone.
+pub fn note_own_clear_days(chat_id: i64, min: i32, max: i32) {
+    if !saves_deleted() {
+        return;
+    }
+    let now = i32::try_from(crate::local_time::now_unix()).unwrap_or(i32::MAX);
+    change(now, |stored| stored.cleared_days.push((chat_id, min, max)));
+}
+
 /// Whether a deleted message should stay in the chat as a kept copy:
 /// the switch is on, someone else wrote it and Qiro did not delete it.
 pub fn should_keep(copy: &KeptCopy, is_outgoing: bool) -> bool {
@@ -210,6 +223,10 @@ impl Stored {
         self.cleared
             .get(&copy.chat_id)
             .is_none_or(|cleared| copy.date > *cleared)
+            && !self
+                .cleared_days
+                .iter()
+                .any(|&(chat, min, max)| chat == copy.chat_id && (min..=max).contains(&copy.date))
     }
 }
 
@@ -385,8 +402,20 @@ mod tests {
         assert!(!is_ghost(2, 6) && is_ghost(2, 5));
         assert_eq!(counts(), (1, 0));
 
-        // A chat the user cleared shows only what was deleted after.
+        // Days the user deleted take their kept copies along.
         assert_eq!(deleted_in(2).len(), 1);
+        let sent = 12 * day - 10;
+        change(12 * day, |stored| {
+            stored.cleared_days.push((2, sent + 1, sent + 5));
+        });
+        assert_eq!(deleted_in(2).len(), 1, "another day");
+        change(12 * day, |stored| {
+            stored.cleared_days = vec![(2, sent, sent)];
+        });
+        assert!(deleted_in(2).is_empty());
+        change(12 * day, |stored| stored.cleared_days.clear());
+
+        // A chat the user cleared shows only what was deleted after.
         change(12 * day, |stored| {
             stored.cleared.insert(2, 12 * day);
         });

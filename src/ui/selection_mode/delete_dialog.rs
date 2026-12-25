@@ -130,7 +130,7 @@ impl QiroApp {
                             type Get = fn(qiro::connect::ModerationChoice) -> bool;
                             type Set = fn(&mut qiro::connect::ModerationChoice, bool);
                             let name = offer.user_name.clone();
-                            let rows: [(&'static str, String, bool, Get, Set); 3] = [
+                            let rows: [(&'static str, String, bool, Get, Set); 4] = [
                                 (
                                     "delete-moderate-spam",
                                     tr(keys::Q_CHAT_REPORT_SPAM_2).to_string(),
@@ -147,6 +147,13 @@ impl QiroApp {
                                     offer.options.delete_all,
                                     |c| c.delete_all,
                                     |c, v| c.delete_all = v,
+                                ),
+                                (
+                                    "delete-moderate-reactions",
+                                    tr(keys::DELETE_SUB_REACTIONS).to_string(),
+                                    offer.options.delete_reactions,
+                                    |c| c.delete_reactions,
+                                    |c, v| c.delete_reactions = v,
                                 ),
                                 (
                                     "delete-moderate-ban",

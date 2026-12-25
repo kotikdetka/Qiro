@@ -383,6 +383,7 @@ impl Session {
             | InfoPanelTarget::Community(_)
             | InfoPanelTarget::SimilarChannels(_)
             | InfoPanelTarget::CommonGroups(_)
+            | InfoPanelTarget::BotPreviews(_)
             | InfoPanelTarget::Earn(_) => None,
         }
     }

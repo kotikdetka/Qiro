@@ -9,6 +9,7 @@ mod birthday_gift;
 mod boost_box;
 mod boost_level_refresh;
 mod bot_pending;
+mod bot_previews;
 mod bot_verification;
 mod bots;
 mod business_bot_bar;

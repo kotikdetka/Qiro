@@ -161,6 +161,13 @@ pub enum PaymentsPurpose {
     /// `giftCollection`; `deleteGiftCollection` with `ok`.
     ChangeGiftCollection,
     DeleteGiftCollection,
+    /// `reorderGiftCollections`. Response is `ok`.
+    ReorderGiftCollections,
+    /// `dropGiftOriginalDetails` of the subject gift: spends Stars.
+    DropGiftDetails,
+    /// `buyGiftUpgrade` for the chat's owner; the subject is the prepaid
+    /// upgrade hash. Spends Stars.
+    BuyGiftUpgrade,
     /// `deleteGift`. Response is `ok`.
     DeleteGift,
     /// `getAvailableGifts` for the send-gift dialog.
@@ -198,6 +205,9 @@ impl PaymentsPurpose {
                 | Self::GetGiftCollections { .. }
                 | Self::ChangeGiftCollection
                 | Self::DeleteGiftCollection
+                | Self::ReorderGiftCollections
+                | Self::DropGiftDetails
+                | Self::BuyGiftUpgrade
                 | Self::DeleteGift
                 | Self::GetAvailableGifts
                 | Self::GetPremiumGiftOptions
@@ -246,6 +256,9 @@ flat_purposes!(Payments(PaymentsPurpose) {
     SetGiftResalePrice,
     ChangeGiftCollection,
     DeleteGiftCollection,
+    ReorderGiftCollections,
+    DropGiftDetails,
+    BuyGiftUpgrade,
     DeleteGift,
     GetAvailableGifts,
     GetPremiumGiftOptions,

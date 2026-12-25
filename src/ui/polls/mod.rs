@@ -319,7 +319,7 @@ impl QiroApp {
                 .child(div().text_xs().text_color(danger()).child(reason))
                 .child(
                     Button::new("poll-voters-retry")
-                        .label(tr(keys::Q_MEDIA_RETRY))
+                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                         .secondary()
                         .small()
                         .rounded_full()
@@ -405,7 +405,7 @@ impl QiroApp {
                 .child(div().text_xs().text_color(danger()).child(reason))
                 .child(
                     Button::new("poll-stats-retry")
-                        .label(tr(keys::Q_MEDIA_RETRY))
+                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                         .secondary()
                         .small()
                         .rounded_full()

@@ -331,7 +331,7 @@ impl QiroApp {
                     // A failed list is asked again from here, never from a draw.
                     row = row.child(
                         Button::new("gift-lists-retry")
-                            .label(tr(keys::Q_CHAT_RETRY))
+                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
                             .secondary()
                             .rounded_full()
                             .small()

@@ -145,7 +145,10 @@ fn a_prevented_login_takes_the_one_notice_slot(cx: &mut TestAppContext) {
     let (app, mut vcx) = open(cx);
     app.update(&mut vcx, |app, cx| {
         app.account_boxes.notice = OpenNotice::Frozen;
-        app.account_boxes.notice = OpenNotice::LoginPrevented(vec!["Berlin".into()]);
+        app.account_boxes.notice = OpenNotice::LoginPrevented(vec![qiro::state::DeniedPlace {
+            place: "Berlin".into(),
+            bot: false,
+        }]);
         assert_eq!(
             app.account_notice(),
             Some(super::AccountNotice::LoginPrevented)

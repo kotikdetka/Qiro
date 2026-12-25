@@ -194,6 +194,8 @@ on_screen_fields! {
     widgets: super::widgets_state::WidgetsUi,
     /// Suggested posts: price, time and decision boxes (`ui/suggested_posts_state.rs`).
     suggested_posts: super::suggested_posts_state::SuggestedPostsUi,
+    /// Offers to buy a collectible (`ui/gift_offers.rs`).
+    gift_offers: super::gift_offers::GiftOffersUi,
     /// Channel direct messages: the admin's and the writer's boxes (`ui/direct_messages_state.rs`).
     direct_messages: super::direct_messages_state::DirectMessagesUi,
     /// Privacy and security screens: rules, blocked users, sessions and websites (`ui/privacy_state.rs`).
@@ -375,6 +377,7 @@ impl OnScreen {
             paid_reaction: super::paid_reaction_state::PaidReactionUi::new(),
             widgets: Default::default(),
             suggested_posts: super::suggested_posts_state::SuggestedPostsUi::new(),
+            gift_offers: Default::default(),
             direct_messages: super::direct_messages_state::DirectMessagesUi::new(),
             privacy: super::privacy_state::PrivacyState::new(window, cx),
             twofa: super::twofa_state::TwoStepUi::new(window, cx),

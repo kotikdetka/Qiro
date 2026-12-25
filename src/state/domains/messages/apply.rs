@@ -679,6 +679,10 @@ impl Session {
                     && let Some(pending) = pending
                 {
                     self.accept_sponsored_report(pending, result);
+                } else if pending.map(|p| p.purpose) == Some(RequestPurpose::ReportSponsoredChat)
+                    && let Some(pending) = pending
+                {
+                    self.accept_sponsored_chat_report(pending, result);
                 }
             }
             MessagesPayload::MessageAutoDeleteTime { seconds } => {

@@ -48,6 +48,15 @@ impl Session {
                 | BotsPurpose::CheckOauthMatchCode
                 | BotsPurpose::AcceptOauthRequest,
             )) => self.bots.oauth.refused(pending.map(|p| p.id), err),
+            Some(RequestPurpose::Bots(
+                BotsPurpose::LoadMediaPreviews
+                | BotsPurpose::PublishMediaPreview
+                | BotsPurpose::SaveMediaPreviews,
+            )) => {
+                let news = pending
+                    .and_then(|pending| self.bots.previews.open.as_mut()?.refused(pending.id));
+                self.note_previews_news(news);
+            }
             // Slice B2: refused `sendBotStartMessage` / `getBotSimilarBots` —
             // a refusal is never shown as success.
             Some(RequestPurpose::SendBotStartMessage) => {

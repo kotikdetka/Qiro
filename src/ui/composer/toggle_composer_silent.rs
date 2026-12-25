@@ -568,14 +568,15 @@ impl QiroApp {
         });
     }
 
-    /// M1: unpin every pinned message in the chat (`unpinAllChatMessages`,
+    /// M1: unpin every pinned message in the open topic, or in the chat
+    /// (`unpinAllChatMessages`,
     /// TDLib 1.8.67, `schema/td_api.tl:13565`) — the pinned-bar "Unpin
     /// all" action.
     pub(in crate::ui) fn unpin_all_messages(&mut self, chat_id: ChatId, cx: &mut Context<Self>) {
         if let Some(live) = self.live.as_mut() {
             self.screen.connection.set_note_for(
                 &self.screen.windows,
-                match live.driver.unpin_all_chat_messages(chat_id) {
+                match live.driver.unpin_all_shown_messages(chat_id) {
                     Ok(_) => StatusNote::silent(tr(keys::Q_CHAT_UNPINNING_ALL)),
                     Err(_) => StatusNote::error(tr(keys::Q_CHAT_COULD_NOT_UNPIN_ALL)),
                 },

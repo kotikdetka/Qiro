@@ -269,6 +269,12 @@
 "lng_sponsored_info_menu" = "Advertiser info";
 "lng_sponsored_menu_revenued_about" = "About These Ads";
 "lng_sponsored_menu_revenued_report" = "Report Ad";
+"lng_search_sponsored_button" = "Ad ⋮";
+"lng_report_sponsored_hidden" = "Sponsored messages will be hidden.";
+"lng_report_sponsored_reported" = "We will review this ad to ensure it matches our {link}.";
+"lng_report_sponsored_reported_link" = "Ad Policies and Guidelines";
+"lng_report_sponsored_reported_learn" = "Learn more about our {link}.";
+"lng_sponsored_revenued_info1_search_description" = "Ads on Telegram do not use your personal information and are based on the search query you entered.";
 "lng_sponsored_revenued_footer_title" = "Can I Launch an Ad?";
 "lng_sponsored_revenued_info1_description" = "Ads on Telegram do not use your personal information and are based on the channel in which you see them.";
 "lng_sponsored_revenued_info1_title" = "Respect Your Privacy";
@@ -315,6 +321,7 @@
 "qro_ops_answer" = "Answer";
 "qro_ops_answering" = "Answering…";
 "qro_ops_anyone_can_create_an_ad" = "Anyone can create an ad to display in this channel, with minimal budgets. Check out the Telegram Ad Platform for details.";
+"qro_ops_anyone_can_create_a_search_ad" = "Anyone can create an ad to display in search results for any query. Check out the Telegram Ad Platform for details.";
 "qro_ops_appeal_before_deactivation" = "Appeal Before Deactivation";
 "qro_ops_appeal_via_spambot_before_or" = "Appeal via @SpamBot before {deadline}, or your account will be deleted.";
 "qro_ops_appoint_another_owner" = "Appoint Another Owner";
@@ -822,7 +829,6 @@
 "qro_ops_restrict_user" = "Restrict user";
 "qro_ops_restricted" = "Restricted";
 "qro_ops_resume_download" = "Resume download";
-"qro_ops_retry" = "Retry";
 "qro_ops_retry_download" = "Retry download";
 "qro_ops_retry_loading_shared_media" = "Retry loading shared media";
 "qro_ops_revoked" = "{base}, {revoked} revoked";

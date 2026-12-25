@@ -156,7 +156,7 @@ impl QiroApp {
                 )
                 .child(
                     Button::new("calls-retry")
-                        .label(tr(keys::Q_OPS_RETRY))
+                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                         .secondary()
                         .small()
                         .rounded_full()
@@ -207,7 +207,7 @@ impl QiroApp {
                     )
                     .child(
                         Button::new("calls-retry-more")
-                            .label(tr(keys::Q_OPS_RETRY))
+                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
                             .secondary()
                             .small()
                             .rounded_full()

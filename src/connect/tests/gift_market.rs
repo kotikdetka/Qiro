@@ -4,7 +4,7 @@ use super::super::*;
 use super::*;
 use crate::diagnostics::{DiagnosticSink, MemorySink};
 use crate::gift_market::{AttributeId, CraftGift, CraftResult, ResaleFilter, ResaleSort};
-use crate::ids::ChatId;
+use crate::ids::{ChatId, MessageId};
 use crate::marketplace::GiftPrice;
 use crate::platform::MemorySecretStore;
 use crate::telegram::client::copy_and_parse;
@@ -678,4 +678,80 @@ fn a_channel_owned_bid_can_be_raised_but_a_channel_cannot_get_a_new_one() {
         .bid_gift_auction(800, 900, channel, "", false)
         .unwrap();
     assert_eq!(f.last("increaseGiftAuctionBid")["star_count"], 900);
+}
+
+/// An offer message of `state` for one of our gifts, in Ann's chat.
+fn offer_message(id: i64, state: &str) -> String {
+    json!({"@type": "updateNewMessage", "message": {"id": id, "chat_id": FRIEND_CHAT.0, "is_outgoing": false,
+        "sender_id": {"@type": "messageSenderUser", "user_id": FRIEND_CHAT.0},
+        "content": {"@type": "messageUpgradedGiftPurchaseOffer", "gift": collectible(1, ME),
+            "state": {"@type": state}, "price": {"@type": "giftResalePriceStar", "star_count": 50},
+            "expiration_date": crate::local_time::now_unix() + 3600}}})
+    .to_string()
+}
+
+#[test]
+fn a_gift_offer_names_its_price_and_time_and_needs_the_balance() {
+    let mut f = Fixture::new();
+    let owner = FRIEND_CHAT.0;
+    // A price in Grams with no fee needs no Stars.
+    let request = f
+        .driver
+        .send_gift_offer(owner, "PlushPepe-1", GiftPrice::TonCents(1250), 24, 0)
+        .unwrap();
+    let sent = f.last("sendGiftPurchaseOffer");
+    assert_eq!(sent["owner_id"]["user_id"], owner);
+    assert_eq!(sent["gift_name"], "PlushPepe-1");
+    assert_eq!(sent["duration"], 86_400);
+    assert_eq!(sent["price"]["gram_cent_count"], 1250);
+    f.answer("sendGiftPurchaseOffer", json!({"@type": "ok"}));
+    assert_eq!(
+        f.driver.session.acks.take(request),
+        Some(crate::state::Answer::Done)
+    );
+    // Refused before sending: a time Telegram does not take, no gift, a
+    // price and fee above the balance.
+    f.driver.session.payments.hub.balance = Some(crate::premium_hub::StarAmount {
+        stars: 60,
+        nanos: 0,
+    });
+    for (name, price, hours, fee) in [
+        ("PlushPepe-1", GiftPrice::Stars(50), 5, 0),
+        ("", GiftPrice::Stars(50), 24, 0),
+        ("PlushPepe-1", GiftPrice::Stars(50), 24, 11),
+    ] {
+        assert!(
+            f.driver
+                .send_gift_offer(owner, name, price, hours, fee)
+                .is_err()
+        );
+    }
+    assert_eq!(f.sent("sendGiftPurchaseOffer").len(), 1);
+}
+
+#[test]
+fn only_a_waiting_offer_is_answered() {
+    let mut f = Fixture::new();
+    f.ingest(&offer_message(1, "giftPurchaseOfferStateAccepted"));
+    f.ingest(&offer_message(2, "giftPurchaseOfferStatePending"));
+    let answer = |f: &mut Fixture, id: i64| {
+        f.driver
+            .answer_gift_offer(FRIEND_CHAT, MessageId(id), false)
+    };
+    assert!(answer(&mut f, 1).is_err());
+    assert!(answer(&mut f, 9).is_err());
+    let request = answer(&mut f, 2).unwrap();
+    let sent = f.last("processGiftPurchaseOffer");
+    assert_eq!(
+        (&sent["message_id"], &sent["accept"]),
+        (&json!(2), &json!(false))
+    );
+    f.answer(
+        "processGiftPurchaseOffer",
+        json!({"@type": "error", "code": 400, "message": "OFFER_GONE"}),
+    );
+    assert!(matches!(
+        f.driver.session.acks.take(request),
+        Some(crate::state::Answer::Failed(_))
+    ));
 }

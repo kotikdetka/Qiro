@@ -515,6 +515,27 @@ impl QiroApp {
                 }
             );
         }
+        if let MessageContent::Checklist(content) = &message.content
+            && message.is_outgoing
+            && !message.pending()
+            && allows(!is_secret, |a| a.can_be_edited)
+        {
+            let list = content.list.clone();
+            item!(
+                20,
+                gpui_kit::assets::IconName::Pencil,
+                "menu-edit",
+                tr(keys::MAC_MENU_EDIT),
+                this,
+                window,
+                cx,
+                {
+                    this.open_checklist_edit(chat_id, message_id, list.clone(), window, cx);
+                    this.close_message_menu();
+                    cx.notify();
+                }
+            );
+        }
         if let Some(edit) = qiro::composer::ComposerEdit::from_own_content(
             chat_id,
             message_id,
@@ -833,6 +854,7 @@ impl QiroApp {
             );
             rows.push(cancel);
         }
+        rows.extend(self.menu_rate_transcription_row(chat_id, message_id, cx));
         // Telegram Desktop's media block, Report, and the audience rows.
         rows.extend(self.menu_media_rows(chat_id, &message, actions, cx));
         // The task or poll option under the pointer, a shared contact's phone.
@@ -871,37 +893,7 @@ impl QiroApp {
         }
         // Nothing to copy or forward: say why (`AddSelectRestrictionAction`).
         if protected && !message.pending() {
-            let is_group = matches!(
-                chat_kind,
-                Some(ChatKind::Supergroup { .. } | ChatKind::BasicGroup { .. })
-            );
-            // A private chat names the peer, or says it is a bot.
-            let peer = match chat_kind {
-                Some(ChatKind::Private { user_id }) => self
-                    .session()
-                    .map(|s| (s.is_bot_user(user_id.0), s.user(user_id.0))),
-                _ => None,
-            };
-            let is_bot = peer.is_some_and(|(bot, _)| bot);
-            let peer_name = peer
-                .and_then(|(_, user)| user)
-                .map(|user| user.first_name.trim().to_string())
-                .filter(|name| !name.is_empty());
-            let protected_by_me = actions.map(|a| a.has_protected_content_by_current_user);
-            if peer.is_none() || is_bot || protected_by_me.is_some() {
-                rows.push(info_row(
-                    order::SELECT,
-                    "menu-noforwards",
-                    None,
-                    qiro::message_menu::noforwards_text(
-                        is_channel_post,
-                        is_group && !is_channel_post,
-                        is_bot,
-                        protected_by_me.unwrap_or(false),
-                        peer_name.as_deref(),
-                    ),
-                ));
-            }
+            rows.extend(self.menu_noforwards_row(chat_kind.as_ref(), is_channel_post, actions));
         }
         let on_audience = matches!(page, MessageMenuPage::Audience { .. });
         let page_rows: Vec<MenuRow> = match page {
@@ -941,7 +933,9 @@ impl QiroApp {
         };
         let stacked = stack_rows(page_rows);
         if on_audience {
-            panel = panel.w(px(280.));
+            // Room for the name and the date beside Delete or Report.
+            let button = actions.is_some_and(|a| a.can_delete_reactions || a.can_report_reactions);
+            panel = panel.w(px(if button { 360. } else { 280. }));
             panel = panel.child(
                 div()
                     .id("menu-audience-scroll")

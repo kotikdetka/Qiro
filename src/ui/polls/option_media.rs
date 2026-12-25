@@ -48,7 +48,7 @@ impl QiroApp {
             | PollOptionMedia::Video(_)
             | PollOptionMedia::Animation(_) => {
                 if let Some(item) = poll_option_viewer_item(chat_id, message_id, &media) {
-                    self.open_poll_option_viewer(item, cx);
+                    self.open_loose_viewer(vec![item], 0, cx);
                 }
             }
             PollOptionMedia::Sticker(sticker) => {

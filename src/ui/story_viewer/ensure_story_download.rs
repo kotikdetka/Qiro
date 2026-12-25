@@ -381,7 +381,7 @@ impl QiroApp {
             panel = panel.child(
                 div().flex().justify_center().py_2().child(
                     Button::new("story-viewers-retry")
-                        .label(tr(keys::Q_MONEY_RETRY))
+                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
                         .small()
                         .on_click(cx.listener(|this, _, _, cx| this.load_more_story_viewers(cx))),
                 ),

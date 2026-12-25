@@ -268,3 +268,108 @@ fn a_refused_frequent_contacts_fetch_is_not_asked_again_until_the_next_open() {
     fx.driver.open_search().unwrap();
     assert_eq!(fx.requests("getTopChats").len(), 2);
 }
+
+const AD: &str = r#"{"@type":"sponsoredChats","@extra":"EXTRA","chats":[{"@type":"sponsoredChat","unique_id":77,"chat_id":-300,"sponsor_info":"Ann Ltd","additional_info":""}]}"#;
+
+fn answer_last(fx: &mut Fixture, type_name: &str, body: &str) {
+    let sent = fx.requests(type_name);
+    let extra = sent.last().expect("sent")["@extra"]
+        .as_str()
+        .expect("extra")
+        .to_string();
+    fx.feed(&body.replace("EXTRA", &extra));
+}
+
+fn shown_ads(fx: &Fixture) -> usize {
+    fx.driver.session.search.search.shown_sponsored().len()
+}
+
+#[test]
+fn ads_are_asked_for_a_long_enough_query_and_told_when_seen() {
+    let mut fx = Fixture::new();
+    commit_typed_search(&mut fx.driver, "ali");
+    assert!(fx.requests("getSearchSponsoredChats").is_empty());
+    commit_typed_search(&mut fx.driver, "alice");
+    assert_eq!(fx.requests("getSearchSponsoredChats")[0]["query"], "alice");
+    answer_last(&mut fx, "getSearchSponsoredChats", AD);
+    assert_eq!(shown_ads(&fx), 1);
+    fx.driver.view_sponsored_chat(77);
+    fx.driver.view_sponsored_chat(77);
+    assert_eq!(fx.requests("viewSponsoredChat").len(), 1);
+    fx.driver.open_sponsored_chat(77).unwrap();
+    assert_eq!(
+        fx.requests("openSponsoredChat")[0]["sponsored_chat_unique_id"],
+        77
+    );
+    // Another query starts without the old ad.
+    commit_typed_search(&mut fx.driver, "bob");
+    assert_eq!(shown_ads(&fx), 0);
+}
+
+#[test]
+fn a_reported_ad_walks_the_questions_and_goes_away() {
+    use crate::state::SponsoredChatReport;
+    let mut fx = Fixture::new();
+    commit_typed_search(&mut fx.driver, "alice");
+    answer_last(&mut fx, "getSearchSponsoredChats", AD);
+    let ad = fx.driver.session.search.search.shown_sponsored()[0].clone();
+    fx.driver.report_sponsored_chat(ad).unwrap();
+    let question = |title: &str| {
+        format!(
+            r#"{{"@type":"reportSponsoredResultOptionRequired","@extra":"EXTRA","title":"{title}","options":[{{"@type":"reportOption","id":"b3B0","text":"Spam"}}]}}"#
+        )
+    };
+    let page = |fx: &Fixture| {
+        fx.driver
+            .session
+            .search
+            .search
+            .sponsored
+            .report
+            .page()
+            .map(|(page, back)| (page.title.clone(), back))
+    };
+    assert_eq!(page(&fx), None, "nothing to ask yet");
+    answer_last(&mut fx, "reportSponsoredChat", &question("Why?"));
+    assert_eq!(page(&fx), Some(("Why?".into(), false)));
+    fx.driver.pick_sponsored_chat_report("b3B0").unwrap();
+    // The question stays up, and a second press sends nothing.
+    assert_eq!(fx.driver.pick_sponsored_chat_report("b3B0").unwrap(), None);
+    answer_last(&mut fx, "reportSponsoredChat", &question("Which?"));
+    assert_eq!(page(&fx), Some(("Which?".into(), true)));
+    fx.driver.session.search.search.sponsored.report_back();
+    assert_eq!(page(&fx), Some(("Why?".into(), false)));
+    fx.driver.pick_sponsored_chat_report("b3B0").unwrap();
+    assert_eq!(
+        fx.requests("reportSponsoredChat").last().unwrap()["option_id"],
+        "b3B0"
+    );
+    answer_last(
+        &mut fx,
+        "reportSponsoredChat",
+        r#"{"@type":"reportSponsoredResultOk","@extra":"EXTRA"}"#,
+    );
+    let sponsored = &fx.driver.session.search.search.sponsored;
+    assert_eq!(sponsored.report, SponsoredChatReport::Idle);
+    assert_eq!(shown_ads(&fx), 0);
+}
+
+#[test]
+fn only_premium_turns_the_ads_off() {
+    let mut fx = Fixture::new();
+    assert_eq!(fx.driver.hide_sponsored_chats(ChatId(-300)).unwrap(), None);
+    assert!(fx.requests("toggleHasSponsoredMessagesEnabled").is_empty());
+    fx.driver.session.payments.premium_option = Some(true);
+    commit_typed_search(&mut fx.driver, "alice");
+    answer_last(&mut fx, "getSearchSponsoredChats", AD);
+    fx.driver
+        .hide_sponsored_chats(ChatId(-300))
+        .unwrap()
+        .expect("sent");
+    answer_last(
+        &mut fx,
+        "toggleHasSponsoredMessagesEnabled",
+        r#"{"@type":"ok","@extra":"EXTRA"}"#,
+    );
+    assert_eq!(shown_ads(&fx), 0);
+}

@@ -119,6 +119,7 @@ impl TimePicker {
                     window.close_dialog(cx);
                 }),
                 on_title: None,
+                selecting: None,
             };
             dialog
                 .overlay(true)

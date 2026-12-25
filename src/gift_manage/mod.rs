@@ -16,8 +16,8 @@ mod transfer;
 #[cfg(test)]
 mod transfer_tests;
 
-use crate::premium_hub::ReceivedGift;
-use crate::telegram::envelope::{ParsedFile, StickerContent};
+use crate::premium_hub::{ReceivedGift, sender_of};
+use crate::telegram::envelope::{MessageSender, ParsedFile, StickerContent};
 use serde_json::Value;
 
 pub use send::*;
@@ -70,6 +70,35 @@ pub struct GiftManageInfo {
     /// When the collectible may leave for the TON blockchain
     /// (`mint_date`); 0 when it never can.
     pub mint_date: i32,
+    /// "Gifted by … to … on …" kept on a collectible.
+    pub original: Option<OriginalDetails>,
+    /// Stars its owner pays to remove those details; 0 when they stay.
+    pub drop_original_star_count: i64,
+    /// Lets the viewer pay for the owner's upgrade; empty when they can't.
+    pub prepaid_upgrade_hash: String,
+}
+
+/// `upgradedGiftOriginalDetails`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OriginalDetails {
+    pub sender: Option<MessageSender>,
+    pub receiver: MessageSender,
+    pub text: String,
+    pub date: i32,
+}
+
+impl OriginalDetails {
+    fn parse(value: &Value) -> Option<Self> {
+        Some(Self {
+            sender: sender_of(value.get("sender_id")),
+            receiver: sender_of(value.get("receiver_id"))?,
+            text: value
+                .get("text")
+                .map(|t| text(t, "text"))
+                .unwrap_or_default(),
+            date: int(value.get("date")) as i32,
+        })
+    }
 }
 
 impl GiftManageInfo {
@@ -96,6 +125,11 @@ impl GiftManageInfo {
             listed: resale.is_some_and(|r| !r.is_null()),
             craft_date: int(received.get("craft_date")) as i32,
             mint_date: i32::try_from(int(received.get("mint_date"))).unwrap_or(0),
+            original: inner
+                .and_then(|g| g.get("original_details"))
+                .and_then(OriginalDetails::parse),
+            drop_original_star_count: int(received.get("drop_original_details_star_count")).max(0),
+            prepaid_upgrade_hash: text(received, "prepaid_upgrade_hash"),
         }
     }
 }
@@ -179,6 +213,27 @@ impl ReceivedGift {
         }
     }
 
+    /// Stars the owner pays to remove the "Gifted by …" line.
+    pub fn drop_details_cost(&self, mine: bool) -> Option<i64> {
+        (mine
+            && self.gift.upgraded
+            && !self.was_refunded
+            && self.manage.original.is_some()
+            && self.manage.drop_original_star_count > 0)
+            .then_some(self.manage.drop_original_star_count)
+    }
+
+    /// Stars the viewer pays to let someone else upgrade the gift
+    /// (`canGiftUpgrade`).
+    pub fn gifted_upgrade_cost(&self, mine: bool) -> Option<i64> {
+        (!mine
+            && !self.gift.upgraded
+            && !self.was_refunded
+            && !self.manage.prepaid_upgrade_hash.is_empty()
+            && self.manage.upgrade_star_count > 0)
+            .then_some(self.manage.upgrade_star_count)
+    }
+
     pub fn transfer_gate(&self, mine: bool, now: i64) -> TransferGate {
         if !mine || !self.gift.upgraded || !self.manage.can_be_transferred || self.was_refunded {
             return TransferGate::Unavailable;
@@ -258,6 +313,10 @@ pub const DEFAULT_COLLECTIONS_MAX: i64 = 10;
 pub const DEFAULT_COLLECTION_SIZE_MAX: i64 = 500;
 pub const DEFAULT_RESALE_STARS_MIN: i64 = 125;
 pub const DEFAULT_RESALE_STARS_MAX: i64 = 35_000;
+pub const DEFAULT_RESALE_GRAM_CENTS_MIN: i64 = 700;
+pub const DEFAULT_RESALE_GRAM_CENTS_MAX: i64 = 10_000_000;
+pub const DEFAULT_RESALE_STAR_EARNINGS: i64 = 800;
+pub const DEFAULT_RESALE_GRAM_EARNINGS: i64 = 900;
 /// `createGiftCollection` / `setGiftCollectionName`: 1-12 characters.
 pub const COLLECTION_NAME_MAX: usize = 12;
 
@@ -269,15 +328,24 @@ pub enum GiftOption {
     CollectionSizeMax,
     ResaleStarsMin,
     ResaleStarsMax,
+    ResaleGramCentsMin,
+    ResaleGramCentsMax,
+    /// What the seller keeps of a price, per mille.
+    ResaleStarEarnings,
+    ResaleGramEarnings,
 }
 
 impl GiftOption {
-    pub const ALL: [GiftOption; 5] = [
+    pub const ALL: [GiftOption; 9] = [
         Self::PinnedMax,
         Self::CollectionsMax,
         Self::CollectionSizeMax,
         Self::ResaleStarsMin,
         Self::ResaleStarsMax,
+        Self::ResaleGramCentsMin,
+        Self::ResaleGramCentsMax,
+        Self::ResaleStarEarnings,
+        Self::ResaleGramEarnings,
     ];
 
     /// The TDLib option name.
@@ -288,6 +356,10 @@ impl GiftOption {
             Self::CollectionSizeMax => "gift_collection_size_max",
             Self::ResaleStarsMin => "gift_resale_star_count_min",
             Self::ResaleStarsMax => "gift_resale_star_count_max",
+            Self::ResaleGramCentsMin => "gift_resale_gram_cent_count_min",
+            Self::ResaleGramCentsMax => "gift_resale_gram_cent_count_max",
+            Self::ResaleStarEarnings => "gift_resale_star_earnings_per_mille",
+            Self::ResaleGramEarnings => "gift_resale_gram_earnings_per_mille",
         }
     }
 }
@@ -300,6 +372,10 @@ pub struct GiftLimits {
     pub collection_size_max: Option<i64>,
     pub resale_stars_min: Option<i64>,
     pub resale_stars_max: Option<i64>,
+    pub resale_gram_cents_min: Option<i64>,
+    pub resale_gram_cents_max: Option<i64>,
+    pub resale_star_earnings: Option<i64>,
+    pub resale_gram_earnings: Option<i64>,
 }
 
 impl GiftLimits {
@@ -310,6 +386,10 @@ impl GiftLimits {
             GiftOption::CollectionSizeMax => &mut self.collection_size_max,
             GiftOption::ResaleStarsMin => &mut self.resale_stars_min,
             GiftOption::ResaleStarsMax => &mut self.resale_stars_max,
+            GiftOption::ResaleGramCentsMin => &mut self.resale_gram_cents_min,
+            GiftOption::ResaleGramCentsMax => &mut self.resale_gram_cents_max,
+            GiftOption::ResaleStarEarnings => &mut self.resale_star_earnings,
+            GiftOption::ResaleGramEarnings => &mut self.resale_gram_earnings,
         };
         *slot = Some(value);
     }
@@ -328,6 +408,28 @@ impl GiftLimits {
             self.resale_stars_min.unwrap_or(DEFAULT_RESALE_STARS_MIN),
             self.resale_stars_max.unwrap_or(DEFAULT_RESALE_STARS_MAX),
         )
+    }
+
+    /// The inclusive price range in 1/100 Grams.
+    pub fn resale_gram_range(&self) -> (i64, i64) {
+        (
+            self.resale_gram_cents_min
+                .unwrap_or(DEFAULT_RESALE_GRAM_CENTS_MIN),
+            self.resale_gram_cents_max
+                .unwrap_or(DEFAULT_RESALE_GRAM_CENTS_MAX),
+        )
+    }
+
+    /// What a seller keeps of a price in Stars, per mille.
+    pub fn resale_star_earnings(&self) -> i64 {
+        self.resale_star_earnings
+            .unwrap_or(DEFAULT_RESALE_STAR_EARNINGS)
+    }
+
+    /// The same for a price in Grams.
+    pub fn resale_gram_earnings(&self) -> i64 {
+        self.resale_gram_earnings
+            .unwrap_or(DEFAULT_RESALE_GRAM_EARNINGS)
     }
 
     /// Whether `stars` is an allowed resale price.
