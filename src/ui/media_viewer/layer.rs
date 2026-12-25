@@ -221,8 +221,9 @@ impl QiroApp {
         // The media's own box inside the frame: sized from its natural
         // dimensions (axes swapped for a quarter turn) rather than trusting
         // object-fit, so it can never spill out of the frame.
-        let natural = item.natural_size.map(|(w, h)| {
-            if self.viewer.reorient.orientation().swaps_axes() {
+        let swapped = self.viewer.reorient.orientation().swaps_axes();
+        let natural = self.viewer_natural_size(item).map(|(w, h)| {
+            if swapped {
                 (h as f32, w as f32)
             } else {
                 (w as f32, h as f32)

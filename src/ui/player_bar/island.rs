@@ -124,6 +124,13 @@ impl QiroApp {
             .and_then(|path| qiro::local_path::sandboxed_display_path(path, &roots))
     }
 
+    fn set_island(&mut self, view: IslandView, cx: &mut Context<Self>) {
+        if self.playback.player.island != view {
+            self.playback.player.island = view;
+            cx.notify();
+        }
+    }
+
     fn island(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let id = self.active_playback_id()?;
         let duration = self.playback.track_duration()?;
@@ -149,16 +156,23 @@ impl QiroApp {
             .role(Role::Group)
             .aria_label(tr(keys::Q_AV_NOW_PLAYING))
             .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                // A drag reads as "not hovered" (gpui): the card stays
+                // while its slider is held, wherever the pointer goes.
+                if !*hovered && cx.has_active_drag() {
+                    return;
+                }
                 let view = if *hovered {
                     IslandView::Card
                 } else {
                     IslandView::Pill
                 };
-                if this.playback.player.island != view {
-                    this.playback.player.island = view;
-                    cx.notify();
-                }
-            }));
+                this.set_island(view, cx);
+            }))
+            // Released off the card: no leave event comes after a drag.
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| this.set_island(IslandView::Pill, cx)),
+            );
 
         Some(match view {
             IslandView::Pill => island

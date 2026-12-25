@@ -33,6 +33,31 @@ pub(super) fn price_text(price: GiftPrice) -> String {
     }
 }
 
+/// A small pill after a table's value (tdesktop `defaultTableSmallButton`).
+pub(super) fn table_pill(ink: Hsla, fill: Hsla) -> Div {
+    div()
+        .flex_none()
+        .h(px(18.))
+        .px(px(6.))
+        .flex()
+        .items_center()
+        .rounded(px(9.))
+        .bg(fill)
+        .text_size(px(12.))
+        .line_height(px(18.))
+        .text_color(ink)
+}
+
+/// How rare an attribute is: a grey pill for a share, a tinted one for a
+/// named rarity.
+pub(super) fn rarity_pill(rarity: Rarity, cx: &App) -> Div {
+    let (ink, fill) = match super::chat_theme::gift_rarity(rarity) {
+        Some(tone) => (tone.into(), Hsla::from(tone).opacity(0.15)),
+        None => (cx.theme().foreground, cx.theme().secondary),
+    };
+    table_pill(ink, fill).child(rarity.label())
+}
+
 /// One attribute row: label, name and the rarity.
 pub(super) fn attribute_row(label: &'static str, name: &str, rarity: Rarity, cx: &App) -> Div {
     div()
@@ -48,7 +73,7 @@ pub(super) fn attribute_row(label: &'static str, name: &str, rarity: Rarity, cx:
                 .items_center()
                 .gap_2()
                 .child(div().font_medium().child(name.to_string()))
-                .child(div().text_color(cx.theme().link).child(rarity.label())),
+                .child(rarity_pill(rarity, cx)),
         )
 }
 

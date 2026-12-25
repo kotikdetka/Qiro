@@ -307,3 +307,5 @@ popover shape, the dialog surface draws no border. Re-apply when re-vendoring.
 - `radio.rs`: vertical groups space their rows by `gap_4`.
 - `dialog/dialog.rs`: `Dialog::on_backdrop_press` tells a press outside the dialog from its close button, so the app can close everything under it too.
 - `message_scroller.rs`: a history shorter than the viewport rests at the bottom and grows up (`ListState::rest_at_end`).
+- `dialog/dialog.rs`: `Dialog::beside` centres the dialog together with a surface to its right (the send box and its emoji panel).
+- `input/token.rs`, `input/input.rs`: `InlineEmoji`, a global that draws the app's emoji set inside every `Input` and `Textarea` as derived tokens (id `inline-emoji`); the field's text is unchanged.

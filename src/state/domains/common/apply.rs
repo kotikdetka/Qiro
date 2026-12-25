@@ -223,6 +223,7 @@ impl Session {
                 // for again at once.
                 if state == ConnectionState::Ready && self.connection != ConnectionState::Ready {
                     self.stories.story_fetch.forget_retries();
+                    self.end_reply_waits(std::time::Instant::now());
                     self.threads.saved.retry_after_reconnect();
                     // So do sticker and emoji sets whose load failed.
                     self.media.media_library.forget_failures();

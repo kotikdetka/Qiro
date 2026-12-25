@@ -36,6 +36,34 @@ pub(super) fn decode_raster(
     })
 }
 
+/// A file's upright size from its header alone.
+pub(super) fn header_size(path: &std::path::Path) -> Result<(u32, u32), DecodeError> {
+    // A FIFO or device would block the read forever.
+    if !std::fs::metadata(path).map_err(failed)?.is_file() {
+        return Err(DecodeError::Unsupported);
+    }
+    contained(|| {
+        let reader = ImageReader::open(path)
+            .and_then(|reader| reader.with_guessed_format())
+            .map_err(failed)?;
+        let mut decoder = reader.into_decoder().map_err(failed)?;
+        let (width, height) = decoder.dimensions();
+        area_allowed(width, height)?;
+        let turned = matches!(
+            decoder.orientation().unwrap_or(Orientation::NoTransforms),
+            Orientation::Rotate90
+                | Orientation::Rotate270
+                | Orientation::Rotate90FlipH
+                | Orientation::Rotate270FlipH
+        );
+        Ok(if turned {
+            (height, width)
+        } else {
+            (width, height)
+        })
+    })
+}
+
 /// Scale, colour-manage and turn a decoded picture upright.
 fn finish(
     image: DynamicImage,

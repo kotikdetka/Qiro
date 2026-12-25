@@ -194,6 +194,70 @@ fn reply_outside_the_window_is_fetched_and_filled_in() {
     assert!(header.clickable);
 }
 
+/// Regression: a page with more replies than one batch left the newest of
+/// them on "Loading…" until some unrelated update came.
+#[test]
+fn every_reply_of_a_long_page_is_asked_for_newest_first() {
+    let (mut session, sink, seq) = seeded();
+    for id in 500..560 {
+        apply_json(
+            &mut session,
+            &seq,
+            &sink,
+            &text_message(
+                id,
+                77,
+                "late answer",
+                r#","reply_to":{"@type":"messageReplyToMessage","chat_id":-1001,"message_id":3,"quote":null,"checklist_task_id":0,"poll_option_id":"","origin":null,"origin_send_date":0,"content":null}"#,
+            ),
+        );
+    }
+    let first = session.reply_fetch_candidates();
+    assert_eq!(first.len(), 24);
+    assert_eq!(first.first(), Some(&(ChatId(GROUP), MessageId(559))));
+    let asked: Vec<_> = first
+        .into_iter()
+        .map(|(chat, id)| session.begin_reply_fetch(chat, id))
+        .collect();
+    assert!(session.reply_fetch_candidates().is_empty(), "no room left");
+    session.cancel_reply_fetch(asked[23]);
+    session.cancel_reply_fetch(asked[22]);
+    assert_eq!(session.reply_fetch_candidates().len(), 2, "room again");
+}
+
+/// Regression: an ask that never got an answer kept its strip loading for
+/// good.
+#[test]
+fn a_reply_ask_lost_without_an_answer_is_asked_again() {
+    let (mut session, sink, seq) = seeded();
+    apply_json(
+        &mut session,
+        &seq,
+        &sink,
+        &text_message(
+            500,
+            77,
+            "late answer",
+            r#","reply_to":{"@type":"messageReplyToMessage","chat_id":-1001,"message_id":3,"quote":null,"checklist_task_id":0,"poll_option_id":"","origin":null,"origin_send_date":0,"content":null}"#,
+        ),
+    );
+    session.connection = ConnectionState::Ready;
+    session.begin_reply_fetch(ChatId(GROUP), MessageId(500));
+    assert_eq!(session.next_reply_retry(), None);
+    let now = std::time::Instant::now();
+    session.sweep_stale_requests(
+        now + PENDING_REQUEST_TTL + std::time::Duration::from_secs(1),
+        PENDING_REQUEST_TTL,
+        |_| false,
+    );
+    assert!(
+        session.next_reply_retry().is_some(),
+        "a wait, not a dead end"
+    );
+    session.end_reply_waits(now);
+    assert_eq!(session.reply_fetch_candidates().len(), 1);
+}
+
 #[test]
 fn reply_to_a_deleted_message_reads_deleted_message() {
     let (mut session, sink, seq) = seeded();

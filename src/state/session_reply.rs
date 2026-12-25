@@ -32,6 +32,10 @@ pub const MAX_REPLY_ATTEMPTS: u8 = 5;
 /// The wait before a failed `getRepliedMessage` is asked again.
 pub const REPLY_RETRY_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 
+fn later(now: std::time::Instant) -> std::time::Instant {
+    now.checked_add(REPLY_RETRY_WAIT).unwrap_or(now)
+}
+
 pub const MAX_REPLY_TARGETS_OUTSIDE_WINDOW: usize = 256;
 
 /// How far a reply strip got in resolving its target.
@@ -179,8 +183,8 @@ pub fn story_thumb_candidates(story: &ParsedStory) -> Vec<FileId> {
     ids
 }
 
-/// Replies the loader asks for per ingest, so one huge history does not
-/// flood TDLib.
+/// How many `getRepliedMessage` are out at once, so one huge history does
+/// not flood TDLib.
 const REPLY_FETCH_BATCH: usize = 24;
 
 impl Session {
@@ -534,41 +538,88 @@ impl Session {
     /// Rows of the chats on screen (the main window's and each chat
     /// window's, with their loaded topics) whose replied-to message is
     /// neither loaded, known deleted nor already requested.
+    ///
+    /// The newest rows come first, since a chat opens at its end, and at
+    /// most [`REPLY_FETCH_BATCH`] asks are out at once: each answer makes
+    /// room for the next (`ConnectDriver::ingest` runs this again).
     pub fn reply_fetch_candidates(&self) -> Vec<(ChatId, MessageId)> {
+        let now = std::time::Instant::now();
+        let room = self.reply_fetch_room();
+        if room == 0 {
+            return Vec::new();
+        }
+        let mut wanted: Vec<(ChatId, MessageId)> = self
+            .rows_missing_their_original()
+            .filter(|row| match self.reply_target_of(row) {
+                None => true,
+                Some(ReplyTarget::Retry { until, .. }) => now >= *until,
+                Some(_) => false,
+            })
+            .map(|row| (row.chat_id, row.id))
+            .collect();
+        wanted.sort_unstable_by_key(|(chat, id)| std::cmp::Reverse((id.0, chat.0)));
+        wanted.dedup();
+        wanted.truncate(room);
+        wanted
+    }
+
+    /// When the next row waiting out a failed `getRepliedMessage` may be
+    /// asked again; `None` while no row waits, or while the asks already
+    /// out leave no room (their answers run the pass).
+    pub fn next_reply_retry(&self) -> Option<std::time::Instant> {
+        let waits = |target: &ReplyTarget| matches!(target, ReplyTarget::Retry { .. });
+        if !self.messages.reply_targets.values().any(waits) || self.reply_fetch_room() == 0 {
+            return None;
+        }
+        self.rows_missing_their_original()
+            .filter_map(|row| match self.reply_target_of(row) {
+                Some(ReplyTarget::Retry { until, .. }) => Some(*until),
+                _ => None,
+            })
+            .min()
+    }
+
+    /// Back online: rows waiting out a failed ask may be asked at once.
+    pub(crate) fn end_reply_waits(&mut self, now: std::time::Instant) {
+        for target in self.messages.reply_targets.values_mut() {
+            if let ReplyTarget::Retry { until, .. } = target {
+                *until = now;
+            }
+        }
+    }
+
+    fn reply_target_of(&self, row: &HistoryMessage) -> Option<&ReplyTarget> {
+        self.messages.reply_targets.get(&(row.chat_id.0, row.id.0))
+    }
+
+    /// How many more `getRepliedMessage` may go out now.
+    fn reply_fetch_room(&self) -> usize {
+        let out = self
+            .messages
+            .reply_targets
+            .values()
+            .filter(|target| matches!(target, ReplyTarget::Loading { .. }))
+            .count();
+        REPLY_FETCH_BATCH.saturating_sub(out)
+    }
+
+    /// The rows a window can draw (chats, topics, comment threads, Saved
+    /// Messages views) that reply to a message no loaded history holds.
+    fn rows_missing_their_original(&self) -> impl Iterator<Item = &HistoryMessage> {
         let shown = self.chats_shown();
-        let mut wanted = Vec::new();
-        let rows = shown.iter().flat_map(|open| {
-            self.histories
-                .get(&open.0)
-                .into_iter()
-                .flat_map(|history| history.messages.values())
-                .chain(
-                    self.threads
-                        .topic_histories
-                        .iter()
-                        .filter(move |((chat, _), _)| *chat == open.0)
-                        .flat_map(|(_, topic)| topic.messages.values()),
-                )
-        });
-        for message in rows {
+        let topics = self
+            .threads
+            .topic_histories
+            .iter()
+            .filter(move |((chat, _), _)| shown.iter().any(|open| open.0 == *chat))
+            .flat_map(|(_, topic)| topic.messages.values());
+        self.shown_messages().chain(topics).filter(|message| {
             if message.id.0 <= 0 || message.pending() {
-                continue;
+                return false;
             }
-            let Some(reply) = &message.reply_to else {
-                continue;
+            let Some(reply) = message.reply_to.as_ref().filter(|reply| !reply.is_story()) else {
+                return false;
             };
-            if reply.is_story() {
-                continue;
-            }
-            match self
-                .messages
-                .reply_targets
-                .get(&(message.chat_id.0, message.id.0))
-            {
-                None => {}
-                Some(ReplyTarget::Retry { until, .. }) if std::time::Instant::now() >= *until => {}
-                Some(_) => continue,
-            }
             let target_chat = if reply.chat_id().0 == 0 {
                 message.chat_id
             } else {
@@ -577,17 +628,10 @@ impl Session {
             let known = self.histories.get(&target_chat.0).is_some_and(|history| {
                 history.contains(reply.message_id()) || history.is_tombstone(reply.message_id())
             });
-            if known || (target_chat != message.chat_id && reply.content_preview().is_some()) {
-                continue;
-            }
             // A quote carries its own text; the original is only needed for
             // the sender name, which is worth one request too.
-            wanted.push((message.chat_id, message.id));
-            if wanted.len() >= REPLY_FETCH_BATCH {
-                break;
-            }
-        }
-        wanted
+            !known && (target_chat == message.chat_id || reply.content_preview().is_none())
+        })
     }
 
     /// Whether the row `(chat_id, message_id)` waits for exactly `request`:
@@ -668,7 +712,7 @@ impl Session {
                 self.messages.reply_targets.insert(
                     key,
                     ReplyTarget::Retry {
-                        until: std::time::Instant::now(),
+                        until: later(std::time::Instant::now()),
                         attempts,
                     },
                 );
@@ -761,7 +805,7 @@ impl Session {
             ReplyTarget::Missing
         } else {
             ReplyTarget::Retry {
-                until: now.checked_add(REPLY_RETRY_WAIT).unwrap_or(now),
+                until: later(now),
                 attempts,
             }
         };

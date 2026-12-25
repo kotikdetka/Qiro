@@ -255,6 +255,18 @@ pub fn music_heart() -> Rgba {
 pub fn soundcloud_mark() -> Rgba {
     hex(0xff5500)
 }
+/// A gift's named rarity (tdesktop `UniqueGiftRarityBadgeColors`), the same
+/// on every theme; `None` for a plain share, which takes the text colour.
+pub fn gift_rarity(rarity: qiro::premium_hub::upgraded::Rarity) -> Option<Rgba> {
+    use qiro::premium_hub::upgraded::Rarity;
+    match rarity {
+        Rarity::PerMille(_) => None,
+        Rarity::Uncommon => Some(hex(0x40a920)),
+        Rarity::Rare => Some(hex(0x11aabe)),
+        Rarity::Epic => Some(hex(0x955cdb)),
+        Rarity::Legendary => Some(hex(0xbf7600)),
+    }
+}
 
 // --- text ---
 /// Text on solid colored fills: white in both modes (official-client behavior).

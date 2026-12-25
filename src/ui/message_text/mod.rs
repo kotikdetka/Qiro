@@ -385,6 +385,24 @@ pub(in crate::ui) fn custom_emoji_paths(
     out
 }
 
+/// [`custom_emoji_paths`] of a message: an emoji still on its way holds its
+/// place with a faint plate, not with the plain emoji it stands for.
+pub(in crate::ui) fn message_emoji_paths(
+    entities: &[TextEntity],
+    stickers: Option<&qiro::emoji::CustomEmojiStickers>,
+    files: &qiro::state::FileMap,
+    media_roots: &[PathBuf],
+) -> HashMap<i64, ImageSource> {
+    let mut out = custom_emoji_paths(entities, stickers, files, media_roots);
+    for entity in entities {
+        if let TextEntityKind::CustomEmoji { custom_emoji_id } = entity.kind {
+            out.entry(custom_emoji_id)
+                .or_insert_with(super::emoji_ink::pending);
+        }
+    }
+    out
+}
+
 /// Paint one entity run with the Phase 4.1 styles (bold/italic/…, spoiler,
 /// code/pre, links). Shared by plain runs and quote-block runs.
 /// `emoji_paths` maps resolved custom emoji ids to sticker images; a run

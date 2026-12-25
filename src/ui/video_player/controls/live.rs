@@ -366,7 +366,19 @@ fn render_bar(this: LiveController, cx: &mut App) -> AnyElement {
         .items_center()
         .gap(px(5.))
         .when_some(hover, |bar, hover| {
-            bar.on_hover(move |inside: &bool, window, cx| hover(*inside, window, cx))
+            let release = hover.clone();
+            // A drag of the volume reads as "not hovered" (gpui): the bar
+            // stays while it is held, and a release off it is the leave.
+            bar.on_hover(move |inside: &bool, window, cx| {
+                if *inside || !cx.has_active_drag() {
+                    hover(*inside, window, cx)
+                }
+            })
+            .on_mouse_up_out(MouseButton::Left, move |_, window, cx| {
+                if cx.has_active_drag() {
+                    release(false, window, cx)
+                }
+            })
         })
         .children(this.leading)
         .child(mute)

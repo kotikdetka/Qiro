@@ -244,18 +244,27 @@ impl Session {
     /// status (not the chat's own).
     pub fn sender_status(&self, message: &crate::state::HistoryMessage) -> Option<i64> {
         use crate::telegram::envelope::MessageSender;
-        match message.sender? {
+        let sender = message.sender?;
+        match sender {
+            MessageSender::Chat { chat_id } if chat_id == message.chat_id.0 => None,
+            _ => self.peer_status(sender),
+        }
+    }
+
+    /// The emoji status after a peer's name; `Some(0)` is the bare star.
+    pub fn peer_status(&self, peer: crate::telegram::envelope::MessageSender) -> Option<i64> {
+        use crate::telegram::envelope::MessageSender;
+        match peer {
             MessageSender::User { user_id } => {
                 let user = self.user(user_id)?;
                 (user.is_premium && self.premium_badges_shown()).then_some(user.emoji_status_id)
             }
-            MessageSender::Chat { chat_id } if chat_id != message.chat_id.0 => self
+            MessageSender::Chat { chat_id } => self
                 .chats_state
                 .chat_looks
                 .get(&chat_id)
                 .map(|look| look.emoji_status_id)
                 .filter(|id| *id != 0 && self.premium_badges_shown()),
-            MessageSender::Chat { .. } => None,
         }
     }
 

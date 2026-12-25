@@ -174,6 +174,35 @@ impl InputContent {
         self.tokens.insert(ix, InlineTokenSpan { range, token });
         Ok(self)
     }
+    /// Attach many tokens at once, leaving out the ones [`Self::with_token`]
+    /// refuses (Qiro patch).
+    pub fn with_tokens(
+        mut self,
+        tokens: impl IntoIterator<Item = (Range<usize>, InlineToken)>,
+    ) -> Self {
+        let mut starts: Vec<usize> = self.text.grapheme_indices(true).map(|(ix, _)| ix).collect();
+        starts.push(self.text.len());
+        let whole = |at: &usize| starts.binary_search(at).is_ok();
+        for (range, token) in tokens {
+            let ix = self
+                .tokens
+                .partition_point(|span| span.range.end <= range.start);
+            let free = self
+                .tokens
+                .get(ix)
+                .is_none_or(|span| range.end <= span.range.start);
+            if free
+                && !range.is_empty()
+                && whole(&range.start)
+                && whole(&range.end)
+                && token.validate().is_ok()
+                && self.text.get(range.clone()) == Some(token.text.as_ref())
+            {
+                self.tokens.insert(ix, InlineTokenSpan { range, token });
+            }
+        }
+        self
+    }
     pub fn text(&self) -> &SharedString {
         &self.text
     }

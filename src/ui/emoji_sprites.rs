@@ -236,6 +236,36 @@ pub(super) fn pieces(text: &str) -> Option<Vec<SpritePiece>> {
     out.iter().any(|p| p.image.is_some()).then_some(out)
 }
 
+/// Every text field draws the emoji of the active set, as messages do.
+pub(super) fn install_in_fields(cx: &mut App) {
+    cx.set_global(gpui_kit::component::input::InlineEmoji {
+        find: |text| {
+            pieces(text)
+                .into_iter()
+                .flatten()
+                .filter(|piece| piece.image.is_some())
+                .map(|piece| piece.range)
+                .collect()
+        },
+        draw: |token| {
+            let height = token.line_height();
+            let text = token.token().text();
+            div()
+                .h(height)
+                .flex()
+                .items_center()
+                .when(token.is_selected(), |el| {
+                    el.bg(Hsla::from(super::chat_theme::accent_info()).opacity(0.3))
+                })
+                .child(
+                    glyph(text, (height * 0.9).round())
+                        .unwrap_or_else(|| div().child(text.clone()).into_any_element()),
+                )
+                .into_any_element()
+        },
+    });
+}
+
 /// The edge of an emoji picture next to text of `font` size (a glyph's
 /// box is a little larger than the font size).
 pub(super) fn edge_for(font: Pixels) -> Pixels {

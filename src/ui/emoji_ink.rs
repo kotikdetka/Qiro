@@ -55,12 +55,42 @@ pub(super) fn still_in(item: &StickerItem, path: PathBuf, ink: Option<Hsla>) -> 
     }))
 }
 
+/// The plate a custom emoji's place holds until its picture is here: the
+/// text colour, faint, as skeletons are.
+pub(super) fn pending() -> ImageSource {
+    ImageSource::Custom(Arc::new(|window, cx| {
+        let ink = bytes(window.text_style().color.opacity(0.08));
+        // No file has an empty path.
+        let make = move || Some(rendered(plate(ink)));
+        made_or_start(&CACHE, (PathBuf::new(), ink), make, window, cx).map(Ok)
+    }))
+}
+
+/// A rounded square in `ink`, with air around it.
+fn plate(ink: [u8; 4]) -> RgbaImage {
+    const SIDE: u32 = 48;
+    const AIR: f32 = 5.;
+    const RADIUS: f32 = 12.;
+    let half = SIDE as f32 / 2.;
+    let mut picture = RgbaImage::from_fn(SIDE, SIDE, |x, y| {
+        let past = |at: u32| ((at as f32 + 0.5 - half).abs() - (half - AIR - RADIUS)).max(0.);
+        let inside = (RADIUS + 0.5 - past(x).hypot(past(y))).clamp(0., 1.);
+        image::Rgba([0, 0, 0, (inside * 255.).round() as u8])
+    });
+    fill(&mut picture, ink);
+    picture
+}
+
+fn rendered(picture: RgbaImage) -> Arc<RenderImage> {
+    Arc::new(RenderImage::new(SmallVec::from_buf([image::Frame::new(
+        picture,
+    )])))
+}
+
 fn inked(path: &Path, ink: [u8; 4]) -> Option<Arc<RenderImage>> {
     let mut picture = image::open(path).ok()?.into_rgba8();
     fill(&mut picture, ink);
-    Some(Arc::new(RenderImage::new(SmallVec::from_buf([
-        image::Frame::new(picture),
-    ]))))
+    Some(rendered(picture))
 }
 
 /// Every pixel in `ink`, its own alpha kept under the ink's. The result is

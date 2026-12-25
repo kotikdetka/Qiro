@@ -17,6 +17,7 @@ const FAMILY: &str = concat!("Adwaita Sans Text");
 /// `interface_font` takes the family set here as the default.
 pub fn install(cx: &mut App) {
     cx.set_text_rendering_mode(TextRenderingMode::Grayscale);
+    super::emoji_sprites::install_in_fields(cx);
     #[cfg(windows)]
     {
         use gpui_kit::component::Theme;

@@ -165,6 +165,10 @@
 "lng_gift_menu_delete" = "Delete Gift";
 "lng_gift_premium_or_stars" = "Gift Premium or Stars";
 "lng_gift_recipient_search" = "Search people to send a gift to…";
+"lng_gift_uncommon_tag" = "uncommon";
+"lng_gift_rare_tag" = "rare";
+"lng_gift_epic_tag" = "epic";
+"lng_gift_legendary_tag" = "legendary";
 "lng_gift_resale_all_listings" = "All Listings";
 "lng_gift_resale_backdrop" = "Backdrop";
 "lng_gift_resale_date" = "Date";

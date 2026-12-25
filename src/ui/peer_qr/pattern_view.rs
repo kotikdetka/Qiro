@@ -10,7 +10,7 @@ use super::PatternSwap;
 use gpui_kit::*;
 use qiro::peer_qr::pattern::{
     ENTRY_STAGGER_MS, Falloff, LAYER_BAND, Metrics, POP_DELAY_MS, Rect, SWAP_MS, SWAP_STAGGER_MS,
-    drift_offset, overlaps, pick_index, pop_scale, shrink_scale, tiles,
+    behind_card, drift_offset, overlaps, pick_index, pop_scale, shrink_scale, tiles,
 };
 use std::sync::Arc;
 use std::time::Instant;
@@ -84,9 +84,11 @@ impl QiroApp {
         );
         let mut out = Vec::new();
         for tile in layout {
-            let blocked = std::iter::once(&args.card)
-                .chain(args.glass)
-                .any(|rect| overlaps(rect, tile.x, tile.y, tile.size));
+            let blocked = behind_card(&args.card, tile.x, tile.y, tile.size)
+                || args
+                    .glass
+                    .iter()
+                    .any(|rect| overlaps(rect, tile.x, tile.y, tile.size));
             if blocked {
                 continue;
             }

@@ -167,12 +167,17 @@ impl EmojiPanel {
         }
     }
 
-    /// A `getCustomEmojiStickers` is out and waiting for its answer.
-    pub fn custom_emoji_lookup_in_flight(&self) -> bool {
+    /// How many `getCustomEmojiStickers` are out and waiting for an answer.
+    pub fn custom_emoji_lookups_in_flight(&self) -> usize {
         self.custom_lookups
             .ids
             .values()
-            .any(|stage| matches!(stage, IdLookup::Asking { .. }))
+            .filter_map(|stage| match stage {
+                IdLookup::Asking { request, .. } => Some(*request),
+                _ => None,
+            })
+            .collect::<std::collections::HashSet<_>>()
+            .len()
     }
 
     /// The status picker opened: every id not being asked for now may be

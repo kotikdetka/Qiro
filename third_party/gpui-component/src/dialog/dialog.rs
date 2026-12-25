@@ -229,6 +229,8 @@ pub(crate) struct DialogProps {
     max_width: Option<Pixels>,
     margin_top: Option<Pixels>,
     centered: bool,
+    /// Qiro: room kept on the right for a surface beside the dialog.
+    beside: Option<Pixels>,
     /// Qiro: edge to edge over the whole window, no margin and no corners.
     full_window: bool,
     close_button: bool,
@@ -251,6 +253,7 @@ impl Default for DialogProps {
             margin_top: None,
             // DESIGN.md: a dialog sits in the middle of the window.
             centered: true,
+            beside: None,
             full_window: false,
             width: px(448.),
             max_width: None,
@@ -637,6 +640,21 @@ impl Dialog {
         self
     }
 
+    /// Qiro: a surface this wide (its gap included) stands to the right of the
+    /// dialog, and the two together are centred. In a window too narrow for
+    /// both the dialog keeps the middle ([`Self::left_beside`] is `None`).
+    pub fn beside(mut self, width: Option<Pixels>) -> Self {
+        self.props.beside = width;
+        self
+    }
+
+    /// Where a dialog `width` wide starts with a surface `beside` it.
+    pub fn left_beside(viewport: Pixels, width: Pixels, beside: Pixels, cx: &App) -> Option<Pixels> {
+        let margin = cx.theme().spacing_tokens().lg;
+        let left = (viewport - width - beside) / 2.;
+        (left >= margin).then_some(left)
+    }
+
     /// Qiro: the dialog covers the whole window, edge to edge (the photo and
     /// video editors), in place of any width and top offset.
     pub fn full_window(mut self) -> Self {
@@ -856,7 +874,21 @@ impl RenderOnce for Dialog {
             self.props.width
         };
         let width = preferred_width.min((view_size.width - margin * 2.).max(px(0.)));
-        let x = (view_size.width - width) / 2.;
+        // Only the step aside glides: a window resize moves the dialog at once.
+        let middle = (view_size.width - width) / 2.;
+        let aside = self
+            .props
+            .beside
+            .and_then(|beside| Self::left_beside(view_size.width, width, beside, cx))
+            .map_or(px(0.), |left| left - middle);
+        let x = middle
+            + gpui_base::motion::transition(
+                "dialog-beside",
+                aside,
+                gpui_base::motion::Transition::new(*ANIMATION_DURATION),
+                window,
+                cx,
+            );
         let max_height = (view_size.height - margin * 2. - layer_offset).max(px(0.));
 
         let base_size = window.text_style().font_size;

@@ -268,6 +268,15 @@ pub(crate) fn decode_file(path: &Path, size: DecodeSize) -> Result<image::RgbaIm
     decode_image(&bytes, Some(path), size)
 }
 
+/// The upright size of a picture file in pixels. The common formats say it in
+/// their header; the others (HEIC, SVG…) only once decoded.
+pub(crate) fn picture_size(path: &Path) -> Result<(u32, u32), DecodeError> {
+    match rust_codecs::header_size(path) {
+        Ok(size) => Ok(size),
+        Err(_) => decode_file(path, DecodeSize::FULL).map(|image| image.dimensions()),
+    }
+}
+
 /// Whether a picture of this many pixels may be decoded.
 pub(crate) fn area_allowed(width: u32, height: u32) -> Result<(), DecodeError> {
     if width == 0 || height == 0 {

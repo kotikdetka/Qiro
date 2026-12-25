@@ -709,10 +709,21 @@ impl RenderOnce for Input {
             .text_align
             .unwrap_or_else(|| start_text_align(cx));
         let state = self.state.clone();
+        let own_renderer = self.token_renderer.unwrap_or_else(|| {
+            Rc::new(|token, _, _| super::InputToken::new(token).into_any_element())
+        });
+        let draw_emoji = cx.try_global::<super::InlineEmoji>().map(|emoji| emoji.draw);
         state.install_token_presentation(
-            Some(self.token_renderer.unwrap_or_else(|| {
-                Rc::new(|token, _, _| super::InputToken::new(token).into_any_element())
-            })),
+            Some(match draw_emoji {
+                Some(draw) => Rc::new(move |token, window, cx| {
+                    if super::token::is_inline_emoji(token) {
+                        draw(token)
+                    } else {
+                        own_renderer(token, window, cx)
+                    }
+                }),
+                None => own_renderer,
+            }),
             self.token_click_listener,
             matches!(
                 self.content_type,
@@ -721,6 +732,7 @@ impl RenderOnce for Input {
             cx,
         );
         state.install_token_hover_presentation(self.token_hover_listener, cx);
+        super::token::sync_inline_emoji(&state, cx);
         // Which kind of input this registers as follows from the state itself.
         sync_focused_input_registry(&state, window, cx);
 

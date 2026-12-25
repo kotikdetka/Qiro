@@ -9,6 +9,11 @@ use crate::telegram::requests_emoji::{
     get_animated_emoji, get_installed_emoji_sets, get_trending_emoji_sets, search_emoji_sets,
 };
 
+/// Most `getCustomEmojiStickers` out at once.
+const MAX_LOOKUPS: usize = 4;
+/// Ids per lookup of the shown chats' custom emoji.
+const LOOKUP_BATCH: usize = 100;
+
 impl<S: JsonSender> ConnectDriver<S> {
     pub fn load_emoji_status_choices(&mut self) -> Result<(), ConnectSendError> {
         if !self.chats_path_active() {
@@ -167,9 +172,10 @@ impl<S: JsonSender> ConnectDriver<S> {
         self.lookup_custom_emoji(&[custom_emoji_id])
     }
 
-    /// No `getCustomEmojiStickers` is out and no rate limit holds them, so
-    /// a resolve pass may send one. A lookup the stale-request sweep dropped
-    /// unanswered counts as failed first, so its ids are asked for again.
+    /// Fewer than [`MAX_LOOKUPS`] `getCustomEmojiStickers` are out and no
+    /// rate limit holds them, so a resolve pass may send one. A lookup the
+    /// stale-request sweep dropped unanswered counts as failed first, so its
+    /// ids are asked for again.
     pub(crate) fn custom_emoji_lookup_idle(&mut self) -> bool {
         let requests = &self.session.requests;
         self.session
@@ -177,13 +183,13 @@ impl<S: JsonSender> ConnectDriver<S> {
             .emoji
             .sweep_custom_emoji_lookups(|request| requests.get(request).is_some());
         self.custom_emoji_hold.is_none()
-            && !self.session.stickers.emoji.custom_emoji_lookup_in_flight()
+            && self.session.stickers.emoji.custom_emoji_lookups_in_flight() < MAX_LOOKUPS
     }
 
     /// The one way a `getCustomEmojiStickers` goes out: `ids` are marked
     /// attempted while it is out, and asked for again when it is not sent
-    /// or fails (`emoji::custom_lookup`). `Ok(None)` when another lookup
-    /// is still out.
+    /// or fails (`emoji::custom_lookup`). `Ok(None)` when no lookup may go
+    /// out now.
     pub(crate) fn lookup_custom_emoji(
         &mut self,
         ids: &[i64],
@@ -289,7 +295,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         &mut self,
         open_chat_ids: &[i64],
     ) -> Result<(), ConnectSendError> {
-        if !self.chats_path_active() || !self.custom_emoji_lookup_idle() {
+        if !self.chats_path_active() {
             return Ok(());
         }
         let mut ids = self
@@ -304,10 +310,14 @@ impl<S: JsonSender> ConnectDriver<S> {
                 .copied()
                 .filter(|id| self.session.custom_emoji_needs_resolving(*id)),
         );
-        ids.sort_unstable();
-        ids.dedup();
-        ids.truncate(200);
-        self.lookup_custom_emoji(&ids)?;
+        crate::emoji::dedup_in_order(&mut ids);
+        // What is on screen comes first, in small batches side by side: one
+        // slow batch does not hold the rest back.
+        for batch in ids.chunks(LOOKUP_BATCH) {
+            if self.lookup_custom_emoji(batch)?.is_none() {
+                break;
+            }
+        }
         Ok(())
     }
 

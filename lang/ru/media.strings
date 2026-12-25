@@ -443,6 +443,14 @@
 "qro_media_showing_stories" = "Показ историй…";
 "qro_media_skip" = "Пропустить";
 "qro_media_smileys_emotion" = "Смайлики и эмоции";
+"qro_media_emoji_people_body" = "Люди и жесты";
+"qro_media_emoji_animals_nature" = "Животные и природа";
+"qro_media_emoji_food_drink" = "Еда и напитки";
+"qro_media_emoji_travel_places" = "Путешествия и места";
+"qro_media_emoji_activities" = "Активности";
+"qro_media_emoji_objects" = "Предметы";
+"qro_media_emoji_symbols" = "Символы";
+"qro_media_emoji_flags" = "Флаги";
 "qro_media_someone" = "Кто-то";
 "qro_media_sound_off" = "Звук выключен";
 "qro_media_sound_on" = "Звук включён";

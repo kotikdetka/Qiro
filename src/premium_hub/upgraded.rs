@@ -4,6 +4,7 @@
 //! received-gifts grid, the resale market and crafting (`crate::gift_market`).
 
 use super::{flag, group_digits, int, sender_of, sticker_content, text_of};
+use crate::lang::{keys, tr};
 use crate::telegram::envelope::{MessageSender, ParsedFile, StickerContent};
 use serde_json::Value;
 
@@ -46,10 +47,10 @@ impl Rarity {
             Self::PerMille(0) => "< 0.1%".into(),
             Self::PerMille(n) if n % 10 == 0 => format!("{}%", n / 10),
             Self::PerMille(n) => format!("{}.{}%", n / 10, n % 10),
-            Self::Uncommon => "uncommon".into(),
-            Self::Rare => "rare".into(),
-            Self::Epic => "epic".into(),
-            Self::Legendary => "legendary".into(),
+            Self::Uncommon => tr(keys::GIFT_UNCOMMON_TAG).into(),
+            Self::Rare => tr(keys::GIFT_RARE_TAG).into(),
+            Self::Epic => tr(keys::GIFT_EPIC_TAG).into(),
+            Self::Legendary => tr(keys::GIFT_LEGENDARY_TAG).into(),
         }
     }
 }

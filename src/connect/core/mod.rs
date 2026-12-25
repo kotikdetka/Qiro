@@ -130,7 +130,8 @@ impl<S: JsonSender> ConnectDriver<S> {
             {
                 true
             }
-            _ => false,
+            // An answered reply target makes room for the next ask.
+            _ => matches!(view_purpose, Some(RequestPurpose::GetRepliedMessage { .. })),
         };
         let sticker_mutation_ok = matches!(owned.envelope.payload, EnvelopePayload::Ok)
             && matches!(

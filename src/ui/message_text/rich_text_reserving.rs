@@ -381,7 +381,7 @@ pub(in crate::ui) fn message_text_block(
             .link_preview
             .as_ref()
             .is_some_and(|preview| preview.has_card());
-    let images = custom_emoji_paths(&text.entities, custom_emoji, files, media_roots);
+    let images = message_emoji_paths(&text.entities, custom_emoji, files, media_roots);
     let layered = animated_emoji;
     let line = rich_text_reserving(
         &text.text,

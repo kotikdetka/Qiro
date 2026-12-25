@@ -347,6 +347,9 @@ fn the_emoji_panel_opens_over_the_box_and_closes_alone(cx: &mut TestAppContext) 
     assert!(shown(&app, vcx));
     let panel = part(vcx, "send-box-emoji-panel");
     assert!(panel.size.height > px(100.), "{panel:?}");
+    // The picture stays in view: the panel stands beside the box.
+    let previews = part(vcx, "send-box-previews");
+    assert!(panel.left() >= previews.right(), "{panel:?} {previews:?}");
     assert!(
         !app.read_with(vcx, |app, _| app.media_panel_over_composer()),
         "the box hosts it, not the composer"

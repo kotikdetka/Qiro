@@ -365,8 +365,30 @@ pub fn tiles(
     out
 }
 
-/// A tile of `size` centered on `(x, y)` touches `rect`: the card or a
-/// glass surface over the pattern, where Qiro leaves tiles out.
+/// How much smaller than the card the area is that hides tiles: the card
+/// dips by this much (Telegram Desktop `kCardShrink`).
+const CARD_SHRINK: f64 = 0.03;
+
+/// A tile of `size` centered on `(x, y)` lies wholly behind `card`, so it
+/// is not drawn; one that shows past the card's edge or round its corner is
+/// (Telegram Desktop `PeerQrCardCull`, `PeerQrCovered`).
+pub fn behind_card(card: &Rect, x: f64, y: f64, size: f64) -> bool {
+    let half_width = card.width * (1. - CARD_SHRINK) / 2.;
+    let half_height = card.height * (1. - CARD_SHRINK) / 2.;
+    if half_width <= 0. || half_height <= 0. {
+        return false;
+    }
+    let radius = size * std::f64::consts::FRAC_1_SQRT_2;
+    let (middle_x, middle_y) = card.center();
+    // The card's corner radius is not known here: inside the ellipse of the
+    // card a tile is covered for any reasonable one.
+    let across = ((x - middle_x).abs() + radius) / half_width;
+    let down = ((y - middle_y).abs() + radius) / half_height;
+    across * across + down * down <= 1.
+}
+
+/// A tile of `size` centered on `(x, y)` touches `rect`: a glass surface
+/// over the pattern, where Qiro leaves tiles out.
 pub fn overlaps(rect: &Rect, x: f64, y: f64, size: f64) -> bool {
     let half = size / 2.;
     x + half > rect.x

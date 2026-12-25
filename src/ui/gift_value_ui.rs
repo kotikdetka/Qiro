@@ -79,16 +79,19 @@ pub(super) fn gift_value_cell(
     let loading = lookup.is_some_and(|lookup| lookup.is_loading());
     let error = lookup.and_then(|lookup| lookup.error().map(str::to_string));
     let target = GiftValueLookup::new(gift);
-    let learn_more = Button::new("gift-value-learn-more")
-        .label(tr(keys::GIFT_UNIQUE_VALUE_LEARN_MORE))
-        .link()
-        .xsmall()
-        .p_0()
-        .h_auto()
-        .loading(loading)
-        .on_click(cx.listener(move |this, _, _, cx| {
-            this.open_gift_value(target.clone(), cx);
-        }));
+    let learn_more =
+        super::gift_resale_buy::table_pill(cx.theme().foreground, cx.theme().secondary)
+            .id("gift-value-learn-more")
+            .debug_selector(|| "gift-value-learn-more".to_string())
+            .child(tr(keys::GIFT_UNIQUE_VALUE_LEARN_MORE))
+            // Inert while loading; the spinner says why.
+            .when(!loading, |pill| {
+                pill.cursor_pointer()
+                    .hover(|s| s.opacity(0.85))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.open_gift_value(target.clone(), cx);
+                    }))
+            });
     let cell = div()
         .id("gift-value-row")
         .debug_selector(|| "gift-value-row".to_string())
@@ -101,7 +104,6 @@ pub(super) fn gift_value_cell(
                 .items_center()
                 .gap_2()
                 .child(value)
-                // The link is inert while loading; the spinner says why.
                 .when(loading, |cell| {
                     cell.child(
                         div()
@@ -109,11 +111,7 @@ pub(super) fn gift_value_cell(
                             .child(gpui_kit::component::spinner::Spinner::new().xsmall()),
                     )
                 })
-                .child(
-                    div()
-                        .debug_selector(|| "gift-value-learn-more".to_string())
-                        .child(learn_more),
-                ),
+                .child(learn_more),
         )
         .when_some(error, |row, error| {
             row.child(

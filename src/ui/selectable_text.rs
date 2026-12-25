@@ -22,8 +22,11 @@ thread_local! {
     static VIEWPORT: Cell<Option<Bounds<Pixels>>> = const { Cell::new(None) };
 }
 
+mod emoji_box;
 mod selection_record;
 mod selection_start;
+pub(super) use emoji_box::EmojiFit;
+use emoji_box::{emoji_box, emoji_slot, on_pixels};
 use selection_record::{WindowSelected, with_selected};
 pub(super) use selection_start::selected_occurrence;
 
@@ -47,6 +50,8 @@ pub(super) struct InlineEmoji {
     /// Byte range of the placeholder in the paragraph text.
     pub(super) range: Range<usize>,
     pub(super) visual: InlineEmojiVisual,
+    /// How much of the slot the picture takes.
+    pub(super) fit: EmojiFit,
     /// The emoji's own characters (the entity's text), copied in place of
     /// the placeholder.
     pub(super) fallback: String,
@@ -74,10 +79,6 @@ pub(super) fn push_emoji_slot(text: &mut String) -> Range<usize> {
     text.push(EMOJI_PLACEHOLDER);
     at..text.len()
 }
-
-/// Edge of an inline emoji in ems: Qiro draws `AdjustCustomEmojiSize`
-/// = 20px next to 14px text (the slot is wider, `EMOJI_PAD`).
-const EMOJI_SCALE: f32 = 1.4;
 
 /// A press that moved less than this is a click, not a selection drag.
 const CLICK_SLOP: f32 = 4.;
@@ -360,40 +361,6 @@ impl Laid {
     }
 }
 
-/// The box for an emoji whose placeholder glyph occupies `rect` (one text
-/// row): the glyph's box, enlarged a little and centred on the row.
-fn emoji_box(rect: Bounds<Pixels>, font: Pixels) -> Bounds<Pixels> {
-    let advance = rect.size.width;
-    let edge = font * EMOJI_SCALE;
-    let origin = point(
-        rect.origin.x - (edge - advance) / 2.,
-        rect.origin.y + (rect.size.height - edge) / 2.,
-    );
-    Bounds::new(origin, size(edge, edge))
-}
-
-/// The box a custom emoji with the placeholder at `range` is painted in:
-/// the placeholder glyph's box, enlarged a little and centred on the line.
-fn emoji_bounds(layout: &TextLayout, range: &Range<usize>, font: Pixels) -> Option<Bounds<Pixels>> {
-    let start = layout.position_for_index(range.start)?;
-    let end = layout.position_for_index(range.end)?;
-    let line_height = layout.line_height();
-    // The glyph's own advance when it sits on one line; at a wrap point
-    // `position_for_index` reports the previous line's end for `start`, so
-    // the glyph is the `font`-wide box just before `end`.
-    let (left, top, advance) = if (end.y - start.y).abs() < px(0.5) && end.x > start.x {
-        (start.x, start.y, end.x - start.x)
-    } else {
-        (end.x - font, end.y, font)
-    };
-    let edge = font * EMOJI_SCALE;
-    let origin = point(
-        left - (edge - advance) / 2.,
-        top + (line_height - edge) / 2.,
-    );
-    Some(Bounds::new(origin, size(edge, edge)))
-}
-
 impl Element for SelectableRichText {
     type RequestLayoutState = TextSelectionHandle;
     type PrepaintState = (Hitbox, Vec<AnyElement>);
@@ -540,18 +507,16 @@ impl Element for SelectableRichText {
             let font = window.text_style().font_size.to_pixels(window.rem_size());
             let laid = self.laid(bounds);
             for item in &self.emoji {
-                let rect = match &laid {
+                let slot = match &laid {
                     // Visual positions of the placeholder, wherever the
                     // bidirectional layout put it.
-                    Laid::Bidi { .. } => laid
-                        .range_rects(item.range.clone())
-                        .first()
-                        .map(|rect| emoji_box(*rect, font)),
-                    Laid::Styled { layout, .. } => emoji_bounds(layout, &item.range, font),
+                    Laid::Bidi { .. } => laid.range_rects(item.range.clone()).first().copied(),
+                    Laid::Styled { layout, .. } => emoji_slot(layout, &item.range, font),
                 };
-                let Some(rect) = rect else {
+                let Some(slot) = slot else {
                     continue;
                 };
+                let rect = emoji_box(on_pixels(slot, window), font, item.fit);
                 if self
                     .reveal
                     .as_ref()
@@ -1013,8 +978,8 @@ mod window_tests;
 #[cfg(feature = "demo-capture")]
 mod tests {
     use super::{
-        EMOJI_PLACEHOLDER, SelectableRichText, emoji_bounds, selected_message_text,
-        with_emoji_fallbacks,
+        EMOJI_PLACEHOLDER, EmojiFit, SelectableRichText, emoji_box, emoji_slot, push_emoji_slot,
+        selected_message_text, with_emoji_fallbacks,
     };
     use gpui_kit::component::Root;
     use gpui_kit::test::TestWindowExt;
@@ -1023,6 +988,7 @@ mod tests {
         SharedString, Styled, StyledText, TestAppContext, TextLayout, Window, div, point, px, size,
     };
     use std::cell::RefCell;
+    use std::ops::Range;
     use std::rc::Rc;
 
     struct Paragraph {
@@ -1106,12 +1072,29 @@ mod tests {
             assert_eq!(lines, 1);
             let at = text.find(EMOJI_PLACEHOLDER).unwrap();
             let range = at..at + EMOJI_PLACEHOLDER.len_utf8();
-            let rect = emoji_bounds(layout, &range, px(14.)).expect("laid out");
+            let slot = emoji_slot(layout, &range, px(14.)).expect("laid out");
+            let rect = emoji_box(slot, px(14.), EmojiFit::Text);
             let line = layout.bounds();
             assert!(rect.origin.x >= line.origin.x && rect.right() <= line.right());
             let centre = rect.origin.y + rect.size.height / 2.;
             assert!((centre - (line.origin.y + layout.line_height() / 2.)).abs() < px(1.));
             assert!(rect.size.width >= px(7.) && rect.size.width <= px(24.));
+        });
+    }
+
+    /// Custom emoji put side by side touch: a picture made of them has no
+    /// gaps.
+    #[test]
+    fn neighbouring_custom_emoji_touch() {
+        let mut text = String::new();
+        let first = push_emoji_slot(&mut text);
+        let second = push_emoji_slot(&mut text);
+        lay_out(&text, |layout, _| {
+            let of = |range: &Range<usize>| {
+                let slot = emoji_slot(layout, range, px(14.)).expect("laid out");
+                emoji_box(slot, px(14.), EmojiFit::Slot)
+            };
+            assert_eq!(of(&first).right(), of(&second).left());
         });
     }
 

@@ -62,6 +62,17 @@ fn a_heic_file_opens_in_the_viewer_and_pages_over_files(cx: &mut TestAppContext)
         assert_eq!(item.kind, MediaViewerKind::ImageFile);
         assert_eq!(item.file_name.as_deref(), Some("IMG_2041.HEIC"));
         assert!(!card_shown(app));
+        // Laid out at the file's own size, not the 320 px thumbnail's.
+        let real = crate::ui::image_decode::picture_size(
+            &crate::ui::demo::demo_media_allowlist().join("showcase/ridge.heic"),
+        )
+        .ok()
+        .map(|(w, h)| (w as i32, h as i32));
+        let shown = app.viewer_natural_size(item).expect("a size");
+        assert_ne!(Some(shown), item.natural_size);
+        if real.is_some() {
+            assert_eq!(Some(shown), real);
+        }
     });
     // The text file further on is a card.
     app.update_in(vcx, |app, _, cx| {

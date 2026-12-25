@@ -179,8 +179,9 @@ impl<S: JsonSender> ConnectDriver<S> {
     }
 
     fn run_shown_views(&mut self) -> Result<(), ConnectSendError> {
-        self.maybe_view_open_messages()?;
+        // First: a refused view must not leave the reply strips loading.
         let _ = self.maybe_fetch_replied_messages();
+        self.maybe_view_open_messages()?;
         Ok(())
     }
 

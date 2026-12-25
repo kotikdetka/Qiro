@@ -48,7 +48,7 @@ pub use controls::{
 };
 pub use files::{
     PICTURE_FILE_AUTO_DOWNLOAD_MAX, READ_BYTES_LIMIT, collect_file_items, file_viewer_item,
-    is_image_file, opens_as_picture, picture_format_label, shows_as_photo,
+    is_image_file, opens_as_picture, picture_file_size, picture_format_label, shows_as_photo,
 };
 pub use group_thumbs::{
     GROUP_STRIP_PADDING, GROUP_THUMB_HEIGHT, GROUP_THUMB_SLIDE_MS, GROUP_THUMB_WIDTH_MAX,

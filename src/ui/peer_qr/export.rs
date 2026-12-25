@@ -18,7 +18,7 @@ use qiro::peer_qr::layout::{
     BOX_WIDTH, CARD_WIDTH, CardLayout, SHADOW_ALPHA, SHADOW_RADIUS, SHADOW_SHIFT, UsernameFit,
     card_layout,
 };
-use qiro::peer_qr::pattern::{Falloff, LAYER_BAND, Metrics, Rect, overlaps, pick_index, tiles};
+use qiro::peer_qr::pattern::{Falloff, LAYER_BAND, Metrics, Rect, behind_card, pick_index, tiles};
 use qiro::peer_qr::state::{QrToast, ShownLink};
 use qiro::scratch::TempFile;
 use std::fmt::Write as _;
@@ -69,7 +69,7 @@ fn hex(color: Rgb) -> String {
 }
 
 /// A still as a PNG data URI.
-fn still_uri(still: &RenderImage) -> Option<String> {
+pub(super) fn still_uri(still: &RenderImage) -> Option<String> {
     let size = still.size(0);
     let mut pixels = still.as_bytes(0)?.to_vec();
     for pixel in pixels.as_chunks_mut::<4>().0 {
@@ -241,7 +241,7 @@ fn picture_area(card: &CardLayout) -> (Falloff, Rect) {
 }
 
 /// Where the pattern's emoji go in the saved image: its first frame, none
-/// touching the card.
+/// wholly behind the card.
 fn picture_tiles(count: usize, card: &CardLayout) -> Vec<PictureTile> {
     if count == 0 {
         return Vec::new();
@@ -249,7 +249,7 @@ fn picture_tiles(count: usize, card: &CardLayout) -> Vec<PictureTile> {
     let (falloff, card_rect) = picture_area(card);
     tiles(&falloff, card_rect.center(), &Metrics::LIVE, count, 0.)
         .into_iter()
-        .filter(|tile| !overlaps(&card_rect, tile.x, tile.y, tile.size))
+        .filter(|tile| !behind_card(&card_rect, tile.x, tile.y, tile.size))
         .map(|tile| PictureTile {
             x: tile.x,
             y: tile.y,
@@ -261,7 +261,7 @@ fn picture_tiles(count: usize, card: &CardLayout) -> Vec<PictureTile> {
 }
 
 /// A gift's pattern in the saved image, settled: the faint symbols, then
-/// the models over them, none touching the card. Each layer only when its
+/// the models over them, none wholly behind the card. Each layer only when its
 /// still is made.
 fn gift_picture(
     model: Option<Arc<RenderImage>>,
@@ -289,7 +289,7 @@ fn gift_picture(
         out.extend(
             items
                 .into_iter()
-                .filter(|item| !overlaps(&card_rect, item.x, item.y, item.size))
+                .filter(|item| !behind_card(&card_rect, item.x, item.y, item.size))
                 .map(|item| PictureTile {
                     x: item.x,
                     y: item.y,
@@ -648,7 +648,7 @@ mod tests {
         assert!(
             tiles
                 .iter()
-                .all(|tile| !super::overlaps(&card_rect, tile.x, tile.y, tile.size))
+                .all(|tile| !super::behind_card(&card_rect, tile.x, tile.y, tile.size))
         );
         let (stills, tiles) = gift_picture(None, Some(still()), &card);
         assert_eq!(stills.len(), 1);

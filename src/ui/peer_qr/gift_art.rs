@@ -10,7 +10,7 @@ use gpui_kit::*;
 use qiro::ids::FileId;
 use qiro::peer_qr::color::Rgb;
 use qiro::peer_qr::theme::ThemeGift;
-use qiro::telegram::envelope::{StickerContent, StickerFormat};
+use qiro::telegram::envelope::{StickerContent, StickerFormat, StickerItem};
 use smallvec::SmallVec;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -42,6 +42,15 @@ enum Slot {
 struct StillKey {
     file: FileId,
     tint: Option<Rgb>,
+    /// Cut to the drawn columns, for a mark in a line of text.
+    cut: bool,
+}
+
+/// A picture to make: its file, how to read it, and its size.
+struct Wanted {
+    key: StillKey,
+    format: StickerFormat,
+    edge: usize,
 }
 
 /// A tile's gradient at a size in points.
@@ -97,13 +106,45 @@ impl GiftArt {
 /// The still to make of a sticker: its file and how to read it. A video
 /// sticker uses its image thumbnail.
 fn still_source(sticker: &StickerContent) -> Option<(FileId, StickerFormat)> {
-    match sticker.format {
-        StickerFormat::Webm => sticker
-            .thumb_file_id
+    source(sticker.format, sticker.file_id, sticker.thumb_file_id)
+}
+
+fn source(
+    format: StickerFormat,
+    file: FileId,
+    thumb: Option<FileId>,
+) -> Option<(FileId, StickerFormat)> {
+    match format {
+        StickerFormat::Webm => thumb
             .filter(|id| id.0 != 0)
             .map(|id| (id, StickerFormat::Webp)),
-        format => Some((sticker.file_id, format)).filter(|(id, _)| id.0 != 0),
+        format => Some((file, format)).filter(|(id, _)| id.0 != 0),
     }
+}
+
+/// The still of a custom emoji beside a name in `ink`, which it takes when
+/// it is made to.
+fn mark_wanted(item: &StickerItem, ink: Rgb) -> Option<Wanted> {
+    let (file, format) = source(item.format, item.file_id, item.thumb_file_id)?;
+    Some(Wanted {
+        key: StillKey {
+            file,
+            tint: item.needs_repainting.then_some(ink),
+            cut: true,
+        },
+        format,
+        edge: MODEL_PIXELS,
+    })
+}
+
+/// `image` without the empty columns at its sides; its height stays.
+fn cut_sides(image: image::RgbaImage) -> image::RgbaImage {
+    let (width, height) = image.dimensions();
+    let drawn = |x: &u32| (0..height).any(|y| image.get_pixel(*x, y).0[3] > 8);
+    let (Some(left), Some(right)) = ((0..width).find(&drawn), (0..width).rev().find(&drawn)) else {
+        return image;
+    };
+    image::imageops::crop_imm(&image, left, 0, right - left + 1, height).to_image()
 }
 
 /// Straight-alpha BGRA `edge × edge` pixels of the sticker's first frame
@@ -194,28 +235,42 @@ impl QiroApp {
     /// stickers they come from.
     pub(super) fn qr_prepare_gift_art(&mut self, cx: &mut Context<Self>) {
         let gifts = self.qr_drawn_gifts();
-        if gifts.is_empty() {
-            return;
-        }
         let shown = self
             .peer_qr
             .open
             .as_ref()
             .and_then(|open| open.state.gift().map(|gift| gift.id));
-        let mut wanted = Vec::new();
+        let mut wanted = self.qr_wanted_marks(cx);
         for gift in &gifts {
             if let Some(model) = gift.model.as_ref().and_then(still_source) {
-                wanted.push((model, None, MODEL_PIXELS));
+                let (file, format) = model;
+                wanted.push(Wanted {
+                    key: StillKey {
+                        file,
+                        tint: None,
+                        cut: false,
+                    },
+                    format,
+                    edge: MODEL_PIXELS,
+                });
             }
             if Some(gift.id) == shown
-                && let Some(symbol) = gift.symbol.as_ref().and_then(still_source)
+                && let Some((file, format)) = gift.symbol.as_ref().and_then(still_source)
             {
-                wanted.push((symbol, Some(gift.symbol_color), SYMBOL_PIXELS));
+                wanted.push(Wanted {
+                    key: StillKey {
+                        file,
+                        tint: Some(gift.symbol_color),
+                        cut: false,
+                    },
+                    format,
+                    edge: SYMBOL_PIXELS,
+                });
             }
         }
-        let mut missing = Vec::new();
-        for ((file, format), tint, edge) in wanted {
-            let key = StillKey { file, tint };
+        let mut missing: Vec<FileId> = self.qr_missing_photo().into_iter().collect();
+        for Wanted { key, format, edge } in wanted {
+            let StillKey { file, tint, cut } = key;
             if self.peer_qr.gift_art.stills.contains_key(&key) {
                 continue;
             }
@@ -236,6 +291,9 @@ impl QiroApp {
                     let mut image = sticker_bgra(&path, format, edge)?;
                     if let Some(color) = tint {
                         fill(&mut image, color);
+                    }
+                    if cut {
+                        image = cut_sides(image);
                     }
                     Some(render(image))
                 },
@@ -268,12 +326,36 @@ impl QiroApp {
     /// A gift's model still and when it was made.
     pub(super) fn qr_gift_model(&self, gift: &ThemeGift) -> Option<(Arc<RenderImage>, Instant)> {
         let (file, _) = gift.model.as_ref().and_then(still_source)?;
-        ready(
-            self.peer_qr
-                .gift_art
-                .stills
-                .get(&StillKey { file, tint: None }),
-        )
+        ready(self.peer_qr.gift_art.stills.get(&StillKey {
+            file,
+            tint: None,
+            cut: false,
+        }))
+    }
+
+    /// The marks by the name on the profile card: the verifying bot's icon
+    /// and the emoji status.
+    fn qr_wanted_marks(&self, cx: &App) -> Vec<Wanted> {
+        let Some(user_id) = self.qr_profile_user() else {
+            return Vec::new();
+        };
+        let ink = self.qr_mark_ink(user_id, cx);
+        self.qr_mark_ids(user_id)
+            .into_iter()
+            .flatten()
+            .filter_map(|id| self.qr_mark_wanted(id, ink))
+            .collect()
+    }
+
+    fn qr_mark_wanted(&self, id: i64, ink: Rgb) -> Option<Wanted> {
+        let emoji = &self.session()?.stickers.emoji.custom_emoji_stickers;
+        mark_wanted(emoji.lookup(id)?, ink)
+    }
+
+    /// The still of the custom emoji `id` beside a name in `ink`.
+    pub(super) fn qr_mark(&self, id: i64, ink: Rgb) -> Option<Arc<RenderImage>> {
+        let key = self.qr_mark_wanted(id, ink)?.key;
+        ready(self.peer_qr.gift_art.stills.get(&key)).map(|(image, _)| image)
     }
 
     /// A gift's symbol still in its pattern color and when it was made.
@@ -282,6 +364,7 @@ impl QiroApp {
         ready(self.peer_qr.gift_art.stills.get(&StillKey {
             file,
             tint: Some(gift.symbol_color),
+            cut: false,
         }))
     }
 
@@ -338,7 +421,16 @@ impl GiftArt {
 
 #[cfg(test)]
 mod tests {
-    use super::{Rgb, fill, tile_pixels};
+    use super::{Rgb, cut_sides, fill, tile_pixels};
+
+    #[test]
+    fn a_mark_loses_its_empty_sides_and_keeps_its_height() {
+        let mut image = image::RgbaImage::new(10, 6);
+        image.put_pixel(3, 2, image::Rgba([1, 2, 3, 255]));
+        image.put_pixel(6, 4, image::Rgba([1, 2, 3, 255]));
+        assert_eq!(cut_sides(image).dimensions(), (4, 6));
+        assert_eq!(cut_sides(image::RgbaImage::new(5, 5)).dimensions(), (5, 5));
+    }
 
     #[test]
     fn a_symbol_takes_the_pattern_color_and_keeps_its_alpha() {

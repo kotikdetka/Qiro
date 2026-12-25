@@ -10,7 +10,7 @@ use gpui_kit::*;
 use qiro::peer_qr::gift_pattern::{
     ENTRY_MS, GiftMetrics, SYMBOL_ALPHA, gift_models, gift_symbols, model_scale, symbol_opacity,
 };
-use qiro::peer_qr::pattern::{Falloff, LAYER_BAND, Rect, drift_offset, overlaps};
+use qiro::peer_qr::pattern::{Falloff, LAYER_BAND, Rect, behind_card, drift_offset, overlaps};
 use qiro::peer_qr::theme::ThemeGift;
 use std::sync::Arc;
 use std::time::Instant;
@@ -68,9 +68,8 @@ impl QiroApp {
             band: LAYER_BAND,
         };
         let covered = |x: f64, y: f64, size: f64| {
-            std::iter::once(&args.card)
-                .chain(args.glass)
-                .any(|rect| overlaps(rect, x, y, size))
+            behind_card(&args.card, x, y, size)
+                || args.glass.iter().any(|rect| overlaps(rect, x, y, size))
         };
         // Each layer comes in from when both the gift shows and its still
         // is made (tdesktop `std::max(entryAt, readyAt)`).

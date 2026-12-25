@@ -11,7 +11,7 @@ use crate::ui::glass::{GlassRole, GlassSurface as _};
 use crate::ui::pressable::PressableDiv;
 use crate::ui::video_player::controls::{PANEL_WIDTH, hide_cursor, panel_background};
 use qiro::album_pin::AlbumPin;
-use qiro::lang::{keys, tr};
+use qiro::lang::{keys, tr, tr_with};
 use qiro::media_viewer::ViewerTtl;
 
 /// The full screen scrim's height: the controller and a band above it.
@@ -71,9 +71,23 @@ impl QiroApp {
         let header_label = if let Some(header) = header {
             header
         } else if total > 1 {
-            format!("{kind_label} {position} of {total}")
+            let (n, amount) = (position.to_string(), total.to_string());
+            match item.file_name.as_deref() {
+                None if item.kind == MediaViewerKind::Photo && ttl.is_none() => tr_with(
+                    keys::MEDIAVIEW_N_OF_AMOUNT,
+                    &[("n", &n), ("amount", &amount)],
+                ),
+                name => tr_with(
+                    keys::MEDIAVIEW_FILE_N_OF_AMOUNT,
+                    &[
+                        ("file", name.unwrap_or(kind_label)),
+                        ("n", &n),
+                        ("amount", &amount),
+                    ],
+                ),
+            }
         } else {
-            kind_label.to_string()
+            item.file_name.as_deref().unwrap_or(kind_label).to_string()
         };
         // MED1: album pin action for the header — only when the item is in
         // an album and the user may pin in this chat (rights-gated, TGX

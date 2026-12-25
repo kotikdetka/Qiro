@@ -3,11 +3,14 @@ use crate::ui::image_decode::{
 };
 use std::path::Path;
 
-fn fixture(name: &str) -> Vec<u8> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+fn fixture_path(name: &str) -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/images")
-        .join(name);
-    std::fs::read(path).unwrap()
+        .join(name)
+}
+
+fn fixture(name: &str) -> Vec<u8> {
+    std::fs::read(fixture_path(name)).unwrap()
 }
 
 /// The fixtures are 32x16: red on the left half, blue on the right.
@@ -71,6 +74,8 @@ fn jpeg_exif_orientation_is_applied() {
     let image = decode_image(&fixture("halves-exif6.jpg"), None, DecodeSize::FULL).unwrap();
     // Orientation 6: turned a quarter clockwise, so red ends up on top.
     assert_eq!(image.dimensions(), (16, 32));
+    let path = fixture_path("halves-exif6.jpg");
+    assert_eq!(super::picture_size(&path), Ok((16, 32)), "from the header");
     let top = image.get_pixel(8, 4).0;
     let bottom = image.get_pixel(8, 27).0;
     assert!(top[0] > 200 && top[2] < 60, "top {top:?}");

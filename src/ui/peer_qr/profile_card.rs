@@ -10,12 +10,15 @@ use super::view_model::QrView;
 use gpui_kit::component::theme::ActiveTheme;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
+use qiro::ids::FileId;
 use qiro::local_path::sandboxed_display_path;
 use qiro::peer_qr::color::{Rgb, Rgba};
 use qiro::peer_qr::layout::{CARD_WIDTH, CardLayout, SHADOW_ALPHA, SHADOW_RADIUS, SHADOW_SHIFT};
 use qiro::peer_qr::pattern::Rect;
 use qiro::peer_qr::state::{QrPeer, QrSubject};
+use qiro::state::UserFullInfoData;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 /// `kSpace24`: the text's side margin.
 pub(super) const INSET: f64 = 24.;
@@ -34,6 +37,14 @@ pub(super) const BIO_SIZE: f64 = 14.;
 pub(super) const BIO_LINE: f64 = 20.;
 /// The name's bottom above the cover's bottom.
 const NAME_LIFT: f64 = 10.;
+/// The marks by the name: a large custom emoji (24 × 1.12).
+const MARK: f64 = 27.;
+/// The verifying bot's icon stands this much left of the name's margin.
+const MARK_OUTSET: f64 = 3.;
+/// Between that icon and the name.
+const ICON_GAP: f64 = 6.;
+/// Between the name and the emoji status.
+const STATUS_GAP: f64 = 3.;
 /// How far the veil fades in above the name.
 const FEATHER: f64 = 44.;
 /// `BoxParts::CardRadius`.
@@ -46,12 +57,34 @@ pub(super) const VEIL_FULL_AT: f32 = 0.6;
 /// The @username over a photo (215 of 255).
 const HANDLE_ALPHA: f32 = 0.84;
 
+/// A custom emoji on the name's line, cut to what it draws.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Mark {
+    still: Arc<RenderImage>,
+    width: f64,
+}
+
+impl Mark {
+    fn new(still: Arc<RenderImage>) -> Self {
+        let size = still.size(0);
+        let (width, height) = (f64::from(size.width.0), f64::from(size.height.0));
+        Self {
+            still,
+            width: MARK * width / height.max(1.),
+        }
+    }
+}
+
 /// What the profile card shows, read from the session for one frame.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct ProfileFace {
     /// Your name, cut with "…" to the card's width.
     pub(super) name: String,
     pub(super) name_width: f64,
+    /// The verifying bot's icon, before the name.
+    pub(super) icon: Option<Mark>,
+    /// The emoji status, after the name.
+    pub(super) status: Option<Mark>,
     pub(super) handle: Option<(String, f64)>,
     /// The bio's rows as the card wraps them, each with its width.
     pub(super) bio: Vec<(String, f64)>,
@@ -98,6 +131,23 @@ impl ProfileFace {
             0.
         };
         CARD_WIDTH - NAME_LIFT - NAME_LINE - handle
+    }
+
+    /// Where the name starts: at the margin, or past the icon.
+    pub(super) fn name_left(&self) -> f64 {
+        name_left(self.icon.as_ref())
+    }
+
+    /// The marks by the name, each with its left edge.
+    fn marks(&self) -> impl Iterator<Item = (&Mark, f64)> {
+        let icon = self.icon.as_ref().map(|icon| (icon, INSET - MARK_OUTSET));
+        let after = self.name_left() + self.name_width + STATUS_GAP;
+        let status = self.status.as_ref().map(|status| (status, after));
+        icon.into_iter().chain(status)
+    }
+
+    fn mark_top(&self) -> f64 {
+        self.name_top() + (NAME_LINE - MARK) / 2.
     }
 
     pub(super) fn handle_top(&self) -> f64 {
@@ -161,6 +211,12 @@ impl ProfileFace {
             Rgba::new(self.subtitle, 1.)
         }
     }
+}
+
+fn name_left(icon: Option<&Mark>) -> f64 {
+    icon.map_or(INSET, |icon| {
+        INSET - MARK_OUTSET + icon.width.ceil() + ICON_GAP
+    })
 }
 
 /// `color` at `lightness`, its saturation held to `max_saturation`.
@@ -268,7 +324,71 @@ fn wrapped_rows(text: &str, width: f64, window: &Window) -> Vec<(String, f64)> {
     rows
 }
 
+/// The photo a profile shows at its largest: the one you set for the
+/// person, theirs, or their public one.
+fn largest_photo(info: &UserFullInfoData) -> Option<FileId> {
+    let extras = &info.extras;
+    [&extras.personal_photo, &extras.photo, &extras.public_photo]
+        .into_iter()
+        .flatten()
+        .map(|photo| photo.full_file_id)
+        .find(|id| id.0 != 0)
+}
+
 impl QiroApp {
+    /// Whose profile card the open box shows.
+    pub(super) fn qr_profile_user(&self) -> Option<i64> {
+        let open = self.peer_qr.open.as_ref()?;
+        match open.state.subject {
+            QrSubject::Peer(QrPeer::User(user_id)) if open.face == super::QrFace::Profile => {
+                Some(user_id)
+            }
+            _ => None,
+        }
+    }
+
+    /// The sharpest photo of `user_id` that is on disk.
+    fn qr_profile_photo(&self, user_id: i64) -> Option<PathBuf> {
+        let session = self.session()?;
+        let info = session.user_full_info(user_id);
+        let on_disk = |id: i32| session.media.files.get(&id)?.usable_path();
+        info.and_then(largest_photo)
+            .and_then(|id| on_disk(id.0))
+            .or_else(|| on_disk(info?.photo_file_id?))
+            .or_else(|| session.user_photo_path(user_id))
+            .and_then(|path| sandboxed_display_path(path, &self.media_display_roots()))
+    }
+
+    /// The card's largest photo, when it still has to be downloaded.
+    pub(super) fn qr_missing_photo(&self) -> Option<FileId> {
+        let session = self.session()?;
+        let photo = largest_photo(session.user_full_info(self.qr_profile_user()?)?)?;
+        (session.should_download(photo) && !session.media.downloads.is_stalled_auto(photo.0))
+            .then_some(photo)
+    }
+
+    /// The custom emoji before and after the name on `user_id`'s card.
+    pub(super) fn qr_mark_ids(&self, user_id: i64) -> [Option<i64>; 2] {
+        let Some(session) = self.session() else {
+            return [None, None];
+        };
+        let status = session
+            .user(user_id)
+            .filter(|user| user.is_premium && session.premium_badges_shown())
+            .map(|user| user.emoji_status_id)
+            .filter(|id| *id != 0);
+        [session.user_bot_verification_icon(user_id), status]
+    }
+
+    /// The colour of the name and of the marks that take it.
+    pub(super) fn qr_mark_ink(&self, user_id: i64, cx: &App) -> Rgb {
+        if self.qr_profile_photo(user_id).is_some() {
+            Rgb::WHITE
+        } else {
+            to_rgb(cx.theme().foreground)
+        }
+    }
+
     /// The open box's profile card, when it shows one.
     pub(super) fn qr_profile_face(
         &self,
@@ -276,26 +396,20 @@ impl QiroApp {
         window: &Window,
         cx: &App,
     ) -> Option<ProfileFace> {
-        let open = self.peer_qr.open.as_ref()?;
-        if open.face != super::QrFace::Profile {
-            return None;
-        }
-        let QrSubject::Peer(QrPeer::User(user_id)) = open.state.subject else {
-            return None;
-        };
+        let user_id = self.qr_profile_user()?;
         let session = self.session()?;
         let user = session.user(user_id)?;
         let info = session.user_full_info(user_id);
-        let roots = self.media_display_roots();
-        let photo = info
-            .and_then(|info| info.photo_file_id)
-            .and_then(|id| session.media.files.get(&id))
-            .and_then(|file| file.usable_path())
-            .or_else(|| session.user_photo_path(user_id))
-            .and_then(|path| sandboxed_display_path(path, &roots));
+        let photo = self.qr_profile_photo(user_id);
+        let ink = self.qr_mark_ink(user_id, cx);
+        let [icon, status] = self
+            .qr_mark_ids(user_id)
+            .map(|id| self.qr_mark(id?, ink).map(Mark::new));
+        let status_width = status.as_ref().map_or(0., |mark| STATUS_GAP + mark.width);
+        let name_room = (CARD_WIDTH - INSET - name_left(icon.as_ref()) - status_width).max(1.);
         let text_width = CARD_WIDTH - 2. * INSET;
         let display = user.display_name();
-        let (name, name_width) = elided(&display, NAME_SIZE, FontWeight::BOLD, text_width, window);
+        let (name, name_width) = elided(&display, NAME_SIZE, FontWeight::BOLD, name_room, window);
         let handle = (!user.username.is_empty()).then(|| {
             elided(
                 &format!("@{}", user.username),
@@ -314,6 +428,8 @@ impl QiroApp {
         Some(ProfileFace {
             name,
             name_width,
+            icon,
+            status,
             handle,
             bio,
             photo,
@@ -422,8 +538,18 @@ pub(super) fn profile_card(face: &ProfileFace, scale: f64) -> Stateful<Div> {
         .bg(hsla(base))
         .shadow(vec![shadow])
         .child(cover)
+        .children(face.marks().map(|(mark, left)| {
+            img(mark.still.clone())
+                .absolute()
+                .left(at(left))
+                .top(at(face.mark_top()))
+                .w(at(mark.width))
+                .h(at(MARK))
+        }))
         .child(
             text(face.name_top(), NAME_SIZE, NAME_LINE)
+                .left(at(face.name_left()))
+                .w(at(CARD_WIDTH - face.name_left()))
                 .font_weight(FontWeight::BOLD)
                 .text_color(hsla(face.name_ink()))
                 .child(face.name.clone()),
@@ -538,8 +664,18 @@ pub(super) fn profile_svg(face: &ProfileFace, left: f64, top: f64, font: &str) -
     } else {
         (face.title, Rgba::new(face.subtitle, 1.))
     };
+    for (mark, x) in face.marks() {
+        if let Some(uri) = super::export::still_uri(&mark.still) {
+            svg.push_str(&format!(
+                r#"<image x="{}" y="{}" width="{}" height="{MARK}" xlink:href="{uri}"/>"#,
+                left + x,
+                top + face.mark_top(),
+                mark.width,
+            ));
+        }
+    }
     svg.push_str(&svg_text(
-        left + INSET,
+        left + face.name_left(),
         top + face.name_top() + NAME_LINE / 2.,
         &face.name,
         face.name_width,
@@ -575,13 +711,15 @@ pub(super) fn profile_svg(face: &ProfileFace, left: f64, top: f64, font: &str) -
 
 #[cfg(test)]
 mod tests {
-    use super::{ProfileFace, profile_svg};
+    use super::{Mark, ProfileFace, profile_svg};
     use qiro::peer_qr::color::Rgb;
 
     fn face(bio: usize) -> ProfileFace {
         ProfileFace {
             name: "Ann <Lee>".into(),
             name_width: 100.,
+            icon: None,
+            status: None,
             handle: Some(("@ann".into(), 40.)),
             bio: (0..bio).map(|row| (format!("row {row}"), 80.)).collect(),
             photo: None,
@@ -604,6 +742,26 @@ mod tests {
         // Name 30 and @username 4 + 22, 10 above the cover's bottom.
         assert_eq!(plain.name_top(), 288. - 10. - 30. - 26.);
         assert_eq!(plain.handle_top(), plain.name_top() + 34.);
+    }
+
+    #[test]
+    fn the_name_stands_between_the_icon_and_the_status() {
+        let mark = |width: u32| {
+            Mark::new(std::sync::Arc::new(gpui_kit::RenderImage::new(
+                smallvec::SmallVec::from_buf([image::Frame::new(image::RgbaImage::new(
+                    width, 100,
+                ))]),
+            )))
+        };
+        let mut face = face(0);
+        assert_eq!(face.name_left(), 24.);
+        face.icon = Some(mark(100));
+        face.status = Some(mark(50));
+        assert_eq!(face.name_left(), 21. + 27. + 6.);
+        let lefts: Vec<f64> = face.marks().map(|(_, left)| left).collect();
+        assert_eq!(lefts, [21., 54. + 100. + 3.]);
+        let svg = profile_svg(&face, 0., 0., "Inter");
+        assert_eq!(svg.matches("<image").count(), 2);
     }
 
     #[test]

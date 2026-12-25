@@ -18,6 +18,12 @@ pub use keyword_lookup::KeywordLookups;
 mod stages;
 pub use stages::{AnimatedSuggestion, KeywordEmojis, TrendingPage, TrendingSets};
 
+/// Drops repeats, keeping each id where it came first.
+pub(crate) fn dedup_in_order(ids: &mut Vec<i64>) {
+    let mut seen = HashSet::new();
+    ids.retain(|id| seen.insert(*id));
+}
+
 /// Most resolved custom emoji kept in `EmojiPanel::custom_emoji_stickers`.
 pub const CUSTOM_EMOJI_CACHE_CAP: usize = 4000;
 
@@ -672,8 +678,8 @@ impl Session {
     /// Custom emoji the chats on screen show (the main window's and each
     /// chat window's, with their threads and Saved Messages views): ids in
     /// message text and style link cards, custom-emoji reactions under
-    /// messages, and those the open reaction picker offers. Sorted and
-    /// deduplicated.
+    /// messages, and those the open reaction picker offers. Without
+    /// repeats, the newest messages' first.
     pub fn open_chat_custom_emoji_ids(&self) -> Vec<i64> {
         use crate::telegram::envelope::{LinkPreviewKind, ReactionType};
         let mut ids = Vec::new();
@@ -692,7 +698,8 @@ impl Session {
                     .filter(|id| *id != 0),
             );
         }
-        for message in self.shown_messages() {
+        let shown: Vec<_> = self.shown_messages().collect();
+        for message in shown.into_iter().rev() {
             if let Some(reactions) = message
                 .interaction_info
                 .as_ref()
@@ -775,6 +782,7 @@ impl Session {
             && let Some(user) = self.user(user_id)
         {
             ids.push(user.profile_background_custom_emoji_id);
+            ids.extend(self.user_bot_verification_icon(user_id));
             ids.extend(user.worn_gift.as_ref().map(|gift| gift.pattern_id));
         }
         if let Some(look) = self
@@ -793,6 +801,7 @@ impl Session {
             if me.profile_background_custom_emoji_id > 0 {
                 ids.push(me.profile_background_custom_emoji_id);
             }
+            ids.extend(crate::bot_verification::leading_icon(me.verification));
         }
         // The emoji repeated behind reply strips.
         ids.extend(self.reply_background_emoji_ids());
@@ -845,22 +854,19 @@ impl Session {
             }));
         }
         ids.retain(|id| *id > 0);
-        ids.sort_unstable();
-        ids.dedup();
+        dedup_in_order(&mut ids);
         ids
     }
 
     /// [`Self::open_chat_custom_emoji_ids`] that are neither resolved
-    /// (`custom_emoji_stickers`) nor already attempted, capped at the
-    /// server's 200-ids-per-call limit.
+    /// (`custom_emoji_stickers`) nor already attempted.
     pub fn message_custom_emoji_ids_to_resolve(&self) -> Vec<i64> {
         self.unresolved_custom_emoji_ids(self.open_chat_custom_emoji_ids())
     }
 
-    /// `ids` minus the resolved and already attempted ones, capped at 200.
+    /// `ids` minus the resolved and already attempted ones.
     pub fn unresolved_custom_emoji_ids(&self, mut ids: Vec<i64>) -> Vec<i64> {
         ids.retain(|id| self.custom_emoji_needs_resolving(*id));
-        ids.truncate(200);
         ids
     }
 

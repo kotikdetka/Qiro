@@ -119,10 +119,7 @@ pub(in crate::ui) fn single_media_frame(
         ),
         // A picture sent as a file is framed like the photo it shows.
         MessageContent::Document(doc) if qiro::media_viewer::shows_as_photo(doc) => {
-            let (width, height) = doc
-                .thumbnail
-                .as_ref()
-                .map_or((0, 0), |thumb| (thumb.width, thumb.height));
+            let (width, height) = qiro::media_viewer::picture_file_size(doc).unwrap_or((0, 0));
             media_frame_for(
                 MediaFrameKind::Photo,
                 width,

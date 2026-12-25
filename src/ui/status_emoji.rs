@@ -40,6 +40,8 @@ pub(super) enum StatusSurface {
     MessageName,
     /// The profile panel (owner: the peer).
     Profile,
+    /// The owner's row of a gift's box (owner: the peer).
+    GiftBox,
     /// Your name in the main menu drawer (owner: you).
     MainMenu,
     /// The big status on top of the Premium page (owner: the page).
@@ -53,7 +55,7 @@ impl StatusSurface {
     /// which tdesktop builds again for the next one.
     fn part(self) -> Part {
         match self {
-            Self::ListRow | Self::MainMenu | Self::PremiumPage => Part::Chrome,
+            Self::ListRow | Self::GiftBox | Self::MainMenu | Self::PremiumPage => Part::Chrome,
             Self::Header | Self::MessageName | Self::Profile => Part::Chat,
         }
     }

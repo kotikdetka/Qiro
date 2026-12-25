@@ -652,7 +652,7 @@ pub(in crate::ui) fn session_history_row(
                 revealed,
                 // Settings → Appearance: caption follows the message font size.
                 look.font,
-                &super::super::message_text::custom_emoji_paths(
+                &super::super::message_text::message_emoji_paths(
                     caption_entities,
                     session.map(|s| &s.stickers.emoji.custom_emoji_stickers),
                     files,

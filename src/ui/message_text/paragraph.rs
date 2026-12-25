@@ -83,6 +83,7 @@ pub(super) fn paragraph_text(
             inline_emoji.push(super::super::selectable_text::InlineEmoji {
                 range,
                 visual,
+                fit: super::super::selectable_text::EmojiFit::Slot,
                 fallback: run.text.clone(),
             });
             continue;
@@ -115,6 +116,7 @@ pub(super) fn paragraph_text(
                     visual: super::super::selectable_text::InlineEmojiVisual::Image(
                         ImageSource::Render(image),
                     ),
+                    fit: super::super::selectable_text::EmojiFit::Text,
                     fallback: piece.to_string(),
                 });
                 // A revealed spoiler's specks fade out over the picture too.

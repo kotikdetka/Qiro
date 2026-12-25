@@ -27,7 +27,7 @@ const BACKDROP_SCALE: f64 = 0.5;
 /// card grows on a wide box.
 const CODE_SCALE: f64 = 3.;
 /// One emoji still, in pixels.
-const STILL_PIXELS: u32 = 128;
+const STILL_PIXELS: u32 = 160;
 
 /// The gradient's radius in points: everything past it is the edge color.
 pub(super) fn backdrop_radius() -> f64 {

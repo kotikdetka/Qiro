@@ -17,7 +17,7 @@ use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
-use qiro::emoji_catalog::{CATEGORIES, catalog};
+use qiro::emoji_catalog::{CATEGORIES, catalog, category_title};
 use qiro::ids::{ChatId, FileId, MessageId};
 use qiro::lang::{keys, tr};
 use qiro::local_path::sandboxed_display_path;
@@ -554,12 +554,12 @@ impl QiroApp {
         }
         for category in CATEGORIES {
             sections.push(PanelSection {
-                label: SharedString::new_static(category),
+                label: category_title(category).into(),
                 icon: SectionIcon::Glyph(category_icon(category)),
                 first_row: rows.len(),
             });
             rows.push(PanelRow::Header {
-                label: SharedString::new_static(category),
+                label: category_title(category).into(),
                 set_id: None,
             });
             push_grid(

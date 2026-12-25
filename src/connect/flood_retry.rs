@@ -142,6 +142,13 @@ impl<S: JsonSender> ConnectDriver<S> {
             self.custom_emoji_hold = None;
             changed = true;
         }
+        // A reply strip whose ask failed gets its next one.
+        if self
+            .reply_retry_deadline(now)
+            .is_some_and(|wait| wait.is_zero())
+        {
+            let _ = self.maybe_fetch_replied_messages();
+        }
         // A ringing conference invitation whose settling update never came.
         if self
             .session
@@ -178,6 +185,14 @@ impl<S: JsonSender> ConnectDriver<S> {
             self.flood_attempts.remove(&id);
             self.sender.forget_retained(RequestId(id));
         }
+    }
+
+    /// How long until a reply strip whose ask failed is asked for again.
+    fn reply_retry_deadline(&self, now: Instant) -> Option<Duration> {
+        self.chats_path_active()
+            .then(|| self.session.next_reply_retry())
+            .flatten()
+            .map(|until| until.saturating_duration_since(now))
     }
 
     /// How long until the earliest time-driven work here and in the session
@@ -236,6 +251,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             .map(Duration::from_secs);
         [
             retry,
+            self.reply_retry_deadline(now),
             emoji_hold,
             bot,
             levels,

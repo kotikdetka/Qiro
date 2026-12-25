@@ -1930,6 +1930,7 @@
 "lng_mediaview_minutes_ago#many" = "{count} минут назад";
 "lng_mediaview_minutes_ago#other" = "{count} минуты назад";
 "lng_mediaview_n_of_amount" = "Фотография {n} из {amount}";
+"lng_mediaview_file_n_of_amount" = "{file} {n} из {amount}";
 "lng_mediaview_profile_photo" = "Фото профиля";
 "lng_mediaview_profile_photo_by_you" = "Это фото установили Вы";
 "lng_mediaview_profile_public_photo" = "Публичная фотография";

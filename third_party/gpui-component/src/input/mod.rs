@@ -7,7 +7,7 @@ pub use gpui_base::input::{
     ActivateToken, InlineToken, InlineTokenClickEvent, InlineTokenContext, InlineTokenError,
     InlineTokenHoverEvent, InlineTokenSpan, InputContent,
 };
-pub use token::InputToken;
+pub use token::{InlineEmoji, InputToken};
 pub mod language_config;
 mod list_popup;
 mod number_input;

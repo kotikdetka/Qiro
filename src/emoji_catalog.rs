@@ -13,6 +13,22 @@ pub const CATEGORIES: &[&str] = &[
     "Symbols",
     "Flags",
 ];
+/// The title of one of [`CATEGORIES`] in the interface's language.
+pub fn category_title(category: &'static str) -> &'static str {
+    use crate::lang::{keys, tr};
+    tr(match category {
+        "Smileys & Emotion" => keys::Q_MEDIA_SMILEYS_EMOTION,
+        "People & Body" => keys::Q_MEDIA_EMOJI_PEOPLE_BODY,
+        "Animals & Nature" => keys::Q_MEDIA_EMOJI_ANIMALS_NATURE,
+        "Food & Drink" => keys::Q_MEDIA_EMOJI_FOOD_DRINK,
+        "Travel & Places" => keys::Q_MEDIA_EMOJI_TRAVEL_PLACES,
+        "Activities" => keys::Q_MEDIA_EMOJI_ACTIVITIES,
+        "Objects" => keys::Q_MEDIA_EMOJI_OBJECTS,
+        "Symbols" => keys::Q_MEDIA_EMOJI_SYMBOLS,
+        "Flags" => keys::Q_MEDIA_EMOJI_FLAGS,
+        other => return other,
+    })
+}
 pub const RECENT_LIMIT: usize = 48;
 
 #[derive(Clone, Copy)]

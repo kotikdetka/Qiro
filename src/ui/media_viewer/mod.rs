@@ -48,6 +48,7 @@ mod chrome;
 mod controller;
 mod controller_drag;
 mod cover;
+mod file_pixels;
 mod files;
 mod files_demo;
 mod fullscreen;
@@ -97,6 +98,8 @@ pub(super) struct ViewerExtra {
     pub(in crate::ui) caption: caption::ViewerCaption,
     /// The Copy of the shown photo, while its encode runs.
     pub(in crate::ui) copy: PhotoCopy,
+    /// The real size of the shown picture file.
+    pub(in crate::ui) file_pixels: file_pixels::FilePixels,
 }
 
 /// Cmd+C on a photo: nothing under way, or the encode, whose task the item

@@ -10,8 +10,8 @@ use crate::peer_qr::link::{
     own_link, username_label,
 };
 use crate::peer_qr::pattern::{
-    Falloff, LAYER_BAND, Metrics, POP_MS, Rect, drift_offset, overlaps, pick_index, pop_scale,
-    shrink_scale, tiles,
+    Falloff, LAYER_BAND, Metrics, POP_MS, Rect, behind_card, drift_offset, overlaps, pick_index,
+    pop_scale, shrink_scale, tiles,
 };
 use crate::peer_qr::state::{
     CustomQr, MAX_EMOJI, PeerQrBox, QrAction, QrEffect, QrEnv, QrPanel, QrPeer, QrSubject, QrToast,
@@ -657,7 +657,18 @@ fn tiles_shrink_towards_the_edges() {
 }
 
 #[test]
-fn tiles_touching_the_card_are_left_out() {
+fn only_tiles_wholly_behind_the_card_are_left_out() {
+    let card = Rect::new(51., 76., 288., 308.);
+    let (cx, cy) = card.center();
+    assert!(behind_card(&card, cx, cy, 30.));
+    // Half out over the edge, and in the corner.
+    assert!(!behind_card(&card, 51., cy, 30.));
+    assert!(!behind_card(&card, 60., 85., 30.));
+    assert!(!behind_card(&Rect::new(0., 0., 0., 0.), 0., 0., 0.));
+}
+
+#[test]
+fn tiles_touching_a_glass_surface_are_left_out() {
     let card = Rect::new(51., 76., 288., 308.);
     let (cx, cy) = card.center();
     assert!(overlaps(&card, cx, cy, 30.));

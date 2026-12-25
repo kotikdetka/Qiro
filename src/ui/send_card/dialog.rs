@@ -40,6 +40,8 @@ use qiro::send_button::{SendButtonKind, format_slowmode};
 /// The box's width: mokaGram `boxWideWidth`, the mosaic 28 in from each
 /// side (`boxPhotoPadding`).
 const BOX_WIDTH: f32 = MOSAIC_WIDTH as f32 + 56.;
+/// The open emoji panel beside the box, with the gap between them.
+const PANEL_BESIDE: f32 = crate::ui::media_panel::PANEL_WIDTH + 8.;
 /// The caption takes the focus when the box appears. Kept as the box's
 /// element state, so it happens once each time the box is put on screen.
 struct CaptionFocused;
@@ -287,8 +289,9 @@ impl QiroApp {
             .into_any_element()
     }
 
-    /// The emoji toggle at the caption's end; the open panel hangs over
-    /// the box from its top-right corner.
+    /// The emoji toggle at the caption's end. In a window too narrow for the
+    /// panel beside the box (`EmojiPanelPlace`), the open panel hangs
+    /// over the box from the toggle's top-right corner.
     fn send_box_emoji_toggle(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let shown = self.send_box_emoji_shown();
         let toggle = Button::new("send-box-emoji")
@@ -305,22 +308,12 @@ impl QiroApp {
             // A point at the toggle's top-right corner to hang the panel
             // from. The layer that closes it on a click elsewhere covers
             // the window under it (`send_box_emoji_cover`).
-            div().absolute().bottom_full().right_0().size_0().child(
-                deferred(
-                    anchored()
-                        .anchor(Anchor::BottomRight)
-                        .offset(point(px(0.), px(-8.)))
-                        .snap_to_window_with_margin(px(8.))
-                        .child(
-                            div()
-                                .id("send-box-emoji-panel")
-                                .debug_selector(|| "send-box-emoji-panel".to_string())
-                                .occlude()
-                                .child(panel),
-                        ),
-                )
-                .with_priority(gpui_base::POPUP_PRIORITY),
-            )
+            div()
+                .absolute()
+                .bottom_full()
+                .right_0()
+                .size_0()
+                .child(EmojiPanelPlace(panel))
         });
         div()
             .relative()
@@ -463,6 +456,9 @@ impl QiroApp {
             .pb(px(14.))
             // Qiro's send box stands in the window's middle.
             .centered()
+            // The emoji panel stands beside the box, so the picture stays in
+            // view while the caption is written.
+            .beside(emoji_shown.then_some(px(PANEL_BESIDE)))
             .close_button(false)
             .title(header)
             .content(move |content, window, cx| {
@@ -521,6 +517,40 @@ impl QiroApp {
                     .unwrap_or(true)
             })
             .on_close(on_close)
+    }
+}
+
+/// Puts the open emoji panel beside the box, both centred together; in a
+/// window too narrow for both, over the box from the emoji toggle's corner.
+#[derive(IntoElement)]
+struct EmojiPanelPlace(AnyElement);
+
+impl RenderOnce for EmojiPanelPlace {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let viewport = window.viewport_size();
+        let place = match Dialog::left_beside(viewport.width, px(BOX_WIDTH), px(PANEL_BESIDE), cx) {
+            Some(left) => anchored()
+                .anchor(Anchor::LeftCenter)
+                .position(point(left + px(BOX_WIDTH + 8.), viewport.height / 2.)),
+            None => anchored()
+                .anchor(Anchor::BottomRight)
+                .offset(point(px(0.), px(-8.))),
+        };
+        deferred(
+            place.snap_to_window_with_margin(px(8.)).child(
+                div()
+                    .id("send-box-emoji-panel")
+                    .debug_selector(|| "send-box-emoji-panel".to_string())
+                    .occlude()
+                    .child(self.0)
+                    .with_animation(
+                        "send-box-emoji-panel-in",
+                        Animation::new(crate::ui::surface_reveal::ENTER),
+                        |panel, shown| panel.opacity(shown),
+                    ),
+            ),
+        )
+        .with_priority(gpui_base::POPUP_PRIORITY)
     }
 }
 

@@ -279,7 +279,7 @@ impl QiroApp {
             let query = search.read(cx).value().trim().to_string();
             let chosen = create.emojis.clone();
             let results: Vec<&'static str> = if query.is_empty() {
-                qiro::emoji_catalog::search(Some(tr(keys::Q_MEDIA_SMILEYS_EMOTION)), "")
+                qiro::emoji_catalog::search(qiro::emoji_catalog::CATEGORIES.first().copied(), "")
                     .map(|entry| entry.emoji)
                     .take(EMOJI_GRID)
                     .collect()

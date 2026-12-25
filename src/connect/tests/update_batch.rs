@@ -40,9 +40,10 @@ fn a_poll_batch_resolves_open_chat_custom_emoji_once() {
     assert_eq!(resolve_requests(), 0);
     driver.end_batch().unwrap();
     assert_eq!(resolve_requests(), 1);
+    // The newest message's emoji go first.
     assert_eq!(
         sent_request(&recorder, "getCustomEmojiStickers")["custom_emoji_ids"],
-        json!(["12345", "12346"])
+        json!(["12346", "12345"])
     );
     // An empty batch asks for nothing more.
     driver.begin_batch();
@@ -100,7 +101,7 @@ fn a_batch_of_file_and_presence_updates_leaves_custom_emoji_alone() {
     driver.end_batch().unwrap();
     assert_eq!(
         sent_request(&recorder, "getCustomEmojiStickers")["custom_emoji_ids"],
-        json!(["12345", "12346"])
+        json!(["12346", "12345"])
     );
     let _ = std::fs::remove_dir_all(dir);
 }

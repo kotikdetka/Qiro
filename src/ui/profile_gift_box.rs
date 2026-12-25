@@ -12,6 +12,7 @@ use super::gift_backdrop::Place;
 use super::message_text::format_unix_date_time;
 use super::premium_ui::sticker_tile;
 use super::shell::{DialogKind, QiroShell};
+use super::status_emoji::{STATUS_SIZE, StatusGlyph, StatusSurface, status_element};
 use super::sticker_player::{ViewAsk, panel_sticker_head};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
@@ -353,7 +354,7 @@ impl QiroApp {
         let mut rows: Vec<(String, AnyElement)> = Vec::new();
         match gift.gift.collectible.as_deref() {
             Some(c) => {
-                if let Some(owner) = owner_value(session, c, cx) {
+                if let Some(owner) = self.owner_value(session, c, cx) {
                     rows.push((tr(keys::GIFT_UNIQUE_OWNER).to_string(), owner));
                 }
                 for (label, name, rarity) in [
@@ -387,7 +388,7 @@ impl QiroApp {
                 if let Some(sender) = gift.sender.filter(|_| !gift.is_private) {
                     rows.push((
                         tr(keys::Q_MONEY_FROM).to_string(),
-                        peer_cell(session, sender, cx),
+                        self.peer_cell(session, sender, cx),
                     ));
                 }
                 rows.push((
@@ -426,50 +427,68 @@ fn publisher_name(session: &Session, chat: ChatId) -> Option<String> {
     })
 }
 
-/// Who owns a collectible: the account, else the name or the blockchain
-/// address it is kept under.
-fn owner_value(
-    session: &Session,
-    gift: &Collectible,
-    cx: &mut Context<QiroApp>,
-) -> Option<AnyElement> {
-    if let Some(owner) = gift.owner {
-        return Some(peer_cell(session, owner, cx));
+impl QiroApp {
+    /// Who owns a collectible: the account, else the name or the blockchain
+    /// address it is kept under.
+    fn owner_value(
+        &self,
+        session: &Session,
+        gift: &Collectible,
+        cx: &mut Context<QiroApp>,
+    ) -> Option<AnyElement> {
+        if let Some(owner) = gift.owner {
+            return Some(self.peer_cell(session, owner, cx));
+        }
+        [&gift.owner_name, &gift.owner_address]
+            .into_iter()
+            .find(|name| !name.is_empty())
+            .map(|name| text_cell(name.clone()))
     }
-    [&gift.owner_name, &gift.owner_address]
-        .into_iter()
-        .find(|name| !name.is_empty())
-        .map(|name| text_cell(name.clone()))
+
+    /// An avatar, the name and the emoji status; a click opens the profile.
+    fn peer_cell(
+        &self,
+        session: &Session,
+        who: MessageSender,
+        cx: &mut Context<QiroApp>,
+    ) -> AnyElement {
+        let peer = match who {
+            MessageSender::User { user_id } => user_id,
+            MessageSender::Chat { chat_id } => chat_id,
+        };
+        let status = session
+            .peer_status(who)
+            .filter(|id| *id != 0)
+            .and_then(|id| self.status_image(StatusSurface::GiftBox, peer, id, STATUS_SIZE, cx))
+            .map(|frame| status_element(StatusGlyph::Frame(frame)));
+        div()
+            .id("profile-gift-peer")
+            .min_w_0()
+            .flex()
+            .items_center()
+            .gap_2()
+            .cursor_pointer()
+            .hover(|s| s.opacity(0.85))
+            .child(super::shared_media_profile::gift_sender_avatar_sized(
+                session,
+                who,
+                OWNER_USERPIC,
+            ))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .text_color(cx.theme().link)
+                    .child(session.sender_label(who)),
+            )
+            .children(status)
+            .on_click(cx.listener(move |this, _, window, cx| this.open_gift_peer(who, window, cx)))
+            .into_any_element()
+    }
 }
 
 fn text_cell(text: String) -> AnyElement {
     div().min_w_0().truncate().child(text).into_any_element()
-}
-
-/// An avatar and the name; a click opens the profile.
-fn peer_cell(session: &Session, who: MessageSender, cx: &mut Context<QiroApp>) -> AnyElement {
-    div()
-        .id("profile-gift-peer")
-        .min_w_0()
-        .flex()
-        .items_center()
-        .gap_2()
-        .cursor_pointer()
-        .hover(|s| s.opacity(0.85))
-        .child(super::shared_media_profile::gift_sender_avatar_sized(
-            session,
-            who,
-            OWNER_USERPIC,
-        ))
-        .child(
-            div()
-                .min_w_0()
-                .truncate()
-                .text_color(cx.theme().link)
-                .child(session.sender_label(who)),
-        )
-        .on_click(cx.listener(move |this, _, window, cx| this.open_gift_peer(who, window, cx)))
-        .into_any_element()
 }
 
 /// "Black Panther  2.5%": the name, then the rarity.
@@ -480,12 +499,7 @@ fn rarity_cell(name: &str, rarity: Rarity, cx: &App) -> AnyElement {
         .items_center()
         .gap_2()
         .child(div().min_w_0().truncate().child(name.to_string()))
-        .child(
-            div()
-                .flex_none()
-                .text_color(cx.theme().link)
-                .child(rarity.label()),
-        )
+        .child(super::gift_resale_buy::rarity_pill(rarity, cx))
         .into_any_element()
 }
 

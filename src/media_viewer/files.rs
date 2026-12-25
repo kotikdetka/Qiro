@@ -83,6 +83,27 @@ pub fn shows_as_photo(doc: &DocumentContent) -> bool {
         && doc.size <= READ_BYTES_LIMIT
 }
 
+/// The longest side of a TDLib document thumbnail.
+const THUMB_EDGE: i32 = 320;
+
+/// The size to lay a picture file out at before the file itself is read. A
+/// full-size thumbnail stands for a larger picture: its proportions, scaled
+/// up past any frame. A smaller one is the whole picture.
+pub fn picture_file_size(doc: &DocumentContent) -> Option<(i32, i32)> {
+    let thumb = doc.thumbnail.as_ref()?;
+    let (w, h) = (thumb.width, thumb.height);
+    let long = w.max(h);
+    if w <= 0 || h <= 0 {
+        return None;
+    }
+    let scale = if long < THUMB_EDGE {
+        1
+    } else {
+        (8192 / long).max(1)
+    };
+    Some((w.saturating_mul(scale), h.saturating_mul(scale)))
+}
+
 /// The picture format a photo-like file shows on its pill: its extension in
 /// capitals (`HEIC`, `JPG`), or the MIME subtype without one.
 pub fn picture_format_label(doc: &DocumentContent) -> String {
@@ -135,13 +156,11 @@ pub fn file_viewer_item(message: &HistoryMessage) -> Option<MediaViewerItem> {
         caption: doc.caption.clone(),
         caption_entities: doc.caption_entities.clone(),
         duration_label: None,
-        // The thumbnail has the picture's proportions (its pixel size is
-        // only known once the file is decoded).
-        natural_size: thumb
-            .map(|thumb| (thumb.width, thumb.height))
-            .filter(|(w, h)| *w > 0 && *h > 0),
+        // Only the picture's proportions: the viewer reads its real size
+        // from the file (`FilePixels`).
+        natural_size: picture_file_size(doc),
         quality_options: Vec::new(),
-        file_name: Some(doc.file_name.clone()),
+        file_name: Some(doc.file_name.clone()).filter(|name| !name.is_empty()),
     })
 }
 
@@ -231,7 +250,7 @@ mod tests {
         assert_eq!(items[0].kind, MediaViewerKind::ImageFile);
         assert_eq!(items[0].display_file_ids, vec![FileId(10), FileId(91)]);
         assert_eq!(items[0].download_file_id, FileId(10));
-        assert_eq!(items[0].natural_size, Some((320, 240)));
+        assert_eq!(items[0].natural_size, Some((8000, 6000)));
         assert_eq!(items[0].file_name.as_deref(), Some("IMG_0001.HEIC"));
         assert_eq!(items[1].kind, MediaViewerKind::File);
         assert!(items[1].display_file_ids.is_empty());

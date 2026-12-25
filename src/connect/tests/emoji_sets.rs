@@ -286,6 +286,12 @@ fn emoji_status_choices_resolution_timing_and_confirmed_clear() {
         &mut driver,
         json!({"@type":"emojiStatusCustomEmojis","@extra":themed.as_extra(),"custom_emoji_ids":["92","92","0"]}),
     );
+    // A lookup still out does not hold the next one back.
+    let resolve_92 = request_id("getCustomEmojiStickers");
+    assert_eq!(
+        sent_request(&recorder, "getCustomEmojiStickers")["custom_emoji_ids"],
+        json!(["92"])
+    );
     ingest(
         &mut driver,
         json!({"@type":"emojiStatusCustomEmojis","@extra":default.as_extra(),"custom_emoji_ids":["93"]}),
@@ -298,13 +304,18 @@ fn emoji_status_choices_resolution_timing_and_confirmed_clear() {
     assert_eq!(sent_request(&recorder, "downloadFile")["file_id"], 109);
     assert_eq!(
         sent_request(&recorder, "getCustomEmojiStickers")["custom_emoji_ids"],
-        json!(["92", "93"])
+        json!(["93"])
     );
-    let resolve = request_id("getCustomEmojiStickers");
-    ingest(
-        &mut driver,
-        json!({"@type":"stickers","@extra":resolve.as_extra(),"stickers":[sticker(92,110),sticker(93,111)]}),
-    );
+    let resolve_93 = request_id("getCustomEmojiStickers");
+    for (resolve, sticker) in [
+        (resolve_92, sticker(92, 110)),
+        (resolve_93, sticker(93, 111)),
+    ] {
+        ingest(
+            &mut driver,
+            json!({"@type":"stickers","@extra":resolve.as_extra(),"stickers":[sticker]}),
+        );
+    }
     assert_eq!(driver.session.stickers.emoji.custom_emoji_stickers.len(), 3); // Sticker.id is absent; distinct custom IDs survive batching.
     driver.session.my_user_id = Some(7);
     ingest(

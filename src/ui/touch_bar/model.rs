@@ -12,7 +12,7 @@
 //!
 //! The AppKit side (`mac`) only mirrors this model.
 
-use qiro::emoji_catalog::{CATEGORIES, RECENT_LIMIT, catalog};
+use qiro::emoji_catalog::{CATEGORIES, RECENT_LIMIT, catalog, category_title};
 use qiro::ids::{ChatId, FileId};
 use qiro::lang::{keys, tr};
 use qiro::telegram::envelope::StickerItem;
@@ -448,7 +448,7 @@ pub(crate) fn emoji_items(recent: &[String]) -> Vec<PickerItem> {
             .map(|emoji| PickerItem::Emoji(emoji.clone())),
     );
     for category in CATEGORIES {
-        items.push(PickerItem::Title((*category).to_string()));
+        items.push(PickerItem::Title(category_title(category).to_string()));
         items.extend(
             catalog()
                 .filter(|entry| entry.category == *category && !has_skin_tone(entry.emoji))

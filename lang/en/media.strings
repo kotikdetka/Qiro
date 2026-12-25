@@ -603,6 +603,14 @@
 "qro_media_showing_stories" = "Showing stories…";
 "qro_media_skip" = "Skip";
 "qro_media_smileys_emotion" = "Smileys & Emotion";
+"qro_media_emoji_people_body" = "People & Body";
+"qro_media_emoji_animals_nature" = "Animals & Nature";
+"qro_media_emoji_food_drink" = "Food & Drink";
+"qro_media_emoji_travel_places" = "Travel & Places";
+"qro_media_emoji_activities" = "Activities";
+"qro_media_emoji_objects" = "Objects";
+"qro_media_emoji_symbols" = "Symbols";
+"qro_media_emoji_flags" = "Flags";
 "qro_media_someone" = "Someone";
 "qro_media_sound_off" = "Sound off";
 "qro_media_sound_on" = "Sound on";

@@ -61,6 +61,7 @@ Desktop Authors, licensed under the GNU GPL, version 3 or later
 | `lang/ru/telegram.strings` | The official Russian language pack (translations.telegram.org) | Only the keys Qiro uses. |
 | `assets/icons/moka/*.svg`, `src/moka_icons.rs` | `Telegram/Resources/icons/**` and `Telegram/lib_ui/icons/**` (the stock masks mokaGram's default icon theme uses), chosen by mokaGram's `icon-themes/map.tsv` | Each @3x mask turned into a white PNG with the mask as its alpha, inside an SVG; each canvas cut to its middle 20 px (the filled profile icons too). Served in place of the Lucide icon of the same name, only where the mask means the same thing (131 icons; the rest stay Lucide). |
 | `src/peer_qr/motion.rs`, `src/ui/peer_qr/code_view.rs` | `ui/controls/peer_qr_surface.cpp` | Rewritten in Rust for GPUI: the plane, the bloom, the dust and the wave. No tilt, sway or dragging. |
+| `src/peer_qr/pattern.rs` (`behind_card`) | `ui/effects/peer_qr_emoji_field.cpp` (`PeerQrCardCull`) | Rewritten in Rust: which background tiles the card hides. |
 | `src/ui/date_time_row.rs`, `src/ui/schedule_box.rs` | `ui/boxes/choose_date_time.cpp`, `history/view/history_view_schedule_box.cpp` | Rewritten in Rust for GPUI. |
 | `src/ui/notification_settings/exceptions.rs` | `settings/sections/settings_notifications_type.cpp` (`ExceptionsController`) | Rewritten in Rust for GPUI. |
 | `src/ui/profile_stories.rs` | `info/stories/info_stories_inner_widget.cpp` | Rewritten in Rust for GPUI. |

@@ -319,3 +319,8 @@ Added in 2026 with gpui-pre's `WheelGlider` (`docs/decisions/smooth-wheel-scroll
 `PopupsClosed`, a global that counts the popups closed in each window
 (`popover.rs` `transition_to` notes one). The app observes it to fade out the
 last frame that showed the popup.
+
+## inline_tokens.rs, many tokens
+
+`InputContent::with_tokens` attaches many tokens in one pass (one grapheme walk
+instead of one per token), leaving out the refused ones.
