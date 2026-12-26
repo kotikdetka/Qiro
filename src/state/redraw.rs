@@ -65,7 +65,7 @@ impl Session {
             auto_download_files: messages
                 .iter()
                 .filter_map(|id| history?.messages.get(&id.0))
-                .filter_map(|message| super::session_files::auto_download_target(&message.content))
+                .flat_map(|message| super::session_files::auto_download_targets(&message.content))
                 .map(|(_, file)| file.0)
                 .collect(),
         });

@@ -56,10 +56,9 @@ pub(in crate::ui) fn video_note_attachment(
             cx,
         )
     });
-    // A muted loop drawn by the conversation's animation layer: the ring
-    // and the time ride with the video.
+    // A muted loop drawn by the conversation's animation layer: the
+    // time rides with the video.
     let layered = inline.as_ref().is_some_and(|inline| inline.live.is_some());
-    let ring_color = cx.theme().primary;
     // The thumbnail, a circle of its own.
     let still = move |path: PathBuf| {
         img(path)
@@ -90,7 +89,6 @@ pub(in crate::ui) fn video_note_attachment(
                 .relative()
                 .size(px(VIDEO_NOTE_DIAMETER))
                 .child(video)
-                .when(unseen, |this| this.child(unseen_ring(ring_color)))
                 .child(note_duration_badge(duration.clone(), unseen))
                 .into_any_element()
         })
@@ -149,10 +147,6 @@ pub(in crate::ui) fn video_note_attachment(
                 .rounded_full()
                 .overflow_hidden()
                 .group(MEDIA_VISUAL_GROUP)
-                // An unseen incoming note carries an accent ring.
-                .when(unseen && !live, |this| {
-                    this.border_2().border_color(cx.theme().primary)
-                })
                 .role(gpui_kit::Role::Button)
                 .aria_label(if sounding {
                     tr(keys::Q_AV_PAUSE_VIDEO_MESSAGE)
@@ -164,10 +158,6 @@ pub(in crate::ui) fn video_note_attachment(
                 .on_click(cx.listener(move |this, _, _, cx| toggle(this, cx)))
                 .child(picture)
                 .children(seek_ring)
-                // Over the video's mask, so the ring stays visible.
-                .when(unseen && live && !layered, |this| {
-                    this.child(unseen_ring(ring_color))
-                })
                 // A looping round video shows no play control.
                 .when(!blocked && !live, |this| {
                     this.child(

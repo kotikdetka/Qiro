@@ -1,7 +1,9 @@
 //! Rich text: TDLib `RichText` / `PageBlock` JSON into `RichBlock`s.
 use super::*;
+use crate::telegram::envelope::json_i64_field;
+use crate::text::date_time_format::DateTimeFormat;
 
-fn field_str(value: &Value, field: &str) -> String {
+pub(super) fn field_str(value: &Value, field: &str) -> String {
     value
         .get(field)
         .and_then(Value::as_str)
@@ -9,7 +11,7 @@ fn field_str(value: &Value, field: &str) -> String {
         .to_string()
 }
 
-fn block_type(value: &Value) -> &str {
+pub(super) fn block_type(value: &Value) -> &str {
     value.get("@type").and_then(Value::as_str).unwrap_or("")
 }
 
@@ -85,20 +87,30 @@ fn walk_rich_text(value: &Value, w: &mut RichWalk) {
                 w.entities.push((start, end, kind));
             }
         }
-        "richTextEmailAddress"
-        | "richTextPhoneNumber"
-        | "richTextMention"
-        | "richTextHashtag"
-        | "richTextCashtag"
-        | "richTextBankCardNumber"
-        | "richTextBotCommand"
-        | "richTextMentionName" => {
-            walk_rich_text(value.get("text").unwrap_or(&Value::Null), w);
+        "richTextEmailAddress" => w.styled(value, "text", TextEntityKind::EmailAddress),
+        "richTextPhoneNumber" => w.styled(value, "text", TextEntityKind::PhoneNumber),
+        "richTextMention" => w.styled(value, "text", TextEntityKind::Mention),
+        "richTextHashtag" => w.styled(value, "text", TextEntityKind::Hashtag),
+        "richTextCashtag" => w.styled(value, "text", TextEntityKind::Cashtag),
+        "richTextBankCardNumber" => w.styled(value, "text", TextEntityKind::BankCardNumber),
+        "richTextBotCommand" => w.styled(value, "text", TextEntityKind::BotCommand),
+        "richTextMentionName" => {
+            let user_id = value.get("user_id").and_then(Value::as_i64).unwrap_or(0);
+            w.styled(value, "text", TextEntityKind::MentionName { user_id });
         }
         // A TON address in an Instant View page: highlighted and copyable
         // like the message entity (`crate::ton_wallet`).
         "richTextTonAddress" => w.styled(value, "text", TextEntityKind::TonAddress),
-        "richTextCustomEmoji" => w.push(&field_str(value, "alternative_text")),
+        "richTextCustomEmoji" => {
+            let start = w.text.len();
+            w.push(&field_str(value, "alternative_text"));
+            let end = w.text.len();
+            let custom_emoji_id = json_i64_field(value.get("custom_emoji_id"), 0);
+            if end > start && custom_emoji_id != 0 {
+                let kind = TextEntityKind::CustomEmoji { custom_emoji_id };
+                w.entities.push((start, end, kind));
+            }
+        }
         "richTextIcon" => {}
         "richTextMathematicalExpression" => w.push(&field_str(value, "expression")),
         "richTextButton" => {
@@ -119,7 +131,21 @@ fn walk_rich_text(value: &Value, w: &mut RichWalk) {
         // `richTextAnchor` is an invisible marker — contributes nothing.
         "richTextAnchor" => {}
         "richTextDateTime" => {
-            walk_rich_text(value.get("text").unwrap_or(&Value::Null), w);
+            let unix_time = value
+                .get("unix_time")
+                .and_then(Value::as_i64)
+                .and_then(|time| i32::try_from(time).ok());
+            let format = DateTimeFormat::from_json(value.get("formatting_type"));
+            match (unix_time, format) {
+                (Some(unix_time), Some(format)) => {
+                    w.styled(
+                        value,
+                        "text",
+                        TextEntityKind::DateTime { unix_time, format },
+                    );
+                }
+                _ => walk_rich_text(value.get("text").unwrap_or(&Value::Null), w),
+            }
         }
         _ => {}
     }
@@ -145,11 +171,21 @@ pub fn rich_text_to_parts(value: &Value) -> (String, Vec<TextEntity>, Vec<Inline
 /// Parse an `inlineButton` (schema 1.8.67, line 4030 — anniversary in-message
 /// buttons). Its `text` is a `RichText`, unlike `inlineKeyboardButton`'s
 /// plain string, so the label is flattened first and the shared
-/// style/type parser is reused.
+/// style/type parser is reused. A custom emoji the label starts with is the
+/// button's icon.
 pub(crate) fn parse_inline_button(value: &Value) -> InlineKeyboardButton {
     let mut button = parse_inline_keyboard_button(value);
-    let (label, _, _) = rich_text_to_parts(value.get("text").unwrap_or(&Value::Null));
-    if !label.is_empty() {
+    let (label, entities, _) = rich_text_to_parts(value.get("text").unwrap_or(&Value::Null));
+    let icon = entities.iter().find_map(|entity| match entity.kind {
+        TextEntityKind::CustomEmoji { custom_emoji_id } if entity.utf8_start == 0 => {
+            Some((custom_emoji_id, label.get(entity.utf8_end..)?.trim_start()))
+        }
+        _ => None,
+    });
+    if let Some((custom_emoji_id, rest)) = icon {
+        button.icon_custom_emoji_id = custom_emoji_id;
+        button.text = rest.to_string();
+    } else if !label.is_empty() {
         button.text = label;
     }
     button
@@ -409,7 +445,10 @@ pub fn parse_page_block(value: &Value) -> RichBlock {
                 .and_then(Value::as_array)
                 .map(|buttons| buttons.iter().map(parse_inline_button).collect())
                 .unwrap_or_default();
-            RichBlock::ButtonRow { buttons }
+            RichBlock::ButtonRow {
+                buttons,
+                align: super::received::align(value.get("align")),
+            }
         }
         "pageBlockTable" => {
             let rows = value

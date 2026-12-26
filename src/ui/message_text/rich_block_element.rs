@@ -3,153 +3,67 @@
 use super::*;
 use qiro::lang::{keys, tr, tr_with};
 
-/// M2: one `RichBlock` as an element. `None` for invisible/unsupported
-/// blocks (`pageBlockAnchor`, unknown types) — parsed, never rendered as
-/// fake content.
-#[allow(clippy::too_many_arguments)]
+/// One `RichBlock` as an element. `None` for blocks that show nothing
+/// (`pageBlockAnchor`, unknown types).
 pub(in crate::ui) fn rich_block_element(
     index: usize,
     block: &RichBlock,
-    msg_key: (i64, u64),
-    chat_id: ChatId,
-    message_id: MessageId,
-    revealed: &super::revealed::Revealed,
-    // Settings → Appearance: message font size.
-    font: Pixels,
+    look: &RichLook,
     cx: &mut Context<QiroApp>,
 ) -> Option<AnyElement> {
-    let row_id = msg_key.1;
+    let row_id = look.msg_key.1;
+    let font = look.font;
+    let part = |part| RichPart { block: index, part };
     match block {
+        RichBlock::Received { flat, shown } => received_block(index, flat, shown, look, cx),
         RichBlock::Paragraph {
             text,
             entities,
             buttons,
-        } => {
-            let mut col = div()
-                .id(format!("rich-para-{row_id}-{index}"))
-                .flex()
-                .flex_col()
-                .gap_1();
-            if !text.is_empty() {
-                let part = RichPart {
-                    block: index,
-                    part: 0,
-                };
-                col = col.child(rich_part_line(
-                    part, text, entities, msg_key, revealed, font, cx,
-                ));
-            }
-            for (button_index, button) in buttons.iter().enumerate() {
-                col = col.child(
-                    div()
-                        .id(format!("rich-para-btn-{row_id}-{index}-{button_index}"))
-                        .flex()
-                        .child(
-                            inline_keyboard_button(
-                                chat_id,
-                                message_id,
-                                index,
-                                button_index,
-                                button,
-                                None,
-                                false,
-                                None,
-                                cx,
-                            )
-                            .flex_1(),
-                        ),
-                );
-            }
-            Some(col.into_any_element())
-        }
+        } => line_with_buttons((index, 0), text, entities, buttons, font, look, cx),
         RichBlock::Heading {
             level,
             text,
             entities,
         } => {
-            let heading = div()
-                .id(format!("rich-heading-{row_id}-{index}"))
-                .font_semibold();
-            let heading = match level {
-                1 => heading.text_xl(),
-                2 => heading.text_lg(),
-                _ => heading.text_base(),
-            };
+            // 19 to 14 px over the 13 px message text.
+            let size = font * ((20 - (*level).clamp(1, 6)) as f32 / 13.);
             Some(
-                heading
-                    .child(rich_part_line(
-                        RichPart {
-                            block: index,
-                            part: 0,
-                        },
-                        text,
-                        entities,
-                        msg_key,
-                        revealed,
-                        font,
-                        cx,
-                    ))
+                div()
+                    .id(look.id("heading", index))
+                    .font_semibold()
+                    .child(rich_part_line(part(0), text, entities, size, look, cx))
                     .into_any_element(),
             )
         }
         RichBlock::List { ordered, items } => {
-            // A list reads in the direction of its first item with text, so
-            // a Hebrew list carries its bullets and numbers on the right
-            // (".1" as a right-to-left reader writes "1.").
-            let rtl = items
-                .iter()
-                .map(|item| item.text.as_str())
-                .find(|text| !text.trim().is_empty())
-                .is_some_and(qiro::text::is_rtl_text);
-            let mut col = div()
-                .id(format!("rich-list-{row_id}-{index}"))
-                .flex()
-                .flex_col()
-                .gap_1();
-            for (item_index, item) in items.iter().enumerate() {
-                let marker = match item.checked {
-                    // Drawn below, in the text's own colour.
-                    Some(_) => "",
-                    None if !item.label.is_empty() => &item.label,
-                    None if *ordered => &format!("{}.", item_index + 1),
-                    None => "•",
-                };
+            let rtl = list_is_rtl(items);
+            let mut col = div().id(look.id("list", index)).flex().flex_col().gap_1();
+            for (number, item) in items.iter().enumerate() {
                 col = col.child(
                     div()
-                        .id(format!("rich-list-item-{row_id}-{index}-{item_index}"))
                         .flex()
                         .gap_2()
                         .when(rtl, |this| this.flex_row_reverse())
-                        .child(match item.checked {
-                            Some(done) => div().flex_none().pt(px(2.)).child(
-                                Icon::new(if done {
-                                    gpui_kit::assets::IconName::SquareCheck
-                                } else {
-                                    gpui_kit::assets::IconName::Square
-                                })
-                                .size(px(16.)),
-                            ),
-                            None => div().text_size(font).child(if rtl {
-                                format!("\u{200F}{marker}")
-                            } else {
-                                marker.to_string()
-                            }),
-                        })
+                        .child(list_marker(
+                            item.checked,
+                            &item.label,
+                            *ordered,
+                            number,
+                            rtl,
+                            font,
+                        ))
                         .child(
                             div()
                                 .flex_1()
                                 .min_w_0()
                                 .when(rtl, |this| this.flex().justify_end())
                                 .child(rich_part_line(
-                                    RichPart {
-                                        block: index,
-                                        part: item_index,
-                                    },
+                                    part(number),
                                     &item.text,
                                     &item.entities,
-                                    msg_key,
-                                    revealed,
                                     font,
+                                    look,
                                     cx,
                                 )),
                         ),
@@ -164,21 +78,11 @@ pub(in crate::ui) fn rich_block_element(
             body_entities,
             ..
         } => {
-            let part = |part| RichPart { block: index, part };
-            let header_line = rich_part_line(
-                part(0),
-                header,
-                header_entities,
-                msg_key,
-                revealed,
-                font,
-                cx,
-            );
-            let body_line =
-                rich_part_line(part(1), body, body_entities, msg_key, revealed, font, cx);
+            let header_line = rich_part_line(part(0), header, header_entities, font, look, cx);
+            let body_line = rich_part_line(part(1), body, body_entities, font, look, cx);
             Some(
                 div()
-                    .id(format!("rich-details-{row_id}-{index}"))
+                    .id(look.id("details", index))
                     .flex()
                     .flex_col()
                     .gap_1()
@@ -269,39 +173,61 @@ pub(in crate::ui) fn rich_block_element(
             }
             Some(table.into_any_element())
         }
-        RichBlock::ButtonRow { buttons } => {
-            let mut line = div()
-                .id(format!("rich-button-row-{row_id}-{index}"))
-                .flex()
-                .gap_1();
-            for (button_index, button) in buttons.iter().enumerate() {
-                line = line.child(
-                    inline_keyboard_button(
-                        chat_id,
-                        message_id,
-                        index,
-                        button_index,
-                        button,
-                        None,
-                        false,
-                        None,
-                        cx,
-                    )
-                    .flex_1(),
-                );
-            }
-            Some(line.into_any_element())
+        RichBlock::ButtonRow { buttons, align } => {
+            (!buttons.is_empty()).then(|| rich_buttons((index, 0), buttons, *align, look, cx))
         }
         RichBlock::Divider => Some(
             div()
                 .id(format!("rich-divider-{row_id}-{index}"))
                 .h_px()
                 .w_full()
-                .bg(cx.theme().border)
+                .bg(message_muted().opacity(0.4))
                 .into_any_element(),
         ),
         RichBlock::Empty | RichBlock::Unsupported { .. } => None,
     }
+}
+
+/// A list reads in the direction of its first item with text, so a Hebrew
+/// list carries its bullets and numbers on the right.
+pub(super) fn list_is_rtl(items: &[qiro::rich::RichListItem]) -> bool {
+    items
+        .iter()
+        .map(|item| item.text.as_str())
+        .find(|text| !text.trim().is_empty())
+        .is_some_and(qiro::text::is_rtl_text)
+}
+
+/// The bullet, number or check box before a list item (".1" as a
+/// right-to-left reader writes "1.").
+pub(super) fn list_marker(
+    checked: Option<bool>,
+    label: &str,
+    ordered: bool,
+    number: usize,
+    rtl: bool,
+    font: Pixels,
+) -> Div {
+    if let Some(done) = checked {
+        return div().flex_none().pt(px(2.)).child(
+            Icon::new(if done {
+                gpui_kit::assets::IconName::SquareCheck
+            } else {
+                gpui_kit::assets::IconName::Square
+            })
+            .size(px(16.)),
+        );
+    }
+    let marker = match label {
+        "" if ordered => format!("{}.", number + 1),
+        "" => "•".to_string(),
+        label => label.to_string(),
+    };
+    div().flex_none().text_size(font).child(if rtl {
+        format!("\u{200F}{marker}")
+    } else {
+        marker
+    })
 }
 
 /// The box a link preview picture takes.

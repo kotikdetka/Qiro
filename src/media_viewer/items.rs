@@ -71,10 +71,6 @@ fn paid_album_items(message: &HistoryMessage) -> Option<&[MessageContent]> {
     }
 }
 
-fn photo_viewer_item(message: &HistoryMessage, photo: &PhotoContent) -> Option<MediaViewerItem> {
-    photo_item(message.chat_id, message.id, photo)
-}
-
 fn photo_item(
     chat_id: ChatId,
     message_id: MessageId,
@@ -220,12 +216,30 @@ pub(super) fn album_group(message: &HistoryMessage) -> Option<ViewerGroup> {
 }
 
 fn viewer_item_for(message: &HistoryMessage, allow_secret: bool) -> Option<MediaViewerItem> {
-    match &message.content {
+    content_item(message.chat_id, message.id, &message.content, allow_secret)
+}
+
+/// The viewer item of one photo, video or GIF inside a rich message.
+pub fn rich_viewer_item(
+    chat_id: ChatId,
+    message_id: MessageId,
+    content: &MessageContent,
+) -> Option<MediaViewerItem> {
+    content_item(chat_id, message_id, content, false)
+}
+
+fn content_item(
+    chat_id: ChatId,
+    message_id: MessageId,
+    content: &MessageContent,
+    allow_secret: bool,
+) -> Option<MediaViewerItem> {
+    match content {
         // Spoilers are viewable once revealed (the cover takes the click
         // before that), as in Telegram Desktop; secret media only through
         // `timed_viewer_item`.
         MessageContent::Photo(photo) if allow_secret || !photo.is_secret => {
-            photo_viewer_item(message, photo)
+            photo_item(chat_id, message_id, photo)
         }
         // A chat-photo change or a suggested profile photo opens in the
         // viewer like any photo.
@@ -235,7 +249,7 @@ fn viewer_item_for(message: &HistoryMessage, allow_secret: bool) -> Option<Media
             }
             | ServiceAction::SuggestProfilePhoto {
                 photo: Some(photo), ..
-            } => photo_viewer_item(message, photo),
+            } => photo_item(chat_id, message_id, photo),
             _ => None,
         },
         MessageContent::Video(video) if allow_secret || !video.is_secret => {
@@ -247,8 +261,8 @@ fn viewer_item_for(message: &HistoryMessage, allow_secret: bool) -> Option<Media
             Some(MediaViewerItem {
                 group: None,
                 file_name: None,
-                chat_id: message.chat_id,
-                message_id: message.id,
+                chat_id,
+                message_id,
                 kind: MediaViewerKind::Video,
                 display_file_ids: thumb.into_iter().collect(),
                 download_file_id: download,
@@ -279,8 +293,8 @@ fn viewer_item_for(message: &HistoryMessage, allow_secret: bool) -> Option<Media
             Some(MediaViewerItem {
                 group: None,
                 file_name: None,
-                chat_id: message.chat_id,
-                message_id: message.id,
+                chat_id,
+                message_id,
                 kind: MediaViewerKind::Animation,
                 display_file_ids: thumb.into_iter().collect(),
                 download_file_id: download,

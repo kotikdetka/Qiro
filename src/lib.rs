@@ -311,6 +311,7 @@ pub mod system_text_replace;
 pub mod task_hold;
 pub mod telegram;
 pub mod text;
+pub mod text_diff;
 pub mod text_split;
 pub mod theme_colorize;
 pub mod thread_guard;

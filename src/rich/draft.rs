@@ -107,6 +107,7 @@ impl RichDraft {
                 | RichBlock::Video { .. }
                 | RichBlock::Document { .. }
                 | RichBlock::ButtonRow { .. }
+                | RichBlock::Received { .. }
                 | RichBlock::Unsupported { .. } => return None,
                 block => summary_lines(block, &mut lines),
             }
@@ -171,7 +172,8 @@ fn summary_lines(block: &RichBlock, lines: &mut Vec<String>) {
         RichBlock::Photo { caption, .. } | RichBlock::Video { caption, .. } => {
             push(caption.clone())
         }
-        RichBlock::ButtonRow { buttons } => {
+        RichBlock::Received { flat, .. } => summary_lines(flat, lines),
+        RichBlock::ButtonRow { buttons, .. } => {
             for button in buttons {
                 push(button.text.clone());
             }
@@ -184,6 +186,7 @@ fn summary_lines(block: &RichBlock, lines: &mut Vec<String>) {
 /// written as markup.
 fn editor_block(block: &RichBlock) -> RichBlock {
     match block {
+        RichBlock::Received { flat, .. } => editor_block(flat),
         RichBlock::Paragraph {
             text,
             entities,

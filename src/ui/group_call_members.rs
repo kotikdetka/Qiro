@@ -3,14 +3,16 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use super::call_panel_button::ported_icon;
 use super::frame_clock::trace_slice_render;
 use super::group_call_members_view::ROW_HEIGHT;
 use super::group_call_panel::*;
 use super::group_call_speaker::speaker_userpic;
+use super::pressable::PressableDiv;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{Icon, Sizable};
+use gpui_kit::component::{ActiveTheme, Icon, Sizable};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::lang::{keys, tr, tr_with};
@@ -259,15 +261,21 @@ impl QiroApp {
         let row_id = SharedString::from(format!("group-member-{:?}", participant.participant_id));
         let owner = cx.entity().downgrade();
         let row = div()
-            .id(row_id.clone())
+            .id(row_id)
             .h(px(ROW_HEIGHT))
             .debug_selector(|| format!("group-member-row-{}", participant.audio_source_id))
-            .px(px(14.))
-            .rounded(px(16.))
+            .pl(px(12.))
+            .pr(px(10.))
+            .rounded(px(12.))
             .flex()
             .items_center()
-            .gap(px(14.))
+            .gap(px(11.))
+            .cursor_pointer()
+            .role(Role::Button)
+            .aria_label(name.clone())
+            .tab_index(0)
             .hover(|style| style.bg(rgb(MEMBERS_BG_OVER)))
+            .focus_ring_visible(cx.theme())
             .child(speaker_userpic(
                 &name,
                 photo.as_deref(),
@@ -293,8 +301,16 @@ impl QiroApp {
                     )
                     .child(
                         div()
-                            .text_size(px(12.))
+                            .flex()
+                            .items_center()
+                            .gap(px(4.))
+                            .text_size(px(13.))
                             .text_color(rgb(status_color))
+                            // Someone you made louder or quieter for yourself.
+                            .when(!me && participant.volume_level != 10_000, |this| {
+                                this.child(Icon::new(IconName::Volume2).with_size(px(13.)))
+                                    .child(format!("{}%", participant.volume_level / 100))
+                            })
                             .child(status),
                     ),
             )
@@ -309,7 +325,16 @@ impl QiroApp {
                     .text_color(crate::ui::app_theme::call_chrome::group_muted()),
                 )
             })
-            .child(crate::ui::pressable::row_icon(mic).text_color(rgb(mic_color)));
+            .child(
+                div().flex_none().w(px(36.)).flex().justify_center().child(
+                    ported_icon(match mic {
+                        IconName::Hand => "call-raised-hand",
+                        IconName::MicOff => "call-row-mic-off",
+                        _ => "call-row-mic",
+                    })
+                    .text_color(rgb(mic_color)),
+                ),
+            );
         let build = move |mut menu: PopupMenu, _: &mut Window, _: &mut Context<PopupMenu>| {
             let item = |label: String, action: MemberAction| {
                 let owner = owner.clone();
@@ -401,17 +426,77 @@ impl QiroApp {
             }
             menu
         };
-        row.context_menu(build.clone())
-            .child(
-                Button::new(SharedString::from(format!("{row_id}-more")))
-                    .icon(IconName::EllipsisVertical)
-                    .tooltip(tr(keys::PROFILE_ACTION_SHORT_MORE))
-                    .accessibility_label(tr(keys::PROFILE_ACTION_SHORT_MORE))
-                    .ghost()
-                    .xsmall()
-                    .text_color(crate::ui::app_theme::call_chrome::group_muted())
-                    .dropdown_menu(build),
-            )
-            .into_any_element()
+        row.context_menu(build).on_left_click().into_any_element()
+    }
+}
+
+#[cfg(test)]
+pub(super) fn me(muted_by_admin: bool, can_unmute: bool, hand: bool) -> ParsedGroupCallParticipant {
+    ParsedGroupCallParticipant {
+        participant_id: MessageSender::User { user_id: 1 },
+        audio_source_id: 0,
+        screen_sharing_audio_source_id: 0,
+        is_current_user: true,
+        is_speaking: false,
+        is_hand_raised: hand,
+        can_be_muted_for_all_users: false,
+        can_be_unmuted_for_all_users: false,
+        can_be_muted_for_current_user: false,
+        can_be_unmuted_for_current_user: false,
+        is_muted_for_all_users: muted_by_admin,
+        is_muted_for_current_user: false,
+        can_unmute_self: can_unmute,
+        volume_level: 10000,
+        order: String::new(),
+        video_info: None,
+        screen_sharing_video_info: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{me, member_look, member_status};
+    use gpui_kit::assets::IconName;
+
+    #[test]
+    fn member_statuses_read_like_tdesktop() {
+        let mut p = me(false, true, false);
+        assert_eq!(member_status(&p, p.is_speaking).0, "listening");
+        p.is_hand_raised = true;
+        assert_eq!(member_status(&p, p.is_speaking).0, "wants to speak");
+        p.is_speaking = true;
+        assert_eq!(member_status(&p, p.is_speaking).0, "speaking");
+    }
+
+    /// Your own row reads the call's `is_muted_self`, the same flag as the
+    /// call bar and the big button, not the participant's server fields.
+    #[test]
+    fn own_row_follows_the_call_mute_flag() {
+        let p = me(false, true, false);
+        let (status, _, mic, _) = member_look(&p, false, true);
+        assert_eq!(status, "muted");
+        assert!(matches!(mic, IconName::MicOff));
+        let (status, _, mic, _) = member_look(&p, false, false);
+        assert_eq!(status, "listening");
+        assert!(matches!(mic, IconName::Mic));
+        // Muted wins over the level tap; unmuted shows it.
+        assert_eq!(member_look(&p, true, true).0, "muted");
+        assert_eq!(member_look(&p, true, false).0, "speaking");
+        // An admin hold and a raised hand outrank your own flag.
+        let held = me(true, false, false);
+        assert_eq!(member_look(&held, false, false).0, "Muted by admin");
+        let raised = me(true, false, true);
+        assert!(matches!(
+            member_look(&raised, false, true).2,
+            IconName::Hand
+        ));
+        // Other members still come from their own fields.
+        let mut other = me(true, true, false);
+        other.is_current_user = false;
+        assert_eq!(member_look(&other, false, false).0, "listening");
+        assert!(matches!(
+            member_look(&other, false, false).2,
+            IconName::MicOff
+        ));
     }
 }

@@ -41,6 +41,8 @@ SKIP_LINE = re.compile(
     r'^\s*(#\[|//)|\b(debug|info|warn|error|trace|log|eprintln|println|panic|unreachable|todo|assert\w*)!'
     r'|\.expect\(|\bQIRO_|concat!|include_str!'
 )
+# Greetings in Irish, Kurdish and Maltese (`HELLO` in promo_particles.rs).
+NOT_ENGLISH = {'Dia dhuit', 'Silav li wir', 'Kif inti'}
 LITERAL = re.compile(r'"((?:[^"\\]|\\.)*)"')
 TEXT = re.compile(r"^[A-Z][a-z']+[,]? [A-Za-z'{}]+")
 
@@ -89,7 +91,7 @@ def english_count(path):
         if in_tests or SKIP_LINE.search(line):
             continue
         for lit in LITERAL.findall(line):
-            if TEXT.match(lit) and '::' not in lit:
+            if TEXT.match(lit) and '::' not in lit and lit not in NOT_ENGLISH:
                 count += 1
         count += direct_count(line)
     return count

@@ -697,7 +697,13 @@ pub(crate) fn parse_message_sender(value: Option<&Value>) -> Result<MessageSende
 }
 
 pub(crate) fn parse_message(value: &Value) -> Result<ParsedMessage, ParseError> {
-    let (mut content, files) = parse_content(value.get("content"));
+    let (mut content, mut files) = parse_content(value.get("content"));
+    let ephemeral = parse_ephemeral_message_content(value.get("ephemeral_content")).map(
+        |(ephemeral, found)| {
+            files.extend(found);
+            ephemeral
+        },
+    );
     let ghost_reply = int53(value.get("chat_id"))
         .ok()
         .and_then(|chat| crate::ghost_reply::unpack(ChatId(chat), &mut content));
@@ -731,7 +737,7 @@ pub(crate) fn parse_message(value: &Value) -> Result<ParsedMessage, ParseError> 
         // 3155/3165). Empty or absent → `None`.
         author_signature: Some(json_name_str(value, "author_signature")).filter(|s| !s.is_empty()),
         content,
-        ephemeral: parse_ephemeral_message_content(value.get("ephemeral_content")),
+        ephemeral,
         files,
         reply_to: ghost_reply.or_else(|| parse_reply_to(value.get("reply_to"))),
         forward_info: parse_forward_info(value.get("forward_info")),

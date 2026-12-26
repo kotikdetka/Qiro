@@ -527,9 +527,13 @@ impl Session {
                 chat_id,
                 message_id,
                 ephemeral,
-            } => self.apply_update_message_ephemeral_content(
-                chat_id, message_id, ephemeral, pending, extra, seq,
-            ),
+                files,
+            } => {
+                self.remember_files(&files);
+                self.apply_update_message_ephemeral_content(
+                    chat_id, message_id, ephemeral, pending, extra, seq,
+                )
+            }
             MessagesPayload::UpdateDeleteMessages {
                 chat_id,
                 message_ids,
@@ -726,13 +730,13 @@ impl Session {
             // `apply` takes the pending request; nothing to reduce here.
             MessagesPayload::MessageLink { .. } => {}
             // M2: handled by the driver before `apply` (blocks land in
-            // history there); nothing to reduce here.
-            MessagesPayload::RichMessage { .. } => {}
+            // history there); only its files are kept here.
+            MessagesPayload::RichMessage { files, .. } => self.remember_files(&files),
             // MED4: `webPageInstantView` — captured by the driver before
             // `apply` into `Session::instant_view` (success) or
-            // `MessagesState::instant_view_fallbacks` (error); nothing to
-            // reduce here.
-            MessagesPayload::WebPageInstantView { .. } => {}
+            // `MessagesState::instant_view_fallbacks` (error); only its
+            // files are kept here.
+            MessagesPayload::WebPageInstantView { files, .. } => self.remember_files(&files),
             // MED4b: `linkPreview` (`getLinkPreview` answer) — captured
             // by the driver before `apply` into
             // `Session::composer_previews`; nothing to reduce here.

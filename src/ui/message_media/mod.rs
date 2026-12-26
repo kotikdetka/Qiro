@@ -67,7 +67,6 @@ pub(super) use visual::{animation_attachment, photo_attachment, video_attachment
 use layout::MEDIA_VISUAL_GROUP;
 use surfaces::{
     blurred_under, gif_badge, inline_surface, live_tile, note_duration_badge, round_inline_surface,
-    unseen_ring,
 };
 
 pub(super) fn photo_display_path(

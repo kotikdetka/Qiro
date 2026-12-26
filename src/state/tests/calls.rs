@@ -587,3 +587,27 @@ fn join_as_failure_leaves_the_picker_out_and_is_not_asked_again() {
     assert!(!call.join_as_options.is_idle());
     assert!(call.join_as_options.data().is_none());
 }
+
+/// Nobody in the reported list stays invisible until their details come.
+#[test]
+fn reported_participants_show_before_their_details() {
+    let (mut session, _) = session();
+    session.calls.active_group_call = Some(ActiveGroupCall::fresh(555));
+    session.accept_group_call_participants_update(555, &[7, 8]);
+    let ids = |session: &Session| {
+        let call = session.calls.active_group_call.as_ref().expect("the call");
+        let mut ids: Vec<_> = call
+            .participants
+            .iter()
+            .map(|p| format!("{:?}", p.participant_id))
+            .collect();
+        ids.sort();
+        ids
+    };
+    assert_eq!(ids(&session).len(), 2);
+    session.accept_group_call_participants_update(555, &[8]);
+    assert_eq!(
+        ids(&session),
+        vec![format!("{:?}", MessageSender::User { user_id: 8 })]
+    );
+}

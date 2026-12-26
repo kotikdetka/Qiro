@@ -94,11 +94,11 @@ fn replies_block_open(app: &Entity<QiroApp>, cx: &mut VisualTestContext) -> bool
 }
 
 #[gpui_kit::test]
-fn a_forward_shows_when_it_was_first_sent(cx: &mut TestAppContext) {
+fn a_forward_shows_no_date(cx: &mut TestAppContext) {
     let (app, mut vcx) = new_app(cx);
     let vcx = &mut vcx;
     open_menu_on(&app, vcx, FORWARD_CHAT, MessageId(40));
-    assert!(has(vcx, "menu-original-date"));
+    assert!(!has(vcx, "menu-original-date"));
 }
 
 #[gpui_kit::test]
@@ -114,7 +114,7 @@ fn an_edited_message_shows_only_the_edited_date(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn an_edited_forward_shows_only_its_original_date(cx: &mut TestAppContext) {
+fn an_edited_forward_shows_no_date_either(cx: &mut TestAppContext) {
     let (app, mut vcx) = new_app(cx);
     let vcx = &mut vcx;
     app.update(vcx, |app, cx| {
@@ -129,7 +129,7 @@ fn an_edited_forward_shows_only_its_original_date(cx: &mut TestAppContext) {
         cx.notify();
     });
     open_menu_on(&app, vcx, FORWARD_CHAT, MessageId(40));
-    assert!(has(vcx, "menu-original-date"));
+    assert!(!has(vcx, "menu-original-date"));
     assert!(!has(vcx, "menu-edited"));
     assert!(!has(vcx, "menu-sent"));
 }

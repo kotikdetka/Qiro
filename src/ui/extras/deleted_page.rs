@@ -6,6 +6,7 @@ use super::super::settings_window::rows::{
     CARD_GAP, ROW_CAPTION_SIZE, ROW_TITLE_SIZE, card, card_note, danger_row, group,
     section_heading, stepper_row,
 };
+use super::kept_box::Kept;
 use crate::ui::QiroApp;
 use crate::ui::message_text::kit_avatar_element;
 use crate::ui::wall_clock::WallClock;
@@ -24,7 +25,7 @@ use qiro::telegram::envelope::MessageSender;
 /// The keep-for choices, in days; 0 keeps for good.
 const KEEP_STEPS: [u32; 8] = [1, 3, 7, 14, 30, 90, 365, 0];
 /// The kept deleted messages listed at first and with each "Show more".
-const LISTED: usize = 50;
+pub(super) const LISTED: usize = 50;
 /// The lines a long message shows.
 const TEXT_LINES: usize = 8;
 
@@ -128,7 +129,7 @@ impl QiroApp {
             copies
                 .into_iter()
                 .take(listed)
-                .map(|copy| self.kept_card(copy, cx)),
+                .map(|copy| self.kept_card(copy, Kept::AnyChat, cx)),
         );
         if more {
             out.push(
@@ -163,9 +164,14 @@ impl QiroApp {
         out
     }
 
-    /// One deleted message: who, when it went, where, and all it said. A
-    /// click opens its place in the chat.
-    fn kept_card(&self, copy: KeptCopy, cx: &mut Context<Self>) -> AnyElement {
+    /// One kept copy: who, when it went or changed, where, and all it said.
+    /// A click opens its place in the chat.
+    pub(super) fn kept_card(
+        &self,
+        copy: KeptCopy,
+        kept: Kept,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let (chat, message) = (ChatId(copy.chat_id), MessageId(copy.message_id));
         let session = self.session();
         let sender = copy
@@ -175,13 +181,19 @@ impl QiroApp {
             MessageSender::User { user_id } => session.user_photo_path(user_id),
             MessageSender::Chat { chat_id } => session.chat_photo_path(ChatId(chat_id)),
         });
+        // The box compares with the text now, so the message must be loaded.
+        let compared = kept == Kept::Edited
+            && session
+                .and_then(|session| session.histories.get(&chat.0))
+                .is_some_and(|history| history.messages.contains_key(&message.0));
         let known = session.is_some_and(|session| session.chats.contains_key(&chat.0));
         let who = if copy.sender_name.is_empty() {
             copy.chat_title.clone()
         } else {
             copy.sender_name.clone()
         };
-        let place = (copy.chat_title != who).then(|| copy.chat_title.clone());
+        let place =
+            (kept == Kept::AnyChat && copy.chat_title != who).then(|| copy.chat_title.clone());
         let clock = WallClock::of(cx);
         let gone = short_date_time(&clock.civil(i64::from(copy.at)), &clock.civil(clock.now()));
         let muted = cx.theme().muted_foreground;
@@ -189,10 +201,10 @@ impl QiroApp {
         let text = copy.text;
         let (weak, copied) = (cx.weak_entity(), text.clone());
         card(cx)
-            .id((
-                "extras-kept",
-                message.0.unsigned_abs() ^ chat.0.unsigned_abs(),
-            ))
+            .id(SharedString::from(format!(
+                "extras-kept-{}-{}-{}",
+                chat.0, message.0, copy.at
+            )))
             .px(px(14.))
             .py(px(12.))
             .flex_row()
@@ -245,6 +257,20 @@ impl QiroApp {
                                 .line_clamp(TEXT_LINES)
                                 .child(text),
                         )
+                    })
+                    .when(compared, |this| {
+                        this.child(
+                            Button::new("kept-compare")
+                                .label(tr(keys::Q_EXTRAS_WHAT_CHANGED))
+                                .ghost()
+                                .small()
+                                .rounded_full()
+                                .self_end()
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    this.open_what_changed(chat, message, cx);
+                                })),
+                        )
                     }),
             )
             .when(known, |this| {
@@ -252,20 +278,26 @@ impl QiroApp {
                     .hover(move |s| s.rounded(px(22.)).bg(hover))
                     .role(Role::Button)
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        this.close_settings();
+                        match kept {
+                            Kept::AnyChat => this.close_settings(),
+                            Kept::Deleted | Kept::Edited => this.close_kept_box(cx),
+                        }
                         this.go_to_message_in(chat, message, window, cx);
                     }))
             })
             .context_menu(move |menu, _, _| {
                 let (weak, text) = (weak.clone(), copied.clone());
-                menu.item(
+                let menu = menu.item(
                     PopupMenuItem::new(tr(keys::CONTEXT_COPY_TEXT))
                         .icon(IconName::Copy)
                         .on_click(move |_, _, cx| {
                             cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
                         }),
-                )
-                .item(
+                );
+                if kept == Kept::Edited {
+                    return menu;
+                }
+                menu.item(
                     PopupMenuItem::new(tr(keys::Q_EXTRAS_KEPT_REMOVE))
                         .icon(IconName::Trash)
                         .on_click(move |_, _, cx| {

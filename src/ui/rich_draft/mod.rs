@@ -27,7 +27,6 @@ use gpui_kit::component::button::*;
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::composer::DraftContent;
-use qiro::ids::{ChatId, MessageId};
 use qiro::lang::{keys, tr};
 use qiro::rich::RichDraft;
 use qiro::state::Session;
@@ -159,6 +158,8 @@ impl QiroApp {
         let label = rich.summary();
         let revealed = crate::ui::message_text::revealed::Revealed::default();
         let font = self.msg_font();
+        let (emoji, layered) = Default::default();
+        let look = crate::ui::message_text::RichLook::draft(font, &revealed, &emoji, &layered);
         let mut body = div()
             .id("rich-draft-preview-blocks")
             .flex()
@@ -170,16 +171,7 @@ impl QiroApp {
             .overflow_y_scroll()
             .track_scroll(&self.composer_ui.rich_draft.preview_scroll);
         for (index, block) in blocks.iter().enumerate() {
-            if let Some(child) = rich_block_element(
-                index,
-                block,
-                (0, 0),
-                ChatId(0),
-                MessageId(0),
-                &revealed,
-                font,
-                cx,
-            ) {
+            if let Some(child) = rich_block_element(index, block, &look, cx) {
                 body = body.child(child);
             }
         }

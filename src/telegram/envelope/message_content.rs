@@ -1,6 +1,6 @@
 use super::*;
 use crate::lang::{keys, tr, tr_with};
-use crate::rich::{RichBlock, parse_rich_message};
+use crate::rich::{RichBlock, parse_shown_rich_message};
 use crate::text::{TextEntity, TextEntityKind, utf16_to_utf8_offset};
 use serde_json::Value;
 
@@ -178,9 +178,9 @@ impl RichMessageContent {
     /// Plain-text form of the blocks for "Copy" — every text-ish block
     /// joined with newlines. Buttons/dividers contribute nothing.
     pub fn copy_text(&self) -> String {
-        let mut parts: Vec<String> = Vec::new();
-        for block in &self.blocks {
+        fn block_parts(block: &RichBlock, parts: &mut Vec<String>) {
             match block {
+                RichBlock::Received { flat, .. } => block_parts(flat, parts),
                 RichBlock::Paragraph { text, .. } | RichBlock::Heading { text, .. } => {
                     parts.push(text.clone())
                 }
@@ -206,6 +206,10 @@ impl RichMessageContent {
                 | RichBlock::Empty
                 | RichBlock::Unsupported { .. } => {}
             }
+        }
+        let mut parts: Vec<String> = Vec::new();
+        for block in &self.blocks {
+            block_parts(block, &mut parts);
         }
         parts
             .into_iter()
@@ -797,14 +801,14 @@ pub(crate) fn parse_message_widget(value: &Value) -> (MessageContent, Vec<Parsed
 /// line 5143; `richMessage` line 123).
 pub(crate) fn parse_message_rich_message(value: &Value) -> (MessageContent, Vec<ParsedFile>) {
     let message = value.get("message").unwrap_or(&Value::Null);
-    let (blocks, is_full) = parse_rich_message(message);
+    let (blocks, is_full, files) = parse_shown_rich_message(message);
     (
         MessageContent::RichMessage(RichMessageContent {
             blocks,
             is_full,
             quote_texts: crate::rich::rich_message_quote_texts(message).into(),
         }),
-        Vec::new(),
+        files,
     )
 }
 
@@ -812,16 +816,19 @@ pub(crate) fn parse_message_rich_message(value: &Value) -> (MessageContent, Vec<
 /// the field is absent or null — the regular content renders then.
 pub(crate) fn parse_ephemeral_message_content(
     value: Option<&Value>,
-) -> Option<EphemeralMessageContent> {
+) -> Option<(EphemeralMessageContent, Vec<ParsedFile>)> {
     let value = value.filter(|v| !v.is_null())?;
     if value.get("@type").and_then(Value::as_str) != Some("ephemeralMessageContent") {
         return None;
     }
-    let (content, _) = parse_content(value.get("content"));
-    Some(EphemeralMessageContent {
-        content: Box::new(content),
-        reply_markup: parse_reply_markup(value.get("reply_markup")),
-    })
+    let (content, files) = parse_content(value.get("content"));
+    Some((
+        EphemeralMessageContent {
+            content: Box::new(content),
+            reply_markup: parse_reply_markup(value.get("reply_markup")),
+        },
+        files,
+    ))
 }
 
 /// M2: the content a row actually renders — `ephemeral_content` wins over

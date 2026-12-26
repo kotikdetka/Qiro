@@ -792,4 +792,5 @@
 "lng_bot_media_previews_reorder_hint" = "Drag previews to change their order.";
 "lng_bot_languages_default" = "Default";
 "lng_bot_languages_add" = "Add Language";
+"lng_bot_copy_text_tooltip" = "Copy to Clipboard: {text}";
 "lng_bot_download_retry" = "Retry";

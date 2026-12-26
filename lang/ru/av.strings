@@ -47,7 +47,6 @@
 "qro_av_couldnt_open_the_video_chat" = "Не удалось открыть окно видеочата";
 "qro_av_couldnt_pin_album_item_s" = "Не удалось закрепить элементы альбома ({failed})";
 "qro_av_couldnt_play_this" = "Не удалось воспроизвести {noun}";
-"qro_av_couldnt_reach_the_voice_chat" = "Не удалось подключиться к голосовому чату.";
 "qro_av_couldnt_regenerate_the_stream_key" = "Не удалось обновить ключ трансляции.";
 "qro_av_couldnt_rejoin_the_voice_chat" = "Не удалось снова войти в голосовой чат.";
 "qro_av_couldnt_rename_the_voice_chat" = "Не удалось переименовать голосовой чат.";
@@ -250,7 +249,7 @@
 "qro_av_transcribe" = "Расшифровать";
 "qro_av_transcribing" = "Расшифровка…";
 "qro_av_transcribing_2" = "Расшифровка… {partial_text}";
-"qro_av_transcription_failed" = "Расшифровка не удалась: {message}";
+"qro_av_transcription_failed" = "Расшифровка не удалась";
 "qro_av_unmute" = "Включить микрофон";
 "qro_av_unmuting_participant" = "Включение микрофона участника…";
 "qro_av_unpin" = "Открепить";

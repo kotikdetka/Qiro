@@ -161,7 +161,7 @@ fn private_root() -> PathBuf {
 
 /// `<temp>/<name>` as an owner-only directory, or `None` when that cannot be
 /// made. A symlink in its place is replaced, never followed.
-#[cfg(any(test, not(feature = "test-support")))]
+#[cfg(any(all(test, unix), not(any(test, feature = "test-support"))))]
 fn create_private_root(name: &str) -> Option<PathBuf> {
     let root = std::env::temp_dir().join(name);
     crate::local_path::secure_create_dir(&root).ok()?;

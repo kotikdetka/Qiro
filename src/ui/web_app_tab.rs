@@ -375,6 +375,8 @@ fn apps_note(text: String, cx: &App) -> Div {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::string_slice, reason = "test code slices known-good literals")]
+
     #[test]
     fn the_info_text_links_stand_on_their_words() {
         let (text, bold, links) = super::grossing_info();

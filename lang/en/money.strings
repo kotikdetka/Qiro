@@ -907,6 +907,7 @@
 "qro_money_your_stars_balance_is_too" = "Your Stars balance is too low.";
 "qro_money_your_wallet_is_being_created" = "Your wallet is being created.";
 "lng_payments_address_country" = "Country";
+"lng_audio_transcribe_long" = "This voice message is too long.";
 "lng_audio_transcribe_trials_over" = "You have used all your free transcriptions this week. Wait until {date} to use it again or subscribe to {link} now.";
 "lng_settings_privacy_premium_link" = "Telegram Premium";
 "lng_unlock_tags" = "Unlock";

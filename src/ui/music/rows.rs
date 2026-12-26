@@ -14,7 +14,7 @@ use qiro::voice::format_voice_duration;
 
 /// `kRowHeight`, `kGroupedTrackHeight`, `kArtSize`.
 const ROW_H: f32 = 76.;
-const SMALL_ROW_H: f32 = 56.;
+pub(super) const SMALL_ROW_H: f32 = 56.;
 const ART: f32 = 56.;
 
 /// The name being typed for a playlist.
@@ -319,6 +319,7 @@ impl QiroApp {
         let (song, tracks, in_queue) = (track.clone(), list.clone(), spot == Spot::Queue);
         div()
             .id(SharedString::from(id))
+            .w_full()
             .h(px(SMALL_ROW_H))
             .rounded(px(12.))
             .flex()

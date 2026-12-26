@@ -304,8 +304,8 @@ impl QiroApp {
             }
         }
         // One date line, as tdesktop's AddWhenEditedForwardedAuthorActionHelper:
-        // a forward shows its original date (add_origin_rows), an edited
-        // message its edit date, and only a plain message the sent date.
+        // an edited message shows its edit date and a plain one the sent
+        // date. A forward shows none: the user found its first date noise.
         let forwarded = message.forward_info.is_some() || message.extras.import_info.is_some();
         if message.date > 0 && message_id.0 > 0 && !message.pending() && !forwarded {
             if message.extras.edit_date > 0 {

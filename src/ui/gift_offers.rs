@@ -825,6 +825,7 @@ crate::ui::shell::register_dialogs! {
     .close(|app, _, cx| app.close_gift_offer(cx)),
 }
 
-#[cfg(all(test, feature = "demo-capture"))]
+#[cfg(test)]
+#[cfg(feature = "demo-capture")]
 #[path = "gift_offers_tests.rs"]
 mod tests;

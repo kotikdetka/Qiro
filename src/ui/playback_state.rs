@@ -6,6 +6,7 @@
 use gpui_kit::component::slider::SliderState;
 use gpui_kit::*;
 use qiro::ids::ChatId;
+use qiro::ids::FileId;
 use qiro::ids::MessageId;
 use std::collections::HashMap;
 use std::time::Instant;
@@ -42,6 +43,8 @@ pub(super) struct Track {
     pub(super) id: MessageId,
     /// The chat the track belongs to (may differ from the open chat).
     pub(super) chat: Option<ChatId>,
+    /// The file it plays: a rich message holds several tracks.
+    pub(super) file: Option<FileId>,
     /// What the player bar shows about it.
     pub(super) meta: Option<super::player_bar::TrackMeta>,
     /// Length of the loaded track (TDLib's rounded duration).
@@ -60,6 +63,7 @@ impl Track {
         Self {
             id,
             chat: None,
+            file: None,
             meta: None,
             length: None,
             slider: None,
@@ -82,6 +86,12 @@ impl Track {
 }
 
 impl ActiveTrack {
+    /// Whether the active track plays `file` (or doesn't say which).
+    pub(super) fn plays_file(&self, file: FileId) -> bool {
+        self.track()
+            .is_some_and(|track| track.file.is_none_or(|own| own == file))
+    }
+
     pub(super) fn track(&self) -> Option<&Track> {
         match self {
             Self::None => None,

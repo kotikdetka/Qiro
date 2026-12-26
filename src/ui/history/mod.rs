@@ -562,7 +562,7 @@ pub(in crate::ui) mod text_measure;
 use reaction_chip_row::album_reactions_owner;
 pub(in crate::ui) use reaction_chip_row::{ChipPlace, message_reactions_row};
 mod album_tile;
-pub(in crate::ui) use album_tile::{AlbumSelect, album_tile};
+pub(in crate::ui) use album_tile::{AlbumSelect, album_tile, plain_tile};
 mod community_rows;
 mod fast_share;
 mod file_album;

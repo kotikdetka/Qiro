@@ -73,9 +73,9 @@ impl QiroApp {
             }
             self.group_call_screen.clear_stream_wish();
         }
-        // The stream you asked for, or the call you created, is tracked:
-        // join it. Nothing else joins by itself; an unjoined window offers
-        // its Join button.
+        // The call you pressed Join for, the stream you asked for or the call
+        // you created is tracked: join it. Nothing else joins by itself; an
+        // unjoined window offers its Join button.
         self.consume_stream_join_intent(cx);
         self.settle_stream_join();
         let call = self
@@ -136,7 +136,7 @@ impl QiroApp {
         let (window_size, min_size) = if stream {
             (size(px(720.), px(580.)), size(px(240.), px(160.)))
         } else {
-            (size(px(420.), px(640.)), size(px(380.), px(520.)))
+            (size(px(380.), px(520.)), size(px(380.), px(520.)))
         };
         let owner = cx.entity();
         // screen-scope: the window and its handle belong to the app, so the open must

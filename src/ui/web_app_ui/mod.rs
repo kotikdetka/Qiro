@@ -200,6 +200,7 @@ pub(super) struct MiniApps {
 impl QiroApp {
     /// The window the mini-app flow runs for (`None`: the main window).
     #[cfg(test)]
+    #[cfg(all(feature = "demo-capture", unix))]
     pub(in crate::ui) fn mini_app_window(&self) -> Option<qiro::ids::ChatId> {
         self.mini_apps
             .window

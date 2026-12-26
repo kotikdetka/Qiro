@@ -86,8 +86,9 @@ impl QiroApp {
             .id(("custom-keyboard-rows", message_id.0 as u64))
             .flex()
             .flex_col()
-            .gap_2()
-            .px_3()
+            // tdesktop `botKbButton.margin`.
+            .gap(px(10.))
+            .px(px(10.))
             .py_2()
             .when(fill, |grid| grid.min_h(px(KEYBOARD_MAX_HEIGHT)));
         for (row_index, row) in keyboard.rows.iter().enumerate() {
@@ -97,7 +98,7 @@ impl QiroApp {
             let mut line = div()
                 .id(format!("custom-keyboard-row-{}-{row_index}", message_id.0))
                 .flex()
-                .gap_2()
+                .gap(px(10.))
                 .min_h(px(KEYBOARD_BUTTON_HEIGHT))
                 .when(fill, |line| line.flex_1());
             for (button_index, button) in row.iter().enumerate() {
@@ -258,14 +259,18 @@ impl QiroApp {
         icon: Option<AnyElement>,
         cx: &mut Context<QiroApp>,
     ) -> Button {
-        let element = Button::new(format!(
+        let element = super::message_payments::keyboard_plate(format!(
             "kbd-btn-{}-{row_index}-{button_index}",
             message_id.0
-        ))
-        .rounded(ButtonRounded::Size(px(10.)))
-        .font_semibold();
+        ));
+        let has_icon = icon.is_some();
         // Same plates as the inline buttons (Qiro `botKb*Bg`).
-        let element = super::message_payments::inline_keyboard_style(element, button.style, cx);
+        let element = super::message_payments::inline_keyboard_style(
+            element,
+            button.style,
+            super::message_payments::KeyboardPlace::Field,
+            cx,
+        );
         let element = match icon {
             Some(icon) => element.accessibility_label(button.text.clone()).child(
                 div()
@@ -278,7 +283,13 @@ impl QiroApp {
             ),
             None => super::message_payments::emoji_label(element, &button.text),
         };
-        let element = element.tooltip(Self::custom_keyboard_button_tooltip(&button.kind));
+        let hint = Self::custom_keyboard_button_tooltip(&button.kind);
+        let element = super::message_payments::keyboard_tooltip(
+            element,
+            &button.text,
+            has_icon,
+            (!hint.is_empty()).then(|| hint.to_string()),
+        );
         match &button.kind {
             KeyboardButtonType::Text => {
                 let text = button.text.clone();

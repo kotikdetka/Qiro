@@ -299,7 +299,11 @@ pub fn input_page_block_json(block: &RichBlock) -> Option<Value> {
         RichBlock::Divider => Some(json!({ "@type": "inputPageBlockDivider" })),
         // The editor never creates button rows (buttons are bot-side), and
         // invisible/unsupported blocks have no input mapping.
-        RichBlock::ButtonRow { .. } | RichBlock::Empty | RichBlock::Unsupported { .. } => None,
+        // A received block becomes an editor one first (`RichDraft`).
+        RichBlock::ButtonRow { .. }
+        | RichBlock::Received { .. }
+        | RichBlock::Empty
+        | RichBlock::Unsupported { .. } => None,
     }
 }
 
@@ -331,6 +335,7 @@ fn block_texts(block: &RichBlock) -> Vec<&str> {
         } => vec![caption, file_name],
         RichBlock::Photo { caption, .. } | RichBlock::Video { caption, .. } => vec![caption],
         RichBlock::Table { rows } => rows.iter().flatten().map(String::as_str).collect(),
+        RichBlock::Received { flat, .. } => block_texts(flat),
         RichBlock::ButtonRow { .. }
         | RichBlock::Divider
         | RichBlock::Empty

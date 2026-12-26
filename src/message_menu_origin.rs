@@ -60,19 +60,6 @@ pub fn original_date_text(date: &CivilTime, now: &CivilTime) -> String {
     }
 }
 
-/// When the message was first sent, for a forward or an imported message.
-/// tdesktop skips announcements (`psaType`) and forwarded stories; TDLib
-/// delivers stories as their own content, so only the PSA check remains.
-pub fn original_date(message: &HistoryMessage) -> Option<i32> {
-    let date = match (&message.forward_info, &message.extras.import_info) {
-        (Some(info), _) if !info.psa_type.is_empty() => return None,
-        (Some(info), _) => info.date,
-        (None, Some(import)) => import.date,
-        (None, None) => return None,
-    };
-    (date > 0).then_some(date)
-}
-
 /// Whether the gift service message offers "Send Another Gift" (the
 /// content part of tdesktop's check; the recipient check is the caller's).
 /// A gift shows it on the sender's side. An upgrade of a gift shows it for
@@ -202,14 +189,13 @@ impl RepliesBlock {
 #[cfg(test)]
 mod tests {
     use super::{
-        RepliesBlock, RepliesSender, original_date, original_date_text, replies_sender,
-        send_another_gift_offered,
+        RepliesBlock, RepliesSender, original_date_text, replies_sender, send_another_gift_offered,
     };
     use crate::ids::{ChatId, MessageId, UserId};
     use crate::state::HistoryMessage;
     use crate::telegram::envelope::{
-        GiftOrigin, MessageContent, MessageForwardInfo, MessageImportInfo, MessageOrigin,
-        MessageSender, Money, ServiceAction,
+        GiftOrigin, MessageContent, MessageForwardInfo, MessageOrigin, MessageSender, Money,
+        ServiceAction,
     };
 
     fn base() -> HistoryMessage {
@@ -244,22 +230,6 @@ mod tests {
             source: None,
             psa_type: psa.into(),
         })
-    }
-
-    #[test]
-    fn original_date_needs_a_plain_forward_or_an_import() {
-        let mut message = base();
-        assert_eq!(original_date(&message), None);
-        message.forward_info = fwd("", 50);
-        assert_eq!(original_date(&message), Some(50));
-        message.forward_info = fwd("covid", 50);
-        assert_eq!(original_date(&message), None);
-        message.forward_info = None;
-        message.extras.import_info = Some(MessageImportInfo {
-            sender_name: "A".into(),
-            date: 7,
-        });
-        assert_eq!(original_date(&message), Some(7));
     }
 
     fn money() -> Money {

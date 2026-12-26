@@ -356,7 +356,7 @@ pub(in crate::ui) fn session_history_row(
         }),
         MessageContent::Audio(audio) => seek_bar.as_ref().map(|seek_bar| {
             audio_row(
-                message,
+                (message.chat_id, message.id, message.is_outgoing),
                 audio,
                 files,
                 downloading,
@@ -875,14 +875,23 @@ pub(in crate::ui) fn session_history_row(
     // `pageBlock*` list as a block stack; ephemeral content wins here too.
     let rich_body = match effective_content(&message.content, message.ephemeral.as_ref()) {
         MessageContent::RichMessage(rich) => Some(message_rich_block(
-            (message.chat_id.0, message.id.0 as u64),
-            message.chat_id,
-            message.id,
             rich,
-            revealed,
+            &super::super::message_text::RichLook {
+                msg_key: (message.chat_id.0, message.id.0 as u64),
+                chat_id: message.chat_id,
+                message_id: message.id,
+                revealed,
+                font: look.font,
+                emoji: &super::super::message_text::rich_emoji(&rich.blocks, session, media_roots),
+                layered: &animated_emoji,
+                session,
+                media_roots,
+                outgoing: message.is_outgoing,
+                room,
+                track: seek_bar.as_ref(),
+                inset: 0,
+            },
             session.is_some_and(|s| s.full_rich_loading(message.chat_id, message.id)),
-            // Settings → Appearance: message font size.
-            look.font,
             cx,
         )),
         _ => None,

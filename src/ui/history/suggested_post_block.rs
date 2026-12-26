@@ -4,6 +4,9 @@
 //! Accept / Decline / Suggest Changes buttons in the bubble.
 
 use crate::ui::app::QiroApp;
+use crate::ui::message_payments::{
+    KEYBOARD_END_RADIUS, KEYBOARD_GAP, KeyboardPlace, inline_keyboard_style, keyboard_plate,
+};
 use crate::ui::wall_clock::WallClock;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
@@ -17,6 +20,7 @@ use qiro::suggested_posts::{
     Changes, SuggestionButtons, block_check_below, block_labels, block_time_label, block_title,
     price_label,
 };
+use qiro::telegram::envelope::InlineKeyboardButtonStyle;
 
 /// tdesktop `st::chatSuggestInfoWidth`.
 const BLOCK_MAX_WIDTH: f32 = 236.;
@@ -124,11 +128,13 @@ pub(in crate::ui) fn suggestion_buttons(
     let (chat_id, message_id) = (message.chat_id, message.id);
     let id = message.id.0 as u64;
     let can_edit = qiro::suggested_posts::edit_source(&message.content).is_some();
-    let mut first = div().flex().gap_1();
+    let mut first = div().flex().gap(px(KEYBOARD_GAP));
     if buttons.decline {
         first = first.child(
-            keyboard_button(("suggest-decline", id), tr(keys::Q_MONEY_DECLINE))
+            keyboard_button(("suggest-decline", id), tr(keys::Q_MONEY_DECLINE), cx)
                 .flex_1()
+                .min_w_0()
+                .when(!buttons.change, |b| b.rounded_bl(px(KEYBOARD_END_RADIUS)))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.open_suggest_decline(chat_id, message_id, window, cx);
                 })),
@@ -136,8 +142,10 @@ pub(in crate::ui) fn suggestion_buttons(
     }
     if buttons.accept {
         first = first.child(
-            keyboard_button(("suggest-accept", id), tr(keys::Q_MONEY_ACCEPT))
+            keyboard_button(("suggest-accept", id), tr(keys::Q_MONEY_ACCEPT), cx)
                 .flex_1()
+                .min_w_0()
+                .when(!buttons.change, |b| b.rounded_br(px(KEYBOARD_END_RADIUS)))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.begin_suggest_accept(chat_id, message_id, window, cx);
                 })),
@@ -145,56 +153,66 @@ pub(in crate::ui) fn suggestion_buttons(
     }
     let owner = cx.entity().downgrade();
     let change = buttons.change.then(|| {
-        keyboard_button(("suggest-change", id), tr(keys::Q_MONEY_SUGGEST_CHANGES))
-            .w_full()
-            .dropdown_menu(move |mut menu, _, _| {
-                if can_edit {
-                    let owner = owner.clone();
-                    menu = menu.item(
-                        PopupMenuItem::new(tr(keys::Q_MONEY_EDIT_MESSAGE))
-                            .icon(IconName::Pencil)
-                            .on_click(move |_, window, cx| {
-                                let _ = owner.update(cx, |this, cx| {
-                                    this.begin_suggest_edit(chat_id, message_id, window, cx);
-                                });
-                            }),
-                    );
-                }
-                let price_owner = owner.clone();
-                let time_owner = owner.clone();
-                menu.item(
-                    PopupMenuItem::new(tr(keys::Q_MONEY_EDIT_PRICE))
-                        .icon(IconName::Coins)
+        keyboard_button(
+            ("suggest-change", id),
+            tr(keys::Q_MONEY_SUGGEST_CHANGES),
+            cx,
+        )
+        .w_full()
+        .rounded_b(px(KEYBOARD_END_RADIUS))
+        .dropdown_menu(move |mut menu, _, _| {
+            if can_edit {
+                let owner = owner.clone();
+                menu = menu.item(
+                    PopupMenuItem::new(tr(keys::Q_MONEY_EDIT_MESSAGE))
+                        .icon(IconName::Pencil)
                         .on_click(move |_, window, cx| {
-                            let _ = price_owner.update(cx, |this, cx| {
-                                this.suggest_edit_price(chat_id, message_id, window, cx);
+                            let _ = owner.update(cx, |this, cx| {
+                                this.begin_suggest_edit(chat_id, message_id, window, cx);
                             });
                         }),
-                )
-                .item(
-                    PopupMenuItem::new(tr(keys::Q_MONEY_EDIT_TIME))
-                        .icon(IconName::Clock)
-                        .on_click(move |_, window, cx| {
-                            let _ = time_owner.update(cx, |this, cx| {
-                                this.suggest_edit_time(chat_id, message_id, window, cx);
-                            });
-                        }),
-                )
-            })
+                );
+            }
+            let price_owner = owner.clone();
+            let time_owner = owner.clone();
+            menu.item(
+                PopupMenuItem::new(tr(keys::Q_MONEY_EDIT_PRICE))
+                    .icon(IconName::Coins)
+                    .on_click(move |_, window, cx| {
+                        let _ = price_owner.update(cx, |this, cx| {
+                            this.suggest_edit_price(chat_id, message_id, window, cx);
+                        });
+                    }),
+            )
+            .item(
+                PopupMenuItem::new(tr(keys::Q_MONEY_EDIT_TIME))
+                    .icon(IconName::Clock)
+                    .on_click(move |_, window, cx| {
+                        let _ = time_owner.update(cx, |this, cx| {
+                            this.suggest_edit_time(chat_id, message_id, window, cx);
+                        });
+                    }),
+            )
+        })
     });
     Some(
         div()
             .id(("suggestion-buttons", id))
             .flex()
             .flex_col()
-            .gap_1()
+            .gap(px(KEYBOARD_GAP))
             .child(first)
             .children(change)
             .into_any_element(),
     )
 }
 
-/// A decision button with the default inline keyboard look.
-fn keyboard_button(id: impl Into<ElementId>, label: &'static str) -> Button {
-    Button::new(id).label(label)
+/// A decision button, drawn like the bot's own ones.
+fn keyboard_button(id: impl Into<ElementId>, label: &'static str, cx: &App) -> Button {
+    inline_keyboard_style(
+        keyboard_plate(id).label(label),
+        InlineKeyboardButtonStyle::Default,
+        KeyboardPlace::Message,
+        cx,
+    )
 }

@@ -32,12 +32,9 @@ All in `history/view/history_view_context_menu.cpp` unless noted.
 
 ## What Qiro does now
 
-- Original date row: text goes through the lang keys `lng_mediaview_today`,
-  `_yesterday` and `_date_time` (`original_date_text`). `message_menu_origin::original_date` (forward not marked as
-  an announcement, or an import) feeds an info row with the Forward icon and
-  `read_date_label`, placed like tdesktop. TDLib has no story forwards in
-  `forward_info`, so only the PSA check applies. `psa_type` is now parsed.
-  A zero date shows no row (tdesktop would show an empty one).
+- Original date row: removed on the owner's wish. A forward's menu shows no
+  date; its first date stays in the "Forwarded from" tooltip and in Message
+  Info.
 - Send Another Gift: `send_another_gift_offered` maps TDLib's service actions
   onto tdesktop's flags (giveaway code and prize are not gifts; an upgrade
   inverts the side). The recipient check is `Session::gift_recipient`, which

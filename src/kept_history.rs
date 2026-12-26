@@ -320,6 +320,17 @@ pub fn edits_of(chat_id: i64, message_id: i64) -> Vec<KeptCopy> {
     .unwrap_or_default()
 }
 
+/// The earlier versions kept of a chat's messages, newest first.
+pub fn edits_in(chat_id: i64) -> Vec<KeptCopy> {
+    let mut copies: Vec<KeptCopy> = read(|stored| {
+        let versions = stored.edits.values().flatten();
+        versions.filter(|c| c.chat_id == chat_id).cloned().collect()
+    })
+    .unwrap_or_default();
+    copies.sort_by_key(|copy| std::cmp::Reverse(copy.at));
+    copies
+}
+
 /// Every kept deleted message, newest first.
 pub fn deleted_copies() -> Vec<KeptCopy> {
     read(|stored| stored.deleted.iter().rev().cloned().collect()).unwrap_or_default()
@@ -389,7 +400,11 @@ mod tests {
         keep_edit(copy(1, 4, "first", 10 * day));
         keep_edit(copy(1, 4, "second", 10 * day));
         assert_eq!(edits_of(1, 4).len(), 2);
-        assert_eq!(counts(), (1, 2));
+        keep_edit(copy(1, 7, "later", 10 * day + 1));
+        let texts: Vec<_> = edits_in(1).into_iter().map(|c| c.text).collect();
+        assert_eq!(texts, ["later", "first", "second"]);
+        assert!(edits_in(2).is_empty());
+        assert_eq!(counts(), (1, 3));
 
         // Two days later the old copies are past `keep_days`.
         keep_deleted(vec![copy(2, 5, "new", 12 * day)]);

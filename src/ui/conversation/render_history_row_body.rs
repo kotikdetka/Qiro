@@ -13,6 +13,17 @@ impl QiroApp {
         let duration = match &message.content {
             MessageContent::VoiceNote(note) => note.duration,
             MessageContent::Audio(audio) => audio.duration,
+            // Only a playing track of a rich message has a bar here; its other
+            // tracks draw an idle one.
+            MessageContent::RichMessage(rich) => {
+                let bar = self.seek_bar_view(message.chat_id, message.id, 0.0);
+                bar.slider.as_ref()?;
+                let duration = crate::ui::message_text::rich_track_secs(&rich.blocks, bar.file)?;
+                return Some(crate::ui::playback::SeekBarView {
+                    duration_secs: f64::from(duration),
+                    ..bar
+                });
+            }
             _ => return None,
         };
         Some(self.seek_bar_view(message.chat_id, message.id, f64::from(duration)))

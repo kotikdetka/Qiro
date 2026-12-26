@@ -424,6 +424,8 @@ pub(crate) mod glass;
 mod glass_demo;
 mod group_admin_panels;
 mod group_admin_settings;
+mod group_call_bar;
+mod group_call_controls;
 mod group_call_extras;
 mod group_call_members;
 mod group_call_members_view;

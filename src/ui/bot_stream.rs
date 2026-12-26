@@ -209,13 +209,7 @@ fn stream_rich(rich: &RichMessageContent) -> RichMessageContent {
     let mut rich = rich.clone();
     rich.is_full = true;
     rich.quote_texts = Default::default();
-    rich.blocks
-        .retain(|block| !matches!(block, qiro::rich::RichBlock::ButtonRow { .. }));
-    for block in &mut rich.blocks {
-        if let qiro::rich::RichBlock::Paragraph { buttons, .. } = block {
-            buttons.clear();
-        }
-    }
+    qiro::rich::drop_buttons(&mut rich.blocks);
     rich
 }
 

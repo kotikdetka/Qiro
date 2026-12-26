@@ -781,8 +781,14 @@ impl Session {
                 }
             }
             ids.extend(viewer_caption_custom_emoji(&message.content));
+            if let MessageContent::RichMessage(rich) = &message.content {
+                ids.extend(crate::rich::rich_custom_emoji_ids(&rich.blocks));
+            }
             // The status after a sender's name in a group.
             ids.extend(self.sender_status_id(message));
+        }
+        if let Some(page) = &self.messages.instant_view {
+            ids.extend(crate::rich::rich_custom_emoji_ids(&page.rich.blocks));
         }
         // The status next to the name in the open profile panel.
         if let Some(crate::state::InfoPanelTarget::User(user_id)) = self.users_state.open_info_panel

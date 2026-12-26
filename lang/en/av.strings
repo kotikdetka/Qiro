@@ -78,6 +78,7 @@
 "lng_group_call_unpinned_on_top" = "Live stream is unpinned from top.";
 "lng_group_call_video" = "Video";
 "lng_group_call_you_are_live" = "You are Live";
+"lng_group_call_message" = "Message";
 "lng_group_invite_copied" = "Invite link copied to clipboard.";
 "lng_group_invite_copy" = "Copy Link";
 "lng_in_dlg_video_message" = "Video message";
@@ -151,7 +152,6 @@
 "qro_av_couldnt_open_the_video_chat" = "Couldn't open the video chat window";
 "qro_av_couldnt_pin_album_item_s" = "couldn't pin {failed} album item(s)";
 "qro_av_couldnt_play_this" = "couldn't play this {noun}";
-"qro_av_couldnt_reach_the_voice_chat" = "Couldn't reach the voice chat.";
 "qro_av_couldnt_regenerate_the_stream_key" = "Couldn't regenerate the stream key.";
 "qro_av_couldnt_rejoin_the_voice_chat" = "Couldn't rejoin the voice chat.";
 "qro_av_couldnt_rename_the_voice_chat" = "Couldn't rename the voice chat.";
@@ -352,7 +352,7 @@
 "qro_av_transcribe" = "Transcribe";
 "qro_av_transcribing" = "Transcribing…";
 "qro_av_transcribing_2" = "Transcribing… {partial_text}";
-"qro_av_transcription_failed" = "Transcription failed: {message}";
+"qro_av_transcription_failed" = "Transcription failed";
 "qro_av_unmute" = "Unmute";
 "qro_av_unmuting_participant" = "Unmuting participant…";
 "qro_av_unpin" = "Unpin";

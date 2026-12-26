@@ -10,17 +10,16 @@ use crate::ui::pressable::{PressableDiv, row_icon};
 use crate::ui::search_ui::peer_status;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Textarea, TextareaState};
-use gpui_kit::component::{ActiveTheme, StyledExt};
+use gpui_kit::component::{ActiveTheme, StyledExt, v_virtual_list};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::telegram::envelope::ChatKind;
 use std::rc::Rc;
 
-/// The most rows drawn at once.
-// shortcut: a longer list is reached by the search, virtualise the rows when
-// people scroll past this many chats.
-const DRAWN: usize = 200;
+/// The heights of a section's heading and of a chat's row.
+const HEADING: f32 = 28.;
+const ROW: f32 = 56.;
 /// The search field and the air under it.
 const FIELD: f32 = 40.;
 const FIELD_GAP: f32 = 8.;
@@ -54,6 +53,12 @@ impl PickChat {
             mark: Mark::None,
         }
     }
+}
+
+/// One line of the drawn list.
+enum Line {
+    Heading(&'static str),
+    Chat(PickChat),
 }
 
 type OnPick = Rc<dyn Fn(&mut QiroApp, i64, &mut Window, &mut Context<QiroApp>)>;
@@ -143,38 +148,57 @@ impl RenderOnce for ChatPicker {
                 .text_color(muted)
                 .child(text)
         });
-        let mut list = div()
-            .id(SharedString::from(format!("{}-list", self.row_id)))
-            .flex()
-            .flex_col()
-            .max_h(room)
-            .overflow_y_scroll()
-            .children(empty);
-        for (heading, chat) in rows.into_iter().take(DRAWN) {
-            let (id, on_pick) = (chat.id, self.on_pick.clone());
-            let app = self.app.clone();
-            list = list
-                .children(heading.map(|text| {
-                    div()
-                        .flex_none()
-                        .h(px(28.))
-                        .flex()
-                        .items_center()
-                        .px_2()
-                        .text_size(px(13.))
-                        .font_semibold()
-                        .text_color(muted)
-                        .child(text)
-                }))
-                .child(
-                    self.app
-                        .read(cx)
-                        .chat_pick_row((self.row_id, id.unsigned_abs()), chat, cx)
-                        .on_click(move |_, window, cx| {
-                            app.update(cx, |this, cx| on_pick(this, id, window, cx));
-                        }),
-                );
-        }
+        let lines: Vec<Line> = rows
+            .into_iter()
+            .flat_map(|(heading, chat)| {
+                [heading.map(Line::Heading), Some(Line::Chat(chat.clone()))]
+            })
+            .flatten()
+            .collect();
+        let heights = lines.iter().map(|line| match line {
+            Line::Heading(_) => size(px(0.), px(HEADING)),
+            Line::Chat(_) => size(px(0.), px(ROW)),
+        });
+        let heights = Rc::new(heights.collect::<Vec<_>>());
+        let all = heights.iter().fold(px(0.), |sum, line| sum + line.height);
+        let (row_id, on_pick) = (self.row_id, self.on_pick);
+        // Only the rows in sight are made: people have thousands of chats.
+        let list = (!lines.is_empty()).then(|| {
+            v_virtual_list(
+                self.app,
+                SharedString::from(format!("{row_id}-list")),
+                heights,
+                move |this: &mut QiroApp, range, _, cx| {
+                    lines
+                        .get(range)
+                        .unwrap_or_default()
+                        .iter()
+                        .map(|line| match line {
+                            Line::Heading(text) => div()
+                                .h(px(HEADING))
+                                .flex()
+                                .items_center()
+                                .px_2()
+                                .text_size(px(13.))
+                                .font_semibold()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(*text)
+                                .into_any_element(),
+                            Line::Chat(chat) => {
+                                let (id, on_pick) = (chat.id, on_pick.clone());
+                                this.chat_pick_row((row_id, id.unsigned_abs()), chat, cx)
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        on_pick(this, id, window, cx)
+                                    }))
+                                    .into_any_element()
+                            }
+                        })
+                        .collect::<Vec<_>>()
+                },
+            )
+            .w_full()
+            .h(all.min(room))
+        });
         div()
             .flex()
             .flex_col()
@@ -184,7 +208,8 @@ impl RenderOnce for ChatPicker {
                     .aria_label(tr(keys::PARTICIPANT_FILTER))
                     .h(px(FIELD)),
             )
-            .child(list)
+            .children(empty)
+            .children(list)
     }
 }
 

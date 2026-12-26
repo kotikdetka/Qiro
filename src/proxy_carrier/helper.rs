@@ -631,12 +631,14 @@ impl HelperCarrierHost {
 
     /// Whether helpers are still running or on their way out.
     #[cfg(test)]
+    #[cfg(unix)]
     fn exiting(&self) -> bool {
         !self.carriers.is_empty() || self.exiting.iter().any(still_exiting)
     }
 
     /// This host's data folder.
     #[cfg(test)]
+    #[cfg(unix)]
     fn data_folder(&self) -> Option<&Path> {
         match &self.folder {
             Folder::Claimed(generation) => Some(generation.dir()),

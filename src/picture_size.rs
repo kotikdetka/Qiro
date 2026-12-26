@@ -46,7 +46,8 @@ pub(crate) fn sent_size(path: &str) -> (i32, i32) {
         .unwrap_or_default()
 }
 
-#[cfg(all(test, feature = "ui"))]
+#[cfg(test)]
+#[cfg(feature = "ui")]
 mod tests {
     use crate::poll::PollOptionInput;
     use crate::telegram::requests::{input_message_photo, input_poll_media};

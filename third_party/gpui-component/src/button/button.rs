@@ -238,6 +238,7 @@ pub struct Button {
     tooltip_placement: Option<Placement>,
     tooltip_show_delay: Option<Duration>,
     tooltip_builder: Option<Rc<dyn Fn(&mut Window, &mut App) -> gpui::AnyView>>,
+    tooltip_by_width: Option<Rc<dyn Fn(Pixels, &mut Window, &mut App) -> Option<SharedString>>>,
     on_click: Option<Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
     on_hover: Option<Rc<dyn Fn(&bool, &mut Window, &mut App)>>,
     loading: bool,
@@ -288,6 +289,7 @@ impl Button {
             tooltip_placement: None,
             tooltip_show_delay: None,
             tooltip_builder: None,
+            tooltip_by_width: None,
             on_click: None,
             focus_ring_enabled: true,
             focus_handle: None,
@@ -426,9 +428,20 @@ impl Button {
         self
     }
 
-    /// Set the tooltip of the button.
+    /// Set the tooltip of the button; an empty text shows none.
     pub fn tooltip(mut self, tooltip: impl Into<SharedString>) -> Self {
-        self.tooltip = Some((tooltip.into(), None));
+        let tooltip = tooltip.into();
+        self.tooltip = (!tooltip.is_empty()).then_some((tooltip, None));
+        self
+    }
+
+    /// QIRO: a tooltip chosen as the pointer enters, from the button's drawn
+    /// width; `None` shows none.
+    pub fn tooltip_by_width(
+        mut self,
+        choose: impl Fn(Pixels, &mut Window, &mut App) -> Option<SharedString> + 'static,
+    ) -> Self {
+        self.tooltip_by_width = Some(Rc::new(choose));
         self
     }
 
@@ -988,6 +1001,17 @@ impl RenderOnce for Button {
                     tooltip_placement,
                     tooltip_show_delay,
                     move |window, cx| builder(window, cx),
+                )
+            } else if let Some(choose) = self.tooltip_by_width {
+                this.managed_tooltip_chosen(
+                    tooltip_placement,
+                    tooltip_show_delay,
+                    move |width, window, cx| {
+                        let text = choose(width, window, cx)?;
+                        Some(Rc::new(move |window: &mut Window, cx: &mut App| {
+                            Tooltip::new(text.clone()).build(window, cx)
+                        }))
+                    },
                 )
             } else if let Some((tooltip, action)) = self.tooltip {
                 this.managed_tooltip_with(

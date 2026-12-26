@@ -1,9 +1,7 @@
-//! Message menu rows that depend on where a message came from: the original
-//! date of a forward, "Send Another Gift" on a gift service message, and
-//! "Block user" on a reply in the Replies chat, with the box it opens
+//! Message menu rows that depend on where a message came from: "Send
+//! Another Gift" on a gift service message, and "Block user" on a reply in the Replies chat, with the box it opens
 //! (tdesktop `history_view_context_menu.cpp`:
-//! `AddWhenEditedForwardedAuthorActionHelper`, the gift branch of
-//! `FillContextMenu`, `AddBlockSenderAction`; `window_peer_menu.cpp`:
+//! the gift branch of `FillContextMenu`, `AddBlockSenderAction`; `window_peer_menu.cpp`:
 //! `BlockSenderFromRepliesBox`).
 #![deny(clippy::indexing_slicing)]
 
@@ -11,41 +9,11 @@ use super::*;
 use gpui_kit::component::checkbox::Checkbox;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::message_menu_origin::{
-    RepliesBlock, RepliesSender, original_date, replies_sender, send_another_gift_offered,
+    RepliesBlock, RepliesSender, replies_sender, send_another_gift_offered,
 };
 use qiro::telegram::envelope::{ChatKind, effective_content};
 
 impl QiroApp {
-    /// The "Original" date line of a forward, in the audience section: above
-    /// the read time in a private chat, below the "N Seen" row elsewhere.
-    pub(in crate::ui) fn add_origin_rows(
-        &self,
-        rows: &mut Vec<MenuRow>,
-        chat_id: ChatId,
-        message: &qiro::state::HistoryMessage,
-    ) {
-        let Some(date) = original_date(message) else {
-            return;
-        };
-        let now = qiro::local_time::civil_local(qiro::local_time::now_unix());
-        let when = qiro::local_time::civil_local(i64::from(date));
-        let row = info_row(
-            order::AUDIENCE,
-            "menu-original-date",
-            Some(IconName::Forward),
-            qiro::message_menu_origin::original_date_text(&when, &now),
-        );
-        let private = self
-            .session()
-            .and_then(|s| s.chats.get(&chat_id.0))
-            .is_some_and(|chat| matches!(chat.kind, ChatKind::Private { .. }));
-        if private {
-            rows.insert(0, row);
-        } else {
-            rows.push(row);
-        }
-    }
-
     /// "Send Another Gift" on a gift service message, for a recipient a gift
     /// can go to.
     pub(in crate::ui) fn menu_gift_row(

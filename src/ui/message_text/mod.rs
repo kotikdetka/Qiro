@@ -3,7 +3,6 @@
 
 use super::app::QiroApp;
 use super::message_media::{file_is_downloading, photo_display_path};
-use super::message_payments::inline_keyboard_button;
 use super::pressable::PressableDiv;
 use super::sticker_player::StickerView;
 use super::*;
@@ -244,15 +243,12 @@ pub(super) fn message_footer_meta(meta: &FooterMeta) -> Option<AnyElement> {
                     div()
                         .id("message-views")
                         .role(Role::Label)
-                        .aria_label(format!(
-                            "{} views",
-                            super::statistics::format_view_count(views)
-                        ))
+                        .aria_label(super::statistics::plural(views, keys::Q_CORE_STAT_VIEWS))
                         .flex()
                         .items_center()
-                        .gap_0p5()
+                        .gap_1()
                         .opacity(alpha)
-                        .child(Icon::new(gpui_kit::assets::IconName::Eye).size(px(12.)))
+                        .child(Icon::empty().path("icons/views-fill.svg").size(px(16.)))
                         .child(super::statistics::format_view_count(views)),
                 )
             })
@@ -897,8 +893,14 @@ mod rich_text_reserving;
 #[allow(unused_imports)]
 pub use rich_text_reserving::*;
 mod rich_block_element;
+mod rich_button;
+mod rich_media;
+mod rich_received;
 #[allow(unused_imports)]
 pub use rich_block_element::*;
+use rich_button::rich_buttons;
+pub(in crate::ui) use rich_received::{RichLook, rich_emoji, rich_stack, rich_track_secs};
+use rich_received::{line_with_buttons, received_block};
 
 /// Opacity of the in-bubble time row (time, receipt ticks, views, edited).
 /// Dark takes Telegram Desktop's own: `msgInDateFg` #7e7e7e on the incoming

@@ -78,9 +78,13 @@ pub(in crate::ui) fn transcription_row(
             .items_start()
             .gap_1()
             .text_xs()
-            .child(div().w_full().opacity(0.7).child(tr_with(
-                keys::Q_AV_TRANSCRIPTION_FAILED,
-                &[("message", &message.to_string())],
+            .child(div().w_full().opacity(0.7).child(tr(
+                // The server's code means nothing to a reader.
+                if message.contains("MSG_VOICE_TOO_LONG") {
+                    keys::AUDIO_TRANSCRIBE_LONG
+                } else {
+                    keys::Q_AV_TRANSCRIPTION_FAILED
+                },
             )))
             .child(
                 inline_link(
@@ -328,7 +332,8 @@ pub(in crate::ui) fn voice_note_row(
 }
 
 pub(in crate::ui) fn audio_row(
-    message: &qiro::state::HistoryMessage,
+    // The message the track is in, and whether it is outgoing.
+    (chat_id, message_id, outgoing): (ChatId, MessageId, bool),
     audio: &qiro::telegram::envelope::AudioContent,
     files: &qiro::state::FileMap,
     downloading: &qiro::state::DownloadIntents,
@@ -338,7 +343,6 @@ pub(in crate::ui) fn audio_row(
     room: crate::ui::history::bubble_width::BubbleRoom,
     cx: &mut Context<QiroApp>,
 ) -> AnyElement {
-    let (chat_id, message_id, outgoing) = (message.chat_id, message.id, message.is_outgoing);
     let file_id = audio.file_id;
     let downloading_now = waits_to_play(file_id, files, downloading);
     let audio_duration = f64::from(audio.duration);

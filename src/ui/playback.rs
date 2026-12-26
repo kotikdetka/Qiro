@@ -14,6 +14,8 @@ pub(crate) struct SeekBarView {
     /// Interactive slider entity — `Some` only on the active (playing or
     /// paused) row. Inactive rows render a static bar instead.
     pub(crate) slider: Option<Entity<SliderState>>,
+    /// The file the active track plays, when the message holds several.
+    pub(crate) file: Option<qiro::ids::FileId>,
     /// Seconds shown in the time label and as bar fill: live elapsed, scrub
     /// preview, paused offset, or the remembered position for inactive rows.
     pub(crate) display_secs: f64,
@@ -30,6 +32,20 @@ pub(crate) struct SeekBarView {
     pub(crate) dragging: bool,
 }
 impl SeekBarView {
+    /// A track that does not play.
+    pub(crate) fn idle(duration_secs: f64) -> Self {
+        Self {
+            slider: None,
+            file: None,
+            display_secs: 0.0,
+            duration_secs,
+            is_playing: false,
+            error: None,
+            hover: None,
+            dragging: false,
+        }
+    }
+
     pub(crate) fn fraction(&self) -> f64 {
         if self.duration_secs <= 0.0 {
             return 0.0;

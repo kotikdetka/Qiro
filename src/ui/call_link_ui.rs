@@ -77,6 +77,12 @@ impl QiroApp {
                 self.open_box(crate::ui::shell::DialogKind::CallLinkLeave);
                 self.screen.connection.note().clone()
             }
+            // You are in it: its window comes forward.
+            Ok(CallLinkStep::AlreadyJoined) if mode == OfferMode::Join => {
+                self.group_call_screen.window_closed_by_user = None;
+                self.show_group_call_window(cx);
+                return;
+            }
             Ok(step @ CallLinkStep::AlreadyJoined) => step_note(step, live_stream)
                 .map_or_else(|| self.screen.connection.note().clone(), StatusNote::info),
             Ok(step @ (CallLinkStep::JustOpen | CallLinkStep::NoCall)) => match mode {

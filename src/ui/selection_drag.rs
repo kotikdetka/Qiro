@@ -731,7 +731,7 @@ mod tests {
     }
 
     fn text_selected(cx: &mut VisualTestContext) -> bool {
-        cx.update(|window, cx| TextSelection::has_selection(window, cx))
+        cx.update(TextSelection::has_selection)
     }
 
     #[test]

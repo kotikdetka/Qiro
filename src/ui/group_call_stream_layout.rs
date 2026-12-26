@@ -80,10 +80,11 @@ const DRAG_THRESHOLD: f32 = 4.;
 /// once it is tracked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum StreamJoinIntent {
-    /// The chat's video chat button or a stream link: this call, joined
-    /// when it is a stream.
+    /// A call link: this call, joined when it is a stream (a voice chat's
+    /// window opens on its Join button).
     Call(i32),
-    /// The Calls tab's Join: join this call whatever its kind.
+    /// The chat's voice chat button or the Calls tab's Join: join this call
+    /// whatever its kind.
     Join(i32),
     /// You created the chat's new call (tdesktop `createGroupCall` joins
     /// it right away): joined whatever its kind, as `join_as` when set.

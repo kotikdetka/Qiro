@@ -6,7 +6,6 @@ use super::super::app::QiroApp;
 use super::super::bg_canvas;
 use super::super::message_text::rich_block_element;
 use gpui_kit::*;
-use qiro::ids::{ChatId, MessageId};
 use qiro::rich::{MarkupBlocks, PreviewBlocks, RichBlock};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -94,8 +93,9 @@ impl QiroApp {
     ) -> Option<AnyElement> {
         // Editor blocks never carry buttons, so the callback ids are unused.
         let revealed = crate::ui::message_text::revealed::Revealed::default();
-        let ids = (ChatId(0), MessageId(0));
-        rich_block_element(index, block, (0, 0), ids.0, ids.1, &revealed, font, cx)
+        let (emoji, layered) = Default::default();
+        let look = crate::ui::message_text::RichLook::draft(font, &revealed, &emoji, &layered);
+        rich_block_element(index, block, &look, cx)
     }
 
     /// The parsed blocks of the editor's text, or `None` with nothing to show.

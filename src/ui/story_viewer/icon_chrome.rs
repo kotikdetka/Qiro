@@ -539,7 +539,11 @@ impl QiroApp {
             .child(
                 Button::new("story-viewers")
                     .custom(chrome::ghost(cx).foreground(chrome::gray_text()))
-                    .icon(Icon::new(IconName::Eye).with_size(px(ROW_ICON)))
+                    .icon(
+                        Icon::empty()
+                            .path("icons/views-fill.svg")
+                            .with_size(px(ROW_ICON)),
+                    )
                     .label(label)
                     .selected(self.stories.viewer_ui().is_open(PanelKind::Viewers))
                     .tooltip(tr(keys::Q_MEDIA_VIEWERS))

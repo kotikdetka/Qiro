@@ -615,6 +615,7 @@
 "lng_auction_preview_backdrops_button" = "Фоны";
 "lng_auction_preview_symbols_button" = "Узоры";
 "lng_auction_preview_name" = "Предстоящий аукцион";
+"lng_audio_transcribe_long" = "Это голосовое сообщение слишком длинное.";
 "lng_audio_transcribe_trials_over" = "У Вас закончились бесплатные расшифровки на этой неделе. Лимит обновится {date}. Для расшифровки без ограничений оформите {link}.";
 "lng_away_about" = "Настройте автоматическую отправку ответов в Ваше отсутствие.";
 "lng_away_create" = "Создать «Нет на месте»";
@@ -1872,6 +1873,7 @@
 "lng_group_call_video" = "Видео";
 "lng_group_call_video_paused" = "Видео на паузе";
 "lng_group_call_you_are_live" = "Вы в эфире";
+"lng_group_call_message" = "Сообщение";
 "lng_group_invite_about_approve" = "Новые пользователи смогут присоединиться только после одобрения заявки администраторами.";
 "lng_group_invite_about_approve_channel" = "Новые подписчики смогут присоединиться к каналу только после одобрения заявки администратором.";
 "lng_group_invite_about_approve_disabled" = "Опция недоступна, поскольку публичная ссылка позволяет любому пользователю вступить в группу и отправлять сообщения.";
@@ -3657,4 +3659,5 @@
 "lng_bot_media_previews_reorder_hint" = "Перетащите превью, чтобы изменить порядок.";
 "lng_bot_languages_default" = "По умолчанию";
 "lng_bot_languages_add" = "Добавить язык";
+"lng_bot_copy_text_tooltip" = "Скопировать в буфер обмена: {text}";
 "lng_bot_download_retry" = "Повторить";

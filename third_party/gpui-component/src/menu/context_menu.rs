@@ -99,6 +99,30 @@ pub struct ContextMenu<E: ParentElement + Styled + Sized> {
     _ignore_style: StyleRefinement,
     anchor: Anchor,
     keyboard: KeyboardTrigger,
+    left_click: bool,
+}
+
+impl<E: InteractiveElement + ParentElement + Styled> ContextMenu<E> {
+    /// Open the menu on a left click too, and on Enter or Space while the
+    /// element has focus: a row whose only action is its menu.
+    #[must_use]
+    pub fn on_left_click(mut self) -> Self {
+        self.left_click = true;
+        let keyboard = self.keyboard.clone();
+        if let Some(element) = self.element.as_mut() {
+            element
+                .interactivity()
+                .on_key_down(move |event, window, cx| {
+                    if matches!(event.keystroke.key.as_str(), "enter" | "space")
+                        && !event.keystroke.modifiers.modified()
+                        && open_from_keyboard(&keyboard, window, cx)
+                    {
+                        cx.stop_propagation();
+                    }
+                });
+        }
+        self
+    }
 }
 
 impl<E: ParentElement + Styled> ContextMenu<E> {
@@ -111,6 +135,7 @@ impl<E: ParentElement + Styled> ContextMenu<E> {
             anchor: Anchor::TopLeft,
             _ignore_style: StyleRefinement::default(),
             keyboard: KeyboardTrigger::default(),
+            left_click: false,
         }
     }
 
@@ -441,11 +466,13 @@ impl<E: ParentElement + Styled + IntoElement + 'static> Element for ContextMenu<
 
         // Register before child paint so bubbling reaches the innermost
         // trigger first, after its input has had a chance to take focus.
+        let left_click = self.left_click;
         window.on_mouse_event({
             let trigger = trigger.clone();
             move |event: &MouseDownEvent, phase, window, cx| {
                 if phase.bubble()
-                    && event.button == MouseButton::Right
+                    && (event.button == MouseButton::Right
+                        || left_click && event.button == MouseButton::Left)
                     && trigger.hitbox.is_hovered(window)
                 {
                     cx.stop_propagation();
@@ -777,6 +804,56 @@ mod tests {
             received.get(),
             "Shift+F10 must open the menu, and its item run"
         );
+    }
+
+    /// `on_left_click`: a plain click opens the menu too, and its item runs.
+    struct LeftClickRoot {
+        received: Rc<Cell<bool>>,
+    }
+
+    impl Render for LeftClickRoot {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let received = self.received.clone();
+            div()
+                .size_full()
+                .on_action(move |_: &RemoveTab, _, _| received.set(true))
+                .child(
+                    div()
+                        .id("tab")
+                        .w(px(100.))
+                        .h(px(30.))
+                        .context_menu(|menu, _, _| menu.menu("Close", Box::new(RemoveTab)))
+                        .on_left_click(),
+                )
+        }
+    }
+
+    #[gpui::test]
+    fn a_left_click_opens_the_menu_when_asked_to(cx: &mut TestAppContext) {
+        cx.update(|cx| crate::init(cx));
+        let received = Rc::new(Cell::new(false));
+        let (_, cx) = cx.add_window_view({
+            let received = received.clone();
+            move |_, _| LeftClickRoot { received }
+        });
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+        });
+        cx.simulate_event(MouseDownEvent {
+            button: MouseButton::Left,
+            position: point(px(50.), px(15.)),
+            modifiers: Default::default(),
+            click_count: 1,
+            first_mouse: false,
+        });
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+        });
+        cx.simulate_keystrokes("down enter");
+        cx.run_until_parked();
+
+        assert!(received.get());
     }
 
     const CONTEXT: &str = "context_menu_test";

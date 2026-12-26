@@ -141,6 +141,15 @@ fn message_locations(content: &MessageContent) -> Vec<GeoLocation> {
             .iter()
             .filter_map(|option| option.media.as_ref()?.place())
             .collect(),
+        MessageContent::RichMessage(rich) => {
+            let mut places = Vec::new();
+            crate::rich::visit_rich(&rich.blocks, &mut |piece| {
+                if let crate::rich::RichPiece::Place(place) = piece {
+                    places.push(place);
+                }
+            });
+            places
+        }
         _ => Vec::new(),
     }
 }

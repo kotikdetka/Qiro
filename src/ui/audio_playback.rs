@@ -225,6 +225,7 @@ impl QiroApp {
         let track = Track {
             id: message_id,
             chat: Some(chat_id),
+            file: None,
             meta: Some(meta),
             length: Some(duration_secs.max(0.0)),
             slider: Some(slider),
@@ -611,6 +612,7 @@ impl QiroApp {
                 .or_else(|| self.active_position_secs());
             SeekBarView {
                 slider: self.playback.seek_slider().cloned(),
+                file: self.playback.active.track().and_then(|track| track.file),
                 display_secs: display.unwrap_or(0.0),
                 duration_secs,
                 is_playing: self.is_playing(),
@@ -625,18 +627,13 @@ impl QiroApp {
             }
         } else {
             SeekBarView {
-                slider: None,
                 display_secs: self
                     .playback
                     .positions
                     .get(&ChatMessage::new(chat_id, message_id))
                     .copied()
                     .unwrap_or(0.0),
-                duration_secs,
-                is_playing: false,
-                error: None,
-                hover: None,
-                dragging: false,
+                ..SeekBarView::idle(duration_secs)
             }
         }
     }
@@ -651,6 +648,7 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) {
         if self.playback.active.voice() == Some(message_id)
+            && self.playback.active.plays_file(file_id)
             && self
                 .playback
                 .active
@@ -694,6 +692,7 @@ impl QiroApp {
         // A saved track (negative id) is the same row from any chat's
         // profile; a message's row is active only in its own chat.
         if self.playback.active.audio() == Some(message_id)
+            && self.playback.active.plays_file(file_id)
             && (message_id.0 < 0
                 || self
                     .playback
@@ -783,13 +782,26 @@ impl QiroApp {
             cx.notify();
             return;
         };
-        let offset = self
-            .playback
-            .positions
-            .get(&ChatMessage::new(chat, message))
-            .copied()
-            .unwrap_or(0.0);
+        let key = ChatMessage::new(chat, message);
+        // Another track of the same (rich) message starts from its start.
+        if let Some(track) = self.playback.active.track()
+            && track.id == message
+            && track.chat == Some(chat)
+            && !self.playback.active.plays_file(file)
+        {
+            self.playback.positions.remove(&key);
+        }
+        let offset = self.playback.positions.get(&key).copied().unwrap_or(0.0);
         let playing = self.begin_track_playback(kind, chat, message, duration, offset, &safe, cx);
+        if let Some(track) = self.playback.active.track_mut() {
+            track.file = Some(file);
+        }
+        // A rich message holds several tracks: the file tells which one's
+        // title this is.
+        let meta = self.track_meta_for(chat, message, kind);
+        if let Some(track) = self.playback.active.track_mut() {
+            track.meta = Some(meta);
+        }
         if kind == PlaybackKind::Voice && !listened {
             self.mark_voice_opened(chat, message);
         }

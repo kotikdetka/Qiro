@@ -8,6 +8,7 @@ use super::*;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::*;
+use qiro::call_link::OfferMode;
 use qiro::ids::{ChatId, MessageId};
 use qiro::lang::{keys, tr, tr_with};
 use qiro::telegram::envelope::MessageSender;
@@ -32,25 +33,17 @@ impl QiroApp {
             .and_then(|c| c.video_chat.clone())
             .map(|vc| vc.group_call_id);
         if let Some(group_call_id) = group_call_id {
-            // A live stream joins in its window once it is tracked.
-            self.note_stream_join_intent(StreamJoinIntent::Call(group_call_id));
+            let joining = self.group_call_screen.joining_call();
             if let Some(live) = self.live.as_mut() {
-                let note = match live.driver.fetch_group_call(group_call_id) {
-                    Ok(_) => StatusNote::silent(tr(keys::Q_AV_JOINING_VOICE_CHAT)),
-                    Err(_) => {
-                        // Nothing was asked for, so nothing will track the
-                        // call: the wish must not join it later.
-                        self.group_call_screen.clear_stream_wish();
-                        StatusNote::error(tr(keys::Q_AV_COULDNT_REACH_THE_VOICE_CHAT))
-                    }
-                };
-                self.screen
-                    .connection
-                    .set_note_for(&self.screen.windows, note);
-            } else if let Some(session) = self.demo_session.as_mut() {
+                // The Calls tab's Join: it asks before leaving another call,
+                // and joins once the call is tracked (Telegram Desktop's
+                // `startOrJoinGroupCall`, `JoinConfirm::IfNowInAnother`).
+                let step = live.driver.join_listed_call(chat_id, false, joining);
+                self.show_call_offer(step, false, OfferMode::Join, cx);
+            } else if self.demo_session.is_some() {
                 // Screenshot demo: no live TDLib — the fixture already
                 // tracks the call; just surface the overlay.
-                let _ = session;
+                self.note_stream_join_intent(StreamJoinIntent::Join(group_call_id));
                 self.set_note(StatusNote::silent(tr(
                     keys::Q_AV_SCREENSHOT_DEMO_VOICE_CHAT_NO,
                 )));

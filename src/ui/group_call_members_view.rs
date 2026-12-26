@@ -11,7 +11,7 @@ use gpui_kit::*;
 use std::ops::Range;
 use std::time::Instant;
 
-pub(super) const ROW_HEIGHT: f32 = 56.;
+pub(super) const ROW_HEIGHT: f32 = 52.;
 
 const OVERSCAN_ROWS: usize = 2;
 

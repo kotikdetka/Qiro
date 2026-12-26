@@ -85,6 +85,7 @@ mod history_trim;
 mod history_types;
 mod info_types;
 mod kept_copies;
+pub use kept_copies::full_text as kept_text;
 mod login_url;
 mod logout_notes;
 mod map_thumbs;

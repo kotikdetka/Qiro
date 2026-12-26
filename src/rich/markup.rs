@@ -263,6 +263,7 @@ fn block_to_markup(block: &RichBlock) -> Option<String> {
         RichBlock::Photo { caption, .. } | RichBlock::Video { caption, .. } => {
             nonempty_lines(&[caption])
         }
+        RichBlock::Received { flat, .. } => block_to_markup(flat),
         RichBlock::ButtonRow { .. } | RichBlock::Empty | RichBlock::Unsupported { .. } => None,
     }
 }

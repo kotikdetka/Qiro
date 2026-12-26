@@ -7,6 +7,7 @@ use crate::ids::AccountKey;
 use crate::platform::MemorySecretStore;
 use crate::state::Session;
 use crate::telegram::client::copy_and_parse;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 use crate::webauthn::Assertion;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -20,6 +21,7 @@ struct Parts {
     seq: AtomicU64,
 }
 
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 const OPTIONS: &str = r#"{"publicKey":{"challenge":"AQID","rpId":"telegram.org","timeout":60000,"userVerification":"preferred"}}"#;
 
 fn feed(p: &mut Parts, json: Value) {
@@ -75,6 +77,7 @@ fn on_qr_screen() -> Parts {
     p
 }
 
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn assertion(user_handle: &[u8]) -> Assertion {
     Assertion {
         credential_id: vec![9, 9, 9],

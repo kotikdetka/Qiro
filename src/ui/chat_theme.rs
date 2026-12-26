@@ -379,8 +379,6 @@ pub fn danger_pale() -> Rgba {
 pub fn danger_dark() -> Rgba {
     pick(0xd44a3a, 0x8c1d18, None)
 }
-/// Bot keyboard buttons with a style (Qiro `botKbPrimaryBg` /
-/// `botKbSuccessBg` / `botKbDangerBg`): solid fills under white text.
 // --- window buttons (macOS traffic lights, the same in every theme) ---
 #[inline]
 pub fn window_dot_close() -> Rgba {
@@ -394,17 +392,32 @@ pub fn window_dot_minimize() -> Rgba {
 pub fn window_dot_zoom() -> Rgba {
     pick(0x28c840, 0x28c840, None)
 }
+// --- bot keyboard buttons with a style: tinted plates under white text ---
+/// Under a message (`msgBotKbPrimaryBg`), over the wallpaper.
 #[inline]
-pub fn bot_kb_primary() -> Rgba {
-    pick(0x2a6fa8, 0x2a6fa8, None)
+pub fn inline_kb_primary() -> Rgba {
+    pick_a(0x378eaeb3, 0x378eaeb3, None)
 }
 #[inline]
-pub fn bot_kb_success() -> Rgba {
-    pick(0x4b9e45, 0x4b9e45, None)
+pub fn inline_kb_success() -> Rgba {
+    pick_a(0x489d38b3, 0x489d38b3, None)
 }
 #[inline]
-pub fn bot_kb_danger() -> Rgba {
-    pick(0xc94545, 0xc94545, None)
+pub fn inline_kb_danger() -> Rgba {
+    pick_a(0xc9543eb3, 0xc9543eb3, None)
+}
+/// Under the message field (`botKbPrimaryBg`).
+#[inline]
+pub fn reply_kb_primary() -> Rgba {
+    pick_a(0x298acfcc, 0x298acfcc, None)
+}
+#[inline]
+pub fn reply_kb_success() -> Rgba {
+    pick_a(0x61c752cc, 0x61c752cc, None)
+}
+#[inline]
+pub fn reply_kb_danger() -> Rgba {
+    pick_a(0xe05356cc, 0xe05356cc, None)
 }
 #[inline]
 pub fn danger_bg() -> Rgba {

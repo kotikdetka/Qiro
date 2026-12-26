@@ -641,6 +641,21 @@ impl QiroApp {
                 }
             );
         }
+        if !qiro::kept_history::edits_of(chat_id.0, message_id.0).is_empty() {
+            item!(
+                order::WHAT_CHANGED,
+                gpui_kit::assets::IconName::Pencil,
+                "menu-what-changed",
+                tr(keys::Q_EXTRAS_WHAT_CHANGED),
+                this,
+                _window,
+                cx,
+                {
+                    this.close_message_menu();
+                    this.open_what_changed(chat_id, message_id, cx);
+                }
+            );
+        }
         // B4: stopPoll (schema 1.8.67 line 12953) — TGX `StopPollWarn`
         // shows Stop Poll / Stop Quiz only for open polls with
         // `messageProperties.can_be_edited` (schema line 12951); client
@@ -867,7 +882,6 @@ impl QiroApp {
         }
         rows.extend(self.menu_emoji_pack_rows(&message, cx));
         let mut audience_rows = self.menu_audience_rows(chat_id, &message, cx);
-        self.add_origin_rows(&mut audience_rows, chat_id, &message);
         audience_rows.extend(self.menu_author_row(chat_id, message_id, cx));
         if !audience_rows.is_empty() {
             rows.push(menu_separator(order::AUDIENCE - 1));

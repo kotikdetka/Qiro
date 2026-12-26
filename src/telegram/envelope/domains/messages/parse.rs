@@ -1,6 +1,6 @@
 //! Parses TDLib objects for history, sending, editing, reactions, polls, translation and message menus.
 use crate::ids::{ChatId, MessageId};
-use crate::rich::parse_rich_message;
+use crate::rich::parse_shown_rich_message;
 use crate::telegram::envelope::*;
 use serde_json::Value;
 
@@ -97,11 +97,13 @@ pub(crate) fn parse_messages_payload(
             // Schema: `ephemeral_content` may be explicit null ("none") —
             // that clears the stored ephemeral content. Only a missing or
             // mistyped field is a parse error.
-            let ephemeral = match value.get("ephemeral_content") {
+            let (ephemeral, files) = match value.get("ephemeral_content") {
                 None => return Err(ParseError::MissingField),
-                Some(v) if v.is_null() => None,
+                Some(v) if v.is_null() => (None, Vec::new()),
                 Some(v) => {
-                    Some(parse_ephemeral_message_content(Some(v)).ok_or(ParseError::MissingField)?)
+                    let (ephemeral, files) =
+                        parse_ephemeral_message_content(Some(v)).ok_or(ParseError::MissingField)?;
+                    (Some(ephemeral), files)
                 }
             };
             Ok(EnvelopePayload::Messages(
@@ -109,6 +111,7 @@ pub(crate) fn parse_messages_payload(
                     chat_id: ChatId(int53(value.get("chat_id"))?),
                     message_id: MessageId(int53(value.get("message_id"))?),
                     ephemeral,
+                    files,
                 },
             ))
         }
@@ -198,8 +201,9 @@ pub(crate) fn parse_messages_payload(
             ))
         }
         "richMessage" => {
-            let (blocks, is_full) = parse_rich_message(value);
+            let (blocks, is_full, files) = parse_shown_rich_message(value);
             Ok(EnvelopePayload::Messages(MessagesPayload::RichMessage {
+                files,
                 rich: RichMessageContent {
                     blocks,
                     is_full,
@@ -210,9 +214,10 @@ pub(crate) fn parse_messages_payload(
         // MED4: `webPageInstantView` (schema:4377) — same `blocks` /
         // `is_full` shape as `richMessage`, so the M2 parser applies.
         "webPageInstantView" => {
-            let (blocks, is_full) = parse_rich_message(value);
+            let (blocks, is_full, files) = parse_shown_rich_message(value);
             Ok(EnvelopePayload::Messages(
                 MessagesPayload::WebPageInstantView {
+                    files,
                     // An Instant View page is never quoted.
                     rich: RichMessageContent {
                         blocks,

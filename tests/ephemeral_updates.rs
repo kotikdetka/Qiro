@@ -45,6 +45,7 @@ fn update_message_ephemeral_content_is_typed() {
             chat_id,
             message_id,
             ephemeral,
+            ..
         }) => {
             assert_eq!(chat_id.0, 11);
             assert_eq!(message_id.0, 102);

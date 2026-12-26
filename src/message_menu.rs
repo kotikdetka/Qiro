@@ -53,6 +53,8 @@ pub mod order {
     /// Qiro's "Message Info" follows the post link (`ui/extras/message_info.rs`),
     /// where mokaGram puts it.
     pub const MESSAGE_INFO: u8 = 52;
+    /// Qiro's "What Changed" of an edited message (`ui/extras/what_changed.rs`).
+    pub const WHAT_CHANGED: u8 = 54;
     pub const FORWARD: u8 = 55;
     /// "Add Offer" follows Forward (tdesktop `AddOfferAction`).
     pub const ADD_OFFER: u8 = 56;

@@ -395,7 +395,8 @@ impl Session {
     }
 
     /// Phase C3a: `updateGroupCallParticipants`. Drops user participants
-    /// not in the reported id list. Chat senders (`MessageSender::Chat`)
+    /// not in the reported id list, and lists the ones nothing else is known
+    /// about yet (the schema asks for them to be shown). Chat senders (`MessageSender::Chat`)
     /// are kept — the update only carries user ids, so chat senders
     /// can't be verified against it.
     pub(crate) fn accept_group_call_participants_update(
@@ -406,13 +407,17 @@ impl Session {
         let Some(tracked) = self.calls.group_call_mut(group_call_id) else {
             return;
         };
-        tracked
-            .participants
-            .edit()
-            .retain(|p| match p.participant_id {
-                MessageSender::User { user_id } => participant_user_ids.contains(&user_id),
-                MessageSender::Chat { .. } => true,
-            });
+        let participants = tracked.participants.edit();
+        participants.retain(|p| match p.participant_id {
+            MessageSender::User { user_id } => participant_user_ids.contains(&user_id),
+            MessageSender::Chat { .. } => true,
+        });
+        for &user_id in participant_user_ids {
+            let sender = MessageSender::User { user_id };
+            if !participants.iter().any(|p| p.participant_id == sender) {
+                participants.push(ParsedGroupCallParticipant::unknown(sender));
+            }
+        }
         tracked.sort_participants();
     }
 

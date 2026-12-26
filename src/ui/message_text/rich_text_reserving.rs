@@ -42,26 +42,29 @@ pub(super) fn rich_part_line(
     part: RichPart,
     text: &str,
     entities: &[TextEntity],
-    msg_key: (i64, u64),
-    revealed: &super::revealed::Revealed,
     font: Pixels,
+    look: &RichLook,
     cx: &mut Context<QiroApp>,
 ) -> AnyElement {
-    text_at(
+    let line = text_at(
         part.first_run(),
         text,
         entities,
-        msg_key,
+        look.msg_key,
         false,
-        revealed,
+        look.revealed,
         font,
-        // Instant View richText* has no custom emoji entities
-        // (richTextCustomEmoji degrades to alternative_text).
-        &HashMap::new(),
-        &HashMap::new(),
+        look.emoji,
+        look.layered,
         None,
         cx,
-    )
+    );
+    // Every text of the message has the same id inside.
+    div()
+        .id(("rich-part", part.first_run()))
+        .min_w_0()
+        .child(line)
+        .into_any_element()
 }
 
 /// Which text of a rich message this is: a block, and within it a list item
@@ -729,37 +732,20 @@ fn preview_frame(
 
 /// M2: render a `messageRichMessage` (schema 1.8.67, line 5143) as a stack
 /// of `pageBlock*` elements. Styled text reuses `rich_text_line` (M1
-/// entities); inline buttons and button rows reuse
-/// `inline_keyboard_button` (URL / callback / switchInline / copy
-/// handlers — the same honest tap behavior as reply-markup keyboards).
+/// entities); buttons press like the ones of a keyboard (`rich_button`).
 /// A partial message (`is_full == false`, schema line 123) offers a
 /// "Load full message" button that fetches the rest via
 /// `getFullRichMessage` instead of pretending to be complete.
 pub(in crate::ui) fn message_rich_block(
-    msg_key: (i64, u64),
-    chat_id: ChatId,
-    message_id: MessageId,
     rich: &qiro::telegram::envelope::RichMessageContent,
-    revealed: &super::revealed::Revealed,
+    look: &RichLook,
     // Whether "Load full message" of this message is out (the button waits).
     loading_full: bool,
-    // Settings → Appearance: message font size.
-    font: Pixels,
     cx: &mut Context<QiroApp>,
 ) -> AnyElement {
-    let row_id = msg_key.1;
-    let mut stack = div()
-        .id(format!("msg-rich-block-{row_id}"))
-        .flex()
-        .flex_col()
-        .gap_2();
-    for (index, block) in rich.blocks.iter().enumerate() {
-        if let Some(child) = rich_block_element(
-            index, block, msg_key, chat_id, message_id, revealed, font, cx,
-        ) {
-            stack = stack.child(child);
-        }
-    }
+    let (chat_id, message_id) = (look.chat_id, look.message_id);
+    let row_id = look.msg_key.1;
+    let mut stack = rich_stack(&rich.blocks, 0, look, cx).id(format!("msg-rich-block-{row_id}"));
     if !rich.is_full {
         stack = stack.child(
             Button::new(format!("rich-load-full-{row_id}"))

@@ -127,6 +127,12 @@ impl QiroApp {
                     new_window: self.can_open_chat_window(c),
                     in_topic: session.is_some_and(|s| s.open_forum_topic().is_some()),
                     can_manage: live && manage_target.is_some(),
+                    can_post_story: live
+                        && (self.can_post_story_to(c.id)
+                            || private_user.is_some()
+                                && private_user == session.and_then(|s| s.my_user_id)),
+                    keeps_history: self.chat_prefs.history.save_deleted
+                        || self.chat_prefs.history.save_edited,
                     ghost_hides_read: self.chat_prefs.ghost.may_hide_read(),
                     is_direct_messages: session
                         .is_some_and(|s| s.direct_messages_role(c.id).is_some()),
@@ -223,6 +229,8 @@ impl QiroApp {
                     self.open_profile_manage(target, window, cx);
                 }
             }
+            HeaderEntry::PostStory => self.start_new_story(chat_id, None, window, cx),
+            HeaderEntry::KeptHistory => self.open_kept_box(chat_id, cx),
             HeaderEntry::Boost(_) => self.open_boost_box_for(chat_id, cx),
             HeaderEntry::Statistics => {
                 self.open_info_panel_target(InfoPanelTarget::Statistics(chat_id.0), window, cx);
@@ -263,20 +271,19 @@ impl QiroApp {
 /// Qiro's ⋮ order leads (Notifications, Info, Boost, Poll, Theme,
 /// Export); Qiro's other entries follow in `header_entries`' order.
 /// mokaGram puts "Go to start" after Info and "Manage" after it.
-/// shortcut: "Post Story" and the deleted history / Ghost rows have no
-/// entry yet; rank them here once they do.
 fn qiro_order(mut entries: Vec<HeaderEntry>) -> Vec<HeaderEntry> {
     entries.sort_by_key(|entry| match entry {
         HeaderEntry::Mute => 0,
         HeaderEntry::ViewProfile(_) => 1,
         HeaderEntry::ToStart => 2,
         HeaderEntry::Manage => 3,
-        HeaderEntry::Boost(_) => 4,
-        HeaderEntry::CreatePoll => 5,
-        HeaderEntry::Wallpaper => 6,
-        // Stable sort: Ghost stays right after Export, as in mokaGram.
-        HeaderEntry::Export | HeaderEntry::GhostRead => 7,
-        _ => 8,
+        HeaderEntry::PostStory => 4,
+        HeaderEntry::Boost(_) => 5,
+        HeaderEntry::CreatePoll => 6,
+        HeaderEntry::Wallpaper => 7,
+        // Stable sort: the kept history and Ghost stay right after Export.
+        HeaderEntry::Export | HeaderEntry::KeptHistory | HeaderEntry::GhostRead => 8,
+        _ => 9,
     });
     entries
 }
@@ -291,6 +298,8 @@ fn entry_icon(entry: HeaderEntry, muted: bool, archived: bool) -> IconName {
         HeaderEntry::ViewProfile(_) => IconName::CircleUser,
         HeaderEntry::ToStart => IconName::ArrowUp,
         HeaderEntry::Manage => IconName::Settings,
+        HeaderEntry::PostStory => IconName::CirclePlus,
+        HeaderEntry::KeptHistory => IconName::RotateCcwClock,
         HeaderEntry::ViewAsTopics => IconName::List,
         HeaderEntry::Boost(_) => IconName::Gem,
         HeaderEntry::CreatePoll => IconName::ChartBar,
@@ -341,6 +350,8 @@ fn entry_label(
         ),
         HeaderEntry::ToStart => (tr(keys::Q_CHAT_GO_TO_START), None),
         HeaderEntry::Manage => (tr(keys::PROFILE_ACTION_SHORT_MANAGE), None),
+        HeaderEntry::PostStory => (tr(keys::STORY_POST_BUTTON), None),
+        HeaderEntry::KeptHistory => (tr(keys::Q_EXTRAS_KEPT_HISTORY), None),
         HeaderEntry::Boost(label) => (label, None),
         HeaderEntry::CreatePoll => (tr(keys::Q_CHAT_CREATE_POLL), None),
         HeaderEntry::Wallpaper => (tr(keys::CHAT_THEME_WALLPAPER), None),

@@ -135,6 +135,22 @@ impl QiroApp {
                         subtitle: audio.performer.clone(),
                     };
                 }
+                // A rich message names its playing track by the file.
+                if let MessageContent::RichMessage(rich) = &m.content
+                    && let Some(audio) = qiro::rich::rich_audio(
+                        &rich.blocks,
+                        self.playback.active.track().and_then(|track| track.file),
+                    )
+                {
+                    return TrackMeta {
+                        title: [&audio.title, &audio.file_name]
+                            .into_iter()
+                            .find(|t| !t.trim().is_empty())
+                            .cloned()
+                            .unwrap_or_else(|| tr(keys::Q_AV_AUDIO).into()),
+                        subtitle: audio.performer.clone(),
+                    };
+                }
                 TrackMeta {
                     title: tr(keys::Q_AV_AUDIO).into(),
                     subtitle: String::new(),

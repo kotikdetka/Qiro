@@ -55,7 +55,8 @@ pub use group_thumbs::{
     GroupStrip, GroupThumb, ThumbFrame, ViewerGroup, group_strip, strip_frames, thumb_file_ids,
 };
 pub use items::{
-    collect_media_items, poll_option_viewer_item, profile_photo_items, timed_viewer_item,
+    collect_media_items, poll_option_viewer_item, profile_photo_items, rich_viewer_item,
+    timed_viewer_item,
 };
 pub use placement::{
     CONTROLLER_MARGIN, ControllerPlace, ControllerSpot, ScreenCover, ViewRect, clamp_offset,

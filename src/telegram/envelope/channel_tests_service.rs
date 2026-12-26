@@ -125,7 +125,7 @@ fn rich_message_parsed_with_blocks() {
     };
     assert_eq!(text, "pick one");
     assert_eq!(entities.len(), 1);
-    let crate::rich::RichBlock::ButtonRow { buttons } = &rich.blocks[2] else {
+    let crate::rich::RichBlock::ButtonRow { buttons, .. } = &rich.blocks[2] else {
         panic!("expected button row");
     };
     assert_eq!(buttons.len(), 1);

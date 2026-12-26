@@ -315,6 +315,9 @@ struct TooltipTrigger {
     bounds: Bounds<Pixels>,
 }
 
+/// Builds a tooltip's view when it shows.
+pub(crate) type TooltipBuilder = Rc<dyn Fn(&mut Window, &mut App) -> AnyView>;
+
 pub(crate) trait ManagedTooltipExt:
     StatefulInteractiveElement + crate::ElementExt + Sized
 {
@@ -339,7 +342,20 @@ pub(crate) trait ManagedTooltipExt:
         show_delay: Option<Duration>,
         build_tooltip: impl Fn(&mut Window, &mut App) -> AnyView + 'static,
     ) -> Self {
-        let build_tooltip = Rc::new(build_tooltip);
+        let build_tooltip: TooltipBuilder = Rc::new(build_tooltip);
+        self.managed_tooltip_chosen(preferred_placement, show_delay, move |_, _, _| {
+            Some(build_tooltip.clone())
+        })
+    }
+
+    /// QIRO: `choose` picks the tooltip as the pointer enters, from the
+    /// trigger's width; `None` shows nothing.
+    fn managed_tooltip_chosen(
+        self,
+        preferred_placement: Option<Placement>,
+        show_delay: Option<Duration>,
+        choose: impl Fn(Pixels, &mut Window, &mut App) -> Option<TooltipBuilder> + 'static,
+    ) -> Self {
         let trigger = Rc::new(RefCell::new(TooltipTrigger::default()));
         let trigger_writer = trigger.clone();
 
@@ -371,6 +387,14 @@ pub(crate) trait ManagedTooltipExt:
                 if *hovered && WindowState::is_tooltip_trigger_pressed(bounds, window, cx) {
                     return;
                 }
+                let build = if *hovered {
+                    match choose(bounds.size.width, window, cx) {
+                        Some(build) => Some(build),
+                        None => return,
+                    }
+                } else {
+                    None
+                };
                 if let Some(overlay) = WindowState::tooltip_overlay_for_trigger(
                     id,
                     trigger.lifetime.clone(),
@@ -378,9 +402,8 @@ pub(crate) trait ManagedTooltipExt:
                     window,
                     cx,
                 ) {
-                    if *hovered {
+                    if let Some(build) = build {
                         overlay.update(cx, |o: &mut BaseTooltipOverlay, cx| {
-                            let build = build_tooltip.clone();
                             let request = BaseTooltipRequest::new(bounds, move |window, cx| {
                                 build(window, cx)
                             });

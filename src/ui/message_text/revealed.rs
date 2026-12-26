@@ -3,7 +3,7 @@
 //! and a quote that start at the same run never share an entry.
 #![deny(clippy::indexing_slicing)]
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// `(chat id, message id, run index, is-caption block)`. Message ids are
 /// only unique within a chat, so the chat id is part of the key.
@@ -13,6 +13,8 @@ pub(in crate::ui) type RunKey = (i64, u64, u64, bool);
 pub(in crate::ui) struct Revealed {
     spoilers: HashSet<RunKey>,
     quotes: HashSet<RunKey>,
+    /// The picture each slideshow is on; the first one has no entry.
+    slides: HashMap<RunKey, usize>,
 }
 
 impl Revealed {
@@ -28,6 +30,14 @@ impl Revealed {
     /// The quote starting at run `key.2` is expanded.
     pub(in crate::ui) fn quote_expanded(&self, key: &RunKey) -> bool {
         self.quotes.contains(key)
+    }
+
+    pub(in crate::ui) fn slide(&self, key: &RunKey) -> usize {
+        self.slides.get(key).copied().unwrap_or(0)
+    }
+
+    pub(in crate::ui) fn show_slide(&mut self, key: RunKey, index: usize) {
+        self.slides.insert(key, index);
     }
 
     pub(in crate::ui) fn toggle_quote(&mut self, key: RunKey) {

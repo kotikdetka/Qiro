@@ -35,6 +35,7 @@ mod privacy_media;
 mod profile_actions;
 pub(crate) mod profile_cover;
 pub(crate) mod reaction_fixtures;
+mod rich_messages;
 mod rtl_text;
 mod scheduled_send;
 mod security;

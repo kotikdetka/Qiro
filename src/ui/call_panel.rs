@@ -407,6 +407,20 @@ fn demo_devices_menu(app: &QiroApp) -> Option<(ShownCall, DeviceMenuTarget)> {
     None
 }
 
+/// The microphone's button, before the answer and after it.
+fn mute_button(muted: bool, on_click: impl Fn(&mut App) + 'static, cx: &App) -> AnyElement {
+    let (icon, label, look) = if muted {
+        (
+            "call-mic-off",
+            tr(keys::CALL_UNMUTE_AUDIO),
+            ButtonLook::Active,
+        )
+    } else {
+        ("call-mic", tr(keys::CALL_MUTE_AUDIO), ButtonLook::Plain)
+    };
+    call_button("call-mute", icon, label, look, on_click, cx).into_any_element()
+}
+
 impl Render for CallPanel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         super::frame_clock::trace_slice_render("call-panel");
@@ -467,9 +481,9 @@ impl Render for CallPanel {
                 call_button(
                     "call-video",
                     if snap.camera_on {
-                        IconName::Video
+                        "call-camera"
                     } else {
-                        IconName::VideoOff
+                        "call-camera-off"
                     },
                     if snap.camera_on {
                         tr(keys::CALL_STOP_VIDEO)
@@ -482,60 +496,37 @@ impl Render for CallPanel {
                         ButtonLook::Active
                     },
                     act(QiroApp::toggle_call_camera),
+                    cx,
                 )
                 .into_any_element(),
                 call_button(
                     "call-decline",
-                    IconName::Phone,
+                    "call-discard",
                     tr(keys::CALL_DECLINE),
                     ButtonLook::Hangup,
                     act(QiroApp::hang_up_call),
+                    cx,
                 )
                 .into_any_element(),
                 call_button(
                     "call-accept",
-                    IconName::Phone,
+                    "call-answer",
                     tr(keys::CALL_ACCEPT),
                     ButtonLook::Answer,
                     act(QiroApp::accept_incoming_call),
+                    cx,
                 )
                 .into_any_element(),
+                mute_button(snap.muted, act(QiroApp::toggle_call_mute), cx),
             ],
             CallPhase::Active => {
-                let mut row = vec![
-                    call_button(
-                        "call-video",
-                        if snap.camera_on {
-                            IconName::Video
-                        } else {
-                            IconName::VideoOff
-                        },
-                        if snap.camera_on {
-                            tr(keys::CALL_STOP_VIDEO)
-                        } else {
-                            tr(keys::CALL_START_VIDEO)
-                        },
-                        if snap.camera_on {
-                            ButtonLook::Plain
-                        } else {
-                            ButtonLook::Active
-                        },
-                        act(QiroApp::toggle_call_camera),
-                    )
-                    .into_any_element(),
-                ];
-                if !row.is_empty() {
-                    let first = row.remove(0);
-                    row.insert(
-                        0,
-                        corner(first, "call-video-devices", DeviceMenuTarget::Camera, cx),
-                    );
-                }
+                // tdesktop's order: screen, camera, end, microphone, people.
+                let mut row = Vec::new();
                 if snap.can_share_screen {
                     row.push(
                         call_button(
                             "call-screen",
-                            IconName::ScreenShare,
+                            "call-present",
                             tr(keys::CALL_SCREENCAST),
                             if snap.screen_sharing {
                                 ButtonLook::Plain
@@ -543,33 +534,50 @@ impl Render for CallPanel {
                                 ButtonLook::Active
                             },
                             act(QiroApp::toggle_call_screen_share),
+                            cx,
                         )
                         .into_any_element(),
                     );
                 }
+                let video = call_button(
+                    "call-video",
+                    if snap.camera_on {
+                        "call-camera"
+                    } else {
+                        "call-camera-off"
+                    },
+                    if snap.camera_on {
+                        tr(keys::CALL_STOP_VIDEO)
+                    } else {
+                        tr(keys::CALL_START_VIDEO)
+                    },
+                    if snap.camera_on {
+                        ButtonLook::Plain
+                    } else {
+                        ButtonLook::Active
+                    },
+                    act(QiroApp::toggle_call_camera),
+                    cx,
+                )
+                .into_any_element();
+                row.push(corner(
+                    video,
+                    "call-video-devices",
+                    DeviceMenuTarget::Camera,
+                    cx,
+                ));
                 row.push(
                     call_button(
-                        "call-mute",
-                        if snap.muted {
-                            IconName::MicOff
-                        } else {
-                            IconName::Mic
-                        },
-                        if snap.muted {
-                            tr(keys::CALL_UNMUTE_AUDIO)
-                        } else {
-                            tr(keys::CALL_MUTE_AUDIO)
-                        },
-                        if snap.muted {
-                            ButtonLook::Active
-                        } else {
-                            ButtonLook::Plain
-                        },
-                        act(QiroApp::toggle_call_mute),
+                        "call-end",
+                        "call-discard",
+                        tr(keys::CALL_END_CALL),
+                        ButtonLook::Hangup,
+                        act(QiroApp::hang_up_call),
+                        cx,
                     )
                     .into_any_element(),
                 );
-                let mute = row.pop().unwrap_or_else(|| div().into_any_element());
+                let mute = mute_button(snap.muted, act(QiroApp::toggle_call_mute), cx);
                 row.push(corner(
                     mute,
                     "call-mute-devices",
@@ -580,24 +588,15 @@ impl Render for CallPanel {
                     row.push(
                         call_button(
                             "call-add-people",
-                            IconName::UserPlus,
+                            "call-add-people",
                             tr(keys::CALL_ADD_PEOPLE),
                             ButtonLook::Plain,
                             act(QiroApp::open_call_add_people),
+                            cx,
                         )
                         .into_any_element(),
                     );
                 }
-                row.push(
-                    call_button(
-                        "call-end",
-                        IconName::Phone,
-                        tr(keys::CALL_END_CALL),
-                        ButtonLook::Hangup,
-                        act(QiroApp::hang_up_call),
-                    )
-                    .into_any_element(),
-                );
                 row
             }
             CallPhase::BusyLine => {
@@ -606,15 +605,16 @@ impl Render for CallPanel {
                 vec![
                     call_button(
                         "call-cancel",
-                        IconName::Close,
+                        "call-cancel",
                         tr(keys::CALL_CANCEL),
                         ButtonLook::Active,
                         act(QiroApp::dismiss_call_summary),
+                        cx,
                     )
                     .into_any_element(),
                     call_button(
                         "call-redial",
-                        IconName::Phone,
+                        "call-answer",
                         tr(keys::CALL_REDIAL),
                         ButtonLook::Answer,
                         move |cx| {
@@ -622,6 +622,7 @@ impl Render for CallPanel {
                                 app.redial(user_id, is_video, cx);
                             });
                         },
+                        cx,
                     )
                     .into_any_element(),
                 ]
@@ -629,18 +630,20 @@ impl Render for CallPanel {
             CallPhase::ConferenceInvite => vec![
                 call_button(
                     "conference-decline",
-                    IconName::Phone,
+                    "call-discard",
                     tr(keys::CALL_DECLINE),
                     ButtonLook::Hangup,
                     act(QiroApp::decline_conference_invite),
+                    cx,
                 )
                 .into_any_element(),
                 call_button(
                     "conference-join",
-                    IconName::Phone,
+                    "call-answer",
                     tr(keys::GROUP_CALL_JOIN),
                     ButtonLook::Answer,
                     act(QiroApp::accept_conference_invite),
+                    cx,
                 )
                 .into_any_element(),
             ],

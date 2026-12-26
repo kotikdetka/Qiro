@@ -69,9 +69,10 @@ impl Toggle {
         }
     }
 
-    /// Set tooltip text for the toggle.
+    /// Set tooltip text for the toggle; an empty text shows none.
     pub fn tooltip(mut self, tooltip: impl Into<SharedString>) -> Self {
-        self.tooltip.text = Some((tooltip.into(), None));
+        let tooltip = tooltip.into();
+        self.tooltip.text = (!tooltip.is_empty()).then_some((tooltip, None));
         self
     }
 

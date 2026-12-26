@@ -688,6 +688,8 @@ impl QiroApp {
     fn instant_view_overlay_body(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let page = self.session()?.messages.instant_view.clone()?;
         let url = page.url.clone();
+        let session = self.session();
+        let media_roots = self.media_display_roots();
         Some(
             div()
                 .id("instant-view-overlay")
@@ -729,21 +731,37 @@ impl QiroApp {
                 )
                 .child(
                     div()
+                        .id("instant-view-page")
                         .flex_1()
+                        .min_h_0()
+                        .overflow_y_scroll()
                         .p_4()
                         .flex()
                         .flex_col()
                         .gap_2()
                         .child(div().text_xs().text_color(text_muted()).child(url))
                         .child(message_rich_block(
-                            (0, 0),
-                            ChatId(0),
-                            MessageId(0),
                             &page.rich,
-                            &crate::ui::message_text::revealed::Revealed::default(),
+                            &crate::ui::message_text::RichLook {
+                                msg_key: (0, 0),
+                                chat_id: ChatId(0),
+                                message_id: MessageId(0),
+                                revealed: &self.message_ui.revealed,
+                                font: self.msg_font(),
+                                emoji: &crate::ui::message_text::rich_emoji(
+                                    &page.rich.blocks,
+                                    session,
+                                    &media_roots,
+                                ),
+                                layered: &Default::default(),
+                                session,
+                                media_roots: &media_roots,
+                                outgoing: false,
+                                room: crate::ui::history::bubble_width::BubbleRoom::wide(true),
+                                track: None,
+                                inset: 0,
+                            },
                             false,
-                            // Settings → Appearance: message font size.
-                            self.msg_font(),
                             cx,
                         )),
                 )

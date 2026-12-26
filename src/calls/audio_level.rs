@@ -258,13 +258,6 @@ pub fn meter_width(count: usize) -> f32 {
     count as f32 * METER_LINE_WIDTH + (count as f32 - 1.0) * METER_LINE_SPACING
 }
 
-/// How far the mute button's halo reaches past the disc for a level
-/// (tdesktop's blobs grow from their rest radius to `kMaxLevel` 1.0):
-/// 6 px at rest, 20 px at full level.
-pub fn halo_reach(level: f32) -> f32 {
-    6.0 + 14.0 * level.clamp(0.0, 1.0)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -404,7 +397,5 @@ mod tests {
         assert_eq!(meter_lit_lines(0.1, 0), 0);
         assert_eq!(meter_width(44), 44.0 * 3.0 + 43.0 * 5.0);
         assert_eq!(meter_width(0), 0.0);
-        assert_eq!(halo_reach(0.0), 6.0);
-        assert_eq!(halo_reach(3.0), 20.0);
     }
 }

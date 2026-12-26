@@ -18,6 +18,7 @@ mod markup;
 mod parse;
 mod preview;
 mod quote;
+mod received;
 pub use draft::{RichDraft, text_has_markdown_structure};
 pub use input::*;
 pub use markup::*;
@@ -26,6 +27,7 @@ pub use preview::{MarkupBlocks, PreviewBlocks};
 pub use quote::{
     QuoteRichText, QuoteStyle, join_quote_texts, quote_rich_texts_display, rich_message_quote_texts,
 };
+pub use received::*;
 
 /// One page block, either parsed from an incoming `pageBlock*` or produced
 /// by the rich-text editor. Text is plain; `entities` carry the inline
@@ -82,6 +84,14 @@ pub enum RichBlock {
     },
     ButtonRow {
         buttons: Vec<InlineKeyboardButton>,
+        /// `None`: equal buttons over the whole width.
+        align: Option<RichAlign>,
+    },
+    /// A received block with more in it than the editor's kinds hold.
+    Received {
+        /// What copying, previews and "edit as draft" read.
+        flat: Box<RichBlock>,
+        shown: Box<ReceivedBlock>,
     },
     Divider,
     /// Invisible blocks (`pageBlockAnchor`) — parsed, renders nothing.
@@ -106,6 +116,7 @@ impl RichBlock {
             } => len(file_name) + len(caption),
             RichBlock::Photo { caption, .. } | RichBlock::Video { caption, .. } => len(caption),
             RichBlock::Table { rows } => rows.iter().flatten().map(|cell| len(cell)).sum(),
+            RichBlock::Received { flat, .. } => flat.text_char_len(),
             RichBlock::ButtonRow { .. }
             | RichBlock::Divider
             | RichBlock::Empty
@@ -128,6 +139,7 @@ impl RichBlock {
             RichBlock::Photo { caption, .. } | RichBlock::Video { caption, .. } => {
                 (!caption.is_empty()).then_some(caption.as_str())
             }
+            RichBlock::Received { flat, .. } => flat.preview_text(),
             _ => None,
         }
     }

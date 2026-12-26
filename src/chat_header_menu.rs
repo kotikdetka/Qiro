@@ -22,6 +22,8 @@ pub enum HeaderEntry {
     ViewAsTopics,
     /// tdesktop `addManageChat`: the group or channel's Edit box.
     Manage,
+    /// tdesktop `addPostStory`: a story of a channel one manages, or one's own.
+    PostStory,
     /// `lng_boost_group_button` / `lng_boost_channel_button`.
     Boost(&'static str),
     CreatePoll,
@@ -29,6 +31,9 @@ pub enum HeaderEntry {
     Wallpaper,
     ViewDiscussion,
     Export,
+    /// mokaGram `addMokagramHistory`: the chat's kept deleted messages and
+    /// earlier versions.
+    KeptHistory,
     /// mokaGram `addMokagramGhost`: read this chat as usual while Ghost
     /// hides reading, or hide it again.
     GhostRead,
@@ -86,6 +91,9 @@ pub struct HeaderFacts<'a> {
     pub in_topic: bool,
     /// tdesktop `EditPeerInfoBox::Available` for an admin or the owner.
     pub can_manage: bool,
+    pub can_post_story: bool,
+    /// Deleted messages or earlier versions are kept (`HistoryPrefs`).
+    pub keeps_history: bool,
     /// Ghost mode hides read receipts (`GhostPrefs::may_hide_read`).
     pub ghost_hides_read: bool,
     /// A channel's direct messages: tdesktop's `isMonoforum` drops Boost,
@@ -127,6 +135,9 @@ pub fn header_entries(facts: &HeaderFacts<'_>) -> Vec<HeaderEntry> {
     if facts.can_manage {
         out.push(HeaderEntry::Manage);
     }
+    if facts.can_post_story && !facts.in_topic && !facts.is_direct_messages {
+        out.push(HeaderEntry::PostStory);
+    }
     if let ChatKind::Supergroup { is_channel, .. } = facts.kind
         && !facts.is_direct_messages
     {
@@ -147,6 +158,9 @@ pub fn header_entries(facts: &HeaderFacts<'_>) -> Vec<HeaderEntry> {
     }
     if facts.exportable {
         out.push(HeaderEntry::Export);
+    }
+    if facts.keeps_history && !facts.in_topic {
+        out.push(HeaderEntry::KeptHistory);
     }
     if facts.ghost_hides_read && !facts.in_topic {
         out.push(HeaderEntry::GhostRead);
@@ -219,6 +233,8 @@ mod tests {
             new_window: false,
             in_topic: false,
             can_manage: false,
+            can_post_story: false,
+            keeps_history: false,
             ghost_hides_read: false,
             is_direct_messages: false,
         }
@@ -358,6 +374,8 @@ mod tests {
         f.auto_delete_ready = true;
         f.new_window = true;
         f.can_manage = true;
+        f.can_post_story = true;
+        f.keeps_history = true;
         assert_eq!(
             header_entries(&f),
             vec![
@@ -367,10 +385,12 @@ mod tests {
                 E::ToStart,
                 E::ViewAsTopics,
                 E::Manage,
+                E::PostStory,
                 E::Boost("Boost Group"),
                 E::CreatePoll,
                 E::ViewDiscussion,
                 E::Export,
+                E::KeptHistory,
                 E::Translate,
                 E::Report,
                 E::Archive,
@@ -398,12 +418,17 @@ mod tests {
     }
 
     #[test]
-    fn go_to_start_is_not_offered_in_a_topic() {
+    fn start_story_and_kept_history_are_not_offered_in_a_topic() {
         let kind = supergroup(false);
         let mut f = facts(&kind);
         assert!(header_entries(&f).contains(&E::ToStart));
         f.in_topic = true;
-        assert!(!header_entries(&f).contains(&E::ToStart));
+        f.can_post_story = true;
+        f.keeps_history = true;
+        let entries = header_entries(&f);
+        for entry in [E::ToStart, E::PostStory, E::KeptHistory] {
+            assert!(!entries.contains(&entry), "{entry:?}");
+        }
     }
 
     #[test]

@@ -112,16 +112,6 @@ pub(in crate::ui) fn video_badge(duration: String, muted: bool) -> Div {
         })
 }
 
-/// The accent ring over an unseen incoming round video.
-pub(super) fn unseen_ring(color: Hsla) -> Div {
-    div()
-        .absolute()
-        .inset_0()
-        .rounded_full()
-        .border_2()
-        .border_color(color)
-}
-
 /// A round video's duration, centered near its bottom; a dot while unseen.
 pub(super) fn note_duration_badge(duration: String, unseen: bool) -> Div {
     div()

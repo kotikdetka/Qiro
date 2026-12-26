@@ -513,7 +513,11 @@ impl QiroApp {
             &message.reply_markup,
             Some(qiro::telegram::envelope::ReplyMarkup::InlineKeyboard(_))
         );
-        if entities.is_empty() && !has_icons {
+        let rich = match &message.content {
+            MessageContent::RichMessage(rich) => &rich.blocks[..],
+            _ => &[],
+        };
+        if entities.is_empty() && !has_icons && rich.is_empty() {
             return out;
         }
         // Custom emoji drawn big are stickers of their own size.
@@ -527,7 +531,7 @@ impl QiroApp {
             return out;
         };
         // Inline button icons animate like the text's emoji.
-        let icons = match &message.reply_markup {
+        let mut icons: Vec<(i64, Hsla)> = match &message.reply_markup {
             Some(qiro::telegram::envelope::ReplyMarkup::InlineKeyboard(keyboard)) => keyboard
                 .rows
                 .iter()
@@ -541,6 +545,21 @@ impl QiroApp {
             _ => Vec::new(),
         };
         let text_ink = message_ink();
+        qiro::rich::visit_rich(rich, &mut |piece| match piece {
+            qiro::rich::RichPiece::Entities(entities) => {
+                icons.extend(entities.iter().filter_map(|entity| match entity.kind {
+                    TextEntityKind::CustomEmoji { custom_emoji_id } => {
+                        Some((custom_emoji_id, text_ink))
+                    }
+                    _ => None,
+                }));
+            }
+            qiro::rich::RichPiece::Button(button) if button.icon_custom_emoji_id != 0 => {
+                let ink = super::super::message_payments::keyboard_ink(button.style, cx);
+                icons.push((button.icon_custom_emoji_id, ink));
+            }
+            _ => {}
+        });
         // shortcut: one view per emoji id, so an emoji that takes the text
         // colour and stands both in the text and on a button (or on buttons
         // of two styles) keeps its first colour; key by ink if it ever shows.

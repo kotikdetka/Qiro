@@ -748,10 +748,9 @@ mod tests {
         let _ = fs::remove_dir_all(&target);
     }
 
+    #[cfg(unix)]
     #[test]
     fn secure_create_dir_replaces_symlink_without_following() {
-        #[cfg(not(unix))]
-        return;
         let victim = scratch("victim");
         let link = std::env::temp_dir().join(format!(
             "qiro-link-{}-{}",
@@ -761,7 +760,6 @@ mod tests {
                 .expect("time")
                 .as_nanos()
         ));
-        #[cfg(unix)]
         std::os::unix::fs::symlink(&victim, &link).unwrap();
         secure_create_dir(&link).unwrap();
         assert!(

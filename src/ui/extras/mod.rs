@@ -7,11 +7,13 @@ pub(in crate::ui) mod customize;
 mod deleted_page;
 mod deleted_page_demo;
 mod ghost_page;
+pub(in crate::ui) mod kept_box;
 mod streamer_page;
 mod tools_page;
 pub(in crate::ui) use tools_page::DcPing;
 pub(in crate::ui) mod message_info;
 pub(in crate::ui) mod pages;
+pub(in crate::ui) mod what_changed;
 
 use super::QiroApp;
 use super::settings_window::rows::{

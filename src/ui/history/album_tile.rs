@@ -75,7 +75,7 @@ pub(in crate::ui) fn album_tile(
             .into_any_element()
     } else {
         let media = plain_tile(
-            message,
+            &message.content,
             row_id,
             size,
             corners,
@@ -169,8 +169,8 @@ pub(in crate::ui) struct TileSelect {
 }
 
 /// The tile's picture and marks with no spoiler over them.
-fn plain_tile(
-    message: &HistoryMessage,
+pub(in crate::ui) fn plain_tile(
+    content: &MessageContent,
     row_id: u64,
     (w, h): (Pixels, Pixels),
     corners: MediaCorners,
@@ -186,7 +186,7 @@ fn plain_tile(
                 .and_then(|path| sandboxed_display_path(path, media_roots))
         })
     };
-    let (path, dims, minithumbnail, disc, duration) = match &message.content {
+    let (path, dims, minithumbnail, disc, duration) = match content {
         MessageContent::Photo(photo) => {
             let open_id = photo.open_file_id().unwrap_or(FileId(0));
             let path = photo_display_path(photo, files, media_roots);

@@ -7,10 +7,42 @@ use super::group_call_state::{JoinSent, StreamJoining};
 use super::group_call_stream_layout::{StreamJoinIntent, uses_stream_layout};
 use gpui_kit::*;
 use qiro::lang::{keys, tr};
+use qiro::state::ActiveGroupCall;
 use std::time::Duration;
 
 /// A join that neither lands nor reports an error gives up after this.
 const JOIN_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// What a pressed Join does with a voice chat that is now tracked (Telegram
+/// Desktop's `ChooseJoinAsProcess`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AutoJoin {
+    /// Who you may join as is still on its way.
+    Wait,
+    Join,
+    /// The window's own choice comes first: whom to join as, or a chat that
+    /// has not started.
+    Choose,
+}
+
+/// `asks`: a driver is there to ask whom you may join as.
+fn auto_join(call: &ActiveGroupCall, asks: bool) -> AutoJoin {
+    if call.scheduled_start_date > 0 {
+        return AutoJoin::Choose;
+    }
+    // Only a chat's call can be joined as someone else; an identity used
+    // here before is used again.
+    if !call.is_video_chat || call.join_as.is_some() {
+        return AutoJoin::Join;
+    }
+    let options = &call.join_as_options;
+    match options.data() {
+        Some(senders) if senders.len() > 1 => AutoJoin::Choose,
+        Some(_) => AutoJoin::Join,
+        None if asks && options.error().is_none() => AutoJoin::Wait,
+        None => AutoJoin::Join,
+    }
+}
 
 impl QiroApp {
     /// Join the tracked stream from its window: the Join button, or the
@@ -165,6 +197,10 @@ impl QiroApp {
             return;
         }
         let (id, stream, joined) = (call.id, uses_stream_layout(call), call.is_joined);
+        let auto = auto_join(call, self.live.is_some() && chat.is_some());
+        if !joined && matches!(intent, StreamJoinIntent::Join(_)) && auto == AutoJoin::Wait {
+            return;
+        }
         self.group_call_screen.clear_stream_wish();
         if joined {
             return;
@@ -172,7 +208,9 @@ impl QiroApp {
         match intent {
             StreamJoinIntent::Join(id) if stream => self.join_stream(id, cx),
             StreamJoinIntent::Join(_) => {
-                self.send_group_call_join();
+                if auto == AutoJoin::Join {
+                    self.send_group_call_join();
+                }
                 cx.notify();
             }
             StreamJoinIntent::Call(_) if stream => self.join_stream(id, cx),
@@ -193,5 +231,22 @@ impl QiroApp {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{AutoJoin, auto_join};
+    use qiro::state::ActiveGroupCall;
+
+    #[test]
+    fn a_pressed_join_asks_who_you_are_first() {
+        let mut call = ActiveGroupCall::fresh(1);
+        assert_eq!(auto_join(&call, true), AutoJoin::Join, "a conference");
+        call.is_video_chat = true;
+        assert_eq!(auto_join(&call, true), AutoJoin::Wait);
+        assert_eq!(auto_join(&call, false), AutoJoin::Join, "nobody to ask");
+        call.scheduled_start_date = 2_000_000_000;
+        assert_eq!(auto_join(&call, true), AutoJoin::Choose);
     }
 }

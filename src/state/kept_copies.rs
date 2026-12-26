@@ -11,7 +11,7 @@ use crate::state::history_types::HistoryMessage;
 use crate::telegram::MessageContent;
 use crate::telegram::envelope::{MessageSender, ParsedMessage, parse_message};
 
-fn full_text(content: &MessageContent) -> String {
+pub fn full_text(content: &MessageContent) -> String {
     match content {
         MessageContent::Text(text) => text.text.clone(),
         other => other.preview(),

@@ -204,22 +204,36 @@ impl Session {
     /// The display files of the custom emoji in `entities` that are known
     /// but not downloaded yet.
     fn custom_emoji_files_to_download(&self, entities: &[crate::text::TextEntity]) -> Vec<FileId> {
+        self.emoji_files_to_download(entities.iter().filter_map(|entity| match entity.kind {
+            TextEntityKind::CustomEmoji { custom_emoji_id } => Some(custom_emoji_id),
+            _ => None,
+        }))
+    }
+
+    fn emoji_files_to_download(&self, emoji: impl IntoIterator<Item = i64>) -> Vec<FileId> {
+        let stickers = &self.stickers.emoji.custom_emoji_stickers;
+        emoji
+            .into_iter()
+            .filter_map(|id| stickers.lookup(id)?.display_file_id())
+            .filter(|file_id| self.should_download(*file_id))
+            .collect()
+    }
+
+    /// The small pictures and emoji a rich message's blocks draw that are
+    /// not downloaded yet.
+    fn rich_files_to_download(&self, blocks: &[crate::rich::RichBlock]) -> Vec<FileId> {
+        use crate::rich::RichPiece;
         let mut ids = Vec::new();
-        for entity in entities {
-            let TextEntityKind::CustomEmoji { custom_emoji_id } = entity.kind else {
-                continue;
-            };
-            let resolved = self
-                .stickers
-                .emoji
-                .custom_emoji_stickers
-                .lookup(custom_emoji_id);
-            if let Some(file_id) = resolved.and_then(|s| s.display_file_id())
-                && self.should_download(file_id)
-            {
-                ids.push(file_id);
-            }
-        }
+        crate::rich::visit_rich(blocks, &mut |piece| {
+            ids.extend(match piece {
+                RichPiece::Media(content) => media_thumb(content),
+                RichPiece::Thumb(photo) => photo.thumb_size().map(|size| size.file_id),
+                RichPiece::Avatar(file_id) => Some(file_id),
+                RichPiece::Entities(_) | RichPiece::Button(_) | RichPiece::Place(_) => None,
+            });
+        });
+        ids.retain(|id| self.should_download(*id));
+        ids.extend(self.emoji_files_to_download(crate::rich::rich_custom_emoji_ids(blocks)));
         ids
     }
 
@@ -579,8 +593,14 @@ impl Session {
                         ids.extend(self.custom_emoji_files_to_download(&option.entities));
                     }
                 }
+                MessageContent::RichMessage(rich) => {
+                    ids.extend(self.rich_files_to_download(&rich.blocks));
+                }
                 _ => {}
             }
+        }
+        if let Some(page) = &self.messages.instant_view {
+            ids.extend(self.rich_files_to_download(&page.rich.blocks));
         }
         // The received-gifts dialog shows each gift's sticker.
         if self.payments.hub.received.is_open() {
@@ -671,11 +691,19 @@ impl Session {
             return Vec::new();
         };
         let mut ids = Vec::new();
-        for message in history.messages.values() {
-            if let Some((kind, file_id)) = auto_download_target(&message.content)
-                // A video or GIF comes when its row shows (`inline_video`) or
-                // is played: the loaded history can hold gigabytes of them.
-                && !matches!(kind, AutoDownloadKind::Video | AutoDownloadKind::Gif)
+        let page = self.messages.instant_view.as_ref();
+        let targets = history
+            .messages
+            .values()
+            .flat_map(|message| auto_download_targets(&message.content))
+            .chain(
+                page.into_iter()
+                    .flat_map(|page| rich_targets(&page.rich.blocks)),
+            );
+        for (kind, file_id) in targets {
+            // A video or GIF comes when its row shows (`inline_video`) or
+            // is played: the loaded history can hold gigabytes of them.
+            if !matches!(kind, AutoDownloadKind::Video | AutoDownloadKind::Gif)
                 && self.auto_download_file_allowed(chat_id, kind, file_id)
                 && self.should_download(file_id)
             {
@@ -729,9 +757,46 @@ impl Session {
     }
 }
 
+/// The thumbnail a media block draws before its file; none under a spoiler.
+fn media_thumb(content: &MessageContent) -> Option<FileId> {
+    match content {
+        MessageContent::Photo(photo) if !photo.is_secret && !photo.has_spoiler => {
+            Some(photo.thumb_size()?.file_id)
+        }
+        MessageContent::Video(video) if !video.is_secret && !video.has_spoiler => {
+            video.thumb_file_id()
+        }
+        MessageContent::Animation(animation) if !animation.is_secret && !animation.has_spoiler => {
+            animation.thumb_file_id()
+        }
+        MessageContent::Audio(audio) => audio.cover_file_id(),
+        MessageContent::Document(doc) => Some(doc.thumbnail.as_ref()?.file_id),
+        _ => None,
+    }
+}
+
+/// The files automatic download fetches for `content`: one, or one per
+/// media block of a rich message.
+pub(super) fn auto_download_targets(content: &MessageContent) -> Vec<(AutoDownloadKind, FileId)> {
+    match content {
+        MessageContent::RichMessage(rich) => rich_targets(&rich.blocks),
+        content => auto_download_target(content).into_iter().collect(),
+    }
+}
+
+fn rich_targets(blocks: &[crate::rich::RichBlock]) -> Vec<(AutoDownloadKind, FileId)> {
+    let mut targets = Vec::new();
+    crate::rich::visit_rich(blocks, &mut |piece| {
+        if let crate::rich::RichPiece::Media(content) = piece {
+            targets.extend(auto_download_target(content));
+        }
+    });
+    targets
+}
+
 /// The file automatic download fetches for `content`, with the media-type
 /// bit that allows it.
-pub(super) fn auto_download_target(content: &MessageContent) -> Option<(AutoDownloadKind, FileId)> {
+fn auto_download_target(content: &MessageContent) -> Option<(AutoDownloadKind, FileId)> {
     match content {
         MessageContent::Photo(photo) if !photo.is_secret && !photo.has_spoiler => {
             Some((AutoDownloadKind::Photo, photo.largest_size()?.file_id))

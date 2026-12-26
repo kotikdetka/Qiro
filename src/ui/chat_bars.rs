@@ -18,7 +18,7 @@ use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::ids::ChatId;
-use qiro::lang::{keys, tr, tr_with};
+use qiro::lang::{keys, tr, tr_with, trn_decimal};
 use qiro::local_time::{civil_local, day_label, hhmm, now_unix};
 use qiro::state::ChatCall;
 use qiro::state::JoinRequestFetch;
@@ -602,11 +602,13 @@ impl QiroApp {
     fn voice_chat_bar_body(&self, chat_id: ChatId, cx: &mut Context<Self>) -> Option<AnyElement> {
         let session = self.session()?;
         let chat = session.chats.get(&chat_id.0)?;
+        let id = chat.video_chat.as_ref()?.group_call_id;
+        // The one you're in has the window's own bar; another chat's stays.
         if session
             .calls
             .active_group_call
             .as_ref()
-            .is_some_and(|call| call.is_joined)
+            .is_some_and(|call| call.is_joined && call.id == id)
         {
             return None;
         }
@@ -615,7 +617,13 @@ impl QiroApp {
         } else {
             tr(keys::Q_CHAT_VOICE_CHAT)
         };
-        let sub = tr(keys::Q_CHAT_ACTIVE_NOW);
+        let sub = match session.calls.group_call_details.get(&id) {
+            Some(details) if details.participant_count > 0 => trn_decimal(
+                keys::Q_OPS_CALL_PARTICIPANTS,
+                i64::from(details.participant_count),
+            ),
+            _ => tr(keys::Q_CHAT_ACTIVE_NOW).to_string(),
+        };
         Some(
             self.bar_shell("voice-chat-bar", cx)
                 .child(
@@ -641,6 +649,9 @@ impl QiroApp {
                     Button::new("voice-chat-bar-join")
                         .label(tr(keys::Q_CHAT_JOIN))
                         .small()
+                        .primary()
+                        .h(px(26.))
+                        .rounded(px(13.))
                         .accessibility_label(tr(keys::Q_CHAT_JOIN_VOICE_CHAT))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.start_or_join_video_chat(chat_id, window, cx);

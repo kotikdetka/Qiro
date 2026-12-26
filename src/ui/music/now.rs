@@ -1,7 +1,7 @@
 //! «Сейчас играет»: the big cover with the lyrics beside it, and the queue's
 //! column.
 use super::Side;
-use super::rows::spinner;
+use super::rows::{SMALL_ROW_H, spinner};
 use super::shell::round_button;
 use super::track_menu::Spot;
 use super::*;
@@ -245,7 +245,13 @@ impl QiroApp {
                 || track.title.to_lowercase().contains(&query)
                 || track.artist.to_lowercase().contains(&query)
         };
+        // What stands over the long list, and the list itself.
         let mut drawn: Vec<AnyElement> = Vec::new();
+        let spot = if side == Side::Recent {
+            Spot::List
+        } else {
+            Spot::Queue
+        };
         let label = |text: &'static str, cx: &App| {
             div()
                 .px(px(8.))
@@ -257,9 +263,8 @@ impl QiroApp {
                 .child(text)
                 .into_any_element()
         };
-        if side == Side::Recent {
-            let list: Rc<[Track]> = self
-                .music
+        let rows: Rc<[Track]> = if side == Side::Recent {
+            self.music
                 .library
                 .recent
                 .iter()
@@ -269,10 +274,7 @@ impl QiroApp {
                 })
                 .filter(fits)
                 .cloned()
-                .collect();
-            for ix in 0..list.len() {
-                drawn.push(self.queue_row(&list, ix, Spot::List, cx));
-            }
+                .collect()
         } else {
             let now = self.cloud_now().map(|track| track.id.clone());
             let at = now
@@ -296,13 +298,9 @@ impl QiroApp {
             if !next.is_empty() {
                 drawn.push(label(tr(keys::Q_MUSIC_QUEUE_NEXT), cx));
             }
-            // shortcut: every row is laid out; a virtual list when queues
-            // reach thousands of tracks.
-            for ix in 0..next.len() {
-                drawn.push(self.queue_row(&next, ix, Spot::Queue, cx));
-            }
-        }
-        if drawn.is_empty() {
+            next
+        };
+        if drawn.is_empty() && rows.is_empty() {
             drawn.push(
                 div()
                     .p(px(24.))
@@ -399,12 +397,29 @@ impl QiroApp {
             )
             .child(
                 div()
-                    .id("music-queue-rows")
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
-                    .p(px(8.))
-                    .children(drawn),
+                    .px(px(8.))
+                    .pt(px(8.))
+                    .flex()
+                    .flex_col()
+                    .children(drawn)
+                    .child(
+                        v_virtual_list(
+                            cx.entity(),
+                            "music-queue-rows",
+                            Rc::new(vec![size(px(0.), px(SMALL_ROW_H)); rows.len()]),
+                            move |this: &mut Self, range, _, cx| {
+                                range
+                                    .map(|ix| this.queue_row(&rows, ix, spot.clone(), cx))
+                                    .collect::<Vec<_>>()
+                            },
+                        )
+                        .flex_1()
+                        .min_h_0()
+                        .w_full()
+                        .pb(px(8.)),
+                    ),
             )
             .into_any_element()
     }

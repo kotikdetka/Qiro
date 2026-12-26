@@ -703,6 +703,30 @@ pub struct ParsedGroupCallParticipant {
 }
 
 impl ParsedGroupCallParticipant {
+    /// A participant known only by id: below everyone with an `order`, until
+    /// their `updateGroupCallParticipant` comes.
+    pub fn unknown(participant_id: MessageSender) -> Self {
+        Self {
+            participant_id,
+            audio_source_id: 0,
+            screen_sharing_audio_source_id: 0,
+            is_current_user: false,
+            is_speaking: false,
+            is_hand_raised: false,
+            can_be_muted_for_all_users: false,
+            can_be_unmuted_for_all_users: false,
+            can_be_muted_for_current_user: false,
+            can_be_unmuted_for_current_user: false,
+            is_muted_for_all_users: false,
+            is_muted_for_current_user: false,
+            can_unmute_self: false,
+            volume_level: 10_000,
+            order: String::new(),
+            video_info: None,
+            screen_sharing_video_info: None,
+        }
+    }
+
     /// The participant's camera is on: it has a video channel.
     pub fn video_enabled(&self) -> bool {
         self.video_info.is_some()
