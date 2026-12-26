@@ -87,12 +87,25 @@ impl ChromeInputs<'_> {
                 ..
             })
         );
+        let headers = spot.with_headers.then_some(session).flatten();
+        let forward_header = headers.and_then(|s| s.forward_header(message));
+        let mut via_bot = headers.and_then(|s| s.via_bot_label(message));
         let sender = ((channel && spot.sender_changed)
             || (!message.is_outgoing && (service || (is_group && spot.sender_changed))))
             .then(|| SenderLabel {
                 name: name.clone(),
                 accent: accent.filter(|_| is_group || channel),
                 status: session.and_then(|s| s.sender_status(message)),
+                badge: session
+                    .filter(|_| is_group && !service)
+                    .and_then(|s| s.groups.sender_badge(message)),
+                // A forward names the bot in its own line.
+                via_bot: via_bot.take_if(|_| forward_header.is_none()),
+                guest: headers.and_then(|s| s.guest_caller_label(message)),
+                boosts: match is_group && !service {
+                    true => message.extras.sender_boosts,
+                    false => 0,
+                },
             });
         let receipt = if message.is_outgoing {
             self.chat
@@ -123,7 +136,6 @@ impl ChromeInputs<'_> {
                     (name, photo)
                 }
             });
-        let headers = spot.with_headers.then_some(session).flatten();
         RowChrome {
             sender,
             receipt,
@@ -131,8 +143,11 @@ impl ChromeInputs<'_> {
             reply_header: headers
                 .and_then(|s| s.reply_header(message))
                 .filter(|_| message.extras.suggested_post.is_none()),
-            forward_header: headers.and_then(|s| s.forward_header(message)),
-            via_bot: headers.and_then(|s| s.via_bot_label(message)),
+            forward_header,
+            via_bot,
+            ephemeral: headers
+                .filter(|_| spot.sender_changed)
+                .and_then(|s| s.ephemeral_label(message)),
         }
     }
 

@@ -586,12 +586,6 @@ impl QiroApp {
         let root = safe_app_root();
         let accounts = root.as_ref().map(|r| list_accounts(r)).unwrap_or_default();
         let active = root.as_ref().map(|r| active_account(r));
-        let my_photo = self.session().and_then(|s| {
-            let id = s.my_user_id?;
-            s.user_photo_path(id).and_then(|path| {
-                qiro::local_path::sandboxed_display_path(path, &self.media_display_roots())
-            })
-        });
         let accent = cx.theme().primary;
         let row = |id: ElementId| {
             div()
@@ -616,8 +610,7 @@ impl QiroApp {
         let mut list = div().flex().flex_col().pb_2();
         for (ix, record) in accounts.into_iter().enumerate() {
             let is_active = active.as_ref().is_some_and(|a| a == &record.key);
-            let photo = is_active.then(|| my_photo.clone()).flatten();
-            let name = record.display_name.clone();
+            let super::account_face::AccountFace { name, photo } = self.account_face(&record);
             let owner = cx.entity();
             let account = record.clone();
             let avatar = crate::ui::chat_row::chat_avatar(&name, photo.as_deref(), 28.);
@@ -791,7 +784,7 @@ impl QiroApp {
 }
 
 /// What a right-click on an account in the drawer offers: switch to it,
-/// rename it, take it off this computer (asked again in the Accounts box).
+/// take it off this computer (asked again in the Accounts box).
 fn account_menu(
     menu: PopupMenu,
     owner: &Entity<QiroApp>,
@@ -799,8 +792,8 @@ fn account_menu(
     is_active: bool,
 ) -> PopupMenu {
     let item = |icon, label: &'static str| PopupMenuItem::new(label).icon(icon);
-    let (to_switch, to_rename, to_remove) = (owner.clone(), owner.clone(), owner.clone());
-    let (switch, rename, remove) = (account.clone(), account.clone(), account.key.clone());
+    let (to_switch, to_remove) = (owner.clone(), owner.clone());
+    let (switch, remove) = (account.clone(), account.key.clone());
     menu.when(!is_active, |menu| {
         menu.item(item(IconName::CircleUser, tr(keys::Q_OPS_SWITCH)).on_click(
             move |_, window, cx| {
@@ -811,15 +804,6 @@ fn account_menu(
             },
         ))
     })
-    .item(
-        item(IconName::Pencil, tr(keys::Q_PREFS_RENAME)).on_click(move |_, window, cx| {
-            to_rename.update(cx, |this, cx| {
-                this.set_main_menu_open(false, window, cx);
-                this.open_accounts(cx);
-                this.start_account_rename(&rename, window, cx);
-            });
-        }),
-    )
     .when(!is_active, |menu| {
         menu.item(
             item(IconName::Trash, tr(keys::BOX_REMOVE))

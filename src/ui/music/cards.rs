@@ -171,7 +171,8 @@ impl QiroApp {
         let path = self.music_cover(&sized_artwork(&art, "t500x500"), cx);
         let now = track.as_ref().is_some_and(|t| self.is_cloud_now(&t.id));
         let group = SharedString::from(format!("{name}-{ix}"));
-        let theme = cx.theme();
+        let look = self.music_theme(cx);
+        let theme = &*look;
         let mark = (!round).then(|| {
             let card = card.clone();
             div()
@@ -281,24 +282,13 @@ impl QiroApp {
                 )
                 .into_any_element()
         };
-        let theme = cx.theme();
-        let edge = |left: bool| {
-            let (bg, clear) = (theme.background, theme.background.opacity(0.));
-            let fade = div()
-                .absolute()
-                .top_0()
-                .bottom_0()
-                .w(px(48.))
-                .bg(linear_gradient(
-                    if left { 90. } else { 270. },
-                    linear_color_stop(bg, 0.),
-                    linear_color_stop(clear, 1.),
-                ));
-            if left { fade.left_0() } else { fade.right_0() }
-        };
+        let look = self.music_theme(cx);
+        let theme = &*look;
+        // Over the covers: a surface nothing shines through.
+        let raised = cx.theme().popover.blend(theme.primary.opacity(0.12));
         let arrow = |left: bool| {
             let key = name.clone();
-            let (fill, over) = (theme.popover, theme.secondary_hover);
+            let (fill, over) = (raised, raised.blend(theme.secondary_hover));
             let by = if left { -view * 0.75 } else { view * 0.75 };
             let button = div()
                 .id(if left { "shelf-left" } else { "shelf-right" })
@@ -360,8 +350,8 @@ impl QiroApp {
                 }
             }))
             .child(strip)
-            .when(to > 0., |this| this.child(edge(true)).child(arrow(true)))
-            .when(to < max, |this| this.child(edge(false)).child(arrow(false)))
+            .when(to > 0., |this| this.child(arrow(true)))
+            .when(to < max, |this| this.child(arrow(false)))
             .into_any_element()
     }
 
@@ -397,7 +387,8 @@ impl QiroApp {
     pub(super) fn recent_grid(&mut self, width: f32, cx: &mut Context<Self>) -> AnyElement {
         let view = width - 2. * SIDE;
         let across = columns(view, 240., 4);
-        let cell = (view + GAP) / across as f32 - GAP;
+        // Whole points: a hair over the width would push the last one down.
+        let cell = ((view + GAP) / across as f32 - GAP).floor();
         let recent: Vec<Recent> = self.music.library.recent.iter().take(8).cloned().collect();
         let tiles: Vec<AnyElement> = recent
             .into_iter()
@@ -437,7 +428,8 @@ impl QiroApp {
         let path = self.music_cover(&sized_artwork(&art, "t200x200"), cx);
         let now = matches!(&card, Card::Track(list, _)
             if list.first().is_some_and(|track| self.is_cloud_now(&track.id)));
-        let theme = cx.theme();
+        let look = self.music_theme(cx);
+        let theme = &*look;
         let (open, play) = (card.clone(), card);
         let group = SharedString::from(format!("music-recent-{ix}"));
         div()

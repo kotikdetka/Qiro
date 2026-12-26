@@ -399,6 +399,7 @@ impl QiroApp {
             .is_some_and(|user| !user.is_bot && user.status.is_online());
         div()
             .id(("contact-row", user_id as u64))
+            .group(super::chat_row::PRESENCE_ROW)
             .h_full()
             .px(px(11.))
             .flex()

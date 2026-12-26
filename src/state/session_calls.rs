@@ -48,6 +48,15 @@ impl Session {
     ///   we never saw pending) still records a summary so the end
     ///   screen can show "Missed call".
     pub(crate) fn accept_call_update(&mut self, call: &ParsedCall) {
+        let code = match call.state {
+            CallState::Error { code } => format!(" {code}"),
+            _ => String::new(),
+        };
+        crate::advanced::debug_mode::call_log(&format!(
+            "call {}: {}{code}",
+            call.id,
+            call.state.stage_name()
+        ));
         // A call declined as busy is no one's: its end must not become
         // the call window's summary, and a late `Pending` must not take
         // the window or be declined twice.

@@ -110,3 +110,18 @@ fn the_page_gives_way_to_the_queue() {
     assert!(narrow.two_rows);
     assert_eq!(narrow.content, 484.);
 }
+
+/// The cover, alone or beside the words, never leaves the page.
+#[test]
+fn the_cover_fits_every_page() {
+    use super::now::{CoverPlace, cover_places};
+    for width in [280., 520., 799., 800., 1200., 2400.] {
+        for height in [80., 240., 500., 1400.] {
+            let (alone, beside) = cover_places(width, height);
+            for CoverPlace { left, top, side } in [alone, beside] {
+                assert!(side >= 0. && left >= 0. && top >= 0., "{width}x{height}");
+                assert!(left + side <= width && top + side * 1.25 <= height);
+            }
+        }
+    }
+}

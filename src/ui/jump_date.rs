@@ -290,7 +290,7 @@ impl QiroApp {
                     .text_color(cx.theme().muted_foreground)
                     .child(note)
             }))
-            .child(buttons)
+            .child(crate::ui::shell::box_buttons(buttons))
             .into_any_element()
     }
 
@@ -310,7 +310,6 @@ impl QiroApp {
                             this.jump_date_page(CalendarPage::Select(DaySelection::Empty), cx);
                         })),
                 )
-                .child(div().flex_1())
             })
             .child(
                 Button::new("jump-date-close")
@@ -334,14 +333,12 @@ impl QiroApp {
             .child(
                 Button::new("jump-date-clear")
                     .label(tr(keys::Q_CHAT_CLEAR_HISTORY))
-                    .ghost()
-                    .text_color(cx.theme().danger)
+                    .danger()
                     .disabled(chosen == DaySelection::Empty)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.ask_delete_days(chat_id, chosen, window, cx);
                     })),
             )
-            .child(div().flex_1())
             .child(
                 Button::new("jump-date-leave-select")
                     .label(tr(keys::CANCEL))
@@ -363,7 +360,7 @@ impl QiroApp {
             .flex()
             .flex_col()
             .child(month_calendar::month_drums(month, turn))
-            .child(
+            .child(crate::ui::shell::box_buttons(
                 buttons()
                     .child(
                         Button::new("jump-date-cancel")
@@ -376,12 +373,12 @@ impl QiroApp {
                     .child(
                         Button::new("jump-date-show")
                             .label(tr(keys::Q_MISC_SHOW))
-                            .ghost()
+                            .primary()
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.jump_date_month(month, cx);
                             })),
                     ),
-            )
+            ))
             .into_any_element()
     }
 }

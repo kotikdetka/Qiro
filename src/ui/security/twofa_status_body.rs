@@ -1,7 +1,11 @@
 //! Methods moved out of `security.rs` to keep files under 1000 lines.
 
 use super::*;
-use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
+use crate::ui::security_recovery::login_email_shown;
+use crate::ui::settings_window::rows::{
+    ROW_CAPTION_SIZE, ROW_TITLE_SIZE, card, card_note, danger_row, detail_row, field_block, group,
+    link_row,
+};
 use crate::ui::status_note::StatusNote;
 use qiro::lang::{keys, tr, tr_with};
 
@@ -15,394 +19,288 @@ pub(in crate::ui) enum TwofaForm {
 }
 
 impl QiroApp {
-    /// Slice A2: the status screen — current state plus the pending
-    /// confirmation card (TGX `PendingEmailText`) when a recovery email
-    /// is awaiting confirmation.
+    /// The status screen: what is set now, each line opening its form, plus
+    /// the pending confirmation (TGX `PendingEmailText`) when a recovery
+    /// email waits for its code.
     pub(in crate::ui) fn twofa_status_body(
         &self,
         cx: &mut Context<Self>,
         mut body: Div,
         state: &PasswordState,
         loading: bool,
-    ) -> Div {
-        body = body.child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .child(
-                    div()
-                        .text_size(ROW_TITLE_SIZE)
-                        .child(tr(keys::PROXY_BOX_STATUS)),
-                )
-                .child(
-                    div()
-                        .text_size(ROW_TITLE_SIZE)
-                        .child(if state.has_password {
-                            tr(keys::SETTINGS_CLOUD_PASSWORD_ON)
-                        } else {
-                            tr(keys::SETTINGS_CLOUD_PASSWORD_OFF)
-                        }),
-                ),
-        );
-        if state.has_password && !state.password_hint.is_empty() {
-            body = body.child(
-                div()
-                    .text_size(ROW_CAPTION_SIZE)
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr_with(
-                        keys::Q_PREFS_HINT,
-                        &[("password_hint", &state.password_hint.to_string())],
-                    )),
-            );
-        }
+    ) -> (Div, Option<Button>) {
+        let app = cx.entity().downgrade();
+        let goto = |view: TwofaView| {
+            let app = app.clone();
+            move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+                let _ = app.update(cx, |this, cx| {
+                    this.goto_twofa_view(view, window, cx);
+                    cx.notify();
+                });
+            }
+        };
         // B13: the server asked whether the user still remembers the
         // password (`suggestedActionCheckPassword`).
         if state.has_password && self.session().is_some_and(|s| s.check_password_suggested()) {
             let field = self.twofa.status_check_password.clone();
             body = body.child(self.password_check_card(&field, cx));
         }
-        body = body.child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .child(
-                    div()
-                        .text_size(ROW_TITLE_SIZE)
-                        .child(tr(keys::SETTINGS_CLOUD_PASSWORD_EMAIL_TITLE)),
-                )
-                .child(div().text_size(ROW_TITLE_SIZE).child(
-                    if state.has_recovery_email_address {
-                        tr(keys::Q_PREFS_SET)
-                    } else {
-                        tr(keys::Q_PREFS_NOT_SET)
-                    },
-                )),
-        );
+        if state.has_password {
+            let change = tr(keys::SETTINGS_CLOUD_PASSWORD_MANAGE_PASSWORD_CHANGE);
+            let on_change = goto(TwofaView::Change);
+            let change = if state.password_hint.is_empty() {
+                link_row("twofa-goto-change", change, None, on_change, cx)
+            } else {
+                let hint = tr_with(
+                    keys::Q_PREFS_HINT,
+                    &[("password_hint", &state.password_hint)],
+                );
+                detail_row("twofa-goto-change", change, hint, on_change, cx).into_any_element()
+            };
+            // TGX `SetRecoveryEmail` / `ChangeRecoveryEmail`.
+            let email = if state.has_recovery_email_address {
+                tr(keys::SETTINGS_CLOUD_PASSWORD_MANAGE_EMAIL_CHANGE)
+            } else {
+                tr(keys::SETTINGS_CLOUD_PASSWORD_MANAGE_EMAIL_NEW)
+            };
+            let on_email = goto(TwofaView::Email);
+            body = body.child(group(
+                None,
+                [
+                    change,
+                    link_row("twofa-goto-email", email, None, on_email, cx),
+                ],
+            ));
+        } else if state.pending_email.is_none() {
+            body = body.child(card_note(tr(keys::Q_PREFS_CLOUD_PASSWORD_ABOUT), cx));
+        }
         if let Some(pending) = &state.pending_email {
             body = body.child(self.twofa_pending_email_block(cx, &pending.pattern, loading));
         }
-        if let Some(row) = self.twofa_login_email_row(cx, state) {
-            body = body.child(row);
+        if let Some(value) = login_email_shown(state) {
+            let on_click = goto(TwofaView::LoginEmail);
+            body = body.child(group(
+                None,
+                [link_row(
+                    "twofa-goto-login-email",
+                    tr(keys::SETTINGS_CLOUD_LOGIN_EMAIL_SECTION_TITLE),
+                    Some(value),
+                    on_click,
+                    cx,
+                )],
+            ));
         }
-        let mut actions = div().flex().gap_2().flex_wrap();
         if state.has_password {
-            // TGX `ChangePassword`, verbatim.
-            actions = actions.child(
-                Button::new("twofa-goto-change")
-                    .label(tr(keys::SETTINGS_CLOUD_PASSWORD_MANAGE_PASSWORD_CHANGE))
-                    .ghost()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.goto_twofa_view(TwofaView::Change, window, cx);
-                        cx.notify();
-                    })),
-            );
-            actions = actions.child(
-                Button::new("twofa-goto-disable")
-                    .label(tr(keys::Q_PREFS_TURN_OFF))
-                    .ghost()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.goto_twofa_view(TwofaView::Disable, window, cx);
-                        cx.notify();
-                    })),
-            );
-            actions = actions.child(
-                Button::new("twofa-goto-email")
-                    // TGX `SetRecoveryEmail` / `ChangeRecoveryEmail`.
-                    .label(if state.has_recovery_email_address {
-                        tr(keys::SETTINGS_CLOUD_PASSWORD_MANAGE_EMAIL_CHANGE)
-                    } else {
-                        tr(keys::SETTINGS_CLOUD_PASSWORD_MANAGE_EMAIL_NEW)
-                    })
-                    .ghost()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.goto_twofa_view(TwofaView::Email, window, cx);
-                        cx.notify();
-                    })),
-            );
-        } else {
-            // TGX `SetAdditionalPassword`, verbatim.
-            actions = actions.child(
-                Button::new("twofa-goto-enable")
-                    .label(tr(keys::Q_PREFS_SET_ADDITIONAL_PASSWORD))
-                    .ghost()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.goto_twofa_view(TwofaView::Enable, window, cx);
-                        cx.notify();
-                    })),
-            );
+            let on_click = goto(TwofaView::Disable);
+            body = body.child(group(
+                None,
+                [danger_row(
+                    "twofa-goto-disable",
+                    IconName::Trash,
+                    tr(keys::Q_PREFS_TURN_OFF),
+                    on_click,
+                    cx,
+                )],
+            ));
         }
         if loading {
-            actions = actions.child(
-                div()
-                    .text_size(ROW_CAPTION_SIZE)
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr(keys::Q_PREFS_WORKING)),
-            );
+            body = body.child(card_note(tr(keys::Q_PREFS_WORKING), cx));
         }
-        body.child(actions)
+        // The pending code's own button is the main one while it waits.
+        let main = if state.pending_email.is_some() {
+            Some(
+                Button::new("twofa-confirm-code")
+                    .label(tr(keys::SETTINGS_CLOUD_PASSWORD_EMAIL_CONFIRM))
+                    .primary()
+                    .disabled(loading)
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.submit_twofa_email_code(window, cx);
+                    })),
+            )
+        } else {
+            // TGX `SetAdditionalPassword`, verbatim.
+            (!state.has_password).then(|| {
+                Button::new("twofa-goto-enable")
+                    .label(tr(keys::Q_PREFS_SET_ADDITIONAL_PASSWORD))
+                    .primary()
+                    .on_click(goto(TwofaView::Enable))
+            })
+        };
+        (body, main)
+    }
+
+    /// The finished step's line on the status screen.
+    pub(super) fn twofa_notice_plate(&self, line: String, cx: &App) -> impl IntoElement + use<> {
+        card(cx)
+            .id("twofa-notice")
+            .role(Role::Status)
+            .aria_label(line.clone())
+            .flex_row()
+            .items_center()
+            .gap_3()
+            .px_4()
+            .py_3()
+            .child(
+                Icon::new(IconName::CircleCheck)
+                    .size(px(20.))
+                    .flex_none()
+                    .text_color(cx.theme().primary),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_size(ROW_TITLE_SIZE)
+                    .child(line),
+            )
+    }
+
+    fn twofa_current_field(&self, cx: &App) -> Div {
+        field_block(
+            tr(keys::Q_PREFS_CURRENT_PASSWORD),
+            Input::new(&self.twofa.current_password)
+                .aria_label(tr(keys::Q_PREFS_CURRENT_TWO_STEP_VERIFICATION_PASSWORD))
+                .content_type(InputContentType::Password)
+                .h(px(40.)),
+            cx,
+        )
+    }
+
+    pub(in crate::ui) fn twofa_new_field(&self, cx: &App) -> Div {
+        field_block(
+            tr(keys::Q_PREFS_NEW_PASSWORD),
+            Input::new(&self.twofa.new_password)
+                .aria_label(tr(keys::Q_PREFS_NEW_TWO_STEP_VERIFICATION_PASSWORD))
+                .content_type(InputContentType::Password)
+                .h(px(40.)),
+            cx,
+        )
+    }
+
+    pub(in crate::ui) fn twofa_hint_field(&self, cx: &App) -> Div {
+        field_block(
+            tr(keys::Q_PREFS_HINT_OPTIONAL),
+            Textarea::new(&self.twofa.hint)
+                .aria_label(tr(keys::SETTINGS_CLOUD_PASSWORD_HINT_TITLE))
+                .h(px(40.)),
+            cx,
+        )
+    }
+
+    fn twofa_email_field(&self, label: &'static str, cx: &App) -> Div {
+        field_block(
+            label,
+            Textarea::new(&self.twofa.email)
+                .aria_label(tr(keys::Q_PREFS_RECOVERY_EMAIL_ADDRESS))
+                .h(px(40.)),
+            cx,
+        )
     }
 
     /// Slice A2: enable form — new password + hint + optional recovery
     /// email in one `setPassword` (the TGX `PasswordController`
     /// MODE_NEW convention).
-    pub(in crate::ui) fn twofa_enable_body(&self, cx: &mut Context<Self>, body: Div) -> Div {
-        body.child(
-            div()
-                .font_semibold()
-                .text_size(ROW_TITLE_SIZE)
-                .child(tr(keys::Q_PREFS_SET_ADDITIONAL_PASSWORD)),
-        )
-        .child(
-            div()
-                .mt_1()
-                .font_semibold()
-                .text_size(ROW_TITLE_SIZE)
-                .child(tr(keys::Q_PREFS_NEW_PASSWORD)),
-        )
-        .child(
-            Input::new(&self.twofa.new_password)
-                .aria_label(tr(keys::Q_PREFS_NEW_TWO_STEP_VERIFICATION_PASSWORD))
-                .content_type(InputContentType::Password)
-                .h(px(40.)),
-        )
-        .child(
-            div()
-                .mt_1()
-                .font_semibold()
-                .text_size(ROW_TITLE_SIZE)
-                .child(tr(keys::Q_PREFS_HINT_OPTIONAL)),
-        )
-        .child(
-            Textarea::new(&self.twofa.hint)
-                .aria_label(tr(keys::SETTINGS_CLOUD_PASSWORD_HINT_TITLE))
-                .h(px(40.)),
-        )
-        .child(
-            div()
-                .mt_1()
-                .font_semibold()
-                .text_size(ROW_TITLE_SIZE)
-                .child(tr(keys::Q_PREFS_RECOVERY_EMAIL_OPTIONAL)),
-        )
-        .child(
-            Textarea::new(&self.twofa.email)
-                .aria_label(tr(keys::Q_PREFS_RECOVERY_EMAIL_ADDRESS))
-                .h(px(40.)),
-        )
-        .child(
-            div()
-                .text_size(ROW_CAPTION_SIZE)
-                .text_color(cx.theme().muted_foreground)
-                .child(tr(keys::Q_PREFS_SENT_SECURELY_TO_TELEGRAM)),
-        )
-        .child(self.twofa_form_buttons(
+    pub(in crate::ui) fn twofa_enable_body(
+        &self,
+        cx: &mut Context<Self>,
+        body: Div,
+    ) -> (Div, Option<Button>) {
+        let body = body
+            .child(self.twofa_new_field(cx))
+            .child(self.twofa_hint_field(cx))
+            .child(self.twofa_email_field(tr(keys::Q_PREFS_RECOVERY_EMAIL_OPTIONAL), cx))
+            .child(card_note(tr(keys::Q_PREFS_SENT_SECURELY_TO_TELEGRAM), cx));
+        let submit = self.twofa_submit(
             cx,
             TwofaForm::Password(PasswordForm::Enable),
             tr(keys::RIGHTS_TRANSFER_SET_PASSWORD),
-        ))
+        );
+        (body, Some(submit))
     }
 
     /// Slice A2: change form — current + new password + hint.
-    pub(in crate::ui) fn twofa_change_body(&self, cx: &mut Context<Self>, body: Div) -> Div {
-        body.child(
-            div()
-                .font_semibold()
-                .text_size(ROW_TITLE_SIZE)
-                .child(tr(keys::SETTINGS_CLOUD_PASSWORD_MANAGE_PASSWORD_CHANGE)),
-        )
-        .child(
-            div()
-                .mt_1()
-                .font_semibold()
-                .text_size(ROW_TITLE_SIZE)
-                .child(tr(keys::Q_PREFS_CURRENT_PASSWORD)),
-        )
-        .child(
-            Input::new(&self.twofa.current_password)
-                .aria_label(tr(keys::Q_PREFS_CURRENT_TWO_STEP_VERIFICATION_PASSWORD))
-                .content_type(InputContentType::Password)
-                .h(px(40.)),
-        )
-        .child(
-            div()
-                .mt_1()
-                .font_semibold()
-                .text_size(ROW_TITLE_SIZE)
-                .child(tr(keys::Q_PREFS_NEW_PASSWORD)),
-        )
-        .child(
-            Input::new(&self.twofa.new_password)
-                .aria_label(tr(keys::Q_PREFS_NEW_TWO_STEP_VERIFICATION_PASSWORD))
-                .content_type(InputContentType::Password)
-                .h(px(40.)),
-        )
-        .child(
-            div()
-                .mt_1()
-                .font_semibold()
-                .text_size(ROW_TITLE_SIZE)
-                .child(tr(keys::Q_PREFS_HINT_OPTIONAL)),
-        )
-        .child(
-            Textarea::new(&self.twofa.hint)
-                .aria_label(tr(keys::SETTINGS_CLOUD_PASSWORD_HINT_TITLE))
-                .h(px(40.)),
-        )
-        .child(
-            div()
-                .text_size(ROW_CAPTION_SIZE)
-                .text_color(cx.theme().muted_foreground)
-                .child(tr(keys::Q_PREFS_SENT_SECURELY_TO_TELEGRAM)),
-        )
-        .child(self.twofa_forgot_link(cx))
-        .child(self.twofa_form_buttons(
+    pub(in crate::ui) fn twofa_change_body(
+        &self,
+        cx: &mut Context<Self>,
+        body: Div,
+    ) -> (Div, Option<Button>) {
+        let body = body
+            .child(self.twofa_current_field(cx))
+            .child(self.twofa_new_field(cx))
+            .child(self.twofa_hint_field(cx))
+            .child(card_note(tr(keys::Q_PREFS_SENT_SECURELY_TO_TELEGRAM), cx))
+            .child(self.twofa_forgot_link(cx));
+        let submit = self.twofa_submit(
             cx,
             TwofaForm::Password(PasswordForm::Change),
             tr(keys::SETTINGS_CLOUD_PASSWORD_MANAGE_PASSWORD_CHANGE),
-        ))
+        );
+        (body, Some(submit))
     }
 
     /// Slice A2: disable form — current password, `setPassword` with an
     /// empty new password (schema 1.8.67, line 11434).
-    pub(in crate::ui) fn twofa_disable_body(&self, cx: &mut Context<Self>, body: Div) -> Div {
-        body.child(
-            div()
-                .font_semibold()
-                .text_size(ROW_TITLE_SIZE)
-                .child(tr(keys::Q_PREFS_TURN_OFF_TWO_STEP_VERIFICATION)),
-        )
-        .child(
-            div()
-                .text_size(ROW_CAPTION_SIZE)
-                .text_color(cx.theme().muted_foreground)
-                .child(tr(keys::Q_PREFS_YOU_WILL_NO_LONGER_BE)),
-        )
-        .child(
-            div()
-                .mt_1()
-                .font_semibold()
-                .text_size(ROW_TITLE_SIZE)
-                .child(tr(keys::Q_PREFS_CURRENT_PASSWORD)),
-        )
-        .child(
-            Input::new(&self.twofa.current_password)
-                .aria_label(tr(keys::Q_PREFS_CURRENT_TWO_STEP_VERIFICATION_PASSWORD))
-                .content_type(InputContentType::Password)
-                .h(px(40.)),
-        )
-        .child(
-            div()
-                .text_size(ROW_CAPTION_SIZE)
-                .text_color(cx.theme().muted_foreground)
-                .child(tr(keys::Q_PREFS_SENT_SECURELY_TO_TELEGRAM)),
-        )
-        .child(self.twofa_forgot_link(cx))
-        .child(self.twofa_form_buttons(
+    pub(in crate::ui) fn twofa_disable_body(
+        &self,
+        cx: &mut Context<Self>,
+        body: Div,
+    ) -> (Div, Option<Button>) {
+        let body = body
+            .child(self.twofa_current_field(cx))
+            .child(card_note(tr(keys::Q_PREFS_YOU_WILL_NO_LONGER_BE), cx))
+            .child(self.twofa_forgot_link(cx));
+        let submit = self.twofa_submit(
             cx,
             TwofaForm::Password(PasswordForm::Disable),
             tr(keys::Q_PREFS_TURN_OFF),
-        ))
+        );
+        (body, Some(submit))
     }
 
     /// Slice A2: recovery-email form — current password + new address
     /// (`setRecoveryEmailAddress`, schema 1.8.67, line 11458).
-    pub(in crate::ui) fn twofa_email_body(&self, cx: &mut Context<Self>, body: Div) -> Div {
-        body.child(
-            div()
-                .font_semibold()
-                .text_size(ROW_TITLE_SIZE)
-                .child(tr(keys::SETTINGS_CLOUD_PASSWORD_EMAIL_TITLE)),
-        )
-        .child(
-            div()
-                .mt_1()
-                .font_semibold()
-                .text_size(ROW_TITLE_SIZE)
-                .child(tr(keys::Q_PREFS_CURRENT_PASSWORD)),
-        )
-        .child(
-            Input::new(&self.twofa.current_password)
-                .aria_label(tr(keys::Q_PREFS_CURRENT_TWO_STEP_VERIFICATION_PASSWORD))
-                .content_type(InputContentType::Password)
-                .h(px(40.)),
-        )
-        .child(
-            div()
-                .mt_1()
-                .font_semibold()
-                .text_size(ROW_TITLE_SIZE)
-                .child(tr(keys::Q_PREFS_NEW_RECOVERY_EMAIL)),
-        )
-        .child(
-            Textarea::new(&self.twofa.email)
-                .aria_label(tr(keys::Q_PREFS_RECOVERY_EMAIL_ADDRESS))
-                .h(px(40.)),
-        )
-        .child(
-            div()
-                .text_size(ROW_CAPTION_SIZE)
-                .text_color(cx.theme().muted_foreground)
-                .child(tr(keys::Q_PREFS_THE_CHANGE_STAYS_PENDING_UNTIL)),
-        )
-        .child(self.twofa_forgot_link(cx))
-        .child(self.twofa_form_buttons(cx, TwofaForm::Email, tr(keys::SETTINGS_SAVE)))
-    }
-
-    /// Slice A2: the shared submit/back row for the 2FA forms. Submit
-    /// dispatches to the password or email round-trip; back returns to
-    /// the status screen without sending anything. A local validation
-    /// notice renders above the buttons when a submit was refused.
-    pub(in crate::ui) fn twofa_form_buttons(
+    pub(in crate::ui) fn twofa_email_body(
         &self,
         cx: &mut Context<Self>,
-        form: TwofaForm,
-        submit_label: &'static str,
-    ) -> Div {
-        let submit_id = match form {
-            TwofaForm::Password(PasswordForm::Enable) => "twofa-submit-enable",
-            TwofaForm::Password(PasswordForm::Change) => "twofa-submit-change",
-            TwofaForm::Password(PasswordForm::Disable) => "twofa-submit-disable",
-            TwofaForm::Email => "twofa-submit-email",
+        body: Div,
+    ) -> (Div, Option<Button>) {
+        let body = body
+            .child(self.twofa_current_field(cx))
+            .child(self.twofa_email_field(tr(keys::Q_PREFS_NEW_RECOVERY_EMAIL), cx))
+            .child(card_note(
+                tr(keys::Q_PREFS_THE_CHANGE_STAYS_PENDING_UNTIL),
+                cx,
+            ))
+            .child(self.twofa_forgot_link(cx));
+        let submit = self.twofa_submit(cx, TwofaForm::Email, tr(keys::SETTINGS_SAVE));
+        (body, Some(submit))
+    }
+
+    /// The 2FA forms' wide button: the password or the email round-trip.
+    fn twofa_submit(&self, cx: &mut Context<Self>, form: TwofaForm, label: &'static str) -> Button {
+        let (id, danger) = match form {
+            TwofaForm::Password(PasswordForm::Enable) => ("twofa-submit-enable", false),
+            TwofaForm::Password(PasswordForm::Change) => ("twofa-submit-change", false),
+            TwofaForm::Password(PasswordForm::Disable) => ("twofa-submit-disable", true),
+            TwofaForm::Email => ("twofa-submit-email", false),
         };
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .when_some(self.twofa.notice().cloned(), |this, note| {
-                this.child(
-                    div()
-                        .text_size(ROW_CAPTION_SIZE)
-                        .text_color(danger())
-                        .child(note),
-                )
-            })
-            .child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .child(Button::new(submit_id).label(submit_label).ghost().on_click(
-                        cx.listener(move |this, _, window, cx| {
-                            match form {
-                                TwofaForm::Email => this.submit_twofa_email(window, cx),
-                                TwofaForm::Password(password) => {
-                                    this.submit_twofa_password(window, cx, password)
-                                }
-                            }
-                            this.close_kit_dialog_if_done(DialogKind::TwoFa, window, cx);
-                        }),
-                    ))
-                    .child(
-                        Button::new("twofa-back")
-                            .label(tr(keys::Q_PREFS_BACK))
-                            .ghost()
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.goto_twofa_view(TwofaView::Status, window, cx);
-                                cx.notify();
-                            })),
-                    ),
-            )
+        let button =
+            Button::new(id)
+                .label(label)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    match form {
+                        TwofaForm::Email => this.submit_twofa_email(window, cx),
+                        TwofaForm::Password(password) => {
+                            this.submit_twofa_password(window, cx, password)
+                        }
+                    }
+                    this.close_kit_dialog_if_done(DialogKind::TwoFa, window, cx);
+                }));
+        if danger {
+            button.danger()
+        } else {
+            button.primary()
+        }
     }
 
     /// Slice A4: flip `toggleSessionCanAcceptSecretChats` for one session.

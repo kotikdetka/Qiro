@@ -209,6 +209,75 @@ fn a_created_call_that_finds_the_slot_taken_is_queued_for_discard() {
     assert_eq!(session.calls.active_call.as_ref().map(|c| c.id), Some(77));
 }
 
+fn own_call_json(id: i32, state: &str) -> String {
+    format!(
+        r#"{{"@type":"updateCall","call":{{"@type":"call","id":{id},"unique_id":"99","user_id":50,"is_outgoing":true,"is_video":true,"state":{state}}}}}"#
+    )
+}
+
+fn own_pending(is_created: bool) -> String {
+    format!(r#"{{"@type":"callStatePending","is_created":{is_created},"is_received":false}}"#)
+}
+
+/// TDLib sends the created call's first update before the `callId` answer.
+#[test]
+fn your_own_call_seen_before_its_answer_goes_on() {
+    let (mut session, sink) = session();
+    let seq = AtomicU64::new(0);
+    let extra = session.request_for_user(
+        RequestPurpose::Calls(CallsPurpose::CreateCall { is_video: true }),
+        50,
+    );
+    let answer = format!(r#"{{"@type":"callId","id":90,"@extra":"{}"}}"#, extra.0);
+    apply_json(
+        &mut session,
+        &seq,
+        &sink,
+        &own_call_json(90, &own_pending(false)),
+    );
+    apply_json(&mut session, &seq, &sink, &answer);
+    assert!(session.calls.created_call_discards.is_empty());
+    // The server's own update is still heard.
+    apply_json(
+        &mut session,
+        &seq,
+        &sink,
+        &own_call_json(90, &own_pending(true)),
+    );
+    let call = session.calls.active_call.as_ref().expect("the call");
+    assert!(call.is_video && call.camera_on());
+    assert!(matches!(
+        call.state(),
+        CallState::Pending {
+            is_created: true,
+            ..
+        }
+    ));
+}
+
+/// A call that ended before its `callId` answer does not come back.
+#[test]
+fn a_call_over_before_its_answer_stays_over() {
+    let (mut session, sink) = session();
+    let seq = AtomicU64::new(0);
+    let extra = session.request_for_user(
+        RequestPurpose::Calls(CallsPurpose::CreateCall { is_video: true }),
+        50,
+    );
+    let ended = r#"{"@type":"callStateError","error":{"@type":"error","code":403,"message":"USER_PRIVACY_RESTRICTED"}}"#;
+    let answer = format!(r#"{{"@type":"callId","id":90,"@extra":"{}"}}"#, extra.0);
+    apply_json(
+        &mut session,
+        &seq,
+        &sink,
+        &own_call_json(90, &own_pending(false)),
+    );
+    apply_json(&mut session, &seq, &sink, &own_call_json(90, ended));
+    apply_json(&mut session, &seq, &sink, &answer);
+    assert!(session.calls.active_call.is_none());
+    assert!(session.calls.summary.is_some());
+}
+
 #[test]
 fn the_end_of_a_discarded_created_call_is_not_a_missed_call() {
     let (mut session, sink) = session();

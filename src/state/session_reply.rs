@@ -535,6 +535,41 @@ impl Session {
             .map(|username| format!("@{username}"))
     }
 
+    /// Who called the guest bot that sent the message, by first name.
+    pub fn guest_caller_label(&self, message: &HistoryMessage) -> Option<(MessageSender, String)> {
+        let caller = message.extras.guest_caller?;
+        let name = match caller {
+            MessageSender::User { user_id } => {
+                let user = self.user(user_id)?;
+                Some(user.first_name.clone())
+                    .filter(|name| !name.is_empty())
+                    .unwrap_or_else(|| user.display_name())
+            }
+            MessageSender::Chat { chat_id } => self.chats.get(&chat_id)?.title.clone(),
+        };
+        Some((caller, name))
+    }
+
+    /// Who an ephemeral message is shown to: "Only visible to you", or to
+    /// the one an outgoing message answers.
+    pub fn ephemeral_label(&self, message: &HistoryMessage) -> Option<String> {
+        let receiver = message.extras.receiver?;
+        if !message.is_outgoing {
+            return Some(tr(keys::EPHEMERAL_VISIBLE_YOU).to_string());
+        }
+        let name = match receiver {
+            MessageSender::User { user_id } => {
+                let user = self.user(user_id)?;
+                match user.username.is_empty() {
+                    true => user.display_name(),
+                    false => format!("@{}", user.username),
+                }
+            }
+            MessageSender::Chat { chat_id } => self.chats.get(&chat_id)?.title.clone(),
+        };
+        Some(tr_with(keys::EPHEMERAL_VISIBLE_TO, &[("user", &name)]))
+    }
+
     /// Rows of the chats on screen (the main window's and each chat
     /// window's, with their loaded topics) whose replied-to message is
     /// neither loaded, known deleted nor already requested.

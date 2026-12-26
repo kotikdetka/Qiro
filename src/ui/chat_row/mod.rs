@@ -11,7 +11,6 @@ use gpui_kit::component::badge::Badge;
 use gpui_kit::component::button::{
     Button, ButtonCustomVariant, ButtonRounded, ButtonVariants as _,
 };
-use gpui_kit::component::skeleton::Skeleton;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -103,38 +102,6 @@ impl ChatListItem {
             Self::StoryStrip => px(qiro::stories_strip::FULL_HEIGHT),
         }
     }
-}
-
-/// kit Phase 9: a loading placeholder row for the chat list — a kit
-/// `Skeleton` avatar circle plus two skeleton text lines, in the shape and
-/// sizes of the two-line chat row it stands for.
-pub(super) fn chat_list_skeleton_row(
-    index: usize,
-    m: &qiro::density::DensityMetrics,
-) -> impl IntoElement {
-    div()
-        .id(("chat-list-skeleton", index))
-        .flex()
-        .items_center()
-        .gap(px(m.row_gap))
-        .px(px(m.row_inset))
-        .h(px(m.row_base))
-        .child(Skeleton::new().size(px(m.avatar)).rounded_full())
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap_1p5()
-                .flex_1()
-                .child(Skeleton::new().w(px(110.)).h(px(12.)).rounded_sm())
-                .child(
-                    Skeleton::new()
-                        .w(px(190.))
-                        .h(px(10.))
-                        .rounded_sm()
-                        .secondary(),
-                ),
-        )
 }
 
 /// Section caption above the chat list, shown only where it adds
@@ -539,6 +506,7 @@ pub(super) fn session_chat_row(
     let avatar_size = m.avatar;
     div()
         .id(("chat-row", id.0 as u64))
+        .group(PRESENCE_ROW)
         .w_full()
         .px(px(m.row_inset))
         .role(Role::Button)
@@ -638,7 +606,11 @@ pub(super) fn session_chat_row(
                 // every chat-list row / chat type.
                 // Slice CL3: the select-mode check circle precedes the
                 // avatar while multi-select is active.
-                .when(selecting, |this| this.child(select_check(id, checked)))
+                .when(selecting, |this| this.child(select_check(
+                    id,
+                    checked,
+                    ink.title.map(|text| (text, ink.fill)),
+                )))
                 .child(with_presence_dot_scaled(
                     with_call_badge(
                     match story_ring {
@@ -671,6 +643,10 @@ pub(super) fn session_chat_row(
                     fx.online,
                     ink.activity,
                     ink.ring,
+                    ink.open_hover.map_or_else(
+                        || cx.theme().sidebar.blend(crate::ui::pressable::hover_fill(cx.theme())),
+                        |(over, _)| cx.theme().sidebar.blend(over),
+                    ),
                 ))
                 // mokaGram's narrow list: only the photo, its unread count on
                 // the photo's corner.
@@ -698,7 +674,7 @@ pub(super) fn session_chat_row(
                                             |this| {
                                                 this.child(row_glyph(
                                                     IconName::Lock,
-                                                    success().into(),
+                                                    ink.title.unwrap_or(success().into()),
                                                 ))
                                             },
                                         )
@@ -956,7 +932,7 @@ impl Render for PinnedChatDrag {
 }
 
 mod presence_dot;
-pub(in crate::ui) use presence_dot::{with_presence_dot, with_presence_dot_scaled};
+pub(in crate::ui) use presence_dot::{PRESENCE_ROW, with_presence_dot, with_presence_dot_scaled};
 
 /// Chat-row avatar edge (px). Row heights in `chatlist_style` leave room
 /// for it plus vertical padding.
@@ -973,7 +949,9 @@ pub(in crate::ui) use row_ink::{
     BadgeInk, RowInk, open_row_hover_fill, tinted_open_row_hover_fill,
 };
 mod selected_fg;
+mod skeleton_row;
 pub(crate) use selected_fg::selected_secondary_fg;
+pub(in crate::ui) use skeleton_row::chat_list_skeleton_row;
 mod with_call_badge;
 #[allow(unused_imports)]
 pub use with_call_badge::*;

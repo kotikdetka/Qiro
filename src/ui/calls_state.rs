@@ -139,6 +139,8 @@ pub(crate) struct CallScreen {
     pub(super) raised_for: Option<i32>,
     /// The window's ended call and its linger.
     pub(super) end: CallEnd,
+    /// The sounds this call paused, to play on after it.
+    pub(super) hold: super::calls::hold_playback::CallHold,
     pub(super) sound_marks: super::call_sounds::SoundMarks,
 }
 

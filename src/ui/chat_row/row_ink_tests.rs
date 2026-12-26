@@ -65,7 +65,7 @@ fn the_tint_is_the_colours_rows_drew_before() {
     assert_eq!(open.secondary, selected_secondary_fg(colors.foreground));
     assert_eq!(open.sender, open.secondary);
     assert_eq!(open.activity, colors.primary);
-    assert_eq!(open.ring, colors.sidebar);
+    assert_eq!(open.ring, colors.sidebar.blend(open.fill));
     assert_eq!(open.badges, BadgeInk::Own);
     for style in [SelectedRow::Tint, SelectedRow::Solid] {
         let other = RowInk::of(false, style, rest, muted, &colors);

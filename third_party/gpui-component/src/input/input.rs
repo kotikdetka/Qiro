@@ -459,7 +459,7 @@ impl Input {
         self
     }
 
-    /// Set height of the input (Multi-line only).
+    /// Set height of the input.
     pub fn h(mut self, height: impl Into<DefiniteLength>) -> Self {
         self.height = Some(height.into());
         self
@@ -978,10 +978,10 @@ impl RenderOnce for Input {
                 this.h(px(36.)).text_size(px(14.)).pl(px(12.))
             })
             .items_center()
-            .when(presentation.is_multi_line(), |this| {
-                this.h_auto()
-                    .when_some(self.height, |this, height| this.h(height))
-            })
+            .when(presentation.is_multi_line(), |this| this.h_auto())
+            // Qiro: a one-line field takes the height its screen asked for
+            // too, so it stands level with the text areas beside it.
+            .when_some(self.height, |this, height| this.h(height))
             .when(self.appearance, |this| {
                 // Qiro (Qiro `defaultInputField`): radius 16, no resting
                 // border; the edge exists only to carry the focus ring.

@@ -20,6 +20,7 @@ pub(in crate::ui) fn session_history_row(
     reply_header: Option<qiro::state::ReplyHeader>,
     forward_header: Option<qiro::state::ForwardHeader>,
     via_bot: Option<String>,
+    ephemeral: Option<String>,
     // Seek-bar view for audio/voice rows (`None` for other content).
     seek_bar: Option<SeekBarView>,
     animation_playing: bool,
@@ -118,6 +119,7 @@ pub(in crate::ui) fn session_history_row(
         reply_header,
         forward_header,
         via_bot,
+        ephemeral,
         on_fill,
         session,
         files,
@@ -730,7 +732,7 @@ pub(in crate::ui) fn session_history_row(
         && reply_bar_el.is_none();
     let caption_below_el = caption_below_el.map(|caption| {
         if media_led {
-            div().px_2().py_1().child(caption).into_any_element()
+            div().px_3().py_1().child(caption).into_any_element()
         } else {
             caption
         }
@@ -793,10 +795,10 @@ pub(in crate::ui) fn session_history_row(
             .when_some(caption_below_el, |this, el| this.child(el))
             .when_some(fact_check, |this, block| this.child(block))
             .when_some(self_destruct_badge, |this, badge| {
-                this.child(badge.when(media_led, |badge| badge.px_2()))
+                this.child(badge.when(media_led, |badge| badge.px_3()))
             })
             .when_some(auto_delete_chip, |this, chip| {
-                this.child(chip.when(media_led, |chip| chip.px_2()))
+                this.child(chip.when(media_led, |chip| chip.px_3()))
             })
             .when_some(chip_row, |this, chips| this.child(chips))
             .into_any_element(),
@@ -829,11 +831,7 @@ pub(in crate::ui) fn session_history_row(
     let max_width = bubble_width::message_width_limit(cx, content, look.font, look.plain);
     let mut avatar_link = avatar_link(&sender_avatar, message, cx);
     let mut sender_status = sender_status;
-    let mut sender_click = message.sender.filter(|_| sender.is_some()).map(|who| {
-        Box::new(cx.listener(move |this, _, window, cx| {
-            this.open_avatar_profile(who, window, cx);
-        })) as Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>
-    });
+    let (mut sender_click, mut sender_after) = sender_links(message, sender.as_ref(), cx);
     let mut chrome = |footer_inline: bool| {
         let mut chrome = message_chrome(
             sender.clone(),
@@ -850,6 +848,7 @@ pub(in crate::ui) fn session_history_row(
         }
         chrome.sender_status = sender_status.take();
         chrome.sender_click = sender_click.take();
+        chrome.sender_after = std::mem::take(&mut sender_after);
         chrome.footer = message_footer_meta(&footer_meta);
         if bubbleless || media_tail || chips_carry_time {
             // The media (or the reactions' line) carries the time.

@@ -44,7 +44,13 @@ impl QiroApp {
                                 div()
                                     .flex()
                                     .flex_col()
-                                    .child(div().text_sm().child(name.clone()))
+                                    .child(
+                                        div()
+                                            .text_size(
+                                                crate::ui::settings_window::rows::ROW_TITLE_SIZE,
+                                            )
+                                            .child(name.clone()),
+                                    )
                                     .child(
                                         div()
                                             .text_size(px(13.))

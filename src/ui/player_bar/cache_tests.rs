@@ -329,15 +329,16 @@ fn quick_skips_land_on_the_last_song(cx: &mut TestAppContext) {
         app.playback.intent.as_ref().map(|i| i.target.message().0)
     });
     assert_eq!(waits_for, Some(805), "only the last is waited for");
-    // The end of the list: nothing moves.
+    // After the newest song comes the oldest.
     app.update(vcx, |app, cx| app.player_step(Step::Next, cx));
-    assert_eq!(playing(&app, vcx).0, Some(805));
+    assert_eq!(playing(&app, vcx).0, Some(801));
 }
 
-/// A song that ran out is followed by the next one; after the last one the
-/// player stays, until the user closes it.
+/// A song that ran out is followed by the next one, and the newest by the
+/// oldest; back where the user started it, the player stays, until the
+/// user closes it.
 #[gpui_kit::test]
-fn the_player_goes_on_by_itself_and_stays_after_the_last_song(cx: &mut TestAppContext) {
+fn the_player_goes_on_by_itself_and_stays_once_all_have_played(cx: &mut TestAppContext) {
     let (app, mut vcx) = open_app(cx);
     let vcx = &mut vcx;
     apply(&app, vcx, &new_track(803));
@@ -348,9 +349,62 @@ fn the_player_goes_on_by_itself_and_stays_after_the_last_song(cx: &mut TestAppCo
     });
     app.update(vcx, |app, cx| app.finish_track(cx));
     assert_eq!(playing(&app, vcx), (Some(803), true));
+    ends(&app, vcx);
+    assert_eq!(playing(&app, vcx).0, Some(801), "the oldest one next");
+    ends(&app, vcx);
+    assert_eq!(playing(&app, vcx).0, Some(801), "all have played");
+    // Started again there, it goes on again.
+    app.update(vcx, |app, _| app.playback.player.run = None);
+    ends(&app, vcx);
+    assert_eq!(playing(&app, vcx).0, Some(802));
+}
+
+/// The track in the player runs out.
+fn ends(app: &Entity<QiroApp>, vcx: &mut VisualTestContext) {
     app.update(vcx, |app, cx| {
         app.playback.intent = None;
         app.finish_track(cx);
     });
-    assert_eq!(playing(&app, vcx).0, Some(803), "the last song stays");
+}
+
+/// A song the player came to by itself and cannot play is passed over; one
+/// the user pressed is not.
+#[gpui_kit::test]
+fn a_song_that_cannot_play_is_passed_over_only_by_itself(cx: &mut TestAppContext) {
+    let (app, mut vcx) = open_app(cx);
+    let vcx = &mut vcx;
+    apply(&app, vcx, &new_track(803));
+    assert!(!app.update(vcx, |app, cx| app.skip_unplayable(cx)));
+    assert_eq!(playing(&app, vcx).0, Some(801), "the pressed one stays");
+    ends(&app, vcx);
+    assert_eq!(playing(&app, vcx).0, Some(802));
+    assert!(app.update(vcx, |app, cx| app.skip_unplayable(cx)));
+    assert_eq!(playing(&app, vcx).0, Some(803));
+}
+
+fn new_voice(id: i64) -> String {
+    format!(
+        r#"{{"@type":"updateNewMessage","message":{{"id":{id},"chat_id":11,"is_outgoing":false,"content":{{"@type":"messageVoiceNote","voice_note":{{"@type":"voiceNote","duration":3,"waveform":"","mime_type":"audio/ogg","voice":{{"@type":"file","id":{id},"size":10,"expected_size":10,"local":{{"@type":"localFile","path":"","can_be_downloaded":true,"can_be_deleted":false,"is_downloading_active":false,"is_downloading_completed":false,"download_offset":0,"downloaded_prefix_size":0,"downloaded_size":0}},"remote":{{"@type":"remoteFile","id":"x","unique_id":"u","is_uploading_active":false,"is_uploading_completed":true,"uploaded_size":10}}}}}},"caption":{{"@type":"formattedText","text":"","entities":[]}},"is_listened":false}}}}}}"#
+    )
+}
+
+/// Voice notes play one after another up to the newest one; then the
+/// player stops.
+#[gpui_kit::test]
+fn voice_notes_play_on_until_there_are_no_newer_ones(cx: &mut TestAppContext) {
+    let (app, mut vcx) = open_app(cx);
+    let vcx = &mut vcx;
+    apply(&app, vcx, &new_voice(901));
+    apply(&app, vcx, &new_voice(902));
+    app.update(vcx, |app, _| {
+        app.playback.active = crate::ui::playback_state::ActiveTrack::Voice(
+            crate::ui::playback_state::Track::new(qiro::ids::MessageId(901)).in_chat(CHAT),
+        );
+    });
+    ends(&app, vcx);
+    assert_eq!(playing(&app, vcx).0, Some(902));
+    ends(&app, vcx);
+    assert_ne!(playing(&app, vcx).0, Some(901), "nothing newer: it stops");
+    // One that comes later is played after it.
+    assert!(!app.read_with(vcx, |app, _| app.is_playing()));
 }

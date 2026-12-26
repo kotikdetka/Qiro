@@ -78,6 +78,7 @@ impl QiroApp {
                         chrome.reply_header.clone(),
                         chrome.forward_header.clone(),
                         chrome.via_bot.clone(),
+                        chrome.ephemeral.clone(),
                         first.is_outgoing && !look.plain,
                         session,
                         files,
@@ -200,7 +201,8 @@ impl QiroApp {
                 );
                 let led = chrome.reply_header.is_none()
                     && chrome.forward_header.is_none()
-                    && chrome.via_bot.is_none();
+                    && chrome.via_bot.is_none()
+                    && chrome.ephemeral.is_none();
                 let widget = self.widget_bubble(message, room.widget(led) as f32, cx);
                 let reveal = self.stream_text_reveal(message, room, &look, cx);
                 let (row_chat, row_msg) = (message.chat_id, message.id);
@@ -220,6 +222,7 @@ impl QiroApp {
                     chrome.reply_header.clone(),
                     chrome.forward_header.clone(),
                     chrome.via_bot.clone(),
+                    chrome.ephemeral.clone(),
                     self.history_row_seek_bar(message),
                     animation_playing,
                     animation,

@@ -404,6 +404,13 @@ pub struct ChatAdministratorEntry {
     pub can_be_edited: bool,
 }
 
+impl ChatAdministratorEntry {
+    /// The tag their messages and list rows carry.
+    pub fn badge(&self) -> crate::inline_members::MemberBadge {
+        crate::inline_members::admin_badge(self.is_owner, &self.custom_title)
+    }
+}
+
 /// `chatMember` (TDLib 1.8.67). Returns `None` when `member_id` or `status`
 /// is missing or unparseable.
 pub(crate) fn parse_chat_member(value: Option<&Value>) -> Option<ParsedChatMember> {

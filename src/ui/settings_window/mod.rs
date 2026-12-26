@@ -612,7 +612,6 @@ impl QiroApp {
             .min_w_0()
             .min_h_0()
             .h_full()
-            .pb(px(14.))
             .child(header)
             .child(
                 div()

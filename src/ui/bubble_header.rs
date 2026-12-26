@@ -35,6 +35,7 @@ pub(super) fn reply_header_strip(
     on_fill: bool,
     cx: &mut Context<QiroApp>,
 ) -> AnyElement {
+    let on_fill = on_fill || super::chat_palette::painting_outgoing();
     let color = if on_fill {
         text_on_fill().into()
     } else {
@@ -315,21 +316,49 @@ fn forward_line_is_rtl(label: Option<&str>, name: &str, via: Option<&str>) -> bo
 }
 
 /// "via @bot" on a message that is not a forward.
-pub(super) fn via_bot_line(row_id: MessageId, bot: String, on_fill: bool) -> AnyElement {
+pub(super) fn via_bot_line(
+    row_id: MessageId,
+    bot: String,
+    on_fill: bool,
+    cx: &mut Context<QiroApp>,
+) -> AnyElement {
+    let text = tr_with(keys::INLINE_BOT_VIA, &[("inline_bot", bot.as_str())]);
     div()
         .id(("via-bot", row_id.0 as u64))
+        .role(Role::Link)
+        .aria_label(text.clone())
         .mt_1()
-        .text_xs()
-        .text_color(if on_fill {
-            Hsla::from(text_on_fill()).opacity(0.75)
-        } else {
-            text_muted().into()
-        })
-        .child(tr_with(
-            keys::INLINE_BOT_VIA,
-            &[("inline_bot", bot.as_str())],
-        ))
+        .text_sm()
+        .font_semibold()
+        .cursor_pointer()
+        .text_color(service_ink(on_fill))
+        .child(text)
+        .on_click(cx.listener(move |this, _, window, cx| this.insert_via_bot(&bot, window, cx)))
         .into_any_element()
+}
+
+/// "Only visible to you" over an ephemeral message
+/// (`Message::paintEphemeralBadge`).
+pub(super) fn ephemeral_line(text: String, on_fill: bool) -> AnyElement {
+    div()
+        .flex()
+        .items_center()
+        .gap_1()
+        .pb_0p5()
+        .text_sm()
+        .font_semibold()
+        .text_color(service_ink(on_fill))
+        .child(Icon::new(IconName::EyeOff).size(px(14.)).flex_none())
+        .child(div().min_w_0().truncate().child(text))
+        .into_any_element()
+}
+
+/// tdesktop `msgServiceFg`.
+fn service_ink(on_fill: bool) -> Hsla {
+    match on_fill || super::chat_palette::painting_outgoing() {
+        true => text_on_fill().into(),
+        false => accent().into(),
+    }
 }
 
 impl QiroApp {

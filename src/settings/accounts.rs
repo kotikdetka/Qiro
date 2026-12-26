@@ -625,21 +625,15 @@ pub fn add_account(app_root: &Path, display_name: &str) -> std::io::Result<Accou
     added.ok_or_else(|| std::io::Error::other("no account key was chosen"))
 }
 
-/// Give an account a new local name (the label shown in the Accounts list,
-/// the Dock and tray menus). Errors when `key` is not in the registry or
-/// the name is blank.
-pub fn rename_account(
+/// Keep an account's Telegram name (the label of the Dock and tray menus,
+/// and of the account lists before its client runs). Errors when `key` is
+/// not in the registry; a blank name changes nothing.
+pub fn set_account_name(
     app_root: &Path,
     key: &AccountKey,
     display_name: &str,
 ) -> std::io::Result<()> {
     let name = display_name.trim();
-    if name.is_empty() {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            tr(crate::lang::keys::Q_CORE_AN_ACCOUNT_NAME_CANNOT_BE_EMPTY),
-        ));
-    }
     update_registry(app_root, |registry| {
         let Some(record) = registry.record_mut(key) else {
             return Err(std::io::Error::new(
@@ -647,7 +641,7 @@ pub fn rename_account(
                 format!("no such account: {key}"),
             ));
         };
-        if record.display_name == name {
+        if name.is_empty() || record.display_name == name {
             return Ok(false);
         }
         record.display_name = name.to_string();
@@ -1042,10 +1036,10 @@ mod account_registry_tests {
     }
 
     #[test]
-    fn rename_changes_only_that_accounts_name_and_survives_other_edits() {
+    fn a_kept_name_changes_only_that_account_and_survives_other_edits() {
         let root = tmp_root("rename");
         let work = add_account(&root, "Work").expect("add works");
-        rename_account(&root, &work, "  Office  ").expect("rename works");
+        set_account_name(&root, &work, "  Office  ").expect("rename works");
         let names: Vec<String> = list_accounts(&root)
             .into_iter()
             .map(|r| r.display_name)
@@ -1056,10 +1050,9 @@ mod account_registry_tests {
             list_accounts(&root).get(1).map(|r| r.display_name.clone()),
             Some("Office".to_string())
         );
-        // A blank name or an unknown account is refused and changes nothing.
-        let blank = rename_account(&root, &work, "   ").unwrap_err();
-        assert_eq!(blank.kind(), std::io::ErrorKind::InvalidInput);
-        let unknown = rename_account(&root, &AccountKey::new("nope").unwrap(), "X").unwrap_err();
+        // A blank name changes nothing; an unknown account is refused.
+        set_account_name(&root, &work, "   ").expect("nothing to do");
+        let unknown = set_account_name(&root, &AccountKey::new("nope").unwrap(), "X").unwrap_err();
         assert_eq!(unknown.kind(), std::io::ErrorKind::NotFound);
         assert_eq!(
             list_accounts(&root).get(1).map(|r| r.display_name.clone()),
@@ -1157,8 +1150,8 @@ mod account_registry_tests {
         moved("set_active_account");
         set_notify_from_all(&root, false).expect("set works");
         moved("set_notify_from_all");
-        rename_account(&root, &key, "Office").expect("rename works");
-        moved("rename_account");
+        set_account_name(&root, &key, "Office").expect("rename works");
+        moved("set_account_name");
         mark_for_deletion(&root, std::slice::from_ref(&key)).expect("mark works");
         moved("mark_for_deletion");
         remove_account(&root, &key).expect("remove works");

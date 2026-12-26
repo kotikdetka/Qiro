@@ -157,7 +157,7 @@ impl QiroApp {
             .rounded(cx.theme().radius)
             .bg(cx.theme().muted)
             .child(div().text_sm().child(tr(keys::PAYMENTS_NEED_PASSWORD)))
-            .child(
+            .child(crate::ui::shell::box_buttons(
                 div()
                     .flex()
                     .justify_end()
@@ -166,7 +166,6 @@ impl QiroApp {
                         Button::new("payment-card-password-cancel")
                             .label(tr(keys::CANCEL))
                             .ghost()
-                            .small()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.dismiss_card_password_prompt(cx);
                             })),
@@ -175,12 +174,11 @@ impl QiroApp {
                         Button::new("payment-card-password-continue")
                             .label(tr(keys::CONTINUE))
                             .primary()
-                            .small()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.set_password_for_card(cx);
                             })),
                     ),
-            )
+            ))
             .into_any_element()
     }
 
@@ -253,7 +251,7 @@ impl QiroApp {
             body = body.child(div().id("payment-card-notice").child(alert).test_support());
         }
         let busy = form.is_tokenizing();
-        body.child(
+        body.child(crate::ui::shell::box_buttons(
             div()
                 .flex()
                 .justify_end()
@@ -275,7 +273,7 @@ impl QiroApp {
                             this.submit_card_form(window, cx);
                         })),
                 ),
-        )
+        ))
         .on_action(cx.listener(|this, _: &Cancel, _, cx| this.close_card_form(cx)))
         .into_any_element()
     }

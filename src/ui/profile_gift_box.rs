@@ -21,6 +21,7 @@ use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::*;
+use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::gift_market::AttributeKind;
 use qiro::ids::ChatId;
@@ -174,7 +175,14 @@ impl QiroApp {
             let markets = unique.then(|| market_buttons(cx));
             let ok = Button::new("profile-gift-ok")
                 .label(tr(keys::BOX_OK))
-                .primary()
+                // One accent button per box: "Upgrade" when it is there.
+                .map(|ok| {
+                    if upgrade.is_some() {
+                        ok.secondary()
+                    } else {
+                        ok.primary()
+                    }
+                })
                 .w_full()
                 .h(px(42.))
                 .rounded(px(21.))

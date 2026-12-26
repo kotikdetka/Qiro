@@ -122,7 +122,8 @@ impl QiroApp {
                 )
             });
         let info = Button::new("ai-compose-info")
-            .secondary()
+            .ghost()
+            .bg(cx.theme().secondary)
             .rounded_full()
             .size(px(36.))
             .icon(IconName::Info)

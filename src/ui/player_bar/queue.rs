@@ -32,6 +32,14 @@ pub(super) struct HeldSong {
     plays: bool,
 }
 
+/// Tracks the player goes through by itself: the one the user started and
+/// the one it came to. A track that is not `at` starts a run of its own.
+#[derive(Clone, Copy)]
+pub(super) struct Run {
+    from: ChatMessage,
+    at: ChatMessage,
+}
+
 fn saved_source(track: &ProfileAudio) -> TrackSource {
     TrackSource {
         kind: PlaybackKind::Audio,
@@ -290,22 +298,77 @@ impl QiroApp {
             }
             PlaybackKind::Voice => None,
             PlaybackKind::Audio => {
+                let player = &self.playback.player;
+                // After the last song comes the one at the other end, so
+                // the newest song of a chat has a next one too. By itself
+                // the player stops where the user started it. A SoundCloud
+                // queue asks for more instead.
+                let round = player.repeat == RepeatMode::Off
+                    && step == Step::Next
+                    && player.order != OrderMode::Shuffle
+                    && !crate::ui::music::is_cloud_message(from.message);
                 let mv = Move {
                     chat: from.chat,
                     current,
                     step,
                     auto,
-                    repeat: self.playback.player.repeat,
-                    order: self.playback.player.order,
+                    repeat: if round {
+                        RepeatMode::All
+                    } else {
+                        player.repeat
+                    },
+                    order: player.order,
                 };
                 // The same pick for the same track, so the one fetched
                 // ahead is the one that plays.
                 let seed = self.playback.player.shuffle_seed ^ current.unsigned_abs();
                 let ids = self.song_ids(from.chat, from.message);
                 playlist::next_track(&ids, mv, shuffle, |n| scattered(seed, n))
+                    .filter(|next| !(round && auto && *next == self.run_start(from).message.0))
             }
         };
         next.map(|id| ChatMessage::new(from.chat, MessageId(id)))
+    }
+
+    /// The track the user started the run with that came to `at`.
+    fn run_start(&self, at: ChatMessage) -> ChatMessage {
+        self.playback
+            .player
+            .run
+            .filter(|run| run.at == at)
+            .map_or(at, |run| run.from)
+    }
+
+    /// The chat's list is still on its way, and `next` is not simply the
+    /// track after `key` of those already here.
+    fn next_may_arrive(&self, key: ChatMessage, next: Option<ChatMessage>) -> bool {
+        let voice = self.active_playback_kind() == PlaybackKind::Voice;
+        let reverse = !voice && self.playback.player.order == OrderMode::Reverse;
+        let beside = next.is_some_and(|next| (next.message.0 < key.message.0) == reverse);
+        !beside
+            && self.session().is_some_and(|session| {
+                session.connection == qiro::telegram::envelope::ConnectionState::Ready
+                    && session.media.player_tracks.as_ref().is_some_and(|tracks| {
+                        tracks.chat == key.chat
+                            && tracks.voice == voice
+                            && tracks.fetch.is_loading()
+                    })
+            })
+    }
+
+    /// A track the player came to by itself cannot play: it goes on.
+    pub(in crate::ui) fn skip_unplayable(&mut self, cx: &mut Context<Self>) -> bool {
+        // Repeating songs would come back to it without end.
+        let ends = self.active_playback_kind() == PlaybackKind::Voice
+            || self.playback.player.repeat == RepeatMode::Off;
+        let skips = ends
+            && self
+                .active_playback_key()
+                .is_some_and(|key| self.run_start(key) != key);
+        if skips {
+            self.finish_track(cx);
+        }
+        skips
     }
 
     fn playlist_neighbor(&mut self, step: Step, auto: bool) -> Option<ChatMessage> {
@@ -359,11 +422,13 @@ impl QiroApp {
         let saver = self
             .session()
             .is_none_or(|session| session.settings.media_prefs.data_saver);
-        for track in std::iter::once(key).chain(near) {
+        // Data saver keeps to the one that plays next.
+        let songs = if saver { 1 } else { near.len() };
+        for (n, track) in std::iter::once(key).chain(near).enumerate() {
             let song = self
                 .track_source(track.chat, track.message)
                 .map(|source| source.file)
-                .filter(|_| track != key && !saver);
+                .filter(|_| track != key && n <= songs);
             let cover =
                 self.track_message(track.chat, track.message)
                     .and_then(|m| match &m.content {
@@ -380,19 +445,19 @@ impl QiroApp {
         if self.playback.player.fetched.contains(&file) {
             return;
         }
-        self.playback.player.fetched.push(file);
         self.forget_missing_files(&[file]);
-        if self.file_can_play(file) {
+        if !self.file_can_play(file)
+            && let Some(live) = self.live.as_mut()
+            && !live.driver.session.media.downloads.is_requested(file.0)
+            && live
+                .driver
+                .download_file(file, AUTO_MEDIA_DOWNLOAD_PRIORITY)
+                .is_err()
+        {
+            // Not sent: the next tick asks again.
             return;
         }
-        if let Some(live) = self.live.as_mut()
-            && !live.driver.session.media.downloads.is_requested(file.0)
-        {
-            // Pressing Next asks again and says what is wrong.
-            let _ = live
-                .driver
-                .download_file(file, AUTO_MEDIA_DOWNLOAD_PRIORITY);
-        }
+        self.playback.player.fetched.push(file);
     }
 
     /// The track that starts has its neighbours asked for.
@@ -484,8 +549,8 @@ impl QiroApp {
     }
 
     /// Previous / next from the bar or the media keys. With no song before
-    /// it the song starts over; a chat's last one stays, as in Telegram
-    /// Desktop, and a SoundCloud queue goes on with what sounds alike.
+    /// it the song starts over; after a chat's last one comes the first, and
+    /// a SoundCloud queue goes on with what sounds alike.
     pub(in crate::ui) fn player_step(&mut self, step: Step, cx: &mut Context<Self>) {
         let current = self.active_playback_key();
         let to = self
@@ -516,7 +581,15 @@ impl QiroApp {
             return;
         };
         let kind = self.active_playback_kind();
-        let next = self.playlist_neighbor(Step::Next, true);
+        let mut shuffle = self.playback.player.shuffle.clone();
+        let next = self.neighbor(kind, key, Step::Next, true, &mut shuffle);
+        if self.next_may_arrive(key, next) {
+            // The sound stays ended, so the next tick comes here again.
+            return;
+        }
+        self.playback.player.shuffle = shuffle;
+        let from = self.run_start(key);
+        self.playback.player.run = next.map(|at| Run { from, at });
         self.players.audio.stop();
         self.playback.positions.insert(key, 0.0);
         self.set_note(StatusNote::silent(tr(keys::Q_AV_PLAYBACK_FINISHED)));

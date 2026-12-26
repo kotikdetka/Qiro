@@ -237,7 +237,11 @@ impl QiroApp {
                 None => this.child(
                     div()
                         .absolute()
-                        .inset_0()
+                        .left(px(left as f32))
+                        .top(px(top as f32))
+                        .w(px(dw as f32))
+                        .h(px(dh as f32))
+                        .when(round, |this| this.rounded_full().bg(muted_bg))
                         .flex()
                         .items_center()
                         .justify_center()

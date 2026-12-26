@@ -13,7 +13,6 @@ use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::{Input, InputContentType, InputEvent, InputState};
-use gpui_kit::component::switch::Switch;
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::ids::AccountKey;
@@ -290,7 +289,7 @@ impl QiroApp {
         }
     }
 
-    fn goto_passcode_view(
+    pub(crate) fn goto_passcode_view(
         &mut self,
         view: PasscodeView,
         window: &mut Window,
@@ -905,7 +904,7 @@ impl QiroApp {
                             .text_color(muted)
                             .child(tr(keys::Q_PREFS_WITHOUT_THE_PASSCODE_THE_SAVED)),
                     )
-                    .child(
+                    .child(crate::ui::shell::box_buttons(
                         div()
                             .flex()
                             .gap_2()
@@ -928,7 +927,7 @@ impl QiroApp {
                                         this.confirm_lock_logout(window, cx)
                                     })),
                             ),
-                    ),
+                    )),
             )
         } else {
             column.child(

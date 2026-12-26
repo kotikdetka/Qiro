@@ -367,8 +367,7 @@ pub(super) fn management_toggle_row(
         .child(
             gpui_kit::component::switch::Switch::new((id, 1u64))
                 .checked(on)
-                .accessibility_label(label)
-                .small(),
+                .accessibility_label(label),
         )
         .on_click(on_click)
         .into_any_element()

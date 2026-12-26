@@ -27,7 +27,7 @@ pub(super) fn album_reactions_owner<'a>(
 /// below, so they sit off the picture and the bubble's edge. Outside a
 /// bubble they stay flush with the media.
 pub(in crate::ui) fn under_media(chips: Stateful<Div>) -> Stateful<Div> {
-    chips.px_2().pb_2()
+    chips.px_3().pb_2()
 }
 
 /// Where a reaction row stands.

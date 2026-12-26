@@ -2,7 +2,9 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::chrome::person_row::{PERSON_AVATAR, Pick, person_row, pick_row, waiting_people};
+use super::chrome::person_row::{
+    PERSON_AVATAR, Pick, member_tag, person_row, pick_row, presence_line, waiting_people,
+};
 use super::pressable::action_row;
 use super::shell::DialogKind;
 use super::shell::QiroShell;
@@ -20,6 +22,7 @@ use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::add_special::SpecialRole;
 use qiro::ids::ChatId;
+use qiro::inline_members::member_badge;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::state::{ContactRow, MemberListFilter, SupergroupMembersFetch};
 use qiro::telegram::envelope::{ChannelMemberStatus, ChatKind, MessageSender};
@@ -291,7 +294,7 @@ impl QiroApp {
                         .child(
                             Button::new("g1-member-action-error-dismiss")
                                 .label(tr(keys::GROUP_REQUESTS_DISMISS))
-                                .ghost()
+                                .secondary()
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.dismiss_member_action_error(chat_id, cx);
                                     this.close_kit_dialog_if_done(DialogKind::Member, window, cx);
@@ -457,7 +460,7 @@ impl QiroApp {
                                 .child(
                                     Button::new("g1-add-failed-dismiss")
                                         .label(tr(keys::GROUP_REQUESTS_DISMISS))
-                                        .ghost()
+                                        .secondary()
                                         .on_click(cx.listener(move |this, _, window, cx| {
                                             if let Some(live) = this.live.as_mut() {
                                                 live.driver
@@ -753,7 +756,14 @@ impl QiroApp {
             (_, _, Some(restriction)) => {
                 super::restricted_exceptions::restricted_row_status(restriction)
             }
-            _ => Self::member_status_label(member.status()).to_string(),
+            _ => match member.status() {
+                // The tag at the end of the row says who runs the group.
+                ChannelMemberStatus::Creator | ChannelMemberStatus::Administrator => user_id
+                    .and_then(|id| self.session().and_then(|session| session.user(id)))
+                    .map(presence_line)
+                    .unwrap_or_default(),
+                status => Self::member_status_label(status).to_string(),
+            },
         };
         let avatar = match member.member_id {
             MessageSender::User { user_id } => self.user_avatar(user_id, &name, PERSON_AVATAR),
@@ -761,8 +771,6 @@ impl QiroApp {
                 self.community_chat_avatar(chat_id, &name, PERSON_AVATAR)
             }
         };
-        // The admin's custom title (`chatMember.tag`) ends the row, as
-        // tdesktop's rank does.
         let row = person_row(
             format!("g1-member-row-{}", user_id.unwrap_or_default()),
             avatar,
@@ -770,16 +778,8 @@ impl QiroApp {
             status_label,
             cx,
         )
-        .when(!member.tag.is_empty(), |row| {
-            row.child(
-                div()
-                    .flex_none()
-                    .max_w(px(120.))
-                    .truncate()
-                    .text_size(px(13.))
-                    .text_color(cx.theme().primary)
-                    .child(member.tag.clone()),
-            )
+        .when_some(member_badge(member.status(), &member.tag), |row, badge| {
+            row.child(member_tag(&badge, 0.12, cx.theme().muted_foreground))
         });
         // The member menu (tdesktop `rowContextMenu`): right-click the row
         // or use the "more" button. Which items appear is decided by

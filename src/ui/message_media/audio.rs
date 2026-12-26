@@ -19,50 +19,23 @@ pub(in crate::ui) fn transcription_row(
     message_id: MessageId,
     transcription: &Option<SpeechRecognition>,
     accent: Hsla,
-    // The row already carries a [`transcribe_button`]: nothing to offer
-    // until there is text or an error.
-    inline_button: bool,
     cx: &mut Context<QiroApp>,
 ) -> AnyElement {
     let row = message_id.0 as u64;
-    let nothing_yet = match transcription {
-        None => true,
-        Some(SpeechRecognition::Pending { partial_text }) => partial_text.is_empty(),
-        _ => false,
-    };
-    if inline_button && nothing_yet {
-        return div().into_any_element();
-    }
     match transcription {
-        None => div()
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .gap_2()
-            .child(
-                inline_link(("transcribe", row), tr(keys::Q_AV_TRANSCRIBE), accent)
-                    .tooltip(|window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(tr(
-                            keys::Q_AV_SEND_SPEECH_RECOGNITION_REQUEST_TO,
-                        ))
-                        .build(window, cx)
-                    })
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.request_transcription(chat_id, message_id, cx);
-                    })),
-            )
-            .into_any_element(),
+        // Nothing to say until there is text or an error: the row's own
+        // [`transcribe_button`] offers and shows the wait.
+        None => div().into_any_element(),
+        Some(SpeechRecognition::Pending { partial_text }) if partial_text.is_empty() => {
+            div().into_any_element()
+        }
         Some(SpeechRecognition::Pending { partial_text }) => div()
             .text_xs()
             .opacity(0.7)
-            .child(if partial_text.is_empty() {
-                tr(keys::Q_AV_TRANSCRIBING).to_string()
-            } else {
-                tr_with(
-                    keys::Q_AV_TRANSCRIBING_2,
-                    &[("partial_text", &partial_text.to_string())],
-                )
-            })
+            .child(tr_with(
+                keys::Q_AV_TRANSCRIBING_2,
+                &[("partial_text", partial_text)],
+            ))
             .into_any_element(),
         Some(SpeechRecognition::Text { text }) => div()
             .text_sm()
@@ -112,7 +85,7 @@ pub(in crate::ui) fn transcribe_button_width() -> i32 {
 }
 
 /// Offers `recognizeSpeech` for a voice note; spins while TDLib works.
-fn transcribe_button(
+pub(super) fn transcribe_button(
     chat_id: ChatId,
     message_id: MessageId,
     pending: bool,
@@ -325,7 +298,6 @@ pub(in crate::ui) fn voice_note_row(
             message_id,
             &note.transcription,
             accent,
-            true,
             cx,
         ))
         .into_any_element()

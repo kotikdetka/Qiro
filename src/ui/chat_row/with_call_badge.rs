@@ -1,6 +1,7 @@
 //! Methods moved out of `chat_row.rs` to keep files under 1000 lines.
 
 use super::*;
+use crate::ui::message_text::receipt_ticks;
 use crate::ui::status_emoji::{StatusGlyph, status_element};
 use qiro::lang::{keys, tr, trn};
 
@@ -110,8 +111,8 @@ pub(super) fn row_status_mark(
             .aria_label(tr(keys::Q_CHATLIST_FAILED_TO_SEND))
             .child("!")
             .into_any_element(),
-        RowStatusIcon::Sent => row_glyph(IconName::Check, check).into_any_element(),
-        RowStatusIcon::Read => row_glyph(IconName::CheckCheck, check).into_any_element(),
+        RowStatusIcon::Sent => receipt_ticks(false).text_color(check).into_any_element(),
+        RowStatusIcon::Read => receipt_ticks(true).text_color(check).into_any_element(),
     }
 }
 
@@ -333,7 +334,14 @@ pub(super) fn reaction_badge(muted: bool, ink: BadgeInk) -> impl IntoElement {
 /// Slice CL3: the select-mode check circle shown on every row while
 /// multi-select is active (TGX select mode shows checkboxes over the
 /// rows).
-pub(super) fn select_check(chat_id: ChatId, checked: bool) -> impl IntoElement {
+/// `on_fill`: the solid selected row's text and fill, which the circle
+/// swaps so it reads on the accent.
+pub(super) fn select_check(
+    chat_id: ChatId,
+    checked: bool,
+    on_fill: Option<(Hsla, Hsla)>,
+) -> impl IntoElement {
+    let (ring, tick) = on_fill.unwrap_or((accent_strong().into(), text_on_fill().into()));
     div()
         .id(("select-check", chat_id.0 as u64))
         .flex()
@@ -341,13 +349,9 @@ pub(super) fn select_check(chat_id: ChatId, checked: bool) -> impl IntoElement {
         .justify_center()
         .rounded_full()
         .border_1()
-        .border_color(accent_strong())
-        .bg(if checked {
-            accent_strong()
-        } else {
-            bg_black().opacity(0.0)
-        })
-        .text_color(text_bright())
+        .border_color(ring)
+        .when(checked, |this| this.bg(ring))
+        .text_color(tick)
         .text_xs()
         .font_semibold()
         .w(px(20.))

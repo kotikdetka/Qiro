@@ -837,7 +837,7 @@ impl QiroApp {
                                 this.child(
                                     Button::new("edit-profile-remove-photo")
                                         .label(tr(keys::Q_PEOPLE_REMOVE_PHOTO))
-                                        .ghost()
+                                        .secondary()
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.remove_profile_photo(cx);
                                         })),
@@ -905,7 +905,7 @@ impl QiroApp {
                             .child(
                                 Button::new("edit-profile-check-username")
                                     .label(tr(keys::Q_PEOPLE_CHECK))
-                                    .ghost()
+                                    .secondary()
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.check_profile_username(cx);
                                     })),
@@ -937,7 +937,7 @@ impl QiroApp {
                     div().flex().gap_2().child(
                         Button::new("edit-profile-change-phone")
                             .label(tr(keys::Q_PEOPLE_CHANGE_NUMBER))
-                            .ghost()
+                            .secondary()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.open_change_phone_dialog(cx);
                             })),

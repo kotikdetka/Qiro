@@ -68,6 +68,7 @@
 "qro_music_more_from" = "More from {name}";
 "qro_music_similar" = "Sounds similar";
 "qro_music_listen" = "Play";
+"qro_music_shuffle" = "Shuffle";
 "qro_music_no_tracks" = "No tracks";
 "qro_music_artist_missing" = "No profile found for “{name}”";
 "qro_music_cannot_play" = "Could not play the track";

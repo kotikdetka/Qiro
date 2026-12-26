@@ -1,7 +1,7 @@
 //! "Log in by phone number" under the QR code. TDLib takes no number on the
-//! QR step, so Continue drops the unfinished sign-in
-//! (`ConnectDriver::restart_sign_in`) and the next client is sent the
-//! number. The page keeps the phone form, its button busy, all the way.
+//! QR step, so Continue closes the client, deletes the unfinished sign-in's
+//! database and connects again (`ConnectDriver::can_restart_sign_in`); the
+//! new client is sent the number. None of it waits for the network. The page keeps the phone form, its button busy, all the way.
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
@@ -11,10 +11,9 @@ use super::signin_welcome::Welcome;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::*;
 use qiro::ids::AccountKey;
-use qiro::ids::RequestId;
 use qiro::lang::{keys, tr};
 use qiro::phone::Country;
-use qiro::state::ShutdownPhase;
+use qiro::settings::AccountPaths;
 use qiro::telegram::envelope::AuthorizationState;
 
 /// What covers the QR code.
@@ -31,12 +30,19 @@ pub(super) enum OverQr {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct PhoneRestart {
     pub(super) account: AccountKey,
-    /// The `logOut` that drops the QR step.
-    pub(super) request: RequestId,
+    pub(super) old_step: OldStep,
     pub(super) number: String,
     /// The number as the phone field groups it.
     pub(super) shown: String,
     pub(super) countries: Vec<Country>,
+}
+
+/// The QR step TDLib keeps in the account's database.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum OldStep {
+    Kept,
+    /// Its database was deleted: never twice, the next one may be signed in.
+    Deleted,
 }
 
 impl OverQr {
@@ -50,29 +56,21 @@ impl OverQr {
 enum RestartStep {
     Wait,
     Send,
-    /// The `logOut` was refused: the QR step is still there.
+    /// The database could not be deleted: the QR step is still there.
     Refused,
     /// The client on screen has nothing to do with it.
     Drop,
 }
 
 impl PhoneRestart {
-    fn step(
-        &self,
-        account: &AccountKey,
-        auth: &AuthorizationState,
-        shutdown: &ShutdownPhase,
-    ) -> RestartStep {
+    fn step(&self, account: &AccountKey, auth: &AuthorizationState) -> RestartStep {
         if *account != self.account {
             return RestartStep::Drop;
         }
         match auth {
             AuthorizationState::WaitPhoneNumber => RestartStep::Send,
-            AuthorizationState::WaitOtherDeviceConfirmation { .. } if shutdown.is_running() => {
-                RestartStep::Refused
-            }
-            AuthorizationState::WaitOtherDeviceConfirmation { .. }
-            | AuthorizationState::WaitTdlibParameters
+            AuthorizationState::WaitOtherDeviceConfirmation { .. } => RestartStep::Refused,
+            AuthorizationState::WaitTdlibParameters
             | AuthorizationState::LoggingOut
             | AuthorizationState::Closing
             | AuthorizationState::Closed
@@ -126,25 +124,43 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) {
         let countries = self.signin_countries();
-        let Some(live) = self.live.as_mut() else {
+        let Some(live) = self.live.as_ref() else {
             return;
         };
-        match live.driver.restart_sign_in() {
-            Ok(request) => {
-                let account = live.driver.session.account.clone();
-                self.auth_ui.signin.over_qr = OverQr::Restarting(PhoneRestart {
-                    account,
-                    request,
-                    number,
-                    shown,
-                    countries,
-                });
-                self.auth_ui.signin.picker_open = false;
-                self.auth_ui.signin.error_clock.clear();
-            }
-            Err(_) => self.phone_not_sent(),
+        if live.driver.can_restart_sign_in() {
+            self.auth_ui.signin.over_qr = OverQr::Restarting(PhoneRestart {
+                account: live.driver.session.account.clone(),
+                old_step: OldStep::Kept,
+                number,
+                shown,
+                countries,
+            });
+            self.auth_ui.signin.picker_open = false;
+            self.auth_ui.signin.error_clock.clear();
+            self.restart_live_connection(cx);
+        } else {
+            self.phone_not_sent();
         }
         cx.notify();
+    }
+
+    /// Before the restart's client opens `account`, its last one closed:
+    /// delete the unfinished sign-in. Only TDLib's database: the account's
+    /// settings stay.
+    pub(super) fn delete_old_qr_step(&mut self, account: &AccountKey, paths: &AccountPaths) {
+        let OverQr::Restarting(restart) = &mut self.screen.auth_ui.signin.over_qr else {
+            return;
+        };
+        if restart.account != *account || restart.old_step == OldStep::Deleted {
+            return;
+        }
+        restart.old_step = OldStep::Deleted;
+        let folder = &paths.tdlib_database;
+        if let Err(err) =
+            std::fs::remove_dir_all(folder).and_then(|()| std::fs::create_dir_all(folder))
+        {
+            eprintln!("qiro: the unfinished sign-in stays: {}", err.kind());
+        }
     }
 
     fn phone_not_sent(&mut self) {
@@ -162,7 +178,7 @@ impl QiroApp {
         let Some(session) = self.live.as_ref().map(|live| &live.driver.session) else {
             return;
         };
-        let step = restart.step(&session.account, auth, &session.shutdown);
+        let step = restart.step(&session.account, auth);
         if step == RestartStep::Wait {
             return;
         }
@@ -196,16 +212,15 @@ impl QiroApp {
 
 #[cfg(test)]
 mod tests {
-    use super::{PhoneRestart, RestartStep};
-    use qiro::ids::{AccountKey, RequestId};
-    use qiro::state::ShutdownPhase;
+    use super::{OldStep, PhoneRestart, RestartStep};
+    use qiro::ids::AccountKey;
     use qiro::telegram::envelope::AuthorizationState;
 
     #[test]
     fn the_number_waits_for_the_next_client_and_a_refusal_gives_the_form_back() {
         let restart = PhoneRestart {
             account: AccountKey::primary(),
-            request: RequestId(7),
+            old_step: OldStep::Kept,
             number: "+15550100000".into(),
             shown: "+1 555 010 0000".into(),
             countries: Vec::new(),
@@ -214,33 +229,17 @@ mod tests {
         let qr = AuthorizationState::WaitOtherDeviceConfirmation {
             link: String::new(),
         };
-        let out = ShutdownPhase::LogoutRequested(RequestId(7));
-        let running = ShutdownPhase::Active;
-        for (auth, shutdown, step) in [
-            (&qr, &out, RestartStep::Wait),
-            (
-                &AuthorizationState::LoggingOut,
-                &ShutdownPhase::CloseRequested,
-                RestartStep::Wait,
-            ),
-            (
-                &AuthorizationState::WaitTdlibParameters,
-                &running,
-                RestartStep::Wait,
-            ),
-            (
-                &AuthorizationState::WaitPhoneNumber,
-                &running,
-                RestartStep::Send,
-            ),
-            (&qr, &running, RestartStep::Refused),
-            (&AuthorizationState::Ready, &running, RestartStep::Drop),
+        for (auth, step) in [
+            (AuthorizationState::WaitTdlibParameters, RestartStep::Wait),
+            (AuthorizationState::WaitPhoneNumber, RestartStep::Send),
+            (qr, RestartStep::Refused),
+            (AuthorizationState::Ready, RestartStep::Drop),
         ] {
-            assert_eq!(restart.step(&own, auth, shutdown), step, "{auth:?}");
+            assert_eq!(restart.step(&own, &auth), step, "{auth:?}");
         }
         let other = AccountKey::new("other").unwrap();
         assert_eq!(
-            restart.step(&other, &AuthorizationState::WaitPhoneNumber, &running),
+            restart.step(&other, &AuthorizationState::WaitPhoneNumber),
             RestartStep::Drop
         );
     }

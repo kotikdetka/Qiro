@@ -276,20 +276,7 @@ fn a_phone_number_over_the_qr_step_drops_the_step_first() {
     assert!(p.driver.submit_phone("+15550100000").is_err());
     assert_eq!(count(&p.recorder, "setAuthenticationPhoneNumber"), 0);
 
-    let first = p.driver.restart_sign_in().unwrap();
-    // A second press answers with the one already out.
-    assert_eq!(p.driver.restart_sign_in(), Ok(first));
-    assert_eq!(count(&p.recorder, "logOut"), 1);
-
-    // Refused: the step is still there and can be dropped again.
-    answer(
-        &mut p,
-        "logOut",
-        json!({"@type": "error", "code": 500, "message": "unit-test"}),
-    );
-    assert!(p.driver.session.take_logout_refusal().is_some());
-    assert!(p.driver.restart_sign_in().is_ok());
-    assert_eq!(count(&p.recorder, "logOut"), 2);
+    assert!(p.driver.can_restart_sign_in());
 }
 
 #[test]
@@ -300,7 +287,6 @@ fn only_the_qr_step_is_dropped_for_a_phone_number() {
         "authorizationStateReady",
     ] {
         auth(&mut p, json!({"@type": state}));
-        assert!(p.driver.restart_sign_in().is_err(), "{state}");
+        assert!(!p.driver.can_restart_sign_in(), "{state}");
     }
-    assert_eq!(count(&p.recorder, "logOut"), 0);
 }

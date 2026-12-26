@@ -5,8 +5,10 @@ use super::app::QiroApp;
 use super::demo::{demo_sessions, demo_storage_stats, demo_websites};
 use super::shell::{DialogKind, QiroShell};
 use super::*;
-use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE, section_heading};
-use crate::ui::settings_window::rows::{danger_row, group, link_row_tinted};
+use crate::ui::settings_window::rows::{
+    CARD_GAP, ROW_CAPTION_SIZE, ROW_TITLE_SIZE, card_note, danger_row, group, link_row_tinted,
+    refusal_line, section_heading,
+};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
@@ -49,34 +51,22 @@ impl QiroApp {
                 .as_ref()
                 .and_then(|s| s.auth_state.password_op_error().map(str::to_string));
             let notice = this.twofa_notice_line();
-            let mut body = div().flex().flex_col().gap_2();
-            if let Some(line) = notice.filter(|_| this.twofa.view() == TwofaView::Status) {
-                body = body.child(
-                    div()
-                        .id("twofa-notice")
-                        .role(Role::Status)
-                        .aria_label(line.clone())
-                        .text_size(ROW_TITLE_SIZE)
-                        .child(line),
-                );
+            let view = this.twofa.view();
+            let mut body = div().flex().flex_col().gap(px(CARD_GAP)).w_full();
+            if let Some(line) = notice.filter(|_| view == TwofaView::Status) {
+                body = body.child(this.twofa_notice_plate(line, cx));
             }
-            if let Some(line) = error {
-                body = body.child(
-                    div()
-                        .text_size(ROW_CAPTION_SIZE)
-                        .text_color(danger())
-                        .child(tr_with(keys::Q_PREFS_ERROR, &[("line", &line.to_string())])),
-                );
-            }
-            body = match (this.twofa.view(), state) {
-                (TwofaView::Status, None) if loading => {
-                    body.children(crate::ui::gift_send_ui::waiting_rows(4))
-                }
-                (TwofaView::Status, None) => body.child(
-                    div()
-                        .text_size(ROW_CAPTION_SIZE)
-                        .text_color(cx.theme().muted_foreground)
-                        .child(tr(keys::Q_PREFS_NO_TWO_STEP_VERIFICATION_DATA)),
+            let (body, main) = match (view, state) {
+                (TwofaView::Status, None) if loading => (
+                    body.children(crate::ui::gift_send_ui::waiting_rows(4)),
+                    None,
+                ),
+                (TwofaView::Status, None) => (
+                    body.child(card_note(
+                        tr(keys::Q_PREFS_NO_TWO_STEP_VERIFICATION_DATA),
+                        cx,
+                    )),
+                    None,
                 ),
                 (TwofaView::Status, Some(state)) => {
                     this.twofa_status_body(cx, body, &state, loading)
@@ -88,11 +78,22 @@ impl QiroApp {
                 (TwofaView::Recover, _) => this.twofa_recover_body(cx, body),
                 (TwofaView::LoginEmail, _) => this.twofa_login_email_body(cx, body),
             };
+            // What the server or the form refused, right above the button.
+            let body = body
+                .children(error.map(refusal_line))
+                .children(this.twofa.notice().cloned().map(refusal_line));
+            let title = match view {
+                TwofaView::Status => tr(keys::SETTINGS_CLOUD_PASSWORD_START_TITLE),
+                TwofaView::Enable => tr(keys::Q_PREFS_NEW_PASSWORD),
+                TwofaView::Change => tr(keys::SETTINGS_CLOUD_PASSWORD_MANAGE_PASSWORD_CHANGE),
+                TwofaView::Disable => tr(keys::Q_PREFS_TURN_OFF_TWO_STEP_VERIFICATION),
+                TwofaView::Email => tr(keys::SETTINGS_CLOUD_PASSWORD_EMAIL_TITLE),
+                TwofaView::Recover => tr(keys::Q_PREFS_FORGOT_PASSWORD),
+                TwofaView::LoginEmail => tr(keys::SETTINGS_CLOUD_LOGIN_EMAIL_SECTION_TITLE),
+            };
             dialog
                 .overlay(true)
-                .title(crate::ui::shell::dialog_title(tr(
-                    keys::SETTINGS_CLOUD_PASSWORD_START_TITLE,
-                )))
+                .title(crate::ui::shell::dialog_title(title))
                 .content(crate::ui::shell::scrollable_dialog_content({
                     // `content` needs an `Fn` closure, but the body is built once
                     // per dialog render — hand it over through a one-shot cell.
@@ -102,6 +103,15 @@ impl QiroApp {
                         content.child(body)
                     }
                 }))
+                .when_some(main, |dialog, main| {
+                    dialog.footer(div().flex().child(main.flex_1()))
+                })
+                .when(view != TwofaView::Status, |dialog| {
+                    dialog.on_back(cx.listener(|this, _, window, cx| {
+                        this.goto_twofa_view(TwofaView::Status, window, cx);
+                        cx.notify();
+                    }))
+                })
                 .on_close(on_close)
         })
     }

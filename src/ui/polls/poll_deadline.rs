@@ -108,7 +108,7 @@ impl QiroApp {
                         .child(tr(keys::POLLS_CREATE_DEADLINE_TITLE)),
                 )
                 .child(crate::ui::date_time_row::DateTimeRow::new(&deadline.picker).focused())
-                .child(
+                .child(crate::ui::shell::box_buttons(
                     div()
                         .flex()
                         .justify_end()
@@ -129,7 +129,7 @@ impl QiroApp {
                                     this.set_poll_deadline(cx);
                                 })),
                         ),
-                )
+                ))
                 .into_any_element(),
         )
     }

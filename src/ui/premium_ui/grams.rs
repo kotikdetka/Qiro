@@ -394,10 +394,11 @@ fn history(
         col = col.child(
             TabBar::new("grams-tabs")
                 .segmented()
+                .w_full()
                 .children(
                     TxFilter::ALL
                         .iter()
-                        .map(|f| Tab::new().label(tab_label(*f))),
+                        .map(|f| Tab::new().flex_1().label(tab_label(*f))),
                 )
                 .selected_index(selected)
                 .on_click(move |ix, _, cx| {

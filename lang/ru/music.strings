@@ -68,6 +68,7 @@
 "qro_music_more_from" = "Ещё от {name}";
 "qro_music_similar" = "Похожее по звучанию";
 "qro_music_listen" = "Слушать";
+"qro_music_shuffle" = "Перемешать";
 "qro_music_no_tracks" = "Нет треков";
 "qro_music_artist_missing" = "Профиль «{name}» не найден";
 "qro_music_cannot_play" = "Не удалось включить трек";

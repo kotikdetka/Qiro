@@ -57,6 +57,8 @@ pub(super) struct PlayerBarState {
     /// Files fetched ahead for the track that plays (`queue`).
     fetched: Vec<qiro::ids::FileId>,
     held_song: Option<queue::HeldSong>,
+    /// The tracks the player goes through by itself.
+    run: Option<queue::Run>,
     /// The chat's playable ids, kept while its messages are unchanged.
     playlist: PlaylistCache,
     /// The music island's face (`island`).

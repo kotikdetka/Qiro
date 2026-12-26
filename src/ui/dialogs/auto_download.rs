@@ -383,7 +383,7 @@ impl QiroApp {
             .child(group(Some(tr(keys::MEDIA_AUTO_TITLE)), download))
             .child(group(Some(tr(keys::MEDIA_AUTO_PLAY)), autoplay))
             .child(group(Some(tr(keys::MEDIA_AUTO_EXCEPTIONS)), exceptions))
-            .child(
+            .child(crate::ui::shell::box_buttons(
                 div()
                     .flex()
                     .justify_end()
@@ -403,7 +403,7 @@ impl QiroApp {
                             .primary()
                             .on_click(cx.listener(|this, _, _, cx| this.save_auto_download(cx))),
                     ),
-            )
+            ))
     }
 
     /// "Limit by size" with the group's value and slider.
@@ -501,7 +501,7 @@ impl QiroApp {
                     .child(exceptions_title(which)),
             )
             .child(group(None, [list.into_any_element()]))
-            .child(
+            .child(crate::ui::shell::box_buttons(
                 div()
                     .flex()
                     .justify_end()
@@ -524,6 +524,6 @@ impl QiroApp {
                                 cx.notify();
                             })),
                     ),
-            )
+            ))
     }
 }

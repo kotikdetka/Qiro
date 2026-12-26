@@ -1,7 +1,7 @@
 //! Which rows a page has, and the rows that are no track: headers, notes,
 //! the card of an album, a track or an artist.
 use super::cards::{Card, SIDE, columns};
-use super::rows::{Look, pill_button, spinner};
+use super::rows::{Look, pill_button, second_pill, spinner};
 use super::*;
 use crate::ui::pressable::PressableDiv as _;
 use gpui_kit::component::*;
@@ -178,7 +178,7 @@ impl QiroApp {
                     Look::Covers
                 };
                 let tracks: Rc<[Track]> = list.tracks.clone().into();
-                let mut rows = vec![Row::PageTitle(rows::playlist_name(list).into())];
+                let mut rows = vec![Row::Hero];
                 if tracks.is_empty() {
                     rows.push(Row::Note(tr(keys::Q_MUSIC_NO_TRACKS).into()));
                 }
@@ -351,7 +351,8 @@ impl QiroApp {
         match row {
             Row::Title(title, shelf) => self.section_title(title, shelf, cx),
             Row::PageTitle(title) => {
-                let theme = cx.theme();
+                let look = self.music_theme(cx);
+                let theme = &*look;
                 div()
                     .h(px(56.))
                     .px(px(SIDE))
@@ -395,7 +396,8 @@ impl QiroApp {
                 None => div().into_any_element(),
             },
             Row::CreatePlaylist => {
-                let theme = cx.theme();
+                let look = self.music_theme(cx);
+                let theme = &*look;
                 div()
                     .h(px(56.))
                     .px(px(SIDE))
@@ -422,10 +424,10 @@ impl QiroApp {
                     .into_any_element()
             }
             Row::Account => self.soundcloud_card(cx),
-            Row::Note(text) => note(text, cx).into_any_element(),
+            Row::Note(text) => note(text, self.music_theme(cx).muted_foreground).into_any_element(),
             Row::Spinner(text) => {
-                let color = cx.theme().muted_foreground;
-                note(text, cx)
+                let color = self.music_theme(cx).muted_foreground;
+                note(text, color)
                     .child(div().mt(px(12.)).child(spinner(24., color)))
                     .into_any_element()
             }
@@ -434,9 +436,9 @@ impl QiroApp {
                     "music-retry",
                     tr(keys::STORY_UPLOAD_RETRY),
                     140.,
-                    cx.theme(),
+                    &self.music_theme(cx),
                 );
-                note(text, cx)
+                note(text, self.music_theme(cx).muted_foreground)
                     .child(
                         button.mt(px(12.)).on_click(
                             cx.listener(|this, _, window, cx| this.retry_music(window, cx)),
@@ -470,7 +472,8 @@ impl QiroApp {
         shelf: Option<Shelf>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let theme = cx.theme();
+        let look = self.music_theme(cx);
+        let theme = &*look;
         div()
             .h(px(56.))
             .px(px(SIDE + 8.))
@@ -531,8 +534,21 @@ impl QiroApp {
                 track.artist.clone(),
                 track.artwork.clone(),
             ),
+            Page::Playlist(id) => match self.music.library.playlist(id) {
+                Some(list) => (
+                    kind_label(ReleaseKind::Playlist),
+                    rows::playlist_name(list),
+                    String::new(),
+                    list.tracks
+                        .first()
+                        .map(|track| track.artwork.clone())
+                        .unwrap_or_default(),
+                ),
+                None => return div().into_any_element(),
+            },
             _ => return div().into_any_element(),
         };
+        let named = !author.is_empty();
         let mut facts = Vec::new();
         match (&page, self.music.place.detail.ready()) {
             (Page::Album(album), detail) => {
@@ -555,6 +571,16 @@ impl QiroApp {
                     facts.push(track.genre.clone());
                 }
             }
+            (Page::Playlist(id), _) => {
+                if let Some(list) = self.music.library.playlist(id) {
+                    facts.push(tr_with(
+                        keys::Q_MUSIC_TRACK_COUNT,
+                        &[("count", &list.tracks.len().to_string())],
+                    ));
+                    let secs: f64 = list.tracks.iter().map(Track::duration_secs).sum();
+                    facts.push(format_voice_duration(secs as i32));
+                }
+            }
             _ => {}
         }
         let side = (view / if compact { 2. } else { 3. }).clamp(128., 200.);
@@ -567,8 +593,8 @@ impl QiroApp {
         let largest = (view / 12.).clamp(32., 60.);
         let room = (view - if compact { 32. } else { side + 56. }).max(120.);
         let size = (room * 2. / (title.chars().count().max(1) as f32 * 0.56)).clamp(28., largest);
-        let theme = cx.theme();
-        let play = page.clone();
+        let look = self.music_theme(cx);
+        let theme = &*look;
         let (open_page, asked) = (page.clone(), author.clone());
         let text = div()
             .flex_1()
@@ -602,34 +628,35 @@ impl QiroApp {
                     .when(avatar.is_some(), |line| {
                         line.child(covers::cover_box(avatar.as_deref(), 24., 12., theme))
                     })
-                    .child(
+                    .when(named, |line| {
+                        line.child(
+                            div()
+                                .id("music-hero-author")
+                                .truncate()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .cursor_pointer()
+                                .role(Role::Link)
+                                .hover(|s| s.underline())
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    if let Some(artist) = &detail_artist {
+                                        this.go_music(Page::Artist(artist.clone()), cx);
+                                    } else if let Page::Track(track) = &open_page {
+                                        this.open_track_artist(track.clone(), asked.clone(), cx);
+                                    }
+                                }))
+                                .child(author),
+                        )
+                    })
+                    .children(facts.into_iter().enumerate().map(|(at, fact)| {
                         div()
-                            .id("music-hero-author")
-                            .truncate()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .cursor_pointer()
-                            .role(Role::Link)
-                            .hover(|s| s.underline())
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if let Some(artist) = &detail_artist {
-                                    this.go_music(Page::Artist(artist.clone()), cx);
-                                } else if let Page::Track(track) = &open_page {
-                                    this.open_track_artist(track.clone(), asked.clone(), cx);
-                                }
-                            }))
-                            .child(author),
-                    )
-                    .children(facts.into_iter().map(|fact| {
-                        div()
+                            .flex()
+                            .gap(px(8.))
                             .text_color(theme.muted_foreground)
-                            .child(format!("· {fact}"))
+                            .when(at > 0 || named, |line| line.child("·"))
+                            .child(fact)
                     })),
             )
-            .child(
-                pill_button("music-hero-play", tr(keys::Q_MUSIC_LISTEN), 112., theme)
-                    .mt(px(12.))
-                    .on_click(cx.listener(move |this, _, _, cx| this.play_page(&play, cx))),
-            );
+            .child(self.play_buttons(page, theme, cx).mt(px(12.)));
         div()
             .p(px(16.))
             .child(
@@ -653,8 +680,8 @@ impl QiroApp {
         let avatar = self.music_cover(&sized_artwork(&artist.avatar, "t200x200"), cx);
         let banner = self.music_cover(&artist.banner, cx);
         let banner_h = (view / 4.).clamp(112., 220.);
-        let theme = cx.theme();
-        let (bg, clear) = (theme.popover, theme.popover.opacity(0.));
+        let look = self.music_theme(cx);
+        let theme = &*look;
         let play = Page::Artist(artist.clone());
         div()
             .p(px(16.))
@@ -665,34 +692,17 @@ impl QiroApp {
                     .bg(theme.popover)
                     .when_some(banner, |card, path| {
                         card.child(
-                            div()
-                                .relative()
-                                .h(px(banner_h))
-                                .w_full()
-                                .child(
-                                    img(crate::ui::image_budget::sized_media(
-                                        &path,
-                                        (px(view), px(banner_h)),
-                                        None,
-                                        crate::ui::image_budget::Fit::Cover,
-                                    ))
-                                    .size_full()
-                                    .rounded_t(px(22.))
-                                    .object_fit(ObjectFit::Cover),
-                                )
-                                .child(
-                                    div()
-                                        .absolute()
-                                        .left_0()
-                                        .right_0()
-                                        .bottom_0()
-                                        .h(px(32.))
-                                        .bg(linear_gradient(
-                                            0.,
-                                            linear_color_stop(bg, 0.),
-                                            linear_color_stop(clear, 1.),
-                                        )),
-                                ),
+                            div().relative().h(px(banner_h)).w_full().child(
+                                img(crate::ui::image_budget::sized_media(
+                                    &path,
+                                    (px(view), px(banner_h)),
+                                    None,
+                                    crate::ui::image_budget::Fit::Cover,
+                                ))
+                                .size_full()
+                                .rounded_t(px(22.))
+                                .object_fit(ObjectFit::Cover),
+                            ),
                         )
                     })
                     .child(
@@ -723,30 +733,66 @@ impl QiroApp {
                                     ),
                             )
                             .child(
-                                pill_button(
-                                    "music-hero-play",
-                                    tr(keys::Q_MUSIC_LISTEN),
-                                    112.,
-                                    theme,
-                                )
-                                .on_click(
-                                    cx.listener(move |this, _, _, cx| this.play_page(&play, cx)),
-                                ),
+                                self.play_buttons(play, theme, cx)
+                                    .when(small, |row| row.flex_col()),
                             ),
                     ),
             )
             .into_any_element()
     }
 
+    /// «Слушать», and «Перемешать» where there is more than one track.
+    fn play_buttons(&self, page: Page, theme: &Theme, cx: &Context<Self>) -> Div {
+        let many = !matches!(page, Page::Track(_));
+        let play = page.clone();
+        div()
+            .flex()
+            .flex_none()
+            .gap(px(8.))
+            .child(
+                pill_button("music-hero-play", tr(keys::Q_MUSIC_LISTEN), 112., theme)
+                    .on_click(cx.listener(move |this, _, _, cx| this.play_page(&play, cx))),
+            )
+            .when(many, |row| {
+                row.child(
+                    second_pill("music-hero-shuffle", tr(keys::Q_MUSIC_SHUFFLE), 132., theme)
+                        .on_click(cx.listener(move |this, _, _, cx| this.shuffle_page(&page, cx))),
+                )
+            })
+    }
+
+    /// What an inner page has to play, once it is there.
+    fn page_tracks(&self, page: &Page) -> Option<Rc<[Track]>> {
+        match page {
+            Page::Playlist(id) => {
+                let list = self.music.library.playlist(id)?;
+                Some(list.tracks.clone().into())
+            }
+            _ => {
+                let detail = self.music.place.detail.ready()?;
+                Some(detail.tracks.clone())
+            }
+        }
+        .filter(|tracks: &Rc<[Track]>| !tracks.is_empty())
+    }
+
+    /// Play what an inner page shows out of order, from any of its tracks.
+    fn shuffle_page(&mut self, page: &Page, cx: &mut Context<Self>) {
+        self.playback.player.order = qiro::playlist::OrderMode::Shuffle;
+        let Some(tracks) = self.page_tracks(page) else {
+            self.play_page(page, cx);
+            return;
+        };
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |passed| passed.as_nanos());
+        let first = (now % tracks.len() as u128) as usize;
+        self.play_cloud_list(tracks, first, cx);
+    }
+
     /// Play what an inner page shows.
     fn play_page(&mut self, page: &Page, cx: &mut Context<Self>) {
-        let loaded = self
-            .music
-            .place
-            .detail
-            .ready()
-            .map(|detail| detail.tracks.clone())
-            .filter(|tracks| !tracks.is_empty());
+        let loaded = self.page_tracks(page);
         match (loaded, page) {
             (Some(tracks), _) => self.play_cloud_list(tracks, 0, cx),
             (None, Page::Track(track)) => self.play_cloud_list(Rc::from([track.clone()]), 0, cx),
@@ -775,7 +821,7 @@ fn heading(text: SharedString) -> Div {
         .child(text)
 }
 
-fn note(text: SharedString, cx: &App) -> Div {
+fn note(text: SharedString, color: Hsla) -> Div {
     div()
         .px(px(24.))
         .py(px(32.))
@@ -785,6 +831,6 @@ fn note(text: SharedString, cx: &App) -> Div {
         .text_center()
         .text_size(px(14.))
         .line_height(px(20.))
-        .text_color(cx.theme().muted_foreground)
+        .text_color(color)
         .child(text)
 }

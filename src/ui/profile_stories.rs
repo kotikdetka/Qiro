@@ -327,10 +327,10 @@ impl QiroApp {
         let mut row = div()
             .id("profile-story-albums")
             .flex()
-            .flex_wrap()
+            .flex_none()
+            .min_w_full()
             .justify_center()
             .gap(px(2.))
-            .w_full()
             .px(px(20.))
             .py(px(16.))
             .role(Role::TabList)
@@ -434,7 +434,14 @@ impl QiroApp {
                 })),
             );
         }
-        row.into_any_element()
+        // One line that scrolls sideways, centred while it fits.
+        div()
+            .id("profile-story-albums-scroll")
+            .flex()
+            .w_full()
+            .overflow_x_scroll()
+            .child(row)
+            .into_any_element()
     }
 
     fn choose_profile_album(&mut self, chat: ChatId, album: i32, cx: &mut Context<Self>) {
@@ -863,6 +870,7 @@ pub(super) fn chip(
     let label = label.into();
     div()
         .id(id)
+        .flex_none()
         .max_w_full()
         .px(px(8.))
         .py(px(2.))

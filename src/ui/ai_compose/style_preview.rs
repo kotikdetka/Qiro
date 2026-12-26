@@ -291,7 +291,12 @@ impl QiroApp {
                 .items_center()
                 .gap_3()
                 .pt_1()
-                .child(Skeleton::new().size(px(ICON_CIRCLE)).rounded_full())
+                .child(
+                    Skeleton::new()
+                        .flex_none()
+                        .size(px(ICON_CIRCLE))
+                        .rounded_full(),
+                )
                 .child(Skeleton::new().w(px(140.)).h(px(18.)))
                 .child(Skeleton::new().w(px(260.)).h(px(14.)))
                 .child(self.ai_style_example_card(preview, cx))

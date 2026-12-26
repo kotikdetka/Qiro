@@ -38,6 +38,28 @@ impl<S: JsonSender> ConnectDriver<S> {
         self.send_chat_administrators(chat_id)
     }
 
+    /// The administrators of an opened group: their messages carry the
+    /// owner's or administrator's tag. A refusal is not asked again here.
+    pub(crate) fn maybe_fetch_group_admins(
+        &mut self,
+        chat_id: ChatId,
+    ) -> Result<(), ConnectSendError> {
+        let group = self.session.chats.get(&chat_id.0).is_some_and(|chat| {
+            matches!(
+                chat.kind,
+                ChatKind::BasicGroup { .. }
+                    | ChatKind::Supergroup {
+                        is_channel: false,
+                        ..
+                    }
+            )
+        });
+        if !group || self.session.groups.admin_lists.contains_key(&chat_id.0) {
+            return Ok(());
+        }
+        self.fetch_chat_administrators(chat_id).map(|_| ())
+    }
+
     fn send_chat_administrators(
         &mut self,
         chat_id: ChatId,

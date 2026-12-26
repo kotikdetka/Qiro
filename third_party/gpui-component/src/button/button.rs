@@ -692,6 +692,14 @@ impl RenderOnce for Button {
         let mut base = self.base;
         let children = self.children;
         let instance_style = base.style().clone();
+        // qiro: the filled button that spans a box is the same pill wherever it
+        // stands. Its height goes in first: a screen may still ask for another.
+        let wide_action = !footer_pill
+            && !outline
+            && self.label.is_some()
+            && matches!(self.size, Size::Medium)
+            && matches!(style, ButtonVariant::Primary | ButtonVariant::Danger)
+            && instance_style.size.width == Some(relative(1.).into());
         let normal_style = style.normal(outline, cx);
         let selected_style = style.selected(outline, cx);
         let disabled_style = style.disabled(outline, cx);
@@ -846,6 +854,11 @@ impl RenderOnce for Button {
                     .min_w_0()
                     .flex_grow(1.)
                     .flex_shrink(1.)
+                    .rounded_full()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+            })
+            .when(wide_action, |this| {
+                this.h(gpui::px(44.))
                     .rounded_full()
                     .font_weight(gpui::FontWeight::SEMIBOLD)
             })

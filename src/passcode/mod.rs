@@ -894,15 +894,18 @@ pub fn parse_hhmm(text: &str) -> Option<u32> {
     (secs > 0).then_some(secs)
 }
 
-/// "1 min", "5 min", "1 h", "5 h", else "Hh Mm" (tdesktop `lng_minutes` /
+/// "1 min", "5 min", "1 h", "5 h", else "1 h 30 min" (tdesktop `lng_minutes` /
 /// `lng_hours` / `lng_passcode_autolock_hours_minutes`).
 pub fn autolock_label(secs: u32) -> String {
     let hours = secs / 3600;
     let minutes = (secs % 3600) / 60;
     match (hours, minutes) {
         (0, m) => tr_with(keys::Q_CORE_MIN, &[("m", &m.to_string())]),
-        (h, 0) => format!("{h} h"),
-        (h, m) => format!("{h}h {m}m"),
+        (h, 0) => tr_with(keys::Q_CORE_H, &[("h", &h.to_string())]),
+        (h, m) => tr_with(
+            keys::Q_CORE_H_MIN,
+            &[("h", &h.to_string()), ("m", &m.to_string())],
+        ),
     }
 }
 

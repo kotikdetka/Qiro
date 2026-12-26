@@ -139,6 +139,7 @@ pub(in crate::ui) fn file_album_history_row(
         );
     }
     let avatar_link = avatar_link(&sender_avatar, first, cx);
+    let (sender_click, sender_after) = sender_links(first, sender.as_ref(), cx);
     let mut chrome = message_chrome(sender, receipt, sender_avatar, first.date, first.send);
     if let Some(link) = avatar_link
         && let Some(avatar) = chrome.avatar.take()
@@ -146,6 +147,8 @@ pub(in crate::ui) fn file_album_history_row(
         chrome.avatar = Some(link.wrap(avatar));
     }
     chrome.sender_status = sender_status;
+    chrome.sender_click = sender_click;
+    chrome.sender_after = sender_after;
     // Reactions close the bubble and carry its time.
     let footer_meta = row_footer_meta(first, receipt, session, files, media_roots);
     chrome.footer = message_footer_meta(&footer_meta);

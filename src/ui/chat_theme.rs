@@ -244,6 +244,18 @@ pub fn bg_bubble_outgoing() -> Rgba {
     pick_key(K::MsgOutBg, 0x2a64c8, 0x2f6fe8, Some(0x0b3d91))
 }
 
+// --- member tags ---
+/// The owner's tag, text and pill (`rankOwnerFg`), the same on every theme.
+#[inline]
+pub fn rank_owner() -> Rgba {
+    hex(0x956ac8)
+}
+/// An administrator's tag, text and pill (`rankAdminFg`).
+#[inline]
+pub fn rank_admin() -> Rgba {
+    hex(0x49a355)
+}
+
 // --- music ---
 /// A liked track's heart, the same on every theme.
 #[inline]

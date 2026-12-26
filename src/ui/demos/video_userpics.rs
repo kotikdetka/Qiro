@@ -85,7 +85,7 @@ fn member_jsons(
     let extra = session.request_for_user(RequestPurpose::GetUserFullInfo, user);
     vec![
         format!(
-            r#"{{"@type":"updateUser","user":{{"id":{user},"first_name":"{name}","last_name":"","is_premium":true,"profile_photo":{profile_photo},"type":{{"@type":"userTypeRegular"}}}}}}"#
+            r#"{{"@type":"updateUser","user":{{"id":{user},"first_name":"{name}","last_name":"","is_premium":true,"status":{{"@type":"userStatusOnline","expires":2000000000}},"profile_photo":{profile_photo},"type":{{"@type":"userTypeRegular"}}}}}}"#
         ),
         format!(
             r#"{{"@type":"userFullInfo","@extra":"{}","photo":{{"@type":"chatPhoto","id":"{photo}","added_date":1700000000,"sizes":[{{"@type":"photoSize","type":"a","photo":{},"width":160,"height":160,"progressive_sizes":[]}}],"animation":{{"@type":"animatedChatPhoto","length":480,"file":{},"main_frame_timestamp":0}},"small_animation":{{"@type":"animatedChatPhoto","length":160,"file":{},"main_frame_timestamp":0}}}},"bio":{{"@type":"formattedText","text":"","entities":[]}}}}"#,

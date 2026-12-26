@@ -207,7 +207,6 @@
 "qro_people_adding_members" = "Adding members";
 "qro_people_adding_members_needs_a_live" = "Adding members needs a live connection (demo)";
 "qro_people_address_copied_to_clipboard" = "Address copied to clipboard";
-"qro_people_admin" = "Admin";
 "qro_people_admin_actions_need_a_live" = "admin actions need a live connection (demo)";
 "qro_people_admin_demoted" = "Admin demoted";
 "qro_people_admin_rights_updated" = "Admin rights updated";
@@ -511,7 +510,6 @@
 "qro_people_only_groups_with_more_than" = "Only groups with more than {forum_min_members} members can have topics enabled.";
 "qro_people_open_on_map" = "Open on map";
 "qro_people_opening_the_camera" = "Opening the camera…";
-"qro_people_owner" = "👑 Owner";
 "qro_people_pack" = "Pack {current}";
 "qro_people_passcode" = "Passcode";
 "qro_people_permissions_updated" = "Permissions updated";

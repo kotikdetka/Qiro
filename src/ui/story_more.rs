@@ -284,6 +284,13 @@ impl QiroApp {
         self.refresh_story_pause(cx);
     }
 
+    /// A call began or ended: the open story stops or goes on.
+    pub(super) fn story_call_changed(&mut self, cx: &mut Context<Self>) {
+        if self.stories.viewer.current().is_some() {
+            self.refresh_story_pause(cx);
+        }
+    }
+
     fn refresh_story_pause(&mut self, cx: &mut Context<Self>) {
         let paused = self.story_playback_paused();
         let now = self.stories.clock.now();

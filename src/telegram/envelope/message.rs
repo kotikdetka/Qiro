@@ -1,6 +1,6 @@
 use super::*;
 use crate::ids::{ChatId, MessageId, UserId};
-use crate::lang::{keys, tr, tr_with, trn};
+use crate::lang::{keys, tr, tr_with};
 use serde_json::Value;
 
 /// `messageSenderUser` / `messageSenderChat` (TDLib 1.8.67).
@@ -75,6 +75,17 @@ pub struct MessageExtras {
     /// the message in (`summarizeMessage`); `None` when no summary is
     /// offered.
     pub summary_language: Option<String>,
+    /// `message.sender_tag`: the sender's tag in the group.
+    pub sender_tag: String,
+    /// `message.guest_bot_caller_id`: who called the guest bot that sent it.
+    pub guest_caller: Option<MessageSender>,
+    /// `message.receiver_id`: the one an ephemeral message is shown to.
+    pub receiver: Option<MessageSender>,
+    /// `message.sender_business_bot_user_id`: the bot that wrote it for a
+    /// business account (0 for none).
+    pub business_bot: i64,
+    /// `message.sender_boost_count`: the sender's boosts of the group.
+    pub sender_boosts: i32,
 }
 
 /// `messageTopic*` (TDLib 1.8.67, lines 3001–3010). Saved-messages topics
@@ -594,67 +605,6 @@ impl MessageAutoDelete {
     }
 }
 
-/// Compact duration for countdown labels: 45 → "45s", 90 → "2m",
-/// 3600 → "1h", 90000 → "1d". Rounds up like the self-destruct badge.
-pub fn format_countdown_secs(secs: u64) -> String {
-    if secs < 60 {
-        format!("{secs}s")
-    } else if secs < 3600 {
-        format!("{}m", secs.div_ceil(60))
-    } else if secs < 86400 {
-        format!("{}h", secs.div_ceil(3600))
-    } else {
-        format!("{}d", secs.div_ceil(86400))
-    }
-}
-
-/// An auto-delete or self-destruct timer in words, as Telegram's
-/// `Ui::FormatTTL` writes it: "5 seconds", "1 day", "4 weeks 2 days".
-pub fn format_ttl_setting(secs: i32) -> String {
-    const HOUR: i32 = 3600;
-    const DAY: i32 = 24 * HOUR;
-    if secs <= 0 {
-        return tr(keys::Q_CHAT_OFF).to_string();
-    }
-    let days = secs / DAY;
-    match secs {
-        _ if secs < HOUR && secs % 60 != 0 => trn(keys::SECONDS, secs),
-        _ if secs < HOUR => trn(keys::MINUTES, secs / 60),
-        _ if secs < DAY => trn(keys::HOURS, secs / HOUR),
-        _ if days < 7 => trn(keys::DAYS, days),
-        _ if days < 31 && days % 7 == 0 => trn(keys::WEEKS, days / 7),
-        _ if days < 31 => format!(
-            "{} {}",
-            trn(keys::WEEKS, days / 7),
-            trn(keys::DAYS, days % 7)
-        ),
-        _ if days <= 341 => trn(keys::MONTHS, days / 31),
-        _ => trn(keys::YEARS, (days + 182) / 365),
-    }
-}
-
-/// Phase B4: service-row label for `messageChatSetMessageAutoDeleteTime`
-/// (schema 1.8.67, line 5387). `secret` selects the official wording:
-/// "Self-destruct timer" in secret chats, "Auto-delete timer" elsewhere.
-pub fn chat_ttl_service_label(secs: i32, secret: bool) -> String {
-    let noun = if secret {
-        tr(keys::Q_CHAT_SELF_DESTRUCT_TIMER)
-    } else {
-        tr(keys::Q_PREFS_AUTO_DELETE_TIMER)
-    };
-    if secs > 0 {
-        tr_with(
-            keys::Q_CORE_SET_TO,
-            &[
-                ("noun", noun),
-                ("secs", &format_ttl_setting(secs).to_string()),
-            ],
-        )
-    } else {
-        tr_with(keys::Q_CORE_TURNED_OFF, &[("noun", noun)])
-    }
-}
-
 /// Parse `message.auto_delete_in` (schema 1.8.67, lines 3148 / 3165).
 /// `None` when the field is absent, null, or 0 (never auto-deleted);
 /// garbage degrades to `None`.
@@ -833,14 +783,20 @@ pub(crate) fn parse_message_extras(value: &Value) -> MessageExtras {
         topic: parse_topic(value.get("topic_id")),
         effect_id: int64(value.get("effect_id")).unwrap_or(0).max(0),
         fact_check: parse_fact_check(value.get("fact_check")),
-        summary_language: value
-            .get("summary_language_code")
-            .and_then(Value::as_str)
-            .filter(|code| !code.is_empty())
-            .map(str::to_string),
+        summary_language: Some(json_name_str(value, "summary_language_code"))
+            .filter(|code| !code.is_empty()),
         suggested_post: crate::suggested_posts::SuggestedPostInfo::parse(
             value.get("suggested_post_info"),
         ),
+        sender_tag: json_name_str(value, "sender_tag"),
+        guest_caller: parse_message_sender(value.get("guest_bot_caller_id")).ok(),
+        receiver: parse_message_sender(value.get("receiver_id")).ok(),
+        business_bot: int53_or_zero(value.get("sender_business_bot_user_id")),
+        sender_boosts: value
+            .get("sender_boost_count")
+            .and_then(Value::as_i64)
+            .unwrap_or(0)
+            .sat_i32(),
         paid_suggested_post: if flag(value, "is_paid_star_suggested_post") {
             Some(PaidSuggestedPost::Stars)
         } else if flag(value, "is_paid_gram_suggested_post") {

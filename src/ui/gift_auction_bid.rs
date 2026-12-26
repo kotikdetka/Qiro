@@ -456,7 +456,7 @@ impl QiroApp {
                         .children(custom.error.clone().map(|error| {
                             div().text_xs().text_color(cx.theme().danger).child(error)
                         }))
-                        .child(
+                        .child(crate::ui::shell::box_buttons(
                             div()
                                 .flex()
                                 .justify_end()
@@ -465,7 +465,6 @@ impl QiroApp {
                                     Button::new("auction-custom-cancel")
                                         .label(tr(keys::CANCEL))
                                         .ghost()
-                                        .small()
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             if let Some(bid) = this.gift_market.bid_mut(gift_id) {
                                                 bid.custom = None;
@@ -477,12 +476,11 @@ impl QiroApp {
                                     Button::new("auction-custom-save")
                                         .label(tr(keys::SETTINGS_SAVE))
                                         .primary()
-                                        .small()
                                         .on_click(cx.listener(move |this, _, window, cx| {
                                             this.save_custom_bid(gift_id, window, cx);
                                         })),
                                 ),
-                        ),
+                        )),
                 );
         }
         // Minimum bid, the countdown and the gifts left.

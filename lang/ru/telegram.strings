@@ -1988,6 +1988,9 @@
 "lng_info_usernames_label" = "а также";
 "lng_info_work_closed" = "Закрыто";
 "lng_inline_bot_via" = "через {inline_bot}";
+"lng_guest_chat_for" = "для {user}";
+"lng_ephemeral_visible_you" = "Видно только вам";
+"lng_ephemeral_visible_to" = "Видно только {user}";
 "lng_intro_next" = "Продолжить";
 "lng_intro_qr_passkey" = "Вход с ключом доступа";
 "lng_iv_editor_discard_draft_sure" = "Вы точно хотите удалить это сообщение? Это действие нельзя будет отменить.";
@@ -3064,9 +3067,7 @@
 "lng_settings_chats_from_folders" = "Чаты из папок";
 "lng_settings_chats_from_folders_about" = "Оставлять в архиве чаты, добавленные в папки, даже если для них включены уведомления и приходит новое сообщение.";
 "lng_settings_cloud_login_email_about" = "Вы будете получать коды для входа в Telegram на адрес электронной почты, а не через SMS. Пожалуйста, введите адрес, к которому у Вас есть доступ.";
-"lng_settings_cloud_login_email_box_ok" = "Изменить";
 "lng_settings_cloud_login_email_code_about" = "Введите код, который пришёл на указанный Вами адрес {email}";
-"lng_settings_cloud_login_email_code_title" = "Проверьте новую почту";
 "lng_settings_cloud_login_email_confirm" = "Подтвердить";
 "lng_settings_cloud_login_email_section_title" = "Почта для входа";
 "lng_settings_cloud_login_email_success" = "Электронная почта изменена.";
@@ -3078,7 +3079,6 @@
 "lng_settings_cloud_password_manage_email_new" = "Добавить резервную почту";
 "lng_settings_cloud_password_manage_password_change" = "Сменить пароль";
 "lng_settings_cloud_password_off" = "Выкл.";
-"lng_settings_cloud_password_on" = "Вкл.";
 "lng_settings_cloud_password_reset_in" = "Вы сможете сбросить пароль через {duration}.";
 "lng_settings_cloud_password_start_title" = "Облачный пароль";
 "lng_settings_color_about" = "В этот цвет будет окрашено Ваше имя, а также отправленные Вами ссылки и цитаты Ваших сообщений в ответах.";

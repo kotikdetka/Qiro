@@ -1,14 +1,16 @@
 //! The lyrics panel: Qiro's column of timed lyrics beside the chat
 //! (`qiro/music/qiro_lyrics_ui.cpp`, `LyricsPanel`): 340 wide, a
 //! 56-high head with the title, the artist and a close button, then the
-//! lines in bold 24/32 (`karaoke.rs`). Surface and text are the theme's,
-//! as in the side panel. The text comes from `qiro::lyrics`.
+//! lines in bold 24/32 (`karaoke.rs`). The surface takes the cover's
+//! colours (`music::palette`), the words on it are white. The text
+//! comes from `qiro::lyrics`.
 #![deny(clippy::indexing_slicing)]
 
 use super::karaoke::{Karaoke, Playing, Stage, karaoke};
 use super::*;
 use crate::ui::chrome::frame::ConversationFrame;
 use crate::ui::conversation::header_view::HEADER_HEIGHT;
+use crate::ui::music::palette;
 use crate::ui::surface_reveal;
 use qiro::ids::ChatMessage;
 use qiro::lyrics::Lyrics;
@@ -203,15 +205,20 @@ impl QiroApp {
         })
     }
 
-    /// The words, or how they are doing.
+    /// The words, white on the cover's deep colours, or how they are doing.
     fn lyrics_body(
         &self,
         text: &LyricsText,
         track: ChatMessage,
-        big: bool,
+        stage: Stage,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let (ink, muted) = (cx.theme().foreground, cx.theme().muted_foreground);
+        let ink = gpui_kit::white();
+        let muted = if stage.big {
+            self.music_theme(cx).muted_foreground
+        } else {
+            ink.opacity(0.7)
+        };
         match text {
             LyricsText::Ready(song) if song.lyrics.synced => {
                 let moving = self.is_playing();
@@ -223,10 +230,6 @@ impl QiroApp {
                     at_ms: (self.active_position_secs().unwrap_or(0.).max(0.) * 1000.) as u64,
                     speed: self.players.speed,
                     moving,
-                };
-                let stage = Stage {
-                    big,
-                    dark: cx.theme().is_dark(),
                 };
                 karaoke(song.clone(), stage, playing, ink, cx)
             }
@@ -249,8 +252,11 @@ impl QiroApp {
     }
 
     /// The words beside the cover in the music player, asked for by
-    /// themselves.
-    pub(in crate::ui) fn lyrics_column(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// themselves; false with how they are doing in their place.
+    pub(in crate::ui) fn lyrics_column(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) -> Option<(AnyElement, bool)> {
         if matches!(self.playback.player.lyrics, LyricsPanel::Closed)
             && self.demo_session.is_none()
             && self.active_playback_kind() == PlaybackKind::Audio
@@ -259,7 +265,9 @@ impl QiroApp {
             self.ask_lyrics(track, cx);
         }
         let shown = self.lyrics_shown(cx)?;
-        Some(self.lyrics_body(&shown.text, shown.track, true, cx))
+        let there = matches!(shown.text, LyricsText::Ready(_));
+        let body = self.lyrics_body(&shown.text, shown.track, Stage { big: true }, cx);
+        Some((body, there))
     }
 
     /// The panel over the history's right side, while it is open and music
@@ -285,6 +293,12 @@ impl QiroApp {
             subtitle,
             text,
         } = value;
+        if !self.music.is_open() {
+            let playing = self.music_playing(cx);
+            if self.follow_music_colors(playing.as_ref(), animate, now, cx) {
+                self.request_animation_tick(60, cx);
+            }
+        }
         // Under the header and over the composer, wherever they stand.
         let insets = self.history_insets();
         let top = match self.conversation_frame() {
@@ -292,11 +306,10 @@ impl QiroApp {
             ConversationFrame::Floating(_) => insets.top,
         };
         let theme = cx.theme();
-        let ink = theme.foreground;
-        let muted = theme.muted_foreground;
-        let surface = theme.popover;
-        let button = theme.secondary;
-        let button_hover = theme.secondary_hover;
+        let ink = gpui_kit::white();
+        let muted = ink.opacity(0.7);
+        let button = ink.opacity(0.14);
+        let button_hover = ink.opacity(0.22);
         let shadow = crate::ui::chrome::frames::card_shadow(theme);
 
         let head = div()
@@ -350,7 +363,7 @@ impl QiroApp {
                     }),
             );
 
-        let body = self.lyrics_body(&text, track, false, cx);
+        let body = self.lyrics_body(&text, track, Stage { big: false }, cx);
 
         Some(
             div()
@@ -369,7 +382,7 @@ impl QiroApp {
                         .flex_col()
                         .overflow_hidden()
                         .rounded(px(22.))
-                        .bg(surface)
+                        .bg(palette::deep(self.music_colors()))
                         .shadow(shadow)
                         .text_color(ink)
                         .role(Role::Group)

@@ -6,7 +6,6 @@
 //! inside it; the info panel it replaced comes back when it closes.
 
 use super::*;
-use crate::ui::chat_theme::bg_canvas;
 use crate::ui::dismiss_layer::DismissLayer;
 use crate::ui::motion::{Glide, ease_out_circ};
 use gpui_kit::assets::IconName;
@@ -277,16 +276,17 @@ impl QiroApp {
         let width = layer_width(f32::from(viewport.width));
         let round = |button: Button| {
             button
-                .secondary()
+                .ghost()
                 .size(px(36.))
                 .p_0()
                 .rounded_full()
+                .bg(cx.theme().secondary)
                 .flex_none()
         };
         let close = round(Button::new("earn-layer-close"))
             .debug_selector(|| "earn-layer-close".into())
             .accessibility_label(tr(keys::CLOSE))
-            .icon(IconName::X)
+            .icon(IconName::Close)
             .on_click(cx.listener(|this, _, _, cx| this.close_earn_layer(cx)))
             .into_any_element();
         let hole = div().size(px(36.)).flex_none().into_any_element();
@@ -335,7 +335,7 @@ impl QiroApp {
             .flex_col()
             // Settings' card corner: the layer opens as one of its kind.
             .rounded(px(28.))
-            .bg(bg_canvas())
+            .bg(cx.theme().background)
             .shadow_lg()
             .overflow_hidden()
             .clip_rounded()

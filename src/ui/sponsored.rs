@@ -363,7 +363,7 @@ impl QiroApp {
             .flex_col()
             .flex_none()
             .min_w_0()
-            .px_3()
+            // The feed already insets its rows: the card starts where the bubbles do.
             .py_2()
             .gap_2();
         if let Some(outcome) = outcome {
@@ -383,7 +383,7 @@ impl QiroApp {
                     .child(
                         Button::new("sponsored-outcome-dismiss")
                             .label(tr(keys::Q_OPS_DISMISS))
-                            .ghost()
+                            .secondary()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.dismiss_sponsored_outcome_ui(cx);
                             })),
@@ -430,7 +430,10 @@ impl QiroApp {
                 self.chrome_metrics(),
                 cx,
             );
-            list = list.child(div().relative().child(card).child(seen_probe));
+            list = list.child(super::chat_wide_ui::wide_column(
+                look.wide,
+                div().relative().child(card).child(seen_probe),
+            ));
         }
         Some(list.into_any_element())
     }

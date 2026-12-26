@@ -409,7 +409,7 @@ impl QiroApp {
                         .child(field)
                         .children(link)
                         .child(rows)
-                        .child(
+                        .child(crate::ui::shell::box_buttons(
                             div()
                                 .flex()
                                 .justify_end()
@@ -431,7 +431,7 @@ impl QiroApp {
                                             this.finish_call_add_people(false, cx);
                                         })),
                                 ),
-                        ),
+                        )),
                 )
                 .into_any_element(),
         )

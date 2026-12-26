@@ -151,6 +151,22 @@ pub enum CallState {
 }
 
 impl CallState {
+    /// The stage alone, for the call log: no keys, servers or texts.
+    pub fn stage_name(&self) -> &'static str {
+        match self {
+            CallState::Pending {
+                is_received: true, ..
+            } => "ringing",
+            CallState::Pending { .. } => "requesting",
+            CallState::ExchangingKeys => "exchanging keys",
+            CallState::Ready(_) => "ready",
+            CallState::HangingUp => "hanging up",
+            CallState::Discarded { .. } => "discarded",
+            CallState::Error { .. } => "error",
+            CallState::Unknown(_) => "unknown",
+        }
+    }
+
     pub fn from_value(value: Option<&Value>) -> Self {
         let value = match value {
             Some(v) => v,

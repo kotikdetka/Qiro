@@ -63,7 +63,11 @@ impl QiroApp {
                     .items_center()
                     .justify_between()
                     .gap_2()
-                    .child(div().text_sm().child(tr(keys::Q_PREFS_SOUND_VOLUME)))
+                    .child(
+                        div()
+                            .text_size(crate::ui::settings_window::rows::ROW_TITLE_SIZE)
+                            .child(tr(keys::Q_PREFS_SOUND_VOLUME)),
+                    )
                     .child(
                         div()
                             .text_size(px(13.))

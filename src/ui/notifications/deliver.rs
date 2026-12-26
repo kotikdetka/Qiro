@@ -21,6 +21,7 @@ impl QiroApp {
     ) {
         // Before its first notification: a second sign-in of one user.
         self.refuse_duplicate_sign_in(cx);
+        self.keep_account_names();
         let picker_open = self.notify.sound_picker_open();
         if let Some(drain) = self.live.as_mut().map(|live| {
             if !picker_open {

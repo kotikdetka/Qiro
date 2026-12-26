@@ -6,12 +6,14 @@ use super::shell::round_button;
 use super::track_menu::Spot;
 use super::*;
 use crate::ui::playback::PlaybackKind;
+use crate::ui::surface_reveal;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use qiro::soundcloud::library::Recent;
 use std::path::PathBuf;
+use std::time::Duration;
 
 /// What plays, a SoundCloud track or a chat's song.
 #[derive(Clone, Debug, PartialEq)]
@@ -25,8 +27,56 @@ pub(crate) struct Playing {
     pub(super) loading: bool,
 }
 
+/// The cover's height to its width.
+const COVER_RATIO: f32 = 1.25;
+/// The line under a cover that stands alone.
+const STATUS_H: f32 = 28.;
+/// From this width the words stand beside the cover.
+const WIDE: f32 = 800.;
+const WORDS_COME: Duration = Duration::from_millis(250);
+
+/// Where the cover stands on the page.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct CoverPlace {
+    pub(super) left: f32,
+    pub(super) top: f32,
+    pub(super) side: f32,
+}
+
+/// The cover alone in the middle, and with the words there.
+pub(super) fn cover_places(width: f32, height: f32) -> (CoverPlace, CoverPlace) {
+    let free = height - STATUS_H - 12.;
+    let side = (width - 32.).min(free / COVER_RATIO).clamp(0., 460.);
+    let alone = CoverPlace {
+        left: (width - side) / 2.,
+        top: (free - side * COVER_RATIO) / 2.,
+        side,
+    };
+    let beside = if width >= WIDE {
+        let column = (width * 0.29).clamp(190., 460.);
+        let side = (column - 32.)
+            .min((height - 16.) / COVER_RATIO)
+            .clamp(0., 420.);
+        CoverPlace {
+            left: (column - side) / 2.,
+            top: (height - side * COVER_RATIO) / 2.,
+            side,
+        }
+    } else {
+        let side = (width - 32.).min((height * 0.4).min(360.) / COVER_RATIO);
+        // Too small to see: the words have the page.
+        let side = if side >= 128. { side } else { 0. };
+        CoverPlace {
+            left: (width - side) / 2.,
+            top: 0.,
+            side,
+        }
+    };
+    (alone, beside)
+}
+
 impl QiroApp {
-    pub(super) fn music_playing(&mut self, cx: &mut Context<Self>) -> Option<Playing> {
+    pub(in crate::ui) fn music_playing(&mut self, cx: &mut Context<Self>) -> Option<Playing> {
         if let Some(track) = self.cloud_now().cloned() {
             let art = qiro::soundcloud::sized_artwork(&track.artwork, "t500x500");
             return Some(Playing {
@@ -73,69 +123,87 @@ impl QiroApp {
                 .justify_center()
                 .gap(px(12.))
                 .text_size(px(15.))
-                .text_color(cx.theme().muted_foreground)
+                .text_color(self.music_theme(cx).muted_foreground)
                 .child(
                     Icon::new(IconName::Music)
                         .size(px(48.))
-                        .text_color(cx.theme().muted_foreground),
+                        .text_color(self.music_theme(cx).muted_foreground),
                 )
                 .child(tr(keys::Q_MUSIC_NOTHING_PLAYS))
                 .into_any_element();
         };
-        let lyrics = self.lyrics_column(cx);
-        if width >= 800. {
-            let column = (width * 0.29).clamp(190., 460.);
-            let side = (column - 32.)
-                .min((height - 16.).max(0.) * 0.8)
-                .clamp(0., 420.);
-            return div()
-                .size_full()
-                .flex()
-                .gap(px(32.))
-                .child(
-                    div()
-                        .w(px(column))
-                        .flex_none()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(self.big_cover(&playing, side, cx)),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .h_full()
-                        .flex()
-                        .flex_col()
-                        .children(lyrics),
-                )
-                .into_any_element();
+        // The words stand beside the cover, or under it in a narrow page;
+        // with none the cover has the page to itself and says how they do.
+        let (words, status) = match self.lyrics_column(cx) {
+            Some((text, true)) => (Some(text), None),
+            Some((text, false)) => (None, Some(text)),
+            None => (None, None),
+        };
+        let now = surface_reveal::now();
+        let animate = surface_reveal::animate(cx);
+        let goal = if words.is_some() { 1. } else { 0. };
+        self.music.words.go(goal, WORDS_COME, animate, now);
+        if self.music.words.animating(now) {
+            self.request_app_tick(60, cx);
         }
-        let side = (width - 32.).min((height * 0.4).min(360.) * 0.8);
+        let t = self.music.words.value(now);
+        let (alone, beside) = cover_places(width, height);
+        let mix = |from: f32, to: f32| from + (to - from) * t;
+        let place = CoverPlace {
+            left: mix(alone.left, beside.left),
+            top: mix(alone.top, beside.top),
+            side: mix(alone.side, beside.side),
+        };
+        let bottom = beside.top + beside.side * COVER_RATIO;
+        let (left, top) = if width >= WIDE {
+            (beside.left * 2. + beside.side + 32., 0.)
+        } else if beside.side > 0. {
+            (0., bottom + 12.)
+        } else {
+            (0., 0.)
+        };
         div()
             .size_full()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(px(12.))
-            .when(side >= 128., |page| {
-                page.child(self.big_cover(&playing, side, cx))
+            .relative()
+            .when(place.side >= 96., |page| {
+                page.child(
+                    self.big_cover(&playing, place.side, cx)
+                        .absolute()
+                        .left(px(place.left))
+                        .top(px(place.top)),
+                )
             })
-            .child(
+            .children(status.map(|status| {
                 div()
-                    .flex_1()
-                    .min_h_0()
-                    .w_full()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .top(px(alone.top + alone.side * COVER_RATIO + 12.))
+                    .h(px(STATUS_H))
+                    .opacity(1. - t)
+                    .flex()
+                    .child(status)
+            }))
+            .children(words.map(|words| {
+                div()
+                    .absolute()
+                    .left(px(left))
+                    .top(px(top))
+                    .right(px(if width >= WIDE { 24. } else { 0. }))
+                    .bottom_0()
+                    .opacity(t)
+                    .rounded(px(22.))
+                    .overflow_hidden()
+                    .bg(palette::deep(self.music_colors()))
                     .flex()
                     .flex_col()
-                    .children(lyrics),
-            )
+                    .child(words)
+            }))
             .into_any_element()
     }
 
     fn big_cover(&mut self, playing: &Playing, side: f32, cx: &mut Context<Self>) -> Div {
-        let height = side * 1.25;
+        let height = side * COVER_RATIO;
         let links = playing.track.as_ref().map(|track| {
             self.artist_links(
                 "music-now-artist",
@@ -169,14 +237,14 @@ impl QiroApp {
             None => div()
                 .size_full()
                 .rounded(px(22.))
-                .bg(cx.theme().secondary)
+                .bg(self.music_theme(cx).secondary)
                 .flex()
                 .items_center()
                 .justify_center()
                 .child(
                     Icon::new(IconName::Music)
                         .size(px(side * 0.3))
-                        .text_color(cx.theme().muted_foreground),
+                        .text_color(self.music_theme(cx).muted_foreground),
                 )
                 .into_any_element(),
         };
@@ -252,14 +320,15 @@ impl QiroApp {
         } else {
             Spot::Queue
         };
-        let label = |text: &'static str, cx: &App| {
+        let muted = self.music_theme(cx).muted_foreground;
+        let label = |text: &'static str| {
             div()
                 .px(px(8.))
                 .pt(px(12.))
                 .pb(px(4.))
                 .text_size(px(13.))
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(cx.theme().muted_foreground)
+                .text_color(muted)
                 .child(text)
                 .into_any_element()
         };
@@ -292,11 +361,11 @@ impl QiroApp {
                 .cloned()
                 .collect();
             if !playing.is_empty() {
-                drawn.push(label(tr(keys::Q_AV_NOW_PLAYING), cx));
+                drawn.push(label(tr(keys::Q_AV_NOW_PLAYING)));
                 drawn.push(self.queue_row(&playing, 0, Spot::Queue, cx));
             }
             if !next.is_empty() {
-                drawn.push(label(tr(keys::Q_MUSIC_QUEUE_NEXT), cx));
+                drawn.push(label(tr(keys::Q_MUSIC_QUEUE_NEXT)));
             }
             next
         };
@@ -306,12 +375,13 @@ impl QiroApp {
                     .p(px(24.))
                     .text_center()
                     .text_size(px(14.))
-                    .text_color(cx.theme().muted_foreground)
+                    .text_color(self.music_theme(cx).muted_foreground)
                     .child(tr(keys::Q_MUSIC_QUEUE_EMPTY))
                     .into_any_element(),
             );
         }
-        let theme = cx.theme();
+        let look = self.music_theme(cx);
+        let theme = &*look;
         let tab = |of: Side, text: &'static str| {
             let on = side == of;
             let over = theme.secondary_hover;

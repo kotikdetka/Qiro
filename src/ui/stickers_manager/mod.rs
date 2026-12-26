@@ -426,6 +426,7 @@ impl QiroApp {
         let tab_labels = view.tabs.clone();
         let tabs = TabBar::new("stickers-manager-tabs")
             .segmented()
+            .w_full()
             .children(view.tabs.iter().map(|tab| {
                 let label = match (tab, kind) {
                     (ManagerTab::Installed, Kind::Stickers) => tr(keys::STICKERS_INSTALLED_TAB),
@@ -433,17 +434,23 @@ impl QiroApp {
                     (ManagerTab::Trending, _) => tr(keys::STICKERS_FEATURED_TAB),
                     (ManagerTab::Archived, _) => tr(keys::STICKERS_ARCHIVED_TAB),
                 };
-                Tab::new().label(label).when(
-                    *tab == ManagerTab::Trending && view.unread > 0,
-                    |tab| {
-                        tab.suffix(
-                            div()
-                                .text_size(ROW_CAPTION_SIZE)
-                                .font_semibold()
-                                .text_color(cx.theme().primary)
-                                .child(view.unread.to_string()),
-                        )
-                    },
+                // Equal tabs across the box, the count right after its word.
+                Tab::new().flex_1().child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .gap(px(6.))
+                        .child(label)
+                        .when(*tab == ManagerTab::Trending && view.unread > 0, |row| {
+                            row.child(
+                                div()
+                                    .text_size(ROW_CAPTION_SIZE)
+                                    .font_semibold()
+                                    .text_color(cx.theme().primary)
+                                    .child(view.unread.to_string()),
+                            )
+                        }),
                 )
             }))
             .selected_index(

@@ -9,6 +9,17 @@ use gpui_kit::gpui::{
     ScrollDelta, ScrollEvent, TouchPhase, point, px,
 };
 
+/// `QIRO_DEMO_AWAY=1`: draw the demo past the screen's edge, so captures do
+/// not cover what the person at the computer is doing.
+pub(crate) fn keep_off_screen(window: &gpui_kit::Window) {
+    if std::env::var_os("QIRO_DEMO_AWAY").is_some() {
+        super::notify_windows::position::set_origin(
+            window,
+            gpui_kit::point(gpui_kit::px(10_000.), gpui_kit::px(40.)),
+        );
+    }
+}
+
 /// Runs the `QIRO_DEMO_CLICK=step[;step…]` script against the demo window,
 /// one step at a time; does nothing when the variable is unset.
 ///

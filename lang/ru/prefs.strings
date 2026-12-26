@@ -30,7 +30,6 @@
 "qro_prefs_autoplay_videos" = "Автовоспроизведение видео";
 "qro_prefs_autostart_is_not_available_on" = "Автозапуск недоступен на этой платформе.";
 "qro_prefs_autostart_flatpak" = "Чтобы Qiro запускался при входе, добавьте его в автозагрузку в настройках рабочего стола.";
-"qro_prefs_back" = "Назад";
 "qro_prefs_block" = "Заблокировать…";
 "qro_prefs_blocked_users" = "Заблокированные пользователи";
 "qro_prefs_bold" = "Жирный";
@@ -313,7 +312,6 @@
 "qro_prefs_no_website_data_yet" = "Данных о сайтах пока нет.";
 "qro_prefs_nobody" = "Никто";
 "qro_prefs_not_muted" = "Со звуком";
-"qro_prefs_not_set" = "Не задано";
 "qro_prefs_not_tested" = "{kind} · не проверено";
 "qro_prefs_note_if_you_forget_your" = "Примечание: если вы забудете код-пароль, придётся выйти из Qiro и войти снова.";
 "qro_prefs_notification_settings_reset" = "Настройки уведомлений сброшены";
@@ -435,7 +433,6 @@
 "qro_prefs_send_code" = "Отправить код";
 "qro_prefs_send_messages_with" = "Отправлять сообщения с помощью";
 "qro_prefs_sent_securely_to_telegram" = "Безопасно отправлено в Telegram.";
-"qro_prefs_set" = "Задать";
 "qro_prefs_set_additional_password" = "Задать дополнительный пароль";
 "qro_prefs_set_custom_time" = "Задать своё время";
 "qro_prefs_settings" = "Настройки…";
@@ -670,7 +667,7 @@
 "qro_prefs_wipe_after" = "Стирать после неверных попыток";
 "qro_prefs_wipe_after_note" = "Если код-пароль ввели неверно столько раз подряд, клиент выходит из аккаунтов или стирает всё.";
 "qro_prefs_wipe_action" = "Что делать";
-"qro_prefs_wipe_action_note" = "Выход из всех аккаунтов или полное стирание данных клиента.";
+"qro_prefs_cloud_password_about" = "Этот пароль Telegram спросит вместе с кодом, когда вы войдёте с нового устройства.";
 "qro_prefs_wipe_action_log_out" = "Выйти из аккаунтов";
 "qro_prefs_wipe_action_everything" = "Стереть всё";
 "qro_prefs_wipe_tries_left" = "Неверный код-пароль. До стирания осталось попыток: {n}";

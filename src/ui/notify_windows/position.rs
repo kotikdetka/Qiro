@@ -20,7 +20,7 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
 /// Move the window's top-left corner to `origin`. Returns whether the
 /// backend could.
-pub(super) fn set_origin(window: &Window, origin: Point<Pixels>) -> bool {
+pub(in crate::ui) fn set_origin(window: &Window, origin: Point<Pixels>) -> bool {
     platform::set_origin(window, origin)
 }
 

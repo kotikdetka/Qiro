@@ -728,6 +728,7 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         rows::card(cx)
+            .p(px(4.))
             .children(
                 CHAT_PERMISSION_LABELS
                     .iter()
@@ -761,6 +762,7 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         rows::card(cx)
+            .p(px(4.))
             .children(ADMIN_RIGHT_LABELS.iter().enumerate().map(|(index, label)| {
                 let enabled = admin_right_get(rights, index);
                 let prefix = id_prefix.to_string();

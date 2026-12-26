@@ -304,8 +304,9 @@ pub(super) fn overview_grid(cells: Vec<OverviewCell>) -> Div {
     for cell in cells {
         let mut top = div()
             .flex()
+            .flex_wrap()
             .items_baseline()
-            .gap_1()
+            .gap_x_1()
             .child(div().text_lg().font_semibold().child(cell.value));
         if let Some((delta, down)) = cell.delta {
             top = top.child(

@@ -305,6 +305,9 @@ impl QiroApp {
             self.notify_playback_position(cx);
             return;
         }
+        if self.recording.preview().is_none() && self.skip_unplayable(cx) {
+            return;
+        }
         let note = if self.recording.take_preview().is_some() {
             keys::Q_MISC_COULDNT_PLAY_THE_RECORDING
         } else {

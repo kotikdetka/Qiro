@@ -24,20 +24,20 @@ const LEAD_MS: u64 = 120;
 /// Slices of the ink's soft edge.
 const SLICES: usize = 8;
 
+/// From the sides of the ground to the words.
+const INSET: f32 = 24.;
+/// The words of the current line that are still to come.
+const UNSUNG: f32 = 0.62;
+
 /// The two sizes: the column beside the chat and the open player.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) struct Stage {
     pub(super) big: bool,
-    pub(super) dark: bool,
 }
 
 impl Stage {
     fn text(self) -> (f32, f32) {
         if self.big { (36., 44.) } else { (24., 32.) }
-    }
-
-    fn inset(self) -> f32 {
-        if self.big { 0. } else { 24. }
     }
 
     fn margin(self) -> f32 {
@@ -56,18 +56,7 @@ impl Stage {
     /// The strength of a line `distance` lines from the one being sung.
     fn rest(self, distance: usize, past: bool) -> f32 {
         let step = 0.04 * distance as f32;
-        match (self.dark, past) {
-            (true, true) => (0.34 - step).max(0.22),
-            (true, false) => (0.44 - step).max(0.22),
-            (false, past) => {
-                (if past { 0.66 } else { 0.72 } - step).max(if self.big { 0.44 } else { 0.59 })
-            }
-        }
-    }
-
-    /// The words of the current line that are still to come.
-    fn unsung(self) -> f32 {
-        if self.dark { 0.45 } else { 0.72 }
+        (if past { 0.5 } else { 0.62 } - step).max(0.36)
     }
 
     /// Lines melt into the edges.
@@ -223,7 +212,7 @@ impl Karaoke {
         let motion = &mut *motion;
         let lines = &self.lyrics.lines;
         let (size, leading) = stage.text();
-        let width = (f32::from(bounds.size.width) - 2. * stage.inset()).max(1.);
+        let width = (f32::from(bounds.size.width) - 2. * INSET).max(1.);
         let height = f32::from(bounds.size.height);
         let mut font = window.text_style().font();
         font.weight = FontWeight::BOLD;
@@ -317,7 +306,7 @@ impl Karaoke {
             let distance = ix.abs_diff(current.unwrap_or(0));
             let rest = stage.rest(distance, current.is_some_and(|now| ix < now));
             let sung = rest + (1. - rest) * weight;
-            let unsung = rest + (stage.unsung() - rest) * weight;
+            let unsung = rest + (UNSUNG - rest) * weight;
             let filled = (Some(ix) == current && !still)
                 .then(|| self.lyrics.progress(ix, at, LEAD_MS) * line.text.len() as f32);
             let Some(shaped) = shape(&line.text, ink, window) else {
@@ -330,7 +319,7 @@ impl Karaoke {
                 (true, false) => TextAlign::Left,
             };
             let origin = point(
-                bounds.left() + px(stage.inset()),
+                bounds.left() + px(INSET),
                 bounds.top() + px(snap(here + 12.)),
             );
             let mut starts = vec![(0usize, px(0.))];

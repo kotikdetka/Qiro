@@ -377,7 +377,7 @@ impl QiroApp {
                     .w(px(320.))
                     .child(div().font_semibold().child(tr(keys::STORY_DISCARD_TITLE)))
                     .child(div().text_sm().child(tr(keys::STORY_DISCARD_TEXT)))
-                    .child(
+                    .child(crate::ui::shell::box_buttons(
                         div()
                             .flex()
                             .justify_end()
@@ -401,7 +401,7 @@ impl QiroApp {
                                         cx.listener(|this, _, _, cx| this.close_story_editor(cx)),
                                     ),
                             ),
-                    ),
+                    )),
             )
             .into_any_element()
     }

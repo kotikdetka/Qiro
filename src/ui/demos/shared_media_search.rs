@@ -6,7 +6,8 @@ use crate::ui::screenshot_demo::{DemoSpec, register_demos};
 use gpui_kit::*;
 use qiro::ids::{FileId, MessageId};
 use qiro::state::{
-    SharedMediaAction, SharedMediaItem, SharedMediaTab, SharedMediaTabStatus, SharedMediaVisual,
+    SharedMediaAction, SharedMediaItem, SharedMediaMeta, SharedMediaTab, SharedMediaTabStatus,
+    SharedMediaVisual,
 };
 
 register_demos![
@@ -66,7 +67,10 @@ impl QiroApp {
                 date: *date,
                 action: SharedMediaAction::Message,
                 visual: SharedMediaVisual::None,
-                meta: Default::default(),
+                meta: SharedMediaMeta::File {
+                    name: (*name).to_string(),
+                    size: i64::from(id) * 734_003,
+                },
                 file: FileId(0),
             })
             .collect();

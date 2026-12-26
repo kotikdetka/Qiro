@@ -206,7 +206,7 @@ impl QiroApp {
                 );
             }
             let body = body
-                .child(
+                .child(crate::ui::shell::box_buttons(
                     div().flex().justify_end().child(
                         Button::new("sponsored-about-ok")
                             .label(tr(keys::BOX_OK))
@@ -220,7 +220,7 @@ impl QiroApp {
                                 );
                             })),
                     ),
-                )
+                ))
                 .into_any_element();
             let body = Rc::new(Cell::new(Some(body)));
             dialog

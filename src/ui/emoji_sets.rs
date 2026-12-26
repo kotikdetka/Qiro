@@ -374,9 +374,10 @@ impl QiroApp {
         };
         let owner = cx.entity().downgrade();
         let tabs = TabBar::new("emoji-sets-tabs")
+            .w_full()
             .segmented() // dialogs pick a tab with the segmented control, not a hairline underline (DESIGN dN1)
             .children(TABS.iter().map(|tab| {
-                Tab::new().label(match tab {
+                Tab::new().flex_1().label(match tab {
                     EmojiSetTab::Installed => tr(keys::Q_MEDIA_INSTALLED),
                     _ => tr(keys::STICKERS_FEATURED_TAB),
                 })

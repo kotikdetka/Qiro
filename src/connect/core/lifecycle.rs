@@ -239,27 +239,6 @@ impl<S: JsonSender> ConnectDriver<S> {
         if !matches!(self.session.auth, AuthorizationState::Ready) {
             return Err(ConnectSendError::InvalidRequest);
         }
-        self.send_log_out()
-    }
-
-    /// "Log in by phone number" from the QR step. TDLib takes no number
-    /// there ("Call to setAuthenticationPhoneNumber unexpected") and keeps
-    /// the step in its database, so the unfinished sign-in is dropped with
-    /// `logOut`: the UI restarts the connection on Closed, as after a real
-    /// one, and the new client asks for the number.
-    pub fn restart_sign_in(&mut self) -> Result<RequestId, ConnectSendError> {
-        if !matches!(
-            self.session.auth,
-            AuthorizationState::WaitOtherDeviceConfirmation { .. }
-        ) || self.auth_submit_out()
-        {
-            return Err(ConnectSendError::InvalidRequest);
-        }
-        self.session.auth_state.last_auth_error = None;
-        self.send_log_out()
-    }
-
-    fn send_log_out(&mut self) -> Result<RequestId, ConnectSendError> {
         // A `logOut` already out answers a second confirm: another would
         // settle the account's requests again and replace the request its
         // answer is matched to. A close or a quit under way takes none.
@@ -278,5 +257,17 @@ impl<S: JsonSender> ConnectDriver<S> {
         }
         self.session.logout_sent(extra);
         Ok(extra)
+    }
+
+    /// "Log in by phone number" from the QR step. TDLib takes no number
+    /// there ("Call to setAuthenticationPhoneNumber unexpected") and keeps
+    /// the step in its database, so the UI closes this client, deletes the
+    /// unfinished sign-in's database and connects again. Not `logOut`: it
+    /// waits for the network, so without one the page hung.
+    pub fn can_restart_sign_in(&self) -> bool {
+        matches!(
+            self.session.auth,
+            AuthorizationState::WaitOtherDeviceConfirmation { .. }
+        ) && !self.auth_submit_out()
     }
 }

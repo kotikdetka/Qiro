@@ -40,9 +40,79 @@ register_demos![
         "screenshot demo — data & storage (injected, no live Telegram)"
     )
     .setup(QiroApp::demo_ready_storage_usage),
+    // The passcode box over Settings. `QIRO_DEMO_VIEW`: off (default), on,
+    // create, change, remove.
+    DemoSpec::chat_list("ready-passcode").setup(QiroApp::demo_passcode),
+    // The cloud password box over Settings. `QIRO_DEMO_VIEW`: on (default),
+    // off, pending, done, enable, change, disable, email, login, login-code,
+    // recover, recover-code.
+    DemoSpec::chat_list("ready-twofa").setup(QiroApp::demo_twofa),
 ];
 
 impl QiroApp {
+    fn demo_passcode(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        use crate::ui::passcode::PasscodeView;
+        let view = std::env::var("QIRO_DEMO_VIEW").unwrap_or_default();
+        self.account.passcode.demo = true;
+        self.account.passcode.enabled = !matches!(view.as_str(), "" | "off" | "create");
+        self.open_settings(Some(qiro::settings_catalog::Page::Privacy), cx);
+        self.open_passcode(cx);
+        let view = match view.as_str() {
+            "create" => PasscodeView::Create,
+            "change" => PasscodeView::Change,
+            "remove" => PasscodeView::Remove,
+            _ => return,
+        };
+        self.goto_passcode_view(view, window, cx);
+    }
+
+    fn demo_twofa(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        use crate::ui::dialogs::TwofaView;
+        use qiro::state::{PasswordCache, TwofaFlow, TwofaNotice};
+        use qiro::telegram::envelope::{PasswordState, PendingRecoveryEmail};
+        let view = std::env::var("QIRO_DEMO_VIEW").unwrap_or_default();
+        let (page, flow) = match view.as_str() {
+            "enable" => (TwofaView::Enable, TwofaFlow::Idle),
+            "change" => (TwofaView::Change, TwofaFlow::Idle),
+            "disable" => (TwofaView::Disable, TwofaFlow::Idle),
+            "email" => (TwofaView::Email, TwofaFlow::Idle),
+            "login" => (TwofaView::LoginEmail, TwofaFlow::Idle),
+            "login-code" => (
+                TwofaView::LoginEmail,
+                TwofaFlow::LoginEmailCode("n***@example.com".into()),
+            ),
+            "recover" => (TwofaView::Recover, TwofaFlow::Idle),
+            "recover-code" => (
+                TwofaView::Recover,
+                TwofaFlow::RecoveryCode("r***@example.com".into()),
+            ),
+            "done" => (
+                TwofaView::Status,
+                TwofaFlow::Done(TwofaNotice::LoginEmailChanged),
+            ),
+            _ => (TwofaView::Status, TwofaFlow::Idle),
+        };
+        self.open_settings(Some(qiro::settings_catalog::Page::Privacy), cx);
+        self.open_twofa(cx);
+        self.goto_twofa_view(page, window, cx);
+        if let Some(session) = self.demo_session.as_mut() {
+            let has_password = !matches!(view.as_str(), "off" | "pending" | "enable");
+            session.auth_state.password_state = PasswordCache::Fresh(PasswordState {
+                has_password,
+                password_hint: if has_password { "first pet" } else { "" }.into(),
+                has_recovery_email_address: has_password,
+                has_passport_data: false,
+                pending_email: (view == "pending").then(|| PendingRecoveryEmail {
+                    pattern: "r***@example.com".into(),
+                    code_length: 6,
+                }),
+                login_email_address_pattern: "l***@example.com".into(),
+                pending_reset_date: 0,
+            });
+            session.auth_state.twofa_flow = flow;
+        }
+    }
+
     fn demo_ready_marketplace_gift(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(session) = self.demo_session.as_mut()
             && let Some(quote) = qiro::marketplace::GiftQuote::parse(

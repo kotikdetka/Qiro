@@ -12,6 +12,7 @@
 //! load as the list scrolls (first page 16, then 200 per request).
 #![deny(clippy::indexing_slicing)]
 
+use crate::lang::{keys, tr};
 use crate::telegram::envelope::{ChannelMemberStatus, UserStatusKind};
 
 /// tdesktop `kEnableSearchMembersAfterCount`: the search button appears
@@ -73,27 +74,34 @@ pub struct MemberBadge {
 /// owner and administrators read "owner" and "admin"; everyone else has no
 /// badge.
 pub fn member_badge(status: ChannelMemberStatus, tag: &str) -> Option<MemberBadge> {
-    let owner = status == ChannelMemberStatus::Creator;
-    let admin = owner || status == ChannelMemberStatus::Administrator;
-    let tag = tag.trim();
-    if !tag.is_empty() {
-        return Some(MemberBadge {
-            text: tag.to_string(),
-            pill: admin,
-            owner,
-        });
+    match status {
+        ChannelMemberStatus::Creator => Some(admin_badge(true, tag)),
+        ChannelMemberStatus::Administrator => Some(admin_badge(false, tag)),
+        _ => plain_badge(tag),
     }
-    let text = if owner {
-        "owner"
-    } else if admin {
-        "admin"
-    } else {
-        return None;
+}
+
+/// The tag of a group's owner or administrator.
+pub fn admin_badge(owner: bool, tag: &str) -> MemberBadge {
+    let text = match tag.trim() {
+        "" if owner => tr(keys::Q_PEOPLE_STATUS_OWNER),
+        "" => tr(keys::ADMIN_BADGE),
+        tag => tag,
     };
-    Some(MemberBadge {
+    MemberBadge {
         text: text.to_string(),
         pill: true,
         owner,
+    }
+}
+
+/// An ordinary member's tag, when they have one.
+pub fn plain_badge(tag: &str) -> Option<MemberBadge> {
+    let tag = tag.trim();
+    (!tag.is_empty()).then(|| MemberBadge {
+        text: tag.to_string(),
+        pill: false,
+        owner: false,
     })
 }
 

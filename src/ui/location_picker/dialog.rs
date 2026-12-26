@@ -113,7 +113,8 @@ impl QiroApp {
                     .child(
                         Button::new("location-search-open")
                             .icon(IconName::Search)
-                            .secondary()
+                            .ghost()
+                            .bg(cx.theme().secondary)
                             .rounded_full()
                             .size(px(36.))
                             .accessibility_label(tr(keys::DLG_FILTER))

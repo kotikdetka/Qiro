@@ -97,7 +97,7 @@ impl QiroApp {
                                 .child(tr(keys::GROUP_CALL_SETTINGS_TITLE)),
                         )
                         .child(noise_row)
-                        .child(
+                        .child(crate::ui::shell::box_buttons(
                             div().flex().justify_end().child(
                                 Button::new("group-call-settings-done")
                                     .label(tr(keys::BOX_DONE))
@@ -106,7 +106,7 @@ impl QiroApp {
                                         this.close_group_call_settings(cx)
                                     })),
                             ),
-                        ),
+                        )),
                 )
                 .into_any_element(),
         )

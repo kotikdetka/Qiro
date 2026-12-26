@@ -277,7 +277,7 @@ impl QiroApp {
                 .and_then(|path| sandboxed_display_path(path, roots))
         });
         let (status_text, online) = if row.is_bot {
-            ("bot".to_string(), false)
+            (tr(keys::STATUS_BOT).to_string(), false)
         } else {
             (row.status.display(), row.status.is_online())
         };
@@ -300,15 +300,12 @@ impl QiroApp {
                 online,
                 cx,
             ))
-            // Qiro: the rank is plain muted text at the right.
             .when_some(badge, |this, badge| {
-                this.child(
-                    div()
-                        .flex_none()
-                        .text_size(px(13.))
-                        .text_color(cx.theme().muted_foreground)
-                        .child(super::bidi_line::one_line_plain(badge.text)),
-                )
+                this.child(crate::ui::chrome::person_row::member_tag(
+                    &badge,
+                    0.12,
+                    cx.theme().muted_foreground,
+                ))
             });
         if let Some(user_id) = row.user_id {
             line = line

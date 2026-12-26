@@ -15,8 +15,7 @@ impl Session {
         _seq: u64,
     ) {
         match pending.map(|p| p.purpose) {
-            // TDLib refused the `logOut`: the account is still signed in
-            // (or still on the QR step, `restart_sign_in`),
+            // TDLib refused the `logOut`: the account is still signed in,
             // so the close the send began is undone and the chat list
             // loads again. Without this the session stayed in
             // `CloseRequested` with nothing to move it on. A quit asked
@@ -24,11 +23,7 @@ impl Session {
             Some(RequestPurpose::LogOut)
                 if extra.is_some_and(|id| self.shutdown == ShutdownPhase::LogoutRequested(id)) =>
             {
-                self.shutdown = if matches!(
-                    self.auth,
-                    AuthorizationState::Ready
-                        | AuthorizationState::WaitOtherDeviceConfirmation { .. }
-                ) {
+                self.shutdown = if matches!(self.auth, AuthorizationState::Ready) {
                     ShutdownPhase::LogoutRefused(err.clone())
                 } else {
                     ShutdownPhase::CloseRequested

@@ -491,7 +491,7 @@ impl QiroApp {
                         .whitespace_normal()
                         .child(accept.text.clone()),
                 )
-                .child(
+                .child(crate::ui::shell::box_buttons(
                     div()
                         .flex()
                         .justify_end()
@@ -522,7 +522,7 @@ impl QiroApp {
                                     );
                                 })),
                         ),
-                )
+                ))
                 .into_any_element();
             Self::build_text_box(tr(keys::Q_MONEY_ACCEPT_TERMS), body, dialog, on_close)
         })
@@ -553,7 +553,7 @@ impl QiroApp {
                         .child(decline.text.clone()),
                 )
                 .child(Input::new(&decline.reason).aria_label(tr(keys::SUGGEST_DECLINE_REASON)))
-                .child(
+                .child(crate::ui::shell::box_buttons(
                     div()
                         .flex()
                         .justify_end()
@@ -584,7 +584,7 @@ impl QiroApp {
                                     );
                                 })),
                         ),
-                )
+                ))
                 .into_any_element();
             Self::build_text_box(tr(keys::Q_MONEY_DECLINE), body, dialog, on_close)
         })

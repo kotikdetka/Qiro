@@ -62,7 +62,8 @@ impl QiroApp {
     ) -> AnyElement {
         let liked = self.music.library.is_liked(&track.id);
         let track = track.clone();
-        let theme = cx.theme();
+        let look = self.music_theme(cx);
+        let theme = &*look;
         div()
             .id(id)
             .size(px(side))
@@ -140,7 +141,7 @@ impl QiroApp {
         let path = self.music_cover(&sized_artwork(&track.artwork, "t200x200"), cx);
         let now = self.is_cloud_now(&track.id);
         let (loading, playing) = (self.cloud_is_loading(), self.is_playing());
-        covers::cover_box(path.as_deref(), side, radius, cx.theme())
+        covers::cover_box(path.as_deref(), side, radius, &self.music_theme(cx))
             .relative()
             .when(now, |this| {
                 this.child(
@@ -187,9 +188,9 @@ impl QiroApp {
                 .text_center()
                 .text_size(px(15.))
                 .text_color(if now {
-                    cx.theme().primary
+                    self.music_theme(cx).primary
                 } else {
-                    cx.theme().muted_foreground
+                    self.music_theme(cx).muted_foreground
                 })
                 .child((ix + 1).to_string()),
             _ => self.playing_cover(&track, ART, 8., cx),
@@ -201,14 +202,15 @@ impl QiroApp {
             22.,
             cx,
         );
-        let muted = cx.theme().muted_foreground;
+        let muted = self.music_theme(cx).muted_foreground;
         let artists = self.artist_links(&id, &track, 14., 20., muted, cx);
         let app = cx.entity().downgrade();
         let spot = match look {
             Look::Own(playlist) => Spot::Playlist(playlist.clone()),
             _ => Spot::List,
         };
-        let theme = cx.theme();
+        let look = self.music_theme(cx);
+        let theme = &*look;
         let more = {
             let (app, track, spot) = (app.clone(), track.clone(), spot.clone());
             Button::new(SharedString::from(format!("{id}-more")))
@@ -240,7 +242,7 @@ impl QiroApp {
                     .role(Role::Button)
                     .aria_label(track.title.clone())
                     .pressable(theme)
-                    .when(now, |row| row.bg(theme.primary.opacity(0.1)))
+                    .when(now, |row| row.bg(theme.primary.opacity(0.18)))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.play_cloud_list(tracks.clone(), ix, cx);
                     }))
@@ -260,6 +262,7 @@ impl QiroApp {
                                         .text_size(px(15.))
                                         .line_height(px(22.))
                                         .font_weight(FontWeight::SEMIBOLD)
+                                        .when(now, |title| title.text_color(theme.primary))
                                         .hover(|s| s.underline())
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             cx.stop_propagation();
@@ -315,7 +318,8 @@ impl QiroApp {
             cx,
         );
         let app = cx.entity().downgrade();
-        let theme = cx.theme();
+        let look = self.music_theme(cx);
+        let theme = &*look;
         let (song, tracks, in_queue) = (track.clone(), list.clone(), spot == Spot::Queue);
         div()
             .id(SharedString::from(id))
@@ -406,7 +410,8 @@ impl QiroApp {
         };
         let path = self.music_cover(&art, cx);
         let open = found.clone();
-        let theme = cx.theme();
+        let look = self.music_theme(cx);
+        let theme = &*look;
         div()
             .h(px(ROW_H))
             .px(px(8.))
@@ -469,7 +474,8 @@ impl QiroApp {
     ) -> AnyElement {
         let path = self.music_cover(&sized_artwork(&artist.avatar, "t200x200"), cx);
         let (open, play) = (artist.clone(), artist.clone());
-        let theme = cx.theme();
+        let look = self.music_theme(cx);
+        let theme = &*look;
         div()
             .h(px(96.))
             .px(px(8.))
@@ -569,7 +575,8 @@ impl QiroApp {
             playlist_name(list),
             list.origin == Origin::Here,
         );
-        let theme = cx.theme();
+        let look = self.music_theme(cx);
+        let theme = &*look;
         let cover = if paths.len() == 4 {
             div()
                 .size(px(68.))
@@ -581,7 +588,8 @@ impl QiroApp {
                 .children(
                     paths
                         .iter()
-                        .map(|path| covers::cover_box(path.as_deref(), 34., 0., theme)),
+                        .enumerate()
+                        .map(|(at, path)| covers::corner_box(path.as_deref(), 34., 9., at, theme)),
                 )
         } else {
             covers::cover_box(
@@ -759,7 +767,35 @@ pub(super) fn pill_button(
     width: f32,
     theme: &Theme,
 ) -> Stateful<Div> {
-    let (fill, over) = (theme.primary, theme.primary_hover);
+    pill(
+        id,
+        label,
+        width,
+        (theme.primary, theme.primary_hover, theme.primary_foreground),
+    )
+}
+
+/// The quieter button beside it.
+pub(super) fn second_pill(
+    id: &'static str,
+    label: &'static str,
+    width: f32,
+    theme: &Theme,
+) -> Stateful<Div> {
+    pill(
+        id,
+        label,
+        width,
+        (theme.secondary, theme.secondary_hover, theme.foreground),
+    )
+}
+
+fn pill(
+    id: &'static str,
+    label: &'static str,
+    width: f32,
+    (fill, over, text): (Hsla, Hsla, Hsla),
+) -> Stateful<Div> {
     div()
         .id(id)
         .w(px(width))
@@ -776,7 +812,7 @@ pub(super) fn pill_button(
         .aria_label(label)
         .text_size(px(14.))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(theme.primary_foreground)
+        .text_color(text)
         .child(label)
 }
 

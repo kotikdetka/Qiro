@@ -8,8 +8,8 @@
 //! reports for it (fresh account → the phone/QR/code flow; returning
 //! account → session restore). Hosted in a kit `Dialog` via `window.open_dialog` (the kit
 //! Phase 2 redo pattern). Removing the active account is not offered in
-//! the UI — switch away from it first. Any account can be renamed: the name
-//! is Qiro's local label, never sent to Telegram.
+//! the UI — switch away from it first. A row shows the account's Telegram
+//! name and photo (`account_face`).
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
@@ -22,14 +22,12 @@ use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
-use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::ids::AccountKey;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::settings::{
-    AccountRecord, active_account, add_account, list_accounts, rename_account, safe_app_root,
-    set_active_account,
+    AccountRecord, active_account, add_account, list_accounts, safe_app_root, set_active_account,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -43,17 +41,11 @@ pub(crate) enum AccountRowEdit {
     /// A non-active account awaiting inline remove confirmation — no second
     /// `DialogKind` for what is a two-button inline question.
     ConfirmRemove(AccountKey),
-    /// The account's name in `rename_name`, with Save and Cancel.
-    Rename(AccountKey),
 }
 
 impl AccountRowEdit {
     fn removing(&self, key: &AccountKey) -> bool {
         matches!(self, Self::ConfirmRemove(k) if k == key)
-    }
-
-    fn renaming(&self, key: &AccountKey) -> bool {
-        matches!(self, Self::Rename(k) if k == key)
     }
 }
 
@@ -66,7 +58,7 @@ pub(crate) enum AccountsDialog {
     Closed,
     Open {
         row_edit: AccountRowEdit,
-        /// Add/rename/remove failure text, shown inside the dialog. Switch
+        /// Add/remove failure text, shown inside the dialog. Switch
         /// failures close the dialog and go to the status-note path.
         error: Option<String>,
     },
@@ -125,9 +117,9 @@ impl AccountsDialog {
 /// Slice parity:auth-multi-account: working state for the Accounts dialog.
 pub(crate) struct AccountsUiState {
     pub(crate) dialog: AccountsDialog,
-    pub(crate) add_name: Entity<TextareaState>,
-    /// The new name while a row is in `AccountRowEdit::Rename`; Enter saves.
-    pub(crate) rename_name: Entity<InputState>,
+    /// The Telegram names already written to `accounts.json`
+    /// (`keep_account_names`).
+    pub(crate) kept_names: std::collections::HashMap<AccountKey, String>,
     /// While a just-added account waits for sign-in: (the account to go
     /// back to, the new one). Its sign-in screen offers Back.
     pub(crate) add_return: Option<(AccountKey, AccountKey)>,
@@ -137,32 +129,10 @@ pub(crate) struct AccountsUiState {
 }
 
 impl AccountsUiState {
-    pub(crate) fn new(window: &mut Window, cx: &mut Context<QiroApp>) -> Self {
-        let add_name = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .placeholder(tr(keys::Q_OPS_NAME_FOR_THE_NEW_ACCOUNT))
-                .auto_grow(1, 1)
-                .submit_on_enter(false)
-        });
-        let rename_name = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder(tr(keys::Q_OPS_ACCOUNT_DISPLAY_NAME))
-                .submit_on_enter(false)
-        });
-        cx.subscribe_in(
-            &rename_name,
-            window,
-            |this, _, event: &InputEvent, window, cx| {
-                if matches!(event, InputEvent::PressEnter { .. }) {
-                    this.save_account_name(window, cx);
-                }
-            },
-        )
-        .detach();
+    pub(crate) fn new() -> Self {
         Self {
             dialog: AccountsDialog::Closed,
-            add_name,
-            rename_name,
+            kept_names: Default::default(),
             add_return: None,
             duplicate_signed_out: None,
         }
@@ -179,17 +149,13 @@ impl QiroApp {
     }
 
     /// Slice parity:auth-multi-account: close the dialog and drop its
-    /// working state (pending remove confirm, error, add-name input).
-    pub(crate) fn close_accounts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// working state (pending remove confirm, error).
+    pub(crate) fn close_accounts(&mut self) {
         // box-host: this closes the box, nothing opens
         self.account.accounts.dialog = AccountsDialog::Closed;
-        self.account
-            .accounts
-            .add_name
-            .update(cx, |input, cx| input.set_value("", window, cx));
     }
 
-    /// An add, rename or remove failure: above the list while the dialog is
+    /// An add or remove failure: above the list while the dialog is
     /// open, the status line when it already closed (a removal that fails
     /// after the user closed the dialog).
     pub(in crate::ui) fn fail_accounts_dialog(&mut self, line: String) {
@@ -271,7 +237,7 @@ impl QiroApp {
         }
         self.clear_device_qr();
         super::spoiler_fx::forget_reveals();
-        self.close_accounts(window, cx);
+        self.close_accounts();
         // Qiro's notification windows point at the account on screen.
         self.close_all_notify_windows(cx);
         // `parity:notify-all-accounts`: the outgoing account stays connected
@@ -305,28 +271,6 @@ impl QiroApp {
         })
     }
 
-    /// Slice parity:auth-multi-account: add a named account, then switch
-    /// straight into it — the existing auth UI renders the phone/QR/code
-    /// flow for the new account.
-    pub(crate) fn add_account_named(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let name = self
-            .account
-            .accounts
-            .add_name
-            .read(cx)
-            .value()
-            .trim()
-            .to_string();
-        if name.is_empty() {
-            self.fail_accounts_dialog(tr(keys::Q_OPS_GIVE_THE_NEW_ACCOUNT_A).into());
-            cx.notify();
-            return;
-        }
-        self.add_account_and_sign_in(name, window, cx);
-    }
-
-    /// The main menu's "Add account" (Qiro): no name to type first,
-    /// straight to the sign-in screen; the account takes its name later.
     /// Back on a just-added account's sign-in: return to the account
     /// it was added from and drop the new, never signed-in one.
     pub(in crate::ui) fn cancel_added_account(
@@ -358,6 +302,8 @@ impl QiroApp {
             })
     }
 
+    /// Add an account and go straight to its sign-in screen; it takes its
+    /// Telegram name once signed in (`keep_account_names`).
     pub(crate) fn add_account_now(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let count = safe_app_root().map_or(0, |root| list_accounts(&root).len());
         let name = format!(
@@ -392,10 +338,6 @@ impl QiroApp {
         let previous = qiro::settings::active_account(&root);
         match add_account(&root, &name) {
             Ok(key) => {
-                self.account
-                    .accounts
-                    .add_name
-                    .update(cx, |input, cx| input.set_value("", window, cx));
                 self.switch_account(&key, &name, window, cx);
                 self.account.accounts.add_return = Some((previous, key));
             }
@@ -409,67 +351,6 @@ impl QiroApp {
         }
     }
 
-    /// Put `record`'s row into rename mode with its current name selected.
-    pub(super) fn start_account_rename(
-        &mut self,
-        record: &AccountRecord,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.account
-            .accounts
-            .dialog
-            .ask(AccountRowEdit::Rename(record.key.clone()));
-        let input = self.account.accounts.rename_name.clone();
-        let name = record.display_name.clone();
-        input.update(cx, |input, cx| input.set_value(name, window, cx));
-        window.defer(cx, move |window, cx| {
-            input.update(cx, |input, cx| {
-                input.focus(window, cx);
-                input.select_all(window, cx);
-            });
-        });
-        cx.notify();
-    }
-
-    /// Save the name typed into the row being renamed. A blank name or a
-    /// failed write keeps the row open with the reason above the list.
-    pub(crate) fn save_account_name(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
-        let AccountRowEdit::Rename(key) = self.account.accounts.dialog.row_edit() else {
-            return;
-        };
-        let name = self
-            .account
-            .accounts
-            .rename_name
-            .read(cx)
-            .value()
-            .trim()
-            .to_string();
-        if name.is_empty() {
-            self.fail_accounts_dialog(tr(keys::Q_OPS_GIVE_THE_ACCOUNT_A_NAME).into());
-            cx.notify();
-            return;
-        }
-        let Some(root) = safe_app_root() else {
-            self.fail_accounts_dialog(tr(keys::Q_OPS_ACCOUNTS_ARE_UNAVAILABLE_NO_APP).into());
-            cx.notify();
-            return;
-        };
-        match rename_account(&root, &key, &name) {
-            Ok(()) => {
-                self.account.accounts.dialog.ask(AccountRowEdit::None);
-            }
-            Err(e) => {
-                self.fail_accounts_dialog(tr_with(
-                    keys::Q_OPS_COULD_NOT_RENAME_THE_ACCOUNT,
-                    &[("e", &e.to_string())],
-                ));
-            }
-        }
-        cx.notify();
-    }
-
     /// Slice parity:auth-multi-account: remove a non-active account (the
     /// UI never offers the active one — switch away from it first).
     pub(crate) fn remove_account_key(&mut self, key: &AccountKey, cx: &mut Context<Self>) {
@@ -481,44 +362,8 @@ impl QiroApp {
         self.remove_account_in(root, key, cx);
     }
 
-    /// The row of the account being renamed: the name field, Save, Cancel.
-    fn account_rename_row(&self, cx: &mut Context<Self>) -> AnyElement {
-        div()
-            .flex()
-            .items_center()
-            .gap_2()
-            .min_h(px(52.))
-            .px_2()
-            .child(
-                div().flex_1().min_w_0().child(
-                    Input::new(&self.account.accounts.rename_name)
-                        .aria_label(tr(keys::Q_OPS_ACCOUNT_DISPLAY_NAME)),
-                ),
-            )
-            .child(
-                Button::new("accounts-rename-save")
-                    .label(tr(keys::SETTINGS_SAVE))
-                    .primary()
-                    .rounded_full()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.save_account_name(window, cx);
-                    })),
-            )
-            .child(
-                Button::new("accounts-rename-cancel")
-                    .label(tr(keys::CANCEL))
-                    .secondary()
-                    .rounded_full()
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.account.accounts.dialog.ask(AccountRowEdit::None);
-                        cx.notify();
-                    })),
-            )
-            .into_any_element()
-    }
-
-    /// One account row: name, the active badge or Switch/Remove actions,
-    /// Rename, and the inline remove confirm.
+    /// One account row: name, the active badge or Switch/Remove actions
+    /// and the inline remove confirm.
     fn account_row(
         &self,
         record: &AccountRecord,
@@ -526,15 +371,8 @@ impl QiroApp {
         edit: &AccountRowEdit,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        if edit.renaming(&record.key) {
-            return self.account_rename_row(cx);
-        }
         let confirming_remove = edit.removing(&record.key);
-        let name = if record.display_name.trim().is_empty() {
-            record.key.to_string()
-        } else {
-            record.display_name.clone()
-        };
+        let crate::ui::account_face::AccountFace { name, photo } = self.account_face(record);
         let icon_action = |id: String, icon, label, cx: &App| {
             Button::new(id)
                 .icon(icon)
@@ -543,18 +381,6 @@ impl QiroApp {
                 .size(px(36.))
                 .accessibility_label(tr(label))
         };
-        let rename = icon_action(
-            format!("accounts-rename-{}", record.key),
-            IconName::Pencil,
-            keys::Q_PREFS_RENAME,
-            cx,
-        )
-        .on_click({
-            let record = record.clone();
-            cx.listener(move |this, _, window, cx| {
-                this.start_account_rename(&record, window, cx);
-            })
-        });
         // Another account's unread counter or status
         // (`parity:notify-all-accounts`).
         let badge = (!is_active)
@@ -562,7 +388,7 @@ impl QiroApp {
             .flatten();
         let mut line = person_row(
             format!("accounts-row-{}", record.key),
-            kit_avatar_element(&name, None, px(PERSON_AVATAR)),
+            kit_avatar_element(&name, photo.as_deref(), px(PERSON_AVATAR)),
             name.clone(),
             if is_active {
                 tr(keys::Q_OPS_ACTIVE_2)
@@ -586,7 +412,6 @@ impl QiroApp {
                     })),
             );
         }
-        line = line.child(rename);
         if !is_active {
             let key = record.key.clone();
             line = line.child(
@@ -665,10 +490,9 @@ impl QiroApp {
         dialog: Dialog,
         cx: &mut App,
     ) -> Dialog {
-        let on_close =
-            QiroShell::on_close_kind(app, shell, DialogKind::Accounts, |this, window, cx| {
-                this.close_accounts(window, cx);
-            });
+        let on_close = QiroShell::on_close_kind(app, shell, DialogKind::Accounts, |this, _, _| {
+            this.close_accounts();
+        });
         app.update(cx, |this, cx| {
             let root = safe_app_root();
             let accounts: Vec<AccountRecord> = root
@@ -698,12 +522,6 @@ impl QiroApp {
                     tr(keys::Q_OPS_ACCOUNTS_YOU_ARE_NOT_USING),
                     cx,
                 ))
-                .child(rows::section_heading(tr(keys::Q_OPS_ADD_ANOTHER_ACCOUNT), cx).pt_2())
-                .child(
-                    Textarea::new(&this.account.accounts.add_name)
-                        .aria_label(tr(keys::Q_OPS_ACCOUNT_DISPLAY_NAME))
-                        .h(px(40.)),
-                )
                 .child(rows::card_note(
                     &tr_with(
                         keys::Q_LEFTOVERS_ACCOUNT_LIMIT_ABOUT,
@@ -725,7 +543,7 @@ impl QiroApp {
                         .w_full()
                         .h(px(44.))
                         .on_click(cx.listener(|this, _, window, cx| {
-                            this.add_account_named(window, cx);
+                            this.add_account_now(window, cx);
                         })),
                 );
             dialog
@@ -755,7 +573,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.account.accounts.dialog.is_open(),
         QiroApp::build_accounts_dialog,
     )
-    .close(|app, window, cx| app.close_accounts(window, cx)),
+    .close(|app, _, _| app.close_accounts()),
 }
 
 #[cfg(test)]
@@ -771,12 +589,9 @@ mod tests {
         dialog.ask(AccountRowEdit::ConfirmRemove(key.clone()));
         assert_eq!(dialog.fail("boom".into()), None);
         assert_eq!(dialog.error(), Some("boom"));
-        assert_eq!(
-            dialog.row_edit(),
-            AccountRowEdit::ConfirmRemove(key.clone())
-        );
+        assert_eq!(dialog.row_edit(), AccountRowEdit::ConfirmRemove(key));
         // The next question drops the last one's error line.
-        dialog.ask(AccountRowEdit::Rename(key));
+        dialog.ask(AccountRowEdit::None);
         assert_eq!(dialog.error(), None);
         // Closing leaves nothing behind, and a failure with no dialog comes
         // back for the status line.

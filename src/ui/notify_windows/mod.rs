@@ -22,7 +22,7 @@
 
 mod corner_preview;
 mod hold;
-mod position;
+pub(super) mod position;
 mod view;
 
 use super::app::QiroApp;

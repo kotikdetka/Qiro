@@ -243,7 +243,11 @@ fn volume_row(
                 .items_center()
                 .justify_between()
                 .gap_2()
-                .child(div().text_sm().child(title.to_string()))
+                .child(
+                    div()
+                        .text_size(crate::ui::settings_window::rows::ROW_TITLE_SIZE)
+                        .child(title.to_string()),
+                )
                 .child(
                     div()
                         .text_size(px(13.))

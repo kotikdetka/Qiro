@@ -232,7 +232,6 @@ qro_money_messages
 qro_money_my_gifts
 qro_money_no_gifts_yet
 qro_money_off
-qro_money_on
 qro_money_outgoing
 qro_money_phone_number
 qro_money_poll_votes
@@ -338,7 +337,6 @@ qro_ops_to
 qro_ops_transfer_ownership_group
 qro_ops_video_chat
 qro_ops_voice_call_2
-qro_people_admin
 qro_people_administrators
 qro_people_ban
 qro_people_boosts
@@ -362,7 +360,6 @@ qro_people_loading
 qro_people_manage_channel
 qro_people_name
 qro_people_none
-qro_people_on
 qro_people_permissions_part_slow_mode
 qro_people_personal_channel
 qro_people_phone_number
@@ -388,7 +385,6 @@ qro_people_unpin
 qro_people_upgrade
 qro_people_username_copied_to_clipboard
 qro_prefs_auto_delete_messages
-qro_prefs_back
 qro_prefs_call_notification_open
 qro_prefs_change
 qro_prefs_custom_2

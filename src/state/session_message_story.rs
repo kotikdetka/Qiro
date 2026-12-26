@@ -195,7 +195,8 @@ impl Session {
         let seller = self
             .user(seller_id)
             .map(|user| unmarked(&user.display_name()))
-            .unwrap_or_default();
+            // A seller TDLib has not described yet, as the box's picture does.
+            .unwrap_or_else(|| title.clone());
         match form.form_type {
             PaymentFormTypeData::StarSubscription { star_count } => trn_with(
                 if self.is_bot_user(seller_id) {

@@ -4,6 +4,7 @@
 //! screen's Log out does, or also wipes its own files. Off by default.
 
 use super::*;
+use crate::ui::settings_window::rows::choice_row;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::passcode::WipeAction;
 
@@ -59,71 +60,59 @@ impl QiroApp {
 
     /// The two wipe settings of the passcode box: how many wrong tries,
     /// and (once that is on) what the wipe does.
-    pub(super) fn wipe_section(&mut self, busy: bool, cx: &mut Context<Self>) -> Div {
+    pub(super) fn wipe_rows(&mut self, busy: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let locks = self.account.passcode.lock_inactive;
-        let mut after = div().flex().flex_wrap().gap_1();
-        for n in passcode::WIPE_AFTER_CHOICES {
-            let label = match n {
-                0 => tr(keys::Q_PREFS_LOCK_INACTIVE_OFF).to_string(),
-                n => n.to_string(),
-            };
-            after = after.child(
-                Button::new(SharedString::from(format!("wipe-after-{n}")))
-                    .label(label)
-                    .outline()
-                    .selected(n == locks.wipe_after)
-                    .disabled(busy)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        let action = this.account.passcode.lock_inactive.wipe_action;
-                        this.set_wipe(n, action, cx)
-                    })),
-            );
-        }
-        let mut action = div().flex().flex_wrap().gap_1();
-        for (id, choice, key) in [
-            (
-                "log-out",
-                WipeAction::LogOut,
-                keys::Q_PREFS_WIPE_ACTION_LOG_OUT,
-            ),
-            (
-                "everything",
-                WipeAction::Everything,
-                keys::Q_PREFS_WIPE_ACTION_EVERYTHING,
-            ),
-        ] {
-            action = action.child(
-                Button::new(SharedString::from(format!("wipe-action-{id}")))
-                    .label(tr(key))
-                    .outline()
-                    .selected(choice == locks.wipe_action)
-                    .disabled(busy)
-                    .on_click(cx.listener(move |this, _, _, cx| {
+        let tries = passcode::WIPE_AFTER_CHOICES
+            .iter()
+            .map(|&n| {
+                let label = match n {
+                    0 => tr(keys::Q_PREFS_LOCK_INACTIVE_OFF).to_string(),
+                    n => n.to_string(),
+                };
+                (n, label.into())
+            })
+            .collect();
+        let owner = cx.entity().downgrade();
+        let mut rows = vec![choice_row(
+            "passcode-wipe-after",
+            tr(keys::Q_PREFS_WIPE_AFTER),
+            tries,
+            locks.wipe_after,
+            busy,
+            move |after, _, cx| {
+                let _ = owner.update(cx, |this, cx| {
+                    let action = this.account.passcode.lock_inactive.wipe_action;
+                    this.set_wipe(after, action, cx)
+                });
+            },
+            cx,
+        )];
+        if locks.wipe_after > 0 {
+            let owner = cx.entity().downgrade();
+            rows.push(choice_row(
+                "passcode-wipe-action",
+                tr(keys::Q_PREFS_WIPE_ACTION),
+                vec![
+                    (
+                        WipeAction::LogOut,
+                        tr(keys::Q_PREFS_WIPE_ACTION_LOG_OUT).into(),
+                    ),
+                    (
+                        WipeAction::Everything,
+                        tr(keys::Q_PREFS_WIPE_ACTION_EVERYTHING).into(),
+                    ),
+                ],
+                locks.wipe_action,
+                busy,
+                move |action, _, cx| {
+                    let _ = owner.update(cx, |this, cx| {
                         let after = this.account.passcode.lock_inactive.wipe_after;
-                        this.set_wipe(after, choice, cx)
-                    })),
-            );
+                        this.set_wipe(after, action, cx)
+                    });
+                },
+                cx,
+            ));
         }
-        let muted = cx.theme().muted_foreground;
-        let title = |key| div().text_sm().font_semibold().child(tr(key));
-        let note = |key| div().text_xs().text_color(muted).child(tr(key));
-        let what = (locks.wipe_after > 0).then(|| {
-            div()
-                .pt_2()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(title(keys::Q_PREFS_WIPE_ACTION))
-                .child(action)
-                .child(note(keys::Q_PREFS_WIPE_ACTION_NOTE))
-        });
-        div()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(title(keys::Q_PREFS_WIPE_AFTER))
-            .child(after)
-            .child(note(keys::Q_PREFS_WIPE_AFTER_NOTE))
-            .children(what)
+        rows
     }
 }

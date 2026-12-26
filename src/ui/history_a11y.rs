@@ -415,7 +415,10 @@ impl QiroApp {
         let context = MessageA11yContext {
             sender_name,
             receipt: Some(chrome.receipt),
-            via_bot: chrome.via_bot.clone(),
+            via_bot: chrome
+                .via_bot
+                .clone()
+                .or_else(|| chrome.sender.as_ref()?.via_bot.clone()),
             reply,
             forwarded_from: chrome
                 .forward_header

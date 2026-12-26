@@ -15,6 +15,7 @@ pub(in crate::ui) fn row_header(
     reply_header: Option<qiro::state::ReplyHeader>,
     forward_header: Option<qiro::state::ForwardHeader>,
     via_bot: Option<String>,
+    ephemeral: Option<String>,
     on_fill: bool,
     session: Option<&Session>,
     files: &qiro::state::FileMap,
@@ -58,10 +59,11 @@ pub(in crate::ui) fn row_header(
     });
     let via_strip = via_bot
         .filter(|_| !has_forward)
-        .map(|bot| via_bot_line(message.id, bot, on_fill));
+        .map(|bot| via_bot_line(message.id, bot, on_fill, cx));
+    let ephemeral = ephemeral.map(|text| ephemeral_line(text, on_fill));
     // tdesktop paints `SummaryHeader` under the reply quote.
     let summary = crate::ui::summary_ui::summary_header(message, on_fill, session, cx);
-    let header_parts: Vec<AnyElement> = [via_strip, forward_strip, quote, summary]
+    let header_parts: Vec<AnyElement> = [ephemeral, via_strip, forward_strip, quote, summary]
         .into_iter()
         .flatten()
         .collect();
@@ -75,6 +77,58 @@ pub(in crate::ui) fn row_header(
             .children(header_parts)
             .into_any_element()
     })
+}
+
+/// A click on the sender's name, and what follows the name with links of
+/// its own: "via @bot" and "for Ann", who called the guest bot
+/// (`Message::paintFromName`).
+pub(super) fn sender_links(
+    message: &HistoryMessage,
+    sender: Option<&SenderLabel>,
+    cx: &mut Context<QiroApp>,
+) -> (Option<crate::ui::synthetic::SenderClick>, Vec<AnyElement>) {
+    let Some(label) = sender else {
+        return (None, Vec::new());
+    };
+    let click = message.sender.map(|who| {
+        Box::new(cx.listener(move |this, _, window, cx| {
+            this.open_avatar_profile(who, window, cx);
+        })) as crate::ui::synthetic::SenderClick
+    });
+    let link = |id: &'static str, text: String| {
+        div()
+            .id(id)
+            .role(Role::Link)
+            .aria_label(text.clone())
+            .min_w_0()
+            .truncate()
+            .cursor_pointer()
+            .text_color(accent())
+            .child(text)
+    };
+    let via = label.via_bot.clone().map(|bot| {
+        link(
+            "sender-via",
+            tr_with(keys::INLINE_BOT_VIA, &[("inline_bot", &bot)]),
+        )
+        .on_click(cx.listener(move |this, _, window, cx| {
+            cx.stop_propagation();
+            this.insert_via_bot(&bot, window, cx);
+        }))
+        .into_any_element()
+    });
+    let guest = label.guest.clone().map(|(who, name)| {
+        link(
+            "sender-guest",
+            tr_with(keys::GUEST_CHAT_FOR, &[("user", &name)]),
+        )
+        .on_click(cx.listener(move |this, _, window, cx| {
+            cx.stop_propagation();
+            this.open_avatar_profile(who, window, cx);
+        }))
+        .into_any_element()
+    });
+    (click, via.into_iter().chain(guest).collect())
 }
 
 /// The time line of `message`: channel views and the author signature
@@ -96,7 +150,13 @@ pub(super) fn row_footer_meta(
     let signature = message
         .author_signature
         .clone()
-        .filter(|_| message.forward_info.is_none());
+        .filter(|_| message.forward_info.is_none())
+        // A bot that answers for a business account signs with its name.
+        .or_else(|| {
+            session?
+                .user(message.extras.business_bot)
+                .map(|bot| bot.display_name())
+        });
     FooterMeta::of(message, receipt, views, signature)
         .with_effect(super::super::message_effect_badge::footer_effect(
             message,

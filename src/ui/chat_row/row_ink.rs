@@ -104,8 +104,9 @@ impl RowInk {
             },
             (true, SelectedRow::Tint) => {
                 let secondary = selected_secondary_fg(theme.foreground);
+                let fill = theme.primary.opacity(0.25);
                 Self {
-                    fill: theme.primary.opacity(0.25),
+                    fill,
                     open_hover: Some((
                         open_row_hover_fill(selected, theme),
                         theme.primary.opacity(0.4),
@@ -114,7 +115,7 @@ impl RowInk {
                     secondary,
                     sender: secondary,
                     activity: theme.primary,
-                    ring: theme.sidebar,
+                    ring: theme.sidebar.blend(fill),
                     badges: BadgeInk::Own,
                 }
             }
@@ -150,6 +151,7 @@ impl RowInk {
         Self {
             fill: rest_fill,
             open_hover: None,
+            ring: theme.sidebar,
             ..Self::of(open, SelectedRow::Tint, rest_fill, muted_fg, theme)
         }
     }

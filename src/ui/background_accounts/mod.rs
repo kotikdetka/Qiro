@@ -819,6 +819,7 @@ impl QiroApp {
             self.set_note(note);
             changed = true;
         }
+        self.keep_account_names();
         self.drain_account_clicks(cx);
         // A photo a background account's notification waits for may have landed.
         self.settle_preview_waits(cx);

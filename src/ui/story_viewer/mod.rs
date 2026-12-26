@@ -764,6 +764,8 @@ impl QiroApp {
         // A locked Qiro is not looked at, focused or not.
         !self.frame.main_active.get()
             || self.refused_while_locked()
+            // A call holds stories as it holds the music.
+            || self.in_any_call()
             // Any panel open over the story holds it.
             || self.stories.viewer_ui().has_panel()
             || self.stories.viewer_ui().pause.is_paused()

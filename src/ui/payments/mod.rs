@@ -261,14 +261,16 @@ impl QiroApp {
                         cx.notify();
                     })),
             );
-            body = body.child(
-                Button::new("p1-payment-validate")
-                    .label(tr(keys::CONTINUE))
-                    .primary()
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.validate_payment_order(cx);
-                    })),
-            );
+            body = body.child(crate::ui::shell::box_buttons(
+                div().flex().child(
+                    Button::new("p1-payment-validate")
+                        .label(tr(keys::CONTINUE))
+                        .primary()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.validate_payment_order(cx);
+                        })),
+                ),
+            ));
         }
         let typed_order = dialog.order(cx);
         if let Some(validated) = session

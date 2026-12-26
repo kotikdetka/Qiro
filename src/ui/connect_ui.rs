@@ -333,6 +333,9 @@ impl super::app::QiroApp {
         prepared: Result<(TelegramCredentials, qiro::connect::PreparedConnect), ConnectBlocker>,
         cx: &mut gpui_kit::Context<Self>,
     ) {
+        if let Ok((_, prepared)) = &prepared {
+            self.delete_old_qr_step(&prepared.account, &prepared.paths);
+        }
         let opened = if self.disk.is_full() {
             Err(ConnectBlocker::DiskFull)
         } else {

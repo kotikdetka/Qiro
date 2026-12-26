@@ -1,7 +1,8 @@
 //! Screenshot demo for the shared empty state: `ready-chat-list-empty`
 //! shows the chat list with nothing in it. `QIRO_DEMO_CHAT_LIST_EMPTY`
 //! picks which: `none` (default, no chats at all), `folder`, `unread`,
-//! `archive` or `community` (still loading).
+//! `archive`, `community` (still loading) or `loading` (the first start,
+//! before any chat has come).
 #![deny(clippy::indexing_slicing)]
 
 use crate::ui::app::{ChatListFilter, QiroApp};
@@ -40,6 +41,11 @@ impl QiroApp {
             "archive" => {
                 session.archive_order.clear();
                 self.set_chat_list_view(ChatListFilter::Archived, None);
+            }
+            "loading" => {
+                session.chat_list.main_paging = qiro::state::ListPaging::default();
+                session.main_order.clear();
+                session.archive_order.clear();
             }
             "community" => {
                 self.set_chat_list_view(ChatListFilter::Community(77), None);

@@ -78,6 +78,29 @@ impl GroupsState {
         matches!(self.admin_lists.get(&chat), Some(AdminListFetch::Stale))
     }
 
+    /// The tag at the end of a group message's name line: the owner's or
+    /// administrator's from the group's list, anyone else's from the
+    /// message (`Message::refreshRightBadge`).
+    pub fn sender_badge(
+        &self,
+        message: &crate::state::HistoryMessage,
+    ) -> Option<crate::inline_members::MemberBadge> {
+        let Some(crate::telegram::envelope::MessageSender::User { user_id }) = message.sender
+        else {
+            return None;
+        };
+        let admin = match self.admin_lists.get(&message.chat_id.0) {
+            Some(crate::state::AdminListFetch::Loaded(list)) => {
+                list.iter().find(|admin| admin.user_id == user_id)
+            }
+            _ => None,
+        };
+        match admin {
+            Some(admin) => Some(admin.badge()),
+            None => crate::inline_members::plain_badge(&message.extras.sender_tag),
+        }
+    }
+
     /// The chats whose administrators wait to be asked again.
     pub fn stale_admin_chats(&self) -> Vec<i64> {
         self.admin_lists

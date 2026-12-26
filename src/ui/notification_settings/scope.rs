@@ -463,7 +463,6 @@ impl QiroApp {
             .id(format!("scope-section-{:?}", scope))
             .flex()
             .flex_col()
-            .gap_1()
             // The settings card's 4 inset (`rows::group`): its switch and
             // link rows already set their text 22 in, as on every page.
             .p(px(4.))

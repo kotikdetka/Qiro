@@ -150,7 +150,7 @@ impl QiroApp {
                         .child(tr(keys::Q_MISC_ADD_A_NOTE_THAT_GIVES)),
                 )
                 .child(Textarea::new(&state.input).aria_label(tr(keys::Q_MISC_FACT_CHECK)))
-                .child(
+                .child(crate::ui::shell::box_buttons(
                     div()
                         .flex()
                         .justify_end()
@@ -181,7 +181,7 @@ impl QiroApp {
                                     );
                                 })),
                         ),
-                )
+                ))
                 .into_any_element();
             let body = Rc::new(Cell::new(Some(body)));
             dialog

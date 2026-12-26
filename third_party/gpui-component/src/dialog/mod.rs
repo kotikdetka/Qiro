@@ -16,6 +16,7 @@ pub use dialog::*;
 pub(crate) use dispatch_anchor::DialogDispatchAnchor;
 pub use entrance::DialogEntrance;
 pub use footer::*;
+pub use footer_pills::button_pills;
 pub(crate) use footer_pills::in_footer;
 pub use header::DialogHeader;
 pub use title::DialogTitle;

@@ -49,7 +49,8 @@ impl QiroApp {
         };
         let signed_in = self.music.account.is_signed_in();
         let picture = avatar.and_then(|url| self.music_cover(&url, cx));
-        let theme = cx.theme();
+        let look = self.music_theme(cx);
+        let theme = &*look;
         let orange: Hsla = crate::ui::chat_theme::soundcloud_mark().into();
         let badge = div()
             .size(px(44.))

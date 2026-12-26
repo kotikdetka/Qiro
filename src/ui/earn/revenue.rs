@@ -795,7 +795,7 @@ impl QiroApp {
         }
         row = row
             .child(div().flex_1())
-            .child(Switch::new(("earn-ads-off", 1u64)).checked(off).small())
+            .child(Switch::new(("earn-ads-off", 1u64)).checked(off))
             .on_click(cx.listener(move |this, _, _, cx| {
                 if !off && !lock_known {
                     // Whether the switch is locked is not known yet: ask

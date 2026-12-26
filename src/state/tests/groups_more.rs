@@ -1393,3 +1393,72 @@ fn a_supergroup_update_replaces_the_rights_and_flags_together() {
         crate::state::SupergroupFacts::default()
     );
 }
+
+/// The owner's and administrators' tags come from the group's list, an
+/// ordinary member's from the message.
+#[test]
+fn a_group_message_carries_its_senders_tag() {
+    let (mut session, _) = session();
+    let entry = |user_id, title: &str, is_owner| ChatAdministratorEntry {
+        user_id,
+        custom_title: title.to_string(),
+        is_owner,
+        can_be_edited: false,
+    };
+    session.groups.admin_lists.insert(
+        13,
+        AdminListFetch::Loaded(vec![entry(1, "", true), entry(2, "Cat", false)]),
+    );
+    let badge = |user_id, tag: &str| {
+        let mut message = history_message(
+            ParsedMessage {
+                sender: Some(MessageSender::User { user_id }),
+                id: MessageId(1),
+                chat_id: ChatId(13),
+                date: 0,
+                is_outgoing: false,
+                is_pinned: false,
+                ephemeral: None,
+                media_album_id: 0,
+                author_signature: None,
+                scheduling_state: None,
+                send_state: Default::default(),
+                content: MessageContent::Text("".into()),
+                files: Vec::new(),
+                reply_to: None,
+                forward_info: None,
+                extras: Default::default(),
+                interaction_info: None,
+                reply_markup: None,
+                self_destruct: None,
+                auto_delete: None,
+            },
+            false,
+        );
+        message.extras.sender_tag = tag.to_string();
+        session
+            .groups
+            .sender_badge(&message)
+            .map(|badge| (badge.text, badge.pill, badge.owner))
+    };
+    assert_eq!(badge(1, ""), Some(("owner".into(), true, true)));
+    assert_eq!(badge(2, "Cat"), Some(("Cat".into(), true, false)));
+    assert_eq!(badge(3, "Cop"), Some(("Cop".into(), false, false)));
+    assert_eq!(badge(3, ""), None);
+}
+
+#[test]
+fn a_guest_bot_message_names_its_caller() {
+    let extras = crate::telegram::envelope::parse_message_extras(&serde_json::json!({
+        "guest_bot_caller_id": {"@type": "messageSenderUser", "user_id": 31},
+        "receiver_id": {"@type": "messageSenderChat", "chat_id": -7},
+        "sender_business_bot_user_id": 42,
+        "sender_boost_count": 3
+    }));
+    assert_eq!(
+        extras.guest_caller,
+        Some(MessageSender::User { user_id: 31 })
+    );
+    assert_eq!(extras.receiver, Some(MessageSender::Chat { chat_id: -7 }));
+    assert_eq!((extras.business_bot, extras.sender_boosts), (42, 3));
+}

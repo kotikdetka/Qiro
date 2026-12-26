@@ -152,7 +152,8 @@ impl QiroApp {
             .flex()
             .flex_col()
             .gap_1()
-            .px_4()
+            .pl(px(26.))
+            .pr(px(22.))
             .py_3()
             .rounded(px(22.))
             .bg(cx.theme().tokens.group_box)
@@ -161,7 +162,11 @@ impl QiroApp {
                     .flex()
                     .flex_col()
                     .pb_1()
-                    .child(div().text_sm().child(tr(keys::Q_PREFS_APP_BADGE_COUNTER)))
+                    .child(
+                        div()
+                            .text_size(crate::ui::settings_window::rows::ROW_TITLE_SIZE)
+                            .child(tr(keys::Q_PREFS_APP_BADGE_COUNTER)),
+                    )
                     .child(
                         div()
                             .text_size(px(13.))
@@ -263,7 +268,8 @@ impl QiroApp {
             .flex()
             .flex_col()
             .gap_1()
-            .px_4()
+            .pl(px(26.))
+            .pr(px(22.))
             .py_3()
             .rounded(px(22.))
             .bg(cx.theme().tokens.group_box)
@@ -285,8 +291,7 @@ impl QiroApp {
                             div()
                                 .flex_1()
                                 .min_w_0()
-                                .text_size(px(13.))
-                                .text_color(cx.theme().muted_foreground)
+                                .text_size(crate::ui::settings_window::rows::ROW_TITLE_SIZE)
                                 .child(tr(keys::SETTINGS_EVENTS_JOINED)),
                         )
                         .child(
@@ -357,7 +362,7 @@ impl QiroApp {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .text_sm()
+                    .text_size(crate::ui::settings_window::rows::ROW_TITLE_SIZE)
                     .child(tr(keys::SETTINGS_DESKTOP_NOTIFY)),
             )
             .child(
@@ -397,7 +402,7 @@ impl QiroApp {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .text_sm()
+                            .text_size(crate::ui::settings_window::rows::ROW_TITLE_SIZE)
                             .child(tr(keys::Q_PREFS_IN_APP_SOUNDS)),
                     )
                     .child(
@@ -475,7 +480,7 @@ impl QiroApp {
             .bg(danger_bg())
             .child(
                 div()
-                    .text_sm()
+                    .text_size(crate::ui::settings_window::rows::ROW_TITLE_SIZE)
                     .font_medium()
                     .text_color(danger())
                     .child(question),

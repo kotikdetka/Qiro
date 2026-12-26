@@ -40,7 +40,6 @@
 "qro_core_ai_limit_reached_telegram_premium_is_required" = "AI limit reached — Telegram Premium is required for more requests";
 "qro_core_ai_rewrote_the_draft" = "AI rewrote the draft";
 "qro_core_ai_tools_failed" = "AI tools failed: {err}";
-"qro_core_an_account_name_cannot_be_empty" = "an account name cannot be empty";
 "qro_core_an_email_reset_is_already_pending" = "An email reset is already pending";
 "qro_core_an_export_of_your_data_is_already" = "An export of your data is already running";
 "qro_core_and" = "{first} and {second}";

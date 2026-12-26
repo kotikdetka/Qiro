@@ -650,7 +650,7 @@ impl QiroApp {
                         .child(line),
                 )
             })
-            .child(
+            .child(crate::ui::shell::box_buttons(
                 div()
                     .flex()
                     .justify_end()
@@ -674,7 +674,7 @@ impl QiroApp {
                             .disabled(sending)
                             .on_click(cx.listener(|this, _, _, cx| this.submit_topic_editor(cx))),
                     ),
-            )
+            ))
             .into_any_element()
     }
 

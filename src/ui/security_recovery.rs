@@ -7,11 +7,12 @@
 
 use super::app::QiroApp;
 use super::*;
-use crate::ui::settings_window::rows::{ROW_CAPTION_SIZE, ROW_TITLE_SIZE};
+use crate::ui::settings_window::rows::{
+    CARD_GAP, ROW_TITLE_SIZE, card, card_note, field_block, section_heading, side_action,
+};
 use gpui_kit::component::button::*;
-use gpui_kit::component::input::{Input, InputContentType, Textarea};
+use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::component::*;
-use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::state::{TwofaNotice, format_reset_duration};
@@ -35,15 +36,19 @@ fn now_secs() -> i64 {
     (qiro::state::unix_ms_now() / 1000) as i64
 }
 
-fn muted_line(cx: &App, text: impl Into<SharedString>) -> Div {
-    div()
-        .text_size(ROW_CAPTION_SIZE)
-        .text_color(cx.theme().muted_foreground)
-        .child(text.into())
-}
-
-fn heading(text: &'static str) -> Div {
-    div().font_semibold().text_size(ROW_TITLE_SIZE).child(text)
+/// The login email for its row, when the account has one: the address
+/// with most of it hidden, or "Off".
+pub(super) fn login_email_shown(state: &PasswordState) -> Option<SharedString> {
+    let pattern = &state.login_email_address_pattern;
+    if pattern.is_empty() {
+        return None;
+    }
+    // Telegram sends a blank-ish pattern for "off".
+    Some(if pattern.contains(' ') {
+        tr(keys::SETTINGS_CLOUD_PASSWORD_OFF).into()
+    } else {
+        pattern.clone().into()
+    })
 }
 
 impl QiroApp {
@@ -78,7 +83,18 @@ impl QiroApp {
         })
     }
 
-    /// The pending recovery email: code entry, resend, abort.
+    /// The field for the code from an email, under what it is for.
+    fn twofa_code_field(&self, about: String, name: &'static str) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(CARD_GAP))
+            .child(div().px_4().text_size(ROW_TITLE_SIZE).child(about))
+            .child(Input::new(&self.twofa.code).aria_label(name).h(px(40.)))
+    }
+
+    /// The pending recovery email: code entry, resend, abort. Its Confirm
+    /// is the box's wide button.
     pub(super) fn twofa_pending_email_block(
         &self,
         cx: &mut Context<Self>,
@@ -88,61 +104,30 @@ impl QiroApp {
         div()
             .flex()
             .flex_col()
-            .gap_2()
-            .child(heading(tr(keys::CLOUD_PASSWORD_CONFIRM)))
-            .child(muted_line(
-                cx,
+            .gap(px(CARD_GAP))
+            .child(section_heading(tr(keys::CLOUD_PASSWORD_CONFIRM), cx))
+            .child(self.twofa_code_field(
                 tr_with(keys::CLOUD_PASSWORD_WAITING_CODE, &[("email", pattern)]),
+                tr(keys::Q_PREFS_RECOVERY_EMAIL_CONFIRMATION_CODE),
             ))
             .child(
-                Input::new(&self.twofa.code)
-                    .aria_label(tr(keys::Q_PREFS_RECOVERY_EMAIL_CONFIRMATION_CODE))
-                    .h(px(40.)),
+                side_action("twofa-resend-code", tr(keys::CLOUD_PASSWORD_RESEND), cx)
+                    .w_full()
+                    .disabled(loading)
+                    .on_click(cx.listener(|this, _, _, cx| this.resend_twofa_code(cx))),
             )
-            .when_some(self.twofa.notice().cloned(), |this, note| {
-                this.child(
-                    div()
-                        .text_size(ROW_CAPTION_SIZE)
-                        .text_color(danger())
-                        .child(note),
-                )
-            })
             .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap_2()
-                    .child(
-                        Button::new("twofa-confirm-code")
-                            .label(tr(keys::SETTINGS_CLOUD_PASSWORD_EMAIL_CONFIRM))
-                            .primary()
-                            .disabled(loading)
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.submit_twofa_email_code(window, cx);
-                            })),
-                    )
-                    .child(
-                        Button::new("twofa-resend-code")
-                            .label(tr(keys::CLOUD_PASSWORD_RESEND))
-                            .ghost()
-                            .disabled(loading)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.resend_twofa_code(cx);
-                            })),
-                    )
-                    .child(
-                        // TGX `AbortRecoveryEmail`, confirmed in place
-                        // (`AbortRecoveryEmailConfirm`).
-                        self.twofa_confirm_or(
-                            cx,
-                            tr(keys::Q_PREFS_ABORT_RECOVERY_EMAIL_SETUP),
-                            tr(keys::Q_PEOPLE_ARE_YOU_SURE_YOU_WANT),
-                            TwofaConfirm::AbortRecoveryEmail,
-                            tr(keys::Q_PEOPLE_ABORT),
-                            tr(keys::CANCEL),
-                            loading,
-                        ),
-                    ),
+                // TGX `AbortRecoveryEmail`, confirmed in place
+                // (`AbortRecoveryEmailConfirm`).
+                self.twofa_confirm_or(
+                    cx,
+                    tr(keys::Q_PREFS_ABORT_RECOVERY_EMAIL_SETUP),
+                    tr(keys::Q_PEOPLE_ARE_YOU_SURE_YOU_WANT),
+                    TwofaConfirm::AbortRecoveryEmail,
+                    tr(keys::Q_PEOPLE_ABORT),
+                    tr(keys::CANCEL),
+                    loading,
+                ),
             )
     }
 
@@ -165,70 +150,23 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// Status-screen row for the login email, when the account has one.
-    pub(super) fn twofa_login_email_row(
-        &self,
-        cx: &mut Context<Self>,
-        state: &PasswordState,
-    ) -> Option<Div> {
-        let pattern = state.login_email_address_pattern.clone();
-        if pattern.is_empty() {
-            return None;
-        }
-        // Telegram sends a blank-ish pattern for "off".
-        let shown = if pattern.contains(' ') {
-            tr(keys::SETTINGS_CLOUD_PASSWORD_OFF).to_string()
-        } else {
-            pattern
-        };
-        Some(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .child(
-                    div()
-                        .font_semibold()
-                        .text_size(ROW_TITLE_SIZE)
-                        .child(tr(keys::SETTINGS_CLOUD_LOGIN_EMAIL_SECTION_TITLE)),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .child(div().text_size(ROW_TITLE_SIZE).child(shown))
-                        .child(
-                            Button::new("twofa-goto-login-email")
-                                .label(tr(keys::SETTINGS_CLOUD_LOGIN_EMAIL_BOX_OK))
-                                .ghost()
-                                .small()
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.goto_twofa_view(TwofaView::LoginEmail, window, cx);
-                                    cx.notify();
-                                })),
-                        ),
-                ),
-        )
-    }
-
     /// "Forgot password?" link under the forms that ask for the current
     /// password.
-    pub(super) fn twofa_forgot_link(&self, cx: &mut Context<Self>) -> Div {
-        div().child(
-            Button::new("twofa-forgot")
-                .label(tr(keys::Q_PREFS_FORGOT_PASSWORD))
-                .ghost()
-                .small()
-                .on_click(cx.listener(|this, _, window, cx| {
-                    this.goto_twofa_view(TwofaView::Recover, window, cx);
-                    cx.notify();
-                })),
-        )
+    pub(super) fn twofa_forgot_link(&self, cx: &mut Context<Self>) -> Button {
+        side_action("twofa-forgot", tr(keys::Q_PREFS_FORGOT_PASSWORD), cx)
+            .w_full()
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.goto_twofa_view(TwofaView::Recover, window, cx);
+                cx.notify();
+            }))
     }
 
     /// Recovery / reset screen.
-    pub(super) fn twofa_recover_body(&self, cx: &mut Context<Self>, body: Div) -> Div {
+    pub(super) fn twofa_recover_body(
+        &self,
+        cx: &mut Context<Self>,
+        body: Div,
+    ) -> (Div, Option<Button>) {
         let session = self.session();
         let state = session
             .as_ref()
@@ -240,15 +178,18 @@ impl QiroApp {
             .as_ref()
             .is_some_and(|s| s.auth_state.password_state_loading());
         let Some(state) = state else {
-            return body.children(crate::ui::gift_send_ui::waiting_rows(3));
+            return (
+                body.children(crate::ui::gift_send_ui::waiting_rows(3)),
+                None,
+            );
         };
-        let mut body = body.child(heading(tr(keys::Q_PREFS_FORGOT_PASSWORD)));
+        let line = |text: String| div().px_4().text_size(ROW_TITLE_SIZE).child(text);
         // A reset is already counting down.
         if state.pending_reset_date > 0 {
             let left = i64::from(state.pending_reset_date) - now_secs();
             if left > 0 {
-                body = body
-                    .child(div().text_size(ROW_TITLE_SIZE).child(tr_with(
+                let body = body
+                    .child(line(tr_with(
                         keys::SETTINGS_CLOUD_PASSWORD_RESET_IN,
                         &[("duration", &(format_reset_duration(left)).to_string())],
                     )))
@@ -261,164 +202,94 @@ impl QiroApp {
                         tr(keys::BOX_NO),
                         loading,
                     ));
-            } else {
-                body = body
-                    .child(
-                        div()
-                            .text_size(ROW_TITLE_SIZE)
-                            .child(tr(keys::Q_PREFS_THE_WAITING_PERIOD_IS_OVER)),
-                    )
-                    .child(
-                        Button::new("twofa-reset-now")
-                            .label(tr(keys::CLOUD_PASSWORD_RESET_READY))
-                            .primary()
-                            .disabled(loading)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                let sent = this
-                                    .live
-                                    .as_mut()
-                                    .is_none_or(|live| live.driver.reset_twofa_password().is_ok());
-                                this.twofa_sent(sent);
-                                cx.notify();
-                            })),
-                    );
+                return (body, None);
             }
-            return self.twofa_back_row(cx, self.twofa_refusal_line(body));
+            let reset = Button::new("twofa-reset-now")
+                .label(tr(keys::CLOUD_PASSWORD_RESET_READY))
+                .primary()
+                .disabled(loading)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    let sent = this
+                        .live
+                        .as_mut()
+                        .is_none_or(|live| live.driver.reset_twofa_password().is_ok());
+                    this.twofa_sent(sent);
+                    cx.notify();
+                }));
+            return (
+                body.child(line(
+                    tr(keys::Q_PREFS_THE_WAITING_PERIOD_IS_OVER).to_string(),
+                )),
+                Some(reset),
+            );
         }
+        let ask_code = cx.listener(|this, _: &ClickEvent, _, cx| {
+            let sent = this
+                .live
+                .as_mut()
+                .is_none_or(|live| live.driver.request_twofa_recovery_code().is_ok());
+            this.twofa_sent(sent);
+            cx.notify();
+        });
         if let Some(pattern) = code_sent_to {
-            body = body
-                .child(div().text_size(ROW_TITLE_SIZE).child(tr_with(
-                    keys::SIGNIN_RECOVER_DESC,
-                    &[("email", &pattern.to_string())],
-                )))
-                .child(
-                    Input::new(&self.twofa.code)
-                        .aria_label(tr(keys::Q_PREFS_PASSWORD_RECOVERY_CODE))
-                        .h(px(40.)),
-                )
-                .child(
-                    div()
-                        .mt_1()
-                        .font_semibold()
-                        .text_size(ROW_TITLE_SIZE)
-                        .child(tr(keys::Q_PREFS_NEW_PASSWORD)),
-                )
-                .child(
-                    Input::new(&self.twofa.new_password)
-                        .aria_label(tr(keys::Q_PREFS_NEW_TWO_STEP_VERIFICATION_PASSWORD))
-                        .content_type(InputContentType::Password)
-                        .h(px(40.)),
-                )
-                .child(
-                    Textarea::new(&self.twofa.hint)
-                        .aria_label(tr(keys::SETTINGS_CLOUD_PASSWORD_HINT_TITLE))
-                        .h(px(40.)),
-                )
-                .child(muted_line(
-                    cx,
-                    tr(keys::Q_PREFS_LEAVE_THE_PASSWORD_EMPTY_TO),
+            let body = body
+                .child(self.twofa_code_field(
+                    tr_with(keys::SIGNIN_RECOVER_DESC, &[("email", &pattern)]),
+                    tr(keys::Q_PREFS_PASSWORD_RECOVERY_CODE),
                 ))
-                .when_some(self.twofa.notice().cloned(), |this, note| {
-                    this.child(
-                        div()
-                            .text_size(ROW_CAPTION_SIZE)
-                            .text_color(danger())
-                            .child(note),
-                    )
-                })
+                .child(self.twofa_new_field(cx))
+                .child(self.twofa_hint_field(cx))
+                .child(card_note(tr(keys::Q_PREFS_LEAVE_THE_PASSWORD_EMPTY_TO), cx))
                 .child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .gap_2()
-                        .child(
-                            Button::new("twofa-recover-submit")
-                                .label(tr(keys::SETTINGS_SAVE))
-                                .primary()
-                                .disabled(loading)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.submit_twofa_recovery(window, cx);
-                                })),
-                        )
-                        .child(
-                            Button::new("twofa-recover-resend")
-                                .label(tr(keys::CLOUD_PASSWORD_RESEND))
-                                .ghost()
-                                .disabled(loading)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    let sent = this.live.as_mut().is_none_or(|live| {
-                                        live.driver.request_twofa_recovery_code().is_ok()
-                                    });
-                                    this.twofa_sent(sent);
-                                    cx.notify();
-                                })),
-                        ),
+                    side_action("twofa-recover-resend", tr(keys::CLOUD_PASSWORD_RESEND), cx)
+                        .w_full()
+                        .disabled(loading)
+                        .on_click(ask_code),
                 )
-                .child(self.twofa_confirm_or(
-                    cx,
-                    tr(keys::SIGNIN_TRY_PASSWORD),
-                    tr(keys::CLOUD_PASSWORD_RESET_WITH_EMAIL),
-                    TwofaConfirm::Reset { with_email: true },
-                    tr(keys::CLOUD_PASSWORD_RESET_OK),
-                    tr(keys::CANCEL),
-                    loading,
-                ));
-            return self.twofa_back_row(cx, body);
+                .child(self.twofa_reset_by_email(cx, loading));
+            let save = Button::new("twofa-recover-submit")
+                .label(tr(keys::SETTINGS_SAVE))
+                .primary()
+                .disabled(loading)
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.submit_twofa_recovery(window, cx);
+                }));
+            return (body, Some(save));
         }
         if state.has_recovery_email_address {
-            body = body
-                .child(
-                    div()
-                        .text_size(ROW_TITLE_SIZE)
-                        .child(tr(keys::Q_PREFS_WELL_SEND_A_CODE_TO)),
-                )
-                .child(
-                    Button::new("twofa-send-recovery-code")
-                        .label(tr(keys::Q_PREFS_SEND_CODE))
-                        .primary()
-                        .disabled(loading)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            let sent = this.live.as_mut().is_none_or(|live| {
-                                live.driver.request_twofa_recovery_code().is_ok()
-                            });
-                            this.twofa_sent(sent);
-                            cx.notify();
-                        })),
-                )
-                .child(self.twofa_confirm_or(
-                    cx,
-                    tr(keys::SIGNIN_TRY_PASSWORD),
-                    tr(keys::CLOUD_PASSWORD_RESET_WITH_EMAIL),
-                    TwofaConfirm::Reset { with_email: true },
-                    tr(keys::CLOUD_PASSWORD_RESET_OK),
-                    tr(keys::CANCEL),
-                    loading,
-                ));
-        } else {
-            body = body.child(self.twofa_confirm_or(
-                cx,
-                tr(keys::CLOUD_PASSWORD_RESET_READY),
-                tr(keys::CLOUD_PASSWORD_RESET_NO_EMAIL),
-                TwofaConfirm::Reset { with_email: false },
-                tr(keys::CLOUD_PASSWORD_RESET_OK),
-                tr(keys::CANCEL),
-                loading,
-            ));
-            body = self.twofa_refusal_line(body);
+            let send = Button::new("twofa-send-recovery-code")
+                .label(tr(keys::Q_PREFS_SEND_CODE))
+                .primary()
+                .disabled(loading)
+                .on_click(ask_code);
+            let body = body
+                .child(line(tr(keys::Q_PREFS_WELL_SEND_A_CODE_TO).to_string()))
+                .child(self.twofa_reset_by_email(cx, loading));
+            return (body, Some(send));
         }
-        self.twofa_back_row(cx, body)
+        let body = body.child(self.twofa_confirm_or(
+            cx,
+            tr(keys::CLOUD_PASSWORD_RESET_READY),
+            tr(keys::CLOUD_PASSWORD_RESET_NO_EMAIL),
+            TwofaConfirm::Reset { with_email: false },
+            tr(keys::CLOUD_PASSWORD_RESET_OK),
+            tr(keys::CANCEL),
+            loading,
+        ));
+        (body, None)
     }
 
-    /// The notice line (a refused send), under a screen with no form.
-    fn twofa_refusal_line(&self, body: Div) -> Div {
-        body.when_some(self.twofa.notice().cloned(), |this, note| {
-            this.child(
-                div()
-                    .text_size(ROW_CAPTION_SIZE)
-                    .text_color(danger())
-                    .child(note),
-            )
-        })
+    /// "Unable to access your email?": the 7-day reset.
+    fn twofa_reset_by_email(&self, cx: &mut Context<Self>, loading: bool) -> Div {
+        self.twofa_confirm_or(
+            cx,
+            tr(keys::SIGNIN_TRY_PASSWORD),
+            tr(keys::CLOUD_PASSWORD_RESET_WITH_EMAIL),
+            TwofaConfirm::Reset { with_email: true },
+            tr(keys::CLOUD_PASSWORD_RESET_OK),
+            tr(keys::CANCEL),
+            loading,
+        )
     }
 
     /// A button's request: say so when the driver refused it, clear the
@@ -426,18 +297,6 @@ impl QiroApp {
     fn twofa_sent(&mut self, sent: bool) {
         self.twofa
             .set_notice((!sent).then(|| tr(keys::Q_OPS_REQUEST_NOT_SENT).to_string()));
-    }
-
-    fn twofa_back_row(&self, cx: &mut Context<Self>, body: Div) -> Div {
-        body.child(
-            Button::new("twofa-recover-back")
-                .label(tr(keys::Q_PREFS_BACK))
-                .ghost()
-                .on_click(cx.listener(|this, _, window, cx| {
-                    this.goto_twofa_view(TwofaView::Status, window, cx);
-                    cx.notify();
-                })),
-        )
     }
 
     /// A link button that opens its own inline confirmation; the
@@ -455,30 +314,46 @@ impl QiroApp {
     ) -> Div {
         if self.twofa.confirm() != Some(confirm) {
             return div().child(
-                Button::new(format!("twofa-confirm-open-{trigger_label}"))
-                    .label(trigger_label)
-                    .ghost()
-                    .small()
-                    .disabled(loading)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.twofa.set_confirm(Some(confirm));
-                        cx.notify();
-                    })),
+                side_action(
+                    SharedString::from(format!("twofa-confirm-open-{trigger_label}")),
+                    trigger_label,
+                    cx,
+                )
+                .w_full()
+                .disabled(loading)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.twofa.set_confirm(Some(confirm));
+                    cx.notify();
+                })),
             );
         }
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
+        card(cx)
+            .p_4()
+            .gap_3()
             .child(div().text_size(ROW_TITLE_SIZE).child(question))
             .child(
                 div()
                     .flex()
                     .gap_2()
                     .child(
+                        Button::new("twofa-confirm-no")
+                            .label(no)
+                            .secondary()
+                            .flex_1()
+                            .h(px(44.))
+                            .rounded_full()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.twofa.set_confirm(None);
+                                cx.notify();
+                            })),
+                    )
+                    .child(
                         Button::new("twofa-confirm-yes")
                             .label(yes)
                             .primary()
+                            .flex_1()
+                            .h(px(44.))
+                            .rounded_full()
                             .disabled(loading)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 // A refused send keeps the box open and says so.
@@ -503,13 +378,7 @@ impl QiroApp {
                                 this.twofa_sent(sent);
                                 cx.notify();
                             })),
-                    )
-                    .child(Button::new("twofa-confirm-no").label(no).ghost().on_click(
-                        cx.listener(|this, _, _, cx| {
-                            this.twofa.set_confirm(None);
-                            cx.notify();
-                        }),
-                    )),
+                    ),
             )
     }
 
@@ -576,7 +445,11 @@ impl QiroApp {
     }
 
     /// Login email: new address, then the code sent to it.
-    pub(super) fn twofa_login_email_body(&self, cx: &mut Context<Self>, body: Div) -> Div {
+    pub(super) fn twofa_login_email_body(
+        &self,
+        cx: &mut Context<Self>,
+        body: Div,
+    ) -> (Div, Option<Button>) {
         let session = self.session();
         let code_sent_to = session
             .as_ref()
@@ -584,88 +457,58 @@ impl QiroApp {
         let loading = session
             .as_ref()
             .is_some_and(|s| s.auth_state.password_state_loading());
-        let body = if let Some(pattern) = code_sent_to {
-            body.child(heading(tr(keys::SETTINGS_CLOUD_LOGIN_EMAIL_CODE_TITLE)))
-                .child(div().text_size(ROW_TITLE_SIZE).child(tr_with(
-                    keys::SETTINGS_CLOUD_LOGIN_EMAIL_CODE_ABOUT,
-                    &[("email", &pattern.to_string())],
-                )))
+        if let Some(pattern) = code_sent_to {
+            let body = body
+                .child(self.twofa_code_field(
+                    tr_with(
+                        keys::SETTINGS_CLOUD_LOGIN_EMAIL_CODE_ABOUT,
+                        &[("email", &pattern)],
+                    ),
+                    tr(keys::Q_PREFS_LOGIN_EMAIL_CONFIRMATION_CODE),
+                ))
                 .child(
-                    Input::new(&self.twofa.code)
-                        .aria_label(tr(keys::Q_PREFS_LOGIN_EMAIL_CONFIRMATION_CODE))
-                        .h(px(40.)),
-                )
-                .when_some(self.twofa.notice().cloned(), |this, note| {
-                    this.child(
-                        div()
-                            .text_size(ROW_CAPTION_SIZE)
-                            .text_color(danger())
-                            .child(note),
+                    side_action(
+                        "twofa-login-email-resend",
+                        tr(keys::CLOUD_PASSWORD_RESEND),
+                        cx,
                     )
-                })
-                .child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .gap_2()
-                        .child(
-                            Button::new("twofa-login-email-confirm")
-                                .label(tr(keys::SETTINGS_CLOUD_LOGIN_EMAIL_CONFIRM))
-                                .primary()
-                                .disabled(loading)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.submit_login_email_code(window, cx);
-                                })),
-                        )
-                        .child(
-                            Button::new("twofa-login-email-resend")
-                                .label(tr(keys::CLOUD_PASSWORD_RESEND))
-                                .ghost()
-                                .disabled(loading)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    let sent = this.live.as_mut().is_none_or(|live| {
-                                        live.driver.resend_login_email_code().is_ok()
-                                    });
-                                    this.twofa_sent(sent);
-                                    cx.notify();
-                                })),
-                        ),
-                )
-        } else {
-            body.child(heading(tr(keys::SETTINGS_CLOUD_LOGIN_EMAIL_TITLE)))
-                .child(muted_line(cx, tr(keys::SETTINGS_CLOUD_LOGIN_EMAIL_ABOUT)))
-                .child(
-                    Textarea::new(&self.twofa.email)
-                        .aria_label(tr(keys::Q_PREFS_LOGIN_EMAIL_ADDRESS))
-                        .h(px(40.)),
-                )
-                .when_some(self.twofa.notice().cloned(), |this, note| {
-                    this.child(
-                        div()
-                            .text_size(ROW_CAPTION_SIZE)
-                            .text_color(danger())
-                            .child(note),
-                    )
-                })
-                .child(
-                    Button::new("twofa-login-email-submit")
-                        .label(tr(keys::SETTINGS_CLOUD_LOGIN_EMAIL_CONFIRM))
-                        .primary()
-                        .disabled(loading)
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.submit_login_email(window, cx);
-                        })),
-                )
-        };
-        body.child(
-            Button::new("twofa-login-email-back")
-                .label(tr(keys::Q_PREFS_BACK))
-                .ghost()
+                    .w_full()
+                    .disabled(loading)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        let sent = this
+                            .live
+                            .as_mut()
+                            .is_none_or(|live| live.driver.resend_login_email_code().is_ok());
+                        this.twofa_sent(sent);
+                        cx.notify();
+                    })),
+                );
+            let confirm = Button::new("twofa-login-email-confirm")
+                .label(tr(keys::SETTINGS_CLOUD_LOGIN_EMAIL_CONFIRM))
+                .primary()
+                .disabled(loading)
                 .on_click(cx.listener(|this, _, window, cx| {
-                    this.goto_twofa_view(TwofaView::Status, window, cx);
-                    cx.notify();
-                })),
-        )
+                    this.submit_login_email_code(window, cx);
+                }));
+            return (body, Some(confirm));
+        }
+        let body = body
+            .child(field_block(
+                tr(keys::SETTINGS_CLOUD_LOGIN_EMAIL_TITLE),
+                Textarea::new(&self.twofa.email)
+                    .aria_label(tr(keys::Q_PREFS_LOGIN_EMAIL_ADDRESS))
+                    .h(px(40.)),
+                cx,
+            ))
+            .child(card_note(tr(keys::SETTINGS_CLOUD_LOGIN_EMAIL_ABOUT), cx));
+        let submit = Button::new("twofa-login-email-submit")
+            .label(tr(keys::SETTINGS_CLOUD_LOGIN_EMAIL_CONFIRM))
+            .primary()
+            .disabled(loading)
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.submit_login_email(window, cx);
+            }));
+        (body, Some(submit))
     }
 
     fn submit_login_email(&mut self, window: &mut Window, cx: &mut Context<Self>) {

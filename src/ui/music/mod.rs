@@ -4,7 +4,8 @@
 //! them (`qiro::soundcloud`).
 //!
 //! `mod.rs` holds the state and the ways in and out; `play` the queue and
-//! the sound, `covers` the pictures, `rows`/`cards` what the pages are made
+//! the sound, `covers` the pictures, `palette` and `aura` the colours taken
+//! from them and the live background, `rows`/`cards` what the pages are made
 //! of, `pages` which rows a page has, `shell` the frame around them, `now`
 //! the playing track with its queue, `account` the SoundCloud sign-in.
 #![deny(clippy::indexing_slicing)]
@@ -21,6 +22,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 mod account;
+mod aura;
 mod cards;
 mod covers;
 #[cfg(feature = "demo-capture")]
@@ -28,6 +30,7 @@ mod demo;
 mod login;
 mod now;
 mod pages;
+pub(in crate::ui) mod palette;
 mod play;
 mod rows;
 mod shell;
@@ -243,6 +246,9 @@ pub(in crate::ui) struct MusicUi {
     pub(super) side: Side,
     queue: play::Queue,
     covers: covers::Covers,
+    tints: palette::Tints,
+    /// How much the words stand beside the cover, 0 to 1.
+    words: crate::ui::motion::Glide,
     shelves: cards::Shelves,
     account: login::Account,
     rows: Rc<[pages::Row]>,
@@ -297,6 +303,12 @@ impl MusicUi {
             side: Side::Closed,
             queue: play::Queue::default(),
             covers: covers::Covers::default(),
+            tints: palette::Tints::default(),
+            words: crate::ui::motion::Glide::settled(
+                0.,
+                std::time::Instant::now(),
+                crate::ui::motion::ease_out_circ,
+            ),
             shelves: cards::Shelves::default(),
             account: login::Account::default(),
             rows: Rc::from([]),

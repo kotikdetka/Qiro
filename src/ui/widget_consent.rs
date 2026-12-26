@@ -142,7 +142,14 @@ impl QiroApp {
                     div().flex().child(
                         div()
                             .debug_selector(|| "widgets-off-turn-on".to_string())
-                            .child(turn_on),
+                            // On an outgoing bubble's fill the button is a
+                            // light wash with the bubble's own ink.
+                            .child(match super::chat_palette::on_fill_text() {
+                                Some(ink) => {
+                                    turn_on.bg(Hsla::from(ink).opacity(0.22)).text_color(ink)
+                                }
+                                None => turn_on,
+                            }),
                     ),
                 )
                 .into_any_element()

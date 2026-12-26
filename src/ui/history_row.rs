@@ -51,7 +51,10 @@ pub(crate) struct RowChrome {
     pub(crate) sender_avatar: Option<(String, Option<PathBuf>)>,
     pub(crate) reply_header: Option<qiro::state::ReplyHeader>,
     pub(crate) forward_header: Option<qiro::state::ForwardHeader>,
+    /// "via @bot" on a line of its own: no name line to end.
     pub(crate) via_bot: Option<String>,
+    /// "Only visible to you" over an ephemeral message.
+    pub(crate) ephemeral: Option<String>,
 }
 
 /// A row's userpic as it renders: the chrome's `sender_avatar` (an empty
@@ -124,6 +127,14 @@ pub(crate) struct SenderLabel {
     /// What follows the name: `Some(id)` a Premium emoji status, `Some(0)`
     /// the bare Premium star (`Session::sender_status`).
     pub(crate) status: Option<i64>,
+    /// The sender's tag in the group, at the right end of the name line.
+    pub(crate) badge: Option<qiro::inline_members::MemberBadge>,
+    /// "via @bot" after the name.
+    pub(crate) via_bot: Option<String>,
+    /// "for Ann" after the name: who called the guest bot.
+    pub(crate) guest: Option<(qiro::telegram::envelope::MessageSender, String)>,
+    /// The sender's boosts of the group, after the tag.
+    pub(crate) boosts: i32,
 }
 
 #[derive(Clone)]

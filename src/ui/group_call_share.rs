@@ -14,9 +14,9 @@ use super::app::QiroApp;
 use super::chat_row::chat_avatar;
 use super::group_call_state::CallBox;
 use crate::ui::status_note::StatusNote;
+use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::{ActiveTheme, Sizable};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::calls::share_links::{InviteRowAction, InviteRowFacts, copy_label, invite_row_action};
@@ -296,7 +296,7 @@ impl QiroApp {
                         .child(tr(LINK_COPIED)),
                 )
             })
-            .child(
+            .child(crate::ui::shell::box_buttons(
                 div()
                     .flex()
                     .justify_end()
@@ -305,7 +305,6 @@ impl QiroApp {
                         Button::new("group-call-share-cancel")
                             .label(tr(keys::CALL_CANCEL))
                             .ghost()
-                            .small()
                             .on_click(
                                 cx.listener(|this, _, _, cx| this.close_group_call_share_links(cx)),
                             ),
@@ -314,12 +313,11 @@ impl QiroApp {
                         Button::new("group-call-share-copy")
                             .label(copy_label(links, speaker_checked))
                             .primary()
-                            .small()
                             .on_click(
                                 cx.listener(|this, _, _, cx| this.copy_group_call_share_link(cx)),
                             ),
                     ),
-            );
+            ));
         Some(crate::ui::group_call_ui::call_box(
             "group-call-share-overlay",
             card.into_any_element(),

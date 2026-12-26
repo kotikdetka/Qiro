@@ -18,7 +18,6 @@
 "qro_people_adding_members" = "Добавление участников";
 "qro_people_adding_members_needs_a_live" = "Для добавления участников нужно подключение (демо)";
 "qro_people_address_copied_to_clipboard" = "Адрес скопирован в буфер обмена";
-"qro_people_admin" = "Администратор";
 "qro_people_admin_actions_need_a_live" = "Для действий администратора нужно подключение (демо)";
 "qro_people_admin_demoted" = "Администратор разжалован";
 "qro_people_admin_rights_updated" = "Права администратора обновлены";
@@ -326,7 +325,6 @@
 "qro_people_only_groups_with_more_than" = "Темы можно включить только в группах с более чем {forum_min_members} участниками.";
 "qro_people_open_on_map" = "Открыть на карте";
 "qro_people_opening_the_camera" = "Открытие камеры…";
-"qro_people_owner" = "👑 Владелец";
 "qro_people_pack" = "Набор {current}";
 "qro_people_passcode" = "Код-пароль";
 "qro_people_permissions_updated" = "Разрешения обновлены";

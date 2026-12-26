@@ -6,7 +6,6 @@
 "qro_ops_a_shortcut_can_have_messages" = "Сокращение может содержать до {message_limit} сообщений.";
 "qro_ops_about_qiro" = "О Qiro";
 "qro_ops_about_this_ad" = "Об этом объявлении";
-"qro_ops_account_display_name" = "Отображаемое имя аккаунта";
 "qro_ops_accounts" = "Аккаунты";
 "qro_ops_accounts_are_unavailable_no_app" = "Аккаунты недоступны: нет каталога данных приложения.";
 "qro_ops_accounts_you_are_not_using" = "Неиспользуемые аккаунты остаются подключёнными, и счётчики непрочитанного сохраняются.";
@@ -17,7 +16,6 @@
 "qro_ops_add_a_comment" = "Добавить комментарий";
 "qro_ops_add_account" = "Добавить аккаунт";
 "qro_ops_add_all" = "Добавить все";
-"qro_ops_add_another_account" = "Добавить ещё один аккаунт";
 "qro_ops_add_contact_failed_error" = "Не удалось добавить контакт (ошибка {code})";
 "qro_ops_add_my_tag" = "Добавить мой тег";
 "qro_ops_address" = "Адрес";
@@ -319,7 +317,6 @@
 "qro_ops_france" = "Франция";
 "qro_ops_from" = "От";
 "qro_ops_germany" = "Германия";
-"qro_ops_give_the_new_account_a" = "Сначала задайте имя новому аккаунту.";
 "qro_ops_go_to_message" = "Перейти к сообщению";
 "qro_ops_go_to_the_original_post" = "Перейти к исходному посту";
 "qro_ops_greeting_message" = "Приветственное сообщение";
@@ -406,7 +403,6 @@
 "qro_ops_min_s" = "{seconds_60} мин {seconds_60_2} с";
 "qro_ops_missed" = "Пропущенный";
 "qro_ops_muted_microphone_off" = "Без звука — микрофон выключен";
-"qro_ops_name_for_the_new_account" = "Имя нового аккаунта";
 "qro_ops_netherlands" = "Нидерланды";
 "qro_ops_network_usage" = "Использование сети";
 "qro_ops_new_link" = "Новая ссылка";
@@ -796,8 +792,6 @@
 "qro_ops_logout_failed" = "Не удалось выйти. Попробуйте ещё раз.";
 "qro_ops_share_theme_not_saved" = "Не удалось сохранить тему.";
 "qro_ops_request_not_sent" = "Не удалось отправить запрос. Попробуйте ещё раз.";
-"qro_ops_give_the_account_a_name" = "Задайте имя аккаунту.";
-"qro_ops_could_not_rename_the_account" = "Не удалось переименовать аккаунт: {e}";
 // Calls list, added ahead of lang/en by the calls branch.
 "qro_ops_bot_stop" = "Остановить";
 "qro_ops_bot_start" = "Запустить";

@@ -667,6 +667,11 @@ impl QiroApp {
             )
             .into_any_element()
         };
+        let wide = self.chat_wide();
+        // The chat of the last run is open before its list arrives.
+        let chat_awaited = open.is_some()
+            && chat.is_none()
+            && session.is_some_and(|s| !s.chat_list.main_paging.is_exhausted());
         let service_pill = super::chat_palette::service_bg();
         let service_text = cx.theme().secondary_foreground;
         let bubble = move |content: AnyElement| {
@@ -704,6 +709,10 @@ impl QiroApp {
                         )
                         .into_any_element(),
                 )
+            } else if chat_awaited {
+                on_wallpaper(pane(
+                    history_skeleton(composer_height, wide).into_any_element(),
+                ))
             } else if !supported {
                 on_wallpaper(pane(self.pane_note(
                     tr(keys::Q_CHAT_UNSUPPORTED_CHAT),
@@ -776,7 +785,9 @@ impl QiroApp {
                         self.topic_load_failed_row(cx).into_any_element(),
                     )))
                 } else if topic_loading {
-                    on_wallpaper(pane(history_skeleton(composer_height).into_any_element()))
+                    on_wallpaper(pane(
+                        history_skeleton(composer_height, wide).into_any_element(),
+                    ))
                 } else if topic_empty {
                     on_wallpaper(pane(self.pane_note(
                         tr(keys::Q_CHAT_NO_MESSAGES_IN_THIS_TOPIC),
@@ -828,7 +839,9 @@ impl QiroApp {
                 if history_failed {
                     on_wallpaper(pane(bubble(history_load_failed(cx))))
                 } else if history_loading {
-                    on_wallpaper(pane(history_skeleton(composer_height).into_any_element()))
+                    on_wallpaper(pane(
+                        history_skeleton(composer_height, wide).into_any_element(),
+                    ))
                 } else if is_secret {
                     on_wallpaper(pane(bubble(
                         self.secret_empty_explainer(cx).into_any_element(),

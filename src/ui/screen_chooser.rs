@@ -697,7 +697,7 @@ impl QiroApp {
                         .gap_3()
                         .child(div().text_sm().child(tr(keys::Q_OPS_SCREEN_ACCESS_NEEDED)))
                         .child(bold_marked(tr(keys::Q_OPS_SCREEN_ACCESS_ALLOW)))
-                        .child(
+                        .child(crate::ui::shell::box_buttons(
                             div()
                                 .flex()
                                 .justify_end()
@@ -718,7 +718,7 @@ impl QiroApp {
                                             this.open_screen_privacy_settings(cx)
                                         })),
                                 ),
-                        ),
+                        )),
                 )
                 .into_any_element(),
         )

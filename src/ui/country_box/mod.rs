@@ -543,7 +543,10 @@ impl QiroApp {
                     .on_click(cx.listener(move |this, _, _, cx| this.country_box_save(host, cx))),
             );
         }
-        Some(view.child(buttons).into_any_element())
+        Some(
+            view.child(crate::ui::shell::box_buttons(buttons))
+                .into_any_element(),
+        )
     }
 }
 

@@ -710,6 +710,8 @@ fn run_screenshot_demo(demo: (ui::ScreenshotDemo, std::path::PathBuf)) {
                             ..ui::window_frame::window_options(kind.window_title())
                         },
                         move |window, cx| {
+                            #[cfg(feature = "demo-capture")]
+                            ui::screenshot_demo_input::keep_off_screen(window);
                             let view = cx
                                 .new(|cx| ui::QiroApp::new_with_demo(window, cx, None, Some(kind)));
                             if kind.installs_tray() {

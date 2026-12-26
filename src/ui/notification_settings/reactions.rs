@@ -199,7 +199,7 @@ impl QiroApp {
             .child(
                 div()
                     .font_semibold()
-                    .text_sm()
+                    .text_size(crate::ui::settings_window::rows::ROW_TITLE_SIZE)
                     .child(tr(keys::NOTIFICATION_REACTIONS)),
             );
         for (kind, label, ids) in [

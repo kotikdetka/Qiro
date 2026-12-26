@@ -439,7 +439,7 @@ fn autolock_timer_logic() {
     assert_eq!(parse_hhmm("abc"), None);
     assert_eq!(autolock_label(60), "1 min");
     assert_eq!(autolock_label(18_000), "5 h");
-    assert_eq!(autolock_label(5_400), "1h 30m");
+    assert_eq!(autolock_label(5_400), "1 h 30 min");
 }
 
 #[test]

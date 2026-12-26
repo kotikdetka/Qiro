@@ -789,6 +789,9 @@
 "lng_sr_message_reply_to" = "In reply to {name}: {text}";
 "lng_forwarded" = "Forwarded from {user}";
 "lng_inline_bot_via" = "via {inline_bot}";
+"lng_guest_chat_for" = "for {user}";
+"lng_ephemeral_visible_you" = "Only visible to you";
+"lng_ephemeral_visible_to" = "Only visible to {user}";
 "lng_sr_chat_pinned" = "Pinned";
 "lng_sr_chat_failed" = "Failed";
 "lng_sr_chat_sending" = "Sending";

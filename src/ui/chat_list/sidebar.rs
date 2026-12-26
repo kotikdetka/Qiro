@@ -15,6 +15,10 @@ use gpui_kit::assets::IconName;
 use qiro::community_row::{GroupedEntry, ListedChat, group_main_list};
 use qiro::lang::{keys, tr};
 
+/// Placeholder rows of a list still loading: enough for the tallest
+/// window, the column clips the rest.
+const SKELETON_ROWS: usize = 40;
+
 impl QiroApp {
     pub(in crate::ui) fn sidebar(
         &mut self,
@@ -212,21 +216,27 @@ impl QiroApp {
             let count = selected_chats.len();
             list = list.child(self.chat_select_bar(count, cx));
         }
+        let mut placeholder = None;
         if show_main_list && chats.is_empty() {
             let loading = self
                 .session()
                 .is_some_and(|s| !s.chat_list.main_paging.is_exhausted());
-            list = if loading && folder.is_none() {
+            placeholder = Some(if loading && folder.is_none() {
                 // kit Phase 9: skeleton rows while the first chat batch is
-                // still loading.
-                let mut loading_list = list;
-                for i in 0..4 {
-                    loading_list = loading_list.child(chat_list_skeleton_row(i, m));
-                }
-                loading_list
+                // still loading, down to the bottom of the column.
+                let inset = px(self.density().sidebar_inset_x);
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .mx(-inset)
+                    .overflow_hidden()
+                    .children((0..SKELETON_ROWS).map(|i| chat_list_skeleton_row(i, m)))
+                    .into_any_element()
             } else {
-                list.child(self.chat_list_empty(filter, folder, cx))
-            };
+                self.chat_list_empty(filter, folder, cx)
+            });
         }
         // kit Phase 3: the chat rows (main list + archive section) render
         // through a kit `VirtualList` — only the visible window builds
@@ -369,10 +379,16 @@ impl QiroApp {
                 .map(|item| ItemSize::new(px(0.), item.height()))
                 .collect(),
         );
+        // Nothing to list: the placeholder has the whole column.
+        let alone = placeholder.is_some() && items.is_empty();
+        list = list.children(placeholder);
         self.restore_chat_list_top(&items);
         self.chat_list.begin_row_pass();
         self.chat_list.items = items;
         self.chat_list.folder_tags = folder_tags;
+        if alone {
+            return list;
+        }
         let rows = self.chat_list_rows(sizes, cx);
         let rows = self.folder_slide_rows(rows, window, cx);
         // Qiro's rows span the column edge to edge: the rows step out of

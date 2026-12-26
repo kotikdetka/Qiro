@@ -456,6 +456,14 @@ impl QiroApp {
         }
     }
 
+    /// Every message of `row` shows as selected.
+    pub(super) fn row_shown_selected(&self, row: &super::history_row::HistoryRow) -> bool {
+        let ids = row.message_ids();
+        row.first_message().is_some_and(|m| {
+            !ids.is_empty() && ids.iter().all(|id| self.selection_shown(m.chat_id, *id))
+        })
+    }
+
     /// Selection mode shows in `chat`: messages are selected, or a drag is
     /// about to select some.
     pub(super) fn selection_visible_in(&self, chat: ChatId) -> bool {
@@ -1011,6 +1019,28 @@ mod tests {
         vcx.simulate_mouse_move(blank_point(a), None, Modifiers::default());
         assert!(app.read_with(vcx, |app, _| app.message_ui.selection_drag.is_none()));
         assert!(selected(&app, vcx).is_empty(), "nothing was selected");
+    }
+
+    #[gpui_kit::test]
+    fn only_the_rows_a_drag_takes_show_selected(cx: &mut TestAppContext) {
+        let (app, mut vcx) = new_app(cx);
+        let vcx = &mut vcx;
+        let rows = rows(&app, vcx);
+        assert!(rows.len() >= 3);
+        let (a, b, c) = (&rows[0], &rows[1], &rows[2]);
+        drag(vcx, blank_point(a), blank_point(b));
+        app.read_with(vcx, |app, _| {
+            let shown = |id| {
+                app.history
+                    .rows
+                    .iter()
+                    .find(|row| row.message(id).is_some())
+                    .is_some_and(|row| app.row_shown_selected(row))
+            };
+            assert!(shown(a.id) && shown(b.id), "both rows under the drag");
+            assert!(!shown(c.id), "the row past it");
+        });
+        release(vcx, blank_point(b));
     }
 
     #[gpui_kit::test]

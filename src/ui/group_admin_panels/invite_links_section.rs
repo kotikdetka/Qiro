@@ -630,31 +630,26 @@ impl QiroApp {
         section.into_any_element()
     }
 
-    /// Phase D3b: one row of the administrators list — name, custom
-    /// title or role badge, Edit + Remove buttons for editable admins.
+    /// Phase D3b: one row of the administrators list — name, presence,
+    /// the owner/admin tag or custom title, Edit + Remove buttons for editable admins.
     pub(in crate::ui) fn admin_row(
         &self,
         chat_id: ChatId,
         entry: &ChatAdministratorEntry,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let name = self
+        let user = self
             .session()
-            .and_then(|session| session.user(entry.user_id))
-            .map(|user| user.display_name())
-            .unwrap_or_else(|| {
-                tr_with(
-                    keys::Q_PEOPLE_USER,
-                    &[("user_id", &entry.user_id.to_string())],
-                )
-            });
-        let role = if entry.is_owner {
-            tr(keys::Q_PEOPLE_OWNER).to_string()
-        } else if entry.custom_title.is_empty() {
-            tr(keys::Q_PEOPLE_ADMIN).to_string()
-        } else {
-            entry.custom_title.clone()
-        };
+            .and_then(|session| session.user(entry.user_id));
+        let name = user.map(|user| user.display_name()).unwrap_or_else(|| {
+            tr_with(
+                keys::Q_PEOPLE_USER,
+                &[("user_id", &entry.user_id.to_string())],
+            )
+        });
+        let presence = user
+            .map(crate::ui::chrome::person_row::presence_line)
+            .unwrap_or_default();
         let avatar = self.user_avatar(
             entry.user_id,
             &name,
@@ -664,9 +659,14 @@ impl QiroApp {
             ("admin-row", entry.user_id as u64),
             avatar,
             name,
-            role,
+            presence,
             cx,
-        );
+        )
+        .child(crate::ui::chrome::person_row::member_tag(
+            &entry.badge(),
+            0.12,
+            cx.theme().muted_foreground,
+        ));
         // The owner cannot be edited or demoted; non-editable admins
         // (granted by someone else) are server-rejected too.
         if entry.can_be_edited && !entry.is_owner {

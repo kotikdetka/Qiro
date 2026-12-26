@@ -295,7 +295,6 @@
 "qro_ops_a_shortcut_can_have_messages" = "A shortcut can have {message_limit} messages.";
 "qro_ops_about_qiro" = "About Qiro";
 "qro_ops_about_this_ad" = "About this ad";
-"qro_ops_account_display_name" = "Account display name";
 "qro_ops_accounts" = "Accounts";
 "qro_ops_accounts_are_unavailable_no_app" = "Accounts are unavailable: no app data directory.";
 "qro_ops_accounts_you_are_not_using" = "Accounts you are not using stay connected and keep their unread counts.";
@@ -307,7 +306,6 @@
 "qro_ops_add_a_comment" = "Add a comment";
 "qro_ops_add_account" = "Add account";
 "qro_ops_add_all" = "Add all";
-"qro_ops_add_another_account" = "Add another account";
 "qro_ops_add_contact_failed_error" = "add contact failed (error {code})";
 "qro_ops_add_my_tag" = "Add my tag";
 "qro_ops_address" = "Address";
@@ -607,7 +605,6 @@
 "qro_ops_france" = "France";
 "qro_ops_from" = "From";
 "qro_ops_germany" = "Germany";
-"qro_ops_give_the_new_account_a" = "Give the new account a name first.";
 "qro_ops_go_to_message" = "Go To Message";
 "qro_ops_go_to_the_original_post" = "Go to the original post";
 "qro_ops_greeting_message" = "Greeting Message";
@@ -695,7 +692,6 @@
 "qro_ops_min_s" = "{seconds_60} min {seconds_60_2} s";
 "qro_ops_missed" = "Missed";
 "qro_ops_muted_microphone_off" = "Muted - microphone off";
-"qro_ops_name_for_the_new_account" = "Name for the new account";
 "qro_ops_netherlands" = "Netherlands";
 "qro_ops_network_usage" = "Network usage";
 "qro_ops_new_link" = "New Link";
@@ -1152,8 +1148,6 @@
 "qro_ops_logout_failed" = "Couldn't log out. Please try again.";
 "qro_ops_share_theme_not_saved" = "Couldn't save the theme.";
 "qro_ops_request_not_sent" = "Couldn't send the request. Please try again.";
-"qro_ops_give_the_account_a_name" = "Give the account a name.";
-"qro_ops_could_not_rename_the_account" = "Could not rename the account: {e}";
 "qro_ops_bot_stop" = "Stop";
 "qro_ops_bot_start" = "Start";
 "qro_ops_bot_paused" = "bot paused";

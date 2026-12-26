@@ -75,11 +75,14 @@ pub(super) fn message_footer(
 ) -> Option<AnyElement> {
     use gpui_kit::assets::IconName;
     let time = qiro::state::message_time_stamp(date)?;
+    let glyph = |name| Icon::new(name).size(px(14.)).flex_none();
+    // The ticks keep the text's full colour (`historyOutIconFg`), so one
+    // and two read apart at a glance; the time beside them is dimmed.
     let mark = match delivery {
-        DeliveryView::Sending => Some(IconName::Clock),
-        DeliveryView::Failed => Some(IconName::CircleAlert),
-        DeliveryView::Read => Some(IconName::CheckCheck),
-        DeliveryView::Sent => Some(IconName::Check),
+        DeliveryView::Sending => Some(glyph(IconName::Clock).opacity(alpha).into_any_element()),
+        DeliveryView::Failed => Some(glyph(IconName::CircleAlert).into_any_element()),
+        DeliveryView::Read => Some(receipt_ticks(true).into_any_element()),
+        DeliveryView::Sent => Some(receipt_ticks(false).into_any_element()),
         DeliveryView::Incoming => None,
     };
     let status = match delivery {
@@ -98,7 +101,6 @@ pub(super) fn message_footer(
         .items_center()
         .gap(px(3.))
         .text_sm()
-        .opacity(alpha)
         .when(selects, |this| {
             this.debug_selector(|| format!("message-time-{date}"))
                 .on_mouse_down(
@@ -106,12 +108,27 @@ pub(super) fn message_footer(
                     crate::ui::forward_drag_source::note_time_press,
                 )
         })
-        .child(time)
-        .when_some(mark, |this, icon| {
-            this.child(Icon::new(icon).size(px(14.)).flex_none())
-        });
+        .child(div().opacity(alpha).child(time))
+        .children(mark);
     // Pressing the time and moving picks the message up for a chat row.
     Some(crate::ui::forward_drag_source::draggable(footer, drag).into_any_element())
+}
+
+/// Telegram Desktop's delivery marks at their own size
+/// (`history_sent` 13×11, `history_received` 18×11): one tick once the
+/// server has the message, two once it is read. Drawn in the text's colour,
+/// which a bare `svg()` would not inherit (it then paints nothing).
+pub(super) fn receipt_ticks(read: bool) -> Icon {
+    let (path, width) = if read {
+        ("icons/ticks-read.svg", 18.)
+    } else {
+        ("icons/ticks-sent.svg", 13.)
+    };
+    Icon::default()
+        .path(path)
+        .w(px(width))
+        .h(px(11.))
+        .flex_none()
 }
 
 /// Where an outgoing message stands as the footer draws it (a view derived
@@ -183,7 +200,7 @@ pub(super) fn message_footer_meta(meta: &FooterMeta) -> Option<AnyElement> {
     let alpha = if meta.on_picture {
         1.
     } else {
-        footer_alpha(meta.delivery.is_outgoing())
+        footer_alpha(meta.delivery.is_outgoing() || chat_palette::painting_outgoing())
     };
     let time = message_footer(
         meta.date,
@@ -323,9 +340,13 @@ pub(super) fn message_chrome(
         sender_color: sender
             .as_ref()
             .and_then(|label| label.accent)
+            .filter(|_| delivery.is_outgoing() || !chat_palette::painting_outgoing())
             .map(super::chat_theme::peer_name_color),
         sender_status: None,
+        sender_badge: sender.as_ref().and_then(|label| label.badge.clone()),
+        sender_boosts: sender.as_ref().map_or(0, |label| label.boosts),
         sender_click: None,
+        sender_after: Vec::new(),
         sender: sender.map(|label| SharedString::from(label.name)),
         // An empty name is a spacer: a row inside a sender run keeps the
         // avatar column so bubbles stay aligned.
@@ -344,7 +365,7 @@ pub(super) fn message_chrome(
             date,
             delivery,
             None,
-            footer_alpha(delivery.is_outgoing()),
+            footer_alpha(delivery.is_outgoing() || chat_palette::painting_outgoing()),
             true,
         ),
         footer_inline: false,
@@ -650,7 +671,7 @@ fn pre_block(run: &TextRun, id: &str, font: Pixels, cx: &mut Context<QiroApp>) -
                     div()
                         .text_size(font * 0.78)
                         .text_color(text_muted())
-                        .child(language.unwrap_or_default()),
+                        .child(language.unwrap_or_else(|| tr(keys::Q_MISC_COPY).to_lowercase())),
                 )
                 .child(
                     div()

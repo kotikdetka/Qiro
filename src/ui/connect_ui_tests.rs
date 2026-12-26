@@ -133,3 +133,42 @@ fn trying_again_leaves_the_card_for_a_new_connection(cx: &mut TestAppContext) {
     );
     vcx.run_until_parked();
 }
+
+/// The unfinished sign-in's database goes, the account's settings stay, and
+/// a second client's database is never deleted.
+#[gpui_kit::test]
+fn a_restarted_sign_in_deletes_only_its_old_database(cx: &mut TestAppContext) {
+    use crate::ui::signin_restart::{OldStep, OverQr, PhoneRestart};
+    use qiro::{ids::AccountKey, settings::AccountPaths};
+    let (app, mut vcx) = open(cx);
+    let root = qiro::scratch::process_dir("qiro-old-qr-step");
+    let account = AccountKey::primary();
+    let paths = AccountPaths::for_root(&root, &account);
+    let database = paths.tdlib_database.join("td.binlog");
+    let settings = paths.tdlib_database.with_file_name("prefs.json");
+    let write = || {
+        std::fs::create_dir_all(&paths.tdlib_database).unwrap();
+        std::fs::write(&database, b"x").unwrap();
+        std::fs::write(&settings, b"x").unwrap();
+    };
+    write();
+    app.update(&mut vcx, |app, _| app.delete_old_qr_step(&account, &paths));
+    assert!(database.exists(), "no restart: nothing is deleted");
+    app.update(&mut vcx, |app, _| {
+        app.auth_ui.signin.over_qr = OverQr::Restarting(PhoneRestart {
+            account: account.clone(),
+            old_step: OldStep::Kept,
+            number: "+15550100000".into(),
+            shown: "+1 555 010 0000".into(),
+            countries: Vec::new(),
+        });
+        app.delete_old_qr_step(&AccountKey::new("other").unwrap(), &paths);
+    });
+    assert!(database.exists(), "another account");
+    app.update(&mut vcx, |app, _| app.delete_old_qr_step(&account, &paths));
+    assert!(!database.exists() && paths.tdlib_database.is_dir() && settings.exists());
+    write();
+    app.update(&mut vcx, |app, _| app.delete_old_qr_step(&account, &paths));
+    assert!(database.exists(), "only once");
+    let _ = std::fs::remove_dir_all(&root);
+}

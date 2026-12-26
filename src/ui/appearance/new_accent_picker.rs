@@ -247,13 +247,13 @@ impl QiroApp {
         on_change: impl Fn(&mut AppearancePrefs, bool) + 'static,
     ) -> AnyElement {
         // The settings switch row (`settings_window/rows.rs::switch_row`):
-        // 44 high, text and switch on its insets.
+        // 40 high, text and switch on its insets.
         div()
             .flex()
             .items_center()
             .gap_3()
             .w_full()
-            .min_h(px(44.))
+            .min_h(px(crate::ui::settings_window::rows::ROW_HEIGHT))
             .pl(px(ROW_TEXT_X))
             .pr(px(18.))
             .py_2()

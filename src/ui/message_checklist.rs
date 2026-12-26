@@ -10,6 +10,7 @@ use super::pressable::PressableDiv;
 use super::*;
 use gpui_kit::component::button::*;
 use gpui_kit::component::*;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use qiro::checklist::{checklist_kind_label, completed_label};
 use qiro::ids::{ChatId, MessageId};
@@ -137,10 +138,14 @@ fn checklist_task_row(
         .h(px(18.))
         .rounded_full()
         .border_1()
-        .border_color(if done { success() } else { border() })
-        .bg(if done { success() } else { bg_canvas() })
+        .border_color(if done {
+            Hsla::from(success())
+        } else {
+            message_muted()
+        })
+        .when(done, |mark| mark.bg(success()))
         .text_xs()
-        .text_color(text_bright())
+        .text_color(text_on_fill())
         .child(if done { "\u{2713}" } else { "" });
     let mut text = div().flex().flex_col().flex_1().min_w_0().child(
         super::bidi_line::aligned_block(task.text.clone())

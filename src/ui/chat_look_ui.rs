@@ -150,7 +150,7 @@ pub(super) fn is_wallpaper_image(path: &Path) -> bool {
 
 /// Tiles on their way: as large and as round as the ones that come.
 fn waiting_tiles(size: f32) -> impl Iterator<Item = Skeleton> {
-    (0..4).map(move |_| Skeleton::new().size(px(size)).rounded(px(16.)))
+    (0..4).map(move |_| Skeleton::new().flex_none().size(px(size)).rounded(px(16.)))
 }
 
 impl QiroApp {

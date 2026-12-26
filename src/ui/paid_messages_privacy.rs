@@ -300,7 +300,7 @@ impl QiroApp {
                     .text_color(muted)
                     .child(price_about(per_mille)),
             )
-            .child(
+            .child(crate::ui::shell::box_buttons(
                 div()
                     .flex()
                     .justify_end()
@@ -309,7 +309,6 @@ impl QiroApp {
                         Button::new("privacy-new-chat-charge-cancel")
                             .label(tr(keys::CANCEL))
                             .ghost()
-                            .small()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.paid_messages.charge = None;
                                 cx.notify();
@@ -323,11 +322,10 @@ impl QiroApp {
                                 tr(keys::Q_MONEY_START_CHARGING)
                             })
                             .primary()
-                            .small()
                             .disabled(!changed || !can_restrict)
                             .on_click(cx.listener(|this, _, _, cx| this.save_charge_price(cx))),
                     ),
-            )
+            ))
             .when(!can_restrict, |this| {
                 this.child(
                     div()

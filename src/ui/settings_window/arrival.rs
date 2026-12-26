@@ -215,7 +215,7 @@ impl QiroApp {
                     .absolute()
                     .inset_0()
                     .size_full()
-                    .rounded(cx.theme().radius)
+                    .rounded(px(super::rows::CARD_RADIUS))
                     .bg(cx.theme().primary.opacity(opacity)),
                 )
             })

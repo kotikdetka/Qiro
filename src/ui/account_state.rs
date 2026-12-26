@@ -19,7 +19,7 @@ pub(crate) struct AccountUi {
 impl AccountUi {
     pub(super) fn new(window: &mut Window, cx: &mut Context<QiroApp>) -> Self {
         Self {
-            accounts: AccountsUiState::new(window, cx),
+            accounts: AccountsUiState::new(),
             passcode: super::passcode::PasscodeUi::new(window, cx),
         }
     }

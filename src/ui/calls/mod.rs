@@ -932,6 +932,10 @@ mod camera_note_tests;
 mod clock_notify_tests;
 pub(super) mod demo_feed;
 mod dial;
+pub(in crate::ui) mod hold_playback;
+#[cfg(test)]
+#[cfg(feature = "demo-capture")]
+mod hold_playback_tests;
 mod open_window;
 pub(in crate::ui) use dial::join_error_note;
 #[cfg(feature = "demo-capture")]

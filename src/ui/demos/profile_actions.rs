@@ -131,11 +131,12 @@ fn apply_group_members(session: &mut Session, sink: &Arc<MemorySink>, seq: &Atom
         ));
         let status = match n {
             8201 => r#"{"@type":"chatMemberStatusCreator","custom_title":"","is_anonymous":false,"is_member":true}"#.to_string(),
-            8202 => r#"{"@type":"chatMemberStatusAdministrator","custom_title":"","can_be_edited":false,"rights":{"@type":"chatAdministratorRights","can_manage_chat":true}}"#.to_string(),
+            8202 => r#"{"@type":"chatMemberStatusAdministrator","custom_title":"Cat","can_be_edited":false,"rights":{"@type":"chatAdministratorRights","can_manage_chat":true}}"#.to_string(),
             _ => r#"{"@type":"chatMemberStatusMember"}"#.to_string(),
         };
+        let tag = if n == 8203 { "Cop" } else { "" };
         members.push(format!(
-            r#"{{"@type":"chatMember","member_id":{{"@type":"messageSenderUser","user_id":{n}}},"tag":"","inviter_user_id":0,"joined_chat_date":1760000000,"status":{status}}}"#
+            r#"{{"@type":"chatMember","member_id":{{"@type":"messageSenderUser","user_id":{n}}},"tag":"{tag}","inviter_user_id":0,"joined_chat_date":1760000000,"status":{status}}}"#
         ));
     }
     jsons.push(format!(

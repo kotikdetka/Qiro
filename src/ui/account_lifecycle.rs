@@ -627,7 +627,7 @@ impl QiroApp {
                     .text_color(danger())
                     .child(tr(keys::Q_PREFS_DANGER_THIS_IS_THE_LAST)),
             )
-            .child(
+            .child(crate::ui::shell::box_buttons(
                 div()
                     .flex()
                     .gap_2()
@@ -654,7 +654,7 @@ impl QiroApp {
                                 this.submit_delete_account(window, cx);
                             })),
                     ),
-            )
+            ))
     }
 
     /// Slice auth-logout-warning: the Log out section — it lives in the
@@ -718,7 +718,7 @@ impl QiroApp {
                     .text_color(cx.theme().muted_foreground)
                     .child(logout_warning_copy()),
             )
-            .child(
+            .child(crate::ui::shell::box_buttons(
                 div()
                     .flex()
                     .gap_2()
@@ -740,7 +740,7 @@ impl QiroApp {
                                 this.confirm_logout_in_account_box(window, cx);
                             })),
                     ),
-            )
+            ))
     }
 }
 

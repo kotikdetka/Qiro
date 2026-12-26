@@ -362,8 +362,7 @@ impl QiroApp {
             .child(
                 Switch::new((id, 1u64))
                     .checked(on)
-                    .accessibility_label(label)
-                    .small(),
+                    .accessibility_label(label),
             );
         if enabled {
             row = row.on_click(cx.listener(move |this, _, _, cx| {

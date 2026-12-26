@@ -149,7 +149,7 @@ impl QiroApp {
                     })
                     .child(format!("{len}/{NAME_MAX}")),
             )
-            .child(
+            .child(crate::ui::shell::box_buttons(
                 div()
                     .flex()
                     .justify_end()
@@ -174,7 +174,7 @@ impl QiroApp {
                                 this.submit_quick_reply_name(window, cx);
                             })),
                     ),
-            )
+            ))
     }
 
     /// The shortcut screen a rename started from (the list when unknown).

@@ -453,7 +453,7 @@ impl QiroApp {
                             .child(tr(keys::CHATBOTS_WARNING_TITLE)),
                     )
                     .child(div().text_size(ROW_TITLE_SIZE).child(warning))
-                    .child(
+                    .child(crate::ui::shell::box_buttons(
                         div().flex().justify_end().child(
                             Button::new("business-bot-warning-ok")
                                 .label(tr(keys::BOX_OK))
@@ -466,7 +466,7 @@ impl QiroApp {
                                     cx.notify();
                                 })),
                         ),
-                    ),
+                    )),
             );
         }
         if notice == BotNotice::ConfirmLeave {
@@ -490,7 +490,7 @@ impl QiroApp {
                             .text_size(ROW_TITLE_SIZE)
                             .child(tr(keys::CHATBOTS_LEAVE_WITHOUT_ADDED_TEXT)),
                     )
-                    .child(
+                    .child(crate::ui::shell::box_buttons(
                         div()
                             .flex()
                             .justify_end()
@@ -526,7 +526,7 @@ impl QiroApp {
                                         this.business_back(window, cx);
                                     })),
                             ),
-                    ),
+                    )),
             );
         }
         let found = self.business_found_bots(&username, cx);

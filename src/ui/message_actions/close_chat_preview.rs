@@ -735,35 +735,44 @@ impl QiroApp {
                         .flex_1()
                         .min_h_0()
                         .overflow_y_scroll()
-                        .p_4()
-                        .flex()
-                        .flex_col()
-                        .gap_2()
-                        .child(div().text_xs().text_color(text_muted()).child(url))
-                        .child(message_rich_block(
-                            &page.rich,
-                            &crate::ui::message_text::RichLook {
-                                msg_key: (0, 0),
-                                chat_id: ChatId(0),
-                                message_id: MessageId(0),
-                                revealed: &self.message_ui.revealed,
-                                font: self.msg_font(),
-                                emoji: &crate::ui::message_text::rich_emoji(
-                                    &page.rich.blocks,
-                                    session,
-                                    &media_roots,
-                                ),
-                                layered: &Default::default(),
-                                session,
-                                media_roots: &media_roots,
-                                outgoing: false,
-                                room: crate::ui::history::bubble_width::BubbleRoom::wide(true),
-                                track: None,
-                                inset: 0,
-                            },
-                            false,
-                            cx,
-                        )),
+                        // The article reads in a column (Telegram's `maxWidth: 732`).
+                        .child(
+                            div()
+                                .w_full()
+                                .max_w(px(732.))
+                                .mx_auto()
+                                .p_4()
+                                .flex()
+                                .flex_col()
+                                .gap_2()
+                                .child(div().text_xs().text_color(text_muted()).child(url))
+                                .child(message_rich_block(
+                                    &page.rich,
+                                    &crate::ui::message_text::RichLook {
+                                        msg_key: (0, 0),
+                                        chat_id: ChatId(0),
+                                        message_id: MessageId(0),
+                                        revealed: &self.message_ui.revealed,
+                                        font: self.msg_font(),
+                                        emoji: &crate::ui::message_text::rich_emoji(
+                                            &page.rich.blocks,
+                                            session,
+                                            &media_roots,
+                                        ),
+                                        layered: &Default::default(),
+                                        session,
+                                        media_roots: &media_roots,
+                                        outgoing: false,
+                                        room: crate::ui::history::bubble_width::BubbleRoom::wide(
+                                            true,
+                                        ),
+                                        track: None,
+                                        inset: 0,
+                                    },
+                                    false,
+                                    cx,
+                                )),
+                        ),
                 )
                 .into_any_element(),
         )

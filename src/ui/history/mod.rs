@@ -2,7 +2,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::{PaneMode, QiroApp};
-use super::bubble_header::{forward_header_line, reply_header_strip, via_bot_line};
+use super::bubble_header::{ephemeral_line, forward_header_line, reply_header_strip, via_bot_line};
 use super::demo::{demo_file_json, demo_media_allowlist, demo_thumb_png_path};
 use super::message_checklist::checklist_body;
 use super::message_games::game_card;
@@ -106,44 +106,50 @@ pub(super) fn apply_ready_albums(session: &mut Session, sink: &Arc<MemorySink>, 
     }
 }
 
+/// Groups of four placeholder bubbles: enough for the tallest window, the
+/// history clips the rest at its top.
+const SKELETON_GROUPS: usize = 8;
+
 /// kit Phase 9: loading placeholders for the message history — a few
 /// alternating kit `Skeleton` bubbles while the first history batch is
 /// in flight. `composer` is the height of the floating composer they stop
-/// above.
-pub(super) fn history_skeleton(composer: Pixels) -> impl IntoElement {
+/// above; `wide` puts all of them in the left column, where a wide chat
+/// has its messages.
+pub(super) fn history_skeleton(composer: Pixels, wide: bool) -> impl IntoElement {
+    let own = move || {
+        div()
+            .flex()
+            .flex_none()
+            .when(!wide, |row| row.justify_end())
+    };
+    let bubble = |w: f32, h: f32| {
+        Skeleton::new()
+            .flex_none()
+            .w(px(w))
+            .h(px(h))
+            .rounded(px(16.))
+    };
     div()
         .id("history-skeleton")
         .flex()
         .flex_col()
         // At the bottom, where the messages land.
         .size_full()
+        .overflow_hidden()
         .justify_end()
         .gap_3()
         .p_4()
         .pb(composer + px(16.))
-        .child(Skeleton::new().w(px(220.)).h(px(52.)).rounded(px(16.)))
-        .child(
-            div()
-                .flex()
-                .justify_end()
-                .child(Skeleton::new().w(px(180.)).h(px(40.)).rounded(px(16.))),
-        )
-        .child(
-            Skeleton::new()
-                .w(px(260.))
-                .h(px(52.))
-                .rounded(px(16.))
-                .secondary(),
-        )
-        .child(
-            div().flex().justify_end().child(
-                Skeleton::new()
-                    .w(px(140.))
-                    .h(px(36.))
-                    .rounded(px(16.))
-                    .secondary(),
-            ),
-        )
+        .children((0..SKELETON_GROUPS).flat_map(|_| {
+            [
+                bubble(220., 52.).into_any_element(),
+                own().child(bubble(180., 40.)).into_any_element(),
+                bubble(260., 52.).secondary().into_any_element(),
+                own()
+                    .child(bubble(140., 36.).secondary())
+                    .into_any_element(),
+            ]
+        }))
 }
 
 /// A sender avatar's click target (tdesktop `Element::fromLink`): opens
@@ -327,6 +333,7 @@ pub(super) fn album_history_row(
     // without a caption, the time rides on the picture.
     let has_caption = caption.is_some();
     let avatar_link = avatar_link(&sender_avatar, first, cx);
+    let (sender_click, sender_after) = sender_links(first, sender.as_ref(), cx);
     let mut chrome = message_chrome(sender, receipt, sender_avatar, first.date, first.send);
     if let Some(link) = avatar_link
         && let Some(avatar) = chrome.avatar.take()
@@ -334,6 +341,8 @@ pub(super) fn album_history_row(
         chrome.avatar = Some(link.wrap(avatar));
     }
     chrome.sender_status = sender_status;
+    chrome.sender_click = sender_click;
+    chrome.sender_after = sender_after;
     chrome.footer_overlay = !has_caption && chip_row.is_none() && reply_bar.is_none();
     let footer_meta = footer_meta.on_picture(chrome.footer_overlay || bubbleless);
     chrome.footer = message_footer_meta(&footer_meta);
@@ -381,7 +390,7 @@ pub(super) fn album_history_row(
             this.child(
                 div()
                     .w(px(box_w as f32))
-                    .px_2()
+                    .px_3()
                     .py_1()
                     .child(rich_text_reserving(
                         &text,
@@ -555,7 +564,7 @@ pub(in crate::ui) mod demo_chat;
 mod reaction_chip_row;
 mod row_parts;
 pub(in crate::ui) use row_parts::row_header;
-use row_parts::{row_footer_meta, row_reply_bar};
+use row_parts::{row_footer_meta, row_reply_bar, sender_links};
 mod row_hover;
 pub(in crate::ui) use row_hover::{CornerActions, RowHover};
 pub(in crate::ui) mod text_measure;

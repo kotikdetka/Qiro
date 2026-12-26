@@ -6,7 +6,8 @@
 use std::cell::Cell;
 
 use gpui::{
-    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, LayoutId, Pixels, Window,
+    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
+    LayoutId, Pixels, Window,
 };
 
 thread_local! {
@@ -28,6 +29,11 @@ impl Drop for Restore {
 }
 
 pub(super) struct FooterPills(pub(super) AnyElement);
+
+/// The same pills for a row of buttons a dialog draws in its body.
+pub fn button_pills(row: impl IntoElement) -> AnyElement {
+    FooterPills(row.into_any_element()).into_any_element()
+}
 
 impl Element for FooterPills {
     type RequestLayoutState = ();

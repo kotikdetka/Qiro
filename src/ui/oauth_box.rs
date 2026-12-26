@@ -70,7 +70,7 @@ fn light_button(
 }
 
 fn red_button(id: &'static str, label: &'static str) -> Button {
-    crate::ui::confirm_boxes::box_button(id, label, true).w_full()
+    crate::ui::confirm_boxes::box_button(id, label, true)
 }
 
 fn title(text: impl IntoElement) -> Div {
@@ -347,20 +347,28 @@ impl QiroApp {
             })
             .child(
                 div().py(px(8.)).child(
-                    light_button("oauth-log-in", tr(keys::URL_AUTH_LOGIN_BUTTON), 42., cx)
+                    Button::new("oauth-log-in")
+                        .label(tr(keys::URL_AUTH_LOGIN_BUTTON))
+                        .primary()
+                        .w_full()
+                        .h(px(44.))
+                        .rounded_full()
+                        .font_semibold()
                         .loading(busy)
                         .disabled(busy)
                         .on_click(cx.listener(|this, _, _, cx| this.oauth_log_in(cx))),
                 ),
             )
-            .child(
-                red_button("oauth-decline", tr(keys::COMMUNITY_REQUEST_DECLINE))
-                    .disabled(busy)
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.close_oauth_box(cx);
-                        this.close_kit_dialog_if_done(DialogKind::OauthLogin, window, cx);
-                    })),
-            )
+            .child(crate::ui::shell::box_buttons(
+                h_flex().child(
+                    red_button("oauth-decline", tr(keys::COMMUNITY_REQUEST_DECLINE))
+                        .disabled(busy)
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.close_oauth_box(cx);
+                            this.close_kit_dialog_if_done(DialogKind::OauthLogin, window, cx);
+                        })),
+                ),
+            ))
     }
 
     fn oauth_code_page(&self, ask: &OauthAsk, busy: bool, cx: &mut Context<Self>) -> Div {
@@ -385,22 +393,24 @@ impl QiroApp {
                     .pt(px(16.))
                     .pb(px(8.)),
             )
-            .child(
-                red_button("oauth-code-cancel", tr(keys::CANCEL))
-                    .disabled(busy)
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        let after_log_in = this
-                            .oauth_stage_mut()
-                            .filter(|stage| matches!(stage, OauthStage::PickCode { .. }));
-                        if let Some(stage) = after_log_in {
-                            stage.back();
-                            cx.notify();
-                        } else {
-                            this.close_oauth_box(cx);
-                            this.close_kit_dialog_if_done(DialogKind::OauthLogin, window, cx);
-                        }
-                    })),
-            )
+            .child(crate::ui::shell::box_buttons(
+                h_flex().child(
+                    red_button("oauth-code-cancel", tr(keys::CANCEL))
+                        .disabled(busy)
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            let after_log_in = this
+                                .oauth_stage_mut()
+                                .filter(|stage| matches!(stage, OauthStage::PickCode { .. }));
+                            if let Some(stage) = after_log_in {
+                                stage.back();
+                                cx.notify();
+                            } else {
+                                this.close_oauth_box(cx);
+                                this.close_kit_dialog_if_done(DialogKind::OauthLogin, window, cx);
+                            }
+                        })),
+                ),
+            ))
     }
 
     fn oauth_phone_page(&self, ask: &OauthAsk, cx: &mut Context<Self>) -> Div {
@@ -423,7 +433,7 @@ impl QiroApp {
                 tr(keys::URL_AUTH_PHONE_SURE_TITLE),
             ))
             .child(marked(&text))
-            .child(
+            .child(crate::ui::shell::box_buttons(
                 h_flex()
                     .justify_end()
                     .gap_2()
@@ -443,7 +453,7 @@ impl QiroApp {
                         )
                         .on_click(cx.listener(|this, _, _, cx| this.accept_oauth(true, cx))),
                     ),
-            )
+            ))
     }
 
     fn build_oauth_dialog(

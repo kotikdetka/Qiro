@@ -78,7 +78,8 @@ impl QiroApp {
             .flex()
             .flex_col()
             .gap_2()
-            .px_4()
+            .pl(px(26.))
+            .pr(px(22.))
             .py_3()
             .rounded(px(22.))
             .bg(cx.theme().tokens.group_box)
@@ -279,7 +280,13 @@ fn switch_row(
         .items_center()
         .justify_between()
         .gap_2()
-        .child(div().flex_1().min_w_0().text_sm().child(label))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_size(crate::ui::settings_window::rows::ROW_TITLE_SIZE)
+                .child(label),
+        )
         .child(
             Switch::new(id)
                 .checked(checked)

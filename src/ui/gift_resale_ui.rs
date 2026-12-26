@@ -213,7 +213,7 @@ impl QiroApp {
             .unwrap_or_else(|| tr(keys::Q_MONEY_GIFTS_ON_SALE).into());
         let muted = cx.theme().muted_foreground;
         let filter = search.filter.clone();
-        let mut body = div().flex().flex_col().gap(px(16.)).p(px(16.)).pt(px(10.));
+        let mut body = div().flex().flex_col().gap(px(16.)).p(px(16.)).pt(px(4.));
         body = body.child(self.resale_pills(session, &filter, &roots, cx));
         if let Some(error) = search.load.error() {
             body = body.child(
@@ -265,7 +265,6 @@ impl QiroApp {
         }));
         let count = resale_count_label(search.total_count);
         let scroll = self.gift_market.resale_scroll.clone();
-        let (line, list_fill) = (cx.theme().border, cx.theme().secondary);
         let shell = div()
             .debug_selector(|| "gift-resale-box".to_string())
             .flex()
@@ -274,36 +273,49 @@ impl QiroApp {
             .child(
                 div()
                     .flex_none()
-                    .h(px(56.))
-                    .px(px(24.))
+                    .h(px(60.))
+                    .px(px(12.))
                     .flex()
-                    .flex_col()
-                    .justify_center()
+                    .items_center()
                     .child(
-                        div()
-                            .truncate()
-                            .text_size(px(16.))
-                            .line_height(px(19.))
-                            .font_semibold()
-                            .child(title.clone()),
+                        Button::new("resale-back")
+                            .icon(IconName::ArrowLeft)
+                            .ghost()
+                            .rounded_full()
+                            .size(px(36.))
+                            .bg(cx.theme().secondary)
+                            .accessibility_label(tr(keys::Q_MONEY_BACK))
+                            .on_click(cx.listener(|this, _, _, cx| this.market_back(cx))),
                     )
                     .child(
                         div()
-                            .text_size(px(13.))
-                            .line_height(px(16.))
-                            .text_color(muted)
-                            .child(count),
-                    ),
+                            .flex_1()
+                            .min_w_0()
+                            .text_center()
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(px(16.))
+                                    .line_height(px(19.))
+                                    .font_semibold()
+                                    .child(title.clone()),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(13.))
+                                    .line_height(px(16.))
+                                    .text_color(muted)
+                                    .child(count),
+                            ),
+                    )
+                    // As wide as the arrow, so the title stands in the middle.
+                    .child(div().flex_none().w(px(36.))),
             )
             .child(
                 div()
                     .relative()
                     .h(px(878.))
                     .min_h_0()
-                    .border_t_1()
-                    .border_b_1()
-                    .border_color(line)
-                    .bg(list_fill)
                     .child(
                         div()
                             .id("gift-resale-list")
@@ -314,22 +326,6 @@ impl QiroApp {
                             .child(body),
                     )
                     .child(gpui_kit::component::scroll::Scrollbar::vertical(&scroll)),
-            )
-            .child(
-                div()
-                    .flex_none()
-                    .h(px(54.))
-                    .px(px(10.))
-                    .flex()
-                    .items_center()
-                    .justify_end()
-                    .child(
-                        Button::new("resale-back")
-                            .label(tr(keys::Q_MONEY_BACK))
-                            .link()
-                            .font_semibold()
-                            .on_click(cx.listener(|this, _, _, cx| this.market_back(cx))),
-                    ),
             );
         BoxView::new(title, shell).bare()
     }

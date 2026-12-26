@@ -531,6 +531,9 @@ impl QiroApp {
             .flex_col()
             .gap_2()
             .w(px(PANEL_WIDTH))
+            .p_3()
+            .rounded(px(22.))
+            .bg(chrome::compose_bg())
             .child(
                 div()
                     .flex()
@@ -563,7 +566,7 @@ impl QiroApp {
                     .child(preview),
             )
             .child(strip)
-            .child(
+            .child(crate::ui::shell::box_buttons(
                 div()
                     .flex()
                     .gap_2()
@@ -594,7 +597,7 @@ impl QiroApp {
                                 this.story_cover_save(cx);
                             })),
                     ),
-            )
+            ))
             .into_any_element()
     }
 

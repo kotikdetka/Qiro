@@ -139,7 +139,7 @@ impl QiroApp {
                     .child(neutral)
                     .children(styled),
             )
-            .child(
+            .child(crate::ui::shell::box_buttons(
                 h_flex().justify_end().child(
                     Button::new("ai-compose-languages-cancel")
                         .ghost()
@@ -148,7 +148,7 @@ impl QiroApp {
                             this.set_ai_compose_view(AiComposeView::card(), cx);
                         })),
                 ),
-            )
+            ))
             .into_any_element()
     }
 

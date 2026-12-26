@@ -509,7 +509,7 @@ impl QiroApp {
                       label: &'static str,
                       mode: SourceMode,
                       cx: &mut Context<Self>| {
-            Button::new(id).label(label).ghost().on_click(
+            Button::new(id).label(label).secondary().on_click(
                 cx.listener(move |this, _, window, cx| this.open_photo_source(mode, window, cx)),
             )
         };
@@ -534,7 +534,7 @@ impl QiroApp {
             .child(
                 Button::new("edit-profile-video")
                     .label(tr(keys::Q_PEOPLE_VIDEO_2))
-                    .ghost()
+                    .secondary()
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.choose_avatar_video(window, cx);
                     })),

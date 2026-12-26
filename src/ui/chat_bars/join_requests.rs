@@ -315,7 +315,7 @@ impl QiroApp {
                         .child(
                             Button::new("join-requests-dismiss-all")
                                 .label(tr(keys::Q_CHAT_DISMISS_ALL))
-                                .ghost()
+                                .secondary()
                                 .small()
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.confirm_process_all_join_requests(
@@ -402,7 +402,7 @@ impl QiroApp {
                                 .child(
                                     Button::new(format!("join-request-dismiss-{uid}"))
                                         .label(tr(keys::Q_CHAT_DISMISS))
-                                        .ghost()
+                                        .secondary()
                                         .small()
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.process_join_request(chat_id, uid, false, cx);
@@ -414,7 +414,7 @@ impl QiroApp {
                         body = body.child(
                             Button::new("join-requests-more")
                                 .label(tr(keys::Q_CHAT_SHOW_MORE))
-                                .ghost()
+                                .secondary()
                                 .small()
                                 .disabled(loading_more)
                                 .on_click(cx.listener(move |this, _, _, cx| {

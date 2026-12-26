@@ -91,7 +91,7 @@ fn wrong_number_resubmits_the_phone_from_the_code_step() {
         has_recovery_email: false,
     };
     assert!(driver.submit_phone("+15550100196").is_err());
-    // Nor from the QR step, where TDLib refuses it: `restart_sign_in`
+    // Nor from the QR step, where TDLib refuses it: `can_restart_sign_in`
     // drops that step first.
     driver.session.auth = AuthorizationState::WaitOtherDeviceConfirmation {
         link: String::new(),

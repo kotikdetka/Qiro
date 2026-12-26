@@ -3,6 +3,7 @@
 use super::*;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
+use gpui_kit::prelude::FluentBuilder as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -25,6 +26,11 @@ impl Covers {
     #[cfg(feature = "demo-capture")]
     pub(super) fn put(&mut self, url: &str, path: PathBuf) {
         self.0.insert(url.to_string(), Cover::Ready(path));
+    }
+
+    /// There is no picture at `url`.
+    pub(super) fn is_missing(&self, url: &str) -> bool {
+        matches!(self.0.get(url), Some(Cover::Missing))
     }
 
     fn loading(&self) -> usize {
@@ -151,4 +157,38 @@ pub(super) fn cover_box(
                 .text_color(theme.muted_foreground),
         ),
     }
+}
+
+/// A quarter of a mosaic of four: only its outer corner is round (a
+/// parent's rounding does not cut pictures).
+pub(super) fn corner_box(
+    path: Option<&Path>,
+    side: f32,
+    radius: f32,
+    at: usize,
+    theme: &gpui_kit::component::Theme,
+) -> Div {
+    let base = div().size(px(side)).flex_none().bg(theme.secondary);
+    let base = match at {
+        0 => base.rounded_tl(px(radius)),
+        1 => base.rounded_tr(px(radius)),
+        2 => base.rounded_bl(px(radius)),
+        _ => base.rounded_br(px(radius)),
+    };
+    base.when_some(path, |base, path| {
+        let picture = img(crate::ui::image_budget::sized_media(
+            path,
+            (px(side), px(side)),
+            None,
+            crate::ui::image_budget::Fit::Cover,
+        ))
+        .size(px(side))
+        .object_fit(ObjectFit::Cover);
+        base.child(match at {
+            0 => picture.rounded_tl(px(radius)),
+            1 => picture.rounded_tr(px(radius)),
+            2 => picture.rounded_bl(px(radius)),
+            _ => picture.rounded_br(px(radius)),
+        })
+    })
 }

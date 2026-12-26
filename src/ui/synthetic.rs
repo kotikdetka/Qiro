@@ -309,6 +309,9 @@ impl Render for SyntheticChat {
     }
 }
 
+/// What a click on a sender's name does.
+pub(crate) type SenderClick = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
 /// kit Phase 4: optional per-message chrome for the shared kit shell.
 /// Bundled so the bubble helpers keep one extra parameter instead of three.
 #[derive(Default)]
@@ -321,8 +324,14 @@ pub(crate) struct MessageChrome {
     /// The Premium status or star after the sender's name
     /// (`status_emoji::sender_status_element`).
     pub sender_status: Option<AnyElement>,
+    /// The sender's tag in the group, at the right end of the name line.
+    pub sender_badge: Option<qiro::inline_members::MemberBadge>,
     /// A click on the sender's name opens their profile, like the avatar.
-    pub sender_click: Option<Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
+    pub sender_click: Option<SenderClick>,
+    /// "via @bot" and "for Ann" after the name and its status.
+    pub sender_after: Vec<AnyElement>,
+    /// The sender's boosts of the group, after the tag.
+    pub sender_boosts: i32,
     /// Incoming sender avatar → kit `Message` avatar slot. `None` where the
     /// sender can't be identified (groups) — never invented.
     pub avatar: Option<AnyElement>,
@@ -501,6 +510,19 @@ fn message_bubble(row: SyntheticRow) -> AnyElement {
     message_bubble_with_quote(row, None, None, None, chrome, BubbleLook::demo())
 }
 
+/// The sender's boosts of the group: a bolt, and how many past one.
+fn boost_mark(boosts: i32, ink: Hsla) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .text_size(px(13.))
+        .line_height(px(18.))
+        .font_weight(FontWeight::NORMAL)
+        .text_color(ink)
+        .child(component::Icon::new(gpui_kit::assets::IconName::Zap).size(px(12.)))
+        .when(boosts > 1, |this| this.child(boosts.to_string()))
+}
+
 fn message_bubble_with_quote(
     row: SyntheticRow,
     extra: Option<AnyElement>,
@@ -522,7 +544,10 @@ fn message_bubble_with_quote(
         sender,
         sender_color,
         sender_status,
+        sender_badge,
         sender_click,
+        sender_after,
+        sender_boosts,
         avatar,
         footer,
         footer_inline,
@@ -537,7 +562,10 @@ fn message_bubble_with_quote(
         media_width,
         max_width,
     } = chrome;
-    let has_sender_status = sender_status.is_some();
+    let bare_sender = sender_status.is_none()
+        && sender_badge.is_none()
+        && sender_after.is_empty()
+        && sender_boosts < 1;
     let room =
         super::history::bubble_width::BubbleRoom::new(look.history, avatar.is_some(), look.plain);
     // tdesktop `Element::hasRightLayout`: the wide layout keeps outgoing
@@ -607,7 +635,7 @@ fn message_bubble_with_quote(
                     .id("sender")
                     .role(Role::Label)
                     .aria_label(sender.clone())
-                    .when(media_led, |this| this.px_2().pt_1())
+                    .when(media_led, |this| this.px_3().pt_1())
                     .when_some(sender_click, |this, click| {
                         this.cursor_pointer().on_click(click)
                     })
@@ -615,16 +643,39 @@ fn message_bubble_with_quote(
                     .text_size(look.font)
                     .font_weight(FontWeight::SEMIBOLD)
                     .when_some(sender_color, |this, color| this.text_color(color))
-                    .when_some(sender_status, |this, status| {
+                    .map(|this| match bare_sender {
+                        true => this.truncate().child(sender),
                         // The status sits right after the name, which
-                        // shortens first (`Message::paintFromName`).
-                        this.flex()
+                        // shortens first (`Message::paintFromName`); the
+                        // tag ends the line.
+                        false => this
+                            .flex()
                             .items_center()
                             .gap_1()
-                            .child(div().min_w_0().truncate().child(sender.clone()))
-                            .child(status)
-                    })
-                    .when(!has_sender_status, |this| this.truncate().child(sender)),
+                            .child(div().min_w_0().truncate().child(sender))
+                            .children(sender_status)
+                            .children(sender_after)
+                            .when(sender_badge.is_some() || sender_boosts > 0, |this| {
+                                let muted = super::message_text::message_muted();
+                                this.child(
+                                    div()
+                                        .flex()
+                                        .flex_none()
+                                        .items_center()
+                                        .gap_1()
+                                        .ml_auto()
+                                        .pl_2()
+                                        .children(sender_badge.map(|badge| {
+                                            super::chrome::person_row::member_tag(
+                                                &badge, 0.15, muted,
+                                            )
+                                        }))
+                                        .when(sender_boosts > 0, |this| {
+                                            this.child(boost_mark(sender_boosts, muted))
+                                        }),
+                                )
+                            }),
+                    }),
             )
         })
         // Media running to the edges leaves the header its own padding.
@@ -690,7 +741,7 @@ fn message_bubble_with_quote(
                     .flex()
                     .justify_end()
                     .mt_0p5()
-                    .when(media_led && !look.plain, |line| line.px_2())
+                    .when(media_led && !look.plain, |line| line.px_3())
                     .child(footer),
             ),
             Some(footer) => this.child(
@@ -702,7 +753,7 @@ fn message_bubble_with_quote(
             None => this,
         })
         .when_some(bottom_bar, |this, bar| {
-            this.child(div().when(media_led, |bar| bar.px_2()).child(bar))
+            this.child(div().when(media_led, |bar| bar.px_3()).child(bar))
         });
     let mut bubble = component::bubble::Bubble::new()
         .alignment(alignment)

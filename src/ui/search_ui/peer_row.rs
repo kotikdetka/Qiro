@@ -184,6 +184,7 @@ impl QiroApp {
         };
         div()
             .id(id)
+            .group(crate::ui::chat_row::PRESENCE_ROW)
             .flex()
             .items_center()
             .flex_none()

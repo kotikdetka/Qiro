@@ -247,7 +247,6 @@
 "qro_av_toggling_screen_sharing" = "Переключение демонстрации экрана…";
 "qro_av_toggling_video" = "Переключение видео…";
 "qro_av_transcribe" = "Расшифровать";
-"qro_av_transcribing" = "Расшифровка…";
 "qro_av_transcribing_2" = "Расшифровка… {partial_text}";
 "qro_av_transcription_failed" = "Расшифровка не удалась";
 "qro_av_unmute" = "Включить микрофон";

@@ -133,6 +133,11 @@ pub(in crate::ui) fn video_note_attachment(
             this.play_video_note(chat_id, message_id, &clicked, cx);
         }
     };
+    let offer = matches!(
+        note.transcription,
+        None | Some(SpeechRecognition::Pending { .. })
+    );
+    let pending = matches!(note.transcription, Some(SpeechRecognition::Pending { .. }));
     div()
         .id(("video-note", row_id))
         .flex()
@@ -141,47 +146,59 @@ pub(in crate::ui) fn video_note_attachment(
         .when(outgoing, |this| this.items_end())
         .child(
             div()
-                .id(("video-note-circle", row_id))
-                .relative()
-                .size(diameter)
-                .rounded_full()
-                .overflow_hidden()
-                .group(MEDIA_VISUAL_GROUP)
-                .role(gpui_kit::Role::Button)
-                .aria_label(if sounding {
-                    tr(keys::Q_AV_PAUSE_VIDEO_MESSAGE)
-                } else {
-                    tr(keys::Q_AV_PLAY_VIDEO_MESSAGE)
-                })
-                .tab_index(0)
-                .cursor_pointer()
-                .on_click(cx.listener(move |this, _, _, cx| toggle(this, cx)))
-                .child(picture)
-                .children(seek_ring)
-                // A looping round video shows no play control.
-                .when(!blocked && !live, |this| {
-                    this.child(
-                        div()
-                            .absolute()
-                            .inset_0()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(media_disc(("video-note-disc", row_id), disc)),
-                    )
-                })
-                .when(!layered, |this| {
-                    this.child(note_duration_badge(duration, unseen))
+                .flex()
+                .items_end()
+                .child(
+                    div()
+                        .id(("video-note-circle", row_id))
+                        .flex_none()
+                        .relative()
+                        .size(diameter)
+                        .rounded_full()
+                        .overflow_hidden()
+                        .group(MEDIA_VISUAL_GROUP)
+                        .role(gpui_kit::Role::Button)
+                        .aria_label(if sounding {
+                            tr(keys::Q_AV_PAUSE_VIDEO_MESSAGE)
+                        } else {
+                            tr(keys::Q_AV_PLAY_VIDEO_MESSAGE)
+                        })
+                        .tab_index(0)
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |this, _, _, cx| toggle(this, cx)))
+                        .child(picture)
+                        .children(seek_ring)
+                        // A looping round video shows no play control.
+                        .when(!blocked && !live, |this| {
+                            this.child(
+                                div()
+                                    .absolute()
+                                    .inset_0()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(media_disc(("video-note-disc", row_id), disc)),
+                            )
+                        })
+                        .when(!layered, |this| {
+                            this.child(note_duration_badge(duration, unseen))
+                        }),
+                )
+                // Telegram Desktop's button beside the circle, at its foot. It
+                // sits on the chat's background, not on a bubble's fill.
+                .when(offer && !blocked, |this| {
+                    this.child(super::audio::transcribe_button(
+                        chat_id, message_id, pending, false, cx,
+                    ))
                 }),
         )
-        // MED2: transcription under the play button (schema 1.8.67
-        // `speechRecognitionResult` on `videoNote`).
+        // MED2: the transcript (schema 1.8.67 `speechRecognitionResult`
+        // on `videoNote`).
         .child(transcription_row(
             chat_id,
             message_id,
             &note.transcription,
             cx.theme().primary,
-            false,
             cx,
         ))
         .into_any_element()

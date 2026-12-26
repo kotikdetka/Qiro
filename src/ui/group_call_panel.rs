@@ -433,7 +433,7 @@ impl QiroApp {
                 .child(gpui_kit::component::input::Textarea::new(
                     &dialog.title_input,
                 ))
-                .child(
+                .child(crate::ui::shell::box_buttons(
                     div()
                         .flex()
                         .justify_end()
@@ -454,7 +454,7 @@ impl QiroApp {
                                     cx.listener(|this, _, _, cx| this.save_group_call_title(cx)),
                                 ),
                         ),
-                )
+                ))
                 .into_any_element(),
             cx.listener(|this, _, _, cx| this.close_group_call_title_dialog(cx)),
             cx,

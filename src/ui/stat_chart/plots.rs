@@ -15,8 +15,8 @@ use qiro::stat_chart::{ChartKind, StatChart, axis_caption, nice_domain_in};
 use std::cell::Cell;
 use std::rc::Rc;
 
-/// Dates labeled under a plot.
-const DATE_TICKS: usize = 5;
+/// Dates labeled under a plot: as many as keep a gap in the info panel.
+const DATE_TICKS: usize = 4;
 /// Gap between the two plots of a two-scale chart.
 const DOUBLE_GAP: f32 = 16.;
 /// Width of a two-scale chart's value labels, wide enough for "12.5K".

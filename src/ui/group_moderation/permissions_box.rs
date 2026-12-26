@@ -417,7 +417,6 @@ impl QiroApp {
             .child(
                 Switch::new(SharedString::from(format!("{id}-switch")))
                     .checked(on)
-                    .small()
                     .tab_stop(false)
                     .disabled(locked.is_some()),
             )
@@ -484,7 +483,6 @@ impl QiroApp {
                 div().pr_2().child(
                     Switch::new("permission-media")
                         .checked(count > 0)
-                        .small()
                         .accessibility_label(label)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.update_permissions_box(cx, |dialog| {
@@ -534,7 +532,6 @@ impl QiroApp {
         .child(
             Switch::new("permissions-boosters-switch")
                 .checked(on)
-                .small()
                 .tab_stop(false),
         )
         .on_click(cx.listener(move |this, _, _, cx| {

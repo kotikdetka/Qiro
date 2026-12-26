@@ -2,13 +2,15 @@
 //! the name over a muted status line, and what the caller puts at the end.
 
 use crate::ui::app::QiroApp;
-use crate::ui::bidi_line::name_line;
+use crate::ui::bidi_line::{name_line, one_line_plain};
+use crate::ui::chat_theme;
 use crate::ui::message_text::kit_avatar_element;
 use crate::ui::pressable::PressableDiv;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, Icon, StyledExt, skeleton::Skeleton};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
+use qiro::inline_members::MemberBadge;
 use qiro::lang::{keys, tr};
 use qiro::local_path::sandboxed_display_path;
 use std::time::Duration;
@@ -203,7 +205,12 @@ pub(in crate::ui) fn waiting_people(count: usize) -> impl Iterator<Item = Div> {
             .gap(px(GAP))
             .h(px(ROW))
             .px_2()
-            .child(Skeleton::new().size(px(PERSON_AVATAR)).rounded_full())
+            .child(
+                Skeleton::new()
+                    .flex_none()
+                    .size(px(PERSON_AVATAR))
+                    .rounded_full(),
+            )
             .child(
                 div()
                     .flex()
@@ -224,4 +231,39 @@ impl QiroApp {
             .and_then(|path| sandboxed_display_path(path, &self.media_display_roots()));
         kit_avatar_element(name, photo.as_deref(), px(size))
     }
+}
+
+/// The last-seen line of `user` ("bot" for a bot).
+pub(in crate::ui) fn presence_line(user: &qiro::telegram::envelope::ParsedUser) -> String {
+    if user.is_bot {
+        tr(keys::STATUS_BOT).to_string()
+    } else {
+        user.status.display()
+    }
+}
+
+/// A member's tag, in lists and beside the sender's name: the owner's
+/// purple and an administrator's green on a pill of the same colour at
+/// `fill`, anyone else's plain, in `plain` (`paintRankBadge`).
+pub(in crate::ui) fn member_tag(badge: &MemberBadge, fill: f32, plain: Hsla) -> Div {
+    let ink = match (badge.pill, badge.owner) {
+        (false, _) => plain,
+        (true, true) => chat_theme::rank_owner().into(),
+        (true, false) => chat_theme::rank_admin().into(),
+    };
+    div()
+        .flex_none()
+        .max_w(px(140.))
+        .text_size(px(13.))
+        .line_height(px(18.))
+        .font_weight(gpui_kit::FontWeight::NORMAL)
+        .text_color(ink)
+        .when(badge.pill, |tag| {
+            tag.min_w(px(18.))
+                .px(px(5.))
+                .rounded_full()
+                .bg(ink.opacity(fill))
+                .text_center()
+        })
+        .child(div().truncate().child(one_line_plain(badge.text.clone())))
 }

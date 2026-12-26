@@ -854,6 +854,19 @@ impl QiroApp {
         )
     }
 
+    /// A click on "via @bot": the bot's name goes into the composer, ready
+    /// for a query.
+    pub(super) fn insert_via_bot(
+        &mut self,
+        bot: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.insert_switch_inline_query(&format!("{bot} "), window, cx);
+        self.composer
+            .update(cx, |input, cx| input.focus(window, cx));
+    }
+
     /// Put a bot command in front of the composer text (the bot card's
     /// command buttons, Tab on the Menu button's list).
     pub(super) fn insert_bot_command(

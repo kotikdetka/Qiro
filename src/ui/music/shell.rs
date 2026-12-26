@@ -116,9 +116,18 @@ impl QiroApp {
         let playing = self.music_playing(cx);
         let presence = &mut self.frame.surfaces.music_bar;
         let bar = presence.follow(playing, 0, animate, now);
-        if moving || presence.moving(now) {
+        let playing = bar.as_ref().map(|drawn| drawn.value.clone());
+        let sliding = presence.moving(now);
+        let turning = self.follow_music_colors(playing.as_ref(), animate, now, cx);
+        if moving || sliding || turning {
             self.request_app_tick(60, cx);
         }
+        // The background lives while the music does.
+        let alive = animate && self.is_playing();
+        if alive {
+            self.request_app_tick(30, cx);
+        }
+        let drift = self.music.tints.drift(alive, now);
         let queue_shown = queue.as_ref().map_or(0., |drawn| drawn.shown);
         let size = window.viewport_size();
         let title_bar = cx.theme().title_bar_height;
@@ -132,7 +141,6 @@ impl QiroApp {
 
         let header = self.music_header(frame, nav_h, cx);
         let page = if self.music.place.page == Page::Tab(Tab::Now) {
-            let playing = bar.as_ref().map(|drawn| drawn.value.clone());
             self.now_page(playing, frame.content, area, cx)
         } else {
             self.music_list(frame.content, cx)
@@ -161,7 +169,8 @@ impl QiroApp {
                 .child(self.music_bar(&drawn.value, width, cx))
         });
         let naming = self.music_name_card(cx);
-        let theme = cx.theme();
+        let look = self.music_theme(cx);
+        let theme = &*look;
         div()
             .id("music-overlay")
             .occlude()
@@ -176,6 +185,10 @@ impl QiroApp {
             .opacity(shown)
             .role(Role::Group)
             .aria_label(tr(keys::Q_AV_NOW_PLAYING))
+            .child(aura::aura(
+                palette::spots(self.music_colors(), theme.is_dark()),
+                drift,
+            ))
             .child(header)
             .child(
                 div()
@@ -201,7 +214,8 @@ impl QiroApp {
             _ => None,
         };
         let back = self.music.has_back();
-        let theme = cx.theme();
+        let look = self.music_theme(cx);
+        let theme = &*look;
         let tab = |tab: Tab| {
             let on = current == Some(tab);
             div()
@@ -332,7 +346,7 @@ impl QiroApp {
                     .items_center()
                     .px(px(24.))
                     .text_size(px(14.))
-                    .text_color(cx.theme().muted_foreground)
+                    .text_color(self.music_theme(cx).muted_foreground)
                     .child(tr(keys::Q_MUSIC_SEARCH_EMPTY))
             } else {
                 div().flex_1().min_h_0().w(px(width)).child(rows)
@@ -345,7 +359,8 @@ impl QiroApp {
     fn music_search_head(&mut self, width: f32, cx: &mut Context<Self>) -> AnyElement {
         let source = self.music.search.source;
         let beside = width >= 720.;
-        let theme = cx.theme();
+        let look = self.music_theme(cx);
+        let theme = &*look;
         let field = div()
             .h(px(52.))
             .flex_1()
@@ -437,7 +452,7 @@ impl QiroApp {
                     }))
             });
         div()
-            .w_full()
+            .w(px(width))
             .flex_none()
             .px(px(20.))
             .pt(px(8.))
@@ -521,7 +536,7 @@ impl QiroApp {
                             .items_center()
                             .child(Input::new(&self.music.name_input).appearance(false)),
                     )
-                    .child(
+                    .child(crate::ui::shell::box_buttons(
                         div()
                             .flex()
                             .justify_end()
@@ -547,7 +562,7 @@ impl QiroApp {
                                     cx.listener(|this, _, _, cx| this.finish_playlist_name(cx)),
                                 ),
                             ),
-                    ),
+                    )),
             )
             .into_any_element(),
         )
@@ -622,7 +637,8 @@ impl QiroApp {
             .track
             .as_ref()
             .map(|track| self.heart_button("music-bar-like", track, 44., 22., cx));
-        let theme = cx.theme();
+        let look = self.music_theme(cx);
+        let theme = &*look;
         let play = div()
             .id("music-bar-play")
             .size(px(44.))
@@ -767,7 +783,8 @@ impl QiroApp {
                 ),
             )
             .child(time(duration));
-        let info = (!ultra).then(|| {
+        // On its own page a narrow bar has nothing to say of the track.
+        let info = (!ultra && !(compact && on_now)).then(|| {
             let name = playing.title.clone();
             div()
                 .when(!compact, |s| s.w(px((width * 0.3).clamp(280., 380.))))
@@ -873,8 +890,8 @@ impl QiroApp {
                         .child(Slider::new(&volume).bg(theme.primary)),
                 )
             });
-        // `kBarSurface`: the window's colour a little towards its text.
-        let surface = theme.background.blend(theme.foreground.opacity(0.04));
+        // `kBarSurface`: the window's colour a little towards the music's.
+        let surface = theme.background.blend(theme.primary.opacity(0.12));
         div()
             .size_full()
             .rounded(px(40.))

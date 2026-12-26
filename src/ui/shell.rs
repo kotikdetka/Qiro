@@ -688,6 +688,12 @@ pub(crate) fn dialog_heading(title: impl Into<SharedString>) -> Stateful<Div> {
         .child(title)
 }
 
+/// The row of buttons a box draws in its own body: the same pills as the
+/// buttons of a dialog's footer.
+pub(crate) fn box_buttons(row: impl IntoElement) -> AnyElement {
+    gpui_kit::component::dialog::button_pills(row)
+}
+
 /// How far right of the title area the kit's right-hand round button
 /// (✕ beside a back arrow) stands.
 const TITLE_SIDE: f32 = 52.;

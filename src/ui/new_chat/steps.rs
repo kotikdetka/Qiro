@@ -110,7 +110,8 @@ impl QiroApp {
         let owner = cx.entity().downgrade();
         Button::new("new-chat-menu")
             .icon(IconName::EllipsisVertical)
-            .secondary()
+            .ghost()
+            .bg(cx.theme().secondary)
             .rounded_full()
             .size(px(36.))
             .accessibility_label(tr(keys::PROFILE_ACTION_SHORT_MORE))

@@ -36,6 +36,7 @@
 
 mod demand;
 mod revive;
+mod sounding;
 mod stage;
 mod windows;
 
@@ -943,24 +944,6 @@ impl InlineVideos {
         })?;
         drop(replaced);
         Some(())
-    }
-
-    /// Whether the clip plays with sound now (a round video played once
-    /// with sound, not paused).
-    pub(super) fn is_sounding(&self, key: Key) -> bool {
-        self.with(|state| {
-            state
-                .players
-                .get(&key)
-                .is_some_and(|slot| slot.audio.is_heard())
-        })
-        .unwrap_or(false)
-    }
-
-    /// Whether any clip plays with sound now.
-    pub(super) fn any_sounding(&self) -> bool {
-        self.with(|state| state.players.values().any(|slot| slot.audio.is_heard()))
-            .unwrap_or(false)
     }
 
     /// The slot's player, for tests.

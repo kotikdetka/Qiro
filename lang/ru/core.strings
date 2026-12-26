@@ -42,7 +42,6 @@
 "qro_core_ai_limit_reached_telegram_premium_is_required" = "Лимит ИИ исчерпан — для новых запросов нужен Telegram Premium";
 "qro_core_ai_rewrote_the_draft" = "ИИ переписал черновик";
 "qro_core_ai_tools_failed" = "ИИ-инструменты не сработали: {err}";
-"qro_core_an_account_name_cannot_be_empty" = "имя аккаунта не может быть пустым";
 "qro_core_an_email_reset_is_already_pending" = "Сброс почты уже запрошен";
 "qro_core_an_export_of_your_data_is_already" = "Экспорт ваших данных уже идёт";
 "qro_core_and" = "{first} и {second}";

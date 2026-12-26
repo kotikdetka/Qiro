@@ -893,7 +893,7 @@ impl QiroApp {
                             .child(tr(keys::Q_PEOPLE_NAMING_TAGS_NEEDS_TELEGRAM_PREMIUM)),
                     )
                 })
-                .child(
+                .child(crate::ui::shell::box_buttons(
                     div()
                         .flex()
                         .justify_end()
@@ -925,7 +925,7 @@ impl QiroApp {
                                     );
                                 })),
                         ),
-                )
+                ))
                 .into_any_element();
             let body = Rc::new(Cell::new(Some(body)));
             dialog

@@ -3,7 +3,7 @@
 //! window has been active for the chosen delay. Off by default.
 
 use super::*;
-use gpui_kit::component::switch_row::SwitchRowExt as _;
+use crate::ui::settings_window::rows::{choice_row, switch_row};
 use qiro::lang::{keys, tr};
 
 /// How often the check runs while it is on: a switch to another app is
@@ -152,79 +152,43 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// The setting's title, choices and note in the passcode box.
-    pub(super) fn lock_inactive_section(&mut self, busy: bool, cx: &mut Context<Self>) -> Div {
-        let current = self.account.passcode.lock_inactive.inactive.secs();
-        let screen = passcode::screen_lock_known().then(|| self.lock_with_screen_row(busy, cx));
-        let mut choices = div().flex().flex_wrap().gap_1();
-        for secs in passcode::LOCK_INACTIVE_CHOICES {
-            let id = secs.map_or(-1, i64::from);
-            choices = choices.child(
-                Button::new(SharedString::from(format!("lock-inactive-{id}")))
-                    .label(choice_label(secs))
-                    .outline()
-                    .selected(secs == current)
-                    .disabled(busy)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.account.passcode.set_error(None);
-                        this.set_lock_inactive(secs, cx)
-                    })),
-            );
-        }
-        div()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(
-                div()
-                    .text_sm()
-                    .font_semibold()
-                    .child(tr(keys::Q_PREFS_LOCK_INACTIVE)),
-            )
-            .child(choices)
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr(keys::Q_PREFS_LOCK_INACTIVE_NOTE)),
-            )
-            .children(screen)
-    }
-
-    fn lock_with_screen_row(
+    /// The "away" locks' rows in the passcode box.
+    pub(super) fn lock_inactive_rows(
         &mut self,
         busy: bool,
         cx: &mut Context<Self>,
-    ) -> gpui_kit::component::switch_row::SwitchRow {
-        let label = tr(keys::Q_PREFS_LOCK_WITH_SCREEN);
-        div()
-            .pt_2()
-            .flex()
-            .items_center()
-            .justify_between()
-            .gap_2()
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .flex()
-                    .flex_col()
-                    .child(div().text_sm().font_semibold().child(label))
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(tr(keys::Q_PREFS_LOCK_WITH_SCREEN_NOTE)),
-                    ),
-            )
-            .child(
-                Switch::new("passcode-lock-with-screen")
-                    .checked(self.account.passcode.lock_inactive.with_screen)
-                    .disabled(busy)
-                    .accessibility_label(label)
-                    .on_click(cx.listener(|this, &on, _, cx| this.set_lock_with_screen(on, cx))),
-            )
-            .switch_row()
+    ) -> Vec<AnyElement> {
+        let locks = self.account.passcode.lock_inactive;
+        let options = passcode::LOCK_INACTIVE_CHOICES
+            .iter()
+            .map(|&secs| (secs, choice_label(secs).into()))
+            .collect();
+        let owner = cx.entity().downgrade();
+        let mut rows = vec![choice_row(
+            "passcode-lock-inactive",
+            tr(keys::Q_PREFS_LOCK_INACTIVE),
+            options,
+            locks.inactive.secs(),
+            busy,
+            move |secs, _, cx| {
+                let _ = owner.update(cx, |this, cx| {
+                    this.account.passcode.set_error(None);
+                    this.set_lock_inactive(secs, cx)
+                });
+            },
+            cx,
+        )];
+        if passcode::screen_lock_known() {
+            rows.push(switch_row(
+                "passcode-lock-with-screen",
+                tr(keys::Q_PREFS_LOCK_WITH_SCREEN),
+                Some(tr(keys::Q_PREFS_LOCK_WITH_SCREEN_NOTE)),
+                locks.with_screen,
+                cx.listener(|this, &on, _, cx| this.set_lock_with_screen(on, cx)),
+                cx,
+            ));
+        }
+        rows
     }
 }
 

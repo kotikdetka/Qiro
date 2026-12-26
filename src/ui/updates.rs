@@ -442,7 +442,7 @@ impl QiroApp {
         Some(
             Button::new("open-qiro-release")
                 .label(tr(keys::Q_OPS_VIEW_RELEASE_ON_GITHUB))
-                .ghost()
+                .secondary()
                 .on_click(cx.listener(move |this, _, _, cx| this.open_link(&url, cx)))
                 .into_any_element(),
         )
@@ -701,13 +701,13 @@ impl QiroApp {
                     .child(
                         Button::new("show-release-notes")
                             .label(tr(keys::Q_OPS_RELEASE_NOTES))
-                            .ghost()
+                            .secondary()
                             .on_click(cx.listener(|this, _, _, cx| this.open_whats_new(cx))),
                     )
                     .child(
                         Button::new("dismiss-update-banner")
                             .label(tr(keys::Q_OPS_DISMISS))
-                            .ghost()
+                            .secondary()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if let UpdateState::Installed(_, banner) =
                                     &mut this.preferences.update_state

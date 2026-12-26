@@ -7,7 +7,7 @@ use super::app::QiroApp;
 use crate::ui::settings_window::rows::ROW_CAPTION_SIZE;
 use crate::ui::settings_window::rows::{self, group, link_row, switch_row};
 use crate::ui::status_note::StatusNote;
-use gpui_kit::component::button::*;
+use gpui_kit::assets::IconName;
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::advanced::experimental::{self, Category, Imported, OptionSpec, Values};
@@ -200,14 +200,17 @@ impl QiroApp {
             page = page.child(
                 self.setting_spot(
                     &["advanced.restore_defaults"],
-                    Button::new("experimental-restore")
-                        .label(experimental::RESTORE_LABEL)
-                        .secondary()
-                        .small()
-                        .rounded_full()
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.apply_experimental_values(Values::default(), cx)
-                        }))
+                    rows::card(cx)
+                        .p(px(4.))
+                        .child(rows::action_row(
+                            "experimental-restore",
+                            IconName::RotateCcw,
+                            experimental::RESTORE_LABEL,
+                            cx.listener(|this, _, _, cx| {
+                                this.apply_experimental_values(Values::default(), cx)
+                            }),
+                            cx,
+                        ))
                         .into_any_element(),
                     cx,
                 ),
@@ -223,27 +226,23 @@ impl QiroApp {
         if values.fast_buttons_mode {
             page = page.child(self.experimental_category(experimental::OTHER, values, cx));
         }
-        let mut actions = div().flex().gap_2().child(
-            div().flex_none().child(
-                self.setting_spot(
-                    &["advanced.export_settings"],
-                    Button::new("experimental-export")
-                        .label(tr(keys::Q_PREFS_EXPORT))
-                        .secondary()
-                        .small()
-                        .rounded_full()
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            let code = experimental::encode_export(this.experimental_values());
-                            cx.write_to_clipboard(ClipboardItem::new_string(code));
-                            this.preferences.advanced.forget_import_offer();
-                            this.set_note(StatusNote::info(experimental::EXPORTED_TOAST));
-                            cx.notify();
-                        }))
-                        .into_any_element(),
-                    cx,
-                ),
+        let mut actions = rows::card(cx).p(px(4.)).child(self.setting_spot(
+            &["advanced.export_settings"],
+            rows::action_row(
+                "experimental-export",
+                IconName::Copy,
+                tr(keys::Q_PREFS_EXPORT),
+                cx.listener(|this, _, _, cx| {
+                    let code = experimental::encode_export(this.experimental_values());
+                    cx.write_to_clipboard(ClipboardItem::new_string(code));
+                    this.preferences.advanced.forget_import_offer();
+                    this.set_note(StatusNote::info(experimental::EXPORTED_TOAST));
+                    cx.notify();
+                }),
+                cx,
             ),
-        );
+            cx,
+        ));
         let importable = self.preferences.advanced.import_offered(|| {
             let clipboard = cx
                 .read_from_clipboard()
@@ -252,21 +251,17 @@ impl QiroApp {
             experimental::is_importable(&clipboard)
         });
         if importable {
-            actions = actions.child(
-                div().flex_none().child(
-                    self.setting_spot(
-                        &["advanced.import_settings"],
-                        Button::new("experimental-import")
-                            .label(tr(keys::Q_PREFS_IMPORT))
-                            .secondary()
-                            .small()
-                            .rounded_full()
-                            .on_click(cx.listener(|this, _, _, cx| this.import_experimental(cx)))
-                            .into_any_element(),
-                        cx,
-                    ),
+            actions = actions.child(self.setting_spot(
+                &["advanced.import_settings"],
+                rows::action_row(
+                    "experimental-import",
+                    IconName::Download,
+                    tr(keys::Q_PREFS_IMPORT),
+                    cx.listener(|this, _, _, cx| this.import_experimental(cx)),
+                    cx,
                 ),
-            );
+                cx,
+            ));
         }
         page.child(self.setting_stand_in(
             !importable,

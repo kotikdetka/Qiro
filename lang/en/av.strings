@@ -350,7 +350,6 @@
 "qro_av_toggling_screen_sharing" = "Toggling screen sharing…";
 "qro_av_toggling_video" = "Toggling video…";
 "qro_av_transcribe" = "Transcribe";
-"qro_av_transcribing" = "Transcribing…";
 "qro_av_transcribing_2" = "Transcribing… {partial_text}";
 "qro_av_transcription_failed" = "Transcription failed";
 "qro_av_unmute" = "Unmute";

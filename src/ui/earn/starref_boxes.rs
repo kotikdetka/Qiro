@@ -395,7 +395,7 @@ impl QiroApp {
                 .justify_center()
                 .rounded_full()
                 .border_2()
-                .border_color(crate::ui::chat_theme::bg_canvas())
+                .border_color(cx.theme().background)
                 .bg(crate::ui::premium_mark::premium_gradient())
                 .child(
                     Icon::new(match kind {

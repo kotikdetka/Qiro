@@ -306,14 +306,14 @@ impl QiroApp {
                     })),
                 )
             })
-            .child(
+            .child(crate::ui::shell::box_buttons(
                 div().flex().justify_end().pt(px(6.)).child(
                     Button::new("group-call-stream-settings-done")
                         .label(tr(keys::BOX_DONE))
                         .primary()
                         .on_click(cx.listener(|this, _, _, cx| this.close_stream_overlay(cx))),
                 ),
-            )
+            ))
             .into_any_element()
     }
 
@@ -389,7 +389,7 @@ impl QiroApp {
             .gap(px(8.))
             .child(heading(tr(keys::GROUP_CALL_SPEAKERS)))
             .child(list)
-            .child(
+            .child(crate::ui::shell::box_buttons(
                 div().flex().justify_end().child(
                     Button::new("group-call-stream-speakers-back")
                         .label(tr(keys::BOX_DONE))
@@ -401,7 +401,7 @@ impl QiroApp {
                             )
                         })),
                 ),
-            )
+            ))
             .into_any_element()
     }
 
@@ -470,7 +470,7 @@ impl QiroApp {
                         })),
                 )
             })
-            .child(
+            .child(crate::ui::shell::box_buttons(
                 div()
                     .flex()
                     .justify_end()
@@ -496,7 +496,7 @@ impl QiroApp {
                                 this.leave_active_group_call(cx);
                             })),
                     ),
-            )
+            ))
             .into_any_element()
     }
 }
@@ -539,7 +539,7 @@ fn confirm_box(
                 .when(attention, |this| this.font_weight(FontWeight::SEMIBOLD))
                 .child(text),
         )
-        .child(
+        .child(crate::ui::shell::box_buttons(
             div()
                 .flex()
                 .justify_end()
@@ -562,6 +562,6 @@ fn confirm_box(
                         .when(!attention, |button| button.primary())
                         .on_click(cx.listener(move |this, _, _, cx| on_confirm(this, cx))),
                 ),
-        )
+        ))
         .into_any_element()
 }

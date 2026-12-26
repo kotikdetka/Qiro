@@ -382,7 +382,7 @@ impl QiroApp {
             Some(block) => div()
                 .flex()
                 .flex_col()
-                .child(block)
+                .child(super::chat_wide_ui::wide_column(self.chat_wide(), block))
                 .child(row)
                 .into_any_element(),
             None => row.into_any_element(),

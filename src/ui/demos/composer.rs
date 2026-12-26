@@ -283,14 +283,25 @@ fn apply_group_commands(
     use qiro::telegram::client::copy_and_parse;
     let dyn_sink: std::sync::Arc<dyn DiagnosticSink> = sink.clone();
     session.open_chat(ChatId(-2001));
+    // A tag of each kind: the owner's, an administrator's, a member's own.
+    let admin = |user_id, title: &str, is_owner| qiro::telegram::envelope::ChatAdministratorEntry {
+        user_id,
+        custom_title: title.into(),
+        is_owner,
+        can_be_edited: false,
+    };
+    session.groups.admin_lists.insert(
+        -2001,
+        qiro::state::AdminListFetch::Loaded(vec![admin(41, "", true), admin(42, "Cat", false)]),
+    );
     let bot = |id: i64, name: &str, username: &str| {
         format!(
             r#"{{"@type":"updateUser","user":{{"id":{id},"first_name":"{name}","usernames":{{"@type":"usernames","active_usernames":["{username}"],"disabled_usernames":[],"editable_username":"{username}"}},"type":{{"@type":"userTypeBot","is_inline":false}},"status":{{"@type":"userStatusOffline","was_online":1}}}}}}"#
         )
     };
-    let message = |id: i64, sender: i64, text: &str| {
+    let message = |id: i64, sender: i64, extra: &str, text: &str| {
         format!(
-            r#"{{"@type":"updateNewMessage","message":{{"id":{id},"chat_id":-2001,"sender_id":{{"@type":"messageSenderUser","user_id":{sender}}},"is_outgoing":false,"date":1700000{id},"content":{{"@type":"messageText","text":{{"@type":"formattedText","text":"{text}","entities":[]}}}}}}}}"#
+            r#"{{"@type":"updateNewMessage","message":{{"id":{id},"chat_id":-2001,"sender_id":{{"@type":"messageSenderUser","user_id":{sender}}},"sender_tag":"Cop",{extra}"is_outgoing":false,"date":1700000{id},"content":{{"@type":"messageText","text":{{"@type":"formattedText","text":"{text}","entities":[]}}}}}}}}"#
         )
     };
     let command = |name: &str, description: &str, ephemeral: bool| {
@@ -304,9 +315,9 @@ fn apply_group_commands(
         bot(42, "Weather", "weatherbot"),
         r#"{"@type":"updateNewChat","chat":{"id":-2001,"title":"Weekend plans","type":{"@type":"chatTypeBasicGroup","basic_group_id":2001},"unread_count":0}}"#.to_string(),
         r#"{"@type":"updateChatPosition","chat_id":-2001,"position":{"@type":"chatPosition","list":{"@type":"chatListMain"},"order":"50","is_pinned":false}}"#.to_string(),
-        message(10, 31, "Where should we go on Saturday?"),
-        message(11, 41, "Poll created: hike, beach or museum"),
-        message(12, 42, "Saturday: sunny, 24 degrees"),
+        message(10, 31, r#""via_bot_user_id":42,"sender_boost_count":3,"#, "Where should we go on Saturday?"),
+        message(11, 41, r#""guest_bot_caller_id":{"@type":"messageSenderUser","user_id":31},"#, "Poll created: hike, beach or museum"),
+        message(12, 42, r#""receiver_id":{"@type":"messageSenderUser","user_id":31},"#, "Saturday: sunny, 24 degrees"),
         format!(
             r#"{{"@type":"updateBasicGroupFullInfo","basic_group_id":2001,"basic_group_full_info":{{"description":"","members":[],"bot_commands":[{{"@type":"botCommands","bot_user_id":41,"commands":[{},{},{}]}},{{"@type":"botCommands","bot_user_id":42,"commands":[{},{}]}}]}}}}"#,
             command("start", "Start the bot", false),

@@ -474,7 +474,7 @@ impl QiroApp {
                         .text_color(muted)
                         .child(tr(keys::Q_OPS_PEOPLE_WILL_HAVE_TO_TRANSFER)),
                 )
-                .child(
+                .child(crate::ui::shell::box_buttons(
                     div()
                         .flex()
                         .justify_end()
@@ -506,7 +506,7 @@ impl QiroApp {
                                     }
                                 })),
                         ),
-                )
+                ))
                 .into_any_element();
             let body = Rc::new(Cell::new(Some(body)));
             dialog

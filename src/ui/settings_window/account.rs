@@ -225,7 +225,7 @@ impl QiroApp {
                 Some(tr(keys::Q_SETTINGS_ACCOUNT_SEC_ACCOUNTS)),
                 [self.setting_spot(
                     &["account.accounts", "account.add_account"],
-                    self.account_list(&profile, cx),
+                    self.account_list(cx),
                     cx,
                 )],
             ))
@@ -270,7 +270,7 @@ impl QiroApp {
 
     /// Your accounts as Qiro lists them: photo (the one on screen in
     /// an accent ring) and name; a click switches. Add account last.
-    fn account_list(&self, profile: &Profile, cx: &mut Context<Self>) -> AnyElement {
+    fn account_list(&self, cx: &mut Context<Self>) -> AnyElement {
         use qiro::settings::{active_account, list_accounts, safe_app_root};
         let root = safe_app_root();
         let accounts = root.as_ref().map(|r| list_accounts(r)).unwrap_or_default();
@@ -295,12 +295,7 @@ impl QiroApp {
         let mut list = div().flex().flex_col();
         for (ix, record) in accounts.into_iter().enumerate() {
             let is_active = active.as_ref().is_some_and(|a| a == &record.key);
-            let photo = is_active.then(|| profile.photo.clone()).flatten();
-            let name = if is_active && !profile.name.is_empty() {
-                profile.name.clone()
-            } else {
-                record.display_name.clone()
-            };
+            let crate::ui::account_face::AccountFace { name, photo } = self.account_face(&record);
             list = list.child(
                 row(("settings-account", ix).into())
                     .aria_label(SharedString::from(name.clone()))

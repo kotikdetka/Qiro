@@ -540,7 +540,7 @@ impl QiroApp {
                     )
                     .switch_row(),
             )
-            .child(
+            .child(crate::ui::shell::box_buttons(
                 div()
                     .flex()
                     .justify_end()
@@ -562,7 +562,7 @@ impl QiroApp {
                                 this.save_file_open_settings(cx);
                             })),
                     ),
-            )
+            ))
             .into_any_element();
         self.privacy_shell(
             cx,

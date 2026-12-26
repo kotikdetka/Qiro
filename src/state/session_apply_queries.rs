@@ -188,51 +188,34 @@ impl Session {
         _extra: Option<RequestId>,
         _seq: u64,
     ) {
-        if let Some(pending) = pending
-            && let RequestPurpose::Calls(CallsPurpose::CreateCall { is_video }) = pending.purpose
-            && self.calls.active_call.is_some()
-        {
+        let Some(pending) = pending else {
+            return;
+        };
+        let RequestPurpose::Calls(CallsPurpose::CreateCall { is_video }) = pending.purpose else {
+            return;
+        };
+        // TDLib sends the created call's first `updateCall` before this
+        // answer: the call in the slot is the one placed here. It may even
+        // have ended already, its summary on screen.
+        let is_tracked = self.calls.active_call.as_ref().map(|call| call.id) == Some(id);
+        let is_over = self.calls.summary.as_ref().map(|over| over.call_id) == Some(id);
+        if is_tracked || is_over {
+            return;
+        }
+        if self.calls.active_call.is_some() {
             // Another call (an incoming one that arrived meanwhile) took the
             // slot: the created call has no owner here, so it is discarded.
             self.calls.created_call_discards.push((id, is_video));
             // Its updates are no one's either: the end of the call the user
             // placed must not show as a missed call.
             self.remember_busy_declined(id);
-        } else if let Some(pending) = pending
-            && let RequestPurpose::Calls(CallsPurpose::CreateCall { is_video }) = pending.purpose
-            && let Some(user_id) = pending.user_id()
-        {
-            self.calls.active_call = Some(ActiveCall {
-                id,
-                user_id,
-                is_outgoing: true,
-                // Phase C1b: the `callId` answer carries no
-                // `is_video` (schema 1.8.67, :7034), so it is
-                // derived from the `createCall` request args
-                // stashed in the request purpose.
-                is_video,
-                muted: false,
-                video: if is_video {
-                    crate::state::LocalVideo::Camera
-                } else {
-                    crate::state::LocalVideo::Off
-                },
-                remote_video: RemoteVideoState::Inactive,
-                remote_screen: RemoteVideoState::Inactive,
-                remote_audio_muted: false,
-                remote_battery_low: false,
-                signal_bars: None,
-                media_note: None,
-                progress: crate::state::CallProgress::Signaling(CallState::Pending {
-                    is_created: true,
-                    is_received: false,
-                }),
-                action: CallAction::Idle,
-                started_at: Instant::now(),
-                transport: CallTransport::default(),
-                signaling_queue: Vec::new(),
-                signaling_dropped: 0,
-            });
+        } else if let Some(user_id) = pending.user_id() {
+            // `callId` carries no `is_video`: it comes from the request.
+            let state = CallState::Pending {
+                is_created: false,
+                is_received: false,
+            };
+            self.calls.active_call = Some(ActiveCall::fresh(id, user_id, true, is_video, state));
             self.calls.summary = None;
             self.calls.error = None;
         }

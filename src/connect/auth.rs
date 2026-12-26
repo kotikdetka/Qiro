@@ -172,7 +172,7 @@ impl<S: JsonSender> ConnectDriver<S> {
     /// is how "Wrong number?" re-enters a number from the code screen.
     /// Phone value is never stored on the session or diagnostics.
     pub fn submit_phone(&mut self, phone: &str) -> Result<RequestId, ConnectSendError> {
-        // Never on the QR step: TDLib refuses it there (`restart_sign_in`).
+        // Never on the QR step: TDLib refuses it there (`can_restart_sign_in`).
         if !matches!(
             self.session.auth,
             AuthorizationState::WaitPhoneNumber | AuthorizationState::WaitCode { .. }

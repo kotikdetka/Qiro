@@ -5,6 +5,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::group_box::{GroupBox, GroupBoxVariants};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
@@ -19,7 +20,7 @@ const CARD_PAD: f32 = 4.;
 /// Between two cards (5 + 5 margins).
 pub(in crate::ui) const CARD_GAP: f32 = 10.;
 /// A settings row's height.
-const ROW_HEIGHT: f32 = 40.;
+pub(in crate::ui) const ROW_HEIGHT: f32 = 40.;
 /// A row's hover fill is a pill: half its height.
 pub(in crate::ui) const ROW_RADIUS: f32 = ROW_HEIGHT / 2.;
 /// A row's title and value (Telegram Desktop `boxTextStyle`).
@@ -471,6 +472,27 @@ pub(in crate::ui) fn danger_row(
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     cx: &App,
 ) -> AnyElement {
+    act_row(id, icon, title, cx.theme().danger, on_click)
+}
+
+/// [`danger_row`] for an action that takes nothing away (Lock now).
+pub(in crate::ui) fn action_row(
+    id: impl Into<ElementId>,
+    icon: IconName,
+    title: &'static str,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> AnyElement {
+    act_row(id, icon, title, cx.theme().foreground, on_click)
+}
+
+fn act_row(
+    id: impl Into<ElementId>,
+    icon: IconName,
+    title: &'static str,
+    ink: Hsla,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
     Button::new(id)
         .ghost()
         .rounded(px(ROW_RADIUS))
@@ -485,12 +507,115 @@ pub(in crate::ui) fn danger_row(
                 .gap(px(ROW_TITLE_X - ROW_ICON_X - 24.))
                 .w_full()
                 .text_size(ROW_TITLE_SIZE)
-                .text_color(cx.theme().danger)
+                .text_color(ink)
                 .child(crate::ui::pressable::row_icon(icon))
                 .child(title),
         )
         .on_click(on_click)
         .into_any_element()
+}
+
+/// A choice among several values: the title, then the current one in the
+/// accent with a down chevron; a click opens the list with a tick.
+pub(in crate::ui) fn choice_row<T: Copy + PartialEq + 'static>(
+    id: &'static str,
+    title: &'static str,
+    options: Vec<(T, SharedString)>,
+    current: T,
+    disabled: bool,
+    on_pick: impl Fn(T, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> AnyElement {
+    if filtered_out(title, None) {
+        return div().into_any_element();
+    }
+    let shown = options
+        .iter()
+        .find(|(value, _)| *value == current)
+        .map(|(_, label)| label.clone())
+        .unwrap_or_default();
+    let on_pick = std::rc::Rc::new(on_pick);
+    div()
+        .flex()
+        .items_center()
+        .gap_3()
+        .w_full()
+        .min_h(px(ROW_HEIGHT))
+        .pl(px(ROW_TEXT_X))
+        .pr(px(8.))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .py(px(6.))
+                .text_size(ROW_TITLE_SIZE)
+                .child(title),
+        )
+        .child(
+            Button::new(id)
+                .small()
+                .ghost()
+                .flex_none()
+                .rounded_full()
+                .label(shown.clone())
+                .accessibility_label(format!("{title}: {shown}"))
+                .text_color(cx.theme().primary)
+                .dropdown_caret(true)
+                .disabled(disabled)
+                .dropdown_menu(move |mut menu, _, _| {
+                    for (value, label) in options.clone() {
+                        let on_pick = on_pick.clone();
+                        menu = menu.item(
+                            PopupMenuItem::new(label)
+                                .checked(value == current)
+                                .on_click(move |_, window, cx| on_pick(value, window, cx)),
+                        );
+                    }
+                    menu
+                }),
+        )
+        .into_any_element()
+}
+
+/// A field of a form box under its muted name.
+pub(in crate::ui) fn field_block(label: &'static str, field: impl IntoElement, cx: &App) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .child(
+            div()
+                .text_size(ROW_CAPTION_SIZE)
+                .pl_4()
+                .text_color(cx.theme().muted_foreground)
+                .child(label),
+        )
+        .child(field)
+}
+
+/// What a form refused, in the danger colour above its button.
+pub(in crate::ui) fn refusal_line(line: impl Into<SharedString>) -> Div {
+    div()
+        .text_size(ROW_CAPTION_SIZE)
+        .px_4()
+        .text_color(crate::ui::chat_theme::danger())
+        .child(line.into())
+}
+
+/// A box's side action (Forgot password, Resend code): accent text, no fill.
+pub(in crate::ui) fn side_action(
+    id: impl Into<ElementId>,
+    label: &'static str,
+    cx: &App,
+) -> Button {
+    Button::new(id)
+        .label(label)
+        .ghost()
+        .rounded_full()
+        .h(px(36.))
+        .px_4()
+        .text_size(ROW_TITLE_SIZE)
+        .text_color(cx.theme().primary)
 }
 
 /// A row with a switch on the right, and an optional line under the title.

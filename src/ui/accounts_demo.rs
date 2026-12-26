@@ -1,11 +1,10 @@
-//! Screenshot demos of the Accounts dialog: the list with three accounts,
-//! and a row being renamed.
+//! Screenshot demo of the Accounts dialog: the list with three accounts.
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
 use super::screenshot_demo::{DemoSpec, register_demos};
 use gpui_kit::*;
-use qiro::settings::{add_account, list_accounts, safe_app_root};
+use qiro::settings::{add_account, safe_app_root};
 
 /// Three accounts in the demo's throwaway data root, the dialog open.
 fn open_with_accounts(app: &mut QiroApp, cx: &mut Context<QiroApp>) {
@@ -19,11 +18,4 @@ fn open_with_accounts(app: &mut QiroApp, cx: &mut Context<QiroApp>) {
 
 register_demos![
     DemoSpec::chat_list("ready-accounts").setup(|app, _, cx| open_with_accounts(app, cx)),
-    DemoSpec::chat_list("ready-accounts-rename").setup(|app, window, cx| {
-        open_with_accounts(app, cx);
-        let work = safe_app_root().and_then(|root| list_accounts(&root).into_iter().nth(1));
-        if let Some(record) = work {
-            app.start_account_rename(&record, window, cx);
-        }
-    }),
 ];

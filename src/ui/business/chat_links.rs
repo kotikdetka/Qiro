@@ -347,7 +347,7 @@ impl QiroApp {
                     .rounded(px(22.))
                     .bg(cx.theme().secondary)
                     .child(div().text_sm().child(tr(keys::CHAT_LINK_DELETE_SURE)))
-                    .child(
+                    .child(crate::ui::shell::box_buttons(
                         div()
                             .flex()
                             .justify_end()
@@ -371,7 +371,7 @@ impl QiroApp {
                                         this.delete_business_link(&link, cx);
                                     })),
                             ),
-                    ),
+                    )),
             );
         }
         if let Some(error) = self.business_chat_links_error() {

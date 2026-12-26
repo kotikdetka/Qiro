@@ -240,7 +240,7 @@ impl QiroApp {
                 .max_h(relative(0.88))
                 .overflow_y_scroll()
                 .rounded(px(28.))
-                .bg(cx.theme().popover)
+                .bg(cx.theme().background)
                 .shadow_lg()
                 .child(
                     div()
@@ -264,7 +264,8 @@ impl QiroApp {
                                     .icon(gpui_kit::assets::IconName::ArrowLeft)
                                     .tooltip(tr(keys::Q_CHAT_BACK))
                                     .accessibility_label(tr(keys::Q_CHAT_BACK))
-                                    .secondary()
+                                    .ghost()
+                                    .bg(cx.theme().secondary)
                                     .rounded_full()
                                     .size(px(36.))
                                     .on_click(cx.listener(|this, _, _, cx| {
@@ -286,10 +287,11 @@ impl QiroApp {
                                 })
                                 .child(
                                     Button::new("story-page-close")
-                                        .icon(gpui_kit::assets::IconName::X)
+                                        .icon(gpui_kit::assets::IconName::Close)
                                         .tooltip(tr(keys::CLOSE))
                                         .accessibility_label(tr(keys::CLOSE))
-                                        .secondary()
+                                        .ghost()
+                                        .bg(cx.theme().secondary)
                                         .rounded_full()
                                         .size(px(36.))
                                         .on_click(cx.listener(|this, _, _, cx| {
