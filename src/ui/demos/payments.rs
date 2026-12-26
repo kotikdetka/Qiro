@@ -71,6 +71,7 @@ impl QiroApp {
         self.open_media_viewer(ChatId(11), MessageId(204), cx);
         // `QIRO_DEMO_VIDEO_AD=1`: an ad over the video that may be closed in
         // four seconds; `=2`: one that may be closed now.
+        #[cfg(feature = "demo-capture")]
         if let Ok(stage) = std::env::var("QIRO_DEMO_VIDEO_AD") {
             self.demo_video_ad(if stage == "2" { 6000 } else { 1000 }, cx);
         }

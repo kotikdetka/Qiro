@@ -27,7 +27,7 @@ fn replay_chat_ttl_initial_and_live_update() {
     assert_eq!(secret.message_auto_delete_time, 3600);
     assert_eq!(
         secret.ttl_status_line().as_deref(),
-        Some("Self-destruct: 1h")
+        Some("Self-destruct: 1 hour")
     );
     // No timer on the regular chat: status line hidden.
     let peer = session.chats.get(&32).unwrap();
@@ -57,7 +57,10 @@ fn replay_chat_ttl_initial_and_live_update() {
         ],
     );
     let peer = session.chats.get(&32).unwrap();
-    assert_eq!(peer.ttl_status_line().as_deref(), Some("Auto-Delete: 1d"));
+    assert_eq!(
+        peer.ttl_status_line().as_deref(),
+        Some("Auto-Delete: 1 day")
+    );
 }
 
 /// Phase B4: `messageChatSetMessageAutoDeleteTime` (schema 1.8.67,

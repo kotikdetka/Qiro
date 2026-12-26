@@ -773,8 +773,8 @@ impl ChatSummary {
         self.unread_count > 0 || self.is_marked_as_unread
     }
 
-    /// Phase B4: the chat-level timer status line — "Self-destruct: 1h"
-    /// for secret chats, "Auto-delete: 7d" for other chats
+    /// Phase B4: the chat-level timer status line — "Self-destruct: 1 hour"
+    /// for secret chats, "Auto-delete: 1 week" for other chats
     /// (`chat.message_auto_delete_time`, schema 1.8.67 lines 3616 /
     /// 3627). `None` when the timer is disabled.
     pub fn ttl_status_line(&self) -> Option<String> {
