@@ -160,10 +160,10 @@ impl QiroApp {
         self.poll_emoji_status(cx);
         self.poll_phone(cx);
         self.poll_invoice(cx);
-        let Some(live) = self.live.as_mut() else {
+        let Some(session) = self.session_mut() else {
             return;
         };
-        let apps = &mut live.driver.session.bots.web_apps;
+        let apps = &mut session.bots.web_apps;
         let open_result = apps.take_open_result();
         let write_access = std::mem::take(&mut apps.write_access);
         let custom_replies = std::mem::take(&mut apps.custom_replies);

@@ -69,10 +69,8 @@ fn a_heic_file_opens_in_the_viewer_and_pages_over_files(cx: &mut TestAppContext)
         .ok()
         .map(|(w, h)| (w as i32, h as i32));
         let shown = app.viewer_natural_size(item).expect("a size");
-        assert_ne!(Some(shown), item.natural_size);
-        if real.is_some() {
-            assert_eq!(Some(shown), real);
-        }
+        // Linux reads no HEIC: there the message's own size stands.
+        assert_eq!(Some(shown), real.or(item.natural_size));
     });
     // The text file further on is a card.
     app.update_in(vcx, |app, _, cx| {

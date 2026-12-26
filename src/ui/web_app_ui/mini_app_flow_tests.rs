@@ -492,8 +492,7 @@ fn a_sent_message_closes_the_app_that_sent_it(cx: &mut TestAppContext) {
         let received = open_window(app, cx);
         app.mini_apps.window.as_mut().unwrap().launch.launch_id = 7;
         let sent = |app: &mut QiroApp, launch_id| {
-            let live = app.live.as_mut().expect("the demo session is live");
-            let apps = &mut live.driver.session.bots.web_apps;
+            let apps = &mut app.session_mut().expect("the demo session").bots.web_apps;
             apps.messages_sent.push(launch_id);
         };
         sent(app, 8);
