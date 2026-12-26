@@ -119,18 +119,22 @@ jobs:
             libwayland-dev libxcb1-dev libx11-xcb-dev libxcb-xkb-dev libfontconfig-dev \
             libfreetype-dev libasound2-dev libvulkan-dev libdbus-1-dev libclang-dev dbus gnome-keyring
       - name: tests (UI, headless)
-        run: cargo test --features demo-capture --locked --bin qiro
+        run: bash scripts/ci-test-notes.sh cargo test --features demo-capture --locked --bin qiro
       # Library tests behind the ui feature (the D-Bus battery listener and
       # tray) and the vendored Linux backend's own tests; the second package
       # turns on gpui/test-support. The battery test starts a private
       # dbus-daemon.
       - name: tests (UI library, vendored Linux backend)
+        if: ${{ !cancelled() }}
         run: >-
-          cargo test -p gpui-pre-linux -p qiro --lib --features qiro/demo-capture --locked --
+          bash scripts/ci-test-notes.sh cargo test -p gpui-pre-linux -p qiro --lib --features qiro/demo-capture --locked --
           battery_signal tray_sni present_retry recovery_timers wayland::client::tests wayland::clipboard::tests
       # The database key in a real password store, and with none at all
       # (src/platform/linux_keyring.rs).
+      # From here on every step runs even when an earlier one failed, so one
+      # run shows everything that is broken.
       - name: tests (Linux password store)
+        if: ${{ !cancelled() }}
         run: |
           cat > "$RUNNER_TEMP/keyring.sh" <<'SH'
           set -euo pipefail
@@ -148,25 +152,26 @@ jobs:
       # DirectWrite and cosmic-text alike, and the input engine's own suite,
       # whose bidi tests never ran before. Every OS job runs both, unfiltered.
       - name: tests (text contract, input engine)
+        if: ${{ !cancelled() }}
         run: |
-          cargo test -p qiro-text-conformance --locked
-          cargo test -p gpui-base --features test-support --lib --locked
+          bash scripts/ci-test-notes.sh cargo test -p qiro-text-conformance --locked
+          bash scripts/ci-test-notes.sh cargo test -p gpui-base --features test-support --lib --locked
       # Launch smoke (docs/decisions/ci-launch-smoke.md), pushes only so the
       # required PR check stays as it is: the real window under Xvfb with
       # Mesa lavapipe (software Vulkan). Reuses the target/ the tests just built.
       - name: apt dependencies (launch smoke)
-        if: github.event_name == 'push'
+        if: ${{ !cancelled() && github.event_name == 'push' }}
         run: |
           sudo apt-get install -y --no-install-recommends \
             xvfb xauth mesa-vulkan-drivers imagemagick
       - name: build UI binary (launch smoke)
-        if: github.event_name == 'push'
-        run: cargo build --features demo-capture --locked --bin qiro
+        if: ${{ !cancelled() && github.event_name == 'push' }}
+        run: bash scripts/ci-test-notes.sh cargo build --features demo-capture --locked --bin qiro
       # Also fails when the idle window's main thread wakes more than this
       # often (docs/decisions/sweep-idle-heartbeat.md): parked frame sources
       # wake it 0 times a second, the old heartbeat 1, unparked 60.
       - name: launch smoke (Xvfb + lavapipe)
-        if: github.event_name == 'push'
+        if: ${{ !cancelled() && github.event_name == 'push' }}
         env:
           IDLE_MAX_MAIN_PER_S: "0.5"
         run: bash scripts/ci-launch-smoke.sh target/debug/qiro "$RUNNER_TEMP/launch-smoke"
@@ -182,39 +187,54 @@ jobs:
       # the Linux-only code. qiro-webview needs WebKitGTK, so it is left out.
       # Clippy's in-tests allowances only see a plain `#[cfg(test)]`.
       - name: test cfg form
+        if: ${{ !cancelled() }}
         run: "! grep -rn 'cfg(all(test' src crates --include='*.rs'"
       - name: clippy (UI)
-        run: cargo clippy --features demo-capture --all-targets --locked -p qiro -p qiro-calls-sys -p qiro-webview-protocol -- -D warnings
+        if: ${{ !cancelled() }}
+        run: bash scripts/ci-test-notes.sh cargo clippy --features demo-capture --all-targets --locked -p qiro -p qiro-calls-sys -p qiro-webview-protocol -- -D warnings
       # The vendored X11 / Windows GPUI backends only build on their own OS;
       # their shared idle-frame decision is std-only and tested standalone.
       - name: tests (vendored GPUI frame idle)
+        if: ${{ !cancelled() }}
         run: bash scripts/test-frame-idle.sh
       - name: tests (vendored GPUI refresh interval)
+        if: ${{ !cancelled() }}
         run: bash scripts/test-refresh-interval.sh
       - name: tests (vendored GPUI window list)
+        if: ${{ !cancelled() }}
         run: bash scripts/test-window-list.sh
       - name: tests (vendored GPUI X11 scale)
+        if: ${{ !cancelled() }}
         run: bash scripts/test-x11-scale.sh
       - name: tests (vendored GPUI timer queue)
+        if: ${{ !cancelled() }}
         run: bash scripts/test-timer-queue.sh
       - name: tests (vendored GPUI timer thread steps)
+        if: ${{ !cancelled() }}
         run: bash scripts/test-timer-step.sh
       - name: tests (vendored GPUI window messages)
+        if: ${{ !cancelled() }}
         run: bash scripts/test-gpui-message.sh
       - name: tests (vendored GPUI device recovery)
+        if: ${{ !cancelled() }}
         run: bash scripts/test-device-recovery.sh
       - name: tests (vendored GPUI input rate)
+        if: ${{ !cancelled() }}
         run: bash scripts/test-input-rate.sh
       # Same for the notification extras shared by the macOS and Windows backends.
       - name: tests (vendored GPUI notification extras)
+        if: ${{ !cancelled() }}
         run: bash scripts/test-notification-extras.sh
       - name: tests (vendored GPUI sized fonts)
+        if: ${{ !cancelled() }}
         run: bash scripts/test-sized-fonts.sh
       # The vendored opus-decoder is not a workspace member; its FFT is
       # std-only and tested standalone.
       - name: tests (vendored opus-decoder FFT)
+        if: ${{ !cancelled() }}
         run: bash scripts/test-opus-fft.sh
       - name: tests (vendored blocking pool)
+        if: ${{ !cancelled() }}
         run: bash scripts/test-blocking-pool.sh
       - name: secret scan (gitleaks)
         uses: gitleaks/gitleaks-action@v3
