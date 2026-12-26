@@ -7,7 +7,7 @@
   // one colour per step; white text on each has a contrast of at least 7:1
   const COLORS = {
     welcome: "#0a3fb5", ghost: "#3a3466", deleted: "#8a1f2b", inline: "#075763", commands: "#0c5434",
-    streamer: "#741660", tools: "#6f3d05", install: "#0a3fb5", faq: "#1d1f26",
+    streamer: "#741660", tools: "#6f3d05", install: "#0a3fb5", early: "#4a2c82", faq: "#1d1f26",
   };
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const cv = document.getElementById("backdrop"), theme = document.querySelector('meta[name="theme-color"]');

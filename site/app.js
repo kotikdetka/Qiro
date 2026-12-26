@@ -6,7 +6,7 @@
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const steps = [...document.querySelectorAll(".step")];
-  const story = steps.filter((s) => s.id !== "faq");
+  const story = steps.filter((s) => s.id !== "faq" && s.id !== "early");
   const byId = (id) => steps.find((s) => s.id === id);
 
   // --- scenes: one owned timer each, running only while its step is on ---
@@ -51,7 +51,7 @@
     current.scrollTop = 0;
     each(current, "start");
     (onEnter.get(current) || (() => {}))();
-    const tab = current.id === "faq" ? "faq" : "story";
+    const tab = story.includes(current) ? "story" : current.id;
     tabs.forEach((t) => { if (t.dataset.tab === tab) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current"); });
     placeInd();
     if (!first) history.replaceState(null, "", `#${id}`);
