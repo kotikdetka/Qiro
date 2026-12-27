@@ -15,3 +15,7 @@ ignore-dev-dependencies = true
 # Qiro itself is GPL-3.0-or-later (Cargo.toml); no third-party crate may be.
 [qiro]
 accepted = ["GPL-3.0-or-later"]
+
+# The speech recognizer ported from mokaGram, under the same license as Qiro.
+[tinyasr]
+accepted = ["GPL-3.0-or-later"]

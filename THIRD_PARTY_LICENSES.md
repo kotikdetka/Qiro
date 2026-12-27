@@ -13,16 +13,16 @@ under `licenses/`.
 
 ## Overview
 
-- MIT License: 646
+- MIT License: 648
 - Apache License 2.0: 43
 - Unicode License v3: 27
 - ISC License: 22
 - Mozilla Public License 2.0: 16
 - BSD 3-Clause "New" or "Revised" License: 14
 - BSD Zero Clause License: 4
+- GNU General Public License v3.0 or later: 4
 - zlib License: 3
 - Creative Commons Zero v1.0 Universal: 2
-- GNU General Public License v3.0 or later: 2
 - BSD 2-Clause "Simplified" License: 1
 - Boost Software License 1.0: 1
 - Community Data License Agreement Permissive 2.0: 1
@@ -2709,6 +2709,8 @@ insights.
 
 Used by:
 - [qiro 0.1.0](https://github.com/kotikdetka/Qiro)
+- [qiro 0.1.0](https://github.com/kotikdetka/Qiro)
+- [tinyasr 0.1.0](https://crates.io/crates/tinyasr)
 
 ````text
                     GNU GENERAL PUBLIC LICENSE
@@ -5798,7 +5800,6 @@ Used by:
 - [filetime 0.2.30](https://github.com/alexcrichton/filetime)
 - [rustc-demangle 0.1.28](https://github.com/rust-lang/rustc-demangle)
 - [scoped-tls 1.0.1](https://github.com/alexcrichton/scoped-tls)
-- [socket2 0.6.5](https://github.com/rust-lang/socket2)
 
 ````text
 Copyright (c) 2014 Alex Crichton
@@ -10040,11 +10041,11 @@ SOFTWARE.
 
 Used by:
 - [zbus 5.19.0](https://github.com/z-galaxy/zbus/)
-- [zbus 6.5.0](https://github.com/z-galaxy/zbus/)
+- [zbus 6.9.0](https://github.com/z-galaxy/zbus/)
 - [zbus_macros 5.19.0](https://github.com/z-galaxy/zbus/)
-- [zbus_macros 6.5.0](https://github.com/z-galaxy/zbus/)
+- [zbus_macros 6.9.0](https://github.com/z-galaxy/zbus/)
 - [zbus_names 4.3.5](https://github.com/z-galaxy/zbus/)
-- [zbus_utils 6.1.0](https://github.com/z-galaxy/zbus/)
+- [zbus_utils 6.2.0](https://github.com/z-galaxy/zbus/)
 - [zbus_xml 5.2.1](https://github.com/z-galaxy/zbus/)
 - [zvariant 5.15.1](https://github.com/z-galaxy/zbus/)
 - [zvariant_derive 5.15.1](https://github.com/z-galaxy/zbus/)
@@ -10252,7 +10253,41 @@ DEALINGS IN THE SOFTWARE.
 ### MIT License
 
 Used by:
-- [zruntime 0.2.4](https://github.com/z-galaxy/zruntime)
+- [zocket 0.2.1](https://github.com/z-galaxy/zocket)
+
+````text
+Copyright (c) 2026 Zeeshan Ali Khan & zocket contributors
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+````
+
+### MIT License
+
+Used by:
+- [zruntime 0.2.5](https://github.com/z-galaxy/zruntime)
 
 ````text
 Copyright (c) 2026 Zeeshan Ali Khan & zruntime contributors
@@ -12180,11 +12215,13 @@ Used by:
 - [windows-future 0.3.2](https://github.com/microsoft/windows-rs)
 - [windows-implement 0.60.2](https://github.com/microsoft/windows-rs)
 - [windows-interface 0.59.3](https://github.com/microsoft/windows-rs)
+- [windows-link 0.101.0](https://github.com/microsoft/windows-rs)
 - [windows-link 0.2.1](https://github.com/microsoft/windows-rs)
 - [windows-numerics 0.3.1](https://github.com/microsoft/windows-rs)
 - [windows-registry 0.6.1](https://github.com/microsoft/windows-rs)
 - [windows-result 0.4.1](https://github.com/microsoft/windows-rs)
 - [windows-strings 0.5.1](https://github.com/microsoft/windows-rs)
+- [windows-sys 0.101.0](https://github.com/microsoft/windows-rs)
 - [windows-sys 0.48.0](https://github.com/microsoft/windows-rs)
 - [windows-sys 0.61.2](https://github.com/microsoft/windows-rs)
 - [windows-targets 0.48.5](https://github.com/microsoft/windows-rs)
