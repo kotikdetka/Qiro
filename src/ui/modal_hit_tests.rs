@@ -101,8 +101,9 @@ fn the_gift_window_close_is_found_under_the_pointer(cx: &mut TestAppContext) {
         app.open_gift_recipients(window, cx)
     });
     let tree = settled_tree(&mut vcx);
-    // The kit's close button, named in the kit's own locale table.
-    let close = ["Close", "Закрыть"]
+    // The kit's close button, named in the kit's own locale table; the
+    // locale is one per process and the language tests change it.
+    let close = ["Close", "Закрыть", "Fechar", "Chiudi"]
         .into_iter()
         .find(|label| !labelled(&tree, label).is_empty())
         .expect("the gift window's close button");

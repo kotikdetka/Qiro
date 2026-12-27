@@ -12,11 +12,13 @@ crate::ui::screenshot_demo::register_demos![
         app.demo_deleted_page(cx);
     }),
     // The chat menu's box of one chat, over the chats.
-    crate::ui::screenshot_demo::DemoSpec::chat_list("ready-kept-history").setup(|app, _, cx| {
-        app.demo_deleted_page(cx);
-        app.close_settings();
-        app.open_kept_box(qiro::ids::ChatId(11), cx);
-    }),
+    crate::ui::screenshot_demo::DemoSpec::chat_list("ready-kept-history").setup(
+        |app, window, cx| {
+            app.demo_deleted_page(cx);
+            app.close_settings();
+            app.open_kept_box(qiro::ids::ChatId(11), window, cx);
+        }
+    ),
     crate::ui::screenshot_demo::DemoSpec::chat_list("ready-what-changed").setup(|app, _, cx| {
         app.demo_what_changed(cx);
     }),

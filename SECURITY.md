@@ -40,6 +40,7 @@ What this does not protect against: a program that already runs as your user. It
 | --- | --- |
 | Telegram | always, through TDLib, Telegram's own library. With "bypass blocking" on, through Telegram's web servers |
 | GitHub | checks for updates (can be turned off), installs one, downloads an emoji set or a spelling dictionary you picked |
+| qirogram.com | every few minutes: the whole list of Qiro badges, so it never learns whose profile you open. And when you download by a link: that link |
 | lrclib.net | when you open the lyrics of a song: its title, artist and length |
 | The payment provider (Stripe, Smart Glocal) | when you pay a bot with a new card: the card goes to the provider, never to Telegram or to Qiro |
 | cable.ua5v.com, cable.auth.com, or the server your phone names | while you sign in with a passkey from your phone |

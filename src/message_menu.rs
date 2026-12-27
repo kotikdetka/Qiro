@@ -19,6 +19,8 @@ use crate::telegram::envelope::{MessageContent, MessageReadDate};
 /// Sort keys for the rows of the message menu, in Telegram Desktop's order.
 pub mod order {
     pub const OPEN_LINK: u8 = 4;
+    /// Qiro: a video or sound behind the message's link.
+    pub const DOWNLOAD_LINK: u8 = 5;
     pub const REPLY: u8 = 10;
     /// "Reply with timecode" follows Reply on a playing voice message.
     pub const REPLY_TIMECODE: u8 = 11;

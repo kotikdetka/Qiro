@@ -158,6 +158,9 @@ pub struct ChatListState {
     /// Slice CL: chat-list peek preview — the latest `getChatHistory`
     /// result for one unopened chat (`parity:chatlist-chat-preview`).
     pub chat_preview_fetch: HashMap<ChatId, crate::state::fetch::Fetch<Vec<ParsedMessage>>>,
+    /// The pages held of each source of the feed («Лента»), dropped when
+    /// it opens or is refreshed.
+    pub feed: HashMap<ChatId, crate::state::fetch::Fetch<crate::channel_feed::SourcePosts>>,
     /// Chats TDLib placed in the main list as a promotion
     /// (`chatPosition.source`: a proxy sponsor or a public service
     /// announcement), tdesktop's `useTopPromotion`.
@@ -382,6 +385,7 @@ impl ChatListState {
             archive_settings: Default::default(),
             archive_mute: Default::default(),
             chat_preview_fetch: HashMap::new(),
+            feed: HashMap::new(),
             promoted_chats: HashMap::new(),
             psa_labels: crate::promotion::PsaLabels::default(),
             psa_about: crate::psa_about::PsaAbout::default(),

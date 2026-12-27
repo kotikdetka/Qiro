@@ -259,6 +259,8 @@ pub(crate) struct PreferencesUi {
     pub(super) update_state: qiro::updater::UpdateState,
     /// The timer of the next release recheck (`updates.rs`).
     pub(super) update_recheck: Option<Task<()>>,
+    /// The next round of the Qiro badge list (`qiro_badge_ui.rs`).
+    pub(super) badge_refresh: Option<Task<()>>,
     /// The What's New window and the release notes it shows.
     pub(super) whats_new: super::whats_new::WhatsNewUi,
     /// Advanced and experimental settings, the secret codes, the test
@@ -298,6 +300,7 @@ impl PreferencesUi {
                 qiro::updater::UpdateState::Idle
             },
             update_recheck: None,
+            badge_refresh: None,
             whats_new: Default::default(),
             advanced: super::advanced_state::AdvancedUi::new(cx, demo.is_none()),
             emoji_style: Default::default(),

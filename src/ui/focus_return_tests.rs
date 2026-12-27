@@ -115,3 +115,49 @@ fn escape_on_the_sticker_panel_returns_focus_to_the_composer(cx: &mut TestAppCon
     app.update(vcx, |app, _| assert!(!app.sticker_panel_open()));
     assert!(composer_focused(&app, vcx));
 }
+
+/// Enter sends a forward that waits in the bar: the keyboard is the
+/// composer's, not the menu button's that had it before the Forward box.
+/// Escape closes the drawer over the bar and leaves the forward alone.
+#[gpui_kit::test]
+fn a_forward_bar_takes_enter_and_the_drawer_takes_escape(cx: &mut TestAppContext) {
+    let (app, mut vcx) = open_demo(cx);
+    let vcx = &mut vcx;
+    focus_search(&app, vcx);
+    assert!(!composer_focused(&app, vcx));
+    let chat = app.update(vcx, |app, cx| {
+        let session = app.session().expect("the demo's account");
+        let chat = session.open_chat_id().expect("an open chat");
+        let message = qiro::ids::MessageId(101);
+        let draft = qiro::composer::ForwardDraft::from_message(
+            chat,
+            qiro::ids::TopicId::None,
+            message,
+            false,
+        )
+        .expect("a forward");
+        app.show_forward_bar(chat, draft, cx);
+        chat
+    });
+    frames(vcx);
+    assert!(composer_focused(&app, vcx), "Enter is the composer's");
+
+    app.update_in(vcx, |app, window, cx| {
+        app.set_main_menu_open(true, window, cx)
+    });
+    frames(vcx);
+    vcx.simulate_keystrokes("escape");
+    frames(vcx);
+    app.read_with(vcx, |app, _| {
+        assert!(!app.main_menu.stage.is_open(), "the drawer closed");
+        assert_eq!(app.share.forward.bar_shown(), Some(chat), "not the forward");
+    });
+    assert!(composer_focused(&app, vcx));
+
+    vcx.simulate_keystrokes("enter");
+    frames(vcx);
+    app.read_with(vcx, |app, _| {
+        assert!(!app.main_menu.stage.is_open());
+        assert_eq!(app.share.forward.bar_shown(), None, "Enter sent it");
+    });
+}

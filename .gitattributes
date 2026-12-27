@@ -12,3 +12,5 @@ third_party/thorvg/** -text
 # carry a version stamp on their first line, so CRLF on a Windows checkout
 # made every widget refuse to start (#1425).
 third_party/widgets/** -text
+# The speech models, compiled in byte for byte.
+third_party/tinyasr/models/** binary

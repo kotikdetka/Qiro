@@ -6,6 +6,7 @@ use super::shell::round_button;
 use super::track_menu::Spot;
 use super::*;
 use crate::ui::playback::PlaybackKind;
+use crate::ui::player_bar::Words;
 use crate::ui::surface_reveal;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::Input;
@@ -21,7 +22,7 @@ pub(crate) struct Playing {
     pub(super) title: String,
     pub(super) artist: String,
     pub(super) cover: Option<PathBuf>,
-    /// Set for a SoundCloud track.
+    /// Set for a SoundCloud track, and for a song SoundCloud knows.
     pub(super) track: Option<Track>,
     /// Its sound is still on the way.
     pub(super) loading: bool,
@@ -98,11 +99,19 @@ impl QiroApp {
             .track()
             .and_then(|track| track.meta.clone())
             .unwrap_or_else(|| self.track_meta_for(chat, id, PlaybackKind::Audio));
+        let track = self.matched_track(&meta.title, &meta.subtitle, cx);
+        let cover = match (self.island_cover(cx), &track) {
+            (None, Some(track)) => {
+                let art = qiro::soundcloud::sized_artwork(&track.artwork, "t500x500");
+                self.music_cover(&art, cx)
+            }
+            (cover, _) => cover,
+        };
         Some(Playing {
             title: meta.title,
             artist: meta.subtitle,
-            cover: self.island_cover(cx),
-            track: None,
+            cover,
+            track,
             loading: false,
         })
     }
@@ -135,8 +144,14 @@ impl QiroApp {
         // The words stand beside the cover, or under it in a narrow page;
         // with none the cover has the page to itself and says how they do.
         let (words, status) = match self.lyrics_column(cx) {
-            Some((text, true)) => (Some(text), None),
-            Some((text, false)) => (None, Some(text)),
+            Some((text, Words::There)) => (Some(text), None),
+            // No words to come: what plays next has their place.
+            Some((text, Words::Missing))
+                if self.music.side == Side::Closed && self.cloud_plays_on() =>
+            {
+                (Some(self.queue_panel(Side::Queue, Some(text), cx)), None)
+            }
+            Some((text, Words::Missing | Words::Coming)) => (None, Some(text)),
             None => (None, None),
         };
         let now = surface_reveal::now();
@@ -204,6 +219,11 @@ impl QiroApp {
 
     fn big_cover(&mut self, playing: &Playing, side: f32, cx: &mut Context<Self>) -> Div {
         let height = side * COVER_RATIO;
+        // Clear of the spinner in the other corner.
+        let comments = playing
+            .track
+            .as_ref()
+            .and_then(|track| self.track_comments(track, side - 24. - 56., cx));
         let links = playing.track.as_ref().map(|track| {
             self.artist_links(
                 "music-now-artist",
@@ -288,6 +308,7 @@ impl QiroApp {
                             .child(crate::ui::bidi_line::one_line_plain(playing.artist.clone())),
                     }),
             )
+            .children(comments.map(|row| div().absolute().top(px(16.)).left(px(24.)).child(row)))
             .when(playing.loading, |cover| {
                 cover.child(
                     div()
@@ -299,8 +320,25 @@ impl QiroApp {
             })
     }
 
-    /// The queue's column: what plays next, or what played.
-    pub(super) fn queue_panel(&mut self, side: Side, cx: &mut Context<Self>) -> AnyElement {
+    /// Something follows the playing track in SoundCloud's queue.
+    fn cloud_plays_on(&self) -> bool {
+        self.cloud_now().is_some_and(|now| {
+            self.music
+                .queue
+                .tracks
+                .last()
+                .is_some_and(|last| last.id != now.id)
+        })
+    }
+
+    /// The queue's column: what plays next, or what played. In the words'
+    /// place it says why it is there in `instead` of its tabs.
+    pub(super) fn queue_panel(
+        &mut self,
+        side: Side,
+        instead: Option<AnyElement>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let query = self
             .music
             .queue_input
@@ -413,8 +451,9 @@ impl QiroApp {
             .bg(theme.popover)
             .flex()
             .flex_col()
-            .child(
-                div()
+            .child(match instead {
+                Some(text) => div().flex_none().h(px(48.)).flex().child(text),
+                None => div()
                     .flex_none()
                     .pt(px(12.))
                     .px(px(16.))
@@ -447,7 +486,7 @@ impl QiroApp {
                             cx.notify();
                         })),
                     ),
-            )
+            })
             .child(
                 div()
                     .flex_none()

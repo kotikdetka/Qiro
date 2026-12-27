@@ -19,10 +19,9 @@ use crate::telegram::requests::{
     remove_top_chat, report_chat_sponsored_message, report_sponsored_chat,
     report_video_message_advertisement, search_chat_members, search_chat_messages,
     search_chat_messages_from, search_chats, search_chats_on_server, search_messages_filter_json,
-    search_messages_filtered, search_public_chats, search_public_messages_by_tag,
-    search_public_posts, search_recently_found_chats, set_option_boolean,
-    toggle_has_sponsored_messages_enabled, view_messages, view_sponsored_chat,
-    view_video_message_advertisement,
+    search_public_chats, search_public_messages_by_tag, search_public_posts,
+    search_recently_found_chats, set_option_boolean, toggle_has_sponsored_messages_enabled,
+    view_messages, view_sponsored_chat, view_video_message_advertisement,
 };
 
 mod chat_search;
@@ -289,13 +288,8 @@ impl<S: JsonSender> ConnectDriver<S> {
         let public_extra = self
             .session
             .request_search(RequestPurpose::SearchPublicChats);
-        let filters = self.current_message_filters();
-        if let Err(err) = self.sender.send_json(&search_messages_filtered(
-            messages_extra,
-            trimmed,
-            SEARCH_LIMIT,
-            &filters,
-        )) {
+        let json = self.messages_page(messages_extra, trimmed, "");
+        if let Err(err) = self.sender.send_json(&json) {
             self.abort_typed_search(chats_extra, messages_extra, public_extra);
             return Err(err);
         }

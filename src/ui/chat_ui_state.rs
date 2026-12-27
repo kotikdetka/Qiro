@@ -318,6 +318,9 @@ pub(crate) struct ChatUi {
     /// Text a chat open handed over without a window at hand, for this
     /// chat's composer (`QiroApp::apply_compose_after_open`).
     pub(super) compose_after_open: Option<String>,
+    /// A forward bar was just put up: the composer takes the keyboard at
+    /// the next frame, so Enter sends it.
+    pub(super) focus_composer: bool,
     /// A Send in a bot's "All" view waiting for its new thread.
     pub(super) bot_thread: super::composer::bot_thread::BotThreadStart,
     /// Same-chat reply draft (tdesktop `FieldHeader::replyToMessage`).

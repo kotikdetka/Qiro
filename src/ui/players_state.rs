@@ -56,6 +56,17 @@ impl Volume {
     /// The quietest audible level; anything below is mute.
     const FLOOR: f32 = 0.01;
 
+    /// The level kept in the settings; a file saying 0 or over 100 is held
+    /// to what the slider can say.
+    pub(crate) fn from_percent(percent: u8) -> Self {
+        Self::Level(f32::from(percent.clamp(1, 100)) / 100.)
+    }
+
+    /// What the settings keep: the audible level, rounded to a percent.
+    pub(crate) fn percent(self) -> u8 {
+        (self.last_audible() * 100.).round().clamp(1., 100.) as u8
+    }
+
     /// What the output plays at, 0.0 to 1.0.
     pub(crate) fn level(self) -> f32 {
         match self {

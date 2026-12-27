@@ -5,11 +5,13 @@
 
 use super::super::QiroApp;
 use super::super::settings_window::rows::card_note;
-use super::deleted_page::LISTED;
+use super::deleted_page::{LISTED, holds};
+use crate::ui::chrome::list_parts::search_field;
 use crate::ui::media_panel::{segment_pill, segment_track};
 use crate::ui::shell::{DialogKind, QiroShell, dialog_title, one_shot_dialog_content};
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::dialog::Dialog;
+use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::*;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -32,14 +34,38 @@ pub(in crate::ui) struct KeptBox {
     chat: ChatId,
     tab: Kept,
     listed: usize,
+    search: Entity<InputState>,
 }
 
 impl QiroApp {
-    pub(in crate::ui) fn open_kept_box(&mut self, chat: ChatId, cx: &mut Context<Self>) {
+    pub(in crate::ui) fn open_kept_box(
+        &mut self,
+        chat: ChatId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let search = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(tr(keys::Q_EXTRAS_SECTION_SEARCH))
+                .search_field()
+        });
+        let scope = self.windows.scope;
+        cx.subscribe(&search, move |this, _, event: &InputEvent, cx| {
+            if let InputEvent::Change = event {
+                this.in_window_scope(scope, cx, |this, cx| {
+                    if let Some(open) = this.message_ui.kept_box.as_mut() {
+                        open.listed = LISTED;
+                    }
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
         self.message_ui.kept_box = Some(KeptBox {
             chat,
             tab: Kept::Deleted,
             listed: LISTED,
+            search,
         });
         cx.notify();
     }
@@ -64,7 +90,9 @@ impl QiroApp {
                 return dialog.on_close(on_close);
             };
             let (tab, listed) = (open.tab, open.listed);
-            let copies = match tab {
+            let search = open.search.clone();
+            let query = search.read(cx).value().trim().to_lowercase();
+            let mut copies = match tab {
                 Kept::Edited => qiro::kept_history::edits_in(open.chat.0),
                 Kept::AnyChat | Kept::Deleted => {
                     let mut copies = qiro::kept_history::deleted_copies();
@@ -72,6 +100,7 @@ impl QiroApp {
                     copies
                 }
             };
+            copies.retain(|copy| query.is_empty() || holds(copy, &query));
             let more = copies.len() > listed;
             let empty = copies.is_empty();
             let cards: Vec<_> = copies
@@ -101,9 +130,21 @@ impl QiroApp {
                 .flex_col()
                 .gap(px(8.))
                 .child(tabs)
+                .child(search_field(
+                    Input::new(&search)
+                        .id("kept-search")
+                        .cleanable(true)
+                        .aria_label(tr(keys::Q_EXTRAS_SECTION_SEARCH)),
+                    this.chrome_metrics(),
+                ))
                 .children(cards)
                 .when(empty, |this| {
-                    this.child(card_note(tr(keys::Q_EXTRAS_KEPT_NONE), cx))
+                    let note = if query.is_empty() {
+                        keys::Q_EXTRAS_KEPT_NONE
+                    } else {
+                        keys::Q_MEDIA_NO_RESULTS
+                    };
+                    this.child(card_note(tr(note), cx))
                 })
                 .when(more, |this| {
                     this.child(

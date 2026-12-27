@@ -55,6 +55,12 @@ pub struct MediaPrefs {
     #[serde(flatten, default)]
     pub media_grouping: MediaGrouping,
     pub hq_round_videos: bool,
+    /// Voice messages are recognized on this device (`crate::speech`).
+    #[serde(default = "default_true")]
+    pub device_speech: bool,
+    /// New ones without a press.
+    #[serde(default = "default_true")]
+    pub device_speech_new: bool,
     pub prefer_video_mode: bool,
     #[serde(default)]
     pub data_saver: bool,
@@ -114,6 +120,8 @@ impl Default for MediaPrefs {
             recent_emoji: Vec::new(),
             media_grouping: MediaGrouping::AlwaysGrouped,
             hq_round_videos: false,
+            device_speech: true,
+            device_speech_new: true,
             prefer_video_mode: false,
             data_saver: false,
             auto_download: AutoDownloadPrefs::default(),

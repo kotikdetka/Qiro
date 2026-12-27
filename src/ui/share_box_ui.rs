@@ -11,7 +11,7 @@ use super::app::QiroApp;
 use crate::ui::composer_sends::SendOnce;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::*;
-use qiro::composer::ComposerSnapshot;
+use qiro::composer::{ComposerSnapshot, ForwardDraft};
 use qiro::ids::ChatId;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::share_box::{ChatSend, ShareSend, share_done_label};
@@ -303,6 +303,16 @@ impl QiroApp {
             && self.session().and_then(|s| s.open_chat_id()) == Some(dest)
     }
 
+    /// What the bar's Send forwards: into the forum topic open now, whichever
+    /// was open when the messages were picked.
+    pub(super) fn forward_bar_draft(&self, dest: ChatId) -> Option<ForwardDraft> {
+        let mut draft = self.forward_draft()?;
+        if let qiro::ids::TopicId::Forum { forum_topic_id } = self.open_topic_id(dest) {
+            draft.topic_id = i32::try_from(forum_topic_id).ok();
+        }
+        Some(draft)
+    }
+
     /// Composer Send with the forward bar up: the typed text goes first as a
     /// normal message, then the forward (tdesktop sends the comment before
     /// the forwarded messages).
@@ -313,8 +323,10 @@ impl QiroApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (Some(dest), Some(draft)) = (self.share.forward.bar_shown(), self.forward_draft())
-        else {
+        let Some(dest) = self.share.forward.bar_shown() else {
+            return;
+        };
+        let Some(draft) = self.forward_bar_draft(dest) else {
             return;
         };
         if let Some(note) = self.share_dest_refusal(dest, cx) {

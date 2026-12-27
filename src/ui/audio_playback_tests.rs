@@ -34,6 +34,41 @@ fn open_app(cx: &mut TestAppContext) -> (Entity<QiroApp>, VisualTestContext) {
     (app, vcx)
 }
 
+/// A song the search found plays from the list, and the player goes on down
+/// that list: here to a song of another chat with the same message id, whose
+/// history is not loaded, and back. A second press pauses.
+#[gpui_kit::test]
+fn a_found_song_plays_and_the_found_list_goes_on(cx: &mut TestAppContext) {
+    use qiro::ids::ChatMessage;
+    use qiro::playlist::Step;
+    let (app, mut vcx) = open_app(cx);
+    let other = ChatMessage::new(ChatId(12), DEMO_SONG);
+    let first = ChatMessage::new(DEMO_CHAT, DEMO_SONG);
+    app.update(&mut vcx, |app, cx| {
+        app.close_player(cx);
+        app.demo_found_songs();
+        let before = app.open_chat_id();
+        app.press_found_song(DEMO_CHAT, DEMO_SONG, cx);
+        assert_eq!(app.active_playback_key(), Some(first));
+        assert!(app.is_playing());
+        assert_eq!(app.open_chat_id(), before, "the chat shown stays");
+        app.player_step(Step::Next, cx);
+        assert_eq!(app.active_playback_key(), Some(other));
+        let title = |app: &QiroApp| {
+            let meta = app.playback.active.track().and_then(|t| t.meta.as_ref());
+            meta.map(|meta| meta.title.clone())
+        };
+        assert_eq!(title(app).as_deref(), Some("Morning Train"));
+        app.press_found_song(other.chat, other.message, cx);
+        assert!(!app.is_playing(), "a second press pauses");
+        app.player_step(Step::Previous, cx);
+        assert_eq!(app.active_playback_key(), Some(first));
+        // A song pressed in a chat leaves the found list.
+        app.toggle_audio_playback(DEMO_CHAT, MessageId(802), qiro::ids::FileId(103), 45., cx);
+        assert!(app.playback.player.found.is_empty());
+    });
+}
+
 /// The real build path, held open: the row shows Pause at the asked
 /// position, and nothing on it changes however long the file takes.
 #[gpui_kit::test]

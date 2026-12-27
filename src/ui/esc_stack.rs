@@ -51,6 +51,11 @@ pub(super) static ESC_LAYERS: &[EscLayer] = &[
         }
     ),
     layer!(
+        "main-menu",
+        |app| app.main_menu.stage.is_open(),
+        |app, window, cx| app.set_main_menu_open(false, window, cx)
+    ),
+    layer!(
         "link-popup",
         |app| app.chat_ui.link_popup.is_some(),
         |app, _, cx| {
@@ -652,6 +657,9 @@ mod dispatch_tests {
                     position: point(px(10.), px(10.)),
                     link: qiro::text::LinkTarget::Mention("@x".into()),
                 });
+            }),
+            ("main-menu", |app, window, cx| {
+                app.set_main_menu_open(true, window, cx);
             }),
             ("context-menus", |app, _, _| {
                 app.message_ui.menu.open_archive(point(px(10.), px(10.)));

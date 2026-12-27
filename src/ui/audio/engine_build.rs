@@ -217,7 +217,7 @@ pub(super) struct Building {
 
 /// Tells the build thread nobody waits for it any more (a stop, a newer
 /// start), so it skips the seek scan and the player.
-pub(super) struct CancelOnDrop(pub(super) Arc<AtomicBool>);
+pub(in crate::ui) struct CancelOnDrop(pub(in crate::ui) Arc<AtomicBool>);
 
 impl Drop for CancelOnDrop {
     fn drop(&mut self) {

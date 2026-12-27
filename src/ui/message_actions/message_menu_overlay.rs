@@ -641,6 +641,21 @@ impl QiroApp {
                 }
             );
         }
+        if let Some(link) = self.menu_media_link(&message.content) {
+            item!(
+                order::DOWNLOAD_LINK,
+                gpui_kit::assets::IconName::Download,
+                "menu-download-link",
+                tr(keys::Q_EXTRAS_LINK_TITLE),
+                this,
+                _window,
+                cx,
+                {
+                    this.close_message_menu();
+                    this.open_link_box(link.clone(), cx);
+                }
+            );
+        }
         if !qiro::kept_history::edits_of(chat_id.0, message_id.0).is_empty() {
             item!(
                 order::WHAT_CHANGED,

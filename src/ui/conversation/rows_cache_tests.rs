@@ -180,6 +180,26 @@ fn a_sender_rename_patches_only_that_senders_row(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn big_emoji_stand_without_the_senders_name(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx, "ready-chats");
+    let vcx = &mut vcx;
+    open_group(&app, vcx);
+    let send = |id: i64, user: i64, text: &str| {
+        format!(
+            r#"{{"@type":"updateNewMessage","message":{{"id":{id},"chat_id":31,"sender_id":{{"@type":"messageSenderUser","user_id":{user}}},"is_outgoing":false,"date":1790631900,"content":{{"@type":"messageText","text":{{"@type":"formattedText","text":"{text}","entities":[]}}}}}}}}"#
+        )
+    };
+    let (emoji, mixed) = (send(204, 21, "😂😂"), send(205, 22, "😂 ok"));
+    apply(&app, vcx, &[&emoji, &mixed]);
+    assert_eq!(sender_name(&app, vcx, 204), None);
+    assert_eq!(sender_name(&app, vcx, 205).as_deref(), Some("Bob"));
+    let avatar = app.read_with(vcx, |app, _| {
+        single(app, 204).and_then(|row| row.chrome.sender_avatar.clone())
+    });
+    assert_eq!(avatar.map(|(name, _)| name).as_deref(), Some("Ann"));
+}
+
+#[gpui_kit::test]
 fn a_read_receipt_patches_the_outgoing_row(cx: &mut TestAppContext) {
     let (app, mut vcx) = new_app(cx, "ready-chats");
     let vcx = &mut vcx;

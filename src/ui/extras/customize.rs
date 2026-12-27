@@ -21,8 +21,68 @@ impl QiroApp {
             .flex_col()
             .gap(px(crate::ui::settings_window::rows::CARD_GAP))
             .child(self.customize_look(cx))
+            .child(self.customize_music(cx))
             .child(self.customize_chats(cx))
             .into_any_element()
+    }
+
+    /// «Музыка»: what the full-screen player shows.
+    fn customize_music(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let trending = switch_row_icon(
+            "customize-hide-trending",
+            Some(IconName::TrendingUp),
+            tr(keys::Q_EXTRAS_HIDE_TRENDING),
+            Some(tr(keys::Q_EXTRAS_HIDE_TRENDING_ABOUT)),
+            self.chat_prefs.hide_trending,
+            Some(super::default_of(|c, on| c.hide_trending = on)),
+            cx.listener(|this, &on, _, cx| {
+                this.set_chat_prefs(cx, |c| c.hide_trending = on);
+                this.rebuild_music(cx);
+            }),
+            cx,
+        );
+        let comments = switch_row_icon(
+            "customize-track-comments",
+            Some(IconName::MessageCircle),
+            tr(keys::Q_EXTRAS_TRACK_COMMENTS),
+            Some(tr(keys::Q_EXTRAS_TRACK_COMMENTS_ABOUT)),
+            self.chat_prefs.track_comments,
+            Some(super::default_of(|c, on| c.track_comments = on)),
+            cx.listener(|this, &on, _, cx| this.set_chat_prefs(cx, |c| c.track_comments = on)),
+            cx,
+        );
+        let island = switch_row_icon(
+            "customize-player-island",
+            Some(IconName::Music),
+            tr(keys::Q_EXTRAS_PLAYER_ISLAND),
+            Some(tr(keys::Q_EXTRAS_PLAYER_ISLAND_ABOUT)),
+            self.chat_prefs.player_island,
+            Some(super::default_of(|c, on| c.player_island = on)),
+            cx.listener(|this, &on, _, cx| this.set_chat_prefs(cx, |c| c.player_island = on)),
+            cx,
+        );
+        let autoplay = switch_row_icon(
+            "customize-autoplay-next",
+            Some(IconName::ListMusic),
+            tr(keys::Q_EXTRAS_AUTOPLAY_NEXT),
+            Some(tr(keys::Q_EXTRAS_AUTOPLAY_NEXT_ABOUT)),
+            self.chat_prefs.autoplay_next,
+            Some(super::default_of(|c, on| c.autoplay_next = on)),
+            cx.listener(|this, &on, _, cx| this.set_chat_prefs(cx, |c| c.autoplay_next = on)),
+            cx,
+        );
+        self.pref_group(
+            "customize-reset-music",
+            keys::Q_MEDIA_SHARED_TAB_MUSIC,
+            vec![island, autoplay, trending, comments],
+            &[
+                |c, on| c.player_island = on,
+                |c, on| c.autoplay_next = on,
+                |c, on| c.hide_trending = on,
+                |c, on| c.track_comments = on,
+            ],
+            cx,
+        )
     }
 
     /// «Чаты»: the dot commands (mokaGram `commands.enabled`).
@@ -44,12 +104,31 @@ impl QiroApp {
             &[|c, on| c.commands.enabled = on],
             cx,
         );
+        let row = switch_row_icon(
+            "customize-link-downloads",
+            Some(IconName::Download),
+            tr(keys::Q_EXTRAS_LINK_DOWNLOADS),
+            Some(tr(keys::Q_EXTRAS_LINK_DOWNLOADS_ABOUT)),
+            self.chat_prefs.link_downloads,
+            Some(super::default_of(|c, on| c.link_downloads = on)),
+            cx.listener(|this, &on, _, cx| this.set_chat_prefs(cx, |c| c.link_downloads = on)),
+            cx,
+        );
+        let links = self.pref_group(
+            "customize-reset-links",
+            keys::Q_EXTRAS_LINKS,
+            vec![row],
+            &[|c, on| c.link_downloads = on],
+            cx,
+        );
         div()
             .flex()
             .flex_col()
             .gap_2()
             .child(card)
             .child(card_note(tr(keys::Q_EXTRAS_DOT_COMMANDS_LIST), cx))
+            .child(links)
+            .child(card_note(tr(keys::Q_EXTRAS_LINK_ABOUT), cx))
             .into_any_element()
     }
 

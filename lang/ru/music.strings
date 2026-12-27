@@ -82,3 +82,13 @@
 "qro_music_track" = "Трек";
 "qro_music_similar_artists" = "Похожие исполнители";
 "qro_music_search_empty" = "Введите название трека или исполнителя";
+"qro_music_discography" = "Дискография";
+"qro_music_all_releases" = "Все релизы";
+"qro_music_singles_and_eps" = "Синглы и EP";
+"qro_music_no_releases" = "Нет релизов";
+"qro_music_source" = "Источник музыки";
+"qro_music_source_pick" = "Выбрать чат";
+"qro_music_source_chat" = "Чат: {name}";
+"qro_music_source_all" = "Искать во всех чатах";
+"qro_music_source_pin" = "Закрепить источник";
+"qro_music_source_unpin" = "Открепить источник";

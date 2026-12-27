@@ -11,5 +11,6 @@ poll:watch_disk_space the disk poll (src/ui/disk_state.rs): free space has no ch
 poll:QiroApp::arm_notify_clock the OS idle clock has no change event; tdesktop polls it at 300 ms, and it is polled only while a notification waits for input
 poll:QiroApp::arm_swipe_beat the swipe-to-reply beat re-arms on a fixed step while a swipe is in progress and ends with the gesture; follow-up: rework to run from the gesture/frame clock
 poll:QiroApp::arm_update_recheck the update check re-arms every few hours (`RECHECK_EVERY`); the task is held in `preferences.update_recheck` and ends with the app; follow-up: rework to wait from a stored next-check deadline
+poll:QiroApp::keep_badges_fresh the badge list is asked for every few minutes (`REFRESH_EVERY`): the server has no push; the task is held in `preferences.badge_refresh` and ends with the app
 poll:QiroApp::clock_task the frame clock: it ticks at the frame pace only while something asked for an animation tick, and the task is held by the clock; follow-up: rework to confirm and test that it stops when idle
 poll:QiroApp::ensure_sticker_closer the sticker player's closer waits for the next drawn frame or the next close deadline, re-arms, and stops when no clip is open; the player's `closer` stage holds it; follow-up: rework to close on the event or deadline that ends the sticker

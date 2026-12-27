@@ -2,7 +2,7 @@
 
 use super::http::{API, PUBLIC_API, safe_url};
 use super::parse::{self, items};
-use super::{Album, Artist, Category, Client, Found, ReleaseKind, Result, Track};
+use super::{Album, Artist, Category, Client, CommentPage, Found, ReleaseKind, Result, Track};
 use crate::json_access::JsonExt as _;
 use serde_json::Value;
 use std::collections::HashSet;
@@ -139,6 +139,25 @@ impl Client {
             .collect())
     }
 
+    /// A page of the track's comments by their moment: the first, or `next`
+    /// of the one before.
+    pub fn comments(&self, id: &str, next: Option<&str>) -> Result<CommentPage> {
+        let url = format!("{API}/tracks/{id}/comments");
+        let page = match next {
+            Some(next) => self.json(next, &[])?,
+            None => self.json(
+                &url,
+                &[
+                    ("limit", "200"),
+                    ("sort", "track-timestamp"),
+                    ("threaded", "0"),
+                    PAGE,
+                ],
+            )?,
+        };
+        Ok(comment_page(&page, &url))
+    }
+
     /// The tracks everybody plays now.
     pub fn trending(&self) -> Result<Vec<Track>> {
         let page = self.json(
@@ -254,15 +273,10 @@ impl Client {
 
     /// A list and its `next_href` pages, each on the same host and path.
     pub(super) fn pages(&self, url: String, query: &[(&str, &str)]) -> Result<Vec<Value>> {
-        let place = |url: &str| url.split('?').next().map(str::to_string);
         let mut page = self.json(&url, query)?;
         let mut pages = Vec::new();
         loop {
-            let next = page
-                .at("next_href")
-                .as_str()
-                .filter(|next| safe_url(next) && place(next) == place(&url))
-                .map(str::to_string);
+            let next = next_of(&page, &url);
             pages.push(page);
             match next {
                 Some(next) if pages.len() < MAX_PAGES => {
@@ -280,6 +294,22 @@ impl Client {
             Err(super::Error::Forbidden) => self.pages(format!("{API}{v2}"), &query),
             answer => answer,
         }
+    }
+}
+
+/// The next page of the list at `url`, on the same host and path only.
+fn next_of(page: &Value, url: &str) -> Option<String> {
+    let place = |url: &str| url.split('?').next().map(str::to_string);
+    page.at("next_href")
+        .as_str()
+        .filter(|next| safe_url(next) && place(next) == place(url))
+        .map(str::to_string)
+}
+
+pub(super) fn comment_page(page: &Value, url: &str) -> CommentPage {
+    CommentPage {
+        comments: items(page).filter_map(parse::comment).collect(),
+        next: next_of(page, url),
     }
 }
 

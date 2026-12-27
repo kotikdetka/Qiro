@@ -129,10 +129,8 @@ pub(super) fn transcribe_button(
                         .text_color(accent),
                 )
                 .tooltip(|window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(tr(
-                        keys::Q_AV_SEND_SPEECH_RECOGNITION_REQUEST_TO,
-                    ))
-                    .build(window, cx)
+                    gpui_kit::component::tooltip::Tooltip::new(tr(keys::Q_AV_TRANSCRIBE))
+                        .build(window, cx)
                 })
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.request_transcription(chat_id, message_id, cx);
@@ -153,6 +151,8 @@ pub(in crate::ui) fn voice_note_row(
     // row's width) and the time footer's width, 0 when hidden.
     room: crate::ui::history::bubble_width::BubbleRoom,
     info_width: i32,
+    // Whether the row may offer the message's text.
+    transcribe: bool,
     cx: &mut Context<QiroApp>,
 ) -> AnyElement {
     let file_id = note.file_id;
@@ -210,10 +210,11 @@ pub(in crate::ui) fn voice_note_row(
         FontWeight::NORMAL,
         0,
     );
-    let offer = matches!(
-        note.transcription,
-        None | Some(SpeechRecognition::Pending { .. })
-    );
+    let offer = transcribe
+        && matches!(
+            note.transcription,
+            None | Some(SpeechRecognition::Pending { .. })
+        );
     let pending = matches!(note.transcription, Some(SpeechRecognition::Pending { .. }));
     let width = crate::ui::history::bubble_width::voice_row_width(
         status_width,

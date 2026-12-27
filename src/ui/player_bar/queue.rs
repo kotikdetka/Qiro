@@ -50,8 +50,8 @@ fn saved_source(track: &ProfileAudio) -> TrackSource {
 }
 
 impl QiroApp {
-    /// A message by id: of the loaded history, else of the list the player
-    /// asked for.
+    /// A message by id: of the loaded history, else of the lists the
+    /// player goes through.
     pub(in crate::ui) fn track_message(
         &self,
         chat: ChatId,
@@ -65,14 +65,55 @@ impl QiroApp {
         if history.is_some_and(|h| h.is_tombstone(id)) {
             return None;
         }
-        session
-            .media
-            .player_tracks
-            .as_ref()
-            .filter(|tracks| tracks.chat == chat)?
-            .messages()
+        let asked = session.media.player_tracks.as_ref();
+        asked
+            .filter(|tracks| tracks.chat == chat)
+            .into_iter()
+            .flat_map(|tracks| tracks.messages())
+            .chain(&self.playback.player.found)
+            .find(|message| message.chat_id == chat && message.id == id)
+    }
+
+    /// Where `key` stands in the found list the player goes through.
+    fn found_at(&self, key: ChatMessage) -> Option<usize> {
+        self.playback
+            .player
+            .found
             .iter()
-            .find(|message| message.id == id)
+            .position(|song| song.chat_id == key.chat && song.id == key.message)
+    }
+
+    /// A press on a song the search found: it plays, and the found list
+    /// around it, songs of any chats, is what the player goes on with. On
+    /// the song in the player it is pause and play.
+    pub(in crate::ui) fn press_found_song(
+        &mut self,
+        chat: ChatId,
+        id: MessageId,
+        cx: &mut Context<Self>,
+    ) {
+        if self.active_playback_key() == Some(ChatMessage::new(chat, id))
+            && (self.has_sound() || self.waits_for_sound())
+        {
+            self.toggle_active_playback(cx);
+            return;
+        }
+        let Some(session) = self.session() else {
+            return;
+        };
+        let found = session
+            .search
+            .search
+            .messages
+            .iter()
+            .filter(|hit| matches!(hit.content, MessageContent::Audio(_)))
+            .map(|hit| hit.clone().into_history())
+            .collect();
+        self.playback.player.found = found;
+        self.restart_shuffle();
+        if let Some(source) = self.track_source(chat, id) {
+            self.go_to_track(chat, id, source, cx);
+        }
     }
 
     fn saved_tracks(&self) -> impl Iterator<Item = (i64, &[ProfileAudio])> {
@@ -303,12 +344,22 @@ impl QiroApp {
                 // the newest song of a chat has a next one too. By itself
                 // the player stops where the user started it. A SoundCloud
                 // queue asks for more instead.
+                let found = self.found_at(from);
                 let round = player.repeat == RepeatMode::Off
                     && step == Step::Next
                     && player.order != OrderMode::Shuffle
                     && !crate::ui::music::is_cloud_message(from.message);
+                // Found songs go by their places: message ids of different
+                // chats may be the same.
+                let (ids, chat, current) = match found {
+                    Some(at) => {
+                        let places = 0..player.found.len() as i64;
+                        (places.collect(), ChatId(0), at as i64)
+                    }
+                    None => (self.song_ids(from.chat, from.message), from.chat, current),
+                };
                 let mv = Move {
-                    chat: from.chat,
+                    chat,
                     current,
                     step,
                     auto,
@@ -322,9 +373,14 @@ impl QiroApp {
                 // The same pick for the same track, so the one fetched
                 // ahead is the one that plays.
                 let seed = self.playback.player.shuffle_seed ^ current.unsigned_abs();
-                let ids = self.song_ids(from.chat, from.message);
-                playlist::next_track(&ids, mv, shuffle, |n| scattered(seed, n))
-                    .filter(|next| !(round && auto && *next == self.run_start(from).message.0))
+                let next = playlist::next_track(&ids, mv, shuffle, |n| scattered(seed, n))?;
+                let next = if found.is_some() {
+                    let song = player.found.get(usize::try_from(next).ok()?)?;
+                    ChatMessage::new(song.chat_id, song.id)
+                } else {
+                    ChatMessage::new(from.chat, MessageId(next))
+                };
+                return Some(next).filter(|next| !(round && auto && *next == self.run_start(from)));
             }
         };
         next.map(|id| ChatMessage::new(from.chat, MessageId(id)))
@@ -346,6 +402,7 @@ impl QiroApp {
         let reverse = !voice && self.playback.player.order == OrderMode::Reverse;
         let beside = next.is_some_and(|next| (next.message.0 < key.message.0) == reverse);
         !beside
+            && self.found_at(key).is_none()
             && self.session().is_some_and(|session| {
                 session.connection == qiro::telegram::envelope::ConnectionState::Ready
                     && session.media.player_tracks.as_ref().is_some_and(|tracks| {
@@ -410,9 +467,10 @@ impl QiroApp {
         let near = self.tracks_near();
         if self.playing_cloud_track() {
             let mut shuffle = self.playback.player.shuffle.clone();
-            if self
-                .neighbor(PlaybackKind::Audio, key, Step::Next, false, &mut shuffle)
-                .is_none()
+            if self.chat_prefs.autoplay_next
+                && self
+                    .neighbor(PlaybackKind::Audio, key, Step::Next, false, &mut shuffle)
+                    .is_none()
             {
                 self.ask_cloud_more(Then::Stay, cx);
             }
@@ -462,7 +520,10 @@ impl QiroApp {
 
     /// The track that starts has its neighbours asked for.
     pub(super) fn ask_player_tracks(&mut self) {
-        let Some(key) = self.active_playback_key().filter(|key| key.message.0 > 0) else {
+        let Some(key) = self
+            .active_playback_key()
+            .filter(|key| key.message.0 > 0 && self.found_at(*key).is_none())
+        else {
             return;
         };
         let voice = self.active_playback_kind() == PlaybackKind::Voice;
@@ -599,7 +660,9 @@ impl QiroApp {
                 self.play_message(next.chat, next.message, cx);
             }
             None if kind == PlaybackKind::Voice => self.return_held_song(cx),
-            None if self.playing_cloud_track() => self.ask_cloud_more(Then::Play, cx),
+            None if self.playing_cloud_track() && self.chat_prefs.autoplay_next => {
+                self.ask_cloud_more(Then::Play, cx);
+            }
             None => {}
         }
     }

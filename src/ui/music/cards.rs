@@ -22,6 +22,25 @@ const SLIDE_MS: u64 = 320;
 /// The page's side margin (`BoxParts::kOuterSide`).
 pub(super) const SIDE: f32 = 14.;
 
+/// A choice among a few over a list.
+pub(super) fn chip(label: &'static str, on: bool, theme: &Theme) -> Stateful<Div> {
+    let over = theme.secondary_hover;
+    div()
+        .id(label)
+        .h(px(32.))
+        .px(px(12.))
+        .rounded(px(16.))
+        .flex()
+        .items_center()
+        .text_size(px(14.))
+        .cursor_pointer()
+        .role(Role::Button)
+        .bg(if on { theme.secondary } else { theme.popover })
+        .when(on, |chip| chip.text_color(theme.primary))
+        .hover(move |s| s.bg(over))
+        .child(label)
+}
+
 /// One card.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Card {

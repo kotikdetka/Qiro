@@ -823,6 +823,10 @@ impl Session {
             }
             ids.extend(crate::bot_verification::leading_icon(me.verification));
         }
+        // The Qiro badges of the people this account knows.
+        ids.extend(crate::qiro_badge::emoji_of(|id| {
+            self.users.contains_key(&id)
+        }));
         // The rows of a chat's recent actions.
         for log in self.groups.event_logs.values() {
             if let crate::state::ChatEventLogFetch::Loaded(page) = &log.fetch {

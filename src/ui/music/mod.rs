@@ -24,22 +24,27 @@ use std::sync::Arc;
 mod account;
 mod aura;
 mod cards;
+mod comments;
 mod covers;
 #[cfg(feature = "demo-capture")]
 mod demo;
 mod login;
+mod matched;
 mod now;
 mod pages;
 pub(in crate::ui) mod palette;
 mod play;
 mod rows;
 mod shell;
+mod source;
 #[cfg(test)]
 mod tests;
 mod track_menu;
 
 pub(crate) use now::Playing;
 pub(in crate::ui) use play::{Then, is_cloud_message};
+pub(in crate::ui) use rows::cover_mark;
+pub(in crate::ui) use source::MusicSourceBox;
 
 /// How long the search waits for more typing (`runSearch`).
 const SEARCH_DELAY: std::time::Duration = std::time::Duration::from_millis(400);
@@ -172,6 +177,8 @@ pub(super) struct Place {
     token: u64,
     pub(super) page: Page,
     pub(super) detail: Fetch<Detail>,
+    /// Which releases an artist's page lists.
+    pub(super) releases: pages::Releases,
     scroll: ListOffset,
 }
 
@@ -181,6 +188,7 @@ impl Place {
             token,
             page,
             detail: Fetch::Idle,
+            releases: pages::Releases::default(),
             scroll: ListOffset::default(),
         }
     }
@@ -210,6 +218,33 @@ pub(super) struct Search {
     pub(super) found: Fetch<SearchPage>,
     /// The page after the ones in `found`.
     more: Fetch<()>,
+    /// The kinds the search for `kinds_of` found among everything.
+    pub(super) kinds: Vec<Category>,
+    kinds_of: String,
+}
+
+impl Search {
+    /// What a search among everything for `query` found, by kind.
+    fn note_kinds(&mut self, query: String) {
+        let (Category::All, Fetch::Ready(page)) = (self.category, &self.found) else {
+            return;
+        };
+        self.kinds.clear();
+        for found in &page.found {
+            let kind = match found {
+                Found::Track(_) => Category::Tracks,
+                Found::Album(album) if album.kind == qiro::soundcloud::ReleaseKind::Playlist => {
+                    Category::Playlists
+                }
+                Found::Album(_) => Category::Albums,
+                Found::Artist(_) => Category::Artists,
+            };
+            if !self.kinds.contains(&kind) {
+                self.kinds.push(kind);
+            }
+        }
+        self.kinds_of = query;
+    }
 }
 
 /// Whether the player covers the window.
@@ -247,6 +282,8 @@ pub(in crate::ui) struct MusicUi {
     queue: play::Queue,
     covers: covers::Covers,
     tints: palette::Tints,
+    comments: comments::Comments,
+    matches: matched::Matches,
     /// How much the words stand beside the cover, 0 to 1.
     words: crate::ui::motion::Glide,
     shelves: cards::Shelves,
@@ -304,6 +341,8 @@ impl MusicUi {
             queue: play::Queue::default(),
             covers: covers::Covers::default(),
             tints: palette::Tints::default(),
+            comments: comments::Comments::default(),
+            matches: matched::Matches::default(),
             words: crate::ui::motion::Glide::settled(
                 0.,
                 std::time::Instant::now(),
@@ -611,6 +650,10 @@ impl QiroApp {
             return;
         }
         let category = self.music.search.category;
+        let asked = query.clone();
+        if category != Category::All && self.music.search.kinds_of != query {
+            self.music.search.kinds.clear();
+        }
         let client = self.music_client();
         let task = self.spawn_screen(cx, async move |this, cx| {
             cx.background_executor().timer(wait).await;
@@ -625,6 +668,7 @@ impl QiroApp {
                     Ok(page) => Fetch::Ready(page),
                     Err(error) => Fetch::Failed(error_text(&error)),
                 };
+                this.music.search.note_kinds(asked);
                 this.rebuild_music(cx);
             })
             .ok();
@@ -648,8 +692,11 @@ impl QiroApp {
         let category = self.music.search.category;
         let task = self.ask_cloud(
             cx,
-            move |client| client.search(&query, category, offset),
-            |this, answer, cx| {
+            {
+                let query = query.clone();
+                move |client| client.search(&query, category, offset)
+            },
+            move |this, answer, cx| {
                 this.music.search.more = match answer {
                     Ok(page) => {
                         if let Fetch::Ready(shown) = &mut this.music.search.found {
@@ -665,6 +712,7 @@ impl QiroApp {
                     // The rest stays unasked until the query changes.
                     Err(error) => Fetch::Failed(error_text(&error)),
                 };
+                this.music.search.note_kinds(query);
                 this.rebuild_music(cx);
             },
         );

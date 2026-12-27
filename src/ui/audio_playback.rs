@@ -593,7 +593,7 @@ impl QiroApp {
     }
 
     /// View model for one audio/voice row's seek bar.
-    pub(super) fn seek_bar_view(
+    pub(in crate::ui) fn seek_bar_view(
         &self,
         chat_id: ChatId,
         message_id: MessageId,
@@ -718,6 +718,11 @@ impl QiroApp {
             }
             cx.notify();
             return;
+        }
+        // Another song pressed in a chat ends the found list; the same one is
+        // its download landing.
+        if self.active_playback_key() != Some(ChatMessage::new(chat_id, message_id)) {
+            self.playback.player.found.clear();
         }
         let source = TrackSource {
             kind: PlaybackKind::Audio,

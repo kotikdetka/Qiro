@@ -221,6 +221,40 @@ pub(crate) fn get(path: &str) -> Option<&'static [u8]> {
         "icons/inline-web.svg" => include_bytes!("../assets/icons/moka/inline-web.svg"),
         "icons/ticks-read.svg" => include_bytes!("../assets/icons/moka/ticks-read.svg"),
         "icons/ticks-sent.svg" => include_bytes!("../assets/icons/moka/ticks-sent.svg"),
+        "icons/qiro-badge-bubble.svg" => {
+            include_bytes!("../assets/icons/moka/qiro-badge-bubble.svg")
+        }
+        "icons/qiro-badge-bubble-q.svg" => {
+            include_bytes!("../assets/icons/moka/qiro-badge-bubble-q.svg")
+        }
+        "icons/qiro-badge-circle.svg" => {
+            include_bytes!("../assets/icons/moka/qiro-badge-circle.svg")
+        }
+        "icons/qiro-badge-circle-q.svg" => {
+            include_bytes!("../assets/icons/moka/qiro-badge-circle-q.svg")
+        }
+        "icons/qiro-badge-comb.svg" => include_bytes!("../assets/icons/moka/qiro-badge-comb.svg"),
+        "icons/qiro-badge-comb-q.svg" => {
+            include_bytes!("../assets/icons/moka/qiro-badge-comb-q.svg")
+        }
+        "icons/qiro-badge-mark.svg" => include_bytes!("../assets/icons/moka/qiro-badge-mark.svg"),
+        "icons/qiro-badge-seal.svg" => include_bytes!("../assets/icons/moka/qiro-badge-seal.svg"),
+        "icons/qiro-badge-seal-q.svg" => {
+            include_bytes!("../assets/icons/moka/qiro-badge-seal-q.svg")
+        }
+        "icons/qiro-badge-shield.svg" => {
+            include_bytes!("../assets/icons/moka/qiro-badge-shield.svg")
+        }
+        "icons/qiro-badge-shield-q.svg" => {
+            include_bytes!("../assets/icons/moka/qiro-badge-shield-q.svg")
+        }
+        "icons/qiro-badge-spark.svg" => include_bytes!("../assets/icons/moka/qiro-badge-spark.svg"),
+        "icons/qiro-badge-tile.svg" => include_bytes!("../assets/icons/moka/qiro-badge-tile.svg"),
+        "icons/qiro-badge-tile-q.svg" => {
+            include_bytes!("../assets/icons/moka/qiro-badge-tile-q.svg")
+        }
+        "icons/verified-check.svg" => include_bytes!("../assets/icons/moka/verified-check.svg"),
+        "icons/verified-star.svg" => include_bytes!("../assets/icons/moka/verified-star.svg"),
         "icons/views-fill.svg" => include_bytes!("../assets/icons/moka/views-fill.svg"),
         "icons/call-add-member.svg" => include_bytes!("../assets/icons/moka/call-add-member.svg"),
         "icons/call-add-people.svg" => include_bytes!("../assets/icons/moka/call-add-people.svg"),

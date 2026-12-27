@@ -50,6 +50,8 @@ impl QiroApp {
         self.settle_scheduled_load(cx);
         self.settle_scheduled_deletes(cx);
         self.video_notes_upkeep(cx);
+        self.voice_texts_upkeep(cx);
+        self.feed_upkeep(cx);
         // A bot's Restart sends its /start once the unblock is answered.
         self.pump_bot_restart(cx);
         // The spam bar's report says "done" once both requests are answered.

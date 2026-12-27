@@ -369,13 +369,17 @@ impl QiroApp {
 
     /// MED2: ask TDLib to recognize speech in a voice/video note
     /// (`recognizeSpeech`, 1.8.67). The transcript arrives later via
-    /// `updateMessageContent`; a refusal is surfaced, never faked.
+    /// `updateMessageContent`; a refusal is surfaced, never faked. A voice
+    /// message is listened to on this device first (`voice_text.rs`).
     pub(super) fn request_transcription(
         &mut self,
         chat_id: ChatId,
         message_id: MessageId,
         cx: &mut Context<Self>,
     ) {
+        if self.hear_voice(qiro::ids::ChatMessage::new(chat_id, message_id), cx) {
+            return;
+        }
         let locked = self.session().is_some_and(|s| {
             qiro::state::speech_trial_locked(
                 s.sync.speech_trial,

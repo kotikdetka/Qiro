@@ -289,6 +289,13 @@ impl Session {
             self.chat_list
                 .folder_page_failed(folder_id, err.code, now, pending.map(|p| p.id));
         }
+        if pending.map(|p| p.purpose) == Some(RequestPurpose::GetFeedPage)
+            && let Some(source) = pending
+                .and_then(|p| p.chat_id)
+                .and_then(|chat_id| self.chat_list.feed.get_mut(&chat_id))
+        {
+            source.failed(pending_id, error_reason(err), false);
+        }
         // Slice CL: failed preview-history fetch — mark the peek
         // preview so it shows an error instead of a spinner.
         if pending.map(|p| p.purpose) == Some(RequestPurpose::GetChatPreview)

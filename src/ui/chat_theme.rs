@@ -450,6 +450,24 @@ pub fn success_bg() -> Rgba {
     pick(0x238636, 0x1f883d, Some(0xd2b16))
 }
 
+// --- the Qiro badge: the same in every theme, like a brand's mark ---
+#[inline]
+pub fn qiro_badge_grey() -> Rgba {
+    hex(0x8a8e98)
+}
+#[inline]
+pub fn qiro_badge_blue() -> Rgba {
+    hex(0x3390ec)
+}
+#[inline]
+pub fn qiro_badge_violet() -> Rgba {
+    hex(0x7a5cf0)
+}
+#[inline]
+pub fn qiro_badge_gold() -> Rgba {
+    hex(0xe0912a)
+}
+
 // --- icon tiles of a box's rows: the lit top, then the colour ---
 #[inline]
 pub fn tile_violet() -> (Rgba, Rgba) {

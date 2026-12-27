@@ -47,7 +47,9 @@ impl QiroApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.submit_composer_agreed(text, once, None, window, cx);
+        if !self.link_send_waits(&text, once, cx) {
+            self.submit_composer_agreed(text, once, None, window, cx);
+        }
     }
 
     /// Before a send in `chat_id`: opens the confirmation when it costs

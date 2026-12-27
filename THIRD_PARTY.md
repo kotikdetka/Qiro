@@ -44,6 +44,17 @@ its additional terms under section 7(b) are in `MOKAGRAM_NOTICE.md`. The line in
 the README and the About window was removed on 2026-12-23 with the permission of
 mokaGram's author, as reported by Qiro's owner; the credit stays here.
 
+Ported from its `Telegram/SourceFiles/mokagram/` (each file keeps its notice):
+
+| In Qiro | From | How |
+|---|---|---|
+| `third_party/tinyasr/` | `mokagram/`'s on-device speech recognizer | The recognizer rewritten in Rust; `models/en-ru-uk.tzf` and `models/silero_vad.onnx` are unchanged copies of mokaGram's model files. |
+| `src/lyrics/align.rs`, `src/lyrics/heard.rs` | the lyrics recognizer | Matching known words to what was heard, and lines made of heard words, rewritten in Rust. |
+| `src/ui/music/comments.rs` | the player's SoundCloud comments | Rewritten in Rust for GPUI. |
+| `src/ui/vanish/black_hole.rs` | `effects/mokagram_black_hole.cpp` | Stages and sizes; the messages' dust is pulled instead of a bent snapshot. |
+| `src/channel_feed.rs`, `src/ui/extras/feed.rs` | `feed/mokagram_feed.cpp` | The feed's sources, categories and limits, rewritten in Rust for GPUI. |
+| `src/link_media.rs`, `src/ui/extras/link_box.rs` | `mokagram/saveinator` | The idea of the box and its choices, rewritten in Rust for GPUI; the downloads come from Qiro's own service (`scripts/site-server/media`), which runs yt-dlp (Unlicense) and does not ship with the app. |
+
 ## Telegram Desktop
 
 Parts of Qiro are carried over from Telegram Desktop
@@ -96,6 +107,7 @@ Desktop Authors, licensed under the GNU GPL, version 3 or later
 | `src/album.rs` (`tile_picture_size`) | `ui/grouped_layout.cpp` (`GetImageScaleSizeForGeometry`) | Rewritten in Rust. |
 | `assets/icons/moka/document-fill.svg`, `input-forward.svg`, `input-reply-settings.svg`, `input-reply-quote.svg`, `input-edit.svg`, `input-link-settings.svg`, `show-in-chat.svg`, `name-show.svg`, `caption-hide.svg`, `caption-show.svg` | `Telegram/Resources/icons/history_file_document@3x.png`, `icons/chat/`, `icons/menu/` | Each mask turned into a white PNG with the mask as its alpha. |
 | `assets/icons/moka/views-fill.svg`, `inline-*.svg` | `Telegram/Resources/icons/history_views@3x.png`, `inline_button_*@3x.png` | Each mask turned into a white PNG with the mask as its alpha. |
+| `assets/icons/moka/verified-star.svg`, `verified-check.svg` | `Telegram/Resources/icons/profile_verified_star@3x.png`, `profile_verified_check@3x.png` | Each mask turned into a white PNG with the mask as its alpha. |
 | `assets/icons/moka/ticks-sent.svg`, `ticks-read.svg` | `Telegram/Resources/icons/history_sent@3x.png`, `history_received@3x.png` | The two delivery marks redrawn as strokes along the masks. |
 | `assets/icons/moka/call-*.svg` | `Telegram/Resources/icons/calls/`, `icons/info/info_add_member@3x.png` | Each mask turned into a white PNG with the mask as its alpha. |
 | `src/ui/group_call_controls.rs`, `group_call_bar.rs`, `group_call_panel.rs`, `group_call_members_view.rs`, `call_panel_button.rs` | `calls/group/calls_group_panel.cpp`, `calls_group_members_row.cpp`, `calls/calls_top_bar.cpp`, `ui/controls/call_mute_button.cpp`, `calls/calls.style` | The voice chat window, its bar and the call buttons: colours, sizes and states, rewritten in Rust for GPUI. |

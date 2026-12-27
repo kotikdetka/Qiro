@@ -230,7 +230,7 @@ impl QiroApp {
                 }
             }
             HeaderEntry::PostStory => self.start_new_story(chat_id, None, window, cx),
-            HeaderEntry::KeptHistory => self.open_kept_box(chat_id, cx),
+            HeaderEntry::KeptHistory => self.open_kept_box(chat_id, window, cx),
             HeaderEntry::Boost(_) => self.open_boost_box_for(chat_id, cx),
             HeaderEntry::Statistics => {
                 self.open_info_panel_target(InfoPanelTarget::Statistics(chat_id.0), window, cx);

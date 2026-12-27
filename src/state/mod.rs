@@ -130,6 +130,8 @@ mod session_connection;
 mod session_date_jump;
 mod session_live_group_calls;
 pub use session_date_jump::JumpLookups;
+mod device_speech;
+pub use device_speech::MAX_VOICE_SECS;
 mod player_tracks;
 mod private_reads;
 mod session_direct_messages;

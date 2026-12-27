@@ -532,6 +532,27 @@ fn a_forward_bar_into_the_selections_forum_is_no_selection_mode(cx: &mut TestApp
     app.read_with(&vcx, |app, _| {
         assert_eq!(app.share.forward.bar_shown(), Some(FORUM_CHAT));
         assert!(!app.selecting_in(FORUM_CHAT), "nor in another topic");
+        let sent = app.forward_bar_draft(FORUM_CHAT).expect("a forward");
+        assert_eq!(sent.topic_id, Some(RELEASES_TOPIC), "into the open topic");
+    });
+}
+
+/// Files attached before a topic was picked go along into it; a typed text
+/// keeps them where it was typed.
+#[gpui_kit::test]
+fn files_attached_to_a_forum_follow_into_the_topic(cx: &mut TestAppContext) {
+    use crate::ui::demos::composer::{FORUM_CHAT, RELEASES_TOPIC};
+    let (app, mut vcx) = forum_with_selection(cx);
+    app.update(&mut vcx, |app, cx| {
+        app.deselect_topic_ui(cx);
+        let file = std::path::PathBuf::from("Cargo.toml");
+        app.attach_dropped_files(&[file], cx);
+        assert_eq!(app.pending_attachments().len(), 1);
+        app.select_topic_ui(RELEASES_TOPIC, cx);
+        assert_eq!(app.pending_attachments().len(), 1, "in the topic");
+        app.deselect_topic_ui(cx);
+        assert!(app.pending_attachments().is_empty(), "and not left behind");
+        assert_eq!(app.open_chat_id(), Some(FORUM_CHAT));
     });
 }
 

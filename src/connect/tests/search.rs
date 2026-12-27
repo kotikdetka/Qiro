@@ -605,3 +605,60 @@ fn closing_the_chat_search_cancels_a_query_in_its_quiet_window() {
         SearchStateView::Idle
     ));
 }
+
+/// The music page's source: the same list and pages, asked of one chat.
+#[test]
+fn a_search_kept_to_one_chat_asks_and_pages_that_chat() {
+    let store = MemorySecretStore::new();
+    let (dir, prepared) = prepared_tmp(&store);
+    let sink = Arc::new(MemorySink::new());
+    let dyn_sink: Arc<dyn DiagnosticSink> = sink.clone();
+    let recorder = Arc::new(RecordingSender::new());
+    let session = Session::new(AccountKey::primary(), dyn_sink.clone());
+    let mut driver = ConnectDriver::new(session, recorder.clone(), test_credentials(), prepared);
+    let seq = AtomicU64::new(0);
+    seed_ready_alice(&mut driver, &seq, &dyn_sink);
+    let last = || serde_json::from_str::<Value>(recorder.snapshot().last().unwrap()).unwrap();
+    let answer = |extra: u64, id: i64, next: i64| {
+        let json = format!(
+            r#"{{"@type":"foundChatMessages","@extra":"{extra}","total_count":2,"next_from_message_id":{next},"messages":[{{"id":{id},"chat_id":7,"is_outgoing":false,"content":{{"@type":"messageText","text":{{"@type":"formattedText","text":"song","entities":[]}}}}}}]}}"#
+        );
+        copy_and_parse(&json, &seq, &dyn_sink).unwrap()
+    };
+
+    driver.open_search().unwrap();
+    let music = crate::search_tabs::SearchTab::Music.apply(Default::default());
+    let Some(SearchFlight::Media(everywhere)) = driver.set_search_filters(music).unwrap() else {
+        panic!("the music tab lists every chat's songs");
+    };
+    let Some(SearchFlight::Media(extra)) = driver.search_within(Some(ChatId(7))).unwrap() else {
+        panic!("the chat's songs are asked for");
+    };
+    let sent = last();
+    assert_eq!(sent["@type"], "searchChatMessages");
+    assert_eq!(sent["chat_id"], 7);
+    assert_eq!(sent["from_message_id"], 0);
+    assert_eq!(sent["filter"]["@type"], "searchMessagesFilterAudio");
+
+    // The list asked before the chat was picked comes too late.
+    driver.ingest(answer(everywhere.0, 90, 0)).unwrap();
+    assert!(driver.session.search.search.messages.is_empty());
+    driver.ingest(answer(extra.0, 50, 40)).unwrap();
+    let more = driver.load_more_search_results().unwrap().unwrap();
+    assert_eq!(last()["from_message_id"], 40);
+    driver.ingest(answer(more.0, 30, 0)).unwrap();
+    let search = &driver.session.search.search;
+    let ids: Vec<i64> = search.messages.iter().map(|hit| hit.message_id.0).collect();
+    assert_eq!(ids, [50, 30]);
+    assert_eq!(search.messages_status(), SearchStateView::Ready);
+    assert!(!search.tabs.has_more());
+
+    // A typed query stays in the chat; closing the search lets it out.
+    commit_typed_search(&mut driver, "song");
+    assert!(recorder.snapshot().iter().any(|json| {
+        json.contains("\"@type\":\"searchChatMessages\"") && json.contains("\"query\":\"song\"")
+    }));
+    driver.close_search();
+    assert_eq!(driver.session.search.search.within, None);
+    let _ = std::fs::remove_dir_all(&dir);
+}

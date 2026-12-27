@@ -114,13 +114,17 @@ pub(in crate::ui) fn session_history_row(
         );
     }
     let on_fill = message.is_outgoing && !look.plain;
-    let header = row_header(
+    // A round video lays its time, header and buttons out itself
+    // (`round_row`); its header stands on a service plate.
+    let is_round = matches!(message.content, MessageContent::VideoNote(_));
+    let round_comments = comments_info(message, session).filter(|_| is_round);
+    let mut header = row_header(
         message,
         reply_header,
         forward_header,
         via_bot,
         ephemeral,
-        on_fill,
+        on_fill || (is_round && cx.theme().mode.is_dark()),
         session,
         files,
         media_roots,
@@ -143,16 +147,19 @@ pub(in crate::ui) fn session_history_row(
     let mut actions_span = Pixels::default();
     // The channel's share button stands beside the post at all times
     // (Telegram Desktop `displayFastShare`), not only under the pointer.
-    let corner = if corner != CornerActions::Shown
-        && super::fast_share::facts(message, session)
-            .and_then(qiro::corner_buttons::fast_share)
-            .is_some()
-    {
+    let has_share = super::fast_share::facts(message, session)
+        .and_then(qiro::corner_buttons::fast_share)
+        .is_some();
+    let corner = if corner != CornerActions::Shown && has_share {
         CornerActions::Shown
     } else {
         corner
     };
     let mut more_btn = corner.mount(|| {
+        // Comments take the share button's place beside a round video.
+        if round_comments.is_some() {
+            return message_actions_button(chat_id, message_id, cx);
+        }
         let (buttons, span) = message_corner_actions(chat_id, message_id, message, session, cx);
         actions_span = span;
         buttons
@@ -163,7 +170,9 @@ pub(in crate::ui) fn session_history_row(
     // Telegram Desktop widens a picture to its caption's longest line (the
     // time's skip block included when the caption ends the bubble).
     let info_width = footer_meta.reserve(footer_reserve(message.is_outgoing));
-    let mut reply_bar_el = row_reply_bar(message, session, media_roots, cx);
+    let mut reply_bar_el = (!is_round)
+        .then(|| row_reply_bar(message, session, media_roots, cx))
+        .flatten();
     let fast_buttons = session.is_some_and(|session| {
         session
             .fast_button_target(message.chat_id)
@@ -353,6 +362,7 @@ pub(in crate::ui) fn session_history_row(
                 seek_bar,
                 room,
                 f32::from(info_width).ceil() as i32,
+                true,
                 cx,
             )
         }),
@@ -398,17 +408,30 @@ pub(in crate::ui) fn session_history_row(
             media_max,
             cx,
         )),
-        MessageContent::VideoNote(note) => Some(video_note_attachment(
-            message.chat_id,
-            message.id,
-            message.is_outgoing,
-            note,
-            files,
-            downloading,
-            media_roots,
-            inline,
-            cx,
-        )),
+        MessageContent::VideoNote(note) => {
+            let circle = video_note_circle(
+                chat_id,
+                message_id,
+                message.is_outgoing,
+                note,
+                files,
+                downloading,
+                media_roots,
+                inline,
+                cx,
+            );
+            let around = super::round_row::RoundSurroundings {
+                header: header.take(),
+                footer: footer_meta.clone(),
+                comments: round_comments,
+                share: more_btn.take_if(|_| has_share && round_comments.is_none()),
+                transcription: &note.transcription,
+                secret: note.is_secret,
+                right: qiro::chat_wide::has_right_layout(message.is_outgoing, look.wide),
+                room,
+            };
+            Some(super::round_row::round_row(chat_id, message_id, circle, around, cx))
+        }
         MessageContent::Poll(poll) => Some(poll_row(
             message,
             poll,
@@ -765,7 +788,8 @@ pub(in crate::ui) fn session_history_row(
             .into_any_element()
     });
     // mokaGram: the time rides on the reactions' line, not under it.
-    let chips_carry_time = has_chips && !bubbleless && !media_tail && reply_bar_el.is_none();
+    let chips_carry_time =
+        has_chips && !is_round && !bubbleless && !media_tail && reply_bar_el.is_none();
     let chip_row = chip_row.map(|chips| {
         let chips = chips.when(
             media_led && !bubbleless,
@@ -850,7 +874,7 @@ pub(in crate::ui) fn session_history_row(
         chrome.sender_click = sender_click.take();
         chrome.sender_after = std::mem::take(&mut sender_after);
         chrome.footer = message_footer_meta(&footer_meta);
-        if bubbleless || media_tail || chips_carry_time {
+        if is_round || bubbleless || media_tail || chips_carry_time {
             // The media (or the reactions' line) carries the time.
             chrome.footer = None;
         }

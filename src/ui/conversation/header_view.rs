@@ -70,6 +70,13 @@ impl QiroApp {
             .session()
             .and_then(|s| s.open_chat_id())
             .is_some_and(|chat| self.selection_motion(chat, cx).1 > 0.);
+        let qiro_badge = self
+            .qiro_badge(
+                crate::ui::status_emoji::StatusSurface::Header,
+                status_owner,
+                cx,
+            )
+            .map(|face| super::super::qiro_badge_ui::qiro_badge_element(face, None));
         let name = title.to_string();
         let title_row = div()
             .flex()
@@ -79,6 +86,7 @@ impl QiroApp {
             .when_some(verify_icon, |this, path| {
                 this.child(super::super::bot_verify_icon::bot_verify_icon(path))
             })
+            .children(qiro_badge)
             .child(
                 div()
                     .font_semibold()
@@ -98,7 +106,7 @@ impl QiroApp {
                     ),
                     _ => None,
                 };
-                let element = super::super::chat_row::title_badge_element(badge, emoji, cx);
+                let element = super::super::chat_row::title_badge_element(badge, emoji, None, cx);
                 match badge.premium_status() {
                     Some(emoji) => {
                         let of = StatusOf {

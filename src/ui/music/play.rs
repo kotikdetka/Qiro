@@ -443,7 +443,7 @@ impl QiroApp {
     }
 
     /// Like or unlike here and, when signed in, in the account.
-    pub(super) fn toggle_music_like(&mut self, track: &Track, cx: &mut Context<Self>) {
+    pub(in crate::ui) fn toggle_music_like(&mut self, track: &Track, cx: &mut Context<Self>) {
         let liked = !self.music.library.is_liked(&track.id);
         self.music.library.set_liked(track, liked);
         self.save_music_library(cx);

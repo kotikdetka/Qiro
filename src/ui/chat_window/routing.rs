@@ -246,7 +246,8 @@ impl QiroApp {
     }
 
     /// Once per window frame: text an open handed over without a window
-    /// at hand goes into the composer, while the chat it was for shows.
+    /// at hand goes into the composer, while the chat it was for shows, and
+    /// a forward bar just put up gives the composer the keyboard.
     pub(in crate::ui) fn apply_compose_after_open(
         &mut self,
         window: &mut Window,
@@ -254,6 +255,11 @@ impl QiroApp {
     ) {
         if let Some(text) = self.chat_ui.compose_after_open.take() {
             self.set_composer_plain(&text, window, cx);
+        }
+        // By now the Forward box has given focus back to what opened it.
+        if std::mem::take(&mut self.chat_ui.focus_composer) {
+            self.composer
+                .update(cx, |input, cx| input.focus(window, cx));
         }
     }
 
@@ -279,6 +285,7 @@ impl QiroApp {
             dest: chat_id,
             options: crate::ui::forward_stage::BarOptions::Shut,
         };
+        self.chat_ui.focus_composer = true;
         self.set_note(StatusNote::silent(tr(
             keys::Q_OPS_FORWARD_BAR_READY_PRESS_SEND,
         )));

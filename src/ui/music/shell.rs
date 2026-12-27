@@ -154,7 +154,7 @@ impl QiroApp {
                 .right(px(
                     frame.margin - (frame.queue + frame.margin) * (1. - drawn.shown)
                 ))
-                .child(self.queue_panel(drawn.value, cx))
+                .child(self.queue_panel(drawn.value, None, cx))
         });
         let bar = bar.map(|drawn| {
             let width = frame.content.min(BAR_MAX_W);
@@ -415,6 +415,7 @@ impl QiroApp {
             .flex()
             .child(half(Source::Cloud, "SoundCloud"))
             .child(half(Source::Chats, tr(keys::Q_MUSIC_FROM_CHATS)));
+        let known = &self.music.search.kinds;
         let kinds = [
             (Category::All, tr(keys::Q_MUSIC_ALL)),
             (Category::Tracks, tr(keys::Q_MUSIC_TRACKS)),
@@ -423,34 +424,31 @@ impl QiroApp {
             (Category::Playlists, tr(keys::Q_MUSIC_PLAYLISTS)),
         ];
         let picked = self.music.search.category;
-        let chips = (source == Source::Cloud && !matches!(self.music.search.found, Fetch::Idle))
-            .then(|| {
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(px(6.))
-                    .children(kinds.map(|(kind, label)| {
-                        let on = picked == kind;
-                        let over = theme.secondary_hover;
-                        div()
-                            .id(label)
-                            .h(px(32.))
-                            .px(px(12.))
-                            .rounded(px(16.))
-                            .flex()
-                            .items_center()
-                            .text_size(px(14.))
-                            .cursor_pointer()
-                            .role(Role::Button)
-                            .bg(if on { theme.secondary } else { theme.popover })
-                            .when(on, |chip| chip.text_color(theme.primary))
-                            .hover(move |s| s.bg(over))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.set_music_category(kind, window, cx);
-                            }))
-                            .child(label)
-                    }))
-            });
+        // Only what the search found has a chip; before it told, a picked
+        // kind stands among all of them.
+        let kinds: Vec<_> = kinds
+            .into_iter()
+            .filter(|(kind, _)| {
+                *kind == Category::All
+                    || *kind == picked
+                    || known.contains(kind)
+                    || (known.is_empty() && picked != Category::All)
+            })
+            .collect();
+        let chips = (source == Source::Cloud
+            && kinds.len() > 1
+            && !matches!(self.music.search.found, Fetch::Idle))
+        .then(|| {
+            div()
+                .flex()
+                .flex_wrap()
+                .gap(px(6.))
+                .children(kinds.into_iter().map(|(kind, label)| {
+                    cards::chip(label, picked == kind, theme).on_click(cx.listener(
+                        move |this, _, window, cx| this.set_music_category(kind, window, cx),
+                    ))
+                }))
+        });
         div()
             .w(px(width))
             .flex_none()
@@ -470,6 +468,7 @@ impl QiroApp {
                     .child(switch),
             )
             .children(chips)
+            .children((source == Source::Chats).then(|| self.music_source_chip(cx)))
             .into_any_element()
     }
 
@@ -637,6 +636,10 @@ impl QiroApp {
             .track
             .as_ref()
             .map(|track| self.heart_button("music-bar-like", track, 44., 22., cx));
+        // The line's widest, less the times beside it and what a narrow bar
+        // gives to the sides.
+        let line = (width - if compact { 260. } else { 700. }).clamp(80., 464.);
+        let marks = self.comment_marks(playing.track.as_ref(), duration, line, cx);
         let look = self.music_theme(cx);
         let theme = &*look;
         let play = div()
@@ -769,18 +772,23 @@ impl QiroApp {
             .gap(px(8.))
             .child(time(elapsed).text_right())
             .child(
-                div().flex_1().min_w_0().child(
-                    AudioScrubber::new(
-                        "music-bar-seek",
-                        &slider,
-                        ScrubberFace::Line,
-                        theme.primary,
-                        QiroApp::seek_hover_handler(SeekSite::PlayerBar, cx),
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        AudioScrubber::new(
+                            "music-bar-seek",
+                            &slider,
+                            ScrubberFace::Line,
+                            theme.primary,
+                            QiroApp::seek_hover_handler(SeekSite::PlayerBar, cx),
+                        )
+                        .progress(progress)
+                        .hover(hover)
+                        .dragging(dragging),
                     )
-                    .progress(progress)
-                    .hover(hover)
-                    .dragging(dragging),
-                ),
+                    .children(marks),
             )
             .child(time(duration));
         // On its own page a narrow bar has nothing to say of the track.

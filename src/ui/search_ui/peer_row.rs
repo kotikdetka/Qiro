@@ -138,8 +138,9 @@ impl QiroApp {
                     }
                     _ => None,
                 };
-                title_badge_element(badge, emoji, cx)
+                title_badge_element(badge, emoji, None, cx)
             });
+        let qiro_badge = self.list_qiro_badge(chat_id, cx);
         let muted = cx.theme().muted_foreground;
         let unread = chat
             .and_then(|chat| chat_unread_indicator(chat).map(|unread| (unread, chat.is_muted())));
@@ -217,6 +218,7 @@ impl QiroApp {
                             .flex()
                             .items_center()
                             .gap(px(4.))
+                            .children(qiro_badge)
                             .child(
                                 div()
                                     .min_w_0()

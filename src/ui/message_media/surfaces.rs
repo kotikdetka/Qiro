@@ -112,29 +112,53 @@ pub(in crate::ui) fn video_badge(duration: String, muted: bool) -> Div {
         })
 }
 
-/// A round video's duration, centered near its bottom; a dot while unseen.
-pub(super) fn note_duration_badge(duration: String, unseen: bool) -> Div {
+/// A round video's duration on a service plate (`fill`, `ink`) at the
+/// bottom left of its square, as in `Gif::draw`; a dot while unseen.
+pub(super) fn note_duration_badge(
+    duration: String,
+    unseen: bool,
+    (fill, ink): (Hsla, Hsla),
+) -> Div {
     div()
         .absolute()
-        .bottom(px(14.))
+        .bottom(px(4.))
+        .left(px(4.))
+        .flex()
+        .items_center()
+        .gap_1()
+        .px_2()
+        .rounded_full()
+        .bg(fill)
+        .text_sm()
+        .text_color(ink)
+        .child(duration)
+        .when(unseen, |this| {
+            this.child(div().size(px(5.)).rounded_full().bg(ink))
+        })
+}
+
+/// The crossed speaker at the top of a round video looping without sound.
+pub(super) fn note_muted_badge((fill, ink): (Hsla, Hsla)) -> Div {
+    div()
+        .absolute()
+        .top(px(6.))
         .left_0()
         .right_0()
         .flex()
         .justify_center()
         .child(
             div()
+                .size(px(25.))
                 .flex()
                 .items_center()
-                .gap_1()
-                .px_1p5()
-                .rounded(px(16.))
-                .bg(gpui_kit::black().opacity(0.5))
-                .text_xs()
-                .text_color(gpui_kit::white())
-                .child(duration)
-                .when(unseen, |this| {
-                    this.child(div().size(px(5.)).rounded_full().bg(gpui_kit::white()))
-                }),
+                .justify_center()
+                .rounded_full()
+                .bg(fill)
+                .child(
+                    Icon::new(gpui_kit::assets::IconName::VolumeX)
+                        .size(px(14.))
+                        .text_color(ink),
+                ),
         )
 }
 

@@ -800,6 +800,11 @@ impl AudioEngine {
         self.begin(offset)
     }
 
+    /// The file the sound comes from; it may still be downloading.
+    pub(in crate::ui) fn file(&self) -> Option<&Path> {
+        self.path.as_deref()
+    }
+
     pub(in crate::ui) fn set_volume(&mut self, volume: f32) {
         self.volume = volume.clamp(0.0, 1.0);
         if let Some(track) = self.playback.track() {

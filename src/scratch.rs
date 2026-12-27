@@ -112,7 +112,7 @@ pub fn process_dir(prefix: &str) -> PathBuf {
 
 /// Subfolders of the work root that the startup sweep empties of stale entries.
 #[cfg(not(any(test, feature = "test-support")))]
-const WORK_NAMES: [&str; 7] = [
+const WORK_NAMES: [&str; 8] = [
     "qiro-send-photos",
     "qiro-edits",
     "qiro-video-edits",
@@ -120,6 +120,7 @@ const WORK_NAMES: [&str; 7] = [
     "qiro-sticker-video",
     "qiro-editor-sticker",
     "qiro-story-editor",
+    "qiro-links",
 ];
 
 /// How old an entry must be before the sweep removes it. A send or edit

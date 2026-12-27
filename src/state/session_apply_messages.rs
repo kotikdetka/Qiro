@@ -89,6 +89,13 @@ impl Session {
             return;
         }
         if let Some(pending) = pending
+            && pending.purpose == RequestPurpose::GetFeedPage
+            && let Some(chat_id) = pending.chat_id
+        {
+            self.apply_feed_page(chat_id, pending.id, messages);
+            return;
+        }
+        if let Some(pending) = pending
             && pending.purpose == RequestPurpose::GetHistoryAround
         {
             self.apply_history_around(pending, &messages, seq);

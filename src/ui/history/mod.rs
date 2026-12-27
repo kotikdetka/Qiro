@@ -9,7 +9,7 @@ use super::message_games::game_card;
 use super::message_media::{
     ContactCardState, action_card, animation_attachment, audio_row, call_card, contact_row,
     dice_row, document_chip, location_row, photo_attachment, picture_file_attachment,
-    sticker_attachment, venue_row, video_attachment, video_note_attachment, voice_note_row,
+    sticker_attachment, venue_row, video_attachment, video_note_circle, voice_note_row,
 };
 use super::message_media::{
     DocOrigin, MediaCorners, caption_width_with_pill, fading_spoiler, leads_with_media,
@@ -562,9 +562,10 @@ pub(in crate::ui) mod bubble_width;
 #[path = "demo_chat_tests.rs"]
 pub(in crate::ui) mod demo_chat;
 mod reaction_chip_row;
+mod round_row;
 mod row_parts;
 pub(in crate::ui) use row_parts::row_header;
-use row_parts::{row_footer_meta, row_reply_bar, sender_links};
+use row_parts::{comments_info, row_footer_meta, row_reply_bar, sender_links};
 mod row_hover;
 pub(in crate::ui) use row_hover::{CornerActions, RowHover};
 pub(in crate::ui) mod text_measure;
@@ -573,7 +574,7 @@ pub(in crate::ui) use reaction_chip_row::{ChipPlace, message_reactions_row};
 mod album_tile;
 pub(in crate::ui) use album_tile::{AlbumSelect, album_tile, plain_tile};
 mod community_rows;
-mod fast_share;
+pub(in crate::ui) mod fast_share;
 mod file_album;
 mod file_album_demo;
 pub(super) use file_album::{FileAlbum, file_album_history_row};

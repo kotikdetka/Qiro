@@ -9,10 +9,24 @@ use crate::ui::shell::{DialogKind, QiroShell};
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext, Entity, TestAppContext, VisualTestContext, px, size};
-use qiro::privacy::prefs::{last_seen_warning_seen, set_privacy_hints_persistence};
+use qiro::privacy::prefs::{
+    last_seen_warning_seen, set_last_seen_warning_seen, set_privacy_hints_persistence,
+};
 use qiro::privacy::{PrivacyKeyState, PrivacyRuleDetail};
 use qiro::telegram::requests::PrivacyWho;
 use qiro::telegram::requests_privacy::PrivacySettingKey;
+
+/// The confirmed flag is one per process: the tests about the warning take
+/// turns, each from an unconfirmed start.
+fn unconfirmed_warning() -> std::sync::MutexGuard<'static, ()> {
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let turn = TURN
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    set_privacy_hints_persistence(false);
+    set_last_seen_warning_seen(false);
+    turn
+}
 
 fn new_app(
     cx: &mut TestAppContext,
@@ -157,6 +171,7 @@ fn premium_and_everybody_hide_the_last_seen_subscribe_row(cx: &mut TestAppContex
 
 #[gpui_kit::test]
 fn a_free_account_confirms_hiding_last_seen_once(cx: &mut TestAppContext) {
+    let _turn = unconfirmed_warning();
     let (app, shell, mut vcx) = new_app(cx, false);
     let vcx = &mut vcx;
     let key = PrivacySettingKey::ShowStatus;
@@ -189,6 +204,7 @@ fn a_free_account_confirms_hiding_last_seen_once(cx: &mut TestAppContext) {
 /// closes it, so it does not float over the chat and save the rule there.
 #[gpui_kit::test]
 fn leaving_settings_closes_the_last_seen_warning(cx: &mut TestAppContext) {
+    let _turn = unconfirmed_warning();
     let (app, shell, mut vcx) = new_app(cx, false);
     let vcx = &mut vcx;
     let key = PrivacySettingKey::ShowStatus;

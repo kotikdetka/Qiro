@@ -1,7 +1,7 @@
 //! SoundCloud's JSON into [`Track`], [`Album`] and [`Artist`].
 
 use super::http::safe_url;
-use super::{Album, Artist, ReleaseKind, Stream, Track};
+use super::{Album, Artist, Comment, ReleaseKind, Stream, Track};
 use crate::json_access::JsonExt as _;
 use serde_json::Value;
 
@@ -212,6 +212,19 @@ pub(super) fn artist(value: &Value) -> Option<Artist> {
             text(value, "header_url"),
             visual,
         ])),
+    })
+}
+
+/// A comment tied to a moment; one left on the whole track is none.
+pub(super) fn comment(value: &Value) -> Option<Comment> {
+    let user = value.at("user");
+    let text = text(value, "body");
+    (!text.is_empty()).then_some(Comment {
+        id: id_of(value)?,
+        text,
+        author: self::text(user, "username"),
+        avatar: picture(&self::text(user, "avatar_url")),
+        at_ms: value.at("timestamp").as_u64()?,
     })
 }
 

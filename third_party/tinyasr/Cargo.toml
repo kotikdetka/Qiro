@@ -1,0 +1,21 @@
+[package]
+name = "tinyasr"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[features]
+default = ["std"]
+std = []
+
+[dependencies]
+
+# Dense arithmetic over checked shapes: the workspace indexing lint stays out.
+[lints.rust]
+non_snake_case = "allow"
+# One path is pushed only on aarch64.
+unused_mut = "allow"
+
+[lints.clippy]
+all = "allow"

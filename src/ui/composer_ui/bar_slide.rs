@@ -45,7 +45,7 @@ impl QiroApp {
             self.slices
                 .window
                 .composer_bar_moved(cx.background_executor().now());
-            self.request_animation_tick(60, cx);
+            self.request_animation_tick_to_end(60, cx);
         }
         drawn
     }
@@ -81,14 +81,8 @@ impl QiroApp {
                 Attached::Bottom,
             ));
         };
-        // The forward bar's lines come from the forward draft, which is
-        // still there while the bar slides shut.
-        if let Some(drawn) = self.follow_bar(
-            &surfaces.forward_bar,
-            self.forward_bar_here().then_some(()),
-            cx,
-        ) {
-            let bar = self.forward_bar(cx).into_any_element();
+        if let Some(drawn) = self.follow_bar(&surfaces.forward_bar, self.forward_bar_shown(), cx) {
+            let bar = self.forward_bar(&drawn.value, cx);
             add(bar, drawn.shown, &surfaces.forward_bar_size);
         }
         let edit = self

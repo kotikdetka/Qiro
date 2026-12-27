@@ -9,7 +9,8 @@ use crate::ui::demo::{
     seed_ready_custom_emoji_session, seed_ready_downloads_session, seed_ready_media_session,
 };
 use crate::ui::demos::video_fixtures::{
-    apply_ready_gifs, apply_ready_video, apply_ready_video_note, apply_ready_video_viewer,
+    apply_ready_gifs, apply_ready_round_post, apply_ready_video, apply_ready_video_note,
+    apply_ready_video_viewer,
 };
 use crate::ui::play_intent::{PlayIntent, PlayTarget};
 use crate::ui::playback::PlaybackKind;
@@ -90,6 +91,13 @@ register_demos![
         "screenshot demo — round video note playback"
     )
     .setup(QiroApp::demo_ready_video_note),
+    // A channel's forwarded round video with views, comments and a
+    // transcript, and one the user sent.
+    DemoSpec::chats(
+        "ready-round-post",
+        "screenshot demo — round videos in a channel"
+    )
+    .setup(QiroApp::demo_ready_round_post),
     // A chat with an autoplaying video tile (204, the 12 s clip) and a
     // round video message (611) on the inline players: the video player
     // measurements (`docs/decisions/video-player-inline.md`) and captures.
@@ -302,6 +310,15 @@ impl QiroApp {
             apply_ready_video_note(session, &self.demo_ui.sink, &self.demo_ui.seq);
         }
         self.set_note(StatusNote::silent("screenshot demo — video note · playing"));
+    }
+
+    fn demo_ready_round_post(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = self.demo_session.as_mut() else {
+            return;
+        };
+        self.demo_ui.seq.store(session.last_seq, Ordering::SeqCst);
+        let channel = apply_ready_round_post(session, &self.demo_ui.sink, &self.demo_ui.seq);
+        self.select_listed_chat(channel, window, cx);
     }
 
     fn demo_ready_video_inline(&mut self, _window: &mut Window, _cx: &mut Context<Self>) {

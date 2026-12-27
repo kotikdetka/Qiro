@@ -3,16 +3,29 @@
 //! title and artist, the variant whose length is nearest the track's, its
 //! timed (LRC) text when there is one, else the plain text. The time of
 //! each word, for the karaoke fill, comes from `https://api.lrcmux.dev`
-//! when it knows exactly this recording.
+//! when it knows exactly this recording. For the rest the song itself is
+//! listened to (`crate::speech`): [`align`] puts the words heard on a text
+//! without times, [`from_words`] makes lines of them when there is no text.
 //!
 //! Only the title, the artist and the length leave the machine; nothing is
 //! logged about the track.
 #![deny(clippy::indexing_slicing)]
 
-/// One line of lyrics; `at_ms` is when it is sung (0 for plain text).
+mod align;
+mod heard;
+
+pub use align::align;
+pub use heard::{Heard, from_words};
+
+/// One line of lyrics.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LyricLine {
-    pub at_ms: u64,
+    /// When it is sung; `None` in plain text, and for a line recognition
+    /// could not place.
+    pub at_ms: Option<u64>,
+    /// When it is over, said only before a line nobody could place: until
+    /// the next timed line nothing is known to be sung.
+    pub until_ms: Option<u64>,
     pub text: String,
     /// When each word is sung, in order; empty when nobody knows.
     pub words: Vec<LyricWord>,
@@ -35,12 +48,23 @@ pub struct Lyrics {
 }
 
 impl Lyrics {
-    /// The line being sung at `pos_ms`: the last one that started.
-    pub fn current(&self, pos_ms: u64) -> Option<usize> {
+    /// The last line that started by `pos_ms`, over or not.
+    pub fn started(&self, pos_ms: u64) -> Option<usize> {
         if !self.synced {
             return None;
         }
-        self.lines.iter().rposition(|line| line.at_ms <= pos_ms)
+        self.lines
+            .iter()
+            .rposition(|line| line.at_ms.is_some_and(|at| at <= pos_ms))
+    }
+
+    /// The line being sung at `pos_ms`.
+    pub fn current(&self, pos_ms: u64) -> Option<usize> {
+        self.started(pos_ms).filter(|line| {
+            self.lines
+                .get(*line)
+                .is_some_and(|line| line.until_ms.is_none_or(|until| pos_ms < until))
+        })
     }
 
     /// How much of `line` is sung at `pos_ms`, 0 to 1 of its text. Timed
@@ -64,11 +88,14 @@ impl Lyrics {
             let at = word.from as f32 + (word.to.saturating_sub(word.from)) as f32 * part;
             return at / sung.text.len().max(1) as f32;
         }
+        let Some(at_ms) = sung.at_ms else {
+            return 0.;
+        };
         let mut span = sung.text.chars().count().max(1) as u64 * LETTER_MS;
-        if let Some(next) = self.lines.get(line + 1) {
-            span = span.min(next.at_ms.saturating_sub(sung.at_ms + 150));
+        if let Some(next) = self.lines.get(line + 1).and_then(|next| next.at_ms) {
+            span = span.min(next.saturating_sub(at_ms + 150));
         }
-        let passed = (pos_ms + lead_ms).saturating_sub(sung.at_ms);
+        let passed = (pos_ms + lead_ms).saturating_sub(at_ms);
         (passed as f32 / span.max(250) as f32).min(1.)
     }
 }
@@ -89,9 +116,9 @@ pub fn parse_lrc(text: &str) -> Vec<LyricLine> {
         }
         let text = rest.trim();
         lines.extend(times.into_iter().map(|at_ms| LyricLine {
-            at_ms,
+            at_ms: Some(at_ms),
             text: text.to_string(),
-            words: Vec::new(),
+            ..LyricLine::default()
         }));
     }
     lines.sort_by_key(|line| line.at_ms);
@@ -164,9 +191,8 @@ pub fn pick(answer: &serde_json::Value, duration_secs: f64) -> Option<Lyrics> {
                 lines: text
                     .lines()
                     .map(|line| LyricLine {
-                        at_ms: 0,
                         text: line.trim().to_string(),
-                        words: Vec::new(),
+                        ..LyricLine::default()
                     })
                     .collect(),
             }
@@ -222,7 +248,8 @@ pub fn parse_words(
             continue;
         }
         lines.push(LyricLine {
-            at_ms,
+            at_ms: Some(at_ms),
+            until_ms: None,
             text: text.to_string(),
             words: entry
                 .get("words")
@@ -360,7 +387,10 @@ mod tests {
     #[test]
     fn lrc_lines_are_timed_and_sorted() {
         let lines = parse_lrc("[ar: Someone]\n[00:12.50]second\n[00:01.00][00:20]twice\nno stamp");
-        let got: Vec<(u64, &str)> = lines.iter().map(|l| (l.at_ms, l.text.as_str())).collect();
+        let got: Vec<(u64, &str)> = lines
+            .iter()
+            .filter_map(|l| Some((l.at_ms?, l.text.as_str())))
+            .collect();
         assert_eq!(
             got,
             vec![(1000, "twice"), (12500, "second"), (20000, "twice")]

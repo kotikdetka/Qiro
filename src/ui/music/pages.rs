@@ -1,6 +1,6 @@
 //! Which rows a page has, and the rows that are no track: headers, notes,
 //! the card of an album, a track or an artist.
-use super::cards::{Card, SIDE, columns};
+use super::cards::{Card, SIDE, chip, columns};
 use super::rows::{Look, pill_button, second_pill, spinner};
 use super::*;
 use crate::ui::pressable::PressableDiv as _;
@@ -13,6 +13,34 @@ use std::collections::HashSet;
 /// Tracks of an artist's page before «Показать все» (`kArtistTrackPageSize`).
 const ARTIST_TRACKS: usize = 12;
 
+/// Which releases of an artist are listed (mokaGram `DiscographyFilter`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(in crate::ui) enum Releases {
+    #[default]
+    All,
+    Albums,
+    SinglesAndEps,
+}
+
+impl Releases {
+    pub(super) fn has(self, kind: ReleaseKind) -> bool {
+        let short = matches!(kind, ReleaseKind::Single | ReleaseKind::Ep);
+        match self {
+            Self::All => true,
+            Self::Albums => !short,
+            Self::SinglesAndEps => short,
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::All => tr(keys::Q_MUSIC_ALL_RELEASES),
+            Self::Albums => tr(keys::Q_MUSIC_ALBUMS),
+            Self::SinglesAndEps => tr(keys::Q_MUSIC_SINGLES_AND_EPS),
+        }
+    }
+}
+
 /// One row of a page.
 #[derive(Clone)]
 pub(super) enum Row {
@@ -24,6 +52,8 @@ pub(super) enum Row {
     Cards(SharedString, Rc<[Card]>),
     /// Line `.2` of an opened shelf.
     Grid(SharedString, Rc<[Card]>, usize),
+    /// The chips over an artist's releases.
+    Releases,
     Hero,
     Track(Rc<[Track]>, usize, Look),
     Find(Found),
@@ -121,7 +151,7 @@ impl QiroApp {
     }
 
     /// Lay the page out again: something it shows changed.
-    pub(super) fn rebuild_music(&mut self, cx: &mut Context<Self>) {
+    pub(in crate::ui) fn rebuild_music(&mut self, cx: &mut Context<Self>) {
         if !self.music.is_open() {
             return;
         }
@@ -201,7 +231,9 @@ impl QiroApp {
             rows.push(Row::Spinner(tr(keys::Q_MUSIC_LOADING_MIXES).into()));
         }
         for shelf in [Shelf::Weekly, Shelf::Trending, Shelf::Daily] {
-            self.push_shelf(&mut rows, shelf);
+            if shelf != Shelf::Trending || !self.chat_prefs.hide_trending {
+                self.push_shelf(&mut rows, shelf);
+            }
         }
         match &self.music.home {
             Fetch::Failed(text) => rows.push(Row::Failed(text.clone())),
@@ -293,14 +325,21 @@ impl QiroApp {
             }
             Fetch::Ready(detail) => detail,
         };
-        let albums: Rc<[Card]> = detail.albums.iter().cloned().map(Card::Album).collect();
+        let listed = self.music.place.releases;
+        let albums: Rc<[Card]> = detail
+            .albums
+            .iter()
+            .filter(|album| listed.has(album.kind))
+            .cloned()
+            .map(Card::Album)
+            .collect();
         let name = match page {
             Page::Album(album) => &album.artist,
             Page::Track(track) => &track.artist,
             Page::Artist(artist) => &artist.name,
             _ => return rows,
         };
-        if detail.tracks.is_empty() && albums.is_empty() {
+        if detail.tracks.is_empty() && detail.albums.is_empty() {
             rows.push(Row::Note(tr(keys::Q_MUSIC_NO_TRACKS).into()));
         }
         if !detail.tracks.is_empty() {
@@ -312,12 +351,17 @@ impl QiroApp {
             rows.push(Row::Title(title.into(), None));
             rows.extend(track_rows(&detail.tracks, &look, most));
         }
-        if !albums.is_empty() {
-            let title: SharedString = if matches!(page, Page::Artist(_)) {
-                tr(keys::Q_MUSIC_ALBUMS).into()
+        if matches!(page, Page::Artist(_)) && !detail.albums.is_empty() {
+            rows.push(Row::Title(tr(keys::Q_MUSIC_DISCOGRAPHY).into(), None));
+            rows.push(Row::Releases);
+            rows.push(if albums.is_empty() {
+                Row::Note(tr(keys::Q_MUSIC_NO_RELEASES).into())
             } else {
-                tr_with(keys::Q_MUSIC_MORE_FROM, &[("name", name)]).into()
-            };
+                // Each filter's shelf starts at its first card.
+                Row::Cards(listed.label().into(), albums)
+            });
+        } else if !albums.is_empty() {
+            let title: SharedString = tr_with(keys::Q_MUSIC_MORE_FROM, &[("name", name)]).into();
             rows.push(Row::Title(title.clone(), None));
             rows.push(Row::Cards(title, albums));
         }
@@ -387,6 +431,26 @@ impl QiroApp {
                     self.grid_line(&name, &cards, line, width, cx)
                 }
             }
+            Row::Releases => {
+                let look = self.music_theme(cx);
+                let listed = self.music.place.releases;
+                let all = [Releases::All, Releases::Albums, Releases::SinglesAndEps];
+                div()
+                    .px(px(SIDE + 8.))
+                    .pb(px(8.))
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(6.))
+                    .children(all.map(|of| {
+                        chip(of.label(), listed == of, &look).on_click(cx.listener(
+                            move |this, _, _, cx| {
+                                this.music.place.releases = of;
+                                this.rebuild_music(cx);
+                            },
+                        ))
+                    }))
+                    .into_any_element()
+            }
             Row::Hero => self.hero(width, cx),
             Row::Track(list, at, look) => self.track_row(&list, at, &look, cx),
             Row::Find(found) => self.entity_row(ix, &found, cx),
@@ -446,10 +510,7 @@ impl QiroApp {
                     )
                     .into_any_element()
             }
-            Row::ChatFinds => div()
-                .px(px(SIDE))
-                .children(self.search_media_block(qiro::state::SharedMediaTab::Music, cx))
-                .into_any_element(),
+            Row::ChatFinds => self.music_chat_finds(cx),
             Row::Room(height) => div().h(px(height)).into_any_element(),
         }
     }
@@ -821,7 +882,7 @@ fn heading(text: SharedString) -> Div {
         .child(text)
 }
 
-fn note(text: SharedString, color: Hsla) -> Div {
+pub(super) fn note(text: SharedString, color: Hsla) -> Div {
     div()
         .px(px(24.))
         .py(px(32.))

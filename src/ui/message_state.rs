@@ -86,8 +86,14 @@ pub(crate) struct MessageUi {
     pub(super) what_changed: Option<super::extras::what_changed::WhatChangedBox>,
     /// Qiro's «История удалённых и правок» box of a chat.
     pub(super) kept_box: Option<super::extras::kept_box::KeptBox>,
+    /// Qiro's «Скачать по ссылке» box.
+    pub(super) link_box: Option<super::extras::link_box::LinkBox>,
     /// Qiro's «Плагины» / «Лента» screen.
     pub(super) extras_page: Option<super::extras::pages::ExtrasPage>,
+    /// The box over the feed that makes or changes a category.
+    pub(super) feed_edit: Option<super::extras::feed::FeedEdit>,
+    /// The box over the music page that picks the chat to search.
+    pub(super) music_source: Option<super::music::MusicSourceBox>,
 }
 
 impl MessageUi {
@@ -116,7 +122,10 @@ impl MessageUi {
             message_info: None,
             what_changed: None,
             kept_box: None,
+            link_box: None,
             extras_page: None,
+            feed_edit: None,
+            music_source: None,
         }
     }
 }

@@ -183,6 +183,7 @@ spell.engine_build | the engine build stage: which build is out
 spell.engine_build.Building._task | the engine build, owned by the stage: a newer build or the install drops it
 main_window.quit_gate.Held.exit | the exit a Quit left behind the Stop and quit alert, which is the window's
 main_window.quit_gate.Held.alert | the id of the Stop and quit alert dialog, which is the window's
+preferences.badge_refresh | the one timer to the next round of the Qiro badge list; the list is the same for every account
 preferences.update_recheck | the one timer to the next release recheck; the update check belongs to the app, not to an account
 update_pill.Other.share | the update pill's fill share when no download is shown
 update_pill.Percent.from | the update pill's glide start while the download shows

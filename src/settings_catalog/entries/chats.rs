@@ -51,6 +51,12 @@ pub(super) const ENTRIES: &[Entry] = &[
     )
     .section(keys::MEDIA_TYPE_MEDIA)
     .keywords(&["video notes", "quality", "circles"]),
+    Entry::new("chats.device_speech", P, keys::Q_PREFS_SPEECH_DEVICE)
+        .section(keys::Q_PREFS_SPEECH)
+        .keywords(&["voice", "transcribe", "text"]),
+    Entry::new("chats.device_speech_new", P, keys::Q_PREFS_SPEECH_NEW)
+        .section(keys::Q_PREFS_SPEECH)
+        .keywords(&["voice", "transcribe", "automatic"]),
     Entry::new("chats.instant_view", P, keys::Q_PREFS_INSTANT_VIEW)
         .section(keys::MEDIA_TYPE_MEDIA)
         .keywords(&["articles", "links", "reader"]),

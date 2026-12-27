@@ -1,0 +1,37 @@
+[Unit]
+Description=Qiro badges: the bot that sells them and their public list
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=qiro-badges
+# nginx reads badges.json from here; the database is 0600.
+StateDirectory=qiro-badges
+StateDirectoryMode=0755
+CacheDirectory=qiro-badges
+CacheDirectoryMode=0700
+Environment=HOME=/var/cache/qiro-badges PYTHONDONTWRITEBYTECODE=1
+# BOT_TOKEN and CRYPTO_TOKEN; root's, 0600.
+EnvironmentFile=/etc/qiro-badges.env
+ExecStartPre=/usr/bin/python3 -m venv /var/cache/qiro-badges/venv
+ExecStartPre=/var/cache/qiro-badges/venv/bin/pip install --quiet --no-cache-dir aiogram==3.34.0
+ExecStart=/var/cache/qiro-badges/venv/bin/python /opt/qiro-badges/qiro_badges.py /var/lib/qiro-badges
+Restart=always
+RestartSec=10
+TimeoutStartSec=10min
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+InaccessiblePaths=-/var/www -/opt/adriano -/opt/hydra -/opt/kotik-store -/var/lib/qirogram-site
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=512M
+TasksMax=100
+
+[Install]
+WantedBy=multi-user.target

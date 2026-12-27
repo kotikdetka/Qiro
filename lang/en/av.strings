@@ -318,7 +318,6 @@
 "qro_av_seek" = "Seek";
 "qro_av_send" = "Send";
 "qro_av_send_as_gif_without_sound" = "Send as GIF, without sound";
-"qro_av_send_speech_recognition_request_to" = "Send speech-recognition request to Telegram";
 "qro_av_share" = "Share";
 "qro_av_shortcut" = "Shortcut";
 "qro_av_show_chat" = "Show Chat";
@@ -389,3 +388,6 @@
 "qro_av_lyrics_loading" = "Looking for the lyrics…";
 "qro_av_lyrics_missing" = "No lyrics for this song";
 "qro_av_lyrics_failed" = "Couldn't load the lyrics. Click to retry.";
+"qro_av_lyrics_preparing" = "Preparing the sound…";
+"qro_av_lyrics_recognizing" = "Recognizing the lyrics…";
+"qro_av_lyrics_timing" = "Adding the times…";

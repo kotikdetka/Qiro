@@ -241,6 +241,11 @@ impl QiroApp {
             // Keys reach the drawer: arrows, Enter, Esc.
             let handle = self.main_menu.filter.focus_handle(cx);
             window.focus(&handle, cx);
+        } else if self.writable_open_chat().is_some() {
+            // Back to writing: focus left on the burger, Enter would open
+            // the drawer again. A page opened from it takes focus after this.
+            self.composer
+                .update(cx, |input, cx| input.focus(window, cx));
         }
         cx.notify();
     }

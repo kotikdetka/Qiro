@@ -166,3 +166,24 @@ fn soundcloud_answers() {
     );
     println!("audio {:?}", client.audio(&track));
 }
+
+#[test]
+fn comments_keep_their_moment_and_a_foreign_next_page_is_refused() {
+    let url = "https://api-v2.soundcloud.com/tracks/1/comments";
+    let mut page = json!({
+        "collection": [
+            { "id": 5, "body": " drop! ", "timestamp": 61_000,
+              "user": { "username": "Ann", "avatar_url": "https://i1.sndcdn.com/a-large.jpg" } },
+            { "id": 6, "body": "the whole track", "timestamp": null },
+            { "id": 7, "body": "", "timestamp": 10 },
+        ],
+        "next_href": format!("{url}?offset=200"),
+    });
+    let read = api::comment_page(&page, url);
+    assert_eq!(read.comments.len(), 1);
+    let first = read.comments.first().expect("a comment");
+    assert_eq!((first.text.as_str(), first.at_ms), ("drop!", 61_000));
+    assert_eq!(read.next, Some(format!("{url}?offset=200")));
+    page["next_href"] = json!("https://api-v2.soundcloud.com/me");
+    assert_eq!(api::comment_page(&page, url).next, None);
+}

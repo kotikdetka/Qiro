@@ -318,7 +318,8 @@ impl QiroApp {
     /// Slice auth-logout-warning: send `logOut`; the driver guards on
     /// Ready. TDLib drives `authorizationStateLoggingOut → Closed`
     /// (`Session::set_auth`); `poll_live` restarts the live connection
-    /// on Closed so the user lands back on the login screen. The
+    /// on Closed so another signed-in account (`leave_logged_out_account`)
+    /// or the login screen takes over. The
     /// Account dialog closes — the blocking "Signing out" auth view
     /// takes over.
     ///

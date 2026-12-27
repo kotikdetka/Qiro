@@ -169,7 +169,7 @@ mokaGram под GPLv3: переносим значения и поведение
 | Музыка | частично: открывает плеер | Текст песни, вид плеера, цвета из обложки, автоследующий |
 | Производительность | частично: «Энергосбережение» | Анти-лаг, счётчик кадров, лимиты эмодзи/стикеров, режим тостера |
 | Система | частично | Автозапуск, крестик в фон, быстрая загрузка |
-| Инструменты | есть | Пинг ДЦ (подстраница «Инструменты»), дата регистрации (строка профиля, переключатель на «Чатах»), траты звёзд (окно «Звёзды»). Нет: картинка-цитата, DevTools мини-аппов, PDF |
+| Инструменты | есть | Пинг ДЦ (подстраница «Инструменты»), дата регистрации (строка профиля, переключатель на «Чатах»), траты звёзд (окно «Звёзды»). DevTools мини-аппов. Нет: картинка-цитата, PDF |
 | Быстрые команды | есть | Ответ в поле ввода (математика, единицы, часовые пояса), `.mute/.unmute/.ban/.unban/.kick/.del/.pin/.unpin/.id/.save/.calc`. Нет: валюты (нужен внешний курс), алиасы |
 
 ## 3. Все ключи mokaGram (150)
@@ -178,14 +178,14 @@ mokaGram под GPLv3: переносим значения и поведение
 
 - **ghost** (9): enabled, online, read, typing, stories, offline_on_enable — есть; exceptions, schedule — нет; filters.hide_blocked — есть («Чаты» → «Скрывать сообщения заблокированных»).
 - **streamer** (9): режим стримера — есть («Настройки Qiro» → «Режим стримера»: номер, юзернейм, имя точками в своём профиле и в настройках; текст уведомлений; окно от захвата экрана). ID, ссылки и «что копировать» не перенесены.
-- **appearance** (12): bubbles.enabled + 4 цвета — нет; chats.edited_pencil — есть (short_edited); chats.select_3000 — есть (пачки по 100); look.interface_font — нет; lyrics.* (5) — есть (панель и проигрыватель, заливка по словам); music.smart_stream — нет; player.* (6) — нет.
-- **effects** (10): fx.delete.* (рассыпание при удалении, 8) — нет; fx.startup.enabled — нет; look.wallpaper.pick — есть в «Оформлении».
+- **appearance** (12): bubbles.enabled + 4 цвета — нет; chats.edited_pencil — есть (short_edited); chats.select_3000 — есть (пачки по 100); look.interface_font — нет; lyrics.* — есть (панель и проигрыватель, заливка по словам; текст и время без сервисов распознаёт сам компьютер), кроме lyrics.offsets и lyrics.provider; music.hide_trending, комментарии SoundCloud — есть; player.vinyl — нет.
+- **effects** (10): fx.delete.* (рассыпание при удалении) — есть, настроек нет; чёрная дыра при очистке истории — есть; fx.startup.enabled — нет; look.wallpaper.pick — есть в «Оформлении».
 - **history** (14): save_deleted, save_edited, keep_*, mark, dim_deleted — есть (подстраница «Удалёнки»); hide_blocked — есть; save_files, show_ghosts, filters — нет.
 - **forward**: chats.bypass_protection — нет.
 - **tweaks**: reveal_spoilers — есть; hide_stories — есть; strip_metadata — нет.
 - **passcode** (4): lock_inactive — есть (автоблокировка код-пароля); fakepass, lock_screen, wipe — нет.
-- **misc** (40+): guard.* (защита от массового добавления, спама стикерами, угроз) — нет; inline.* (5) — есть; lag.* (14) — нет; look.menu_*/bar_* (6) — нет; plugins.* (4) — нет; privacy.lock_all — есть (Приватный режим); misc.ping_dc, regdate.show — есть; misc.stars_stats — есть (окно «Звёзды» → «Траты звёзд»); net.fast_download — нет; translation.provider — нет; chats.font — нет; documents.pdf — нет; developer.miniapp_devtools — нет.
-- **music** (12): SoundCloud — есть (24.12, по решению пользователя); Spotify, Canvas — нет, нужны чужие аккаунты и ключи.
+- **misc** (40+): guard.* (защита от массового добавления, спама стикерами, угроз) — нет; inline.* (5) — есть; lag.* (14) — нет; look.menu_*/bar_* (6) — нет; plugins.* (4) — нет; privacy.lock_all — есть (Приватный режим); misc.ping_dc, regdate.show — есть; misc.stars_stats — есть (окно «Звёзды» → «Траты звёзд»); net.fast_download — нет; translation.provider — нет; chats.font — нет; documents.pdf — нет; developer.miniapp_devtools — есть. Лента с категориями — есть (`src/channel_feed.rs`). Питомец Clawd — не переносим (решение пользователя). Активность прослушивания — нет, нужен сервер mokaGram.
+- **music** (12): SoundCloud — есть (24.12, по решению пользователя); чаты-источники поиска с закреплением — есть (27.12); Spotify, Canvas — нет, нужны чужие аккаунты и ключи.
 - **quote** (10): картинка-цитата — нет.
 - **scam**: предупреждение о скаме — частично (флаг Telegram показан).
 - **commands**: .mute/.ban и остальные — есть; алиасы — нет.

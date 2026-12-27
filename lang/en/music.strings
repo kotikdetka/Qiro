@@ -82,3 +82,13 @@
 "qro_music_track" = "Track";
 "qro_music_similar_artists" = "Similar artists";
 "qro_music_search_empty" = "Type the name of a track or an artist";
+"qro_music_discography" = "Discography";
+"qro_music_all_releases" = "All releases";
+"qro_music_singles_and_eps" = "Singles and EPs";
+"qro_music_no_releases" = "No releases";
+"qro_music_source" = "Music source";
+"qro_music_source_pick" = "Choose a chat";
+"qro_music_source_chat" = "Chat: {name}";
+"qro_music_source_all" = "Search all chats";
+"qro_music_source_pin" = "Pin source";
+"qro_music_source_unpin" = "Unpin source";

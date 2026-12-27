@@ -451,6 +451,13 @@ impl QiroApp {
                 &format!("@{}", profile.username),
             ));
         }
+        let qiro_badge = self
+            .qiro_badge(
+                crate::ui::status_emoji::StatusSurface::Profile,
+                profile.me,
+                cx,
+            )
+            .map(|face| crate::ui::qiro_badge_ui::qiro_badge_element(face, None));
         div()
             .id("settings-account-header")
             .flex()
@@ -466,6 +473,7 @@ impl QiroApp {
                     .items_center()
                     .gap_1()
                     .max_w_full()
+                    .children(qiro_badge)
                     .child(
                         div()
                             .text_xl()
@@ -483,7 +491,7 @@ impl QiroApp {
                             ),
                             _ => None,
                         };
-                        crate::ui::chat_row::title_badge_element(badge, glyph, cx)
+                        crate::ui::chat_row::title_badge_element(badge, glyph, None, cx)
                     })),
             )
             .child(
@@ -492,6 +500,7 @@ impl QiroApp {
                     .text_color(cx.theme().muted_foreground)
                     .child(detail),
             )
+            .children(crate::ui::qiro_badge_ui::qiro_badge_line(profile.me, false))
             .into_any_element()
     }
 

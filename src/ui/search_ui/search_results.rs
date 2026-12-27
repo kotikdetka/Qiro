@@ -322,6 +322,7 @@ impl QiroApp {
                             )
                     } else {
                         let photo = self.chat_photo_for_row(id);
+                        let badge = self.list_qiro_badge(id, cx);
                         search_hit_row(
                             ("search-chat", id.0 as u64),
                             title,
@@ -329,6 +330,7 @@ impl QiroApp {
                             None,
                             &query,
                             photo,
+                            badge,
                             self.row_density(),
                             cx,
                             move |this, window, cx| {
@@ -368,6 +370,7 @@ impl QiroApp {
                     }
                     for (id, title, preview) in public_chats {
                         let photo = self.chat_photo_for_row(id);
+                        let badge = self.list_qiro_badge(id, cx);
                         let row = search_hit_row(
                             ("search-public-chat", id.0 as u64),
                             title,
@@ -375,6 +378,7 @@ impl QiroApp {
                             None,
                             &query,
                             photo,
+                            badge,
                             self.row_density(),
                             cx,
                             move |this, window, cx| {
@@ -408,6 +412,7 @@ impl QiroApp {
                     .child(search_section_heading(message_heading, cx));
                 for (chat_id, message_id, title, preview, date) in messages {
                     let photo = self.chat_photo_for_row(chat_id);
+                    let badge = self.list_qiro_badge(chat_id, cx);
                     let row = search_hit_row(
                         super::search_hit_id("search-msg", chat_id, message_id),
                         title,
@@ -415,6 +420,7 @@ impl QiroApp {
                         Some(date),
                         &query,
                         photo,
+                        badge,
                         self.row_density(),
                         cx,
                         move |this, window, cx| {

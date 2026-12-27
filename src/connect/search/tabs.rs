@@ -22,6 +22,38 @@ impl<S: JsonSender> ConnectDriver<S> {
         }
     }
 
+    /// A page of the open search's messages from `offset` (empty for the
+    /// first): of the chat it is kept to, or of every chat.
+    pub(super) fn messages_page(&self, extra: RequestId, query: &str, offset: &str) -> String {
+        let filters = self.current_message_filters();
+        match self.session.search.search.within {
+            Some(chat) => search_chat_messages(
+                extra,
+                chat,
+                &TopicId::None,
+                query,
+                MessageId(offset.parse().unwrap_or(0)),
+                0,
+                SEARCH_LIMIT,
+                filters.media.constructor().map(search_messages_filter_json),
+            ),
+            None => search_messages_page(extra, query, offset, SEARCH_LIMIT, &filters),
+        }
+    }
+
+    /// Keep the message search to one chat, or let it out to all of them,
+    /// and run it again.
+    pub fn search_within(
+        &mut self,
+        chat: Option<ChatId>,
+    ) -> Result<Option<SearchFlight>, ConnectSendError> {
+        let search = &mut self.session.search.search;
+        search.within = chat;
+        search.restart_for_filters();
+        let filters = search.filters;
+        self.set_search_filters(filters)
+    }
+
     /// The tab the open search is on.
     pub(super) fn search_tab(&self) -> SearchTab {
         SearchTab::of(&self.session.search.search.filters)
@@ -66,11 +98,8 @@ impl<S: JsonSender> ConnectDriver<S> {
         }
         self.session.search.search.begin_public_scope();
         let extra = self.session.request_search(RequestPurpose::SearchMessages);
-        let filters = self.current_message_filters();
-        match self
-            .sender
-            .send_json(&search_messages_page(extra, "", "", SEARCH_LIMIT, &filters))
-        {
+        let json = self.messages_page(extra, "", "");
+        match self.sender.send_json(&json) {
             Ok(()) => Ok(Some(SearchFlight::Media(extra))),
             Err(err) => {
                 self.session.requests.take(extra);
@@ -109,13 +138,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             (SearchScope::PublicPosts, None) => {
                 search_public_posts(extra, &query, &offset, SEARCH_LIMIT)
             }
-            _ => search_messages_page(
-                extra,
-                &query,
-                &offset,
-                SEARCH_LIMIT,
-                &self.current_message_filters(),
-            ),
+            _ => self.messages_page(extra, &query, &offset),
         };
         match self.sender.send_json(&json) {
             Ok(()) => {

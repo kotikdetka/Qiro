@@ -1,6 +1,6 @@
 //! Applies TDLib updates and answers for global and in-chat search, top chats and date jumps.
 use crate::state::*;
-use crate::telegram::envelope::SearchPayload;
+use crate::telegram::envelope::{ParsedMessage, SearchPayload};
 
 impl Session {
     /// Applies one search payload; called by
@@ -18,32 +18,7 @@ impl Session {
                 next_offset,
                 ..
             } => {
-                if self.search.search.awaits(pending)
-                    && matches!(
-                        pending.map(|p| p.purpose),
-                        Some(
-                            RequestPurpose::SearchMessages
-                                | RequestPurpose::SearchPublicMessagesByTag
-                        )
-                    )
-                {
-                    for message in &messages {
-                        self.remember_files(&message.files);
-                    }
-                    let hits = messages.iter().map(SearchMessageHit::from_parsed).collect();
-                    self.search
-                        .search
-                        .set_first_page_offset(next_offset.clone());
-                    self.search.search.accept_messages(hits, false);
-                } else if self.search.search.awaits(pending)
-                    && pending.map(|p| p.purpose) == Some(RequestPurpose::SearchMessagesMore)
-                {
-                    for message in &messages {
-                        self.remember_files(&message.files);
-                    }
-                    let hits = messages.iter().map(SearchMessageHit::from_parsed).collect();
-                    self.search.search.append_page(hits, next_offset.clone());
-                }
+                self.apply_search_page(&messages, &next_offset, pending);
                 // Phase C2i: `searchCallMessages` pages for the
                 // Recent-calls tab. `searchCallMessages` returns call and
                 // group-call messages newest-first; the rows render both.
@@ -129,6 +104,22 @@ impl Session {
             }
             SearchPayload::FoundChatMessages {
                 messages,
+                next_from_message_id,
+                ..
+            } if matches!(
+                pending.map(|p| p.purpose),
+                Some(RequestPurpose::SearchMessages | RequestPurpose::SearchMessagesMore)
+            ) =>
+            {
+                // The global search kept to one chat: 0 is the end.
+                let next = match next_from_message_id.0 {
+                    0 => String::new(),
+                    id => id.to_string(),
+                };
+                self.apply_search_page(&messages, &next, pending);
+            }
+            SearchPayload::FoundChatMessages {
+                messages,
                 total_count,
                 next_from_message_id,
             } => self.apply_found_chat_messages(
@@ -139,6 +130,36 @@ impl Session {
                 extra,
                 seq,
             ),
+        }
+    }
+
+    /// A page of the global message search, if the list still waits for it.
+    fn apply_search_page(
+        &mut self,
+        messages: &[ParsedMessage],
+        next_offset: &str,
+        pending: Option<&PendingRequest>,
+    ) {
+        if !self.search.search.awaits(pending) {
+            return;
+        }
+        let first = match pending.map(|p| p.purpose) {
+            Some(RequestPurpose::SearchMessages | RequestPurpose::SearchPublicMessagesByTag) => {
+                true
+            }
+            Some(RequestPurpose::SearchMessagesMore) => false,
+            _ => return,
+        };
+        for message in messages {
+            self.remember_files(&message.files);
+        }
+        let hits = messages.iter().map(SearchMessageHit::from_parsed).collect();
+        let search = &mut self.search.search;
+        if first {
+            search.set_first_page_offset(next_offset.to_string());
+            search.accept_messages(hits, false);
+        } else {
+            search.append_page(hits, next_offset.to_string());
         }
     }
 }

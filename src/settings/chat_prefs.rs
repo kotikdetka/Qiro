@@ -125,6 +125,36 @@ pub struct ChatPrefs {
     /// Streamer mode (`crate::streamer`).
     #[serde(default)]
     pub streamer: crate::streamer::StreamerPrefs,
+    /// No Trending shelf on the player's home (mokaGram
+    /// `player.hide_trending`).
+    #[serde(default)]
+    pub hide_trending: bool,
+    /// SoundCloud comments come up over the cover at their second
+    /// (mokaGram `lyrics.comments`).
+    #[serde(default = "default_true")]
+    pub track_comments: bool,
+    /// Music plays from the island in the chat header; off, from the bar
+    /// under it (mokaGram `player.island`).
+    #[serde(default = "default_true")]
+    pub player_island: bool,
+    /// SoundCloud's queue goes on with what sounds alike once it ends
+    /// (mokaGram `player.autoplay`).
+    #[serde(default = "default_true")]
+    pub autoplay_next: bool,
+    /// The players' volume in percent, kept across restarts. A mute is
+    /// not: this is the level the unmute click brings back.
+    #[serde(default = "full_volume")]
+    pub volume: u8,
+    /// Mini apps open with the web inspector allowed.
+    #[serde(default)]
+    pub mini_app_devtools: bool,
+    /// A link to a video or a song offers to download it.
+    #[serde(default = "default_true")]
+    pub link_downloads: bool,
+}
+
+fn full_volume() -> u8 {
+    100
 }
 
 impl Default for ChatPrefs {
@@ -151,6 +181,13 @@ impl Default for ChatPrefs {
             inline: crate::inline_calc::InlinePrefs::default(),
             commands: crate::dot_commands::CommandPrefs::default(),
             streamer: crate::streamer::StreamerPrefs::default(),
+            hide_trending: false,
+            track_comments: true,
+            player_island: true,
+            autoplay_next: true,
+            volume: full_volume(),
+            mini_app_devtools: false,
+            link_downloads: true,
         }
     }
 }

@@ -192,6 +192,11 @@ impl QiroApp {
                         fx,
                         title_badge,
                         badge_emoji,
+                        qiro_badge: self.qiro_badge(
+                            crate::ui::status_emoji::StatusSurface::ListRow,
+                            chat.id.0,
+                            cx,
+                        ),
                         verify_icon: self.bot_verify_icon_path(chat),
                         // Slice chatlist-list-style: Settings → Appearance.
                         row_style: ChatListRowStyle::new(

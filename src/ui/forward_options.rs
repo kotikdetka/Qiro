@@ -66,10 +66,14 @@ impl QiroApp {
     /// The pill above the composer once a destination was chosen: the
     /// accent arrow (`historyReplySkip` 53 to the picture), the picture of
     /// a single message, who and what, ✕. As wide as its lines, 40 tall.
-    pub(super) fn forward_bar(&self, cx: &mut Context<Self>) -> AnyElement {
-        let (from, text) = self.forward_lines();
-        let several = self.forward_draft().is_some_and(|draft| draft.count() > 1);
-        let thumb = self.forward_bar_thumb(cx);
+    pub(super) fn forward_bar(
+        &self,
+        shown: &super::forward_preview::ForwardBarShown,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let (from, text) = (shown.from.clone(), shown.text.clone());
+        let several = shown.several;
+        let thumb = self.forward_bar_thumb(shown, cx);
         let ink = cx.theme().foreground;
         let line = |text: AnyElement, ink: Hsla| {
             div()

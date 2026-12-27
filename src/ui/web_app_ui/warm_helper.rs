@@ -118,6 +118,9 @@ impl QiroApp {
             } else {
                 Stdio::null()
             });
+        if self.chat_prefs.mini_app_devtools {
+            command.arg("--devtools");
+        }
         if let Some(dir) = data_dir(&account, bot_user_id) {
             let _ = std::fs::create_dir_all(&dir);
             command.arg("--data-dir").arg(dir);

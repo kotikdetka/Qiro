@@ -355,6 +355,8 @@ pub(crate) struct ComposerUi {
     pub(super) file_drag: super::drop_zones::FileDrag,
     /// The folder being zipped for "Send as archive" (`drop_zones`).
     pub(super) archive: super::drop_zones::ArchiveJob,
+    /// The download by link that runs («Скачать по ссылке»).
+    pub(super) link_job: super::extras::link_box::LinkJob,
     /// The attachment tray's file checks, price box and video editor.
     pub(super) send_box: super::send_box_state::SendBoxUi,
     pub(super) text_limit: super::composer_ui::TextLimitMemo,
@@ -382,6 +384,7 @@ impl ComposerUi {
             placeholder_shown: None,
             file_drag: super::drop_zones::FileDrag::Idle,
             archive: Default::default(),
+            link_job: Default::default(),
             send_box: super::send_box_state::SendBoxUi::new(),
             text_limit: Default::default(),
             spelling: Default::default(),

@@ -65,25 +65,7 @@ impl Session {
                     .into_iter()
                     .rev()
                     .filter(|message| message.content.preview().to_lowercase().contains(&needle))
-                    .map(|message| SearchMessageHit {
-                        sender: message.sender,
-                        chat_id: message.chat_id,
-                        message_id: message.id,
-                        preview: effective_preview(message),
-                        is_outgoing: message.is_outgoing,
-                        content: message.content.clone(),
-                        author_signature: message.author_signature.clone(),
-                        reply_to: message.reply_to.clone(),
-                        forward_info: message.forward_info.clone(),
-                        extras: message.extras.clone(),
-                        interaction_info: message.interaction_info.clone(),
-                        is_pinned: message.is_pinned,
-                        media_album_id: message.media_album_id,
-                        reply_markup: message.reply_markup.clone(),
-                        self_destruct: message.self_destruct,
-                        auto_delete: message.auto_delete,
-                        date: message.date,
-                    })
+                    .map(SearchMessageHit::from_history)
                     .collect()
             })
             .unwrap_or_default();

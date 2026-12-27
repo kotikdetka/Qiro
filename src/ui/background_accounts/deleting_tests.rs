@@ -535,3 +535,34 @@ fn a_lock_screen_log_out_that_cannot_start_the_wipe_stays_locked(cx: &mut TestAp
     assert!(folder(&root, &AccountKey::primary()), "nothing was wiped");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_logged_out_account_gives_the_screen_to_a_signed_in_one(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx);
+    let root = temp_root();
+    assert_eq!(add_account(&root, "Family").unwrap(), account(2));
+    database(&root, &account(2));
+    isolate(&app, &mut vcx, &root, &[]);
+    let primary = AccountKey::primary();
+    app.update_in(&mut vcx, |app, _, cx| {
+        // The first other account needs a sign-in: it is passed over.
+        app.background.clients_mut().push(super::BackgroundClient {
+            key: account(1),
+            stage: super::ClientStage::Down(super::Down::NeedsSignIn),
+            unread: Default::default(),
+        });
+        let next = app.next_signed_in(&root, &primary);
+        assert_eq!(next, Some(account(2)));
+        assert_eq!(
+            app.next_signed_in(&root, &account(2)),
+            Some(primary.clone())
+        );
+        app.replace_logged_out(root.clone(), primary.clone(), account(2), cx);
+    });
+    run_for(&mut vcx, 100);
+    assert_eq!(qiro::settings::active_account(&root), account(2));
+    assert!(!registered(&root, &primary), "it left the list");
+    assert!(!folder(&root, &primary));
+    assert!(registered(&root, &account(1)) && folder(&root, &account(2)));
+    let _ = std::fs::remove_dir_all(&root);
+}

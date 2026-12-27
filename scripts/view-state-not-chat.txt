@@ -70,4 +70,7 @@ ViewerUi.photo_editor * | the editor's target carries its own chat or sticker se
 MessageUi.custom_emoji.Asked.emoji_id | a custom emoji's id, not a chat's: the card it shows is about that emoji and its set, the same in any chat
 HistoryUi.forum_peek.Chats.forum | the forum the user peeked at the chat list over; it counts only while that chat is the open one (`ForumPeek::is_for`), and opening any chat ends it
 HistoryUi.gift_confetti.burst.gift | carries its own chat and message; drawn only while that chat is open
+MessageUi.feed_edit.sources | the chats ticked for a category of the feed, over the whole window; it belongs to no open chat
+MessageUi.music_source.sources | the chats pinned in the box that picks where music is searched, over the music page; it belongs to no open chat
 MessageUi.kept_box.chat | the chat whose kept history the box shows, taken when its menu opened it; a dialog of its own over the chat, the same whichever chat is behind it
+MessageUi.link_box.from.Composer.once.effect | a message effect's id, not a chat's; the box is modal, so the chat cannot change behind it

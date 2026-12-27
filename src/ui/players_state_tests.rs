@@ -24,6 +24,18 @@ fn a_slider_dragged_to_zero_unmutes_to_the_level_before() {
 }
 
 #[test]
+fn the_kept_volume_comes_back_audible() {
+    assert_eq!(Volume::from_percent(37).percent(), 37);
+    assert_eq!(
+        Volume::Level(0.6).toggled().percent(),
+        60,
+        "a mute is not kept"
+    );
+    assert_eq!(Volume::from_percent(0), Volume::Level(0.01));
+    assert_eq!(Volume::from_percent(200), Volume::Level(1.0));
+}
+
+#[test]
 fn unmute_never_lands_on_silence() {
     let stale = Volume::Muted { restore: 0.0 };
     assert_eq!(stale.toggled(), Volume::Level(1.0));

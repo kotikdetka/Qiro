@@ -17,6 +17,30 @@ const ROW_H: f32 = 76.;
 pub(super) const SMALL_ROW_H: f32 = 56.;
 const ART: f32 = 56.;
 
+/// The dark pane with a pause or play mark over a playing track's cover.
+pub(in crate::ui) fn cover_mark(side: f32, radius: f32, loading: bool, playing: bool) -> Div {
+    div()
+        .absolute()
+        .inset_0()
+        .rounded(px(radius))
+        .bg(gpui_kit::black().opacity(120. / 255.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(if loading {
+            spinner(side * 0.36, gpui_kit::white())
+        } else {
+            Icon::new(if playing {
+                IconName::Pause
+            } else {
+                IconName::Play
+            })
+            .size(px(side * 0.36))
+            .text_color(gpui_kit::white())
+            .into_any_element()
+        })
+}
+
 /// The name being typed for a playlist.
 pub(super) enum Naming {
     Idle,
@@ -144,28 +168,7 @@ impl QiroApp {
         covers::cover_box(path.as_deref(), side, radius, &self.music_theme(cx))
             .relative()
             .when(now, |this| {
-                this.child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .rounded(px(radius))
-                        .bg(gpui_kit::black().opacity(120. / 255.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(if loading {
-                            spinner(side * 0.36, gpui_kit::white())
-                        } else {
-                            Icon::new(if playing {
-                                IconName::Pause
-                            } else {
-                                IconName::Play
-                            })
-                            .size(px(side * 0.36))
-                            .text_color(gpui_kit::white())
-                            .into_any_element()
-                        }),
-                )
+                this.child(cover_mark(side, radius, loading, playing))
             })
     }
 

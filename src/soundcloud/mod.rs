@@ -128,6 +128,24 @@ pub struct Artist {
     pub banner: String,
 }
 
+/// What a listener wrote at a moment of a track.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Comment {
+    pub id: String,
+    pub text: String,
+    pub author: String,
+    pub avatar: String,
+    /// The moment, from the track's start.
+    pub at_ms: u64,
+}
+
+/// One page of a track's comments; `next` is the address of the one after.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CommentPage {
+    pub comments: Vec<Comment>,
+    pub next: Option<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Found {
     Track(Track),

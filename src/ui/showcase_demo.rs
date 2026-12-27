@@ -56,14 +56,14 @@ fn fixture(name: &str) -> String {
         .into_owned()
 }
 
-fn text_content(text: &str, entities: &str) -> String {
+pub(super) fn text_content(text: &str, entities: &str) -> String {
     let text = serde_json::to_string(text).unwrap_or_default();
     format!(
         r#"{{"@type":"messageText","text":{{"@type":"formattedText","text":{text},"entities":[{entities}]}}}}"#
     )
 }
 
-fn photo_content(file_id: i32, name: &str, caption: &str) -> String {
+pub(super) fn photo_content(file_id: i32, name: &str, caption: &str) -> String {
     let file = demo_file_json(file_id, &fixture(name), true);
     let caption = serde_json::to_string(caption).unwrap_or_default();
     format!(

@@ -61,12 +61,13 @@ pub(super) use surfaces::{
     blurred_file, blurred_preview, clip_tile, fading_spoiler, spoiler_cover, spoiler_surface,
     video_badge,
 };
-pub(super) use video_note::{VIDEO_NOTE_DIAMETER, video_note_attachment};
+pub(super) use video_note::{VIDEO_NOTE_DIAMETER, video_note_circle};
 pub(super) use visual::{animation_attachment, photo_attachment, video_attachment};
 
 use layout::MEDIA_VISUAL_GROUP;
 use surfaces::{
-    blurred_under, gif_badge, inline_surface, live_tile, note_duration_badge, round_inline_surface,
+    blurred_under, gif_badge, inline_surface, live_tile, note_duration_badge, note_muted_badge,
+    round_inline_surface,
 };
 
 pub(super) fn photo_display_path(

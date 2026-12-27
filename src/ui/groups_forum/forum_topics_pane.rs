@@ -233,6 +233,18 @@ impl QiroApp {
         // topic's draft once the switch is done.
         self.flush_leaving_draft(cx);
         let open_chat = self.session().and_then(|s| s.open_chat_id());
+        // Files put into the forum before its topic was chosen go along.
+        let from_forum =
+            open_chat.is_some_and(|chat| self.open_topic_id(chat) == qiro::ids::TopicId::None);
+        let carried = if from_forum
+            && self.composer.read(cx).value().trim().is_empty()
+            && !self.tray_renders_an_edit()
+        {
+            self.update_pending_attachments(std::mem::take)
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
         let mut opened = true;
         if let Some(live) = self.live.as_mut() {
             let result = live.driver.select_topic(forum_topic_id);
@@ -245,6 +257,9 @@ impl QiroApp {
             && let Some(chat_id) = session.open_chat_id()
         {
             session.select_topic(chat_id, forum_topic_id);
+        }
+        if !carried.is_empty() {
+            self.update_pending_attachments(|tray| tray.extend(carried));
         }
         // An opened topic lands at its bottom, never where it was left; a
         // refused open changes nothing, so it forgets nothing either.

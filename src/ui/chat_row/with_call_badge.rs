@@ -164,15 +164,40 @@ pub(in crate::ui) fn draft_prefix(
         })
 }
 
+/// An 18 px badge of masks: the shape and the mark on it.
+pub(in crate::ui) fn two_tone_badge(
+    shape: (&'static str, Hsla),
+    mark: Option<(&'static str, Hsla)>,
+) -> AnyElement {
+    div()
+        .relative()
+        .flex_none()
+        .size(px(18.))
+        .my(px(-2.))
+        .children(std::iter::once(shape).chain(mark).map(|(path, color)| {
+            Icon::empty()
+                .path(path)
+                .absolute()
+                .top_0()
+                .left_0()
+                .size(px(18.))
+                .text_color(color)
+        }))
+        .into_any_element()
+}
+
 /// The mark after a row title: verified check, Premium star or status
-/// emoji, or a bordered SCAM / FAKE label (`Ui::PeerBadge`).
+/// emoji, or a bordered SCAM / FAKE label (`Ui::PeerBadge`). `on_fill` is
+/// the text and the fill of a row filled with the accent.
 pub(in crate::ui) fn title_badge_element(
     badge: TitleBadge,
     emoji: Option<StatusGlyph>,
+    on_fill: Option<(Hsla, Hsla)>,
     cx: &App,
 ) -> AnyElement {
+    let (tint, inner) = on_fill.unwrap_or((accent_strong().into(), text_on_fill().into()));
     if let Some(label) = badge.label() {
-        let tone = cx.theme().danger;
+        let tone = on_fill.map_or(cx.theme().danger, |(text, _)| text);
         // `dialogsScamFont` 9px semibold, 2px padding, 2px radius.
         return div()
             .flex_none()
@@ -188,16 +213,14 @@ pub(in crate::ui) fn title_badge_element(
             .into_any_element();
     }
     match (badge, emoji) {
-        (TitleBadge::Verified, _) => Icon::new(IconName::BadgeCheck)
-            .size(px(18.))
-            .flex_none()
-            .my(px(-2.))
-            .text_color(Hsla::from(accent_strong()))
-            .into_any_element(),
+        (TitleBadge::Verified, _) => two_tone_badge(
+            ("icons/verified-star.svg", tint),
+            Some(("icons/verified-check.svg", inner)),
+        ),
         (TitleBadge::EmojiStatus(_), Some(emoji)) => status_element(emoji),
         // A status that has not downloaded yet shows the star.
         (TitleBadge::EmojiStatus(_) | TitleBadge::PremiumStar, _) => {
-            crate::ui::status_emoji::status_star(accent_strong().into())
+            crate::ui::status_emoji::status_star(tint)
         }
         (TitleBadge::Scam | TitleBadge::Fake, _) => div().into_any_element(),
     }

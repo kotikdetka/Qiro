@@ -42,6 +42,7 @@ pub(super) mod chrome;
 mod clicks;
 pub(super) mod closing;
 pub(in crate::ui) mod deleting;
+mod logged_out;
 mod prepare;
 mod restart;
 mod switch;

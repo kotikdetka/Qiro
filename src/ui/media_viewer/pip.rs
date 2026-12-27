@@ -340,6 +340,7 @@ impl QiroApp {
     fn pip_volume(&mut self, volume: f32, cx: &mut Context<Self>) {
         self.players.volume = self.players.volume.set(volume);
         self.players.audio.set_volume(self.players.volume());
+        self.keep_volume();
         cx.notify();
     }
 }

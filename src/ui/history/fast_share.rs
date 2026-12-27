@@ -11,7 +11,7 @@ use qiro::state::{HistoryMessage, SendState, Session};
 use qiro::telegram::envelope::{ChatKind, MessageContent, MessageOrigin, effective_content};
 
 /// The "Verification Codes" system user (tdesktop `isVerifyCodes`).
-const VERIFY_CODES_USER_ID: i64 = 489_000;
+pub(in crate::ui) const VERIFY_CODES_USER_ID: i64 = 489_000;
 
 /// What the message and its chat say about the fast share button; without a
 /// session nothing is known and no button shows.

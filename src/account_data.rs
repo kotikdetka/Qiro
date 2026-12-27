@@ -167,6 +167,8 @@ fn forget_folder_data(paths: &AccountPaths) {
     if crate::settings::read_with_pending(&paths.root.join(RECENT_HASHTAGS)).is_ok() {
         crate::settings::save_recent_hashtags(paths, &Default::default());
     }
+    crate::channel_feed::forget(paths);
+    crate::music_sources::forget(paths);
     let _ = std::fs::remove_file(paths.root.join(crate::connect::PAID_TRUST_FILE));
     crate::launch_lines::forget(paths);
     crate::story_drafts::forget(&paths.root);
@@ -195,6 +197,12 @@ fn read_owner(file: &Path) -> Previous {
 /// (what [`forget`] drops from the folder and the app root).
 fn has_leftovers(app_root: &Path, paths: &AccountPaths, account: &str) -> bool {
     has_recent_hashtags(&paths.root.join(RECENT_HASHTAGS))
+        || !crate::channel_feed::load_feed_prefs(paths)
+            .categories
+            .is_empty()
+        || !crate::music_sources::MusicSources::load(paths)
+            .pinned
+            .is_empty()
         || paths.root.join(crate::connect::PAID_TRUST_FILE).exists()
         || crate::story_drafts::folder_in(&paths.root).exists()
         || crate::story_privacy::saved(&paths.root)

@@ -317,7 +317,7 @@ impl QiroApp {
 
 /// Whether the page's search `query` (lowered) is in the message, its
 /// writer's name or its chat's.
-fn holds(copy: &KeptCopy, query: &str) -> bool {
+pub(super) fn holds(copy: &KeptCopy, query: &str) -> bool {
     [&copy.text, &copy.sender_name, &copy.chat_title]
         .iter()
         .any(|part| part.to_lowercase().contains(query))

@@ -101,9 +101,14 @@ impl QiroApp {
             let (checker, info, chosen) = Self::provisional_spellchecker();
             (checker, info, Some(chosen))
         };
+        let mut players = super::players_state::PlayersUi::new(&audio_output);
+        if demo.is_none() {
+            players.volume = super::players_state::Volume::from_percent(chat_prefs.volume);
+            players.audio.set_volume(players.volume());
+        }
         let mut app = Self {
             screen,
-            players: super::players_state::PlayersUi::new(&audio_output),
+            players,
             delivery: super::notify_delivery_state::NotifyDelivery::new(&audio_output),
             preferences: super::settings_state::PreferencesUi::new(
                 cx,
@@ -326,6 +331,7 @@ impl QiroApp {
         }
         if demo.is_none() {
             app.start_update_checks(cx);
+            app.keep_badges_fresh(cx);
         }
         // The OS light/dark setting changed: auto-night "System" follows it.
         // (The schedule has its own wake, `appearance/night_clock.rs`.)

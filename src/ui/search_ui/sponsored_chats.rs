@@ -156,6 +156,7 @@ impl QiroApp {
             None,
             query,
             self.chat_photo_for_row(chat_id),
+            None,
             self.row_density(),
             cx,
             move |this, window, cx| {

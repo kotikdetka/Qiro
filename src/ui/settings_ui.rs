@@ -628,6 +628,38 @@ impl QiroApp {
                 ),
             ],
         );
+        let on_device = prefs.is_none_or(|prefs| prefs.device_speech);
+        let mut speech_rows = vec![self.setting_spot(
+            &["chats.device_speech"],
+            switch_row(
+                "media-pref-device-speech",
+                tr(keys::Q_PREFS_SPEECH_DEVICE),
+                Some(tr(keys::Q_PREFS_SPEECH_DEVICE_ABOUT)),
+                on_device,
+                cx.listener(|this, &on, _, cx| {
+                    this.set_media_pref(|prefs| prefs.device_speech = on, cx);
+                }),
+                cx,
+            ),
+            cx,
+        )];
+        speech_rows.push(self.setting_spot(
+            &["chats.device_speech_new"],
+            switch_row(
+                "media-pref-device-speech-new",
+                tr(keys::Q_PREFS_SPEECH_NEW),
+                None,
+                on_device && prefs.is_none_or(|prefs| prefs.device_speech_new),
+                cx.listener(move |this, &on, _, cx| {
+                    if on_device {
+                        this.set_media_pref(|prefs| prefs.device_speech_new = on, cx);
+                    }
+                }),
+                cx,
+            ),
+            cx,
+        ));
+        let speech = group(Some(tr(keys::Q_PREFS_SPEECH)), speech_rows);
         let autoplay = group(
             Some(tr(keys::MEDIA_AUTO_PLAY)),
             [
@@ -706,6 +738,7 @@ impl QiroApp {
             .flex_col()
             .gap(px(CARD_GAP))
             .child(media)
+            .child(speech)
             .child(autoplay)
             .child(instant_view)
             // Qiro: every section's heading sits over its card.

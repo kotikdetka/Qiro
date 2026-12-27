@@ -487,10 +487,9 @@ impl QiroApp {
         let err = live.driver.session.auth_state.last_auth_error;
         let new_auth = live.driver.session.auth.clone();
         self.auth_ui.follow_auth(&new_auth);
-        // Slice auth-logout-warning: the `logOut` flow ends in Closed —
-        // restart the live connection at the end of this poll so the user
-        // lands back on the login screen instead of the dead "Closed"
-        // view. The quit path (`close`) also ends in Closed but never
+        // Slice auth-logout-warning: the `logOut` flow ends in Closed: at
+        // the end of this poll another signed-in account takes the screen,
+        // or the login screen when there is none. The quit path (`close`) also ends in Closed but never
         // passes through LoggingOut, so it never restarts.
         let logged_out = logout_restart_trigger(saw_logging_out, &new_auth);
         if send_failed {
@@ -569,7 +568,7 @@ impl QiroApp {
             self.save_finished_documents(cx);
         }
         if logged_out {
-            self.restart_live_connection(cx);
+            self.leave_logged_out_account(cx);
         }
         // Everything drained is applied: whoever reads the applied state
         // (the quick replies box) wakes now, not on the receive thread's

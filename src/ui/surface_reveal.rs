@@ -218,7 +218,7 @@ pub(crate) struct Surfaces {
     pub(crate) toast_shown: Cell<f32>,
     pub(crate) edit_bar: std::cell::RefCell<Presence<qiro::composer::ComposerEdit>>,
     pub(crate) reply_bar: std::cell::RefCell<Presence<qiro::composer::ComposerReplyTo>>,
-    pub(crate) forward_bar: std::cell::RefCell<Presence<()>>,
+    pub(crate) forward_bar: std::cell::RefCell<Presence<super::forward_preview::ForwardBarShown>>,
     pub(crate) link_bar: std::cell::RefCell<Presence<super::composer_ui::LinkBar>>,
     /// The comment field of the forward box.
     pub(crate) forward_comment: Presence<()>,
@@ -226,6 +226,8 @@ pub(crate) struct Surfaces {
     pub(crate) pinned_bar: std::cell::RefCell<Presence<PinnedShown>>,
     pub(crate) media_panel: Presence<super::media_panel::PanelTab>,
     pub(crate) lyrics: Presence<super::player_bar::LyricsShown>,
+    /// How far the times for the words on screen are, over their foot.
+    pub(crate) lyrics_times: Presence<f32>,
     /// The music player, its queue and its bar.
     pub(crate) music: Presence<()>,
     pub(crate) music_queue: Presence<super::music::Side>,
@@ -264,6 +266,7 @@ impl Surfaces {
             pinned_bar: std::cell::RefCell::new(Presence::new(SLIDE, EXIT, linear, now)),
             media_panel: Presence::new(ENTER, EXIT, ease_out_circ, now).with_exit_ease(linear),
             lyrics: Presence::new(ENTER, EXIT, ease_out_circ, now).with_exit_ease(linear),
+            lyrics_times: Presence::new(ENTER, EXIT, linear, now),
             music: Presence::new(ENTER, EXIT, ease_out_circ, now).with_exit_ease(linear),
             music_queue: Presence::new(ENTER, EXIT, ease_out_circ, now).with_exit_ease(linear),
             music_bar: Presence::new(ENTER, EXIT, ease_out_circ, now).with_exit_ease(linear),

@@ -187,7 +187,7 @@ impl QiroApp {
         match state {
             // The QR step is being dropped: only the added account's way out.
             _ if matches!(signin.over_qr, OverQr::Restarting(_)) => self
-                .added_account_on_screen()
+                .other_account_to_return()
                 .then_some(SignInBack::Account),
             AuthorizationState::WaitOtherDeviceConfirmation { .. }
                 if signin.over_qr.shows_phone() =>
@@ -204,7 +204,7 @@ impl QiroApp {
                 Some(SignInBack::Welcome)
             }
             _ => self
-                .added_account_on_screen()
+                .other_account_to_return()
                 .then_some(SignInBack::Account),
         }
     }

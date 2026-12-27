@@ -21,6 +21,7 @@ mod quick_replies;
 pub use call_audio::{CallAudio, LevelSource, tap_wanted};
 mod bot_previews;
 mod calls;
+mod channel_feed;
 mod chat_appearance;
 mod chat_list;
 mod chat_window;

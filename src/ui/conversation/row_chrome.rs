@@ -90,8 +90,22 @@ impl ChromeInputs<'_> {
         let headers = spot.with_headers.then_some(session).flatten();
         let forward_header = headers.and_then(|s| s.forward_header(message));
         let mut via_bot = headers.and_then(|s| s.via_bot_label(message));
-        let sender = ((channel && spot.sender_changed)
-            || (!message.is_outgoing && (service || (is_group && spot.sender_changed))))
+        // A sticker, a round video or a few big emoji stand on their own, with
+        // no name over them (tdesktop `Message::drawBubble`); the avatar and
+        // the row's accessible name still tell the sender.
+        let on_its_own = match &message.content {
+            MessageContent::Sticker(_) | MessageContent::Dice(_) | MessageContent::VideoNote(_) => {
+                true
+            }
+            MessageContent::Text(text) => {
+                let big = session.is_none_or(|s| s.settings.media_prefs.big_emoji);
+                qiro::animated_emoji::emoji_media(text, big).is_some()
+            }
+            _ => false,
+        };
+        let sender = (!on_its_own
+            && ((channel && spot.sender_changed)
+                || (!message.is_outgoing && (service || (is_group && spot.sender_changed)))))
             .then(|| SenderLabel {
                 name: name.clone(),
                 accent: accent.filter(|_| is_group || channel),

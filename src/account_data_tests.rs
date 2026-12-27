@@ -60,6 +60,13 @@ fn fill(root: &Path, key: &AccountKey) {
     let mut tags = crate::suggest::RecentHashtags::default();
     tags.record_message("#secret");
     crate::settings::save_recent_hashtags(&paths, &tags);
+    crate::channel_feed::save_feed_prefs(
+        &paths,
+        &crate::channel_feed::FeedPrefs {
+            categories: vec![Default::default()],
+        },
+    );
+    crate::music_sources::MusicSources { pinned: vec![5] }.save(&paths);
     std::fs::write(
         paths.root.join(crate::connect::PAID_TRUST_FILE),
         b"{\"5\":10}",
@@ -107,6 +114,18 @@ fn left_behind(root: &Path, key: &AccountKey) -> Vec<&'static str> {
     {
         left.push("recent hashtags");
     }
+    if !crate::channel_feed::load_feed_prefs(&paths)
+        .categories
+        .is_empty()
+    {
+        left.push("feed categories");
+    }
+    if !crate::music_sources::MusicSources::load(&paths)
+        .pinned
+        .is_empty()
+    {
+        left.push("music sources");
+    }
     if paths.root.join(crate::connect::PAID_TRUST_FILE).exists() {
         left.push("paid trust");
     }
@@ -141,13 +160,13 @@ fn forgetting_an_account_drops_all_it_left_and_nothing_else() {
     let kept = AccountKey::new("account-932").unwrap();
     fill(&root, &gone);
     fill(&root, &kept);
-    assert_eq!(left_behind(&root, &gone).len(), 11, "the test filled all");
+    assert_eq!(left_behind(&root, &gone).len(), 13, "the test filled all");
     forget(&root, &gone);
     crate::settings::flush_deferred_writes();
     assert_eq!(left_behind(&root, &gone), Vec::<&str>::new());
     assert_eq!(
         left_behind(&root, &kept).len(),
-        11,
+        13,
         "another account's stay"
     );
     forget(&root, &kept);
@@ -210,7 +229,7 @@ fn a_new_user_in_a_reused_slot_inherits_nothing() {
         !claim_as(&root, &key, 100).dropped,
         "the same user again keeps it"
     );
-    assert_eq!(left_behind(&root, &key).len(), 11);
+    assert_eq!(left_behind(&root, &key).len(), 13);
     assert!(claim_as(&root, &key, 200).dropped, "another user");
     crate::settings::flush_deferred_writes();
     assert_eq!(left_behind(&root, &key), Vec::<&str>::new());
@@ -282,6 +301,8 @@ const DROPPED: &[&str] = &[
     "notify_volumes.json",
     "chat_windows.json",
     "recent_hashtags.json",
+    "channel_feed.json",
+    crate::music_sources::FILE,
     "paid_trust.json",
     "launch-lines.bin",
     "store-salt.key",
@@ -297,10 +318,18 @@ const DROPPED: &[&str] = &[
 /// log-out leaves it.
 const KEPT: &[(&str, &str)] = &[
     (
+        ".json",
+        "heard/<hash>.json: the words of a public song, named by a hash; no chat or account in it",
+    ),
+    (
         "owner.json",
         "the claim itself: who the slot was last signed in as",
     ),
     ("accounts.json", "the account list; removal edits it"),
+    (
+        "qiro_badges.json",
+        "copy of the public badge list from qirogram.com, the same for everyone",
+    ),
     (
         "passcode.json",
         "app-wide lock; the lock-screen wipe deletes it",
@@ -478,7 +507,7 @@ fn a_resumed_session_without_an_owner_file_keeps_its_data() {
     let claimed = claim(&root, &key, 100, SignInOrigin::Resumed);
     assert!(!claimed.dropped);
     assert!(claimed.owner_error.is_none());
-    assert_eq!(left_behind(&root, &key).len(), 11, "nothing was dropped");
+    assert_eq!(left_behind(&root, &key).len(), 13, "nothing was dropped");
     assert!(owner.exists(), "the owner is written");
     assert!(!claim_as(&root, &key, 100).dropped, "now known");
     forget(&root, &key);

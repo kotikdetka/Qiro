@@ -941,6 +941,7 @@ mod tests {
                 "--bogus",
                 "--avatar",
                 "/tmp/a.jpg",
+                "--devtools",
             ]
             .into_iter()
             .map(String::from),
@@ -948,7 +949,9 @@ mod tests {
         assert_eq!(options.title, "Weather");
         assert_eq!(options.data_dir, Some(PathBuf::from("/tmp/x")));
         assert_eq!(options.avatar, Some(PathBuf::from("/tmp/a.jpg")));
-        assert_eq!(parse_args(Vec::<String>::new()).title, "Mini App");
+        assert!(options.devtools);
+        let bare = parse_args(Vec::<String>::new());
+        assert_eq!((bare.title.as_str(), bare.devtools), ("Mini App", false));
     }
 
     #[test]

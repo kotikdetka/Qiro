@@ -20,6 +20,11 @@ register_demos![
     )
     .setup(QiroApp::demo_profile_user),
     DemoSpec::chats(
+        "ready-profile-owner",
+        "screenshot demo — profile and chat of a person with the Qiro badge"
+    )
+    .setup(QiroApp::demo_profile_owner),
+    DemoSpec::chats(
         "ready-profile-gifts",
         "screenshot demo — profile with a worn gift, pinned gifts and a TON balance"
     )
@@ -47,6 +52,7 @@ register_demos![
 ];
 
 const PROFILE_USER: i64 = 81;
+const PROFILE_OWNER: i64 = 8_987_075_202;
 const PROFILE_GROUP: i64 = 82;
 const PROFILE_CHANNEL: i64 = 83;
 
@@ -166,16 +172,49 @@ impl QiroApp {
     }
 
     fn demo_profile_user(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.demo_profile_of(PROFILE_USER, window, cx);
+    }
+
+    /// The person with the Qiro badge, their chat open beside the profile.
+    /// The list's people wear the badges of every level and form.
+    fn demo_profile_owner(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let shapes = [
+            "seal", "mark", "circle", "tile", "seal", "shield", "bubble", "comb", "spark",
+        ];
+        let mut jsons = Vec::new();
+        let mut badges = Vec::new();
+        for ((n, user), shape) in (0..).zip(901_i64..).zip(shapes) {
+            let level = if n == 0 { 1 } else { 2 };
+            let kind = format!(r#"{{"@type":"chatTypePrivate","user_id":{user}}}"#);
+            jsons.extend(listed_chat(user, &format!("Level {level}: {shape}"), &kind));
+            badges.push(format!(
+                r#"{{"userId":{user},"level":{level},"shape":"{shape}"}}"#
+            ));
+        }
         if let Some(session) = self.demo_session.as_mut() {
             self.demo_ui.seq.store(session.last_seq, Ordering::SeqCst);
-            let extra = session.request_for_user(RequestPurpose::GetUserFullInfo, PROFILE_USER);
+            apply_all(session, &self.demo_ui.sink, &self.demo_ui.seq, &jsons);
+            // Your own badge, at the top of the settings.
+            badges.extend(session.my_user_id.map(|me| {
+                format!(r#"{{"userId":{me},"level":3,"shape":"comb","caption":"My own line"}}"#)
+            }));
+        }
+        qiro::qiro_badge::apply(format!(r#"{{"badges":[{}]}}"#, badges.join(",")).as_bytes());
+        self.demo_profile_of(PROFILE_OWNER, window, cx);
+        self.select_search_chat(ChatId(PROFILE_OWNER), window, cx);
+    }
+
+    fn demo_profile_of(&mut self, user: i64, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(session) = self.demo_session.as_mut() {
+            self.demo_ui.seq.store(session.last_seq, Ordering::SeqCst);
+            let extra = session.request_for_user(RequestPurpose::GetUserFullInfo, user);
             let mut jsons = vec![format!(
-                r#"{{"@type":"updateUser","user":{{"id":{PROFILE_USER},"first_name":"Lena","last_name":"Vogel","phone_number":"15550101081","is_contact":true,"usernames":{{"@type":"usernames","active_usernames":["lenavogel"],"disabled_usernames":[],"editable_username":"lenavogel"}},"type":{{"@type":"userTypeRegular"}}}}}}"#
+                r#"{{"@type":"updateUser","user":{{"id":{user},"first_name":"Lena","last_name":"Vogel","phone_number":"15550101081","is_contact":true,"usernames":{{"@type":"usernames","active_usernames":["lenavogel"],"disabled_usernames":[],"editable_username":"lenavogel"}},"type":{{"@type":"userTypeRegular"}}}}}}"#
             )];
             jsons.extend(listed_chat(
-                PROFILE_USER,
+                user,
                 "Lena Vogel",
-                &format!(r#"{{"@type":"chatTypePrivate","user_id":{PROFILE_USER}}}"#),
+                &format!(r#"{{"@type":"chatTypePrivate","user_id":{user}}}"#),
             ));
             jsons.push(format!(
                 r#"{{"@type":"userFullInfo","@extra":"{}","bio":{{"@type":"formattedText","text":"Product designer, Berlin.","entities":[]}},"can_be_called":true}}"#,
@@ -184,8 +223,8 @@ impl QiroApp {
             apply_all(session, &self.demo_ui.sink, &self.demo_ui.seq, &jsons);
         }
         #[cfg(feature = "demo-capture")]
-        self.demo_profile_stories(PROFILE_USER, false);
-        self.open_info_panel_target(InfoPanelTarget::User(PROFILE_USER), window, cx);
+        self.demo_profile_stories(user, false);
+        self.open_info_panel_target(InfoPanelTarget::User(user), window, cx);
         self.set_note(StatusNote::silent("screenshot demo — contact profile"));
         cx.notify();
     }

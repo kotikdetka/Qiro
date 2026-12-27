@@ -1,0 +1,42 @@
+[Unit]
+Description=Videos and sound by link for Qiro
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=qiro-media
+RuntimeDirectory=qiro-media
+RuntimeDirectoryMode=0755
+StateDirectory=qiro-media
+StateDirectoryMode=0700
+CacheDirectory=qiro-media
+CacheDirectoryMode=0700
+Environment=HOME=/var/lib/qiro-media PYTHONDONTWRITEBYTECODE=1
+# The sites change and yt-dlp follows them, so every weekly restart updates it.
+ExecStartPre=/usr/bin/python3 -m venv /var/lib/qiro-media/venv
+ExecStartPre=-/var/lib/qiro-media/venv/bin/pip install --quiet --no-cache-dir --upgrade yt-dlp[default,curl-cffi]
+ExecStart=/var/lib/qiro-media/venv/bin/python /opt/qiro-media/qiro_media.py /run/qiro-media/media.sock /var/cache/qiro-media
+Restart=always
+RestartSec=10
+RuntimeMaxSec=7d
+TimeoutStartSec=10min
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+InaccessiblePaths=-/var/www -/opt/adriano -/opt/hydra -/opt/kotik-store -/var/lib/qirogram-site
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# A link may lead only outside: not to this server, not to a private network.
+IPAddressDeny=127.0.0.0/8 ::1/128 169.254.0.0/16 fe80::/64 224.0.0.0/4 ff00::/8 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fc00::/7 31.77.19.47
+IPAddressAllow=127.0.0.53
+MemoryMax=1G
+CPUQuota=120%
+TasksMax=200
+
+[Install]
+WantedBy=multi-user.target

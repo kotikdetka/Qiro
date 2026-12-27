@@ -4,8 +4,12 @@
 //! and the "Load more" row of a paged list.
 
 use super::*;
+use crate::ui::music::cover_mark;
+use crate::ui::playback::PlaybackKind;
 use crate::ui::scroll_load::scrolled_near_end;
 use crate::ui::status_note::StatusNote;
+use gpui_kit::component::menu::PopupMenuItem;
+use qiro::ids::ChatMessage;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::state::{SearchConfirm, SearchMediaRow, SharedMediaTab, media_month_starts};
 
@@ -135,7 +139,8 @@ impl QiroApp {
     }
 
     /// The hits of a media tab as rows under month headers, like the
-    /// shared-media list; a row opens the message in its chat.
+    /// shared-media list; a song plays, any other row opens the message in
+    /// its chat.
     pub(in crate::ui) fn search_media_block(
         &self,
         tab: SharedMediaTab,
@@ -189,7 +194,7 @@ impl QiroApp {
         row: SearchMediaRow,
         chat_title: String,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    ) -> AnyElement {
         let SearchMediaRow {
             chat_id,
             message_id,
@@ -234,9 +239,16 @@ impl QiroApp {
             .as_ref()
             .filter(|track| track.duration > 0)
             .map(|track| qiro::voice::format_voice_duration(track.duration));
+        let is_song = track.is_some();
         let mini = track.and_then(|track| track.mini);
         let edge = if duration.is_some() { 48. } else { 40. };
-        div()
+        // The song in the player: its mark on the cover, its name in accent.
+        let now = is_song
+            && self.active_playback_kind() == PlaybackKind::Audio
+            && self.active_playback_key() == Some(ChatMessage::new(chat_id, message_id));
+        let (loading, playing) = (self.waits_for_sound(), self.is_playing());
+        let owner = cx.entity().downgrade();
+        let row = div()
             .id(super::search_hit_id(
                 "search-media-item",
                 chat_id,
@@ -254,42 +266,50 @@ impl QiroApp {
             .cursor_pointer()
             .pressable(cx.theme())
             .on_click(cx.listener(move |this, _, window, cx| {
+                if is_song {
+                    this.press_found_song(chat_id, message_id, cx);
+                    return;
+                }
                 this.select_search_message(chat_id, message_id, window, cx);
                 this.focus_clicked_chat(chat_id, window, cx);
-            }))
-            .child(match (cover, mini) {
-                (Some(path), _) => img(crate::ui::image_budget::sized_media(
-                    &path,
-                    (px(edge), px(edge)),
-                    None,
-                    crate::ui::image_budget::Fit::Cover,
-                ))
+            }));
+        let face = match (cover, mini) {
+            (Some(path), _) => img(crate::ui::image_budget::sized_media(
+                &path,
+                (px(edge), px(edge)),
+                None,
+                crate::ui::image_budget::Fit::Cover,
+            ))
+            .size(px(edge))
+            .flex_none()
+            .rounded(px(10.))
+            .object_fit(ObjectFit::Cover)
+            .into_any_element(),
+            (None, Some(mini)) => img(crate::ui::mini_image::mini_image(&mini))
                 .size(px(edge))
                 .flex_none()
                 .rounded(px(10.))
                 .object_fit(ObjectFit::Cover)
                 .into_any_element(),
-                (None, Some(mini)) => img(crate::ui::mini_image::mini_image(&mini))
-                    .size(px(edge))
-                    .flex_none()
-                    .rounded(px(10.))
-                    .object_fit(ObjectFit::Cover)
-                    .into_any_element(),
-                // A track with no cover at all: mokaGram's plain square.
-                (None, None) if duration.is_some() => div()
-                    .size(px(edge))
-                    .flex_none()
-                    .rounded(px(10.))
-                    .bg(cx.theme().secondary)
-                    .into_any_element(),
-                (None, None) => div()
-                    .w(px(40.))
-                    .flex_none()
-                    .flex()
-                    .justify_center()
-                    .child(crate::ui::emoji_sprites::drawn(glyph, px(18.)))
-                    .into_any_element(),
-            })
+            // A track with no cover at all: mokaGram's plain square.
+            (None, None) if duration.is_some() => div()
+                .size(px(edge))
+                .flex_none()
+                .rounded(px(10.))
+                .bg(cx.theme().secondary)
+                .into_any_element(),
+            (None, None) => div()
+                .w(px(40.))
+                .flex_none()
+                .flex()
+                .justify_center()
+                .child(crate::ui::emoji_sprites::drawn(glyph, px(18.)))
+                .into_any_element(),
+        };
+        let row = row
+            .child(div().relative().flex_none().child(face).when(now, |this| {
+                this.child(cover_mark(edge, 10., loading, playing))
+            }))
             .child(
                 div()
                     .flex_1()
@@ -297,7 +317,13 @@ impl QiroApp {
                     .flex()
                     .flex_col()
                     .gap_0p5()
-                    .child(div().truncate().font_medium().child(label))
+                    .child(
+                        div()
+                            .truncate()
+                            .font_medium()
+                            .when(now, |name| name.text_color(cx.theme().primary))
+                            .child(label),
+                    )
                     .child(
                         div()
                             .text_xs()
@@ -314,7 +340,25 @@ impl QiroApp {
                         .text_color(cx.theme().muted_foreground)
                         .child(duration),
                 )
-            })
+            });
+        // A click on a song plays it, so its menu is the way to the message.
+        if !is_song {
+            return row.into_any_element();
+        }
+        row.context_menu(move |menu, _, _| {
+            let owner = owner.clone();
+            menu.item(
+                PopupMenuItem::new(tr(keys::REPLY_SHOW_IN_CHAT))
+                    .icon(gpui_kit::assets::IconName::MessageSquare)
+                    .on_click(move |_, window, cx| {
+                        let _ = owner.update(cx, |this, cx| {
+                            this.select_search_message(chat_id, message_id, window, cx);
+                            this.focus_clicked_chat(chat_id, window, cx);
+                        });
+                    }),
+            )
+        })
+        .into_any_element()
     }
 
     /// The Posts tab's "N free searches left today".
@@ -333,7 +377,7 @@ impl QiroApp {
     /// The foot of a paged list. Pages load as the list scrolls to its end
     /// ([`Self::maybe_load_more_search`]); this row only says a page is on
     /// its way, or offers a retry after a failed one.
-    pub(super) fn search_load_more_row(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(in crate::ui) fn search_load_more_row(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let tabs = &self.session()?.search.search.tabs;
         if !tabs.has_more() {
             return None;
@@ -361,7 +405,7 @@ impl QiroApp {
         None
     }
 
-    pub(super) fn load_more_search_ui(&mut self, cx: &mut Context<Self>) {
+    pub(in crate::ui) fn load_more_search_ui(&mut self, cx: &mut Context<Self>) {
         if let Some(live) = self.live.as_mut()
             && live.driver.load_more_search_results().is_err()
         {

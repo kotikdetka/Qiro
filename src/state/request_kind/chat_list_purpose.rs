@@ -10,6 +10,7 @@ impl ChatListPurpose {
             | Self::LoadFolderChats
             | Self::LoadArchiveChats
             | Self::GetChatPreview
+            | Self::GetFeedPage
             | Self::GetArchiveChatListSettings
             | Self::GetChatFolder
             | Self::GetChatListsToAddChat

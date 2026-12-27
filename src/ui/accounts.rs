@@ -278,7 +278,7 @@ impl QiroApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some((previous, added)) = self.account.accounts.add_return.take() else {
+        let Some((previous, added)) = self.signin_return() else {
             return;
         };
         self.switch_account(&previous, "", window, cx);
@@ -291,15 +291,21 @@ impl QiroApp {
         }
     }
 
-    /// The account on screen was just added from another: Back drops it.
-    pub(in crate::ui) fn added_account_on_screen(&self) -> bool {
-        self.account
-            .accounts
-            .add_return
-            .as_ref()
-            .is_some_and(|(_, added)| {
-                safe_app_root().is_some_and(|root| &qiro::settings::active_account(&root) == added)
-            })
+    /// Where Back on the sign-in page leads, and the account it drops: a
+    /// just-added account returns to the one it was added from, a
+    /// signed-out one to another signed-in account.
+    fn signin_return(&self) -> Option<(AccountKey, AccountKey)> {
+        let root = self.accounts_root()?;
+        let on_screen = qiro::settings::active_account(&root);
+        let added = self.account.accounts.add_return.clone();
+        added
+            .filter(|(_, added)| *added == on_screen)
+            .or_else(|| Some((self.next_signed_in(&root, &on_screen)?, on_screen)))
+    }
+
+    /// The sign-in page has another account to go back to.
+    pub(in crate::ui) fn other_account_to_return(&self) -> bool {
+        self.signin_return().is_some()
     }
 
     /// Add an account and go straight to its sign-in screen; it takes its

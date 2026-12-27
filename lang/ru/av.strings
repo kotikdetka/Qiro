@@ -215,7 +215,6 @@
 "qro_av_seek" = "Перемотка";
 "qro_av_send" = "Отправить";
 "qro_av_send_as_gif_without_sound" = "Отправить как GIF без звука";
-"qro_av_send_speech_recognition_request_to" = "Отправить запрос на распознавание речи в Telegram";
 "qro_av_share" = "Поделиться";
 "qro_av_shortcut" = "Сочетание клавиш";
 "qro_av_show_chat" = "Показать чат";
@@ -286,3 +285,6 @@
 "qro_av_lyrics_loading" = "Ищем текст…";
 "qro_av_lyrics_missing" = "Для этой песни нет текста";
 "qro_av_lyrics_failed" = "Не удалось загрузить текст. Нажмите, чтобы повторить.";
+"qro_av_lyrics_preparing" = "Подготавливаю аудио…";
+"qro_av_lyrics_recognizing" = "Распознаю текст песни…";
+"qro_av_lyrics_timing" = "Добавляю таймкоды…";

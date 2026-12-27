@@ -61,6 +61,7 @@ pub(super) fn media(
             &seek(note.file_id, note.duration),
             look.room,
             0,
+            true,
             cx,
         ),
         MessageContent::Document(doc) => document_chip(

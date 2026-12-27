@@ -10,6 +10,7 @@ use crate::ui::pressable::{PressableDiv, row_icon};
 use crate::ui::search_ui::peer_status;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Textarea, TextareaState};
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu};
 use gpui_kit::component::{ActiveTheme, StyledExt, v_virtual_list};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -33,6 +34,8 @@ pub(in crate::ui) enum Mark {
     Chosen,
     /// Verified by the bot the box is about.
     Verified,
+    /// Pinned over the others.
+    Pinned,
 }
 
 /// One chat of the list. Rows of one `section` stand together.
@@ -62,6 +65,7 @@ enum Line {
 }
 
 type OnPick = Rc<dyn Fn(&mut QiroApp, i64, &mut Window, &mut Context<QiroApp>)>;
+type RowMenu = Rc<dyn Fn(i64, PopupMenu) -> PopupMenu>;
 
 /// The list with its search field. `row_id` names the rows.
 #[derive(IntoElement)]
@@ -72,6 +76,7 @@ pub(in crate::ui) struct ChatPicker {
     none: &'static str,
     not_found: &'static str,
     on_pick: OnPick,
+    menu: Option<RowMenu>,
 }
 
 impl ChatPicker {
@@ -88,7 +93,17 @@ impl ChatPicker {
             none: tr(keys::BOT_NO_CHATS),
             not_found: tr(keys::BOT_CHATS_NOT_FOUND),
             on_pick: Rc::new(on_pick),
+            menu: None,
         }
+    }
+
+    /// What a right click on a chat offers.
+    pub(in crate::ui) fn menu(
+        mut self,
+        menu: impl Fn(i64, PopupMenu) -> PopupMenu + 'static,
+    ) -> Self {
+        self.menu = Some(Rc::new(menu));
+        self
     }
 
     /// What the list says with no chats, and with none that match.
@@ -161,7 +176,7 @@ impl RenderOnce for ChatPicker {
         });
         let heights = Rc::new(heights.collect::<Vec<_>>());
         let all = heights.iter().fold(px(0.), |sum, line| sum + line.height);
-        let (row_id, on_pick) = (self.row_id, self.on_pick);
+        let (row_id, on_pick, menu) = (self.row_id, self.on_pick, self.menu);
         // Only the rows in sight are made: people have thousands of chats.
         let list = (!lines.is_empty()).then(|| {
             v_virtual_list(
@@ -186,11 +201,17 @@ impl RenderOnce for ChatPicker {
                                 .into_any_element(),
                             Line::Chat(chat) => {
                                 let (id, on_pick) = (chat.id, on_pick.clone());
-                                this.chat_pick_row((row_id, id.unsigned_abs()), chat, cx)
+                                let row = this
+                                    .chat_pick_row((row_id, id.unsigned_abs()), chat, cx)
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         on_pick(this, id, window, cx)
-                                    }))
-                                    .into_any_element()
+                                    }));
+                                match menu.clone() {
+                                    Some(items) => row
+                                        .context_menu(move |menu, _, _| items(id, menu))
+                                        .into_any_element(),
+                                    None => row.into_any_element(),
+                                }
                             }
                         })
                         .collect::<Vec<_>>()
@@ -302,7 +323,7 @@ impl QiroApp {
         let label = match chat.mark {
             Mark::Verified => tr_with(keys::Q_MEDIA_VERIFIED, &[("name", &chat.title)]),
             Mark::Chosen => format!("{}, {}", chat.title, tr(keys::Q_OPS_SELECTED)),
-            Mark::None => chat.title.clone(),
+            Mark::Pinned | Mark::None => chat.title.clone(),
         };
         person_row(
             row,
@@ -317,6 +338,9 @@ impl QiroApp {
         .pressable(cx.theme())
         .when(chat.mark == Mark::Verified, |row| {
             row.child(row_icon(IconName::BadgeCheck).text_color(cx.theme().primary))
+        })
+        .when(chat.mark == Mark::Pinned, |row| {
+            row.child(row_icon(IconName::Pin).text_color(cx.theme().muted_foreground))
         })
     }
 }

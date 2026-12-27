@@ -435,6 +435,7 @@ impl QiroApp {
     /// window's clip player.
     fn apply_playback_volume(&mut self, cx: &mut Context<Self>) {
         self.players.audio.set_volume(self.players.volume());
+        self.keep_volume();
         if let Some(live) = self.live.as_mut() {
             live.driver.set_stream_volume(self.players.volume());
         }
@@ -445,6 +446,16 @@ impl QiroApp {
             }
         });
         cx.notify();
+    }
+
+    /// The level goes to the settings for the next start. Demos leave the
+    /// user's file alone.
+    pub(super) fn keep_volume(&mut self) {
+        let percent = self.players.volume.percent();
+        if self.demo_session.is_none() && self.chat_prefs.volume != percent {
+            self.chat_prefs.volume = percent;
+            qiro::settings::save_chat_prefs(&Self::appearance_paths(), &self.chat_prefs);
+        }
     }
 
     /// MED1: update one media pref in the session and persist it

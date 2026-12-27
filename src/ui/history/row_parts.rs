@@ -184,34 +184,38 @@ pub(super) fn is_channel(session: Option<&Session>, chat_id: ChatId) -> bool {
         })
 }
 
+/// The comments a channel post opens; `None` for anything else. Inside the
+/// open thread itself they would only point back at the view. A group
+/// message shows no "N replies" (user's call).
+pub(super) fn comments_info<'a>(
+    message: &'a HistoryMessage,
+    session: Option<&Session>,
+) -> Option<&'a qiro::telegram::envelope::MessageReplyInfo> {
+    let info = message
+        .interaction_info
+        .as_ref()
+        .and_then(|info| info.reply_info.as_ref())?;
+    let in_thread = session.is_some_and(|s| s.thread_for_chat(message.chat_id).is_some());
+    let opens = !in_thread
+        && message.id.0 > 0
+        && !message.pending()
+        && is_channel(session, message.chat_id);
+    opens.then_some(info)
+}
+
 /// The bar under `message`: a channel post opens its comments, a group
-/// message its replies (tdesktop `paintCommentsButton`). Inside the open
-/// thread itself the bar would only point back at the view.
+/// message its replies (tdesktop `paintCommentsButton`).
 pub(super) fn row_reply_bar(
     message: &HistoryMessage,
     session: Option<&Session>,
     media_roots: &[PathBuf],
     cx: &mut Context<QiroApp>,
 ) -> Option<AnyElement> {
-    let info = message
-        .interaction_info
-        .as_ref()
-        .and_then(|info| info.reply_info.as_ref())?;
-    let in_thread = session.is_some_and(|s| s.thread_for_chat(message.chat_id).is_some());
-    if in_thread || message.id.0 <= 0 || message.pending() {
-        return None;
-    }
-    // Only a channel post gets the bar ("N comments"); a group message
-    // shows no "N replies" bar (user's call).
-    let kind = if is_channel(session, message.chat_id) {
-        super::super::threads::ReplyBarKind::Comments
-    } else {
-        return None;
-    };
+    let info = comments_info(message, session)?;
     Some(super::super::threads::reply_bar(
         message.chat_id,
         message.id,
-        kind,
+        super::super::threads::ReplyBarKind::Comments,
         info,
         message.is_outgoing,
         super::super::threads::replier_avatars(info, session, media_roots),

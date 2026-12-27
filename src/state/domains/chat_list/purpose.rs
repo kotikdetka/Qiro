@@ -20,6 +20,10 @@ pub enum ChatListPurpose {
     /// chat's history (the `GetHistory` branch drops answers for non-open
     /// chats, and the preview never calls `openChat`).
     GetChatPreview,
+    /// `getChatHistory` for one source of the feed («Лента»). The
+    /// `messages` answer lands in `ChatListState::feed`, never in the
+    /// chat's own history.
+    GetFeedPage,
     /// `addChatToList` (`chatListArchive` or `chatListMain`). Response is `ok`;
     /// the row moves via position updates.
     AddChatToList,
@@ -154,6 +158,7 @@ flat_purposes!(ChatList(ChatListPurpose) {
     LoadFolderChats,
     LoadArchiveChats,
     GetChatPreview,
+    GetFeedPage,
     AddChatToList,
     DeleteChat,
     ToggleChatIsPinned,

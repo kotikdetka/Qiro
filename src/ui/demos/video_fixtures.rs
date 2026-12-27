@@ -291,6 +291,51 @@ pub(in crate::ui) fn apply_ready_video_note(
     }
 }
 
+/// A channel with two round videos: a forward with views, comments and a
+/// transcript, and a plain one. Returns the channel.
+pub(in crate::ui) fn apply_ready_round_post(
+    session: &mut Session,
+    sink: &Arc<MemorySink>,
+    seq: &AtomicU64,
+) -> qiro::ids::ChatId {
+    const CHANNEL: i64 = -1002000000611;
+    const GROUP: i64 = 2000000611;
+    let dyn_sink: Arc<dyn DiagnosticSink> = sink.clone();
+    let clip_path = demo_media_allowlist()
+        .join("demo-clip.mp4")
+        .to_string_lossy()
+        .into_owned();
+    let thumb = demo_file_json(91, &demo_thumb_png_path(), true);
+    let clip = demo_file_json(92, &clip_path, true);
+    let post = |id: i64, extra: &str, speech: &str| {
+        format!(
+            r#"{{"@type":"updateNewMessage","message":{{"id":{id},"chat_id":{CHANNEL},"is_outgoing":false,"is_channel_post":true,"date":1790674500,{extra}"content":{{"@type":"messageVideoNote","video_note":{{"@type":"videoNote","duration":8,"waveform":"","length":240,"minithumbnail":null,"thumbnail":{{"@type":"thumbnail","format":{{"@type":"thumbnailFormatJpeg"}},"width":120,"height":120,"file":{thumb}}},"speech_recognition_result":{speech},"video":{clip}}},"is_viewed":true,"is_secret":false}}}}}}"#
+        )
+    };
+    let forwarded = r#""forward_info":{"@type":"messageForwardInfo","origin":{"@type":"messageOriginHiddenUser","sender_name":"nicotinefield"},"date":1790674000,"source":null,"public_service_announcement_type":""},"interaction_info":{"@type":"messageInteractionInfo","view_count":38,"forward_count":0,"reply_info":{"@type":"messageReplyInfo","reply_count":0,"recent_replier_ids":[],"last_read_inbox_message_id":0,"last_read_outbox_message_id":0,"last_message_id":0},"reactions":null},"#;
+    let discussed = r#""interaction_info":{"@type":"messageInteractionInfo","view_count":1240,"forward_count":0,"reply_info":{"@type":"messageReplyInfo","reply_count":7,"recent_replier_ids":[],"last_read_inbox_message_id":1,"last_read_outbox_message_id":0,"last_message_id":9},"reactions":null},"#;
+    let text =
+        r#"{"@type":"speechRecognitionResultText","text":"See you at seven by the station"}"#;
+    let jsons = [
+        format!(
+            r#"{{"@type":"updateNewChat","chat":{{"id":{CHANNEL},"title":"Round videos","type":{{"@type":"chatTypeSupergroup","supergroup_id":{GROUP},"is_channel":true}},"unread_count":0}}}}"#
+        ),
+        post(613, forwarded, "null"),
+        post(614, discussed, text),
+    ];
+    for json in jsons {
+        if let Some(owned) = copy_and_parse(&json, seq, &dyn_sink) {
+            session.apply(owned);
+        }
+    }
+    session
+        .histories
+        .entry(CHANNEL)
+        .or_default()
+        .set_loaded_complete(true);
+    qiro::ids::ChatId(CHANNEL)
+}
+
 pub(in crate::ui) fn apply_ready_video_note_send(
     session: &mut Session,
     sink: &Arc<MemorySink>,

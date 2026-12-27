@@ -76,6 +76,21 @@ impl QiroApp {
             )
             .into_any_element(),
         );
+        let devtools = self.pref_switch(
+            "extras-mini-app-devtools",
+            keys::Q_EXTRAS_DEVTOOLS,
+            Some(keys::Q_EXTRAS_DEVTOOLS_ABOUT),
+            self.chat_prefs.mini_app_devtools,
+            |c, on| c.mini_app_devtools = on,
+            cx,
+        );
+        let devtools = self.pref_group(
+            "extras-reset-devtools",
+            keys::EDIT_PRIVACY_MINIAPPS,
+            vec![devtools],
+            &[|c, on| c.mini_app_devtools = on],
+            cx,
+        );
         div()
             .flex()
             .flex_col()
@@ -85,6 +100,7 @@ impl QiroApp {
                 tr(keys::Q_EXTRAS_PING_NOTE),
                 cx,
             ))
+            .child(devtools)
             .into_any_element()
     }
 }

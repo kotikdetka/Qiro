@@ -43,8 +43,10 @@ const BUBBLE_RADIUS: f32 = super::bubble_theme::BUBBLE_RADIUS;
 /// A delete that never lands (failed, offline) stops waiting after this.
 const VANISH_WAIT: Duration = Duration::from_secs(10);
 
+mod black_hole;
 mod painted;
 mod settle;
+use black_hole::Leaving;
 use settle::held_request;
 
 #[cfg(test)]
@@ -315,6 +317,7 @@ enum GhostStage {
 pub(super) struct Vanishing {
     message: HistoryMessage,
     stage: GhostStage,
+    leaving: Leaving,
     /// The row's height and the bubble (window points) when deleted.
     row: Option<Bounds<Pixels>>,
     bubble: Option<Bounds<Pixels>>,
@@ -417,6 +420,16 @@ impl QiroApp {
         ids: &[MessageId],
         deletion: Deletion,
     ) -> bool {
+        self.begin_leaving(chat_id, ids, deletion, Leaving::Drift)
+    }
+
+    fn begin_leaving(
+        &self,
+        chat_id: ChatId,
+        ids: &[MessageId],
+        deletion: Deletion,
+        leaving: Leaving,
+    ) -> bool {
         // `ThanosEffect::Supported`: not with "Effects in messages" or
         // interface animations saving power.
         if qiro::power_saving::on(qiro::power_saving::Flag::ChatEffects)
@@ -469,6 +482,7 @@ impl QiroApp {
                     deletion,
                     requested: now,
                 },
+                leaving,
                 row,
                 bubble,
                 palette,
@@ -492,6 +506,10 @@ impl QiroApp {
             .map(|m| m.chat_id)
             .or_else(|| self.vanish_chat_shown());
         let mut added = false;
+        let pulled = vanishing
+            .iter()
+            .filter(|ghost| ghost.leaving == Leaving::Pulled)
+            .count();
         for ghost in vanishing.iter_mut() {
             if Some(ghost.message.chat_id) != chat
                 || messages.iter().any(|m| m.id == ghost.message.id)
@@ -508,16 +526,24 @@ impl QiroApp {
                 continue;
             }
             if ghost.is_waiting() {
-                let area = ghost.bubble.or(ghost.row);
+                // A date or a service line has no bubble to be dust of.
+                let area = match ghost.leaving {
+                    Leaving::Drift => ghost.bubble.or(ghost.row),
+                    Leaving::Pulled => ghost.bubble,
+                };
+                let mut dust = area.map_or_else(Vec::new, |area| {
+                    grains(ghost.message.id.0 as u64, area, &ghost.palette)
+                });
+                if ghost.leaving == Leaving::Pulled {
+                    dust = black_hole::thin(dust, pulled);
+                }
                 let GhostStage::Waiting { deletion, .. } = ghost.stage else {
                     continue;
                 };
                 ghost.stage = GhostStage::Crumbling {
                     deletion,
                     started: now,
-                    grains: Rc::new(area.map_or_else(Vec::new, |area| {
-                        grains(ghost.message.id.0 as u64, area, &ghost.palette)
-                    })),
+                    grains: Rc::new(dust),
                 };
             }
             // The row stays (cut away, then closing) until its gap is gone.
@@ -726,22 +752,29 @@ impl QiroApp {
         };
         // Only the shown chat's dust: another chat's would paint over rows
         // that are not its own.
-        let clouds: Vec<(f32, Rc<Vec<Grain>>)> = vanishing
-            .iter()
-            .filter(|ghost| Some(ghost.message.chat_id) == shown)
-            .filter_map(|ghost| match &ghost.stage {
-                GhostStage::Crumbling { grains, .. } => Some((ghost.elapsed(now)?, grains.clone())),
-                GhostStage::Waiting { .. } => None,
-            })
-            .filter(|(_, grains)| !grains.is_empty())
-            .collect();
-        if clouds.is_empty() {
+        let clouds_of = |leaving: Leaving| -> Vec<(f32, Rc<Vec<Grain>>)> {
+            vanishing
+                .iter()
+                .filter(|ghost| Some(ghost.message.chat_id) == shown && ghost.leaving == leaving)
+                .filter_map(|ghost| match &ghost.stage {
+                    GhostStage::Crumbling { grains, .. } => {
+                        Some((ghost.elapsed(now)?, grains.clone()))
+                    }
+                    GhostStage::Waiting { .. } => None,
+                })
+                .filter(|(_, grains)| !grains.is_empty())
+                .collect()
+        };
+        let clouds = clouds_of(Leaving::Drift);
+        let pulled = clouds_of(Leaving::Pulled);
+        if clouds.is_empty() && pulled.is_empty() {
             return None;
         }
         Some(
             canvas(
                 |_, _, _| {},
-                move |_, _, window, _| {
+                move |area, _, window, _| {
+                    black_hole::paint(area, &pulled, window);
                     for (t, grains) in &clouds {
                         for grain in grains.iter() {
                             let Some((x, y, alpha)) = grain.at(*t) else {

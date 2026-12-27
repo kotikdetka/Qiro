@@ -75,7 +75,29 @@ impl SearchMessageHit {
         }
     }
 
-    pub(crate) fn into_history(self) -> HistoryMessage {
+    pub fn from_history(message: &HistoryMessage) -> Self {
+        Self {
+            sender: message.sender,
+            chat_id: message.chat_id,
+            message_id: message.id,
+            preview: effective_preview(message),
+            is_outgoing: message.is_outgoing,
+            content: message.content.clone(),
+            author_signature: message.author_signature.clone(),
+            reply_to: message.reply_to.clone(),
+            forward_info: message.forward_info.clone(),
+            extras: message.extras.clone(),
+            interaction_info: message.interaction_info.clone(),
+            is_pinned: message.is_pinned,
+            media_album_id: message.media_album_id,
+            reply_markup: message.reply_markup.clone(),
+            self_destruct: message.self_destruct,
+            auto_delete: message.auto_delete,
+            date: message.date,
+        }
+    }
+
+    pub fn into_history(self) -> HistoryMessage {
         HistoryMessage {
             sender: self.sender,
             id: self.message_id,
@@ -179,6 +201,9 @@ pub struct SearchState {
     pub public_chat_ids: Vec<ChatId>,
     /// The filter bar under the field: chat type, media tab, date window.
     pub filters: crate::search_filters::GlobalSearchFilters,
+    /// The one chat whose messages are searched instead of every chat's
+    /// (the music page's «Источник музыки»). It goes when the search closes.
+    pub within: Option<ChatId>,
     /// `searchChatsOnServer` results, merged behind the offline
     /// `searchChats` hits (see [`Self::merged_chat_ids`]). They never gate
     /// the status: the server answer is a supplement, not a requirement.
@@ -221,6 +246,7 @@ impl Default for SearchState {
             messages: Vec::new(),
             public_chat_ids: Vec::new(),
             filters: crate::search_filters::GlobalSearchFilters::default(),
+            within: None,
             server_chats: Default::default(),
             sponsored: Default::default(),
             top_chats: Default::default(),
@@ -300,6 +326,7 @@ impl SearchState {
         self.surface = SearchSurface::Closed;
         self.query.clear();
         self.filters = Default::default();
+        self.within = None;
         self.confirm = None;
         self.top_view = Default::default();
         // A failed frequent-contacts fetch is tried again at the next open.
@@ -356,6 +383,24 @@ impl SearchState {
             SearchStateView::Idle
         } else {
             SearchStateView::Empty
+        }
+    }
+
+    /// [`Self::status`] of the messages alone, for a list that shows
+    /// nothing else (the chats found by name do not make it ready).
+    pub fn messages_status(&self) -> SearchStateView {
+        if !self.is_open() {
+            SearchStateView::Closed
+        } else if self.typed.armed().is_some() || self.messages_leg.waiting() {
+            SearchStateView::Searching
+        } else if !self.messages.is_empty() {
+            SearchStateView::Ready
+        } else {
+            match self.messages_leg {
+                Leg::Failed => SearchStateView::Failed,
+                Leg::Idle => SearchStateView::Idle,
+                _ => SearchStateView::Empty,
+            }
         }
     }
 

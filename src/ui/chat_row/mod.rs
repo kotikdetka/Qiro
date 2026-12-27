@@ -305,6 +305,7 @@ pub(super) fn session_chat_row(
         fx,
         title_badge,
         badge_emoji,
+        qiro_badge,
         verify_icon,
         row_style,
         height,
@@ -686,6 +687,12 @@ pub(super) fn session_chat_row(
                                         .when_some(verify_icon, |this, path| {
                                             this.child(super::bot_verify_icon::bot_verify_icon(path))
                                         })
+                                        .when_some(qiro_badge, |this, face| {
+                                            let on_fill = ink.title.map(|text| (text, ink.fill));
+                                            this.child(super::qiro_badge_ui::qiro_badge_element(
+                                                face, on_fill,
+                                            ))
+                                        })
                                         .child(
                                             div()
                                                 .font_semibold()
@@ -704,6 +711,7 @@ pub(super) fn session_chat_row(
                                             this.child(title_badge_element(
                                                 badge,
                                                 badge_emoji,
+                                                ink.title.map(|text| (text, ink.fill)),
                                                 cx,
                                             ))
                                         })

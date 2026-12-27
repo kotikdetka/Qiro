@@ -180,9 +180,7 @@ impl QiroApp {
                 self.open_extras_page(super::extras::pages::ExtrasPage::Plugins, cx)
             }
             NavigationAction::ExtrasMusic => self.open_extras_music(window, cx),
-            NavigationAction::ExtrasFeed => {
-                self.open_extras_page(super::extras::pages::ExtrasPage::Feed, cx)
-            }
+            NavigationAction::ExtrasFeed => self.open_feed(cx),
             NavigationAction::NightMode => {
                 let dark = self.night_mode_on();
                 let (theme, auto_night) = qiro::main_menu::night_mode_toggle(dark);

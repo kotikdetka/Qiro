@@ -172,6 +172,15 @@ impl QiroApp {
         self.request_animation_tick_for(target, fps, cx);
     }
 
+    /// [`Self::request_animation_tick`] for a short run that ends behind
+    /// another app too: a bar sent and left at once would otherwise stay
+    /// half shut there.
+    #[track_caller]
+    pub(super) fn request_animation_tick_to_end(&self, fps: u32, cx: &mut Context<Self>) {
+        let target = self.slices.current().or(self.frame.tick_view.get());
+        self.request_tick(target, fps, TickGate::Always, cx);
+    }
+
     /// [`Self::request_animation_tick`] for what `QiroApp` builds itself
     /// around the slices (the tap effect, the sent sticker's flight): it
     /// renders, and every slice replays.

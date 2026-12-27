@@ -36,5 +36,6 @@ impl Session {
         };
         matches!(transcript, Some(SpeechRecognition::Text { text }) if !text.is_empty())
             && !self.messages.rated_transcriptions.contains(&key)
+            && !self.heard_on_device(key)
     }
 }

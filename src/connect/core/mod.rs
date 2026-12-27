@@ -222,10 +222,19 @@ impl<S: JsonSender> ConnectDriver<S> {
         let emoji_neutral = batch::adds_no_custom_emoji(&owned.envelope.payload)
             && !self.stops_waiting_emoji_file(&owned.envelope.payload);
         // Only the first page jumps to its first hit; "older" pages append.
+        // A page of the global search kept to one chat is not the chat's own
+        // search at all.
         let chat_search_hits = matches!(
             owned.envelope.payload,
             EnvelopePayload::Search(SearchPayload::FoundChatMessages { .. })
-        ) && view_purpose != Some(RequestPurpose::SearchChatMessagesMore);
+        ) && !matches!(
+            view_purpose,
+            Some(
+                RequestPurpose::SearchChatMessagesMore
+                    | RequestPurpose::SearchMessages
+                    | RequestPurpose::SearchMessagesMore
+            )
+        );
         // M2: capture the `getFullRichMessage` answer before `apply`
         // takes the pending request; the full blocks replace the
         // partial message's blocks in history after apply.

@@ -131,6 +131,9 @@ pub struct MessagesState {
     pub recognize_speech_error: Notes,
     /// The transcripts already rated: their menu asks no more.
     pub rated_transcriptions: std::collections::HashSet<crate::ids::ChatMessage>,
+    /// The voice messages this device recognized, oldest first, with their
+    /// text (`state/device_speech.rs`).
+    pub device_texts: std::collections::VecDeque<(crate::ids::ChatMessage, String)>,
     /// "Load full message" of a partial rich message, per message: loading
     /// from the send until the answer (which removes the entry, the message
     /// is full now) or the error (`Failed`, tap again to retry).
@@ -258,6 +261,7 @@ impl MessagesState {
             composer_previews: Default::default(),
             recognize_speech_error: Notes::default(),
             rated_transcriptions: Default::default(),
+            device_texts: Default::default(),
             full_rich_loads: HashMap::new(),
             resend_error: Notes::default(),
             send_permission_error: Notes::default(),

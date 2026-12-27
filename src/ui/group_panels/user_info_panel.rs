@@ -67,7 +67,7 @@ impl QiroApp {
                     ),
                     _ => None,
                 };
-                let mut element = crate::ui::chat_row::title_badge_element(badge, glyph, cx);
+                let mut element = crate::ui::chat_row::title_badge_element(badge, glyph, None, cx);
                 if let Some(emoji) = badge.premium_status() {
                     let of = StatusOf {
                         peer: owner,
@@ -107,6 +107,9 @@ impl QiroApp {
             .map(|u| u.display_name())
             .unwrap_or_else(|| tr_with(keys::Q_PEOPLE_USER, &[("user_id", &user_id.to_string())]));
         let status = user.as_ref().map(|u| self.user_cover_status(u, cx));
+        let qiro_badge = self
+            .qiro_badge(crate::ui::status_emoji::StatusSurface::Profile, user_id, cx)
+            .map(|face| crate::ui::qiro_badge_ui::qiro_badge_element(face, None));
         let roots = self.media_display_roots();
         let photo_path: Option<PathBuf> = session
             .and_then(|s| {
@@ -173,6 +176,7 @@ impl QiroApp {
                             .when_some(verify_icon, |this, path| {
                                 this.child(crate::ui::bot_verify_icon::bot_verify_icon(path))
                             })
+                            .children(qiro_badge)
                             .child(
                                 div()
                                     .id(("info-panel-name", user_id as u64))
@@ -194,7 +198,11 @@ impl QiroApp {
                             )
                             .children(badges),
                     )
-                    .children(status),
+                    .children(status)
+                    .children(crate::ui::qiro_badge_ui::qiro_badge_line(
+                        user_id,
+                        self.cover_tinted(ProfilePeer::User(user_id)),
+                    )),
             );
         // Qiro: the cover, the buttons and the pills sit straight on
         // the box; a worn gift's backdrop fills all of it, edge to edge.

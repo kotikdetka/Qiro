@@ -62,6 +62,7 @@ pub(super) fn search_hit_row(
     date: Option<i32>,
     query: &str,
     photo: Option<std::path::PathBuf>,
+    qiro_badge: Option<AnyElement>,
     m: &qiro::density::DensityMetrics,
     cx: &mut Context<QiroApp>,
     on_pick: impl Fn(&mut QiroApp, &mut Window, &mut Context<QiroApp>) + 'static,
@@ -118,12 +119,20 @@ pub(super) fn search_hit_row(
                         .gap_2()
                         .child(
                             div()
+                                .flex()
                                 .flex_1()
                                 .min_w_0()
-                                .truncate()
-                                .text_size(px(13.))
-                                .font_semibold()
-                                .child(super::bidi_line::name_line(title)),
+                                .items_center()
+                                .gap(px(4.))
+                                .children(qiro_badge)
+                                .child(
+                                    div()
+                                        .min_w_0()
+                                        .truncate()
+                                        .text_size(px(13.))
+                                        .font_semibold()
+                                        .child(super::bidi_line::name_line(title)),
+                                ),
                         )
                         .when_some(stamp, |this, stamp| {
                             this.child(

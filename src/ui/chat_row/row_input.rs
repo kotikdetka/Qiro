@@ -40,6 +40,8 @@ pub(in crate::ui) struct ChatRowInput<'a> {
     pub(in crate::ui) title_badge: Option<TitleBadge>,
     /// Still image for a Premium emoji status, once downloaded.
     pub(in crate::ui) badge_emoji: Option<crate::ui::status_emoji::StatusGlyph>,
+    /// The Qiro badge before the title.
+    pub(in crate::ui) qiro_badge: Option<crate::ui::qiro_badge_ui::BadgeFace>,
     /// The verifying bot's icon before the title, once downloaded.
     pub(in crate::ui) verify_icon: Option<gpui_kit::ImageSource>,
     /// Slice chatlist-list-style: preview line count, media icons, and

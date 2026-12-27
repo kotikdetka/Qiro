@@ -48,7 +48,8 @@ fn ease_open(t: f32) -> f32 {
 impl QiroApp {
     /// Music plays and a chat header is there to hold the island.
     pub(in crate::ui) fn island_shows(&self) -> bool {
-        self.active_playback_kind() == PlaybackKind::Audio
+        self.chat_prefs.player_island
+            && self.active_playback_kind() == PlaybackKind::Audio
             && self.active_playback_id().is_some()
             && self.playback.track_duration().is_some()
             && self.active_position_secs().is_some()
@@ -274,6 +275,7 @@ impl QiroApp {
             super::lyrics_panel::LyricsPanel::Open { .. }
         );
         let muted_text: Hsla = rgb(ISLAND_MUTED).into();
+        let like = self.playing_heart("player-island-like", 34., 20., white_a(1.), cx);
         let remaining = (duration - elapsed).max(0.0);
 
         let head = div()
@@ -309,7 +311,8 @@ impl QiroApp {
                                 .child(super::super::bidi_line::one_line_plain(meta.subtitle)),
                         )
                     }),
-            );
+            )
+            .children(like);
 
         let progress_row = div()
             .flex()

@@ -2,6 +2,7 @@
 mod apply;
 mod dialog_answers;
 mod error;
+mod feed;
 mod folder_specs;
 mod paging;
 mod purpose;

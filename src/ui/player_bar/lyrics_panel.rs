@@ -3,21 +3,32 @@
 //! 56-high head with the title, the artist and a close button, then the
 //! lines in bold 24/32 (`karaoke.rs`). The surface takes the cover's
 //! colours (`music::palette`), the words on it are white. The text
-//! comes from `qiro::lyrics`.
+//! comes from `qiro::lyrics`; when the services have none, or have it
+//! without times, the song itself is listened to on this device
+//! (`qiro::speech`).
 #![deny(clippy::indexing_slicing)]
 
 use super::karaoke::{Karaoke, Playing, Stage, karaoke};
 use super::*;
+use crate::ui::audio::{CancelOnDrop, speech_sound};
 use crate::ui::chrome::frame::ConversationFrame;
 use crate::ui::conversation::header_view::HEADER_HEIGHT;
+use crate::ui::motion::Glide;
 use crate::ui::music::palette;
 use crate::ui::surface_reveal;
 use qiro::ids::ChatMessage;
+#[cfg(feature = "demo-capture")]
 use qiro::lyrics::Lyrics;
+use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::time::Duration;
 
 const PANEL_W: f32 = 340.;
 const HEAD_H: f32 = 56.;
+/// The bar under "recognizing" crosses its whole width in this long.
+const BAR_RUN: Duration = Duration::from_secs(3);
 
 /// Whether the panel is open, and for which track its text was asked.
 #[derive(Default)]
@@ -36,9 +47,28 @@ pub(in crate::ui) enum LyricsFetch {
     Loading {
         _task: Task<()>,
     },
-    Ready(Rc<Karaoke>),
-    Missing,
-    Failed,
+    /// They answered; the song's own sound may still add to it, once it
+    /// is there.
+    Answered(Found),
+    /// The song is being listened to; `found` is shown meanwhile.
+    Hearing {
+        found: Found,
+        /// 0 while the sound is read, then up to 1000.
+        progress: Arc<AtomicU32>,
+        bar: Glide,
+        _cancel: CancelOnDrop,
+        _task: Task<()>,
+    },
+    Done(Found),
+}
+
+/// What there is to read.
+#[derive(Clone, PartialEq)]
+pub(in crate::ui) enum Found {
+    Text(Rc<Karaoke>),
+    Nothing,
+    /// The services could not be asked.
+    Unreachable,
 }
 
 /// What the panel draws, kept while it slides away.
@@ -50,19 +80,28 @@ pub(in crate::ui) struct LyricsShown {
     text: LyricsText,
 }
 
+/// How the words of what plays do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::ui) enum Words {
+    There,
+    Coming,
+    Missing,
+}
+
 #[derive(Clone, PartialEq)]
 enum LyricsText {
     Loading,
-    Ready(Rc<Karaoke>),
-    Missing,
-    Failed,
+    /// With how far the listening is, 0 to 1.
+    Hearing(Found, f32),
+    Done(Found),
 }
 
 impl QiroApp {
-    /// A screenshot demo's made-up lines, timed by the word around `at_ms`,
-    /// for the track that is playing.
+    /// A screenshot demo's made-up lines for the track that is playing:
+    /// timed by the word around `at_ms`, or without times while the song is
+    /// listened to.
     #[cfg(feature = "demo-capture")]
-    pub(in crate::ui) fn demo_lyrics(&mut self, at_ms: u64) {
+    pub(in crate::ui) fn demo_lyrics(&mut self, at_ms: Option<u64>) {
         use qiro::lyrics::{LyricLine, LyricWord};
         const LINES: [&str; 11] = [
             "Город уснул, и гаснут окна",
@@ -82,7 +121,10 @@ impl QiroApp {
         let Some(track) = self.active_playback_key() else {
             return;
         };
-        let start = at_ms.saturating_sub(LINE_MS * 4 + WORD_MS * 5 / 2);
+        let synced = at_ms.is_some();
+        let start = at_ms
+            .unwrap_or(0)
+            .saturating_sub(LINE_MS * 4 + WORD_MS * 5 / 2);
         let lines = (0_u64..).zip(LINES).map(|(line, text)| {
             let at_ms = start + line * LINE_MS;
             let (mut from, mut words) = (0, Vec::new());
@@ -97,18 +139,33 @@ impl QiroApp {
                 from += part.len() + 1;
             }
             LyricLine {
-                at_ms,
+                at_ms: synced.then_some(at_ms),
+                until_ms: None,
                 text: text.into(),
-                words,
+                words: if synced { words } else { Vec::new() },
             }
         });
-        self.playback.player.lyrics = LyricsPanel::Open {
-            track,
-            fetch: LyricsFetch::Ready(Rc::new(Karaoke::new(Lyrics {
-                synced: true,
-                lines: lines.collect(),
-            }))),
+        let found = Found::Text(Rc::new(Karaoke::new(Lyrics {
+            synced,
+            lines: lines.collect(),
+        })));
+        let fetch = if synced {
+            LyricsFetch::Done(found)
+        } else {
+            demo_hearing(found)
         };
+        self.playback.player.lyrics = LyricsPanel::Open { track, fetch };
+    }
+
+    /// A screenshot demo's song nobody has the text of, being listened to.
+    #[cfg(feature = "demo-capture")]
+    pub(in crate::ui) fn demo_hearing(&mut self) {
+        if let Some(track) = self.active_playback_key() {
+            self.playback.player.lyrics = LyricsPanel::Open {
+                track,
+                fetch: demo_hearing(Found::Nothing),
+            };
+        }
     }
 
     /// The island's lyrics button: open the panel for the playing track,
@@ -125,12 +182,7 @@ impl QiroApp {
     /// Ask for `track`'s text; the panel shows the answer if it is
     /// still open on that track when it comes.
     fn ask_lyrics(&mut self, track: ChatMessage, cx: &mut Context<Self>) {
-        let meta = self
-            .playback
-            .active
-            .track()
-            .and_then(|t| t.meta.clone())
-            .unwrap_or_else(|| self.track_meta_for(track.chat, track.message, PlaybackKind::Audio));
+        let meta = self.lyrics_meta(track);
         let duration = self.playback.track_duration().unwrap_or(0.);
         // screen-scope: the player and its lyrics are the app's, not an account's.
         let task = cx.spawn(async move |this, cx| {
@@ -151,9 +203,11 @@ impl QiroApp {
                     return;
                 }
                 *fetch = match answer {
-                    Ok(Some(lyrics)) => LyricsFetch::Ready(Rc::new(Karaoke::new(lyrics))),
-                    Ok(None) => LyricsFetch::Missing,
-                    Err(_) => LyricsFetch::Failed,
+                    Ok(Some(lyrics)) => {
+                        LyricsFetch::Answered(Found::Text(Rc::new(Karaoke::new(lyrics))))
+                    }
+                    Ok(None) => LyricsFetch::Answered(Found::Nothing),
+                    Err(_) => LyricsFetch::Answered(Found::Unreachable),
                 };
                 cx.notify();
             });
@@ -162,6 +216,112 @@ impl QiroApp {
             track,
             fetch: LyricsFetch::Loading { _task: task },
         };
+    }
+
+    fn lyrics_meta(&self, track: ChatMessage) -> TrackMeta {
+        self.playback
+            .active
+            .track()
+            .and_then(|t| t.meta.clone())
+            .unwrap_or_else(|| self.track_meta_for(track.chat, track.message, PlaybackKind::Audio))
+    }
+
+    /// After the services' answer: done, or listening to the song. A song
+    /// without its sound yet stays as it is and is asked about again.
+    fn listen_for_lyrics(&mut self, track: ChatMessage, cx: &mut Context<Self>) {
+        let LyricsPanel::Open {
+            fetch: LyricsFetch::Answered(found),
+            ..
+        } = &self.playback.player.lyrics
+        else {
+            return;
+        };
+        let found = found.clone();
+        let timed = matches!(&found, Found::Text(song) if song.lyrics.synced);
+        let seconds = self.playback.track_duration().unwrap_or(0.);
+        let next = if timed || self.demo_session.is_some() || seconds > qiro::speech::MAX_SONG_SECS
+        {
+            LyricsFetch::Done(found)
+        } else if !self.has_sound() || self.cloud_is_loading() {
+            return;
+        } else if let Some(file) = self.players.audio.file().map(PathBuf::from) {
+            self.hear_lyrics(track, found, file, seconds, cx)
+        } else {
+            return;
+        };
+        self.playback.player.lyrics = LyricsPanel::Open { track, fetch: next };
+    }
+
+    /// Listen to `file` for the words of `track`, or for the times of the
+    /// words already `found`.
+    fn hear_lyrics(
+        &self,
+        track: ChatMessage,
+        found: Found,
+        file: PathBuf,
+        seconds: f64,
+        cx: &mut Context<Self>,
+    ) -> LyricsFetch {
+        let meta = self.lyrics_meta(track);
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let progress = Arc::new(AtomicU32::new(0));
+        let text = match &found {
+            Found::Text(song) => Some(song.lyrics.clone()),
+            Found::Nothing | Found::Unreachable => None,
+        };
+        let (stop, heard) = (cancelled.clone(), progress.clone());
+        // screen-scope: the player and its lyrics are the app's, not an account's.
+        let task = cx.spawn(async move |this, cx| {
+            let lyrics = cx
+                .background_spawn(async move {
+                    let kept = qiro::settings::safe_app_root().and_then(|root| {
+                        qiro::speech::kept_at(&root, &meta.title, &meta.subtitle, seconds)
+                    });
+                    let words = match kept.as_deref().and_then(qiro::speech::read_kept) {
+                        Some(words) => words,
+                        None => {
+                            let sound = speech_sound(&file, qiro::speech::MAX_SONG_SECS, &stop)?;
+                            qiro::speech::song(&sound, &meta.title, kept.as_deref(), &stop, &heard)?
+                        }
+                    };
+                    match text {
+                        Some(text) => qiro::lyrics::align(&text, &words),
+                        None => qiro::lyrics::from_words(&words),
+                    }
+                })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                let LyricsPanel::Open {
+                    track: asked,
+                    fetch,
+                } = &mut this.playback.player.lyrics
+                else {
+                    return;
+                };
+                let LyricsFetch::Hearing { found, .. } = &*fetch else {
+                    return;
+                };
+                if *asked != track {
+                    return;
+                }
+                let found = match (lyrics, found) {
+                    (Some(lyrics), Found::Text(old)) => {
+                        Found::Text(Rc::new(Karaoke::in_place_of(old, lyrics)))
+                    }
+                    (Some(lyrics), _) => Found::Text(Rc::new(Karaoke::new(lyrics))),
+                    (None, found) => found.clone(),
+                };
+                *fetch = LyricsFetch::Done(found);
+                cx.notify();
+            });
+        });
+        LyricsFetch::Hearing {
+            found,
+            progress,
+            bar: Glide::settled(0., surface_reveal::now(), crate::ui::motion::linear),
+            _cancel: CancelOnDrop(cancelled),
+            _task: task,
+        }
     }
 
     /// What the open panel shows; a new track asks for its own text, no
@@ -183,13 +343,11 @@ impl QiroApp {
             }
         }
         let track = self.active_playback_key()?;
-        let meta = self
-            .playback
-            .active
-            .track()
-            .and_then(|t| t.meta.clone())
-            .unwrap_or_else(|| self.track_meta_for(track.chat, track.message, PlaybackKind::Audio));
-        let LyricsPanel::Open { fetch, .. } = &self.playback.player.lyrics else {
+        self.listen_for_lyrics(track, cx);
+        let meta = self.lyrics_meta(track);
+        let waits = self.waits_for_sound();
+        let animate = surface_reveal::animate(cx);
+        let LyricsPanel::Open { fetch, .. } = &mut self.playback.player.lyrics else {
             return None;
         };
         Some(LyricsShown {
@@ -198,16 +356,31 @@ impl QiroApp {
             subtitle: meta.subtitle,
             text: match fetch {
                 LyricsFetch::Loading { .. } => LyricsText::Loading,
-                LyricsFetch::Ready(lyrics) => LyricsText::Ready(lyrics.clone()),
-                LyricsFetch::Missing => LyricsText::Missing,
-                LyricsFetch::Failed => LyricsText::Failed,
+                // Its sound is on the way and may have the words.
+                LyricsFetch::Answered(Found::Nothing | Found::Unreachable) if waits => {
+                    LyricsText::Loading
+                }
+                LyricsFetch::Answered(found) | LyricsFetch::Done(found) => {
+                    LyricsText::Done(found.clone())
+                }
+                LyricsFetch::Hearing {
+                    found,
+                    progress,
+                    bar,
+                    ..
+                } => {
+                    let now = surface_reveal::now();
+                    let part = progress.load(Ordering::Relaxed) as f32 / 1000.;
+                    bar.go(part, BAR_RUN, animate, now);
+                    LyricsText::Hearing(found.clone(), bar.value(now))
+                }
             },
         })
     }
 
     /// The words, white on the cover's deep colours, or how they are doing.
     fn lyrics_body(
-        &self,
+        &mut self,
         text: &LyricsText,
         track: ChatMessage,
         stage: Stage,
@@ -219,44 +392,102 @@ impl QiroApp {
         } else {
             ink.opacity(0.7)
         };
-        match text {
-            LyricsText::Ready(song) if song.lyrics.synced => {
-                let moving = self.is_playing();
-                let still = crate::ui::motion::interface_animations_off();
-                if !still && (moving || song.settling()) {
-                    self.request_animation_tick(60, cx);
-                }
-                let playing = Playing {
-                    at_ms: (self.active_position_secs().unwrap_or(0.).max(0.) * 1000.) as u64,
-                    speed: self.players.speed,
-                    moving,
-                };
-                karaoke(song.clone(), stage, playing, ink, cx)
-            }
-            LyricsText::Ready(song) => plain_lines(&song.lyrics, ink),
-            LyricsText::Failed => status_line(tr(keys::Q_AV_LYRICS_FAILED), muted)
-                .id("lyrics-retry")
-                .cursor_pointer()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.ask_lyrics(track, cx);
-                    cx.notify();
-                }))
-                .into_any_element(),
-            LyricsText::Missing => {
-                status_line(tr(keys::Q_AV_LYRICS_MISSING), muted).into_any_element()
-            }
+        let (found, heard) = match text {
             LyricsText::Loading => {
-                status_line(tr(keys::Q_AV_LYRICS_LOADING), muted).into_any_element()
+                return status_line(tr(keys::Q_AV_LYRICS_LOADING), muted).into_any_element();
             }
+            LyricsText::Hearing(found, part) => (found, Some(*part)),
+            LyricsText::Done(found) => (found, None),
+        };
+        if heard.is_some() {
+            self.request_animation_tick(20, cx);
         }
+        let Found::Text(song) = found else {
+            return match (heard, found) {
+                (Some(part), _) => {
+                    let text = if part > 0. {
+                        keys::Q_AV_LYRICS_RECOGNIZING
+                    } else {
+                        keys::Q_AV_LYRICS_PREPARING
+                    };
+                    div()
+                        .flex_1()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(hearing_status(tr(text), part, muted))
+                        .into_any_element()
+                }
+                (None, Found::Unreachable) => status_line(tr(keys::Q_AV_LYRICS_FAILED), muted)
+                    .id("lyrics-retry")
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.ask_lyrics(track, cx);
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+                (None, _) => status_line(tr(keys::Q_AV_LYRICS_MISSING), muted).into_any_element(),
+            };
+        };
+        let moving = song.lyrics.synced && self.is_playing();
+        let still = crate::ui::motion::interface_animations_off();
+        if !still && (moving || song.settling()) {
+            self.request_animation_tick(60, cx);
+        }
+        let playing = Playing {
+            at_ms: (self.active_position_secs().unwrap_or(0.).max(0.) * 1000.) as u64,
+            speed: self.players.speed,
+            moving,
+        };
+        let words = karaoke(song.clone(), stage, playing, ink, cx);
+        // The words are there already; their times are on the way.
+        let now = surface_reveal::now();
+        let animate = surface_reveal::animate(cx);
+        let times = &mut self.frame.surfaces.lyrics_times;
+        let drawn = times.follow(heard, 0, animate, now);
+        if times.moving(now) {
+            self.request_animation_tick(60, cx);
+        }
+        let ground = palette::deep(self.music_colors());
+        div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .flex()
+            .flex_col()
+            .child(words)
+            .children(drawn.map(|times| {
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .bottom(px(16.))
+                    .opacity(times.shown)
+                    .flex()
+                    .justify_center()
+                    .child(
+                        div()
+                            .px(px(18.))
+                            .py(px(9.))
+                            .rounded_full()
+                            .bg(ground)
+                            .child(hearing_status(
+                                tr(keys::Q_AV_LYRICS_TIMING),
+                                times.value,
+                                ink.opacity(0.84),
+                            )),
+                    )
+            }))
+            .into_any_element()
     }
 
     /// The words beside the cover in the music player, asked for by
-    /// themselves; false with how they are doing in their place.
+    /// themselves; or how they are doing in their place.
     pub(in crate::ui) fn lyrics_column(
         &mut self,
         cx: &mut Context<Self>,
-    ) -> Option<(AnyElement, bool)> {
+    ) -> Option<(AnyElement, Words)> {
         if matches!(self.playback.player.lyrics, LyricsPanel::Closed)
             && self.demo_session.is_none()
             && self.active_playback_kind() == PlaybackKind::Audio
@@ -265,7 +496,13 @@ impl QiroApp {
             self.ask_lyrics(track, cx);
         }
         let shown = self.lyrics_shown(cx)?;
-        let there = matches!(shown.text, LyricsText::Ready(_));
+        let there = match shown.text {
+            LyricsText::Done(Found::Text(_)) | LyricsText::Hearing(Found::Text(_), _) => {
+                Words::There
+            }
+            LyricsText::Loading | LyricsText::Hearing(..) => Words::Coming,
+            LyricsText::Done(_) => Words::Missing,
+        };
         let body = self.lyrics_body(&shown.text, shown.track, Stage { big: true }, cx);
         Some((body, there))
     }
@@ -408,25 +645,42 @@ fn status_line(text: &'static str, color: Hsla) -> Div {
         .child(text)
 }
 
-/// Untimed text: every line at the same weight, scrolled by hand.
-fn plain_lines(lyrics: &Lyrics, ink: Hsla) -> AnyElement {
+/// How the listening goes: the words over a thin bar.
+fn hearing_status(text: &'static str, part: f32, color: Hsla) -> Div {
+    const BAR_W: f32 = 160.;
     div()
-        .id("lyrics-plain")
-        .flex_1()
-        .min_h_0()
-        .overflow_y_scroll()
         .flex()
         .flex_col()
-        .px(px(16.))
-        .py(px(12.))
-        .gap(px(4.))
-        .children(lyrics.lines.iter().map(|line| {
+        .items_center()
+        .gap(px(6.))
+        .text_size(px(14.))
+        .line_height(px(18.))
+        .text_color(color)
+        .child(text)
+        .child(
             div()
-                .text_size(px(20.))
-                .line_height(px(28.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(ink.opacity(0.84))
-                .child(line.text.clone())
-        }))
-        .into_any_element()
+                .w(px(BAR_W))
+                .h(px(2.))
+                .rounded_full()
+                .bg(color.opacity(0.2))
+                .child(
+                    div()
+                        .h_full()
+                        .w(px(BAR_W * part.clamp(0., 1.)))
+                        .rounded_full()
+                        .bg(color),
+                ),
+        )
+}
+
+/// Two fifths heard, for the screenshots.
+#[cfg(feature = "demo-capture")]
+fn demo_hearing(found: Found) -> LyricsFetch {
+    LyricsFetch::Hearing {
+        found,
+        progress: Arc::new(AtomicU32::new(400)),
+        bar: Glide::settled(0.4, surface_reveal::now(), crate::ui::motion::linear),
+        _cancel: CancelOnDrop(Arc::default()),
+        _task: Task::ready(()),
+    }
 }

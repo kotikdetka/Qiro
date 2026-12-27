@@ -33,6 +33,8 @@ pub struct Options {
     pub data_id: Option<[u8; 16]>,
     /// The bot's downloaded userpic, shown in the header (`avatar` asset).
     pub avatar: Option<PathBuf>,
+    /// The page may be looked into with the web inspector.
+    pub devtools: bool,
 }
 
 /// [`Options::avatar`], for [`serve_shell`].
@@ -62,6 +64,7 @@ pub fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Options {
             "--avatar" => options.avatar = args.next().map(PathBuf::from),
             "--capture" => options.capture = args.next().map(PathBuf::from),
             "--data-id" => options.data_id = args.next().as_deref().and_then(parse_data_id),
+            "--devtools" => options.devtools = true,
             "--title" => {
                 if let Some(title) = args.next() {
                     options.title = title;
@@ -383,7 +386,7 @@ pub fn build_bot_webview(
         // `allow-downloads`) so drive-by attachments never spawn the external browser.
         .with_download_started_handler(|_, _| false)
         .with_permission_handler(|_| PermissionResponse::Deny)
-        .with_devtools(false)
+        .with_devtools(options.devtools)
         .with_hotkeys_zoom(false)
         .with_back_forward_navigation_gestures(false)
         .with_general_autofill_enabled(false);

@@ -139,6 +139,8 @@ on_screen_fields! {
     history: super::history_state::HistoryUi,
     /// Voice and round video recording (`ui/recording_state.rs`).
     recording: super::recording_state::RecordingUi,
+    /// Voice messages turned into text on this device (`ui/voice_text.rs`).
+    voice_texts: super::voice_text::VoiceTexts,
     /// What plays for the account on screen: the track, the GIF, seek state (`ui/playback_state.rs`).
     playback: super::playback_state::PlaybackUi,
     /// Media viewer: zoom, video, controls and the photo editor (`ui/viewer_state.rs`).
@@ -340,6 +342,7 @@ impl OnScreen {
             mini_apps: Default::default(),
             history,
             recording: super::recording_state::RecordingUi::new(),
+            voice_texts: super::voice_text::VoiceTexts::new(),
             playback: super::playback_state::PlaybackUi::new(),
             viewer: super::viewer_state::ViewerUi::new(),
             stories: super::stories_state::StoryUi::new(window, cx),

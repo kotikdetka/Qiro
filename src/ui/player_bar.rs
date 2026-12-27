@@ -57,6 +57,8 @@ pub(super) struct PlayerBarState {
     /// Files fetched ahead for the track that plays (`queue`).
     fetched: Vec<qiro::ids::FileId>,
     held_song: Option<queue::HeldSong>,
+    /// The search's songs one was started from (`queue`), in their order.
+    pub(super) found: Vec<qiro::state::HistoryMessage>,
     /// The tracks the player goes through by itself.
     run: Option<queue::Run>,
     /// The chat's playable ids, kept while its messages are unchanged.
@@ -235,6 +237,7 @@ impl QiroApp {
         self.stop_voice_playback();
         self.stop_audio_playback();
         self.playback.player.held_song = None;
+        self.playback.player.found.clear();
         self.restart_shuffle();
         media_session::publish(None);
         cx.notify();
@@ -425,6 +428,13 @@ impl QiroApp {
             .map(|hover| hover.at);
         let dragging = self.playback.scrub().is_dragging();
         let music = kind == PlaybackKind::Audio;
+        let like = music
+            .then(|| self.playing_heart("player-bar-like", 28., 16., text_muted().into(), cx))
+            .flatten();
+        let lyrics_open = matches!(
+            self.playback.player.lyrics,
+            lyrics_panel::LyricsPanel::Open { .. }
+        );
         let (can_previous, can_next) = self.playlist_can_move();
         let (repeat, order) = (self.playback.player.repeat, self.playback.player.order);
         let muted = self.players.volume.is_muted();
@@ -531,6 +541,7 @@ impl QiroApp {
                     )
                 })
                 .child(title_block)
+                .children(like)
                 .child(
                     div().flex_none().w(px(140.)).child(
                         AudioScrubber::new(
@@ -571,6 +582,11 @@ impl QiroApp {
                 )
                 .when(music, |this| {
                     this.child(
+                        icon_button("player-bar-lyrics", IconName::Quote, tr(keys::Q_AV_LYRICS))
+                            .selected(lyrics_open)
+                            .on_click(cx.listener(|this, _, _, cx| this.toggle_lyrics(cx))),
+                    )
+                    .child(
                         icon_button(
                             "player-bar-repeat",
                             if repeat == RepeatMode::One {
@@ -624,7 +640,7 @@ mod karaoke;
 mod lyrics_panel;
 mod queue;
 pub(in crate::ui) use lyrics_panel::LyricsPanel;
-pub(in crate::ui) use lyrics_panel::LyricsShown;
+pub(in crate::ui) use lyrics_panel::{LyricsShown, Words};
 pub(in crate::ui) use queue::TrackSource;
 
 #[cfg(test)]

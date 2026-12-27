@@ -5,7 +5,8 @@
 //! sung stays in place while the text glides under it, the ink runs across
 //! its words with a soft edge, and the others recede with their distance.
 //! Scrolling by hand holds the text for three seconds; a click seeks to
-//! the line, or to the word when its time is known.
+//! the line, or to the word when its time is known. Text without times
+//! looks the same, at one strength, and is scrolled by hand.
 #![deny(clippy::indexing_slicing)]
 
 use super::*;
@@ -28,6 +29,8 @@ const SLICES: usize = 8;
 const INSET: f32 = 24.;
 /// The words of the current line that are still to come.
 const UNSUNG: f32 = 0.62;
+/// Every line of a text without times.
+const UNTIMED: f32 = 0.84;
 
 /// The two sizes: the column beside the chat and the open player.
 #[derive(Clone, Copy, PartialEq)]
@@ -59,8 +62,9 @@ impl Stage {
         (if past { 0.5 } else { 0.62 } - step).max(0.36)
     }
 
-    /// Lines melt into the edges.
-    fn edge(self, y: f32, height: f32) -> f32 {
+    /// Lines melt into the edges, into the upper one only as far as text is
+    /// `hidden` above it: the first lines are read before anything moves.
+    fn edge(self, y: f32, height: f32, hidden: f32) -> f32 {
         let smooth = |t: f32| {
             let t = t.clamp(0., 1.);
             t * t * (3. - 2. * t)
@@ -71,7 +75,10 @@ impl Stage {
             let fade = 28f32.min((height / 5.).max(1.));
             (fade, fade)
         };
-        smooth(y / upper.max(1.)) * smooth((height - y) / lower.max(1.))
+        let upper = upper.max(1.);
+        let above = (hidden / upper).clamp(0., 1.);
+        let top = 1. - above * (1. - smooth(y / upper));
+        top * smooth((height - y) / lower.max(1.))
     }
 }
 
@@ -146,6 +153,16 @@ impl Karaoke {
         }
     }
 
+    /// The same song's text with its times found: it goes on from where
+    /// `old` stands.
+    pub(super) fn in_place_of(old: &Self, lyrics: Lyrics) -> Self {
+        let mut new = Self::new(lyrics);
+        if let Ok(old) = old.motion.try_borrow() {
+            new.motion.get_mut().scroll = old.scroll;
+        }
+        new
+    }
+
     /// The text has not come to rest.
     pub(super) fn settling(&self) -> bool {
         self.motion.try_borrow().is_ok_and(|motion| motion.settling)
@@ -173,7 +190,7 @@ impl Karaoke {
         let along =
             f32::from(point.x - row.bounds.left()) / f32::from(row.bounds.size.width).max(1.);
         if !(0. ..=1.).contains(&along) {
-            return Some(line.at_ms);
+            return line.at_ms;
         }
         let along = if row.rtl { 1. - along } else { along };
         let byte = row.from + ((row.to - row.from) as f32 * along) as usize;
@@ -181,7 +198,7 @@ impl Karaoke {
             .words
             .iter()
             .find(|word| (word.from..word.to).contains(&byte));
-        Some(word.map_or(line.at_ms, |word| word.start_ms))
+        word.map_or(line.at_ms, |word| Some(word.start_ms))
     }
 
     fn scroll_by(&self, delta: f32) {
@@ -233,17 +250,23 @@ impl Karaoke {
                 .into_iter()
                 .next()
         };
+        let synced = self.lyrics.synced;
         if motion.laid != Some((width, stage.big)) {
-            motion.laid = Some((width, stage.big));
+            // Laid out anew: the old offset points elsewhere.
+            if motion.laid.replace((width, stage.big)).is_some() {
+                motion.scroll = None;
+            }
             motion.heights = lines
                 .iter()
                 .map(|line| {
+                    if !synced && line.text.is_empty() {
+                        return leading / 2.;
+                    }
                     let rows =
                         shape(&line.text, ink, window).map_or(1, |l| l.wrap_boundaries().len() + 1);
                     rows as f32 * leading + 24.
                 })
                 .collect();
-            motion.scroll = None;
         }
 
         // Where the text should stand.
@@ -252,18 +275,24 @@ impl Karaoke {
         motion.last = now;
         let at = Self::live(motion, playing, now);
         let current = self.lyrics.current(at + LEAD_MS);
+        // Between two lines the text stays with the last one sung.
+        let near = self.lyrics.started(at + LEAD_MS);
         let anchor = stage.anchor(height);
         let middle = |line: usize| {
             let above: f32 = motion.heights.iter().take(line).sum();
             above + motion.heights.get(line).copied().unwrap_or(0.) / 2.
         };
         let least = anchor - stage.margin();
-        let target = middle(current.unwrap_or(0)).max(least);
         let most = middle(lines.len().saturating_sub(1)).max(least);
+        let target = if synced {
+            middle(near.unwrap_or(0)).max(least)
+        } else {
+            motion.scroll.unwrap_or(least).clamp(least, most)
+        };
         let still = crate::ui::motion::interface_animations_off();
         let held = motion.held.is_some_and(|until| now < until);
         let scroll = match motion.scroll {
-            Some(scroll) if held => scroll.clamp(least, most),
+            Some(scroll) if held || !synced => scroll.clamp(least, most),
             Some(scroll) if !still && (target - scroll).abs() > 0.1 => {
                 scroll + (target - scroll) * (1. - (-dt * 6.5).exp())
             }
@@ -271,7 +300,7 @@ impl Karaoke {
         };
         let opening = motion.scroll.is_none();
         motion.scroll = Some(scroll);
-        motion.settling = held || (scroll - target).abs() > 0.1;
+        motion.settling = (held && synced) || (scroll - target).abs() > 0.1;
         let fade = if still || opening {
             1.
         } else {
@@ -302,9 +331,16 @@ impl Karaoke {
             if here > height {
                 break;
             }
+            if !synced && line.text.is_empty() {
+                continue;
+            }
             let weight = motion.weights.get(ix).copied().unwrap_or(0.);
-            let distance = ix.abs_diff(current.unwrap_or(0));
-            let rest = stage.rest(distance, current.is_some_and(|now| ix < now));
+            let rest = if synced {
+                let past = near.is_some_and(|now| ix < now || (ix == now && current.is_none()));
+                stage.rest(ix.abs_diff(near.unwrap_or(0)), past)
+            } else {
+                UNTIMED
+            };
             let sung = rest + (1. - rest) * weight;
             let unsung = rest + (UNSUNG - rest) * weight;
             let filled = (Some(ix) == current && !still)
@@ -349,7 +385,11 @@ impl Karaoke {
                     origin + point(px(x), px(n as f32 * leading)),
                     gpui_kit::size(px(wide), px(leading)),
                 );
-                let edge = stage.edge(f32::from(row.center().y - bounds.top()), height);
+                let edge = stage.edge(
+                    f32::from(row.center().y - bounds.top()),
+                    height,
+                    scroll - least,
+                );
                 // The ink's place on this row; none for a line of one colour.
                 let ink_at = filled.and_then(|filled| {
                     if filled >= to as f32 {
@@ -437,6 +477,7 @@ pub(super) fn karaoke(
     ink: Hsla,
     cx: &mut Context<QiroApp>,
 ) -> AnyElement {
+    let synced = song.lyrics.synced;
     let line = song
         .lyrics
         .current(playing.at_ms + LEAD_MS)
@@ -450,7 +491,7 @@ pub(super) fn karaoke(
         .flex_1()
         .min_h_0()
         .w_full()
-        .cursor_pointer()
+        .when(synced, |text| text.cursor_pointer())
         .aria_label(line)
         .on_scroll(cx.listener(move |_, event: &ScrollEvent, _, cx| {
             wheeled.scroll_by(f32::from(event.delta.pixel_delta(px(48.)).y));
