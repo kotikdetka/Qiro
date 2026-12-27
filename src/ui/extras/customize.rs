@@ -116,7 +116,7 @@ impl QiroApp {
         );
         let links = self.pref_group(
             "customize-reset-links",
-            keys::Q_EXTRAS_LINKS,
+            keys::ALL_LINKS,
             vec![row],
             &[|c, on| c.link_downloads = on],
             cx,

@@ -158,17 +158,14 @@
 "qro_extras_autoplay_next_about" = "When SoundCloud's queue ends, what sounds alike plays next.";
 "qro_extras_devtools" = "Developer tools in mini apps";
 "qro_extras_devtools_about" = "Right click → Inspect. Works for mini apps opened from now on.";
-"qro_extras_links" = "Links";
 "qro_extras_link_downloads" = "Download video and music by link";
 "qro_extras_link_downloads_about" = "“Download by link” in the message menu and when you send such a link.";
 "qro_extras_link_title" = "Download by link";
 "qro_extras_link_about" = "TikTok, Instagram, YouTube, X, VK, Pinterest, SoundCloud and Twitch. Qiro’s server gets the link and nothing else.";
 "qro_extras_link_format" = "Format";
 "qro_extras_link_quality" = "Quality";
-"qro_extras_link_video" = "Video";
 "qro_extras_link_audio" = "Sound";
 "qro_extras_link_best" = "Best";
-"qro_extras_link_download" = "Download";
 "qro_extras_link_send" = "Send as link";
 "qro_extras_link_loading" = "Downloading by link…";
 "qro_extras_link_ready" = "Downloaded. The file waits in the chat “{chat}”";

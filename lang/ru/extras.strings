@@ -158,17 +158,14 @@
 "qro_extras_autoplay_next_about" = "Когда очередь SoundCloud заканчивается, играет похожее по звучанию.";
 "qro_extras_devtools" = "Инструменты разработчика в мини-приложениях";
 "qro_extras_devtools_about" = "Правый клик → Проверить. Действует для приложений, открытых после включения.";
-"qro_extras_links" = "Ссылки";
 "qro_extras_link_downloads" = "Скачивание видео и музыки по ссылкам";
 "qro_extras_link_downloads_about" = "Пункт «Скачать по ссылке» в меню сообщений и при отправке такой ссылки.";
 "qro_extras_link_title" = "Скачать по ссылке";
 "qro_extras_link_about" = "TikTok, Instagram, YouTube, X, VK, Pinterest, SoundCloud и Twitch. Сервер Qiro получает только саму ссылку.";
 "qro_extras_link_format" = "Формат";
 "qro_extras_link_quality" = "Качество";
-"qro_extras_link_video" = "Видео";
 "qro_extras_link_audio" = "Звук";
 "qro_extras_link_best" = "Лучшее";
-"qro_extras_link_download" = "Скачать";
 "qro_extras_link_send" = "Отправить ссылкой";
 "qro_extras_link_loading" = "Скачиваю по ссылке…";
 "qro_extras_link_ready" = "Скачано. Файл ждёт отправки в чате «{chat}»";

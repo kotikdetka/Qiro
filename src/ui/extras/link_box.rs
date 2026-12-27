@@ -267,7 +267,7 @@ impl QiroApp {
             };
             let mut formats = segment_track(cx.theme()).flex_none();
             for (id, label, which) in [
-                ("link-video", keys::Q_EXTRAS_LINK_VIDEO, Media::Video),
+                ("link-video", keys::MEDIA_VIDEO, Media::Video),
                 ("link-audio", keys::Q_EXTRAS_LINK_AUDIO, Media::Audio),
             ] {
                 formats = formats.child(
@@ -347,7 +347,7 @@ impl QiroApp {
                 .child(other.ghost().rounded_full())
                 .child(
                     Button::new("link-download")
-                        .label(tr(keys::Q_EXTRAS_LINK_DOWNLOAD))
+                        .label(tr(keys::MEDIA_DOWNLOAD))
                         .primary()
                         .rounded_full()
                         .on_click(cx.listener(|this, _, window, cx| {
