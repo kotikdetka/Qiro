@@ -1,5 +1,6 @@
 //! The player's colours: read from the cover of what plays or of the page,
 //! and laid over the theme, so the whole player changes with the music.
+use super::aura::Life;
 use super::*;
 use crate::ui::appearance::accent_rgb_from;
 use crate::ui::motion::{Glide, linear};
@@ -33,8 +34,8 @@ pub(super) struct Tints {
     turn: Glide,
     /// The theme in the colours of now, and what it was made of.
     look: Option<(Made, Rc<Theme>)>,
-    /// How far the background has drifted, in seconds, and its last frame.
-    drift: f32,
+    /// The background's life, and its last frame.
+    life: Life,
     stepped: Instant,
 }
 
@@ -55,7 +56,7 @@ impl Default for Tints {
             to: Palette::default(),
             turn: Glide::settled(1., now, linear),
             look: None,
-            drift: 0.,
+            life: Life::default(),
             stepped: now,
         }
     }
@@ -84,14 +85,17 @@ impl Tints {
         self.turn.animating(now)
     }
 
-    /// The background's clock: it runs only while `moving`.
-    pub(super) fn drift(&mut self, moving: bool, now: Instant) -> f32 {
-        let passed = now.saturating_duration_since(self.stepped).as_secs_f32();
+    /// The background a frame later: it wanders at `pace`, 0 to stand still,
+    /// and swells with `beat` quicker than it settles.
+    fn live(&mut self, pace: f32, beat: f32, now: Instant) {
+        let passed = now
+            .saturating_duration_since(self.stepped)
+            .as_secs_f32()
+            .min(0.1);
         self.stepped = now;
-        if moving {
-            self.drift += passed.min(0.1);
-        }
-        self.drift
+        let follow = if beat > self.life.beat { 20. } else { 5. };
+        self.life.beat += (beat - self.life.beat) * (passed * follow).min(1.);
+        self.life.drift += passed * pace * (1. + self.life.beat);
     }
 }
 
@@ -123,12 +127,24 @@ fn toned(color: u32, saturation: (f64, f64), lightness: (f64, f64)) -> Hsla {
 
 /// The colours around one accent, where there is no cover to read.
 fn around(accent: u32) -> Palette {
-    [
-        accent,
-        turned(accent, 45.),
-        turned(accent, -40.),
-        turned(accent, 85.),
-    ]
+    // Warm ones go on to rose and violet, as a sunset does, not to olive.
+    let turns = match Hsl::of(accent).hue {
+        0.0..90.0 => [-45., -90., 12.],
+        _ => [45., -40., 85.],
+    };
+    let [second, third, fourth] = turns.map(|degrees| turned(accent, degrees));
+    [accent, second, third, fourth]
+}
+
+/// `color` for a dark ground, where a yellow turns to mud: it goes to amber
+/// or to green, whichever is nearer.
+fn unmuddied(color: u32) -> u32 {
+    let hue = Hsl::of(color).hue;
+    match hue {
+        32.0..80.0 => turned(color, 32. - hue),
+        80.0..135.0 => turned(color, 135. - hue),
+        _ => color,
+    }
 }
 
 /// The four strongest hues of a picture; `None` when it is grey.
@@ -210,20 +226,35 @@ fn read(path: &Path) -> Option<Palette> {
 pub(in crate::ui) fn deep(colors: Palette) -> Background {
     let [first, second, ..] = colors;
     let [top, low]: [Hsla; 2] = [(first, 0.3), (second, 0.2)].map(|(color, lightness)| {
-        let ground = toned(color, (0.35, 0.7), (lightness - 0.06, lightness));
+        let ground = toned(unmuddied(color), (0.35, 0.7), (lightness - 0.06, lightness));
         rgb(readable(accent_rgb_from(ground), 0xff_ffff, 7.)).into()
     });
     linear_gradient(180., linear_color_stop(top, 0.), linear_color_stop(low, 1.))
 }
 
-/// The big soft spots of the background.
-pub(in crate::ui) fn spots(colors: Palette, dark: bool) -> [Hsla; 4] {
+/// The spots of the background: as vivid as the theme's words allow.
+pub(super) fn spots(colors: Palette, dark: bool) -> [Hsla; 4] {
     colors.map(|color| {
-        if dark {
-            toned(color, (0.5, 0.85), (0.42, 0.55)).opacity(0.75)
+        let (vivid, words, least) = if dark {
+            (
+                toned(unmuddied(color), (0.85, 1.), (0.45, 0.55)),
+                0xff_ffff,
+                5.,
+            )
         } else {
-            toned(color, (0.65, 1.), (0.66, 0.76)).opacity(0.75)
-        }
+            (toned(color, (0.9, 1.), (0.68, 0.76)), 0x00_0000, 8.5)
+        };
+        let color: Hsla = rgb(readable(accent_rgb_from(vivid), words, least)).into();
+        color.opacity(0.95)
+    })
+}
+
+/// The spots under the lyrics, over [`deep`].
+fn deep_spots(colors: Palette) -> [Hsla; 4] {
+    colors.map(|color| {
+        let vivid = toned(unmuddied(color), (0.8, 1.), (0.36, 0.48));
+        let color: Hsla = rgb(readable(accent_rgb_from(vivid), 0xff_ffff, 5.5)).into();
+        color.opacity(0.95)
     })
 }
 
@@ -232,15 +263,18 @@ pub(in crate::ui) fn spots(colors: Palette, dark: bool) -> [Hsla; 4] {
 fn tinted(base: &Theme, colors: Palette) -> Theme {
     let dark = base.is_dark();
     let first: Hsla = rgb(colors.first().copied().unwrap_or_default()).into();
+    let [spot, ..] = spots(colors, dark);
     let background = base
         .background
-        .blend(first.opacity(if dark { 0.14 } else { 0.1 }));
+        .blend(spot.opacity(if dark { 0.34 } else { 0.4 }));
     let vivid = if dark {
-        toned(accent_rgb_from(first), (0.5, 0.92), (0.58, 0.7))
+        toned(accent_rgb_from(first), (0.5, 0.92), (0.7, 0.8))
     } else {
         toned(accent_rgb_from(first), (0.5, 0.92), (0.36, 0.48))
     };
-    let accent = readable(accent_rgb_from(vivid), accent_rgb_from(background), WCAG_AA);
+    // Read over the spots, not only over the ground between them.
+    let accent = readable(accent_rgb_from(vivid), accent_rgb_from(spot), 3.);
+    let accent = readable(accent, accent_rgb_from(background), WCAG_AA);
     let ink = if contrast(0xff_ffff, accent) >= 3. {
         gpui_kit::white()
     } else {
@@ -254,14 +288,14 @@ fn tinted(base: &Theme, colors: Palette) -> Theme {
     theme.primary_hover = accent.blend(ink.opacity(0.12));
     theme.primary_foreground = ink;
     theme.ring = accent;
-    theme.muted_foreground = fg.opacity(if dark { 0.68 } else { 0.7 });
+    theme.muted_foreground = fg.opacity(if dark { 0.78 } else { 0.74 });
     theme.popover = if dark {
-        gpui_kit::white().opacity(0.07)
+        gpui_kit::black().opacity(0.24)
     } else {
         gpui_kit::white().opacity(0.6)
     };
-    theme.secondary = fg.opacity(if dark { 0.09 } else { 0.07 });
-    theme.secondary_hover = fg.opacity(if dark { 0.14 } else { 0.11 });
+    theme.secondary = fg.opacity(if dark { 0.13 } else { 0.08 });
+    theme.secondary_hover = fg.opacity(if dark { 0.2 } else { 0.13 });
     theme
 }
 
@@ -381,6 +415,31 @@ impl QiroApp {
         self.music.tints.colors(Instant::now())
     }
 
+    /// Move the background on by a frame, and ask for the next: with the
+    /// song's beat while it plays, slowly without it.
+    pub(in crate::ui) fn live_music(&mut self, now: Instant, cx: &mut Context<Self>) {
+        let animate = crate::ui::surface_reveal::animate(cx);
+        let playing = self.is_playing();
+        let (pace, beat) = match (animate, playing) {
+            (true, true) => (1., self.players.audio.beat()),
+            (true, false) => (0.4, 0.),
+            (false, _) => (0., 0.),
+        };
+        self.music.tints.live(pace, beat, now);
+        if animate {
+            self.request_app_tick(if playing { 30 } else { 20 }, cx);
+        }
+    }
+
+    pub(super) fn music_life(&self) -> Life {
+        self.music.tints.life
+    }
+
+    /// The living ground under the lyrics; its parent clips it.
+    pub(in crate::ui) fn lyrics_ground(&self) -> AnyElement {
+        super::aura::aura(deep_spots(self.music_colors()), self.music_life())
+    }
+
     /// The theme in the player's colours.
     pub(in crate::ui) fn music_theme(&self, cx: &App) -> Rc<Theme> {
         match &self.music.tints.look {
@@ -394,7 +453,7 @@ impl QiroApp {
 mod tests {
     use core::prelude::v1::test;
 
-    use super::{palette_of, turned};
+    use super::{palette_of, turned, unmuddied};
     use qiro::theme_colorize::Hsl;
 
     #[test]
@@ -410,6 +469,14 @@ mod tests {
     fn a_grey_cover_has_no_palette() {
         let picture = image::RgbImage::from_pixel(10, 10, image::Rgb([90, 90, 90]));
         assert_eq!(palette_of(&picture), None);
+    }
+
+    #[test]
+    fn a_yellow_is_no_mud_on_a_dark_ground() {
+        for hue in [40., 60., 79., 100., 130.] {
+            let clean = Hsl::of(unmuddied(turned(0xc81e1e, hue))).hue;
+            assert!((clean - 32.).abs() < 2. || (clean - 135.).abs() < 2.);
+        }
     }
 
     #[test]

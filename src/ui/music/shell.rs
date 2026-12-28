@@ -122,12 +122,7 @@ impl QiroApp {
         if moving || sliding || turning {
             self.request_app_tick(60, cx);
         }
-        // The background lives while the music does.
-        let alive = animate && self.is_playing();
-        if alive {
-            self.request_app_tick(30, cx);
-        }
-        let drift = self.music.tints.drift(alive, now);
+        self.live_music(now, cx);
         let queue_shown = queue.as_ref().map_or(0., |drawn| drawn.shown);
         let size = window.viewport_size();
         let title_bar = cx.theme().title_bar_height;
@@ -187,7 +182,7 @@ impl QiroApp {
             .aria_label(tr(keys::Q_AV_NOW_PLAYING))
             .child(aura::aura(
                 palette::spots(self.music_colors(), theme.is_dark()),
-                drift,
+                self.music_life(),
             ))
             .child(header)
             .child(

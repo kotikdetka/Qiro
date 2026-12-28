@@ -698,6 +698,16 @@ impl Session {
                     .filter(|id| *id != 0),
             );
         }
+        // The folder tabs' names.
+        let folder_names = self.chat_list.chat_folders.iter();
+        ids.extend(
+            folder_names
+                .flat_map(|folder| &folder.name_entities)
+                .filter_map(|entity| match entity.kind {
+                    TextEntityKind::CustomEmoji { custom_emoji_id } => Some(custom_emoji_id),
+                    _ => None,
+                }),
+        );
         // The tags bar over Saved Messages draws its custom-emoji tags.
         if self
             .open_chat_id()

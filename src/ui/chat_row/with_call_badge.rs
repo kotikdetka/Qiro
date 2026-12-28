@@ -62,13 +62,11 @@ pub(in crate::ui) fn row_glyph(name: IconName, color: Hsla) -> impl IntoElement 
     Icon::new(name).size(px(14.)).flex_none().text_color(color)
 }
 
-/// Whether the chat is pinned in the list this row belongs to.
-pub(super) fn pinned_here(chat: &ChatSummary, archived: bool) -> bool {
-    if archived {
-        chat.archive_is_pinned()
-    } else {
-        chat.is_pinned()
-    }
+/// Whether the chat is pinned in the list this row belongs to: the open
+/// folder, the archive or the main list.
+pub(super) fn pinned_here(chat: &ChatSummary, archived: bool, folder: Option<i32>) -> bool {
+    use qiro::telegram::envelope::ChatList;
+    chat.pinned_in(folder.map_or(ChatList::pins(archived), ChatList::Folder))
 }
 
 /// Trailing title-line stamp: `(status mark for an outgoing last
@@ -317,40 +315,38 @@ pub(in crate::ui) fn unread_badge(anchor: AnyElement, count: i32, dot: bool) -> 
         .into_any_element()
 }
 
-/// Slice CL3 / kit Phase 4: the @ mention badge (TGX `TGChat.mentionCounter`
-/// — shown when `unread_mention_count > 0`) as a kit `Badge` (Icon variant)
-/// on a 16px anchor — the badge exactly fills its anchor by construction.
-pub(super) fn mention_badge(ink: BadgeInk) -> impl IntoElement {
-    // Telegram Desktop: a bare "@" in the accent color, no badge.
-    Icon::new(IconName::AtSign)
-        .size(px(16.))
-        .text_color(match ink {
+/// The @ mention mark (`unread_mention_count > 0`): Telegram Desktop's bare
+/// `dialogsUnreadMention`, 18 on a side, no disc.
+pub(in crate::ui) fn mention_badge(ink: BadgeInk) -> AnyElement {
+    row_mark(
+        "icons/chatlist-mention.svg",
+        match ink {
             BadgeInk::Own => Hsla::from(accent_strong()),
             BadgeInk::OnFill { text, .. } => text,
-        })
-        .into_any_element()
+        },
+    )
 }
 
-/// The unread-reaction mark: Telegram Desktop draws a bare filled heart,
-/// red, or grey when the chat is muted (`dialogsUnreadReaction`).
-pub(super) fn reaction_badge(muted: bool, ink: BadgeInk) -> impl IntoElement {
-    // An 18x18 box like `dialogs_chatlist_reaction-18x18`, glyph centred on
-    // the counter line rather than on the font baseline.
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .justify_center()
-        .size(px(18.))
-        .text_size(px(19.))
-        .line_height(px(18.))
-        .text_color(match ink {
+/// The unread-reaction mark: Telegram Desktop's filled heart, red, or grey
+/// when the chat is muted (`dialogsUnreadReaction`).
+pub(super) fn reaction_badge(muted: bool, ink: BadgeInk) -> AnyElement {
+    row_mark(
+        "icons/chatlist-reaction.svg",
+        match ink {
             // Selected row: white like `dialogsNameFgActive`.
             BadgeInk::OnFill { text, .. } => text,
             BadgeInk::Own if muted => Hsla::from(bg_badge_muted()),
             BadgeInk::Own => Hsla::from(danger_bright()),
-        })
-        .child("\u{2665}")
+        },
+    )
+}
+
+fn row_mark(path: &'static str, color: Hsla) -> AnyElement {
+    svg()
+        .path(path)
+        .size(px(18.))
+        .flex_none()
+        .text_color(color)
         .into_any_element()
 }
 

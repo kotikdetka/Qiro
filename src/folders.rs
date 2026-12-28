@@ -12,16 +12,21 @@
 use crate::lang::{keys, tr, tr_with};
 use crate::state::ChatSummary;
 use crate::telegram::envelope::{ChatFolderSpec, ChatKind, ParsedUser};
+use crate::text::TextEntity;
 use std::collections::{BTreeSet, HashSet};
 
 /// Editor model for the create/edit folder dialog (tdesktop-like): a name,
 /// include-type flags, always-included / never-included chat sets, and the
 /// exclude-muted/read/archived flags. Pinned chats are not managed here
-/// (Qiro has no per-folder pin UI yet) — edits preserve the existing
+/// (the open folder's rows pin and unpin) — edits preserve the existing
 /// `pinned_chat_ids`.
 #[derive(Debug, Clone)]
 pub struct FolderEditor {
     pub name: String,
+    /// The loaded name with its custom emoji and their animation flag: the
+    /// field edits plain text, and the emoji the edit left in place stay.
+    pub loaded_name: (String, Vec<TextEntity>),
+    pub animate_name: bool,
     /// Chosen `chatFolderIcon` name; `None` = the default icon.
     pub icon_name: Option<String>,
     /// Tag color carried over from the loaded spec (not edited here).
@@ -45,6 +50,8 @@ impl Default for FolderEditor {
     fn default() -> Self {
         Self {
             name: String::new(),
+            loaded_name: Default::default(),
+            animate_name: false,
             icon_name: None,
             color_id: -1,
             include_contacts: false,
@@ -80,6 +87,8 @@ impl FolderEditor {
     pub fn from_spec(spec: &ChatFolderSpec) -> Self {
         Self {
             name: spec.name.clone(),
+            loaded_name: (spec.name.clone(), spec.name_entities.clone()),
+            animate_name: spec.animate_name,
             icon_name: spec.icon_name.clone(),
             color_id: spec.color_id,
             include_contacts: spec.include_contacts,
@@ -104,8 +113,11 @@ impl FolderEditor {
         included.sort_unstable();
         let mut excluded: Vec<i64> = self.excluded.iter().copied().collect();
         excluded.sort_unstable();
+        let name = self.name.trim();
         ChatFolderSpec {
-            name: self.name.trim().to_string(),
+            name_entities: kept_entities(&self.loaded_name.0, &self.loaded_name.1, name),
+            name: name.to_string(),
+            animate_name: self.animate_name,
             icon_name: self.icon_name.clone(),
             color_id: self.color_id,
             pinned_chat_ids: self.pinned.clone(),
@@ -186,8 +198,11 @@ impl FolderEditor {
         }
         // A pinned chat is not also in the always-included list.
         included.retain(|id| !fresh.pinned_chat_ids.contains(id));
+        let named = if mine.name != base.name { &mine } else { fresh };
         ChatFolderSpec {
-            name: pick(&mine.name, &base.name, &fresh.name),
+            name: named.name.clone(),
+            name_entities: named.name_entities.clone(),
+            animate_name: named.animate_name,
             icon_name: pick(&mine.icon_name, &base.icon_name, &fresh.icon_name),
             color_id: pick(&mine.color_id, &base.color_id, &fresh.color_id),
             pinned_chat_ids: fresh.pinned_chat_ids.clone(),
@@ -268,6 +283,39 @@ impl FolderEditor {
             self.included.remove(&chat_id);
         }
     }
+}
+
+/// The entities of `old` that an edit into `new` left untouched: those in
+/// the text both names start with, and those in the text both end with.
+fn kept_entities(old: &str, entities: &[TextEntity], new: &str) -> Vec<TextEntity> {
+    let same = |pairs: &mut dyn Iterator<Item = (char, char)>| -> usize {
+        pairs
+            .take_while(|(a, b)| a == b)
+            .map(|(a, _)| a.len_utf8())
+            .sum()
+    };
+    let head = same(&mut old.chars().zip(new.chars()));
+    let tail = same(&mut old.chars().rev().zip(new.chars().rev()))
+        .min(old.len().min(new.len()).saturating_sub(head));
+    let tail_start = old.len().saturating_sub(tail);
+    entities
+        .iter()
+        .filter_map(|entity| {
+            let mut kept = entity.clone();
+            if entity.utf8_end > head {
+                if entity.utf8_start < tail_start {
+                    return None;
+                }
+                kept.utf8_start = new
+                    .len()
+                    .checked_sub(old.len().checked_sub(entity.utf8_start)?)?;
+                kept.utf8_end = new
+                    .len()
+                    .checked_sub(old.len().checked_sub(entity.utf8_end)?)?;
+            }
+            Some(kept)
+        })
+        .collect()
 }
 
 /// Would `chat` belong to a folder described by `spec` through its *filter*
@@ -567,6 +615,42 @@ mod tests {
 #[cfg(test)]
 mod merge_tests {
     use super::*;
+
+    #[test]
+    fn a_renamed_folder_keeps_the_custom_emoji_the_edit_left_alone() {
+        let emoji = |start: usize, id: i64| TextEntity {
+            utf8_start: start,
+            utf8_end: start + 4,
+            kind: crate::text::TextEntityKind::CustomEmoji {
+                custom_emoji_id: id,
+            },
+        };
+        let loaded = ChatFolderSpec {
+            name: "👍 Work 🔥".into(),
+            name_entities: vec![emoji(0, 1), emoji(10, 2)],
+            animate_name: true,
+            ..Default::default()
+        };
+        let mut editor = FolderEditor::from_spec(&loaded);
+        assert_eq!(editor.to_spec(), loaded);
+        editor.name = "👍 Дела 🔥 ".into();
+        let edited = editor.to_spec();
+        assert_eq!(edited.name_entities, [emoji(0, 1), emoji(14, 2)]);
+        assert!(edited.animate_name);
+        // The emoji the person deleted goes, the other stays.
+        editor.name = "Work 🔥".into();
+        assert_eq!(editor.to_spec().name_entities, [emoji(5, 2)]);
+        // Someone renamed it meanwhile; this edit touched only a flag.
+        editor.name = loaded.name.clone();
+        editor.include_bots = true;
+        let fresh = ChatFolderSpec {
+            name: "🎉".into(),
+            name_entities: vec![emoji(0, 3)],
+            ..loaded.clone()
+        };
+        let merged = editor.merged_onto(&loaded, &fresh);
+        assert_eq!(merged.name_entities, [emoji(0, 3)]);
+    }
 
     fn spec(included: &[i64], pinned: &[i64]) -> ChatFolderSpec {
         ChatFolderSpec {

@@ -92,6 +92,8 @@ pub(super) fn search_hit_row(
         .flex_none()
         .h(px(m.row_base))
         .gap(px(m.row_gap))
+        // Level with the chat list's rows, whose pill sits 2 in.
+        .mx(px(2.))
         .px(px(m.row_inset))
         .role(gpui_kit::Role::Button)
         .aria_label(format!("{title} · {preview}"))

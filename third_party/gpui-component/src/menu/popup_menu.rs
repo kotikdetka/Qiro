@@ -8,7 +8,7 @@ use crate::{ActiveTheme, ElementExt, Icon, IconName, Sizable as _, h_flex, v_fle
 use crate::{Side, Size, kbd::Kbd};
 use gpui::{
     Action, Anchor, AnyElement, App, AppContext, Bounds, Context, DismissEvent, Edges, Entity,
-    EventEmitter, FocusHandle, Focusable, InteractiveElement, IntoElement, KeyBinding,
+    EventEmitter, FocusHandle, FontWeight, Focusable, InteractiveElement, IntoElement, KeyBinding,
     ParentElement, Pixels, Rems, Render, Role, ScrollHandle, SharedString,
     StatefulInteractiveElement, Styled, WeakEntity, Window, anchored, deferred, div,
     prelude::FluentBuilder, px, rems,
@@ -1541,9 +1541,9 @@ impl PopupMenu {
         match item {
             PopupMenuItem::Separator => this
                 .presentational()
-                // Qiro (mokaGram `menuSeparator`): groups part by a gap; the
-                // line has the menu's own tone there.
-                .h(rems(0.875))
+                // Qiro: groups part by a small gap with no line in it, 6 with
+                // the gap between rows.
+                .h(rems(0.25))
                 .p_0()
                 .disabled(true),
             PopupMenuItem::Label(label) => this.disabled(true).cursor_default().child(
@@ -1842,6 +1842,8 @@ impl Render for PopupMenu {
             .on_mouse_down_out(cx.listener(Self::on_mouse_down_out))
             .popover_style(window, cx)
             .text_color(cx.theme().popover_foreground)
+            // Qiro: a menu opened from a bold header does not take its weight.
+            .font_weight(FontWeight::NORMAL)
             .relative()
             .occlude()
             .child(

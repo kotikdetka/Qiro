@@ -79,7 +79,8 @@ pub struct ChatListState {
     pub chat_lists_for_add: HashMap<i64, crate::state::fetch::Fetch<Vec<ChatList>>>,
     /// Parity slice: where each folder's `loadChats(chatListFolder)` paging
     /// is. A folder without an entry has more pages; a failed page waits
-    /// and asks again like the main list (`ListPaging::Retrying`).
+    /// and asks again like the main list (`ListPaging::Retrying`), and a
+    /// change of the folders starts an ended one over.
     pub folder_paging: HashMap<i32, ListPaging>,
     /// Parity slice: queued remove-from-folder intents `(chat_id,
     /// folder_id)`. The driver sends `getChatFolder`, then `editChatFolder`
@@ -209,6 +210,15 @@ impl ChatListState {
         if let Some(paging) = self.folder_paging.get_mut(&folder_id) {
             paging.cancel_retry();
         }
+    }
+
+    /// The folders changed: one that had loaded to its end may hold other
+    /// chats now and pages again; one that is gone keeps no stage.
+    pub(crate) fn reopen_folder_paging(&mut self) {
+        let folders = &self.chat_folders;
+        self.folder_paging.retain(|id, paging| {
+            !paging.is_exhausted() && folders.iter().any(|folder| folder.id == *id)
+        });
     }
 
     /// A folder's `loadChats` page went out as `request`.

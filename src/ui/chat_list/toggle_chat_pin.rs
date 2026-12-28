@@ -3,6 +3,7 @@
 use super::*;
 use crate::ui::status_note::StatusNote;
 use qiro::lang::{keys, tr};
+use qiro::telegram::envelope::ChatList;
 
 impl QiroApp {
     /// Slice CL1: Pin / Unpin from the chat-row context menu
@@ -34,14 +35,13 @@ impl QiroApp {
             Some(chat) => chat,
             None => return true,
         };
-        let archived = chat.in_archive();
-        let pinned = if archived {
-            chat.archive_is_pinned()
-        } else {
-            chat.is_pinned()
-        };
+        let list = chat.pin_list(self.chat_list.view.folder());
+        let archived = list == ChatList::Archive;
+        let pinned = chat.pinned_in(list);
         let secret = matches!(chat.kind, ChatKind::Secret { .. });
-        if !pinned {
+        // A folder's own limit is Telegram's to check: it counts the
+        // folder's chats, not its pins.
+        if !pinned && !matches!(list, ChatList::Folder(_)) {
             let limit = if archived {
                 session.chat_list.pinned_archived_chat_count_max
             } else {
@@ -51,12 +51,7 @@ impl QiroApp {
                 .chats
                 .values()
                 .filter(|c| {
-                    let is_pinned = if archived {
-                        c.in_archive() && c.archive_is_pinned()
-                    } else {
-                        c.in_main_list() && c.is_pinned()
-                    };
-                    is_pinned && matches!(c.kind, ChatKind::Secret { .. }) == secret
+                    c.pinned_in(list) && matches!(c.kind, ChatKind::Secret { .. }) == secret
                 })
                 .count() as i32;
             if pinned_count >= limit.max(0) {
@@ -75,7 +70,7 @@ impl QiroApp {
             }
         }
         if let Some(live) = self.live.as_mut() {
-            let result = live.driver.toggle_chat_pin(chat_id, !pinned);
+            let result = live.driver.toggle_chat_pin(chat_id, list, !pinned);
             self.set_note(match result {
                 Ok(Some(_)) if pinned => StatusNote::silent(tr(keys::Q_CHATLIST_UNPINNING)),
                 Ok(Some(_)) => StatusNote::silent(tr(keys::Q_CHATLIST_PINNING)),
@@ -86,7 +81,7 @@ impl QiroApp {
             return true;
         }
         if self.demo_session.is_some() {
-            self.apply_demo_pin(chat_id, !pinned, archived);
+            self.apply_demo_pin(chat_id, !pinned, list);
             self.set_note(if pinned {
                 StatusNote::silent(tr(keys::Q_LEFTOVERS_UNPINNED))
             } else {

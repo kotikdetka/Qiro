@@ -303,7 +303,7 @@ fn names_line(summary: &CommunityRowSummary, cx: &App) -> AnyElement {
         .min_w_0()
         .flex_1()
         .truncate()
-        .text_xs()
+        .text_size(px(crate::ui::chat_row::ROW_TEXT))
         .text_color(muted)
         .child(crate::ui::bidi_line::one_line(text, highlights, Vec::new()))
         .into_any_element()
@@ -333,22 +333,6 @@ fn unread_badge(text: String, muted: bool) -> AnyElement {
         .into_any_element()
 }
 
-fn mention_badge() -> AnyElement {
-    div()
-        .flex_none()
-        .size(px(20.))
-        .rounded_full()
-        .flex()
-        .items_center()
-        .justify_center()
-        .bg(crate::ui::chat_theme::accent())
-        .text_color(crate::ui::chat_theme::text_on_fill())
-        .text_xs()
-        .font_semibold()
-        .child("@")
-        .into_any_element()
-}
-
 impl QiroApp {
     pub(super) fn community_row_summary(&self, community_id: i64) -> Option<CommunityRowSummary> {
         self.listed_community_rows()
@@ -366,7 +350,7 @@ impl QiroApp {
         let Some(summary) = self.community_row_summary(community_id) else {
             return div().into_any_element();
         };
-        let m = self.density();
+        let m = self.row_density();
         let avatar_size = m.avatar;
         let badge = summary.badge();
         let mentioned = summary.mentioned;
@@ -383,7 +367,8 @@ impl QiroApp {
             .pressable(cx.theme())
             .role(Role::Button)
             .aria_label(format!("{} — {}", summary.name, summary.joined_names()))
-            .bg(cx.theme().sidebar)
+            // Clear on glass cards, as every chat row is.
+            .bg(self.list_row_fill(cx))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.enter_community_chat_list_mode(community_id, cx);
             }))
@@ -431,7 +416,7 @@ impl QiroApp {
                                             line.child(
                                                 div()
                                                     .flex_none()
-                                                    .text_xs()
+                                                    .text_size(px(crate::ui::chat_row::ROW_TEXT))
                                                     .text_color(cx.theme().muted_foreground)
                                                     .child(stamp),
                                             )
@@ -442,9 +427,13 @@ impl QiroApp {
                                 div()
                                     .flex()
                                     .items_center()
-                                    .gap_1()
+                                    .gap_2()
                                     .child(names_line(&summary, cx))
-                                    .when(mentioned, |line| line.child(mention_badge()))
+                                    .when(mentioned, |line| {
+                                        line.child(crate::ui::chat_row::mention_badge(
+                                            crate::ui::chat_row::BadgeInk::Own,
+                                        ))
+                                    })
                                     .when_some(badge, |line, text| {
                                         line.child(unread_badge(text, summary.badge_muted))
                                     }),

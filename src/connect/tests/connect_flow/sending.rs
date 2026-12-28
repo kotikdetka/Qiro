@@ -99,7 +99,9 @@ fn driver_loads_chats_after_ready_then_send_text() {
     let types: Vec<&str> = sent
         .iter()
         .map(|json| {
-            if json.contains(r#""@type":"loadChats""#) {
+            if json.contains(r#""@type":"getMe""#) {
+                "getMe"
+            } else if json.contains(r#""@type":"loadChats""#) {
                 "loadChats"
             } else if json.contains(r#""@type":"loadActiveStories""#) {
                 "loadActiveStories"
@@ -119,6 +121,8 @@ fn driver_loads_chats_after_ready_then_send_text() {
     assert_eq!(
         types,
         vec![
+            // TDLib has not said who you are yet.
+            "getMe",
             "loadChats",
             "loadActiveStories",
             "loadActiveStories",
@@ -133,7 +137,7 @@ fn driver_loads_chats_after_ready_then_send_text() {
             "setOption",
         ]
     );
-    let load = &sent[0];
+    let load = &sent[1];
     assert!(load.contains("chatListMain"));
     assert!(load.contains(&format!("\"limit\":{MAIN_CHAT_LOAD_LIMIT}")));
     let load_extra = driver
@@ -172,7 +176,9 @@ fn driver_loads_chats_after_ready_then_send_text() {
             .requests
             .has_purpose(RequestPurpose::LoadChats)
     );
-    let load_ok = copy_and_parse(r#"{"@type":"ok","@extra":"1"}"#, &seq, &dyn_sink).unwrap();
+    let load: Value = serde_json::from_str(load).unwrap();
+    let load_ok = serde_json::json!({ "@type": "ok", "@extra": load["@extra"] }).to_string();
+    let load_ok = copy_and_parse(&load_ok, &seq, &dyn_sink).unwrap();
     driver.ingest(load_ok).unwrap();
     // ok on loadChats means more may exist — one continuation page, not a per-tick loop.
     let loads_after_ok = recorder

@@ -202,7 +202,8 @@ impl QiroApp {
                                                 |this, sender| {
                                                     this.child(
                                                         div()
-                                                            .flex_none()
+                                                            .min_w_0()
+                                                            .truncate()
                                                             .text_xs()
                                                             .text_color(if selected {
                                                                 muted_fg

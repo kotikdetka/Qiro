@@ -3,7 +3,9 @@ use super::*;
 use crate::lang::{keys, tr, tr_with};
 
 mod deletion;
+mod order;
 pub use deletion::*;
+pub use order::*;
 
 #[derive(Debug, Clone)]
 pub struct AccountPaths {

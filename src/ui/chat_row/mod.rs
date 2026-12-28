@@ -438,9 +438,16 @@ pub(super) fn session_chat_row(
         Some(forum) if forum.unread_topics > 0 => forum.badge_muted,
         _ => muted,
     };
+    // Qiro: a bot with a main mini app carries an "Open" pill at the
+    // end of its preview line; while it has unread messages the counter
+    // stands there instead.
+    let open_app =
+        open_app.filter(|_| unread_indicator.is_none() && !has_mentions && !has_reactions);
+    // The pin gives way to the pill (tdesktop `PaintRow`).
+    let pinned = open_app.is_none() && pinned_here(chat, archived, viewing_folder);
     let badges = row_badges::row_badges(
         ("unread-pill", id.0 as u64).into(),
-        pinned_here(chat, archived),
+        pinned,
         ink.badges,
         muted_fg,
         badge_muted,
@@ -450,11 +457,6 @@ pub(super) fn session_chat_row(
         fx.badge,
     )
     .into_any_element();
-    // Qiro: a bot with a main mini app carries an "Open" pill at the
-    // end of its preview line; while it has unread messages the counter
-    // stands there instead.
-    let open_app =
-        open_app.filter(|_| unread_indicator.is_none() && !has_mentions && !has_reactions);
     // On the open row (accent fill) the pill turns over: white with
     // accent text, like the unread counter there, so it does not melt in.
     let on_open_row = selected.then(|| {
@@ -790,7 +792,10 @@ pub(super) fn session_chat_row(
                                             |this, sender| {
                                                 this.child(
                                                     div()
-                                                        .flex_none()
+                                                        // A name too long for the row ends in an ellipsis
+                                                        // before the counters; the preview gives way first.
+                                                        .min_w_0()
+                                                        .truncate()
                                                         .text_size(px(ROW_TEXT))
                                                         .text_color(ink.sender)
                                                         // Drawn on its own, so a Hebrew name keeps its colon
@@ -951,6 +956,7 @@ mod row_input;
 pub(in crate::ui) use row_input::ChatRowInput;
 mod pin_lift;
 pub(in crate::ui) use folder_tag_context::FolderTagContext;
+mod marks_demo;
 mod promoted_demo;
 mod row_ink;
 pub(in crate::ui) use row_ink::{

@@ -122,7 +122,7 @@ impl MainMenuUi {
         .detach();
         Self {
             stage: MenuStage::Closed,
-            accounts_open: false,
+            accounts_open: true,
             filter,
         }
     }
@@ -380,7 +380,7 @@ impl QiroApp {
                         div()
                             .flex()
                             .flex_col()
-                            .children(self.main_menu_header(cx))
+                            .child(self.main_menu_header(cx))
                             .when(self.main_menu.accounts_open, |this| {
                                 this.child(self.main_menu_accounts(cx))
                             })
@@ -466,18 +466,18 @@ impl QiroApp {
 
     /// Your photo in the middle, name and emoji status under it; the menu
     /// button closes the drawer, the chevron shows your accounts.
-    fn main_menu_header(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let session = self.session()?;
-        let me = session.user(session.my_user_id?)?;
-        let name = me.display_name();
-        let photo = session.user_photo_path(me.id).and_then(|path| {
-            qiro::local_path::sandboxed_display_path(path, &self.media_display_roots())
-        });
-        let my_id = me.id;
-        let status_id = (me.is_premium && me.emoji_status_id != 0).then_some(me.emoji_status_id);
+    fn main_menu_header(&self, cx: &mut Context<Self>) -> AnyElement {
+        let session = self.session();
+        // Until Telegram names you, the account's kept name stands in: the
+        // header with the accounts and the close button is always there.
+        let me = session.and_then(|s| s.user(s.my_user_id?));
+        let super::account_face::AccountFace { name, photo } = self.on_screen_account_face();
+        let status_id = me
+            .filter(|me| me.is_premium && me.emoji_status_id != 0)
+            .map(|me| (me.id, me.emoji_status_id));
         let status = self.emoji_status_menu_label();
         // Qiro: your animated status 20px after your name.
-        let status_image = status_id.and_then(|id| {
+        let status_image = status_id.and_then(|(my_id, id)| {
             self.status_image(
                 crate::ui::status_emoji::StatusSurface::MainMenu,
                 my_id,
@@ -488,110 +488,107 @@ impl QiroApp {
         });
         let accounts_open = self.main_menu.accounts_open;
         let theme = cx.theme();
-        Some(
-            div()
-                .relative()
-                .flex()
-                .flex_col()
-                .items_center()
-                // Qiro: photo 64 at top 20, name at 84, status at 103,
-                // the header 134 tall.
-                .h(px(134.))
-                .px(px(44.))
-                .pt(px(20.))
-                .child(
-                    div()
-                        .id("main-menu-me")
-                        .cursor_pointer()
-                        .rounded_full()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.activate_main_menu(Entry::MyProfile, window, cx);
-                        }))
-                        .child(crate::ui::chat_row::chat_avatar(
-                            &name,
-                            photo.as_deref(),
-                            64.,
-                        )),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(4.))
-                        .h(px(20.))
-                        .max_w_full()
-                        .child(
-                            div()
-                                .min_w_0()
-                                .text_size(px(14.))
-                                .font_semibold()
-                                .truncate()
-                                .child(name),
+        div()
+            .relative()
+            .flex()
+            .flex_col()
+            .items_center()
+            // Qiro: photo 64 at top 20, name at 84, status at 103,
+            // the header 134 tall.
+            .h(px(134.))
+            .px(px(44.))
+            .pt(px(20.))
+            .child(
+                div()
+                    .id("main-menu-me")
+                    .cursor_pointer()
+                    .rounded_full()
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.activate_main_menu(Entry::MyProfile, window, cx);
+                    }))
+                    .child(crate::ui::chat_row::chat_avatar(
+                        &name,
+                        photo.as_deref(),
+                        64.,
+                    )),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .h(px(20.))
+                    .max_w_full()
+                    .child(
+                        div()
+                            .min_w_0()
+                            .text_size(px(14.))
+                            .font_semibold()
+                            .truncate()
+                            .child(name),
+                    )
+                    .when_some(status_image, |this, image| {
+                        this.child(
+                            img(image)
+                                .id("main-menu-status-emoji")
+                                .size(px(20.))
+                                .flex_none()
+                                .object_fit(ObjectFit::Contain),
                         )
-                        .when_some(status_image, |this, image| {
-                            this.child(
-                                img(image)
-                                    .id("main-menu-status-emoji")
-                                    .size(px(20.))
-                                    .flex_none()
-                                    .object_fit(ObjectFit::Contain),
-                            )
-                        }),
-                )
-                .child(
-                    div()
-                        .id("main-menu-emoji-status")
-                        .text_size(px(13.))
-                        .text_color(theme.primary)
-                        .cursor_pointer()
-                        .role(gpui_kit::Role::Button)
-                        .tab_index(0)
-                        .hover(|this| this.opacity(0.8))
+                    }),
+            )
+            .child(
+                div()
+                    .id("main-menu-emoji-status")
+                    .text_size(px(13.))
+                    .text_color(theme.primary)
+                    .cursor_pointer()
+                    .role(gpui_kit::Role::Button)
+                    .tab_index(0)
+                    .hover(|this| this.opacity(0.8))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.activate_main_menu(Entry::EmojiStatus, window, cx);
+                    }))
+                    .child(status),
+            )
+            .child(
+                div().absolute().top(px(10.)).right(px(10.)).child(
+                    Button::new("main-menu-close")
+                        .icon(IconName::Menu)
+                        .ghost()
+                        .rounded_full()
+                        .accessibility_label(tr(keys::MAIN_MENU))
                         .on_click(cx.listener(|this, _, window, cx| {
-                            this.activate_main_menu(Entry::EmojiStatus, window, cx);
-                        }))
-                        .child(status),
-                )
-                .child(
-                    div().absolute().top(px(10.)).right(px(10.)).child(
-                        Button::new("main-menu-close")
-                            .icon(IconName::Menu)
-                            .ghost()
-                            .rounded_full()
-                            .accessibility_label(tr(keys::MAIN_MENU))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.set_main_menu_open(false, window, cx);
-                            })),
-                    ),
-                )
-                .child(
-                    div().absolute().bottom(px(8.)).right(px(10.)).child(
-                        Button::new("main-menu-accounts-toggle")
-                            .icon(if accounts_open {
-                                IconName::ChevronUp
-                            } else {
-                                IconName::ChevronDown
-                            })
-                            .ghost()
-                            .rounded_full()
-                            .accessibility_label(tr(keys::Q_NAVIGATION_ACCOUNTS))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.main_menu.accounts_open = !this.main_menu.accounts_open;
-                                cx.notify();
-                            })),
-                    ),
-                )
-                .into_any_element(),
-        )
+                            this.set_main_menu_open(false, window, cx);
+                        })),
+                ),
+            )
+            .child(
+                div().absolute().bottom(px(8.)).right(px(10.)).child(
+                    Button::new("main-menu-accounts-toggle")
+                        .icon(if accounts_open {
+                            IconName::ChevronUp
+                        } else {
+                            IconName::ChevronDown
+                        })
+                        .ghost()
+                        .rounded_full()
+                        .accessibility_label(tr(keys::Q_NAVIGATION_ACCOUNTS))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.main_menu.accounts_open = !this.main_menu.accounts_open;
+                            cx.notify();
+                        })),
+                ),
+            )
+            .into_any_element()
     }
 
     /// Your accounts (the one on screen ringed) and Add account.
     fn main_menu_accounts(&self, cx: &mut Context<Self>) -> AnyElement {
-        use qiro::settings::{active_account, list_accounts, safe_app_root};
-        let root = safe_app_root();
-        let accounts = root.as_ref().map(|r| list_accounts(r)).unwrap_or_default();
-        let active = root.as_ref().map(|r| active_account(r));
+        use qiro::settings::{active_account, safe_app_root};
+        let active = safe_app_root().map(|r| active_account(&r));
         let accent = cx.theme().primary;
+        let hover = hover_fill(cx.theme());
         let row = |id: ElementId| {
             div()
                 .id(id)
@@ -608,40 +605,40 @@ impl QiroApp {
                 .rounded_full()
                 .cursor_pointer()
                 .role(gpui_kit::Role::Button)
-                .hover(|s| s.bg(hover_fill(cx.theme())))
+                .hover(move |s| s.bg(hover))
                 .text_size(px(13.))
                 .font_semibold()
         };
-        let mut list = div().flex().flex_col().pb_2();
-        for (ix, record) in accounts.into_iter().enumerate() {
+        let list = div().flex().flex_col().pb_2();
+        let mut list = crate::ui::account_drag::account_drop_area(list, cx);
+        for record in self.shown_accounts(cx) {
             let is_active = active.as_ref().is_some_and(|a| a == &record.key);
             let super::account_face::AccountFace { name, photo } = self.account_face(&record);
             let owner = cx.entity();
             let account = record.clone();
             let avatar = crate::ui::chat_row::chat_avatar(&name, photo.as_deref(), 28.);
-            list = list.child(
-                row(("main-menu-account", ix).into())
-                    .aria_label(SharedString::from(name.clone()))
-                    .child(
-                        div()
-                            .rounded_full()
-                            .p(px(2.))
-                            .when(is_active, |d| d.border_2().border_color(accent).p(px(1.)))
-                            .child(avatar),
-                    )
-                    .child(div().flex_1().min_w_0().truncate().child(name.clone()))
-                    .when(!is_active, |this| {
-                        let key = record.key.clone();
-                        this.on_click(cx.listener(move |this, _, window, cx| {
-                            this.set_main_menu_open(false, window, cx);
-                            this.switch_account(&key, &name, window, cx);
-                        }))
-                    })
-                    // tdesktop `MakeAccountButton`: the account's own menu.
-                    .context_menu(move |menu, _, _| {
-                        account_menu(menu, &owner, &account, is_active)
-                    }),
-            );
+            let row = row(SharedString::from(format!("main-menu-account-{}", record.key)).into())
+                .aria_label(SharedString::from(name.clone()))
+                .child(
+                    div()
+                        .rounded_full()
+                        .p(px(2.))
+                        .when(is_active, |d| d.border_2().border_color(accent).p(px(1.)))
+                        .child(avatar),
+                )
+                .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+                .when(!is_active, |this| {
+                    let key = record.key.clone();
+                    this.on_click(cx.listener(move |this, _, window, cx| {
+                        this.set_main_menu_open(false, window, cx);
+                        this.switch_account(&key, &name, window, cx);
+                    }))
+                });
+            let row = self
+                .account_drag_source(&record, row, cx)
+                // tdesktop `MakeAccountButton`: the account's own menu.
+                .context_menu(move |menu, _, _| account_menu(menu, &owner, &account, is_active));
+            list = list.child(self.account_place(&record, ROW_HEIGHT + 2., row, cx));
         }
         list.child(
             row("main-menu-add-account".into())
@@ -869,8 +866,19 @@ crate::ui::screenshot_demo::register_demos![
             }
         }
         app.set_main_menu_open(true, window, cx);
-        app.main_menu.accounts_open = true;
     }),
+    // Accounts to drag, before Telegram named the one on screen.
+    crate::ui::screenshot_demo::DemoSpec::chat_list("ready-main-menu-unnamed").setup(
+        |app, window, cx| {
+            super::accounts_demo::seed_accounts();
+            if let Some(session) = app.demo_session.as_mut()
+                && let Some(me) = session.my_user_id
+            {
+                session.users.remove(&me);
+            }
+            app.set_main_menu_open(true, window, cx);
+        },
+    ),
     crate::ui::screenshot_demo::DemoSpec::chat_list("ready-my-profile").setup(|app, window, cx| {
         if let Some(session) = app.demo_session.as_mut() {
             app.demo_ui

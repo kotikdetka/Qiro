@@ -230,7 +230,6 @@
 "qro_core_could_not_link_the_discussion_group" = "не удалось привязать группу обсуждения";
 "qro_core_could_not_load_admin_rights" = "Не удалось загрузить права администратора";
 "qro_core_could_not_load_administrators" = "Не удалось загрузить администраторов";
-"qro_core_could_not_load_archive_settings_error" = "не удалось загрузить настройки архива (ошибка {code})";
 "qro_core_could_not_load_boost_status" = "Не удалось загрузить статус бустов";
 "qro_core_could_not_load_boosts" = "Не удалось загрузить бусты";
 "qro_core_could_not_load_chats" = "Не удалось загрузить чаты";
@@ -250,10 +249,8 @@
 "qro_core_could_not_load_recent_actions" = "Не удалось загрузить недавние действия";
 "qro_core_could_not_load_recent_inline_bots_error" = "не удалось загрузить недавних ботов (ошибка {code})";
 "qro_core_could_not_load_revoked_links" = "Не удалось загрузить отозванные ссылки";
-"qro_core_could_not_load_saved_chats" = "Не удалось загрузить сохранённые чаты";
 "qro_core_could_not_load_shared_media" = "Не удалось загрузить медиафайлы";
 "qro_core_could_not_load_similar_bots" = "Не удалось загрузить похожих ботов";
-"qro_core_could_not_load_similar_bots_error" = "не удалось загрузить похожих ботов (ошибка {code})";
 "qro_core_could_not_load_statistics" = "Не удалось загрузить статистику.";
 "qro_core_could_not_load_statistics_2" = "Не удалось загрузить статистику";
 "qro_core_could_not_load_statistics_3" = "Не удалось загрузить статистику: {err}";

@@ -267,7 +267,9 @@ fn a_failed_folder_fetch_is_recorded_for_the_editor_and_cleared_by_the_retry() {
 #[test]
 fn a_failed_folder_page_waits_and_asks_again_and_a_404_ends_it() {
     let mut rig = Rig::new();
-    rig.driver.load_folder_chats(2).expect("first folder page");
+    rig.driver
+        .maybe_load_folder_chats(2)
+        .expect("first folder page");
     let folder_pages = |rig: &Rig| {
         rig.sent("loadChats")
             .into_iter()
@@ -296,7 +298,9 @@ fn a_failed_folder_page_waits_and_asks_again_and_a_404_ends_it() {
     rig.driver.session.chat_list.folder_left(2);
     assert!(!rig.driver.chat_list_tick(at));
     assert_eq!(folder_pages(&rig).len(), 1);
-    rig.driver.load_folder_chats(2).expect("asked on return");
+    rig.driver
+        .maybe_load_folder_chats(2)
+        .expect("asked on return");
     assert_eq!(folder_pages(&rig).len(), 2);
     let page = Rig::extra_of(folder_pages(&rig).last().expect("page"));
     rig.ingest(&format!(
@@ -415,4 +419,66 @@ fn a_failed_edit_frees_the_folder_for_the_next_removal() {
         edit.0
     ));
     assert!(!rig.driver.session.chat_list.folder_write_out(5));
+}
+
+/// The folder `loadChats` pages sent, by folder.
+fn folder_pages(rig: &Rig) -> Vec<i64> {
+    rig.sent("loadChats")
+        .iter()
+        .filter_map(|v| v["chat_list"]["chat_folder_id"].as_i64())
+        .collect()
+}
+
+/// Answer the last `loadChats` of `list` with the end of that list.
+fn end_list(rig: &mut Rig, list: &str) {
+    let page = rig.sent("loadChats");
+    let page = page.iter().rfind(|v| v["chat_list"]["@type"] == list);
+    let extra = Rig::extra_of(page.expect("a page is out"));
+    rig.ingest(&format!(
+        r#"{{"@type":"error","@extra":"{}","code":404,"message":"Not Found"}}"#,
+        extra.0
+    ));
+}
+
+#[test]
+fn folders_load_after_the_main_list_and_again_when_they_change() {
+    let mut rig = Rig::new();
+    assert!(folder_pages(&rig).is_empty(), "the main list comes first");
+    end_list(&mut rig, "chatListMain");
+    assert_eq!(folder_pages(&rig), [5], "without a click on its tab");
+    end_list(&mut rig, "chatListFolder");
+    assert_eq!(folder_pages(&rig), [5]);
+    // The folder was changed on another device.
+    rig.ingest(FOLDERS);
+    assert_eq!(folder_pages(&rig), [5, 5]);
+}
+
+#[test]
+fn a_folder_has_its_own_pins() {
+    use crate::telegram::envelope::ChatList;
+    let mut rig = Rig::new();
+    rig.ingest(r#"{"@type":"updateChatPosition","chat_id":7,"position":{"@type":"chatPosition","list":{"@type":"chatListFolder","chat_folder_id":5},"order":"9","is_pinned":true}}"#);
+    rig.ingest(r#"{"@type":"updateChatPosition","chat_id":7,"position":{"@type":"chatPosition","list":{"@type":"chatListMain"},"order":"9","is_pinned":false}}"#);
+    let pins = |rig: &Rig| {
+        rig.driver.session.chats.get(&7).map(|chat| {
+            (
+                chat.pinned_in(ChatList::Folder(5)),
+                chat.pinned_in(ChatList::Main),
+            )
+        })
+    };
+    assert_eq!(pins(&rig), Some((true, false)));
+    let extra = rig
+        .driver
+        .toggle_chat_pin(ChatId(7), ChatList::Folder(5), false)
+        .unwrap()
+        .expect("asked");
+    assert_eq!(pins(&rig), Some((false, false)));
+    let sent = rig.sent("toggleChatIsPinned");
+    assert_eq!(sent[0]["chat_list"]["chat_folder_id"], 5);
+    rig.ingest(&format!(
+        r#"{{"@type":"error","@extra":"{}","code":500,"message":"Timeout"}}"#,
+        extra.0
+    ));
+    assert_eq!(pins(&rig), Some((true, false)), "the refusal puts it back");
 }

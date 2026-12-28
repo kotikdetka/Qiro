@@ -38,7 +38,8 @@ pub(crate) fn one_line(
     let text: SharedString = text.into();
     if qiro::text::has_rtl_text(&text) {
         return BidiLine {
-            text,
+            // Line breaks read as spaces, as GPUI's own truncated text does it.
+            text: one_row(text),
             source: BidiSource {
                 highlights,
                 font_families,
@@ -56,6 +57,15 @@ pub(crate) fn one_line(
         .into_any_element()
 }
 
+/// `text` with its line breaks as spaces (the same byte length, so highlights hold).
+fn one_row(text: SharedString) -> SharedString {
+    if text.contains(['\n', '\r']) {
+        text.replace(['\n', '\r'], " ").into()
+    } else {
+        text
+    }
+}
+
 /// A name in a list row (chat, member, contact, account): one line, laid out for its
 /// direction, but always drawn from the start edge, next to the userpic. A box wider than
 /// the name would otherwise rest a Hebrew or Arabic name against its far end, away from
@@ -68,7 +78,7 @@ pub(crate) fn name_line(text: impl Into<SharedString>) -> AnyElement {
     };
     if qiro::text::has_rtl_text(&text) {
         return BidiLine {
-            text,
+            text: one_row(text),
             source: BidiSource::default(),
             runs: Rc::from([]),
             measured: Rc::default(),
@@ -82,6 +92,7 @@ pub(crate) fn name_line(text: impl Into<SharedString>) -> AnyElement {
 
 /// Left-to-right text on one line; its emoji are the active set's pictures.
 fn plain(text: SharedString) -> AnyElement {
+    let text = one_row(text);
     if super::emoji_sprites::pieces(&text).is_some() {
         return SpriteText { text, wrap: None }.into_any_element();
     }

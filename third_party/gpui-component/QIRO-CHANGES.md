@@ -309,3 +309,5 @@ popover shape, the dialog surface draws no border. Re-apply when re-vendoring.
 - `message_scroller.rs`: a history shorter than the viewport rests at the bottom and grows up (`ListState::rest_at_end`).
 - `dialog/dialog.rs`: `Dialog::beside` centres the dialog together with a surface to its right (the send box and its emoji panel).
 - `input/token.rs`, `input/input.rs`: `InlineEmoji`, a global that draws the app's emoji set inside every `Input` and `Textarea` as derived tokens (id `inline-emoji`); the field's text is unchanged.
+- `menu/popup_menu.rs`: a separator is a gap of 6 between the rows, with no line; a menu draws its rows in the normal weight even when it opens from a bold header.
+- `input/input.rs`: `one_line_padding`: a `Textarea` with a fixed height that has room for one line holds the text in the middle of that height, not 8 px from the top.

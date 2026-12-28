@@ -421,6 +421,16 @@ impl AudioEngine {
         }
     }
 
+    /// How hard the bass hits now, 0 to 1.
+    pub(in crate::ui) fn beat(&self) -> f32 {
+        match &self.playback {
+            Playback::Settled(Sound::Current(track)) => {
+                f32::from_bits(track.probe.beat.load(std::sync::atomic::Ordering::Relaxed))
+            }
+            _ => 0.,
+        }
+    }
+
     /// A start or seek is being built; the position is its target until
     /// it lands.
     pub(in crate::ui) fn seek_pending(&self) -> bool {

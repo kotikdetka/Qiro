@@ -7,6 +7,7 @@
 )]
 
 mod a11y_replay_tests;
+mod account_drag;
 mod account_export_box;
 mod account_export_progress;
 mod account_face;
@@ -342,6 +343,7 @@ mod drop_zones;
 mod drum;
 pub mod early_connect;
 mod edit_media_tools;
+mod elided_row;
 mod emoji_bar;
 mod emoji_effect;
 mod emoji_ink;

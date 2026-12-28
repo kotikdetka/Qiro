@@ -120,6 +120,8 @@ pub(crate) struct AccountsUiState {
     /// The Telegram names already written to `accounts.json`
     /// (`keep_account_names`).
     pub(crate) kept_names: std::collections::HashMap<AccountKey, String>,
+    /// The order a drag of an account's row is making (`account_drag`).
+    pub(in crate::ui) reorder: Option<super::account_drag::AccountReorder>,
     /// While a just-added account waits for sign-in: (the account to go
     /// back to, the new one). Its sign-in screen offers Back.
     pub(crate) add_return: Option<(AccountKey, AccountKey)>,
@@ -133,6 +135,7 @@ impl AccountsUiState {
         Self {
             dialog: AccountsDialog::Closed,
             kept_names: Default::default(),
+            reorder: None,
             add_return: None,
             duplicate_signed_out: None,
         }
@@ -436,7 +439,11 @@ impl QiroApp {
                 })),
             );
         }
-        let mut row = div().flex().flex_col().child(line);
+        let mut row = div()
+            .id(format!("accounts-drag-{}", record.key))
+            .flex()
+            .flex_col()
+            .child(line);
         if confirming_remove {
             let key_confirm = record.key.clone();
             let key_cancel = record.key.clone();
@@ -484,7 +491,8 @@ impl QiroApp {
                     ),
             );
         }
-        row.into_any_element()
+        let row = self.account_drag_source(record, row, cx);
+        self.account_place(record, 56., row, cx)
     }
 
     /// Slice parity:auth-multi-account: the Accounts dialog, hosted in a
@@ -501,10 +509,7 @@ impl QiroApp {
         });
         app.update(cx, |this, cx| {
             let root = safe_app_root();
-            let accounts: Vec<AccountRecord> = root
-                .as_ref()
-                .map(|root| list_accounts(root))
-                .unwrap_or_default();
+            let accounts = this.shown_accounts(cx);
             let active: Option<AccountKey> = root.as_ref().map(|root| active_account(root));
             let error = this.account.accounts.dialog.error().map(str::to_owned);
             let row_edit = this.account.accounts.dialog.row_edit();
@@ -517,7 +522,7 @@ impl QiroApp {
                         .child(tr_with(keys::Q_OPS_ERROR_2, &[("line", &line.to_string())])),
                 );
             }
-            let mut list = rows::card(cx).p_1();
+            let mut list = super::account_drag::account_drop_area(rows::card(cx).p_1(), cx);
             for record in &accounts {
                 let is_active = active.as_ref().is_some_and(|a| a == &record.key);
                 list = list.child(this.account_row(record, is_active, &row_edit, cx));

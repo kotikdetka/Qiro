@@ -898,3 +898,9 @@ otherwise tint the fade and flash lighter than the end colour. Test:
 `elements/list.rs`: `ListState::rest_at_end` lays a list that is shorter than
 its viewport against the bottom edge; a long one is unchanged. Test:
 `src/ui/history_preload_tests.rs`.
+
+## Line breaks in a truncated line
+
+`elements/text.rs`: text that is both `nowrap` and has a text overflow
+(`truncate()`) reads `\n` and `\r` as spaces, as CSS does; it used to stay
+several lines tall. Test: `src/ui/chat_list/forward_drop_tests.rs`.

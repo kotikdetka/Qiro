@@ -524,22 +524,18 @@ impl QiroApp {
     /// Your photo, name, username and phone on a card; opens Account.
     fn settings_profile_card(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let session = self.session()?;
-        let me = session.user(session.my_user_id?)?;
+        // Until Telegram names you: what the account was last known by.
+        let me = session.my_user_id.and_then(|me| session.user(me));
         use qiro::streamer::{Field, shown};
-        let name = shown(Field::Name, &me.display_name());
-        let phone = if me.phone_number.is_empty() {
-            String::new()
-        } else {
-            shown(
-                Field::Phone,
-                &crate::ui::group_panels::format_phone(&me.phone_number),
-            )
-        };
-        let username =
-            (!me.username.is_empty()).then(|| shown(Field::Username, &format!("@{}", me.username)));
-        let photo = session.user_photo_path(me.id).and_then(|path| {
-            qiro::local_path::sandboxed_display_path(path, &self.media_display_roots())
-        });
+        let crate::ui::account_face::AccountFace { name, photo } = self.on_screen_account_face();
+        let phone = me
+            .map(|me| me.phone_number.as_str())
+            .filter(|phone| !phone.is_empty())
+            .map(|phone| shown(Field::Phone, &crate::ui::group_panels::format_phone(phone)))
+            .unwrap_or_default();
+        let username = me
+            .filter(|me| !me.username.is_empty())
+            .map(|me| shown(Field::Username, &format!("@{}", me.username)));
         let muted = cx.theme().muted_foreground;
         let accent = cx.theme().primary;
         Some(

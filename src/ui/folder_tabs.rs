@@ -5,12 +5,15 @@
 
 use super::app::QiroApp;
 use super::chat_theme::{accent, accent_strong, bg_subtle, text_on_fill, unread_bg};
+use super::chatlist_style::PREVIEW_EMOJI;
+use super::emoji_sprites::{name_line, name_words};
 use super::folder_glyphs::folder_glyph;
 use super::folder_tabs_drag::{
     DragPlace, FolderTabDrag, folder_drop_area, folder_tab_drag, slot_tab,
 };
 use super::folder_tabs_fit::{FADE_WIDTH, FadeEdges, RevealKey, fade_edges, needs_reveal};
 use super::pressable::PressableDiv;
+use super::sticker_player::Part;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::tab::{Tab, TabBar};
@@ -21,12 +24,16 @@ use qiro::folder_icons::{FolderTabsMode, FolderTabsView};
 use qiro::folder_order::FolderTab;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::state::FolderBadge;
+use qiro::text::TextEntity;
+use std::collections::HashMap;
 
 /// Column width: mokaGram `windowFiltersWidth` (window.style:229).
 pub(super) const RAIL_WIDTH: f32 = 72.;
 /// Narrower column when only icons show.
 pub(super) const RAIL_WIDTH_ICONS: f32 = 52.;
 const RAIL_NAME_WIDTH: f32 = 54.;
+/// Two lines of a name with emoji pictures.
+const RAIL_NAME_HEIGHT: f32 = 32.;
 
 /// What a slot selects. The order of the slots is the order of the tabs:
 /// the folders with All at its position among them (Premium can move it).
@@ -39,6 +46,8 @@ pub(super) enum FolderSlotKind {
 pub(super) struct FolderSlot {
     pub kind: FolderSlotKind,
     pub name: String,
+    /// The name's custom emoji.
+    pub entities: Vec<TextEntity>,
     pub glyph: IconName,
     /// Unread chats in this folder (tdesktop `setUnreadCount`).
     pub badge: Option<FolderBadge>,
@@ -55,6 +64,7 @@ pub(super) fn build_slots(
         .map(|(id, name, icon)| FolderSlot {
             kind: FolderSlotKind::Folder(*id),
             name: name.clone(),
+            entities: Vec::new(),
             glyph: folder_glyph(icon),
             badge: None,
         })
@@ -64,6 +74,7 @@ pub(super) fn build_slots(
         FolderSlot {
             kind: FolderSlotKind::All,
             name: tr(keys::FILTERS_ALL_SHORT).into(),
+            entities: Vec::new(),
             glyph: folder_glyph(tr(keys::FILTERS_ALL_SHORT)),
             badge: None,
         },
@@ -123,10 +134,18 @@ fn folder_tab(
     show_icon: bool,
     show_text: bool,
     (premium, dragged): (bool, Option<FolderTab>),
+    images: &HashMap<i64, ImageSource>,
     weak: &WeakEntity<QiroApp>,
     cx: &App,
 ) -> Tab {
-    let mut tab = Tab::new().label(slot.name.clone());
+    // An icon-only tab draws no name.
+    let drawn = (!show_icon || show_text)
+        .then(|| name_line(&slot.name, &slot.entities, images, px(14.)))
+        .flatten();
+    let mut tab = match drawn {
+        Some(name) => Tab::new().aria_label(slot.name.clone()).child(name),
+        None => Tab::new().label(slot.name.clone()),
+    };
     tab = match (show_icon, show_text) {
         (true, false) => tab.icon(slot.glyph).aria_label(slot.name.clone()),
         // The icon takes the label's colour: on the accent pill a muted
@@ -203,6 +222,11 @@ impl QiroApp {
                     FolderSlotKind::Folder(id) => session.shown_folder_unread(id),
                 };
                 slot.badge = pair.and_then(|pair| pair.folder_badge(include_muted));
+                if let FolderSlotKind::Folder(id) = slot.kind
+                    && let Some(folder) = session.chat_list.chat_folders.iter().find(|f| f.id == id)
+                {
+                    slot.entities = folder.name_entities.clone();
+                }
             }
         }
         slots
@@ -347,6 +371,15 @@ impl QiroApp {
             .into_any_element()
     }
 
+    fn folder_name_images(
+        &self,
+        slot: &FolderSlot,
+        ink: Hsla,
+        cx: &mut Context<Self>,
+    ) -> HashMap<i64, ImageSource> {
+        self.custom_emoji_images(&slot.entities, ink, PREVIEW_EMOJI, Part::Chrome, cx)
+    }
+
     /// The kit `TabBar` of the folder strip.
     #[inline(never)]
     fn folder_tab_bar(
@@ -373,7 +406,15 @@ impl QiroApp {
             .enumerate()
             .map(|(ix, slot)| {
                 let on_accent = accent_pill && ix == selected;
-                folder_tab(slot, on_accent, show_icon, show_text, drag, &weak, cx)
+                let ink = match (on_accent, ix == selected) {
+                    (true, _) => text_on_fill().into(),
+                    (false, true) => accent().into(),
+                    (false, false) => cx.theme().muted_foreground,
+                };
+                let images = self.folder_name_images(slot, ink, cx);
+                folder_tab(
+                    slot, on_accent, show_icon, show_text, drag, &images, &weak, cx,
+                )
             })
             .collect();
         let kinds: Vec<FolderSlotKind> = slots.iter().map(|s| s.kind).collect();
@@ -446,6 +487,8 @@ impl QiroApp {
             };
             let kind = slot.kind;
             let name = slot.name.clone();
+            let images = self.folder_name_images(slot, color, cx);
+            let drawn = name_words(&slot.name, &slot.entities, &images, px(11.));
             let folder = slot_tab(kind).folder_id();
             let item = div()
                 .id(("folder-rail-item", ix))
@@ -503,10 +546,14 @@ impl QiroApp {
                             .line_height(px(13.))
                             .font_semibold()
                             .text_center()
-                            .line_clamp(2)
-                            .text_ellipsis()
                             .text_color(color)
-                            .child(name),
+                            .map(|this| match drawn {
+                                Some(drawn) => this
+                                    .max_h(px(RAIL_NAME_HEIGHT))
+                                    .overflow_hidden()
+                                    .child(drawn),
+                                None => this.line_clamp(2).text_ellipsis().child(name),
+                            }),
                     )
                 })
                 .when_some(slot.badge, |this, badge| {

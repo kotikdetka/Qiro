@@ -22,7 +22,8 @@ pub(in crate::ui) fn row_badges(
         .flex()
         .flex_none()
         .items_center()
-        .gap_1()
+        // `dialogsUnreadPadding`.
+        .gap(px(5.))
         .when(has_reactions, |this| this.child(reaction_badge(muted, ink)))
         .when(has_mentions, |this| this.child(mention_badge(ink)))
         .map(|this| match unread_indicator {

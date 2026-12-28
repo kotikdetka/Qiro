@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 /// `Retrying` leaves on the retry's page: its answer (`More`), a 404
 /// (`Exhausted`) or another failure (`Retrying` again, with a doubled
 /// wait). `Exhausted` leaves when the account's chat lists reset (a new
-/// authorization or a log-out).
+/// authorization or a log-out), and a folder's when the folders change.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum ListPaging {
     /// Pages remain; none is out and none is waiting out a failure.

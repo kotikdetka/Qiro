@@ -58,9 +58,10 @@ fn b2_similar_bots_users_response_lands_by_pending_user() {
 }
 
 #[test]
-fn b2_start_and_similar_bots_errors_surface() {
-    // Slice B2: a refused `sendBotStartMessage` / `getBotSimilarBots`
-    // surfaces in `chat_action_error` — never shown as success.
+fn b2_a_refused_start_makes_a_toast_and_refused_similar_bots_stay_in_their_section() {
+    // Slice B2: a refused `sendBotStartMessage` surfaces in
+    // `chat_action_error`; `getBotSimilarBots` runs by itself, so its
+    // refusal shows only in the section, never as a toast.
     let (mut session, sink) = session();
     let seq = AtomicU64::new(0);
     let extra = session.request(RequestPurpose::SendBotStartMessage, Some(ChatId(21)));
@@ -78,6 +79,8 @@ fn b2_start_and_similar_bots_errors_surface() {
         Some("could not start the bot (error 400)")
     );
     let extra = session.request_for_user(RequestPurpose::GetBotSimilarBots, 21);
+    let fetch = session.bots.similar_bots.entry(21).or_default();
+    fetch.begin_with(extra);
     apply_json(
         &mut session,
         &seq,
@@ -89,8 +92,12 @@ fn b2_start_and_similar_bots_errors_surface() {
     );
     assert_eq!(
         session.chats_state.chat_action_error.last(),
-        Some("could not load similar bots (error 403)")
+        Some("could not start the bot (error 400)")
     );
+    assert!(matches!(
+        session.bots.similar_bots.get(&21),
+        Some(Fetch::Failed { .. })
+    ));
 }
 
 #[test]

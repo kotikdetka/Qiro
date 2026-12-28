@@ -539,7 +539,7 @@ fn cl1_pin_error_rolls_back_and_surfaces() {
         chat_id: 11,
         previous: false,
         shown: true,
-        archived: false,
+        list: crate::telegram::envelope::ChatList::Main,
     });
     session
         .chats

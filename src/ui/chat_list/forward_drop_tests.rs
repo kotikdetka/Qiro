@@ -420,3 +420,11 @@ fn the_time_of_an_album_message_lifts_the_whole_album(cx: &mut TestAppContext) {
     });
     assert_eq!(ids, Some(vec![MessageId(101), MessageId(102)]));
 }
+
+#[gpui_kit::test]
+fn a_forwarded_message_of_several_lines_shows_on_one(cx: &mut TestAppContext) {
+    let (_app, mut vcx) = open(cx, "ready-row-marks", 1100.);
+    let bar = vcx.debug_bounds("forward-bar").expect("the forward bar");
+    let text = vcx.debug_bounds("forward-bar-text").expect("its lines");
+    assert!(text.top() >= bar.top() && text.bottom() <= bar.bottom());
+}

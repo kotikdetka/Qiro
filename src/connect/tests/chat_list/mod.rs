@@ -25,10 +25,7 @@ fn driver_load_folder_chats_pages_chat_list_folder() {
     let recorder = Arc::new(RecordingSender::new());
     let session = Session::new(AccountKey::primary(), dyn_sink.clone());
     let mut driver = ConnectDriver::new(session, recorder.clone(), test_credentials(), prepared);
-    assert_eq!(
-        driver.load_folder_chats(2),
-        Err(ConnectSendError::InvalidRequest)
-    );
+    assert_eq!(driver.maybe_load_folder_chats(2), Ok(None));
 
     let seq = AtomicU64::new(0);
     driver
@@ -42,7 +39,10 @@ fn driver_load_folder_chats_pages_chat_list_folder() {
             )
             .unwrap();
 
-    let extra = driver.load_folder_chats(2).expect("folder load");
+    let extra = driver
+        .maybe_load_folder_chats(2)
+        .expect("folder load")
+        .expect("a page");
     let sent = recorder.snapshot();
     let folder_load = sent
         .iter()

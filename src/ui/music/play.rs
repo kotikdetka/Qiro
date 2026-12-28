@@ -187,6 +187,11 @@ impl QiroApp {
         })
     }
 
+    pub(in crate::ui) fn cloud_seconds(&self, id: MessageId) -> Option<f64> {
+        let track = self.music.queue.by_message(id)?;
+        Some(track.duration_secs())
+    }
+
     /// The queue's ids for previous / next.
     pub(in crate::ui) fn cloud_queue_ids(&self) -> Vec<i64> {
         self.music.queue.ids()

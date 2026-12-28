@@ -108,6 +108,7 @@ impl Session {
                 // The update names no folder: any of them may have new
                 // chat lists (an edit here, on another device, a join).
                 self.chat_list.mark_specs_stale();
+                self.chat_list.reopen_folder_paging();
                 self.chat_list.main_list_position = main_chat_list_position;
                 self.chat_list.are_folder_tags_enabled = are_tags_enabled;
             }
@@ -125,6 +126,7 @@ impl Session {
                     Some(existing) => *existing = info,
                     None => self.chat_list.chat_folders.push(info),
                 }
+                self.chat_list.reopen_folder_paging();
                 self.chat_list.folder_write_settled(pending);
                 if let Some(folder_id) = pending.and_then(|p| p.folder_id()) {
                     self.chat_list.mark_spec_stale(folder_id);

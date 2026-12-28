@@ -74,7 +74,7 @@ pub(super) fn slot_tab(kind: FolderSlotKind) -> FolderTab {
 /// Whether the pointer is far enough over a neighbour to change places with
 /// it: at its middle or past it, coming from the side the dragged one is on. Then the
 /// two do not swap back and forth when their sizes differ.
-fn passed_middle(before: bool, pointer: Pixels, start: Pixels, length: Pixels) -> bool {
+pub(super) fn passed_middle(before: bool, pointer: Pixels, start: Pixels, length: Pixels) -> bool {
     let middle = start + length / 2.;
     if before {
         pointer >= middle
@@ -262,6 +262,7 @@ impl QiroApp {
                 name: name.into(),
                 icon_name: icon.into(),
                 color_id: -1,
+                name_entities: Vec::new(),
                 is_shareable: false,
                 has_my_invite_links: false,
             },

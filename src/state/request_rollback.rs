@@ -104,13 +104,13 @@ pub enum RequestRollback {
         shown: crate::telegram::envelope::ChatAvailableReactions,
     },
     /// Slice CL1: `toggleChatIsPinned` — the previous pinned flag and
-    /// which list it belonged to (`archived` = archive list). The
+    /// which list it belonged to. The
     /// authoritative state arrives via `updateChatPosition`.
     ChatPin {
         chat_id: i64,
         previous: bool,
         shown: bool,
-        archived: bool,
+        list: crate::telegram::envelope::ChatList,
     },
     /// Slice CL1: `toggleChatIsMarkedAsUnread` — the previous
     /// marked-as-unread flag.
@@ -216,11 +216,9 @@ impl Session {
                         .iter()
                         .find(|(id, _)| *id == chat_id)
                         .map(|(_, order)| *order);
-                    if let Some(position) = self
-                        .chats
-                        .get_mut(&chat_id)
-                        .and_then(|chat| chat.position_mut(archived))
-                        && Some(position.order) == shown_order
+                    if let Some(position) = self.chats.get_mut(&chat_id).and_then(|chat| {
+                        chat.position_mut(crate::telegram::envelope::ChatList::pins(archived))
+                    }) && Some(position.order) == shown_order
                     {
                         position.order = order;
                     }
@@ -410,12 +408,12 @@ impl Session {
                 chat_id,
                 previous,
                 shown,
-                archived,
+                list,
             } => {
                 if let Some(position) = self
                     .chats
                     .get_mut(&chat_id)
-                    .and_then(|chat| chat.position_mut(archived))
+                    .and_then(|chat| chat.position_mut(list))
                     && position.is_pinned == shown
                 {
                     position.is_pinned = previous;

@@ -40,18 +40,10 @@ impl Session {
             // Saved Messages: a 404 from `loadSavedMessagesTopics` says all
             // sublists were loaded; it is not a failure.
             Some(RequestPurpose::LoadSavedMessagesTopics) => {
-                let asked = pending.is_some_and(|pending| {
-                    self.threads.saved.page_failed(pending.id, err.code == 404)
-                });
-                if asked && err.code != 404 {
-                    // Not sent as far as the pump goes: it asks again when
-                    // the connection is back or Saved Messages opens again.
-                    self.chats_state
-                        .chat_action_error
-                        .push(call_request_error_line(
-                            err,
-                            tr(keys::Q_CORE_COULD_NOT_LOAD_SAVED_CHATS),
-                        ));
+                // Silent, as every load nobody pressed for: the pump asks
+                // again when the connection is back or Saved Messages opens.
+                if let Some(pending) = pending {
+                    self.threads.saved.page_failed(pending.id, err.code == 404);
                 }
             }
             // The picker ends in "no icons" and the next open asks again.
@@ -87,12 +79,6 @@ impl Session {
                     ),
                     false,
                 );
-                self.chats_state
-                    .chat_action_error
-                    .push(call_request_error_line(
-                        err,
-                        tr(keys::Q_CORE_COULD_NOT_COMPLETE_THAT_ACTION),
-                    ));
             }
             Some(RequestPurpose::LoadDirectMessagesChatTopics) => {
                 if let Some(chat_id) = pending.and_then(|p| p.chat_id)

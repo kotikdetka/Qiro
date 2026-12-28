@@ -32,7 +32,10 @@ pub fn input_text_quote_json(quote: &QuoteSelection) -> Value {
 }
 
 /// `textEntity` JSON with UTF-16 offsets for each entity a quote keeps.
-fn entities_json(text: &str, entities: &[TextEntity]) -> Vec<Value> {
+pub(in crate::telegram::requests) fn entities_json(
+    text: &str,
+    entities: &[TextEntity],
+) -> Vec<Value> {
     entities
         .iter()
         .filter_map(|entity| {

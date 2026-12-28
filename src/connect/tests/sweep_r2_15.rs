@@ -114,6 +114,20 @@ fn a_failed_get_me_is_not_asked_again_by_the_poll() {
 }
 
 #[test]
+fn an_own_user_telegram_did_not_send_is_asked_for_at_ready_and_kept() {
+    let mut rig = Rig::new();
+    let asks = rig.sent("getMe");
+    assert_eq!(asks.len(), 1, "asked as soon as the account is ready");
+    rig.ingest(&format!(
+        r#"{{"@type":"user","@extra":"{}","id":77,"first_name":"Ann","last_name":"Lee","type":{{"@type":"userTypeRegular"}}}}"#,
+        extra_of(&asks[0])
+    ));
+    let session = &rig.driver.session;
+    let me = session.my_user_id.and_then(|id| session.user(id));
+    assert_eq!(me.map(|me| me.display_name()).as_deref(), Some("Ann Lee"));
+}
+
+#[test]
 fn a_full_rich_load_ends_only_with_the_answer_of_the_ask_that_waits() {
     let mut rig = Rig::new();
     let key = crate::ids::ChatMessage::new(ChatId(7), crate::ids::MessageId(42));

@@ -840,6 +840,17 @@ impl TextLayout {
                 .to_pixels(font_size.into(), window.rem_size()),
         );
 
+        // `truncate()` is one line, as in CSS: a line break in it reads as a space
+        // (the same byte length, so runs and indices still hold).
+        let text = if text_style.white_space == WhiteSpace::Nowrap
+            && text_style.text_overflow.is_some()
+            && text.contains(['\n', '\r'])
+        {
+            text.replace(['\n', '\r'], " ").into()
+        } else {
+            text
+        };
+
         let runs = if let Some(runs) = runs {
             runs
         } else {

@@ -26,6 +26,7 @@ impl QiroApp {
                     name: "Travel".into(),
                     icon_name: "Custom".into(),
                     color_id: -1,
+                    name_entities: Vec::new(),
                     is_shareable: false,
                     has_my_invite_links: false,
                 }];

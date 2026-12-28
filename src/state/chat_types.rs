@@ -179,12 +179,11 @@ pub struct ChatSummary {
     /// `chatListArchive` placement (a non-zero `chatPosition`; the
     /// add/remove-from-list updates track `chat.chat_lists`, not rows).
     pub archive: Option<ListPosition>,
-    /// `chatListFolder` membership: folder id → TDLib order
+    /// `chatListFolder` membership: folder id → place in that folder
     /// (`updateNewChat` / `updateChatPosition` / `updateChatLastMessage` /
     /// `updateChatDraftMessage` positions; order 0 removes the entry).
-    /// `is_pinned` is not tracked — pinned folder chats already sort first
-    /// by order.
-    pub folder_positions: BTreeMap<i32, i64>,
+    /// Each folder has its own pins, apart from the main list's.
+    pub folder_positions: BTreeMap<i32, ListPosition>,
     /// `chat.notification_settings` / `updateChatNotificationSettings`.
     pub notification_settings: ChatNotificationSettings,
     /// The last message as the sidebar row shows it (`updateChatLastMessage`);
@@ -371,15 +370,6 @@ impl OwnMember {
 }
 
 impl ChatSummary {
-    /// The chat's place in the archive (`archived`) or the main list.
-    pub fn position_mut(&mut self, archived: bool) -> Option<&mut ListPosition> {
-        if archived {
-            self.archive.as_mut()
-        } else {
-            self.main.as_mut()
-        }
-    }
-
     pub fn in_main_list(&self) -> bool {
         self.main.is_some()
     }

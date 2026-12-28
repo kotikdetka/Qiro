@@ -553,8 +553,14 @@ impl QiroApp {
         cx.notify();
     }
 
+    /// Whether the chat is pinned in the list on screen
+    /// ([`ChatSummary::pin_list`]).
+    pub(super) fn pinned_in_view(&self, chat: &ChatSummary) -> bool {
+        chat.pinned_in(chat.pin_list(self.chat_list.view.folder()))
+    }
+
     /// Slice CL3: per-selected-chat pin state, honoring the pinned flag
-    /// of the list the chat actually sits in (main vs archive).
+    /// of the list on screen.
     pub(super) fn selected_chat_pin_states(&self) -> Vec<(ChatId, bool)> {
         self.selected_chat_ids()
             .into_iter()
@@ -562,13 +568,7 @@ impl QiroApp {
                 let pinned = self
                     .session()
                     .and_then(|s| s.chats.get(&id.0))
-                    .is_some_and(|chat| {
-                        if chat.in_archive() {
-                            chat.archive_is_pinned()
-                        } else {
-                            chat.is_pinned()
-                        }
-                    });
+                    .is_some_and(|chat| self.pinned_in_view(chat));
                 (id, pinned)
             })
             .collect()
@@ -619,7 +619,10 @@ impl QiroApp {
     pub(super) fn open_calls_tab(&mut self, cx: &mut Context<Self>) {
         self.chat_list.show_tab(SidebarTab::Calls);
         if let Some(live) = self.live.as_mut() {
-            if let Err(err) = live.driver.fetch_call_history() {
+            // A list being cleared is not asked for: its own answer empties it.
+            if !live.driver.session.calls.recent_calls_clearing()
+                && let Err(err) = live.driver.fetch_call_history()
+            {
                 self.screen.connection.set_note_for(
                     &self.screen.windows,
                     StatusNote::error(user_error_for(keys::Q_NOTES_FAILED_CALL_HISTORY, &err)),
@@ -647,7 +650,7 @@ impl QiroApp {
         self.chat_list.tab = SidebarTab::Chats;
         let mut had_error = false;
         if let (Some(live), Some(folder_id)) = (self.live.as_mut(), folder)
-            && let Err(err) = live.driver.load_folder_chats(folder_id)
+            && let Err(err) = live.driver.maybe_load_folder_chats(folder_id)
         {
             self.set_note(StatusNote::error(user_error_for(
                 keys::Q_NOTES_FAILED_FOLDER,

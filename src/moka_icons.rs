@@ -56,6 +56,10 @@ pub(crate) fn get(path: &str) -> Option<&'static [u8]> {
         "icons/caption-hide.svg" => include_bytes!("../assets/icons/moka/caption-hide.svg"),
         "icons/caption-show.svg" => include_bytes!("../assets/icons/moka/caption-show.svg"),
         "icons/document-fill.svg" => include_bytes!("../assets/icons/moka/document-fill.svg"),
+        "icons/chatlist-mention.svg" => include_bytes!("../assets/icons/moka/chatlist-mention.svg"),
+        "icons/chatlist-reaction.svg" => {
+            include_bytes!("../assets/icons/moka/chatlist-reaction.svg")
+        }
         "icons/heart-fill.svg" => include_bytes!("../assets/icons/moka/heart-fill.svg"),
         "icons/heart-line.svg" => include_bytes!("../assets/icons/moka/heart-line.svg"),
         "icons/soundcloud.svg" => include_bytes!("../assets/icons/moka/soundcloud.svg"),

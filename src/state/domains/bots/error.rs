@@ -93,10 +93,6 @@ impl Session {
                         false,
                     );
                 }
-                self.chats_state.chat_action_error.push(tr_with(
-                    keys::Q_CORE_COULD_NOT_LOAD_SIMILAR_BOTS_ERROR,
-                    &[("code", &err.code.to_string())],
-                ));
             }
             // The chat shows the keyboard among its loaded messages and
             // does not ask again at every re-select.

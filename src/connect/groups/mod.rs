@@ -143,6 +143,25 @@ impl<S: JsonSender> ConnectDriver<S> {
         self.fetch_supergroup_full_info(supergroup_id).map(|_| ())
     }
 
+    /// `getMe`, once: who you are, for the times TDLib did not say it with
+    /// `updateUser`.
+    pub(in crate::connect) fn ask_own_user(&mut self) -> Result<(), ConnectSendError> {
+        if !self.session.users_state.my_id_probe.is_idle() {
+            return Ok(());
+        }
+        let extra = self.session.request(RequestPurpose::GetMe, None);
+        if let Err(err) = self.sender.send_json(&get_me(extra)) {
+            self.session.requests.take(extra);
+            self.session
+                .users_state
+                .my_id_probe
+                .fail_dropping_data(err.stage_line());
+            return Err(err);
+        }
+        self.session.users_state.my_id_probe.begin_with(extra);
+        Ok(())
+    }
+
     /// Own membership probe for the open broadcast channel: `getMe` once, then
     /// `getChatMember`. Drives the composer gate and the join/leave affordance
     /// (`ChannelMemberStatus`). No-op for non-channels.
@@ -161,20 +180,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             return Ok(());
         }
         let Some(my_id) = self.session.my_user_id else {
-            if !self.session.users_state.my_id_probe.is_idle() {
-                return Ok(());
-            }
-            let extra = self.session.request(RequestPurpose::GetMe, None);
-            if let Err(err) = self.sender.send_json(&get_me(extra)) {
-                self.session.requests.take(extra);
-                self.session
-                    .users_state
-                    .my_id_probe
-                    .fail_dropping_data(err.stage_line());
-                return Err(err);
-            }
-            self.session.users_state.my_id_probe.begin_with(extra);
-            return Ok(());
+            return self.ask_own_user();
         };
         if self.session.chats.get(&chat_id.0).is_some_and(|chat| {
             // A refused probe also settles it (`note_no_member_record`), so

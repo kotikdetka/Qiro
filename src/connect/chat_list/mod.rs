@@ -3,7 +3,7 @@ use super::*;
 use crate::folders::spec_without_chat;
 use crate::ids::{ChatId, MessageId, RequestId};
 use crate::state::{HistoryOpen, InfoPanelTarget, RequestPurpose, RequestRollback};
-use crate::telegram::envelope::{ChatFolderSpec, ChatKind};
+use crate::telegram::envelope::{ChatFolderSpec, ChatKind, ChatList};
 use crate::telegram::requests::{
     ArchiveChatListSettings, add_chat_to_list, add_chat_to_list_value, clear_recently_found_chats,
     create_chat_folder, create_private_chat, delete_chat, delete_chat_folder, delete_chat_history,
@@ -162,14 +162,14 @@ impl<S: JsonSender> ConnectDriver<S> {
     }
 
     /// Slice CL1: `toggleChatIsPinned` (schema 1.8.67, line 13678).
-    /// The pin is optimistic (the target list comes from the chat's
-    /// current membership: archive list when `in_archive`, else main);
+    /// The pin is optimistic, in `list` (`ChatSummary::pin_list`);
     /// the authoritative state arrives via `updateChatPosition` and the
     /// pre-request value rides on the pending entry for rollback. The
     /// pin-limit pre-check lives in the UI (TGX behavior).
     pub fn toggle_chat_pin(
         &mut self,
         chat_id: ChatId,
+        list: ChatList,
         pin: bool,
     ) -> Result<Option<RequestId>, ConnectSendError> {
         if !self.chats_path_active() {
@@ -179,19 +179,14 @@ impl<S: JsonSender> ConnectDriver<S> {
         if self.session.requests.has_purpose_for_chat(purpose, chat_id) {
             return Ok(None);
         }
-        let (archived, supported) = self
-            .session
-            .chats
-            .get(&chat_id.0)
-            .map(|chat| (chat.in_archive(), chat.supported()))
-            .unwrap_or((false, false));
-        if !supported {
+        let chat = self.session.chats.get(&chat_id.0);
+        if !chat.is_some_and(|chat| chat.supported()) {
             return Err(ConnectSendError::InvalidRequest);
         }
         let extra = self.session.request(purpose, Some(chat_id));
         if let Err(err) = self
             .sender
-            .send_json(&toggle_chat_is_pinned(extra, chat_id.0, archived, pin))
+            .send_json(&toggle_chat_is_pinned(extra, chat_id.0, list, pin))
         {
             self.session.requests.take(extra);
             return Err(err);
@@ -199,16 +194,16 @@ impl<S: JsonSender> ConnectDriver<S> {
         if let Some(chat) = self.session.chats.get_mut(&chat_id.0) {
             let rollback = RequestRollback::ChatPin {
                 chat_id: chat_id.0,
-                previous: if archived {
-                    chat.archive_is_pinned()
-                } else {
-                    chat.is_pinned()
-                },
+                previous: chat.pinned_in(list),
                 shown: pin,
-                archived,
+                list,
             };
-            if let Some(position) = chat.position_mut(archived) {
+            if let Some(position) = chat.position_mut(list) {
                 position.is_pinned = pin;
+            }
+            if let ChatList::Folder(id) = list {
+                // The folder's stored pins change with it.
+                self.session.chat_list.mark_spec_stale(id);
             }
             if let Some(pending) = self.session.requests.pending_mut(extra) {
                 pending.rollback = Some(rollback);

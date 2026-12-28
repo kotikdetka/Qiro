@@ -23,6 +23,8 @@ pub(super) struct Probe {
     /// Of `frames`, those the speed stretcher has read but not yet played.
     pub(super) lag: Arc<AtomicU64>,
     pub(super) rate: AtomicU32,
+    /// How hard the bass hits now, 0 to 1, as `f32` bits.
+    pub(super) beat: AtomicU32,
 }
 
 impl Probe {
@@ -40,6 +42,57 @@ impl Probe {
 /// per few milliseconds of sound.
 const PUBLISH_FRAMES: u64 = 256;
 
+/// The song's low notes against how loud they have been: what a listener
+/// taps along to.
+struct Bass {
+    /// A one-pole low-pass at 120 Hz.
+    pass: f32,
+    low: f32,
+    /// Of the batch: the sum of squares, and its samples.
+    sum: f32,
+    heard: f32,
+    /// The last hit dying away, and the loudness of the last second or so.
+    hit: f32,
+    usual: f32,
+}
+
+impl Bass {
+    fn new(rate: u32, channels: u64) -> Self {
+        Self {
+            pass: (std::f32::consts::TAU * 120. / (rate.max(1) as f32 * channels.max(1) as f32))
+                .min(1.),
+            low: 0.,
+            sum: 0.,
+            heard: 0.,
+            hit: 0.,
+            usual: 0.,
+        }
+    }
+
+    fn hear(&mut self, sample: f32) {
+        self.low += (sample - self.low) * self.pass;
+        self.sum += self.low * self.low;
+        self.heard += 1.;
+    }
+
+    /// The batch is over.
+    fn beat(&mut self) -> f32 {
+        let loud = (self.sum / self.heard.max(1.)).sqrt();
+        (self.sum, self.heard) = (0., 0.);
+        // A broken decoder's sample must not stay in the filter.
+        if !loud.is_finite() {
+            (self.low, self.hit, self.usual) = (0., 0., 0.);
+            return 0.;
+        }
+        self.hit = loud.max(self.hit * 0.95);
+        self.usual += (loud - self.usual) * 0.006;
+        if self.usual < 0.002 {
+            return 0.;
+        }
+        ((self.hit / self.usual - 1.) / 1.5).clamp(0., 1.)
+    }
+}
+
 /// Counts the frames pulled through it. Sits below the speed stretcher, so
 /// the count is in track time whatever the speed, and the stretcher reports
 /// how far it has read ahead ([`Probe::lag`]).
@@ -49,6 +102,7 @@ pub(super) struct Counted<S: Source> {
     channels: u64,
     samples: u64,
     pending: u64,
+    bass: Bass,
 }
 
 impl<S: Source> Counted<S> {
@@ -66,6 +120,7 @@ impl<S: Source> Counted<S> {
             channels,
             samples: 0,
             pending: 0,
+            bass: Bass::new(rate, channels),
         }
     }
 
@@ -73,6 +128,8 @@ impl<S: Source> Counted<S> {
         if self.pending > 0 {
             self.probe.frames.fetch_add(self.pending, Ordering::Relaxed);
             self.pending = 0;
+            let beat = self.bass.beat();
+            self.probe.beat.store(beat.to_bits(), Ordering::Relaxed);
         }
     }
 }
@@ -82,7 +139,8 @@ impl<S: Source> Iterator for Counted<S> {
 
     fn next(&mut self) -> Option<f32> {
         let sample = self.inner.next();
-        if sample.is_some() {
+        if let Some(sample) = sample {
+            self.bass.hear(sample);
             self.samples += 1;
             if self.samples >= self.channels {
                 self.samples = 0;
@@ -287,4 +345,36 @@ pub(super) fn build_paused_player(
         player: Arc::new(player),
         probe,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Bass;
+    use core::prelude::v1::test;
+
+    /// A second of a hum, in batches of 256: the beat after each.
+    fn hum(bass: &mut Bass, volume: f32) -> Vec<f32> {
+        (0..44_032)
+            .filter_map(|n| {
+                let turn = std::f32::consts::TAU * 60. * n as f32 / 44_100.;
+                bass.hear(turn.sin() * volume);
+                (n % 256 == 255).then(|| bass.beat())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_hit_is_felt_against_what_was_before_it() {
+        let mut bass = Bass::new(44_100, 1);
+        assert_eq!(hum(&mut bass, 0.).last(), Some(&0.));
+        for _ in 0..5 {
+            hum(&mut bass, 0.1);
+        }
+        let even = hum(&mut bass, 0.1).last().copied().unwrap_or(1.);
+        let hit = hum(&mut bass, 0.6).into_iter().fold(0., f32::max);
+        assert!(even < 0.4 && hit > 0.9, "{even} {hit}");
+        bass.hear(f32::NAN);
+        assert_eq!(bass.beat(), 0.);
+        assert!(hum(&mut bass, 0.1).iter().all(|beat| beat.is_finite()));
+    }
 }

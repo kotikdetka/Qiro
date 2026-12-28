@@ -1,8 +1,9 @@
 use crate::composer::{QuoteSelection, SendOptions};
 use crate::ids::{ChatId, MessageId, RequestId};
+use crate::telegram::envelope::ChatList;
 use crate::telegram::requests::*;
 use crate::text::{TextEntity, TextEntityKind};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 #[test]
 fn get_chat_administrators_shape_matches_1_8_67() {
@@ -538,16 +539,37 @@ fn g1_group_admin_shapes_match_1_8_67() {
 
     // Slice CL1: `toggleChatIsPinned chat_list:ChatList chat_id:int53
     // is_pinned:Bool = Ok` (schema 1.8.67, line 13678).
-    let v: serde_json::Value =
-        serde_json::from_str(&toggle_chat_is_pinned(RequestId(79), 12, false, true)).unwrap();
+    let v: serde_json::Value = serde_json::from_str(&toggle_chat_is_pinned(
+        RequestId(79),
+        12,
+        ChatList::Main,
+        true,
+    ))
+    .unwrap();
     assert_eq!(v["@type"], "toggleChatIsPinned");
     assert_eq!(v["chat_id"], 12);
     assert_eq!(v["chat_list"]["@type"], "chatListMain");
     assert_eq!(v["is_pinned"], true);
-    let v: serde_json::Value =
-        serde_json::from_str(&toggle_chat_is_pinned(RequestId(80), 12, true, false)).unwrap();
+    let v: serde_json::Value = serde_json::from_str(&toggle_chat_is_pinned(
+        RequestId(80),
+        12,
+        ChatList::Archive,
+        false,
+    ))
+    .unwrap();
     assert_eq!(v["chat_list"]["@type"], "chatListArchive");
     assert_eq!(v["is_pinned"], false);
+    let v: serde_json::Value = serde_json::from_str(&toggle_chat_is_pinned(
+        RequestId(80),
+        12,
+        ChatList::Folder(5),
+        true,
+    ))
+    .unwrap();
+    assert_eq!(
+        v["chat_list"],
+        json!({ "@type": "chatListFolder", "chat_folder_id": 5 })
+    );
 
     // Slice CL1: `toggleChatIsMarkedAsUnread chat_id:int53
     // is_marked_as_unread:Bool = Ok` (schema 1.8.67, line 13519).

@@ -119,7 +119,7 @@ impl Session {
             if let Some(position) = self
                 .chats
                 .get_mut(id)
-                .and_then(|chat| chat.position_mut(archived))
+                .and_then(|chat| chat.position_mut(ChatList::pins(archived)))
             {
                 position.order = *order;
             }
@@ -452,5 +452,46 @@ impl Session {
             .iter()
             .find(|f| f.id == folder_id)
             .map(|f| f.name.as_str())
+    }
+}
+
+impl ChatList {
+    /// The archive (`archived`) or the main list.
+    pub fn pins(archived: bool) -> Self {
+        if archived { Self::Archive } else { Self::Main }
+    }
+}
+
+impl ChatSummary {
+    /// The chat's place in `list`, `None` when it is not there.
+    pub fn position_mut(&mut self, list: ChatList) -> Option<&mut ListPosition> {
+        match list {
+            ChatList::Main => self.main.as_mut(),
+            ChatList::Archive => self.archive.as_mut(),
+            ChatList::Folder(id) => self.folder_positions.get_mut(&id),
+            ChatList::Unknown => None,
+        }
+    }
+
+    /// Whether the chat is pinned in `list` (every list has its own pins).
+    pub fn pinned_in(&self, list: ChatList) -> bool {
+        match list {
+            ChatList::Main => self.is_pinned(),
+            ChatList::Archive => self.archive_is_pinned(),
+            ChatList::Folder(id) => self
+                .folder_positions
+                .get(&id)
+                .is_some_and(|position| position.is_pinned),
+            ChatList::Unknown => false,
+        }
+    }
+
+    /// The list a pin of this chat belongs to while `folder` is open: that
+    /// folder, else the archive or the main list the chat sits in.
+    pub fn pin_list(&self, folder: Option<i32>) -> ChatList {
+        match folder {
+            Some(id) if self.folder_positions.contains_key(&id) => ChatList::Folder(id),
+            _ => ChatList::pins(self.in_archive()),
+        }
     }
 }

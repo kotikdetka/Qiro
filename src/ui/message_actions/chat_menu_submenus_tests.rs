@@ -202,6 +202,7 @@ fn add_to_folder_needs_a_folder_and_lists_them(cx: &mut TestAppContext) {
                 name: "Work".into(),
                 icon_name: String::new(),
                 color_id: -1,
+                name_entities: Vec::new(),
                 is_shareable: false,
                 has_my_invite_links: false,
             }];

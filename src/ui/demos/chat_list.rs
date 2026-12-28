@@ -88,6 +88,7 @@ impl QiroApp {
                         name: name.to_string(),
                         icon_name: String::new(),
                         color_id: -1,
+                        name_entities: Vec::new(),
                         is_shareable: false,
                         has_my_invite_links: false,
                     });
@@ -107,7 +108,7 @@ impl QiroApp {
                     _ => {}
                 }
                 chat.can_be_deleted_only_for_self = true;
-                chat.folder_positions.insert(7, 1);
+                chat.folder_positions.insert(7, Default::default());
             }
         }
         let mut menu = ChatMenuState::at(ChatId(chat_id), Point::new(px(320.), px(120.)));

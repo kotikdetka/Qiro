@@ -140,8 +140,13 @@ impl Session {
                 let previous = if pos.order == 0 {
                     chat.folder_positions.remove(&folder_id)
                 } else {
-                    chat.folder_positions.insert(folder_id, pos.order)
+                    let place = ListPosition {
+                        order: pos.order,
+                        is_pinned: pos.is_pinned,
+                    };
+                    chat.folder_positions.insert(folder_id, place)
                 };
+                let previous = previous.map(|place| place.order);
                 if previous != Some(pos.order).filter(|order| *order != 0) {
                     self.chat_order_sync.folder_orders.invalidate(folder_id);
                 }

@@ -107,6 +107,7 @@ Desktop Authors, licensed under the GNU GPL, version 3 or later
 | `src/album.rs` (`tile_picture_size`) | `ui/grouped_layout.cpp` (`GetImageScaleSizeForGeometry`) | Rewritten in Rust. |
 | `assets/icons/moka/document-fill.svg`, `input-forward.svg`, `input-reply-settings.svg`, `input-reply-quote.svg`, `input-edit.svg`, `input-link-settings.svg`, `show-in-chat.svg`, `name-show.svg`, `caption-hide.svg`, `caption-show.svg` | `Telegram/Resources/icons/history_file_document@3x.png`, `icons/chat/`, `icons/menu/` | Each mask turned into a white PNG with the mask as its alpha. |
 | `assets/icons/moka/views-fill.svg`, `inline-*.svg` | `Telegram/Resources/icons/history_views@3x.png`, `inline_button_*@3x.png` | Each mask turned into a white PNG with the mask as its alpha. |
+| `assets/icons/moka/chatlist-mention.svg`, `chatlist-reaction.svg` | `Telegram/Resources/icons/dialogs/dialogs_chatlist_{mention,reaction}.svg` | Unchanged but for the title. |
 | `assets/icons/moka/verified-star.svg`, `verified-check.svg` | `Telegram/Resources/icons/profile_verified_star@3x.png`, `profile_verified_check@3x.png` | Each mask turned into a white PNG with the mask as its alpha. |
 | `assets/icons/moka/ticks-sent.svg`, `ticks-read.svg` | `Telegram/Resources/icons/history_sent@3x.png`, `history_received@3x.png` | The two delivery marks redrawn as strokes along the masks. |
 | `assets/icons/moka/call-*.svg` | `Telegram/Resources/icons/calls/`, `icons/info/info_add_member@3x.png` | Each mask turned into a white PNG with the mask as its alpha. |

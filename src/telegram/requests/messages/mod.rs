@@ -978,4 +978,5 @@ pub use add_message_reaction::*;
 pub use ai_compose::*;
 #[allow(unused_imports)]
 pub use link_at::*;
+pub(super) use quote::entities_json;
 pub use quote::input_text_quote_json;

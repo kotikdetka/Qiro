@@ -138,17 +138,9 @@ pub(super) fn info_row(
     )
 }
 
-/// A hairline between the actions and the information rows.
+/// The gap between two groups of rows, as in every other menu.
 pub(super) fn menu_separator(order: u8) -> MenuRow {
-    (
-        order,
-        div()
-            .h(px(1.))
-            .mx_3()
-            .my_1()
-            .bg(border())
-            .into_any_element(),
-    )
+    (order, div().h(px(6.)).into_any_element())
 }
 
 /// Decode an image file and encode it as PNG for the clipboard.

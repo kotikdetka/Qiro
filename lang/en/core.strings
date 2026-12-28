@@ -224,7 +224,6 @@
 "qro_core_could_not_link_the_discussion_group" = "could not link the discussion group";
 "qro_core_could_not_load_admin_rights" = "Could not load admin rights";
 "qro_core_could_not_load_administrators" = "Could not load administrators";
-"qro_core_could_not_load_archive_settings_error" = "could not load archive settings (error {code})";
 "qro_core_could_not_load_boost_status" = "Could not load boost status";
 "qro_core_could_not_load_boosts" = "Could not load boosts";
 "qro_core_could_not_load_chats" = "Could not load chats";
@@ -244,10 +243,8 @@
 "qro_core_could_not_load_recent_actions" = "Could not load recent actions";
 "qro_core_could_not_load_recent_inline_bots_error" = "could not load recent inline bots (error {code})";
 "qro_core_could_not_load_revoked_links" = "Could not load revoked links";
-"qro_core_could_not_load_saved_chats" = "Could not load saved chats";
 "qro_core_could_not_load_shared_media" = "Could not load shared media";
 "qro_core_could_not_load_similar_bots" = "Could not load similar bots";
-"qro_core_could_not_load_similar_bots_error" = "could not load similar bots (error {code})";
 "qro_core_could_not_load_statistics" = "Could not load statistics.";
 "qro_core_could_not_load_statistics_2" = "Could not load statistics";
 "qro_core_could_not_load_statistics_3" = "Could not load statistics: {err}";

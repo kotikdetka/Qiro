@@ -2,18 +2,13 @@
 use super::*;
 
 impl<S: JsonSender> ConnectDriver<S> {
-    /// Phase 7.1 (extended by the parity slice): `loadChats(chatListFolder)`
-    /// when a folder tab is selected, so TDLib delivers the folder's chats /
-    /// positions. Like the main list, folders page eagerly: each `ok`
-    /// re-enters `maybe_load_folder_chats` (via `ingest`) until a 404 marks
-    /// the folder exhausted in the reducer.
-    pub fn load_folder_chats(&mut self, folder_id: i32) -> Result<RequestId, ConnectSendError> {
-        self.maybe_load_folder_chats(folder_id)?
-            .ok_or(ConnectSendError::InvalidRequest)
-    }
-
-    /// One `loadChats(chatListFolder)` page, unless the folder is exhausted
-    /// or a page is already in flight for it.
+    /// One `loadChats(chatListFolder)` page, so TDLib delivers the folder's
+    /// chats and positions; `None` when there is nothing to ask: the folder
+    /// is exhausted, or a page is already in flight for it. Sent when the
+    /// main list ends ([`Self::load_all_folder_chats`]) and when a folder
+    /// tab is selected; like the main list, folders page eagerly:
+    /// each `ok` re-enters here (via `ingest`) until a 404 marks the folder
+    /// exhausted in the reducer.
     pub fn maybe_load_folder_chats(
         &mut self,
         folder_id: i32,
@@ -50,6 +45,24 @@ impl<S: JsonSender> ConnectDriver<S> {
         }
         self.session.chat_list.folder_page_sent(folder_id, extra);
         Ok(Some(extra))
+    }
+
+    /// Load every folder without waiting for its tab: TDLib sends a chat's
+    /// place in a folder only for the loaded part of that folder, so the
+    /// tabs, tags and counts are right before the first click. A folder
+    /// waiting out a failure is left to its own retry.
+    pub(in crate::connect) fn load_all_folder_chats(&mut self) -> Result<(), ConnectSendError> {
+        let list = &self.session.chat_list;
+        let ids: Vec<i32> = list
+            .chat_folders
+            .iter()
+            .map(|folder| folder.id)
+            .filter(|id| list.folder_paging_of(*id).retry().is_none())
+            .collect();
+        for id in ids {
+            self.maybe_load_folder_chats(id)?;
+        }
+        Ok(())
     }
 
     /// Parity slice: `createChatFolder`. Response is `chatFolderInfo`

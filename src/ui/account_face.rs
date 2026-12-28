@@ -36,6 +36,24 @@ fn kept_name(record: &AccountRecord) -> String {
 }
 
 impl QiroApp {
+    /// The face of the account on screen.
+    pub(in crate::ui) fn on_screen_account_face(&self) -> AccountFace {
+        let root = safe_app_root();
+        let key = match (self.session(), &root) {
+            (Some(session), _) => session.account.clone(),
+            (None, Some(root)) => qiro::settings::active_account(root),
+            (None, None) => AccountKey::primary(),
+        };
+        let kept = root.and_then(|root| {
+            let accounts = qiro::settings::list_accounts(&root);
+            accounts.into_iter().find(|record| record.key == key)
+        });
+        self.account_face(&kept.unwrap_or(AccountRecord {
+            key,
+            display_name: String::new(),
+        }))
+    }
+
     pub(in crate::ui) fn account_face(&self, record: &AccountRecord) -> AccountFace {
         let on_screen = self.session().filter(|s| s.account == record.key);
         let other = self

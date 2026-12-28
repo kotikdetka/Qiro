@@ -619,6 +619,7 @@ mod tests {
             name: name.into(),
             icon_name: String::new(),
             color_id,
+            name_entities: Vec::new(),
             is_shareable: false,
             has_my_invite_links: false,
         };

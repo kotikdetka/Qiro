@@ -1,3 +1,4 @@
+use super::messages::entities_json;
 use crate::ids::{ChatId, MessageId, RequestId};
 use serde_json::{Value, json};
 
@@ -12,8 +13,8 @@ pub fn chat_folder_json(spec: &crate::telegram::envelope::ChatFolderSpec) -> Val
         "@type": "chatFolder",
         "name": {
             "@type": "chatFolderName",
-            "text": { "@type": "formattedText", "text": spec.name, "entities": [] },
-            "animate_custom_emoji": false,
+            "text": { "@type": "formattedText", "text": spec.name, "entities": entities_json(&spec.name, &spec.name_entities) },
+            "animate_custom_emoji": spec.animate_name,
         },
         "icon": spec.icon_name.as_ref().map(|name| json!({
             "@type": "chatFolderIcon",

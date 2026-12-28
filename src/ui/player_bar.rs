@@ -67,6 +67,8 @@ pub(super) struct PlayerBarState {
     pub(super) island: island::IslandView,
     /// The lyrics panel (`lyrics_panel`).
     pub(super) lyrics: lyrics_panel::LyricsPanel,
+    /// The next song's text, asked for while the panel is open.
+    lyrics_ahead: Option<(qiro::ids::ChatMessage, Task<()>)>,
 }
 
 /// A chat's playlist (`playlist_audio_ids`) for one state of its loaded

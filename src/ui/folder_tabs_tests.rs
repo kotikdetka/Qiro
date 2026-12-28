@@ -191,6 +191,7 @@ fn classic_folder_switch_springs_underline_on_animation_layer(cx: &mut TestAppCo
                 name: "Work".into(),
                 icon_name: "Work".into(),
                 color_id: -1,
+                name_entities: Vec::new(),
                 is_shareable: false,
                 has_my_invite_links: false,
             });

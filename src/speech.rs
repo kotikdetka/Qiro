@@ -44,7 +44,8 @@ pub struct Part {
 }
 
 /// The words of a song. `progress` runs from 0 to 1000 while it is listened
-/// to. What was heard before a cancel stays beside `kept` for the next time.
+/// to, and `so_far` gets the words from its beginning each time there are
+/// more of them. What was heard before a cancel stays beside `kept` for the next time.
 /// `None`: cancelled, or the recognizer broke.
 pub fn song(
     sound: &[f32],
@@ -52,6 +53,7 @@ pub fn song(
     kept: Option<&Path>,
     cancelled: &AtomicBool,
     progress: &AtomicU32,
+    so_far: &(dyn Fn(Vec<Heard>) + Sync),
 ) -> Option<Vec<Heard>> {
     crate::thread_guard::run_guarded(|| {
         let models = load()?;
@@ -64,19 +66,27 @@ pub fn song(
             .and_then(read_json::<Part>)
             .unwrap_or_default();
         let song = Transcription::new_music(&models, sound, languages(title), DEFAULT_BEAM);
-        let (more, stopped) = song.music_parallel(threads(), first, &|part| {
+        let before = words.clone();
+        if !before.is_empty() {
+            so_far(before.clone());
+        }
+        let (more, stopped) = song.music_parallel(threads(), first, &|part, more| {
             progress.fetch_max((part * 1000.) as u32, Ordering::Relaxed);
+            if let Some(more) = more {
+                let more = more.iter().cloned().map(heard);
+                so_far(before.iter().cloned().chain(more).collect());
+            }
             !cancelled.load(Ordering::Relaxed)
         });
         words.extend(more.into_iter().map(heard));
         if let Some(next) = stopped {
             if let Some(part) = part.filter(|_| next > first) {
-                keep_json(&part, &Part { next, words });
+                keep_json(&part, &Part { next, words }, KEEP);
             }
             return None;
         }
         if let Some(kept) = kept {
-            keep_json(kept, &words);
+            keep_json(kept, &words, KEEP);
         }
         if let Some(part) = part {
             let _ = std::fs::remove_file(part);
@@ -139,6 +149,16 @@ fn languages(title: &str) -> &'static [&'static str] {
 /// Where the words of one song are kept; the name says nothing about it.
 /// `None` for a song without a title: another one could take its words.
 pub fn kept_at(root: &Path, title: &str, artist: &str, seconds: f64) -> Option<PathBuf> {
+    kept_in(root, "heard", title, artist, seconds)
+}
+
+pub(crate) fn kept_in(
+    root: &Path,
+    folder: &str,
+    title: &str,
+    artist: &str,
+    seconds: f64,
+) -> Option<PathBuf> {
     use sha2::{Digest, Sha256};
     use std::fmt::Write;
     if title.trim().is_empty() {
@@ -149,23 +169,23 @@ pub fn kept_at(root: &Path, title: &str, artist: &str, seconds: f64) -> Option<P
     for byte in Sha256::digest(key.as_bytes()).iter().take(16) {
         let _ = write!(name, "{byte:02x}");
     }
-    Some(root.join("heard").join(name + ".json"))
+    Some(root.join(folder).join(name + ".json"))
 }
 
 pub fn read_kept(path: &Path) -> Option<Vec<Heard>> {
     read_json(path)
 }
 
-fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
+pub(crate) fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
     if std::fs::metadata(path).ok()?.len() > MAX_BYTES {
         return None;
     }
     serde_json::from_slice(&std::fs::read(path).ok()?).ok()
 }
 
-/// Keep what was heard, and let the oldest songs go.
-fn keep_json(path: &Path, heard: &impl Serialize) {
-    let Ok(bytes) = serde_json::to_vec(heard) else {
+/// Keep `value`, and of its folder only the `keep` newest songs.
+pub(crate) fn keep_json(path: &Path, value: &impl Serialize, keep: usize) {
+    let Ok(bytes) = serde_json::to_vec(value) else {
         return;
     };
     if bytes.len() as u64 > MAX_BYTES || crate::settings::write_bytes_atomic(path, &bytes).is_err()
@@ -180,7 +200,7 @@ fn keep_json(path: &Path, heard: &impl Serialize) {
         .filter_map(|entry| Some((entry.metadata().ok()?.modified().ok()?, entry.path())))
         .collect();
     files.sort_by_key(|file| std::cmp::Reverse(file.0));
-    for (_, old) in files.into_iter().skip(KEEP) {
+    for (_, old) in files.into_iter().skip(keep) {
         let _ = std::fs::remove_file(old);
     }
 }
@@ -220,10 +240,10 @@ mod tests {
             text: "Город".into(),
             join: false,
         }];
-        keep_json(&path, &words);
+        keep_json(&path, &words, KEEP);
         assert_eq!(read_kept(&path), Some(words.clone()));
         let (part, half) = (path.with_extension("part"), Part { next: 3, words });
-        keep_json(&part, &half);
+        keep_json(&part, &half, KEEP);
         assert_eq!(read_json(&part), Some(half));
         let _ = std::fs::remove_dir_all(&root);
     }

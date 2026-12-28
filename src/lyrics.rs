@@ -3,7 +3,8 @@
 //! title and artist, the variant whose length is nearest the track's, its
 //! timed (LRC) text when there is one, else the plain text. The time of
 //! each word, for the karaoke fill, comes from `https://api.lrcmux.dev`
-//! when it knows exactly this recording. For the rest the song itself is
+//! when it knows exactly this recording. Both are asked for the song's
+//! cleaned names (`names`) and their answers are kept (`service`). For the rest the song itself is
 //! listened to (`crate::speech`): [`align`] puts the words heard on a text
 //! without times, [`from_words`] makes lines of them when there is no text.
 //!
@@ -13,12 +14,20 @@
 
 mod align;
 mod heard;
+#[cfg_attr(not(feature = "ui"), allow(dead_code))]
+mod names;
+#[cfg(feature = "ui")]
+mod service;
 
 pub use align::align;
 pub use heard::{Heard, from_words};
+#[cfg(feature = "ui")]
+pub use service::fetch;
+
+use serde::{Deserialize, Serialize};
 
 /// One line of lyrics.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LyricLine {
     /// When it is sung; `None` in plain text, and for a line recognition
     /// could not place.
@@ -32,7 +41,7 @@ pub struct LyricLine {
 }
 
 /// One word of a line: its bytes in the line's text and its time.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LyricWord {
     pub from: usize,
     pub to: usize,
@@ -41,7 +50,7 @@ pub struct LyricWord {
 }
 
 /// A song's lyrics: timed lines, or plain ones.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Lyrics {
     pub synced: bool,
     pub lines: Vec<LyricLine>,
@@ -204,46 +213,40 @@ pub fn pick(answer: &serde_json::Value, duration_secs: f64) -> Option<Lyrics> {
     best.map(|(_, lyrics)| lyrics)
 }
 
-/// Lines with timed words from lrcmux's answer; `None` unless it is about
-/// this very recording: the same title and artist, within 3 s of its length.
-pub fn parse_words(
+/// Lines from lrcmux's answer, with timed words when it has them; `None`
+/// unless it is about one of `names`. Of a recording more than 3 s longer
+/// or shorter only the plain text is right.
+#[cfg_attr(not(feature = "ui"), allow(dead_code))]
+fn parse_words(
     answer: &serde_json::Value,
-    title: &str,
-    artist: &str,
+    names: &[names::Name],
     duration_secs: f64,
 ) -> Option<Lyrics> {
-    let plain = |text: &str| {
-        text.split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ")
-            .to_lowercase()
-    };
     let track = answer.get("track")?;
-    let same = |key: &str, ours: &str| {
-        track
-            .get(key)
-            .and_then(|v| v.as_str())
-            .is_some_and(|theirs| plain(theirs) == plain(ours))
-    };
-    let length = track.get("duration")?.as_f64()?;
-    let level = answer.get("meta")?.get("level")?.as_str()?;
-    if !same("title", title)
-        || !same("artist", artist)
-        || (length - duration_secs).abs() > 3.
-        || level != "word"
-    {
+    let name = |key: &str| track.get(key).and_then(|v| v.as_str());
+    if !names::known(names, name("title")?, name("artist")?) {
         return None;
     }
+    let length = track.get("duration")?.as_f64()?;
+    let synced = (length - duration_secs).abs() <= 3.
+        && matches!(answer.get("meta")?.get("level")?.as_str()?, "word" | "line");
     let end = ((duration_secs + 3.) * 1000.) as u64;
     let mut lines = Vec::new();
     for entry in answer.get("lines")?.as_array()? {
-        let (Some(at_ms), Some(text)) = (
-            entry.get("start").and_then(|v| v.as_u64()),
-            entry.get("text").and_then(|v| v.as_str()),
-        ) else {
+        let Some(text) = entry.get("text").and_then(|v| v.as_str()) else {
             continue;
         };
         let text = text.trim();
+        if !synced {
+            lines.push(LyricLine {
+                text: text.to_string(),
+                ..LyricLine::default()
+            });
+            continue;
+        }
+        let Some(at_ms) = entry.get("start").and_then(|v| v.as_u64()) else {
+            continue;
+        };
         if at_ms > end || text.len() > 4096 {
             continue;
         }
@@ -261,11 +264,8 @@ pub fn parse_words(
     lines.sort_by_key(|line| line.at_ms);
     lines
         .iter()
-        .any(|line| !line.words.is_empty())
-        .then_some(Lyrics {
-            synced: true,
-            lines,
-        })
+        .any(|line| !line.text.is_empty())
+        .then_some(Lyrics { synced, lines })
 }
 
 /// The words found one after another in `text` with times that only grow;
@@ -298,86 +298,6 @@ fn timed_words(
         });
     }
     Some(timed)
-}
-
-/// Ask for the lyrics of `title` by `artist`: with timed words when
-/// lrcmux has them, else LRCLIB's. Blocking: run it off the UI thread.
-/// `Ok(None)`: the song has no lyrics there.
-#[cfg(feature = "ui")]
-pub fn fetch(title: &str, artist: &str, duration_secs: f64) -> Result<Option<Lyrics>, String> {
-    let (title, artist) = (title.trim(), artist.trim());
-    if title.is_empty() {
-        return Ok(None);
-    }
-    std::thread::scope(|scope| {
-        // Both at once: the words must not hold the plain lines back.
-        let words = (!artist.is_empty() && duration_secs > 0.).then(|| {
-            scope.spawn(|| {
-                let length = (duration_secs.round() as u64).to_string();
-                let query = [
-                    ("title", title),
-                    ("artist", artist),
-                    ("duration", &length),
-                    ("level", "word"),
-                    ("format", "json"),
-                ];
-                let answer = ask("https://api.lrcmux.dev/get", &query, 2500).ok()??;
-                parse_words(&answer, title, artist, duration_secs)
-            })
-        });
-        let mut query = vec![("track_name", title)];
-        if !artist.is_empty() {
-            query.push(("artist_name", artist));
-        }
-        let lines = ask("https://lrclib.net/api/search", &query, 10_000);
-        if let Some(words) = words.and_then(|words| words.join().ok().flatten()) {
-            return Ok(Some(words));
-        }
-        Ok(lines?.and_then(|answer| pick(&answer, duration_secs)))
-    })
-}
-
-/// One lyrics request; `None` when the service does not know the song.
-#[cfg(feature = "ui")]
-fn ask(
-    url: &str,
-    query: &[(&str, &str)],
-    timeout_ms: u64,
-) -> Result<Option<serde_json::Value>, String> {
-    use std::io::Read;
-
-    /// The answers are a few kilobytes a song; more is not lyrics.
-    const MAX_BYTES: u64 = 2 * 1024 * 1024;
-    let agent = ureq::Agent::config_builder()
-        .https_only(true)
-        .max_redirects(0)
-        .timeout_global(Some(std::time::Duration::from_millis(timeout_ms)))
-        .http_status_as_error(false)
-        .build()
-        .new_agent();
-    let mut response = agent
-        .get(url)
-        .query_pairs(query.iter().copied())
-        .header("User-Agent", format!("qiro/{}", crate::version::APP))
-        .call()
-        .map_err(|e| e.to_string())?;
-    let status = response.status().as_u16();
-    if status == 404 {
-        return Ok(None);
-    }
-    if status != 200 {
-        return Err(format!("HTTP {status}"));
-    }
-    let mut body = Vec::new();
-    response
-        .body_mut()
-        .as_reader()
-        .take(MAX_BYTES)
-        .read_to_end(&mut body)
-        .map_err(|e| e.to_string())?;
-    serde_json::from_slice(&body)
-        .map(Some)
-        .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -419,6 +339,10 @@ mod tests {
         })
     }
 
+    fn words_of(answer: &serde_json::Value, title: &str, secs: f64) -> Option<Lyrics> {
+        parse_words(answer, &names::candidates(title, "SOMEONE"), secs)
+    }
+
     #[test]
     fn words_fill_the_line_as_they_are_sung() {
         let answer = song(serde_json::json!([
@@ -426,7 +350,7 @@ mod tests {
             { "text": "la ", "start": 1400, "end": 1600 },
             { "text": "la", "start": 1600, "end": 2000 },
         ]));
-        let lyrics = parse_words(&answer, "night drive", "SOMEONE", 181.).expect("words");
+        let lyrics = words_of(&answer, "night drive", 181.).expect("words");
         let words: Vec<(usize, usize)> = lyrics
             .lines
             .iter()
@@ -443,14 +367,27 @@ mod tests {
     #[test]
     fn words_of_another_recording_or_out_of_order_are_not_used() {
         let good = serde_json::json!([{ "text": "oh", "start": 1000, "end": 1200 }]);
-        assert!(parse_words(&song(good.clone()), "night drive", "someone", 180.).is_some());
-        assert!(parse_words(&song(good.clone()), "night drive", "someone", 190.).is_none());
-        assert!(parse_words(&song(good), "another", "someone", 180.).is_none());
+        let timed = |lyrics: Option<Lyrics>| {
+            lyrics.map(|l| (l.synced, l.lines.iter().any(|line| !line.words.is_empty())))
+        };
+        let answer = song(good);
+        assert_eq!(
+            timed(words_of(&answer, "night drive", 180.)),
+            Some((true, true))
+        );
+        assert_eq!(
+            timed(words_of(&answer, "night drive", 190.)),
+            Some((false, false))
+        );
+        assert_eq!(timed(words_of(&answer, "another", 180.)), None);
         let back = serde_json::json!([
             { "text": "oh", "start": 1500, "end": 1700 },
             { "text": "la", "start": 1200, "end": 1300 },
         ]);
-        assert!(parse_words(&song(back), "night drive", "someone", 180.).is_none());
+        assert_eq!(
+            timed(words_of(&song(back), "night drive", 180.)),
+            Some((true, false))
+        );
     }
 
     #[test]

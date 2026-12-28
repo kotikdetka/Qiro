@@ -108,6 +108,7 @@ impl QiroApp {
             .children(thumb.map(|thumb| div().flex_none().mr(px(10.)).child(thumb)))
             .child(
                 div()
+                    .debug_selector(|| "forward-bar-text".to_string())
                     .min_w_0()
                     .flex()
                     .flex_col()

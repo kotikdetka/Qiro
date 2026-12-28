@@ -73,6 +73,29 @@ fn is_native_touch_selection(cx: &App) -> bool {
         .is_some_and(|native| native.0)
 }
 
+/// Qiro: the padding above and below a multi-line field's text. A field given
+/// a height with room for one line only holds that line in its middle, as a
+/// one-line [`Input`] does; a taller one keeps the size's own padding.
+fn one_line_padding(
+    height: Option<DefiniteLength>,
+    line: gpui::Pixels,
+    edge: gpui::Pixels,
+    padding: gpui::Pixels,
+    rem_size: gpui::Pixels,
+) -> gpui::Pixels {
+    match height {
+        Some(DefiniteLength::Absolute(height)) => {
+            let height = height.to_pixels(rem_size);
+            if height < (line + padding) * 2. {
+                ((height - line) / 2. - edge).max(px(0.))
+            } else {
+                padding
+            }
+        }
+        _ => padding,
+    }
+}
+
 fn accessibility_role(
     is_multi_line: bool,
     content_type: Option<InputContentType>,
@@ -776,6 +799,20 @@ impl RenderOnce for Input {
             cx,
         );
         let presentation = state.presentation(cx);
+        let edge = if self.appearance && self.bordered {
+            self.style.border_widths.top.map_or(FIELD_RING, |width| {
+                width.to_pixels(window.rem_size())
+            })
+        } else {
+            px(0.)
+        };
+        let padding_y = one_line_padding(
+            self.height,
+            LINE_HEIGHT.to_pixels(window.rem_size()),
+            edge,
+            self.size.input_py(),
+            window.rem_size(),
+        );
         state.set_editor_paddings(
             if presentation.is_multi_line() {
                 let gutter_padding = if presentation.is_code_editor() {
@@ -789,9 +826,9 @@ impl RenderOnce for Input {
                     (field_px(self.size), gutter_padding)
                 };
                 Edges {
-                    top: self.size.input_py(),
+                    top: padding_y,
                     right,
-                    bottom: self.size.input_py(),
+                    bottom: padding_y,
                     left,
                 }
             } else {
@@ -1586,6 +1623,25 @@ mod tests {
         });
 
         assert_eq!(*captured.borrow(), vec![None, Some("search.query".into())]);
+    }
+
+    #[test]
+    fn a_field_one_line_high_holds_its_text_in_the_middle() {
+        let padding = |height: Option<f32>, edge| {
+            one_line_padding(
+                height.map(|height| px(height).into()),
+                px(20.),
+                px(edge),
+                px(8.),
+                px(16.),
+            )
+        };
+        assert_eq!(padding(Some(44.), 0.), px(12.));
+        assert_eq!(padding(Some(40.), 1.5), px(8.5));
+        assert_eq!(padding(Some(16.), 0.), px(0.));
+        // Room for a second line, or no height at all: the size's padding.
+        assert_eq!(padding(Some(64.), 1.5), px(8.));
+        assert_eq!(padding(None, 1.5), px(8.));
     }
 
     #[test]

@@ -88,16 +88,12 @@ impl Session {
             )) => {
                 self.chats_state.chat_action_error.push(error_reason(err));
             }
-            // Only the request the list waits for says why; an older one's
-            // refusal is not a new line.
-            Some((RequestPurpose::GetRecommendedChatFolders, _))
-                if self.chat_list.recommended_folders.failed(
-                    pending_id,
-                    error_reason(err),
-                    false,
-                ) =>
-            {
-                self.chats_state.chat_action_error.push(error_reason(err));
+            // Suggestions nobody asked for: without them the page has no
+            // such section, and nothing to report.
+            Some((RequestPurpose::GetRecommendedChatFolders, _)) => {
+                self.chat_list
+                    .recommended_folders
+                    .failed(pending_id, error_reason(err), false);
             }
             _ => {}
         }
@@ -252,10 +248,6 @@ impl Session {
                     ),
                     false,
                 );
-                self.chats_state.chat_action_error.push(tr_with(
-                    keys::Q_CORE_COULD_NOT_LOAD_ARCHIVE_SETTINGS_ERROR,
-                    &[("code", &err.code.to_string())],
-                ));
             }
             Some(RequestPurpose::SetArchiveChatListSettings) => {
                 self.chats_state.chat_action_error.push(tr_with(

@@ -74,7 +74,15 @@ impl QiroApp {
     }
 
     pub(super) fn account_page(&mut self, cx: &mut Context<Self>) -> Div {
-        let profile = self.account_profile().unwrap_or_default();
+        let profile = self.account_profile().unwrap_or_else(|| {
+            // Until Telegram names you: what the account was last known by.
+            let face = self.on_screen_account_face();
+            Profile {
+                name: face.name,
+                photo: face.photo,
+                ..Profile::default()
+            }
+        });
         let add = || SharedString::from(tr(keys::SETTINGS_CHANNEL_ADD));
         let suggestion = self.settings_phone_suggestion(cx);
         let phone_ids: &'static [&'static str] = if suggestion.is_some() {
@@ -271,10 +279,8 @@ impl QiroApp {
     /// Your accounts as Qiro lists them: photo (the one on screen in
     /// an accent ring) and name; a click switches. Add account last.
     fn account_list(&self, cx: &mut Context<Self>) -> AnyElement {
-        use qiro::settings::{active_account, list_accounts, safe_app_root};
-        let root = safe_app_root();
-        let accounts = root.as_ref().map(|r| list_accounts(r)).unwrap_or_default();
-        let active = root.as_ref().map(|r| active_account(r));
+        use qiro::settings::{active_account, safe_app_root};
+        let active = safe_app_root().map(|r| active_account(&r));
         let accent = cx.theme().primary;
         let hover = cx.theme().foreground.opacity(0.06);
         let row = |id: ElementId| {
@@ -292,33 +298,34 @@ impl QiroApp {
                 .text_size(ROW_TITLE_SIZE)
                 .font_medium()
         };
-        let mut list = div().flex().flex_col();
-        for (ix, record) in accounts.into_iter().enumerate() {
+        let list = div().flex().flex_col();
+        let mut list = crate::ui::account_drag::account_drop_area(list, cx);
+        for record in self.shown_accounts(cx) {
             let is_active = active.as_ref().is_some_and(|a| a == &record.key);
             let crate::ui::account_face::AccountFace { name, photo } = self.account_face(&record);
-            list = list.child(
-                row(("settings-account", ix).into())
-                    .aria_label(SharedString::from(name.clone()))
-                    .child(
-                        div()
-                            .rounded_full()
-                            .p(px(2.))
-                            .when(is_active, |d| d.border_2().border_color(accent).p(px(1.)))
-                            .child(crate::ui::chat_row::chat_avatar(
-                                &name,
-                                photo.as_deref(),
-                                32.,
-                            )),
-                    )
-                    .child(div().flex_1().min_w_0().truncate().child(name.clone()))
-                    .when(!is_active, |this| {
-                        let key = record.key.clone();
-                        this.on_click(cx.listener(move |this, _, window, cx| {
-                            this.close_settings();
-                            this.switch_account(&key, &name, window, cx);
-                        }))
-                    }),
-            );
+            let row = row(SharedString::from(format!("settings-account-{}", record.key)).into())
+                .aria_label(SharedString::from(name.clone()))
+                .child(
+                    div()
+                        .rounded_full()
+                        .p(px(2.))
+                        .when(is_active, |d| d.border_2().border_color(accent).p(px(1.)))
+                        .child(crate::ui::chat_row::chat_avatar(
+                            &name,
+                            photo.as_deref(),
+                            32.,
+                        )),
+                )
+                .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+                .when(!is_active, |this| {
+                    let key = record.key.clone();
+                    this.on_click(cx.listener(move |this, _, window, cx| {
+                        this.close_settings();
+                        this.switch_account(&key, &name, window, cx);
+                    }))
+                });
+            let row = self.account_drag_source(&record, row, cx);
+            list = list.child(self.account_place(&record, 48., row, cx));
         }
         list.child(
             row("settings-add-account".into())

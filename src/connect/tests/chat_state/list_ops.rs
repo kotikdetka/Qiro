@@ -1,5 +1,6 @@
 //! Driver tests: mark read, pinned order, recent chats, archive settings and private chats.
 use super::*;
+use crate::telegram::envelope::ChatList;
 
 #[test]
 fn cl1_mark_chat_as_read_sends_view_plus_untoggle() {
@@ -816,9 +817,13 @@ fn a_pin_counts_for_the_next_chats_limit_check_as_soon_as_it_is_sent() {
             chat.main.get_or_insert_with(Default::default);
         }
     }
-    driver.toggle_chat_pin(ChatId(7), true).unwrap();
+    driver
+        .toggle_chat_pin(ChatId(7), ChatList::Main, true)
+        .unwrap();
     assert_eq!(pinned(&driver), 1);
-    driver.toggle_chat_pin(ChatId(8), true).unwrap();
+    driver
+        .toggle_chat_pin(ChatId(8), ChatList::Main, true)
+        .unwrap();
     assert_eq!(pinned(&driver), 2, "both count before any answer");
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -685,6 +685,7 @@ crate::ui::screenshot_demo::register_demos![
                             name: name.into(),
                             icon_name: icon.into(),
                             color_id: -1,
+                            name_entities: Vec::new(),
                             is_shareable: false,
                             has_my_invite_links: false,
                         });

@@ -266,7 +266,15 @@ fn load_chats_folder_list_shape_matches_1_8_67() {
 fn folder_request_shapes_match_1_8_67() {
     use crate::telegram::envelope::ChatFolderSpec;
     let spec = ChatFolderSpec {
-        name: "Work".into(),
+        name: "👍 Work".into(),
+        name_entities: vec![crate::text::TextEntity {
+            utf8_start: 0,
+            utf8_end: 4,
+            kind: crate::text::TextEntityKind::CustomEmoji {
+                custom_emoji_id: 77,
+            },
+        }],
+        animate_name: true,
         icon_name: None,
         color_id: -1,
         pinned_chat_ids: vec![11],
@@ -286,7 +294,14 @@ fn folder_request_shapes_match_1_8_67() {
         serde_json::from_str(&create_chat_folder(RequestId(30), &spec)).unwrap();
     assert_eq!(v["@type"], "createChatFolder");
     assert_eq!(v["folder"]["@type"], "chatFolder");
-    assert_eq!(v["folder"]["name"]["text"]["text"], "Work");
+    assert_eq!(v["folder"]["name"]["text"]["text"], "👍 Work");
+    // The name's custom emoji travel both ways: an edit without them would
+    // wipe them on every device.
+    assert_eq!(v["folder"]["name"]["animate_custom_emoji"], true);
+    assert_eq!(
+        crate::telegram::envelope::parse_chat_folder(&v["folder"]).as_ref(),
+        Some(&spec)
+    );
     assert!(v["folder"]["icon"].is_null());
     assert_eq!(v["folder"]["color_id"], -1);
     assert_eq!(v["folder"]["pinned_chat_ids"], json!([11]));

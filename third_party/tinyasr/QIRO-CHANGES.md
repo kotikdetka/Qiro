@@ -12,5 +12,5 @@ uses both.
   without std (`no_std_runtime.rs`) and the packed copies of the models.
 - `src/file.rs`: `Transcription::music_parallel` in place of
   `next_music_parallel`. A song's windows are taken one by one by all threads,
-  with progress, a way to stop, and the window to go on from after a stop.
+  with progress, the words so far, a way to stop, and the window to go on from after a stop.
 - `src/file.rs`: `music_language` probes the three thirds of a song at once.

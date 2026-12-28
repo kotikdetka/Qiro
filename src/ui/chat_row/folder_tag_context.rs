@@ -35,14 +35,26 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let item = self.chat_list.items.get(ix).cloned();
+        // The pill sits 2 in from the sides and 1 from top and bottom, as
+        // `drop_row_wrap` pads a chat's: Telegram Desktop dialogs_layout.cpp:511.
+        let pill = |row: AnyElement| {
+            div()
+                .w_full()
+                .px(px(2.))
+                .py(px(1.))
+                .child(row)
+                .into_any_element()
+        };
         match item {
-            Some(ChatListItem::ArchiveRow { height }) => self.archive_row_element(height, cx),
+            Some(ChatListItem::ArchiveRow { height }) => {
+                pill(self.archive_row_element(height - px(2.), cx))
+            }
             Some(ChatListItem::ArchiveBar) => self.archive_bar_element(cx),
             Some(ChatListItem::StoryStrip) => self.story_strip_element(cx),
             Some(ChatListItem::Community {
                 community_id,
                 height,
-            }) => self.community_row_element(community_id, height, cx),
+            }) => pill(self.community_row_element(community_id, height - px(2.), cx)),
             Some(ChatListItem::Chat {
                 id,
                 archived,
@@ -53,8 +65,6 @@ impl QiroApp {
                 };
                 let open = self.session().and_then(|s| s.open_chat_id());
                 let selected = open == Some(chat.id);
-                // The pill sits 2 in from the sides and 1 from top and bottom
-                // (`drop_row_wrap` pads it): mokaGram dialogs_layout.cpp:511.
                 let pill = height - px(2.);
                 // Parity slice: folder names + tags flag for chat-row chips,
                 // built with the item list this row belongs to.

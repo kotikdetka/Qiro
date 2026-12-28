@@ -3,9 +3,9 @@
 //! `qiro::chatlist_style`; this module only paints them.
 #![deny(clippy::indexing_slicing)]
 
+use super::elided_row::{Piece, elided_row};
 use super::message_text::MONO_FONT;
 use super::*;
-use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::chatlist_style::{PreviewPiece, VisualPiece, visual_pieces};
 use qiro::text::{RunStyle, TextEntity, styled_runs};
@@ -279,7 +279,7 @@ pub(crate) fn chat_list_preview_line_layered(
         };
         match item {
             Item::Prefix(prefix) => {
-                parts.push((false, div().text_color(accent()).child(shown(prefix))));
+                parts.push((!rtl, div().text_color(accent()).child(shown(prefix))));
             }
             Item::Picture(picture) => {
                 if let Some(picture) = picture.take() {
@@ -289,14 +289,22 @@ pub(crate) fn chat_list_preview_line_layered(
             Item::Text(whole, style) => parts.push((true, text_part(shown(whole), style))),
         }
     }
-    // The last text run shrinks and ends in the ellipsis; everything
-    // before it keeps its width.
-    // A right-to-left line ends on the left, so its first text part shrinks.
-    let last_text = if rtl {
-        parts.iter().position(|(is_text, _)| *is_text)
-    } else {
-        parts.iter().rposition(|(is_text, _)| *is_text)
-    };
+    if !rtl {
+        let pieces = parts
+            .into_iter()
+            .map(|(is_text, part)| match is_text {
+                true => Piece::Text(part),
+                false => Piece::Picture(part.into_any_element()),
+            })
+            .collect();
+        return elided_row(pieces)
+            .text_size(px(13.))
+            .text_color(muted)
+            .into_any_element();
+    }
+    // A right-to-left line ends on the left, so its first text part shrinks
+    // and ends in the ellipsis; everything else keeps its width.
+    let last_text = parts.iter().position(|(is_text, _)| *is_text);
     let mut line = div()
         .text_size(px(13.))
         .overflow_hidden()
@@ -305,8 +313,8 @@ pub(crate) fn chat_list_preview_line_layered(
         .flex()
         .flex_row()
         .items_center()
-        // A right-to-left line rests against the end edge (Telegram Desktop).
-        .when(rtl, |line| line.justify_end());
+        // It rests against the end edge (Telegram Desktop).
+        .justify_end();
     for (position, (_, part)) in parts.into_iter().enumerate() {
         line = line.child(if Some(position) == last_text {
             part.min_w_0().flex_shrink(1.).truncate()

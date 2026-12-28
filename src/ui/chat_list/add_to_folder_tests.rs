@@ -32,6 +32,7 @@ fn open(cx: &mut TestAppContext) -> (Entity<QiroApp>, VisualTestContext, Vec<i64
             name: "Design".into(),
             icon_name: String::new(),
             color_id: -1,
+            name_entities: Vec::new(),
             is_shareable: false,
             has_my_invite_links: false,
         }];
@@ -58,7 +59,7 @@ fn open(cx: &mut TestAppContext) -> (Entity<QiroApp>, VisualTestContext, Vec<i64
 fn put_in_folder(app: &mut QiroApp, id: i64) {
     let session = app.demo_session.as_mut().expect("a demo session");
     let chat = session.chats.get_mut(&id).expect("the chat");
-    chat.folder_positions.insert(7, 1);
+    chat.folder_positions.insert(7, Default::default());
 }
 
 #[gpui_kit::test]

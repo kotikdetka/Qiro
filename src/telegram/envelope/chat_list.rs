@@ -1,4 +1,5 @@
 use super::SatI32;
+use crate::text::TextEntity;
 use serde_json::Value;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -10,14 +11,15 @@ pub enum ChatList {
 }
 
 /// `chatFolderInfo` (TDLib 1.8.67, `schema/td_api.tl:3485`). Only the fields
-/// Qiro needs for folder tabs: identifier, display name (plain text — the
-/// schema allows only CustomEmoji entities in folder names, which are
-/// dropped), icon name, color id, and the share flags that decide whether
+/// Qiro needs for folder tabs: identifier, display name (plain text, with
+/// its custom emoji beside it), icon name, color id, and the share flags that decide whether
 /// the "Share" action shows its link list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatFolderInfo {
     pub id: i32,
     pub name: String,
+    /// The name's custom emoji (the schema allows no other entity there).
+    pub name_entities: Vec<TextEntity>,
     pub icon_name: String,
     pub color_id: i32,
     /// At least one invite link has been created for the folder.
@@ -35,6 +37,11 @@ pub struct ChatFolderInfo {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatFolderSpec {
     pub name: String,
+    /// The name's custom emoji; an edit sends them back, or the folder
+    /// loses them on every device.
+    pub name_entities: Vec<TextEntity>,
+    /// `chatFolderName.animate_custom_emoji`, carried through unchanged.
+    pub animate_name: bool,
     pub icon_name: Option<String>,
     pub color_id: i32,
     pub pinned_chat_ids: Vec<i64>,
@@ -54,6 +61,8 @@ impl Default for ChatFolderSpec {
     fn default() -> Self {
         Self {
             name: String::new(),
+            name_entities: Vec::new(),
+            animate_name: false,
             icon_name: None,
             color_id: -1,
             pinned_chat_ids: Vec::new(),
@@ -241,6 +250,7 @@ pub(crate) fn parse_chat_folder_info(value: &Value) -> Option<ChatFolderInfo> {
             .and_then(Value::as_i64)
             .unwrap_or(0)
             .sat_i32(),
+        name_entities: name_entities(value, &name),
         name,
         icon_name,
         color_id: value
@@ -259,10 +269,17 @@ pub(crate) fn parse_chat_folder_info(value: &Value) -> Option<ChatFolderInfo> {
     })
 }
 
+/// The entities of `chatFolderName.text` over the parsed `name`.
+fn name_entities(folder: &Value, name: &str) -> Vec<TextEntity> {
+    super::message_content::parse_text_entities(
+        name,
+        folder.get("name").and_then(|v| v.get("text")),
+    )
+}
+
 /// Parity slice: parse the full `chatFolder` spec (TDLib 1.8.67,
 /// `schema/td_api.tl:3476`) from a `getChatFolder` response (`:13355`).
-/// `name` carries only CustomEmoji entities per the schema docs, so the
-/// plain text is taken. Returns `None` when `@type` is not `chatFolder`.
+/// Returns `None` when `@type` is not `chatFolder`.
 pub(crate) fn parse_chat_folder(value: &Value) -> Option<ChatFolderSpec> {
     if value.get("@type").and_then(Value::as_str) != Some("chatFolder") {
         return None;
@@ -283,6 +300,12 @@ pub(crate) fn parse_chat_folder(value: &Value) -> Option<ChatFolderSpec> {
         .map(str::to_string);
     let flag = |key: &str| value.get(key).and_then(Value::as_bool).unwrap_or(false);
     Some(ChatFolderSpec {
+        name_entities: name_entities(value, &name),
+        animate_name: value
+            .get("name")
+            .and_then(|name| name.get("animate_custom_emoji"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
         name,
         icon_name,
         color_id: value.get("color_id").and_then(Value::as_i64).unwrap_or(-1) as i32,

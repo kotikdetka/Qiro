@@ -11,8 +11,9 @@ use crate::state::{InstantViewPage, RequestPurpose, Session};
 use crate::telegram::client::OwnedEnvelope;
 use crate::telegram::envelope::StoryListView;
 use crate::telegram::envelope::{
-    AiComposePayload, BotsPayload, CallsPayload, ChatsPayload, CommonPayload, GroupsPayload,
-    MediaPayload, MessagesPayload, SearchPayload, SettingsPayload, StickersPayload, UsersPayload,
+    AiComposePayload, BotsPayload, CallsPayload, ChatListPayload, ChatsPayload, CommonPayload,
+    GroupsPayload, MediaPayload, MessagesPayload, SearchPayload, SettingsPayload, StickersPayload,
+    UsersPayload,
 };
 use crate::telegram::envelope::{
     AuthorizationState, EnvelopePayload, MessageContent, RichMessageContent, UsernameCheckResult,
@@ -74,6 +75,12 @@ impl<S: JsonSender> ConnectDriver<S> {
         // A main page failed short of its end: the archive starts anyway.
         let load_chats_failed = answered == Some(RequestPurpose::LoadChats)
             && matches!(&owned.envelope.payload, EnvelopePayload::Error(err) if err.code != 404);
+        let folders_changed = matches!(
+            &owned.envelope.payload,
+            EnvelopePayload::ChatList(
+                ChatListPayload::UpdateChatFolders { .. } | ChatListPayload::ChatFolderInfo(_)
+            )
+        );
         // Story lists page the same way, until their 404.
         let story_page_ok = answered
             .filter(|_| ok)
@@ -712,6 +719,10 @@ impl<S: JsonSender> ConnectDriver<S> {
         if became_ready {
             self.preload_known_forums();
             self.check_export_leftovers();
+            let me = self.session.my_user_id;
+            if !me.is_some_and(|id| self.session.users.contains_key(&id)) {
+                let _ = self.ask_own_user();
+            }
         }
         if became_ready || load_chats_ok {
             self.maybe_load_main_chats()?;
@@ -719,6 +730,13 @@ impl<S: JsonSender> ConnectDriver<S> {
         let main_ended = !main_was_exhausted && self.session.chat_list.main_paging.is_exhausted();
         if load_archive_ok || load_chats_failed || main_ended {
             self.maybe_load_archive_chats()?;
+        }
+        // The folders follow the main list, and one that came or changed
+        // later loads (again) at once.
+        let main = &self.session.chat_list.main_paging;
+        let main_settled = main.is_exhausted() || main.retry().is_some();
+        if main_ended || load_chats_failed || (folders_changed && main_settled) {
+            self.load_all_folder_chats()?;
         }
         if let Some(folder_id) = folder_load_ok {
             self.maybe_load_folder_chats(folder_id)?;

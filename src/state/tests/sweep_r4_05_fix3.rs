@@ -49,8 +49,8 @@ fn held_requests_all_settle_when_lost() {
     assert!(session.communities.sent.is_empty());
 }
 
-/// A refusal of an older `getRecommendedChatFolders` is not a new line: only
-/// the request the list waits for says why.
+/// A refused `getRecommendedChatFolders` settles only the request the list
+/// waits for, and is never a line on screen.
 #[test]
 fn an_older_recommended_folders_refusal_pushes_no_error() {
     let (mut session, sink) = session();
@@ -69,5 +69,5 @@ fn an_older_recommended_folders_refusal_pushes_no_error() {
     assert!(session.chats_state.chat_action_error.is_empty());
     apply_json(&mut session, &seq, &sink, &refused(newer));
     assert!(session.chat_list.recommended_folders.error().is_some());
-    assert!(session.chats_state.chat_action_error.last().is_some());
+    assert!(session.chats_state.chat_action_error.is_empty());
 }

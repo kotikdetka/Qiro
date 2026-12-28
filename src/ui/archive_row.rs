@@ -7,7 +7,7 @@
 
 use super::app::{ChatListFilter, QiroApp};
 use super::chat_list_keys::ListRow;
-use super::chat_row::row_text_lines;
+use super::chat_row::{ROW_TEXT, row_text_lines};
 use super::context_menu_keys::context_menu_item;
 use super::pressable::PressableDiv;
 use super::*;
@@ -95,7 +95,7 @@ fn names_line(summary: &ArchiveRowSummary, cx: &App) -> AnyElement {
         .min_w_0()
         .flex_1()
         .truncate()
-        .text_xs()
+        .text_size(px(ROW_TEXT))
         .text_color(muted)
         .child(super::bidi_line::one_line(text, highlights, Vec::new()))
         .into_any_element()
@@ -144,7 +144,7 @@ impl QiroApp {
             .and_then(|s| s.archive_row_summary())
             .unwrap_or_default();
         let badge = summary.badge();
-        let m = self.density();
+        let m = self.row_density();
         div()
             .id("archive-row")
             .w_full()

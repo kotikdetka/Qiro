@@ -112,22 +112,24 @@ impl<'m> Transcription<'m> {
     /// The words out, timed by [`spans`] from the last word given out.
     fn out(&mut self, ws: Vec<W>) -> Vec<Word> {
         let mut out = Vec::new();
-        self.append_words(ws, &mut out);
+        let mut last_end = self.last_end;
+        self.append_words(ws, &mut last_end, &mut out);
+        self.last_end = last_end;
         out
     }
 
-    fn append_words(&mut self, ws: Vec<W>, out: &mut Vec<Word>) {
+    fn append_words(&self, ws: Vec<W>, last_end: &mut f64, out: &mut Vec<Word>) {
         let vf = &self.vf;
         let ws = if self.m.asr.langs[self.lang].syllables {
             units(ws)
         } else {
             ws
         }; // Khmer: timed syllables
-        let sp = spans(&ws, self.last_end, |f| {
+        let sp = spans(&ws, *last_end, |f| {
             usize::try_from(f).ok().and_then(|i| vf.get(i).copied())
         });
         if let Some(&(_, e)) = sp.last() {
-            self.last_end = e as f64;
+            *last_end = e as f64;
         }
         out.extend(ws.into_iter().zip(sp).map(|(w, (start, end))| Word {
             text: show_quotes(w.w, &self.m.asr.langs[self.lang]),
@@ -167,19 +169,25 @@ impl Transcription<'_> {
 
     // QIRO: in place of `next_music_parallel`, whose batches of four waited for their slowest window.
     /// The windows of a song from window `first` on, on `threads` threads. `step` hears how much is done (0 to 1) after
-    /// each window and says whether to go on. The words of the windows without a gap, and the window to go on from:
+    /// each window, with all the words without a gap when there are more of them, and says whether to go on. The words of the windows without a gap, and the window to go on from:
     /// `None` when the song is through.
     #[cfg(feature = "std")]
     pub fn music_parallel(
-        mut self,
+        self,
         threads: usize,
         first: usize,
-        step: &(dyn Fn(f32) -> bool + Sync),
+        step: &(dyn Fn(f32, Option<&[Word]>) -> bool + Sync),
     ) -> (Vec<Word>, Option<usize>) {
-        use std::sync::OnceLock;
         use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+        use std::sync::{Mutex, PoisonError};
         let count = self.frames.div_ceil(MUSIC_WINDOW);
-        let slots: Vec<OnceLock<Vec<W>>> = (0..count).map(|_| OnceLock::new()).collect();
+        // The windows decoded past a gap, the first one missing, the end of the last word, and the words up to it.
+        let front = Mutex::new((
+            std::collections::BTreeMap::new(),
+            first,
+            self.last_end,
+            Vec::new(),
+        ));
         let (next, done, stopped) = (
             AtomicUsize::new(first),
             AtomicUsize::new(first),
@@ -191,29 +199,33 @@ impl Transcription<'_> {
                 scope.spawn(|| {
                     while !stopped.load(Ordering::Relaxed) {
                         let i = next.fetch_add(1, Ordering::Relaxed);
-                        let Some(slot) = slots.get(i) else { break };
+                        if i >= count {
+                            break;
+                        }
                         let begin = i * MUSIC_WINDOW;
                         // The windows share the threads, so the model's own step executor stays out.
                         let words = crate::par::enter(None, || {
                             song.decode_music(begin, (begin + MUSIC_WINDOW).min(song.frames))
                         });
-                        let _ = slot.set(words);
+                        let mut front = front.lock().unwrap_or_else(PoisonError::into_inner);
+                        let (ahead, at, last_end, out) = &mut *front;
+                        ahead.insert(i, words);
+                        let mut more = false;
+                        while let Some(words) = ahead.remove(at) {
+                            song.append_words(words, last_end, out);
+                            *at += 1;
+                            more = true;
+                        }
                         let part = (done.fetch_add(1, Ordering::Relaxed) + 1) as f32 / count as f32;
-                        if !step(part) {
+                        if !step(part, more.then_some(out.as_slice())) {
                             stopped.store(true, Ordering::Relaxed);
                         }
                     }
                 });
             }
         });
-        let mut out = Vec::new();
-        for (i, slot) in slots.into_iter().enumerate().skip(first) {
-            let Some(words) = slot.into_inner() else {
-                return (out, Some(i));
-            };
-            self.append_words(words, &mut out);
-        }
-        (out, None)
+        let (_, at, _, out) = front.into_inner().unwrap_or_else(PoisonError::into_inner);
+        (out, (at < count).then_some(at))
     }
 
     fn decode_music(&self, begin: usize, end: usize) -> Vec<W> {

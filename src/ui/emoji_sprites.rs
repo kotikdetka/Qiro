@@ -10,16 +10,19 @@
 #![deny(clippy::indexing_slicing)]
 
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
+use super::elided_row::{Piece, elided_row};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::emoji_sets_style::catalog::EmojiSetId;
 use qiro::emoji_sets_style::pack::{Cell, SpritePack, sheet_path};
+use qiro::text::{TextEntity, TextEntityKind};
 use smallvec::SmallVec;
 
 /// Reads of an unreadable sheet before it stays on the system glyphs, and
@@ -352,7 +355,7 @@ pub(super) fn flag(flag: &str) -> Option<AnyElement> {
 }
 
 /// A one-line label whose emoji are the active set's pictures: the text
-/// stretches flow in a row and the last one ends in an ellipsis. `None`
+/// stretches flow in a row that ends in an ellipsis. `None`
 /// when there is nothing to draw (the caller keeps its own text), or for
 /// right-to-left text, which keeps the bidirectional line.
 pub(super) fn one_line(text: &str, font: Pixels) -> Option<AnyElement> {
@@ -362,32 +365,145 @@ pub(super) fn one_line(text: &str, font: Pixels) -> Option<AnyElement> {
         return None;
     }
     let pieces = pieces(text)?;
-    let last_text = pieces.iter().rposition(|p| p.image.is_none());
     let edge = edge_for(font);
-    let mut line = div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .min_w_0()
-        .overflow_hidden()
-        .whitespace_nowrap();
-    for (position, piece) in pieces.into_iter().enumerate() {
-        line = line.child(match piece.image {
-            Some(image) => img(ImageSource::Render(image))
-                .size(edge)
-                .flex_none()
-                .object_fit(ObjectFit::Contain)
-                .into_any_element(),
-            None => {
-                let text = text.get(piece.range).unwrap_or_default().to_string();
-                let part = div().whitespace_nowrap().child(text);
-                if Some(position) == last_text {
-                    part.min_w_0().flex_shrink(1.).truncate().into_any_element()
-                } else {
-                    part.flex_none().into_any_element()
-                }
-            }
-        });
+    let line = pieces
+        .into_iter()
+        .map(|piece| match piece.image {
+            Some(image) => Piece::Picture(
+                img(ImageSource::Render(image))
+                    .size(edge)
+                    .flex_none()
+                    .object_fit(ObjectFit::Contain)
+                    .into_any_element(),
+            ),
+            None => Piece::Text(div().child(text.get(piece.range).unwrap_or_default().to_string())),
+        })
+        .collect();
+    Some(elided_row(line).into_any_element())
+}
+
+/// A stretch of a name and, for an emoji, its picture.
+type NamePiece = (Range<usize>, Option<ImageSource>);
+
+/// `name` cut at its emoji: the custom ones `images` holds, and the active
+/// set's in the rest. `None` when there is nothing to draw, or for
+/// right-to-left text.
+fn name_pieces(
+    name: &str,
+    entities: &[TextEntity],
+    images: &HashMap<i64, ImageSource>,
+) -> Option<Vec<NamePiece>> {
+    if qiro::text::has_rtl_text(name) {
+        return None;
     }
-    Some(line.into_any_element())
+    let plain = |range: Range<usize>, out: &mut Vec<NamePiece>| {
+        let text = name.get(range.clone()).unwrap_or_default();
+        match pieces(text) {
+            Some(found) => out.extend(found.into_iter().map(|piece| {
+                let place = range.start + piece.range.start..range.start + piece.range.end;
+                (place, piece.image.map(ImageSource::Render))
+            })),
+            None if text.is_empty() => {}
+            None => out.push((range, None)),
+        }
+    };
+    let mut out = Vec::new();
+    let mut at = 0;
+    for entity in entities {
+        let TextEntityKind::CustomEmoji { custom_emoji_id } = entity.kind else {
+            continue;
+        };
+        let Some(image) = images.get(&custom_emoji_id) else {
+            continue;
+        };
+        if entity.utf8_start < at || name.get(entity.utf8_start..entity.utf8_end).is_none() {
+            continue;
+        }
+        plain(at..entity.utf8_start, &mut out);
+        out.push((entity.utf8_start..entity.utf8_end, Some(image.clone())));
+        at = entity.utf8_end;
+    }
+    plain(at..name.len(), &mut out);
+    out.iter().any(|(_, image)| image.is_some()).then_some(out)
+}
+
+fn name_picture(image: ImageSource, edge: Pixels) -> AnyElement {
+    img(image)
+        .size(edge)
+        .flex_none()
+        .object_fit(ObjectFit::Contain)
+        .into_any_element()
+}
+
+/// A name on one line with its emoji as pictures, ending in an ellipsis.
+/// `None`: draw the plain name.
+pub(super) fn name_line(
+    name: &str,
+    entities: &[TextEntity],
+    images: &HashMap<i64, ImageSource>,
+    font: Pixels,
+) -> Option<Div> {
+    let edge = edge_for(font);
+    let line = name_pieces(name, entities, images)?
+        .into_iter()
+        .map(|(range, image)| match image {
+            Some(image) => Piece::Picture(name_picture(image, edge)),
+            None => Piece::Text(div().child(name.get(range).unwrap_or_default().to_string())),
+        })
+        .collect();
+    Some(elided_row(line))
+}
+
+/// [`name_line`], centred and wrapping between words.
+pub(super) fn name_words(
+    name: &str,
+    entities: &[TextEntity],
+    images: &HashMap<i64, ImageSource>,
+    font: Pixels,
+) -> Option<Div> {
+    let edge = edge_for(font);
+    let mut row = div().flex().flex_wrap().items_center().justify_center();
+    for (range, image) in name_pieces(name, entities, images)? {
+        row = match image {
+            Some(image) => row.child(name_picture(image, edge)),
+            None => row.children(
+                name.get(range)
+                    .unwrap_or_default()
+                    .split_inclusive(' ')
+                    .map(|word| div().max_w_full().truncate().child(word.to_string())),
+            ),
+        };
+    }
+    Some(row)
+}
+
+#[cfg(test)]
+mod name_tests {
+    use super::{TextEntity, TextEntityKind, name_pieces};
+    use gpui_kit::ImageSource;
+    use std::collections::HashMap;
+
+    #[test]
+    fn a_name_is_cut_at_the_custom_emoji_that_have_pictures() {
+        let emoji = |start, end, id| TextEntity {
+            utf8_start: start,
+            utf8_end: end,
+            kind: TextEntityKind::CustomEmoji {
+                custom_emoji_id: id,
+            },
+        };
+        let name = "a \u{2b50} \u{2b50}";
+        let entities = [emoji(2, 5, 1), emoji(6, 9, 2)];
+        let images = HashMap::from([(1, ImageSource::from("one.webp"))]);
+        let cut: Vec<_> = name_pieces(name, &entities, &images)
+            .into_iter()
+            .flatten()
+            .map(|(range, image)| (range, image.is_some()))
+            .collect();
+        // The emoji whose picture has not come keeps its character.
+        assert_eq!(cut, [(0..2, false), (2..5, true), (5..9, false)]);
+        assert!(name_pieces(name, &entities, &HashMap::new()).is_none());
+        // Entities outside the name are left out.
+        assert!(name_pieces("a", &[emoji(0, 9, 1)], &images).is_none());
+    }
 }

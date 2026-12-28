@@ -141,7 +141,7 @@ impl QiroApp {
             .map(|(owner, _)| owner)
     }
 
-    fn track_source(&self, chat: ChatId, id: MessageId) -> Option<TrackSource> {
+    pub(super) fn track_source(&self, chat: ChatId, id: MessageId) -> Option<TrackSource> {
         if id.0 < 0 {
             return self.saved_track(id).map(saved_source);
         }
@@ -465,6 +465,7 @@ impl QiroApp {
             return;
         };
         let near = self.tracks_near();
+        self.lyrics_ahead(key, near.first().copied(), cx);
         if self.playing_cloud_track() {
             let mut shuffle = self.playback.player.shuffle.clone();
             if self.chat_prefs.autoplay_next

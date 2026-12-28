@@ -153,6 +153,15 @@ impl Session {
                 } else if pending.map(|p| p.purpose) == Some(RequestPurpose::GetMe) {
                     self.my_user_id = Some(user_id);
                     self.users_state.my_id_probe.answered(extra, ());
+                    if let Some(user) = user
+                        && !self.users.contains_key(&user_id)
+                    {
+                        let update = UsersPayload::UpdateUser {
+                            user_id: crate::ids::UserId(user_id),
+                            user: *user,
+                        };
+                        self.apply_users_payload(update, None, extra, seq);
+                    }
                 } else if matches!(
                     pending.map(|p| p.purpose),
                     Some(RequestPurpose::Bots(BotsPurpose::CreateBot))
