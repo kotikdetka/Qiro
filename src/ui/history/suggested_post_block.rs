@@ -63,7 +63,7 @@ pub(in crate::ui) fn suggested_post_block(
     let title = block_title(message.is_outgoing, &from, changes);
     let (price_title, time_title) = block_labels(changes);
     let time = block_time(info.send_date, cx);
-    // 12px text on the service background: labels keep the full
+    // 13px text on the service background: labels keep the full
     // foreground for contrast (WCAG AA 4.5:1) and step back by weight
     // only; values are semibold.
     let fg = cx.theme().secondary_foreground;
@@ -92,7 +92,7 @@ pub(in crate::ui) fn suggested_post_block(
                     .pb_2()
                     .rounded(px(22.))
                     .bg(crate::ui::chat_palette::service_bg())
-                    .text_xs()
+                    .text_size(px(crate::ui::chat_palette::SERVICE_TEXT))
                     .text_color(fg)
                     .child(
                         div()

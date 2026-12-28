@@ -66,7 +66,7 @@ pub(in crate::ui) fn new_bot_thread_row(
         .rounded(px(22.))
         .bg(bg)
         .text_color(fg)
-        .text_sm()
+        .text_size(px(crate::ui::chat_palette::SERVICE_TEXT))
         .text_center()
         .child(icon)
         .child(

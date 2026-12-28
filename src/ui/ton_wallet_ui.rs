@@ -428,7 +428,7 @@ pub(super) fn transfer_card(
         Some(
             div()
                 .max_w(px(CARD_WIDTH))
-                .text_sm()
+                .text_size(px(crate::ui::chat_palette::SERVICE_TEXT))
                 .text_center()
                 .debug_selector(move || format!("ton-transfer-comment-{row_id}"))
                 .child(comment.to_string())

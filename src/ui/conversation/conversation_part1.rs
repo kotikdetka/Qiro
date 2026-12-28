@@ -702,8 +702,8 @@ impl QiroApp {
                                 .rounded_full()
                                 // Same service pill as the day separators.
                                 .bg(service_pill)
-                                .text_sm()
-                                .font_medium()
+                                .text_size(px(crate::ui::chat_palette::SERVICE_TEXT))
+                                .font_semibold()
                                 .text_color(service_text)
                                 .child(tr(keys::Q_CHAT_SELECT_A_CHAT_TO_START)),
                         )

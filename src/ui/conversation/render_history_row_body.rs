@@ -242,9 +242,9 @@ impl QiroApp {
                         }
                         MessageContent::Text(_) => self.lone_emoji_view(message, cx),
                         content => crate::ui::premium_ui::gift_card_of(content)
-                            .and_then(|(_, card)| card.sticker.as_ref())
-                            .and_then(|sticker| {
-                                let side = crate::ui::premium_ui::CARD_STICKER;
+                            .and_then(|(_, card)| Some((card.kind, card.sticker.as_ref()?)))
+                            .and_then(|(kind, sticker)| {
+                                let side = crate::ui::premium_ui::card_look(kind).sticker;
                                 self.history_sticker(message, sticker, false, side, cx)
                             }),
                     },

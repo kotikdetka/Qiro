@@ -469,7 +469,7 @@ pub(in crate::ui) fn pill_label(label: &str, cx: &App) -> Stateful<Div> {
         .pb(px(4.))
         .rounded_full()
         .bg(super::chat_palette::service_bg())
-        .text_sm()
+        .text_size(px(crate::ui::chat_palette::SERVICE_TEXT))
         .line_height(px(16.))
         .font_semibold()
         .text_color(cx.theme().secondary_foreground)

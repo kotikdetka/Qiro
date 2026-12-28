@@ -93,11 +93,13 @@ fn pill(id: (&'static str, u64), text: &ServiceText, cx: &mut Context<QiroApp>) 
     div()
         .max_w(px(PILL_MAX_WIDTH))
         .px_3()
-        .py_0p5()
+        .pt(px(3.))
+        .pb(px(4.))
         .rounded_xl()
         .bg(cx.theme().secondary.opacity(0.85))
-        .text_xs()
-        .font_medium()
+        .text_size(px(crate::ui::chat_palette::SERVICE_TEXT))
+        .line_height(px(18.))
+        .font_semibold()
         .text_center()
         .text_color(cx.theme().secondary_foreground)
         .child(body)
@@ -182,8 +184,8 @@ fn birthday_card(
                 .flex()
                 .flex_col()
                 .items_center()
-                .child(div().text_xs().text_color(text_muted()).child(label))
-                .child(div().text_sm().font_semibold().child(value)),
+                .child(div().text_color(text_muted()).child(label))
+                .child(div().font_semibold().child(value)),
         );
     }
     let parts = qiro::service_text::birthday_form_parts(day, month, year);
@@ -195,6 +197,7 @@ fn birthday_card(
         .gap_2()
         .px_4()
         .py_2()
+        .text_size(px(crate::ui::chat_palette::SERVICE_TEXT))
         .rounded(px(22.))
         .bg(cx.theme().secondary.opacity(0.85))
         .text_color(cx.theme().secondary_foreground)

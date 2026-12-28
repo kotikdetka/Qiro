@@ -76,7 +76,7 @@ pub(in crate::ui) fn sticker_tile(
             .into_any_element(),
         None => frame
             .text_size(px(side * 0.45))
-            .child(fallback)
+            .child(crate::ui::earn::star_text(fallback))
             .into_any_element(),
     }
 }
@@ -940,7 +940,7 @@ fn convert_part(
 }
 
 use crate::ui::status_note::StatusNote;
-pub(super) use gift_card::{CARD_STICKER, gift_card_element, gift_card_of};
+pub(super) use gift_card::{card_look, gift_card_element, gift_card_of};
 mod feature_icons;
 mod gift_card;
 #[cfg(test)]

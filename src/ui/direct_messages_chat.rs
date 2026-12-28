@@ -163,7 +163,7 @@ fn intro_sentence(pieces: Vec<IntroPiece>) -> Div {
         .flex_wrap()
         .justify_center()
         .gap_x(px(4.))
-        .text_sm()
+        .text_size(px(crate::ui::chat_palette::SERVICE_TEXT))
         .children(intro_words(pieces).into_iter().map(|word| {
             div()
                 .flex()

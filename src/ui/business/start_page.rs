@@ -41,7 +41,7 @@ pub(in crate::ui) fn intro_bubble(
         .rounded(px(22.))
         .bg(crate::ui::chat_palette::service_bg())
         .text_color(theme.secondary_foreground)
-        .text_sm()
+        .text_size(px(crate::ui::chat_palette::SERVICE_TEXT))
         .text_center()
         .child(div().pb(px(4.)).font_semibold().child(title.to_string()))
         .child(message.to_string())

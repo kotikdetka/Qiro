@@ -47,7 +47,7 @@ pub(in crate::ui) fn sharing_request_row(
         .py_4()
         .rounded(px(22.))
         .bg(service_bg)
-        .text_xs()
+        .text_size(px(crate::ui::chat_palette::SERVICE_TEXT))
         .font_medium()
         .text_color(fg)
         .child(

@@ -4,28 +4,81 @@ use super::*;
 use crate::ui::gift_backdrop::{GiftLook, eighth_turn};
 use std::sync::Arc;
 
-const CARD_WIDTH: f32 = 250.;
-const CARD_RADIUS: f32 = 24.;
+/// The width of a card with a collectible's backdrop.
+const COLLECTIBLE_WIDTH: f32 = 250.;
+const CARD_RADIUS: f32 = 20.;
 /// The rim of the service colour around a collectible's backdrop.
 const RIM: f32 = 3.;
-/// The card's sticker.
-pub(in crate::ui) const CARD_STICKER: f32 = 130.;
-/// The gift's sender, beside their comment.
-const COMMENT_AVATAR: f32 = 26.;
+/// The gift's sender, beside their comment (`chatUniqueMessageBubble`).
+const COMMENT_AVATAR: f32 = 20.;
+const COMMENT_RADIUS: f32 = 10.;
 /// Where the ribbon crosses the card's edges, from its top right corner.
 const RIBBON_FAR: f32 = 66.;
 const RIBBON_NEAR: f32 = 35.;
-/// The largest symbol of the pattern.
-const SYMBOL_SIDE: f32 = 27.;
 /// Pairs of symbols: how far from the card's middle, y of the centre, side
 /// and opacity.
 const SYMBOLS: [(f32, f32, f32, f32); 5] = [
     (57., 20., 18., 0.2),
     (72., 79., 23., 0.3),
     (113., 119., 19., 0.2),
-    (72., 160., SYMBOL_SIDE, 0.3),
-    (55., 212., 19., 0.12),
+    (108., 160., 22., 0.25),
+    (100., 212., 17., 0.12),
 ];
+
+/// A card's sizes, by what it shows.
+pub(in crate::ui) struct CardLook {
+    width: f32,
+    pub(in crate::ui) sticker: f32,
+    /// Above the sticker; below zero where the picture has its own margin.
+    top: f32,
+    title: f32,
+    title_gap: f32,
+    subtitle_gap: f32,
+    button_gap: f32,
+    bottom: f32,
+}
+
+/// Telegram Desktop's `msgServiceStarGift*`, `chatUnique*` and
+/// `msgServiceGiftBox*`.
+pub(in crate::ui) fn card_look(kind: GiftCardKind) -> CardLook {
+    let gift = CardLook {
+        width: 224.,
+        sticker: 100.,
+        top: 24.,
+        title: 14.,
+        title_gap: 24.,
+        subtitle_gap: 7.,
+        button_gap: 10.,
+        bottom: 20.,
+    };
+    match kind {
+        GiftCardKind::Regular => gift,
+        GiftCardKind::Collectible | GiftCardKind::Offer => CardLook {
+            width: COLLECTIBLE_WIDTH,
+            sticker: 96.,
+            top: 30.,
+            title: 15.,
+            title_gap: 17.,
+            subtitle_gap: 2.,
+            button_gap: 12.,
+            bottom: 16.,
+        },
+        // Their picture has less empty room above it.
+        GiftCardKind::Giveaway | GiftCardKind::GiveawayWinners => CardLook {
+            width: 236.,
+            sticker: 140.,
+            top: -2.,
+            title_gap: 14.,
+            ..gift
+        },
+        _ => CardLook {
+            width: 236.,
+            sticker: 140.,
+            top: -19.,
+            ..gift
+        },
+    }
+}
 
 /// The inner action's (sender, receiver) of a gift card message.
 fn card_parties(action: &ServiceAction) -> (Option<MessageSender>, Option<MessageSender>) {
@@ -99,12 +152,12 @@ fn offer_lines(
     let (stands, time) = qiro::gift_market::offer_state_line(*state, offer.ends, now);
     let label = format!("{what} {stands}");
     let lines = div()
-        .mt(px(14.))
+        .mt(px(17.))
         .flex()
         .flex_col()
-        .gap(px(14.))
-        .text_size(px(14.5))
-        .line_height(px(20.))
+        .gap(px(16.))
+        .text_size(px(12.))
+        .line_height(px(16.))
         .text_center()
         .child(crate::ui::gift_craft_ui::with_bold(what, &[&cost, &name]))
         .child(crate::ui::gift_craft_ui::with_bold(stands, &[&time]));
@@ -126,15 +179,13 @@ fn comment_bubble(
         .max_w_full()
         .flex()
         .items_end()
-        .gap(px(7.))
+        .gap(px(5.))
         .children(avatar)
         .child(
             div()
                 .relative()
                 .min_w_0()
-                .min_h(px(36.))
-                .px(px(14.))
-                .py(px(8.))
+                .p(px(6.))
                 .child(
                     canvas(
                         |_, _, _| {},
@@ -146,8 +197,8 @@ fn comment_bubble(
                 )
                 .child(
                     div()
-                        .text_size(px(14.))
-                        .line_height(px(20.))
+                        .text_size(px(12.))
+                        .line_height(px(16.))
                         .child(text.to_string()),
                 ),
         )
@@ -158,7 +209,7 @@ fn comment_bubble(
 fn paint_comment(bounds: Bounds<Pixels>, fg: Hsla, window: &mut Window) {
     let (left, top) = (bounds.left(), bounds.top());
     let (right, bottom) = (bounds.right(), bounds.bottom());
-    let r = px(18.).min(bounds.size.height / 2.);
+    let r = px(COMMENT_RADIUS).min(bounds.size.height / 2.);
     let trace = |mut path: PathBuilder| {
         let radii = point(r, r);
         path.move_to(point(left + r, top));
@@ -166,13 +217,13 @@ fn paint_comment(bounds: Bounds<Pixels>, fg: Hsla, window: &mut Window) {
         path.arc_to(radii, px(0.), false, true, point(right, top + r));
         path.line_to(point(right, bottom - r));
         path.arc_to(radii, px(0.), false, true, point(right - r, bottom));
-        path.line_to(point(left + px(16.), bottom));
+        path.line_to(point(left + px(9.), bottom));
         path.curve_to(
-            point(left + px(8.), bottom - px(2.)),
-            point(left + px(11.), bottom),
+            point(left + px(5.), bottom - px(1.)),
+            point(left + px(6.), bottom),
         );
-        path.curve_to(point(left - px(5.), bottom), point(left + px(3.), bottom));
-        path.curve_to(point(left, bottom - px(12.)), point(left, bottom - px(3.)));
+        path.curve_to(point(left - px(4.), bottom), point(left + px(2.), bottom));
+        path.curve_to(point(left, bottom - px(7.)), point(left, bottom - px(2.)));
         path.line_to(point(left, top + r));
         path.arc_to(radii, px(0.), false, true, point(left + r, top));
         path.close();
@@ -250,7 +301,7 @@ fn symbol_pattern(symbol: Arc<RenderImage>) -> Div {
         [-dx, dx].map(|dx| {
             img(ImageSource::Render(symbol.clone()))
                 .absolute()
-                .left(px(CARD_WIDTH / 2. + dx - side / 2.))
+                .left(px(COLLECTIBLE_WIDTH / 2. + dx - side / 2.))
                 .top(px(y - side / 2.))
                 .size(px(side))
                 .opacity(opacity)
@@ -354,39 +405,41 @@ pub(in crate::ui) fn gift_card_element(
         None => format!("{title}, {subtitle}"),
     };
     let plain = offer.is_none();
+    let look = card_look(card.kind);
     let card_box = base
         .relative()
-        .w(px(CARD_WIDTH))
+        .w(px(look.width))
         .rounded(px(CARD_RADIUS))
         .px_4()
-        .pt(px(14.))
-        .pb(px(18.))
+        .pb(px(look.bottom))
         .flex()
         .flex_col()
         .items_center()
         .text_color(fg)
         .children(symbol.map(symbol_pattern))
-        .child(match playing {
-            Some(view) => crate::ui::anim_layer::frames(view)
-                .flex_none()
-                .size(px(CARD_STICKER))
-                .into_any_element(),
-            None => sticker_tile(
-                ("gift-card-sticker", row_id),
-                card.sticker.as_ref(),
-                files,
-                roots,
-                CARD_STICKER,
-                fallback,
-            ),
-        })
+        .child(
+            div().flex_none().mt(px(look.top)).child(match playing {
+                Some(view) => crate::ui::anim_layer::frames(view)
+                    .flex_none()
+                    .size(px(look.sticker))
+                    .into_any_element(),
+                None => sticker_tile(
+                    ("gift-card-sticker", row_id),
+                    card.sticker.as_ref(),
+                    files,
+                    roots,
+                    look.sticker,
+                    fallback,
+                ),
+            }),
+        )
         .children(offer.map(|(_, lines)| lines))
         .when(plain, |t| {
             t.child(
                 div()
-                    .mt(px(14.))
-                    .text_size(px(16.))
-                    .line_height(px(21.))
+                    .mt(px(look.title_gap))
+                    .text_size(px(look.title))
+                    .line_height(px(18.))
                     .font_semibold()
                     .text_center()
                     .child(title),
@@ -395,8 +448,9 @@ pub(in crate::ui) fn gift_card_element(
         .when(plain, |t| {
             t.child(
                 div()
-                    .text_size(px(14.5))
-                    .line_height(px(20.))
+                    .mt(px(look.subtitle_gap))
+                    .text_size(px(12.))
+                    .line_height(px(16.))
                     .text_center()
                     .text_color(sub_fg)
                     .child(subtitle),
@@ -408,12 +462,12 @@ pub(in crate::ui) fn gift_card_element(
                 t.child(
                     div()
                         .mt_1p5()
-                        .text_sm()
+                        .text_size(px(crate::ui::chat_palette::SERVICE_TEXT))
                         .text_center()
                         .child(card.text.clone()),
                 )
             } else {
-                t.child(comment_bubble(&card.text, sender, session, fg).mt(px(20.)))
+                t.child(comment_bubble(&card.text, sender, session, fg).mt(px(13.)))
             }
         })
         .children(facts.iter().map(|(label, value)| {
@@ -431,10 +485,11 @@ pub(in crate::ui) fn gift_card_element(
                 Button::new(("gift-card-view", row_id))
                     .ghost()
                     .rounded_full()
-                    .mt(px(20.))
+                    .mt(px(look.button_gap))
+                    .h(px(30.))
                     .child(
                         div()
-                            .text_size(px(16.))
+                            .text_size(px(13.))
                             .font_semibold()
                             .text_color(fg)
                             .child(tr(keys::SCHEDULED_VIDEO_VIEW)),

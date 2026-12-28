@@ -221,6 +221,10 @@ pub(crate) fn on_fill_text() -> Option<Rgba> {
         .map(|rgb| from_rgb(rgb, 1.))
 }
 
+/// The text of a service message, a day pill and the cards in the chat
+/// (`msgServiceFont`).
+pub(crate) const SERVICE_TEXT: f32 = 13.;
+
 /// The fill of everything that lies on the wallpaper (day and service
 /// pills, cards, keyboard buttons): tdesktop's `msgServiceBg`, toned by the
 /// wallpaper.
