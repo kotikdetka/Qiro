@@ -143,9 +143,13 @@ impl<S: JsonSender> ConnectDriver<S> {
     /// are in; no frame runs for a background account and nothing on
     /// screen claims its chats, so the chat kept its whole window (up to
     /// the page cap) for as long as the account ran there.
-    pub fn leave_for_background(&mut self) -> Result<(), ConnectSendError> {
+    /// `playing` are the chats the player goes on through.
+    pub fn leave_for_background(
+        &mut self,
+        playing: impl IntoIterator<Item = ChatId>,
+    ) -> Result<(), ConnectSendError> {
         let closed = self.deselect_chat();
-        self.session.set_history_holds([]);
+        self.session.set_history_holds(playing);
         closed
     }
 }

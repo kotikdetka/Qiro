@@ -14,6 +14,7 @@ use super::inline_players::{Demand, InlineVideos, Panel};
 use super::media_panel::PanelTab;
 use super::play_intent::PlayTarget;
 use super::video_player::VideoPlayer;
+use crate::ui::player_bar::owner::Whose;
 use gpui_kit::*;
 use qiro::ids::{ChatId, FileId, MessageId};
 use qiro::settings::AutoDownloadKind;
@@ -382,7 +383,7 @@ impl QiroApp {
                             this.round_sound_started(key, cx);
                         });
                         if !viewed {
-                            this.mark_voice_opened(chat_id, message_id);
+                            this.mark_voice_opened(chat_id, message_id, Whose::Screen);
                         }
                         cx.notify();
                     });
@@ -444,7 +445,7 @@ impl QiroApp {
             return;
         }
         self.forget_missing_files(&[file_id]);
-        if !self.file_can_play(file_id) {
+        if !self.file_can_play(file_id, Whose::Screen) {
             let Some(visit) = self.in_window_scope(window, cx, |app, _| app.chat_ui.visit()) else {
                 return;
             };
@@ -460,7 +461,7 @@ impl QiroApp {
             return;
         }
         self.playback.intent = None;
-        self.fetch_the_rest(file_id, cx);
+        self.fetch_the_rest(file_id, Whose::Screen, cx);
         self.players
             .inline_videos
             .request(window, (chat_id.0, message_id.0), demand);
@@ -485,7 +486,7 @@ impl QiroApp {
         if self.players.inline_videos.toggle_sound(key.0, key.1) {
             self.round_sound_started(key, cx);
             if !note.is_viewed {
-                self.mark_voice_opened(chat_id, message_id);
+                self.mark_voice_opened(chat_id, message_id, Whose::Screen);
             }
             cx.notify();
             return;

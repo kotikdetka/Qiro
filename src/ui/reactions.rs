@@ -93,6 +93,36 @@ impl QiroApp {
         true
     }
 
+    /// A right-click on a history row: the message's menu over its bubble
+    /// (`bubble` is the id it is painted under, an album's first), only
+    /// Select beside it (tdesktop's `overItem` against the item on the line).
+    pub(super) fn open_row_menu(
+        &mut self,
+        bubble: MessageId,
+        menu: MessageMenuState,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let id = qiro::ids::ChatMessage::new(menu.chat_id, bubble);
+        if !super::vanish::beside_bubble(id, menu.position) {
+            return self.open_message_menu(menu, window, cx);
+        }
+        let selectable = self.session().is_some_and(|session| {
+            session.is_secret_chat(menu.chat_id)
+                || !session.chat_has_protected_content(menu.chat_id)
+        }) && !self.message_still_sending(menu.chat_id, menu.message_id);
+        if !selectable {
+            return;
+        }
+        self.close_message_menus_of_other_windows(cx);
+        self.chat_ui.link_tooltip = None;
+        self.message_ui.menu.open_at(menu);
+        self.message_ui
+            .menu
+            .show_page(super::message_menu_state::MessageMenuPage::Beside);
+        cx.notify();
+    }
+
     /// Open the message menu and ask which reactions the message may get.
     pub(super) fn open_message_menu(
         &mut self,

@@ -1,36 +1,72 @@
-//! The player's colours: read from the cover of what plays or of the page,
-//! and laid over the theme, so the whole player changes with the music.
+//! The player's colours: the cover of what plays or of the page, blurred into
+//! the background and read for the accent, so the player always goes with it.
 use super::aura::Life;
 use super::*;
 use crate::ui::appearance::accent_rgb_from;
 use crate::ui::motion::{Glide, linear};
 use gpui_kit::component::{ActiveTheme as _, Theme};
-use image::RgbImage;
+use image::{RgbImage, RgbaImage, imageops};
 use qiro::theme_colorize::{Hsl, Hsv, WCAG_AA, contrast, readable};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-/// Four colours (0xRRGGBB), the cover's strongest first.
-pub(in crate::ui) type Palette = [u32; 4];
-
+/// Under the lyrics beside a chat, before the cover is read.
+const LYRICS_BASE: Hsla = Hsla {
+    h: 0.,
+    s: 0.,
+    l: 0.09,
+    a: 1.,
+};
 /// One track's colours turn into the next one's this long.
 const TURN: Duration = Duration::from_millis(600);
 /// The hue circle in this many parts.
-const PARTS: usize = 24;
-/// A cover is read at this size.
-const SIDE: u32 = 48;
+const PARTS: usize = 12;
+/// A cover is read at this size, and blurred at the other.
+const SIDE: u32 = 32;
+const BLURRED: u32 = 96;
+/// The side it is drawn from: stretched over a full screen from fewer
+/// pixels, its steps of colour show as squares.
+const SHOWN: u32 = 256;
+/// Read covers kept; the ones on screen stay whatever happens.
+const KEPT: usize = 64;
 
-/// A cover's colours; `None` inside for a grey cover.
+/// What a cover gives the player.
+#[derive(Clone)]
+pub(super) struct Cover {
+    /// 0xRRGGBB.
+    accent: u32,
+    /// The cover itself, blurred until only its colours are left.
+    picture: Arc<RenderImage>,
+}
+
 enum Tint {
-    Loading { _task: Task<()> },
-    Ready(Option<Palette>),
+    Loading {
+        _task: Task<()>,
+    },
+    /// `None` for a file that is no picture.
+    Ready(Option<Cover>),
+}
+
+/// The accent, and the picture behind everything while there is a cover.
+#[derive(Clone, Default)]
+struct Ground {
+    accent: u32,
+    picture: Option<Arc<RenderImage>>,
+}
+
+impl PartialEq for Ground {
+    fn eq(&self, other: &Self) -> bool {
+        self.accent == other.accent
+            && self.picture.as_ref().map(|p| p.id) == other.picture.as_ref().map(|p| p.id)
+    }
 }
 
 pub(super) struct Tints {
     read: HashMap<PathBuf, Tint>,
-    from: Palette,
-    to: Palette,
+    from: Ground,
+    /// `None` until the first colours are known.
+    to: Option<Ground>,
     turn: Glide,
     /// The theme in the colours of now, and what it was made of.
     look: Option<(Made, Rc<Theme>)>,
@@ -42,7 +78,7 @@ pub(super) struct Tints {
 /// Everything a tinted theme depends on.
 #[derive(Clone, Copy, PartialEq)]
 struct Made {
-    colors: Palette,
+    accent: u32,
     background: Hsla,
     foreground: Hsla,
 }
@@ -52,8 +88,8 @@ impl Default for Tints {
         let now = Instant::now();
         Self {
             read: HashMap::new(),
-            from: Palette::default(),
-            to: Palette::default(),
+            from: Ground::default(),
+            to: None,
             turn: Glide::settled(1., now, linear),
             look: None,
             life: Life::default(),
@@ -63,26 +99,45 @@ impl Default for Tints {
 }
 
 impl Tints {
-    pub(super) fn colors(&self, now: Instant) -> Palette {
-        let t = self.turn.value(now);
-        let mut colors = self.to;
-        for (color, from) in colors.iter_mut().zip(self.from) {
-            *color = blend(from, *color, t);
-        }
-        colors
+    fn accent(&self, now: Instant) -> u32 {
+        let to = self.to.as_ref().map_or(0, |to| to.accent);
+        blend(self.from.accent, to, self.turn.value(now))
     }
 
-    /// Head for `to`; true while on the way.
-    fn head_for(&mut self, to: Palette, animate: bool, now: Instant) -> bool {
-        if self.to != to {
+    /// Head for `to`; true while on the way. A turn under way ends first, so
+    /// quick skips never jump.
+    fn head_for(&mut self, to: Ground, animate: bool, now: Instant) -> bool {
+        let turning = self.turn.animating(now);
+        if !turning && self.to.as_ref() != Some(&to) {
             // The first colours are there at once.
-            let first = self.to == Palette::default();
-            self.from = self.colors(now);
-            self.to = to;
+            let from = self.to.replace(to);
             self.turn = Glide::settled(0., now, linear);
-            self.turn.go(1., TURN, animate && !first, now);
+            self.turn.go(1., TURN, animate && from.is_some(), now);
+            self.from = from.unwrap_or_default();
+            self.forget_old();
         }
         self.turn.animating(now)
+    }
+
+    /// Let go of covers nobody looks at once there are too many.
+    fn forget_old(&mut self) {
+        if self.read.len() <= KEPT {
+            return;
+        }
+        let on_screen = [Some(&self.from), self.to.as_ref()].map(|ground| {
+            ground
+                .and_then(|ground| ground.picture.as_ref())
+                .map(|picture| picture.id)
+        });
+        let mut old = Vec::new();
+        self.read.retain(|_, tint| match tint {
+            Tint::Ready(Some(cover)) if !on_screen.contains(&Some(cover.picture.id)) => {
+                old.push(cover.picture.clone());
+                false
+            }
+            _ => true,
+        });
+        crate::ui::image_budget::retire_all(old);
     }
 
     /// The background a frame later: it wanders at `pace`, 0 to stand still,
@@ -108,101 +163,77 @@ fn blend(a: u32, b: u32, t: f32) -> u32 {
     part(16) | part(8) | part(0)
 }
 
-/// `color` with its hue turned by `degrees`.
-fn turned(color: u32, degrees: f64) -> u32 {
-    let mut hsl = Hsl::of(color);
-    if hsl.hue >= 0. {
-        hsl.hue = (hsl.hue + degrees).rem_euclid(360.);
-    }
-    hsl.to_rgb()
-}
-
 /// `color` with its saturation and lightness brought into range.
 fn toned(color: u32, saturation: (f64, f64), lightness: (f64, f64)) -> Hsla {
     let mut hsl = Hsl::of(color);
-    hsl.saturation = hsl.saturation.clamp(saturation.0, saturation.1);
+    // A grey cover keeps the player grey.
+    if hsl.saturation > 0.05 {
+        hsl.saturation = hsl.saturation.clamp(saturation.0, saturation.1);
+    }
     hsl.lightness = hsl.lightness.clamp(lightness.0, lightness.1);
     rgb(hsl.to_rgb()).into()
 }
 
-/// The colours around one accent, where there is no cover to read.
-fn around(accent: u32) -> Palette {
-    // Warm ones go on to rose and violet, as a sunset does, not to olive.
-    let turns = match Hsl::of(accent).hue {
-        0.0..90.0 => [-45., -90., 12.],
-        _ => [45., -40., 85.],
-    };
-    let [second, third, fourth] = turns.map(|degrees| turned(accent, degrees));
-    [accent, second, third, fourth]
-}
-
-/// `color` for a dark ground, where a yellow turns to mud: it goes to amber
-/// or to green, whichever is nearer.
-fn unmuddied(color: u32) -> u32 {
-    let hue = Hsl::of(color).hue;
-    match hue {
-        32.0..80.0 => turned(color, 32. - hue),
-        80.0..135.0 => turned(color, 135. - hue),
-        _ => color,
-    }
-}
-
-/// The four strongest hues of a picture; `None` when it is grey.
-pub(super) fn palette_of(picture: &RgbImage) -> Option<Palette> {
+/// The colour of a picture: its strongest hue, or a grey for a grey one.
+fn accent_of(picture: &RgbImage) -> u32 {
     #[derive(Clone, Copy, Default)]
     struct Part {
         weight: f64,
         sum: [f64; 3],
     }
     let mut parts = [Part::default(); PARTS];
-    let mut whole = 0.;
+    let (mut saturation, mut value) = (0., 0.);
     for pixel in picture.pixels() {
         let [r, g, b] = pixel.0;
         let hsv = Hsv::of(u32::from_be_bytes([0, r, g, b]));
-        if hsv.hue < 0 || hsv.saturation < 40 || hsv.value < 36 {
+        let (s, v) = (
+            f64::from(hsv.saturation) / 255.,
+            f64::from(hsv.value) / 255.,
+        );
+        saturation += s;
+        value += v;
+        if hsv.hue < 0 || v < 0.12 {
             continue;
         }
-        let weight = f64::from(hsv.saturation) * f64::from(hsv.value) / (255. * 255.);
+        let weight = (0.05 + s * s) * (0.3 + v);
         if let Some(part) = parts.get_mut(hsv.hue as usize * PARTS / 360) {
             part.weight += weight;
             for (sum, channel) in part.sum.iter_mut().zip([r, g, b]) {
                 *sum += f64::from(channel) * weight;
             }
-            whole += weight;
         }
     }
-    if whole < f64::from(picture.width() * picture.height()) * 0.03 {
-        return None;
-    }
-    let mut order: Vec<(usize, Part)> = parts.into_iter().enumerate().collect();
-    order.sort_by(|a, b| b.1.weight.total_cmp(&a.1.weight));
-    let least = order.first()?.1.weight * 0.05;
-    let mut picked: Vec<(usize, u32)> = Vec::new();
-    for (at, part) in order {
-        let near = |other: usize| {
-            let apart = at.abs_diff(other);
-            apart.min(PARTS - apart) < 2
-        };
-        if part.weight <= least || picked.iter().any(|(other, _)| near(*other)) {
-            continue;
-        }
-        let color = part.sum.iter().fold(0, |rgb, sum| {
-            (rgb << 8) | (sum / part.weight).round().clamp(0., 255.) as u32
-        });
-        picked.push((at, color));
-        if picked.len() == 4 {
-            break;
+    let pixels = f64::from((picture.width() * picture.height()).max(1));
+    let best = parts
+        .into_iter()
+        .max_by(|a, b| a.weight.total_cmp(&b.weight))
+        .filter(|best| best.weight > 0. && saturation / pixels >= 0.16);
+    match best {
+        Some(best) => best.sum.iter().fold(0, |rgb, sum| {
+            (rgb << 8) | (sum / best.weight).round().clamp(0., 255.) as u32
+        }),
+        None => {
+            let grey = ((value / pixels).clamp(0.3, 0.5) * 255.).round() as u32;
+            (grey << 16) | (grey << 8) | grey
         }
     }
-    // A cover of one or two hues gets their neighbours for the rest.
-    let mut colors = around(picked.first()?.1);
-    for (slot, (_, color)) in colors.iter_mut().zip(picked) {
-        *slot = color;
-    }
-    Some(colors)
 }
 
-fn read(path: &Path) -> Option<Palette> {
+/// `small` with nothing left of it but its colours.
+fn blurred(small: &RgbaImage) -> Arc<RenderImage> {
+    let large = imageops::resize(small, BLURRED, BLURRED, imageops::FilterType::Triangle);
+    let soft = imageops::blur(&large, 7.);
+    let mut blurred = imageops::resize(&soft, SHOWN, SHOWN, imageops::FilterType::CatmullRom);
+    for pixel in blurred.pixels_mut() {
+        pixel.0.swap(0, 2);
+        pixel.0[3] = 255;
+    }
+    Arc::new(RenderImage::new(smallvec::SmallVec::from_buf([
+        image::Frame::new(blurred),
+    ])))
+}
+
+fn read(path: &Path) -> Option<Cover> {
     // A FIFO or device would block the read forever.
     if !std::fs::metadata(path).ok()?.is_file() {
         return None;
@@ -215,66 +246,30 @@ fn read(path: &Path) -> Option<Palette> {
             .ok()?
             .decode()
             .ok()?;
-        palette_of(&picture.thumbnail(SIDE, SIDE).to_rgb8())
+        let small = picture.thumbnail_exact(SIDE, SIDE);
+        Some(Cover {
+            accent: accent_of(&small.to_rgb8()),
+            picture: blurred(&small.to_rgba8()),
+        })
     })
     .ok()
     .flatten()
 }
 
-/// The ground under the lyrics, from its top to its bottom: the cover's colours
-/// deep enough for white words in either theme.
-pub(in crate::ui) fn deep(colors: Palette) -> Background {
-    let [first, second, ..] = colors;
-    let [top, low]: [Hsla; 2] = [(first, 0.3), (second, 0.2)].map(|(color, lightness)| {
-        let ground = toned(unmuddied(color), (0.35, 0.7), (lightness - 0.06, lightness));
-        rgb(readable(accent_rgb_from(ground), 0xff_ffff, 7.)).into()
-    });
-    linear_gradient(180., linear_color_stop(top, 0.), linear_color_stop(low, 1.))
-}
-
-/// The spots of the background: as vivid as the theme's words allow.
-pub(super) fn spots(colors: Palette, dark: bool) -> [Hsla; 4] {
-    colors.map(|color| {
-        let (vivid, words, least) = if dark {
-            (
-                toned(unmuddied(color), (0.85, 1.), (0.45, 0.55)),
-                0xff_ffff,
-                5.,
-            )
-        } else {
-            (toned(color, (0.9, 1.), (0.68, 0.76)), 0x00_0000, 8.5)
-        };
-        let color: Hsla = rgb(readable(accent_rgb_from(vivid), words, least)).into();
-        color.opacity(0.95)
-    })
-}
-
-/// The spots under the lyrics, over [`deep`].
-fn deep_spots(colors: Palette) -> [Hsla; 4] {
-    colors.map(|color| {
-        let vivid = toned(unmuddied(color), (0.8, 1.), (0.36, 0.48));
-        let color: Hsla = rgb(readable(accent_rgb_from(vivid), 0xff_ffff, 5.5)).into();
-        color.opacity(0.95)
-    })
-}
-
-/// The theme with the music's colours in it: the accent, and surfaces the
-/// background shines through.
-fn tinted(base: &Theme, colors: Palette) -> Theme {
+/// The theme with the cover's accent, and surfaces the background shines
+/// through.
+fn tinted(base: &Theme, accent: u32) -> Theme {
     let dark = base.is_dark();
-    let first: Hsla = rgb(colors.first().copied().unwrap_or_default()).into();
-    let [spot, ..] = spots(colors, dark);
-    let background = base
-        .background
-        .blend(spot.opacity(if dark { 0.34 } else { 0.4 }));
+    let first: Hsla = rgb(accent).into();
     let vivid = if dark {
-        toned(accent_rgb_from(first), (0.5, 0.92), (0.7, 0.8))
+        toned(accent, (0.4, 0.92), (0.7, 0.8))
     } else {
-        toned(accent_rgb_from(first), (0.5, 0.92), (0.36, 0.48))
+        toned(accent, (0.4, 0.92), (0.36, 0.48))
     };
-    // Read over the spots, not only over the ground between them.
-    let accent = readable(accent_rgb_from(vivid), accent_rgb_from(spot), 3.);
-    let accent = readable(accent, accent_rgb_from(background), WCAG_AA);
+    // Read over the picture, not only over the theme's own ground.
+    let ground = base.background.blend(first.opacity(0.4));
+    let accent = readable(accent_rgb_from(vivid), accent_rgb_from(ground), 3.);
+    let accent = readable(accent, accent_rgb_from(base.background), WCAG_AA);
     let ink = if contrast(0xff_ffff, accent) >= 3. {
         gpui_kit::white()
     } else {
@@ -283,7 +278,6 @@ fn tinted(base: &Theme, colors: Palette) -> Theme {
     let mut theme = base.clone();
     let fg = theme.foreground;
     let accent: Hsla = rgb(accent).into();
-    theme.background = background;
     theme.primary = accent;
     theme.primary_hover = accent.blend(ink.opacity(0.12));
     theme.primary_foreground = ink;
@@ -300,24 +294,22 @@ fn tinted(base: &Theme, colors: Palette) -> Theme {
 }
 
 impl QiroApp {
-    /// The colours of the picture at `path`; the outer `None` while it is
-    /// being read, the inner for a grey one.
-    pub(in crate::ui) fn cover_palette(
-        &mut self,
-        path: &Path,
-        cx: &mut Context<Self>,
-    ) -> Option<Option<Palette>> {
+    /// What the picture at `path` gives; the outer `None` while it is being
+    /// read, the inner for a file that is no picture.
+    fn cover_palette(&mut self, path: &Path, cx: &mut Context<Self>) -> Option<Option<Cover>> {
         match self.music.tints.read.get(path) {
-            Some(Tint::Ready(colors)) => return Some(*colors),
+            Some(Tint::Ready(cover)) => return Some(cover.clone()),
             Some(Tint::Loading { .. }) => return None,
             None => {}
         }
         let key = path.to_path_buf();
-        let task = self.spawn_screen(cx, async move |this, cx| {
+        // screen-scope: a cover belongs to no account, and the music outlives
+        // the screen.
+        let task = Self::spawn_app(cx, async move |this, cx| {
             let asked = key.clone();
-            let colors = cx.background_spawn(async move { read(&asked) }).await;
+            let cover = cx.background_spawn(async move { read(&asked) }).await;
             this.update(cx, |this, cx| {
-                this.music.tints.read.insert(key, Tint::Ready(colors));
+                this.music.tints.read.insert(key, Tint::Ready(cover));
                 cx.notify();
             })
             .ok();
@@ -384,35 +376,36 @@ impl QiroApp {
         now: Instant,
         cx: &mut Context<Self>,
     ) -> bool {
-        let colors = match self.tint_cover(playing, cx) {
+        let cover = match self.tint_cover(playing, cx) {
             Ok(Some(path)) => self.cover_palette(&path, cx),
             Ok(None) => Some(None),
             Err(()) => None,
         };
-        let plain = around(accent_rgb_from(cx.theme().primary));
-        let to = match colors {
-            Some(colors) => colors.unwrap_or(plain),
+        let plain = Ground {
+            accent: accent_rgb_from(cx.theme().primary),
+            picture: None,
+        };
+        let to = match (cover, &self.music.tints.to) {
+            (Some(Some(cover)), _) => Ground {
+                accent: cover.accent,
+                picture: Some(cover.picture),
+            },
+            (Some(None), _) | (None, None) => plain,
             // The old colours stay until the new cover is read.
-            None if self.music.tints.to == Palette::default() => plain,
-            None => self.music.tints.to,
+            (None, Some(to)) => to.clone(),
         };
         let moving = self.music.tints.head_for(to, animate, now);
         let theme = cx.theme();
         let made = Made {
-            colors: self.music.tints.colors(now),
+            accent: self.music.tints.accent(now),
             background: theme.background,
             foreground: theme.foreground,
         };
         if self.music.tints.look.as_ref().map(|look| look.0) != Some(made) {
-            let look = Rc::new(tinted(theme, made.colors));
+            let look = Rc::new(tinted(theme, made.accent));
             self.music.tints.look = Some((made, look));
         }
         moving
-    }
-
-    /// The colours of now, for what is painted with them.
-    pub(in crate::ui) fn music_colors(&self) -> Palette {
-        self.music.tints.colors(Instant::now())
     }
 
     /// Move the background on by a frame, and ask for the next: with the
@@ -431,13 +424,57 @@ impl QiroApp {
         }
     }
 
-    pub(super) fn music_life(&self) -> Life {
-        self.music.tints.life
+    /// The one background of the player: the cover's own colours, wandering,
+    /// under the theme's.
+    pub(super) fn music_backdrop(&self, cx: &App) -> Div {
+        let theme = cx.theme();
+        let shade = theme
+            .background
+            .opacity(if theme.is_dark() { 0.68 } else { 0.82 });
+        self.backdrop(theme.background, shade, theme.is_dark())
     }
 
-    /// The living ground under the lyrics; its parent clips it.
-    pub(in crate::ui) fn lyrics_ground(&self) -> AnyElement {
-        super::aura::aura(deep_spots(self.music_colors()), self.music_life())
+    /// The ground of the lyrics beside a chat, dark enough for white words in
+    /// either theme; its parent clips it.
+    pub(in crate::ui) fn lyrics_ground(&self) -> Div {
+        self.backdrop(LYRICS_BASE, gpui_kit::black().opacity(0.6), true)
+    }
+
+    fn backdrop(&self, base: Hsla, shade: Hsla, dark: bool) -> Div {
+        let tints = &self.music.tints;
+        let t = tints.turn.value(Instant::now());
+        // The new picture comes over the old one, or the old one goes.
+        let (from, to) = (
+            tints.from.picture.as_ref(),
+            tints.to.as_ref().and_then(|to| to.picture.as_ref()),
+        );
+        let old = from.filter(|_| t < 1.).map(|picture| {
+            let shown = if to.is_some() { 1. } else { 1. - t };
+            super::aura::picture(picture, tints.life).opacity(shown)
+        });
+        let new = to.map(|picture| super::aura::picture(picture, tints.life).opacity(t));
+        div()
+            .absolute()
+            .inset_0()
+            .overflow_hidden()
+            .bg(base)
+            .children(old)
+            .children(new)
+            .child(div().absolute().inset_0().bg(shade))
+            .children(
+                self.music_glow(if dark { 0.24 } else { 0.08 })
+                    .map(|glow| super::aura::glow(glow, tints.life)),
+            )
+    }
+
+    /// The accent as light of `strength`, half as strong again on the beat;
+    /// `None` without a cover.
+    pub(super) fn music_glow(&self, strength: f32) -> Option<Hsla> {
+        let tints = &self.music.tints;
+        tints.to.as_ref()?.picture.as_ref()?;
+        let accent: Hsla = rgb(tints.accent(Instant::now())).into();
+        let beat = tints.life.beat;
+        Some(accent.opacity(strength * (1. + 0.5 * beat)))
     }
 
     /// The theme in the player's colours.
@@ -453,36 +490,49 @@ impl QiroApp {
 mod tests {
     use core::prelude::v1::test;
 
-    use super::{palette_of, turned, unmuddied};
-    use qiro::theme_colorize::Hsl;
+    use super::{Ground, Tints, accent_of, blurred};
+    use std::time::{Duration, Instant};
 
     #[test]
-    fn a_covers_strongest_hue_leads_its_palette() {
+    fn a_covers_strongest_hue_is_its_accent() {
         let picture = image::RgbImage::from_fn(10, 10, |x, _| {
             image::Rgb(if x < 7 { [200, 30, 30] } else { [30, 30, 200] })
         });
-        let [first, second, ..] = palette_of(&picture).expect("a coloured picture");
-        assert_eq!((first, second), (0xc81e1e, 0x1e1ec8));
+        assert_eq!(accent_of(&picture), 0xc81e1e);
     }
 
     #[test]
-    fn a_grey_cover_has_no_palette() {
-        let picture = image::RgbImage::from_pixel(10, 10, image::Rgb([90, 90, 90]));
-        assert_eq!(palette_of(&picture), None);
+    fn a_grey_cover_stays_grey() {
+        let picture = image::RgbImage::from_pixel(10, 10, image::Rgb([92, 90, 90]));
+        assert_eq!(accent_of(&picture), 0x5c5c5c);
     }
 
     #[test]
-    fn a_yellow_is_no_mud_on_a_dark_ground() {
-        for hue in [40., 60., 79., 100., 130.] {
-            let clean = Hsl::of(unmuddied(turned(0xc81e1e, hue))).hue;
-            assert!((clean - 32.).abs() < 2. || (clean - 135.).abs() < 2.);
-        }
+    fn the_background_has_the_covers_own_colour() {
+        let picture = image::RgbaImage::from_pixel(32, 32, image::Rgba([200, 30, 60, 255]));
+        let picture = blurred(&picture);
+        // BGRA, as the window takes it.
+        assert_eq!(
+            picture.as_bytes(0).and_then(|bytes| bytes.first_chunk()),
+            Some(&[60, 30, 200, 255])
+        );
     }
 
     #[test]
-    fn a_turned_colour_keeps_its_strength() {
-        let (before, after) = (Hsl::of(0xc81e1e), Hsl::of(turned(0xc81e1e, 120.)));
-        assert!((before.saturation - after.saturation).abs() < 0.02);
-        assert!((after.hue - 120.).abs() < 2.);
+    fn a_turn_ends_before_the_next_one_starts() {
+        let ground = |accent| Ground {
+            accent,
+            picture: None,
+        };
+        let (mut tints, start) = (Tints::default(), Instant::now());
+        assert!(!tints.head_for(ground(0xff0000), true, start));
+        assert!(tints.head_for(ground(0x00ff00), true, start));
+        let half = start + Duration::from_millis(300);
+        let before = tints.accent(half);
+        assert!(tints.head_for(ground(0x0000ff), true, half));
+        assert_eq!(tints.accent(half), before);
+        let done = start + Duration::from_millis(700);
+        assert!(tints.head_for(ground(0x0000ff), true, done));
+        assert_eq!(tints.accent(done), 0x00ff00);
     }
 }

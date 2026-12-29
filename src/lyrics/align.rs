@@ -43,7 +43,7 @@ pub fn align(source: &Lyrics, heard: &[Heard]) -> Option<Lyrics> {
         return None;
     }
     let mut lines = source.lines.clone();
-    // The karaoke spaces its lines itself.
+    // The blank ones come back once the rest have their times.
     lines.retain(|line| !line.text.trim().is_empty());
 
     let mut vocabulary: HashMap<String, usize> = HashMap::new();
@@ -131,9 +131,10 @@ pub fn align(source: &Lyrics, heard: &[Heard]) -> Option<Lyrics> {
         // Only a line heard whole fills word by word.
         line.words = timed_words(&row.tokens, heard).unwrap_or_default();
     }
+    let texts = source.lines.iter().map(|line| line.text.as_str());
     Some(Lyrics {
         synced: true,
-        lines,
+        lines: super::verses::divided(lines, texts),
     })
 }
 
@@ -346,13 +347,13 @@ mod tests {
         let timed = align(&text, &heard).expect("aligned");
         assert_eq!(
             starts(&timed),
-            [Some(1000), Some(1000), Some(5000), Some(8000)]
+            [Some(1000), Some(1000), None, Some(5000), Some(8000)]
         );
         // The label is never the line being sung.
         assert_eq!(timed.current(1200), Some(1));
         let words: Vec<_> = timed
             .lines
-            .get(2)
+            .get(3)
             .map(|line| line.words.iter().map(|w| w.start_ms).collect())
             .unwrap_or_default();
         assert_eq!(words, [5000, 5500, 6000]);

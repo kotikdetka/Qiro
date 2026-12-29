@@ -3,6 +3,7 @@
 //! starts at once, and the song a voice note interrupted.
 use super::*;
 use crate::ui::music::Then;
+use crate::ui::player_bar::owner::Whose;
 use crate::ui::status_note::StatusNote;
 use qiro::connect::AUTO_MEDIA_DOWNLOAD_PRIORITY;
 use qiro::ids::{ChatMessage, FileId};
@@ -25,7 +26,7 @@ pub(in crate::ui) struct TrackSource {
 
 /// The song a voice note took the player from; it comes back after it.
 pub(super) struct HeldSong {
-    key: ChatMessage,
+    pub(super) key: ChatMessage,
     /// `None` for a SoundCloud track, which its queue knows.
     source: Option<TrackSource>,
     length: f64,
@@ -57,7 +58,7 @@ impl QiroApp {
         chat: ChatId,
         id: MessageId,
     ) -> Option<&HistoryMessage> {
-        let session = self.session()?;
+        let session = self.session_of(Whose::Player)?;
         let history = session.histories.get(&chat.0);
         if let Some(message) = history.and_then(|h| h.messages.get(&id.0)) {
             return Some(message);
@@ -92,6 +93,7 @@ impl QiroApp {
         id: MessageId,
         cx: &mut Context<Self>,
     ) {
+        self.bring_player_here(cx);
         if self.active_playback_key() == Some(ChatMessage::new(chat, id))
             && (self.has_sound() || self.waits_for_sound())
         {
@@ -117,7 +119,7 @@ impl QiroApp {
     }
 
     fn saved_tracks(&self) -> impl Iterator<Item = (i64, &[ProfileAudio])> {
-        self.session()
+        self.session_of(Whose::Player)
             .into_iter()
             .flat_map(|session| &session.media.playlists)
             .map(|(owner, playlist)| (*owner, playlist.tracks()))
@@ -179,7 +181,10 @@ impl QiroApp {
     /// chat's history around it is not loaded.
     fn shared_music(&self, chat: ChatId) -> Vec<(i64, FileId, f64)> {
         use qiro::state::{SharedMediaMeta, SharedMediaTab};
-        let Some(media) = self.session().map(|s| &s.media.shared_media) else {
+        let Some(media) = self
+            .session_of(Whose::Player)
+            .map(|s| &s.media.shared_media)
+        else {
             return Vec::new();
         };
         if media.chat_id() != Some(chat) {
@@ -203,7 +208,7 @@ impl QiroApp {
 
     /// The ids of the list the player asked for, without what was deleted.
     fn asked_ids(&self, chat: ChatId, voice: bool) -> Vec<i64> {
-        let Some(session) = self.session() else {
+        let Some(session) = self.session_of(Whose::Player) else {
             return Vec::new();
         };
         let history = session.histories.get(&chat.0);
@@ -239,7 +244,9 @@ impl QiroApp {
     }
 
     fn history_audio_ids(&self, chat: ChatId) -> std::rc::Rc<[i64]> {
-        let history = self.session().and_then(|s| s.histories.get(&chat.0));
+        let history = self
+            .session_of(Whose::Player)
+            .and_then(|s| s.histories.get(&chat.0));
         self.playback.player.playlist.ids(
             chat.0,
             history.map_or(0, |h| h.messages.revision()),
@@ -261,7 +268,10 @@ impl QiroApp {
     /// plays only when pressed.
     fn playlist_voice_ids(&self, chat: ChatId) -> Vec<i64> {
         let mut ids = self.asked_ids(chat, true);
-        if let Some(history) = self.session().and_then(|s| s.histories.get(&chat.0)) {
+        if let Some(history) = self
+            .session_of(Whose::Player)
+            .and_then(|s| s.histories.get(&chat.0))
+        {
             ids.extend(
                 history
                     .messages
@@ -403,7 +413,7 @@ impl QiroApp {
         let beside = next.is_some_and(|next| (next.message.0 < key.message.0) == reverse);
         !beside
             && self.found_at(key).is_none()
-            && self.session().is_some_and(|session| {
+            && self.session_of(Whose::Player).is_some_and(|session| {
                 session.connection == qiro::telegram::envelope::ConnectionState::Ready
                     && session.media.player_tracks.as_ref().is_some_and(|tracks| {
                         tracks.chat == key.chat
@@ -479,7 +489,7 @@ impl QiroApp {
             return;
         }
         let saver = self
-            .session()
+            .session_of(Whose::Player)
             .is_none_or(|session| session.settings.media_prefs.data_saver);
         // Data saver keeps to the one that plays next.
         let songs = if saver { 1 } else { near.len() };
@@ -504,9 +514,11 @@ impl QiroApp {
         if self.playback.player.fetched.contains(&file) {
             return;
         }
-        self.forget_missing_files(&[file]);
-        if !self.file_can_play(file)
-            && let Some(live) = self.live.as_mut()
+        if let Some(live) = self.client_of(Whose::Player) {
+            live.driver.session.forget_missing_files(&[file]);
+        }
+        if !self.file_can_play(file, Whose::Player)
+            && let Some(live) = self.client_of(Whose::Player)
             && !live.driver.session.media.downloads.is_requested(file.0)
             && live
                 .driver
@@ -528,7 +540,7 @@ impl QiroApp {
             return;
         };
         let voice = self.active_playback_kind() == PlaybackKind::Voice;
-        if let Some(live) = self.live.as_mut() {
+        if let Some(live) = self.client_of(Whose::Player) {
             // Without the answer the player goes on through what is loaded.
             let _ = live
                 .driver
@@ -597,7 +609,7 @@ impl QiroApp {
 
     /// The voice notes ended: the song they interrupted is back, playing
     /// again if it played.
-    fn return_held_song(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn return_held_song(&mut self, cx: &mut Context<Self>) {
         self.stop_voice_playback();
         let Some(song) = self.playback.player.held_song.take() else {
             return;

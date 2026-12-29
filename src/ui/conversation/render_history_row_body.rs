@@ -330,7 +330,8 @@ impl QiroApp {
                     .on_mouse_down(
                         MouseButton::Right,
                         cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                            this.open_message_menu(
+                            this.open_row_menu(
+                                row_msg,
                                 MessageMenuState {
                                     chat_id: row_chat,
                                     message_id: row_msg,

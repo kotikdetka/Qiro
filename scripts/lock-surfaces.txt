@@ -16,6 +16,7 @@ src/ui/notify_windows/mod.rs::open_popup | close_all_notify_windows | Qiro's not
 src/ui/device_qr.rs::start | leave_device_link | the device-linking camera scanner is a helper window with the camera on, opened from Settings > Devices; the lock ends a scan or a consent and keeps only a link request already out
 src/profile_photo_camera.rs::start | close_cameras_for_lock | the profile or group photo camera; `start_camera` refuses a new start while locked
 src/ui/music/login.rs::start_helper | close_soundcloud_login | the SoundCloud sign-in page is a helper window; the lock closes it with its input
+src/ui/message_shot/capture.rs::open | close_every_message_shot | the hidden window a screenshot of messages is drawn in; `open_message_shot` refuses while locked, and the lock drops the box, which closes the window
 src/media_tools.rs::spawn_capture | via:start_video_capture |the round video recorder; the lock cancels a running one (`cancel_recording`)
 
 # Refused while locked (they test a gate in a condition).
@@ -130,6 +131,7 @@ src/ui/notifications/mod.rs::poll_live -> deliver_notifications | runs-locked | 
 src/ui/notifications/mod.rs::poll_live -> redraw_polled | runs-locked | asks for a redraw, which draws only the lock screen
 src/ui/notifications/mod.rs::poll_live -> discard_stopped_media_playback | runs-locked | drops a parked play whose download failed
 src/ui/notifications/mod.rs::poll_live -> resume_play_intent | runs-locked | starts a voice note or song parked for its download, as tdesktop's player streams it from the click and plays on while locked; the lock dropped every parked clip (`drop_play_intents_for_lock`), and nothing is drawn
+src/ui/notifications/mod.rs::poll_live -> tend_player_away | runs-locked | the three above for a song of an account in the background, which plays on after a switch; stops it when that account went
 src/ui/notifications/mod.rs::poll_live -> leave_logged_out_account | runs-locked | a remote log out under the lock: the old client closes; the next account's client, connected in the background already, or a new connection, which waits for the unlock (`connect_waits_for_unlock`), takes the screen under the lock screen; the passcode is the app's, so the lock stays
 src/ui/notifications/mod.rs::poll_live -> signin_error_inline | runs-locked | pure: whether the sign-in page names the error itself; shows and starts nothing
 src/ui/notifications/mod.rs::poll_live -> set_note | runs-locked | the status note of an answer (a failed send, a lost connection), as `connection.set_note` did before round 15; it opens and starts nothing, and the lock screen draws no toast over the chats

@@ -232,6 +232,8 @@ pub(crate) struct Surfaces {
     pub(crate) music: Presence<()>,
     pub(crate) music_queue: Presence<super::music::Side>,
     pub(crate) music_bar: Presence<super::music::Playing>,
+    /// What the comment under the pointer says.
+    pub(crate) music_comment: Presence<super::music::CommentCard>,
     /// The card a playlist is named in, by its title.
     pub(crate) music_name: Presence<&'static str>,
     /// The "@", heart and poll corner buttons, by `UnreadJumpKind`.
@@ -269,6 +271,7 @@ impl Surfaces {
             lyrics_times: Presence::new(ENTER, EXIT, linear, now),
             music: Presence::new(ENTER, EXIT, ease_out_circ, now).with_exit_ease(linear),
             music_queue: Presence::new(ENTER, EXIT, ease_out_circ, now).with_exit_ease(linear),
+            music_comment: Presence::new(ENTER, EXIT, linear, now),
             music_bar: Presence::new(ENTER, EXIT, ease_out_circ, now).with_exit_ease(linear),
             music_name: Presence::new(ENTER, EXIT, ease_out_circ, now).with_exit_ease(linear),
             corners: std::cell::RefCell::new([

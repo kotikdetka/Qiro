@@ -9,6 +9,9 @@
 use super::app::QiroApp;
 use super::chat_ui_state::ChatVisit;
 use super::inline_players::Demand;
+use super::playback::PlaybackKind;
+use super::player_bar::TrackSource;
+use crate::ui::player_bar::owner::Whose;
 use gpui_kit::Context;
 use qiro::ids::{ChatId, FileId, MessageId};
 
@@ -52,6 +55,14 @@ pub(super) enum PlayTarget {
 }
 
 impl PlayTarget {
+    /// A voice note or song is the player's, a clip the screen's.
+    pub(super) const fn whose(&self) -> Whose {
+        match self.player_chat() {
+            Some(_) => Whose::Player,
+            None => Whose::Screen,
+        }
+    }
+
     pub(super) const fn message(&self) -> MessageId {
         match self {
             Self::Voice { message, .. }
@@ -129,16 +140,20 @@ impl QiroApp {
     }
 
     /// `file` can play: whole, or with enough of its start downloaded.
-    pub(super) fn file_can_play(&self, file: FileId) -> bool {
-        self.session()
+    pub(super) fn file_can_play(&self, file: FileId, whose: Whose) -> bool {
+        self.session_of(whose)
             .and_then(|session| session.file(file))
             .is_some_and(|file| file.playable_path().is_some())
     }
 
     /// A player starts on `file`: what is missing downloads as the user's.
-    pub(super) fn fetch_the_rest(&mut self, file: FileId, cx: &mut Context<Self>) {
-        if !self.file_is_local(file) {
-            self.request_play_download(file, cx);
+    pub(super) fn fetch_the_rest(&mut self, file: FileId, whose: Whose, cx: &mut Context<Self>) {
+        let whole = self
+            .session_of(whose)
+            .and_then(|session| session.file(file))
+            .is_some_and(|file| file.usable_path().is_some());
+        if !whole {
+            self.request_play_download(file, whose, cx);
         }
     }
 
@@ -163,8 +178,9 @@ impl QiroApp {
         target: PlayTarget,
         cx: &mut Context<Self>,
     ) {
+        let whose = target.whose();
         self.playback.intent = Some(PlayIntent { file, target });
-        self.request_play_download(file, cx);
+        self.request_play_download(file, whose, cx);
         cx.notify();
     }
 
@@ -178,7 +194,7 @@ impl QiroApp {
     ) {
         if self.file_is_fetching(file) {
             self.cancel_media_download(file, cx);
-            self.drop_play_intent_for(file);
+            self.drop_play_intent_for(file, Whose::Screen);
             cx.notify();
             return;
         }
@@ -250,8 +266,12 @@ impl QiroApp {
     }
 
     /// Drop the target waiting on `file` (its download failed or stopped).
-    pub(super) fn drop_play_intent_for(&mut self, file: FileId) {
-        self.playback.intent.take_if(|intent| intent.file == file);
+    /// File ids are per account: another account's track is not meant.
+    pub(super) fn drop_play_intent_for(&mut self, file: FileId, whose: Whose) {
+        let here = self.player_is_here();
+        self.playback
+            .intent
+            .take_if(|intent| intent.file == file && (here || intent.target.whose() == whose));
     }
 
     /// Start the parked target once its file can play (the poll loop).
@@ -259,7 +279,7 @@ impl QiroApp {
         let Some(intent) = self.playback.intent.clone() else {
             return;
         };
-        if !self.file_can_play(intent.file) {
+        if !self.file_can_play(intent.file, intent.target.whose()) {
             return;
         }
         // Only a voice note or song plays under the lock; the lock dropped
@@ -275,12 +295,28 @@ impl QiroApp {
                 message,
                 listened,
                 duration,
-            } => self.toggle_voice_playback(chat, message, file, listened, duration, cx),
+            } => {
+                let source = TrackSource {
+                    kind: PlaybackKind::Voice,
+                    file,
+                    duration,
+                    listened,
+                };
+                self.start_track(chat, message, source, cx);
+            }
             PlayTarget::Audio {
                 chat,
                 message,
                 duration,
-            } => self.toggle_audio_playback(chat, message, file, duration, cx),
+            } => {
+                let source = TrackSource {
+                    kind: PlaybackKind::Audio,
+                    file,
+                    duration,
+                    listened: true,
+                };
+                self.start_track(chat, message, source, cx);
+            }
             // A window closed meanwhile drops its target (`in_window_scope`).
             PlayTarget::Gif { message, window } => {
                 self.in_window_scope(window, cx, |app, cx| {

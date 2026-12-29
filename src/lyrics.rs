@@ -18,6 +18,7 @@ mod heard;
 mod names;
 #[cfg(feature = "ui")]
 mod service;
+mod verses;
 
 pub use align::align;
 pub use heard::{Heard, from_words};
@@ -25,6 +26,9 @@ pub use heard::{Heard, from_words};
 pub use service::fetch;
 
 use serde::{Deserialize, Serialize};
+
+/// A letter of a line without timed words.
+const LETTER_MS: u64 = 85;
 
 /// One line of lyrics.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,8 +84,6 @@ impl Lyrics {
     /// words say it exactly; without them a line is sung at an even pace
     /// from `lead_ms` before its time and ends before the next one.
     pub fn progress(&self, line: usize, pos_ms: u64, lead_ms: u64) -> f32 {
-        /// A letter of a line without timed words.
-        const LETTER_MS: u64 = 85;
         let Some(sung) = self.lines.get(line) else {
             return 0.;
         };
@@ -101,7 +103,10 @@ impl Lyrics {
             return 0.;
         };
         let mut span = sung.text.chars().count().max(1) as u64 * LETTER_MS;
-        if let Some(next) = self.lines.get(line + 1).and_then(|next| next.at_ms) {
+        // The blank line between verses has no time of its own.
+        let next = (self.lines.iter().skip(line + 1))
+            .find(|next| next.at_ms.is_some() || !next.text.is_empty());
+        if let Some(next) = next.and_then(|next| next.at_ms) {
             span = span.min(next.saturating_sub(at_ms + 150));
         }
         let passed = (pos_ms + lead_ms).saturating_sub(at_ms);
@@ -211,6 +216,16 @@ pub fn pick(answer: &serde_json::Value, duration_secs: f64) -> Option<Lyrics> {
         }
     }
     best.map(|(_, lyrics)| lyrics)
+}
+
+/// The plain texts among LRCLIB's answers that are written in verses.
+#[cfg(feature = "ui")]
+fn written_in_verses(answer: &serde_json::Value) -> impl Iterator<Item = &str> {
+    let songs = answer.as_array().map(Vec::as_slice).unwrap_or_default();
+    songs
+        .iter()
+        .filter_map(|item| item.get("plainLyrics")?.as_str())
+        .filter(|text| verses::has_verses(text.lines()))
 }
 
 /// Lines from lrcmux's answer, with timed words when it has them; `None`

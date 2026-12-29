@@ -27,6 +27,24 @@ fn art(at: usize) -> String {
     format!("https://demo.invalid/art-{}-large.jpg", at % PICTURES.len())
 }
 
+fn said(at: usize, text: &str) -> Comment {
+    Comment {
+        id: at.to_string(),
+        text: text.into(),
+        author: NAMES
+            .get(at)
+            .map(|(_, who)| *who)
+            .unwrap_or_default()
+            .into(),
+        avatar: if at.is_multiple_of(2) {
+            art(at)
+        } else {
+            String::new()
+        },
+        at_ms: 0,
+    }
+}
+
 fn track(at: usize) -> Track {
     let (title, artist) = NAMES.get(at % NAMES.len()).copied().unwrap_or_default();
     Track {
@@ -217,21 +235,6 @@ impl QiroApp {
             _task: Task::ready(()),
         };
         self.music.side = side;
-        let said = |at: usize, text: &str| Comment {
-            id: at.to_string(),
-            text: text.into(),
-            author: NAMES
-                .get(at)
-                .map(|(_, who)| *who)
-                .unwrap_or_default()
-                .into(),
-            avatar: if at.is_multiple_of(2) {
-                art(at)
-            } else {
-                String::new()
-            },
-            at_ms: 0,
-        };
         self.music.comments = comments::Comments::ready(
             &track(1).id,
             vec![
@@ -256,6 +259,29 @@ impl QiroApp {
         self.demo_lyrics(timed.then_some(88_600));
         if big {
             self.open_music(Tab::Now, window, cx);
+            if let Some(song) = self.music_playing(cx) {
+                self.music.matches.songs.push((
+                    (song.title.trim().into(), song.artist.trim().into()),
+                    Fetch::Ready(Some(track(1))),
+                ));
+            }
+            let said = |at: usize, at_ms: u64, text: &str| Comment {
+                at_ms,
+                ..said(at, text)
+            };
+            self.music.comments = comments::Comments::ready(
+                &track(1).id,
+                vec![
+                    said(0, 82_000, "Вот это вступление!"),
+                    said(1, 83_000, "Listening on the night bus, perfect"),
+                    said(2, 84_000, "Кто здесь в 2026?"),
+                    said(
+                        3,
+                        85_000,
+                        "Этот припев не выходит из головы уже вторую неделю, слушаю по дороге на работу и обратно",
+                    ),
+                ],
+            );
         }
     }
 }

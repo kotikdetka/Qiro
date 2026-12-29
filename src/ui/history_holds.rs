@@ -12,12 +12,21 @@
 //! queue until this runs, so a claim and a chat switch in one event cannot
 //! trim the source.
 use super::*;
+use crate::ui::player_bar::owner::Whose;
 use qiro::ids::ChatId;
 
 impl QiroApp {
     /// Every window's claims, whichever window's state is in place: the
     /// one in place and each chat window slot's.
     pub(super) fn sync_history_holds(&mut self) {
+        let mut player = self.player_chats().collect::<Vec<_>>();
+        if !self.player_is_here() {
+            // Its account runs in the background and keeps the chat there.
+            let away = std::mem::take(&mut player);
+            if let Some(live) = self.client_of(Whose::Player) {
+                live.driver.session.set_history_holds(away);
+            }
+        }
         let holds: Vec<ChatId> = self
             .share
             .forward
@@ -26,13 +35,7 @@ impl QiroApp {
             .into_iter()
             .chain(self.chat_ui.reply().map(|reply| reply.chat_id))
             .chain(self.windows.slot_history_holds())
-            .chain(self.playback.active.chat())
-            .chain(
-                self.playback
-                    .intent
-                    .as_ref()
-                    .and_then(|intent| intent.target.player_chat()),
-            )
+            .chain(player)
             .chain(self.member_list_readers())
             .chain(self.session().into_iter().flat_map(|session| {
                 [session.info_panel_chat(), session.sponsored_report_chat()]

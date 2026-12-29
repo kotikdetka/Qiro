@@ -122,6 +122,9 @@ pub struct ChatPrefs {
     /// Dot commands (`crate::dot_commands`).
     #[serde(default)]
     pub commands: crate::dot_commands::CommandPrefs,
+    /// The look of a screenshot of messages (`crate::message_shot`).
+    #[serde(default)]
+    pub message_shot: crate::message_shot::ShotLook,
     /// Streamer mode (`crate::streamer`).
     #[serde(default)]
     pub streamer: crate::streamer::StreamerPrefs,
@@ -180,6 +183,7 @@ impl Default for ChatPrefs {
             history: crate::kept_history::HistoryPrefs::default(),
             inline: crate::inline_calc::InlinePrefs::default(),
             commands: crate::dot_commands::CommandPrefs::default(),
+            message_shot: crate::message_shot::ShotLook::default(),
             streamer: crate::streamer::StreamerPrefs::default(),
             hide_trending: false,
             track_comments: true,

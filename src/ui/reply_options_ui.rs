@@ -106,8 +106,7 @@ impl QiroApp {
 
     /// Whether the reply's message may be answered in another chat:
     /// tdesktop offers it when the message allows forwarding (not in a
-    /// protected chat) and never from or into secret chats. The message
-    /// menu asks TDLib's `can_be_replied_in_another_chat` instead.
+    /// protected chat) and never from or into secret chats.
     pub(super) fn reply_elsewhere_allowed(&self, chat_id: ChatId, message_id: MessageId) -> bool {
         let Some(session) = self.session() else {
             return false;
@@ -159,19 +158,6 @@ impl QiroApp {
             }
         }
         cx.notify();
-    }
-
-    /// "Reply in Another Chat" from the message menu: reply to the message,
-    /// then ask where.
-    pub(super) fn begin_reply_elsewhere(
-        &mut self,
-        chat_id: ChatId,
-        message_id: MessageId,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.begin_reply_from_message(chat_id, message_id, window, cx);
-        self.open_reply_elsewhere(window, cx);
     }
 
     /// Show the chat chooser for the composer's reply.

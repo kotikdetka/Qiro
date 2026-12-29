@@ -64,28 +64,4 @@ impl QiroApp {
         let docs: Vec<ComposerDoc> = translated.into_iter().chain(original).collect();
         selected_doc(&docs, selected, nth)
     }
-
-    /// Qiro's "Copy with Date and Author": `[dd.MM.yyyy HH:mm] Author: text`.
-    pub(super) fn doc_with_meta(
-        &self,
-        chat: ChatId,
-        message: &HistoryMessage,
-        doc: ComposerDoc,
-    ) -> ComposerDoc {
-        use qiro::telegram::envelope::MessageSender;
-        let session = self.session();
-        let title = |id: i64| Some(session?.chats.get(&id)?.title.clone());
-        let author = match message.sender {
-            Some(MessageSender::User { user_id }) => session
-                .and_then(|s| s.users.get(&user_id))
-                .map(|u| u.display_name()),
-            Some(MessageSender::Chat { chat_id }) => title(chat_id),
-            None => title(chat.0),
-        }
-        .unwrap_or_default();
-        let sent = qiro::local_time::civil_local(i64::from(message.date));
-        let mut out = ComposerDoc::plain(qiro::message_menu::copy_meta(&sent, &author));
-        out.append(doc);
-        out
-    }
 }

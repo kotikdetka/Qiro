@@ -130,6 +130,10 @@ impl PlatformContainers {
                 // web view, and an open menu covers the page with it.
                 .with_no_redirection_bitmap(true)
                 .with_decorations(false)
+                // The hidden resize border would push the layer sideways and
+                // put a second frame next to the window's own.
+                .with_undecorated_shadow(false)
+                .with_resizable(false)
                 .with_skip_taskbar(true)
                 .with_visible(false)
                 .with_owner_window(window.hwnd());

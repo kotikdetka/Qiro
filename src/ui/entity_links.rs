@@ -345,6 +345,7 @@ impl QiroApp {
                 let (file_id, listened, duration) =
                     (voice.file_id, voice.is_listened, voice.duration);
                 let secs = clamp_seek(seconds, duration);
+                self.bring_player_here(cx);
                 self.playback
                     .positions
                     .insert(ChatMessage::new(chat_id, target_id), secs);
@@ -366,6 +367,7 @@ impl QiroApp {
             (MessageContent::Audio(audio), SeekTarget::Audio) => {
                 let (file_id, duration) = (audio.file_id, audio.duration);
                 let secs = clamp_seek(seconds, duration);
+                self.bring_player_here(cx);
                 self.playback
                     .positions
                     .insert(ChatMessage::new(chat_id, target_id), secs);

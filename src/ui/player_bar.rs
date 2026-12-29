@@ -27,6 +27,7 @@ use gpui_kit::component::slider::{SliderEvent, SliderState};
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
+use owner::Whose;
 use qiro::ids::{ChatId, MessageId};
 use qiro::lang::{keys, tr};
 use qiro::media_session::{self, Command, NowPlaying};
@@ -113,7 +114,7 @@ impl QiroApp {
             return meta;
         }
         let message = self
-            .session()
+            .session_of(Whose::Player)
             .and_then(|session| Some((session, self.track_message(chat, id)?)));
         // A saved-music track has no message: its id is the negated file id.
         if id.0 < 0
@@ -258,7 +259,7 @@ impl QiroApp {
         if self.playing_saved_track() {
             return;
         }
-        let deleted = self.session().is_some_and(|session| {
+        let deleted = self.session_of(Whose::Player).is_some_and(|session| {
             !session.chats.contains_key(&key.chat.0)
                 || session
                     .histories
@@ -343,11 +344,18 @@ impl QiroApp {
     /// The track's chat opens at the track in the window that shows it
     /// (`route_chat_open`), so a chat window's track never scrolls the
     /// clicking window's history.
-    /// A SoundCloud track opens «Сейчас играет».
+    /// A SoundCloud track opens «Сейчас играет». A track of another account
+    /// brings that account on screen first.
     pub(super) fn jump_to_playing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.playing_cloud_track() {
             self.open_music_now(window, cx);
             return;
+        }
+        if let Some(account) = self.player_away().cloned() {
+            self.switch_account(&account, "", window, cx);
+            if !self.player_is_here() {
+                return;
+            }
         }
         if self.playing_saved_track() {
             if let Some(owner) = self.saved_track_owner()
@@ -640,6 +648,7 @@ impl QiroApp {
 pub(in crate::ui) mod island;
 mod karaoke;
 mod lyrics_panel;
+pub(in crate::ui) mod owner;
 mod queue;
 pub(in crate::ui) use lyrics_panel::LyricsPanel;
 pub(in crate::ui) use lyrics_panel::{LyricsShown, Words};

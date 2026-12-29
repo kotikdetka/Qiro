@@ -121,6 +121,8 @@ struct Motion {
     settling: bool,
     /// Where each painted row stands, for a click.
     rows: Vec<Row>,
+    /// The middle of the line being sung, from the text's top.
+    sung_at: Option<f32>,
 }
 
 /// One painted row of a line.
@@ -149,6 +151,7 @@ impl Karaoke {
                 laid: None,
                 settling: false,
                 rows: Vec::new(),
+                sung_at: None,
             }),
         }
     }
@@ -157,7 +160,11 @@ impl Karaoke {
     /// `old` stands.
     pub(super) fn in_place_of(old: &Self, lyrics: Lyrics) -> Self {
         let mut new = Self::new(lyrics);
-        if let Ok(old) = old.motion.try_borrow() {
+        // Timed text opens at the line being sung, where the old one stood:
+        // its verses may have come in between.
+        if !(old.lyrics.synced && new.lyrics.synced)
+            && let Ok(old) = old.motion.try_borrow()
+        {
             new.motion.get_mut().scroll = old.scroll;
         }
         new
@@ -166,6 +173,12 @@ impl Karaoke {
     /// The text has not come to rest.
     pub(super) fn settling(&self) -> bool {
         self.motion.try_borrow().is_ok_and(|motion| motion.settling)
+    }
+
+    /// Where the line being sung stood a frame ago, from the text's top;
+    /// `None` for a text without times.
+    pub(super) fn sung_at(&self) -> Option<f32> {
+        self.motion.try_borrow().ok()?.sung_at
     }
 
     /// The player's time between two reports of the engine.
@@ -234,7 +247,7 @@ impl Karaoke {
         let mut font = window.text_style().font();
         font.weight = FontWeight::BOLD;
         let shape = |text: &str, color: Hsla, window: &Window| -> Option<WrappedLine> {
-            let shown: SharedString = if text.is_empty() { "♪" } else { text }.to_owned().into();
+            let shown: SharedString = text.to_owned().into();
             let run = TextRun {
                 len: shown.len(),
                 font: font.clone(),
@@ -300,6 +313,7 @@ impl Karaoke {
         };
         let opening = motion.scroll.is_none();
         motion.scroll = Some(scroll);
+        motion.sung_at = synced.then(|| anchor - scroll + middle(near.unwrap_or(0)));
         motion.settling = (held && synced) || (scroll - target).abs() > 0.1;
         let fade = if still || opening {
             1.
@@ -331,7 +345,7 @@ impl Karaoke {
             if here > height {
                 break;
             }
-            if !synced && line.text.is_empty() {
+            if line.text.is_empty() {
                 continue;
             }
             let weight = motion.weights.get(ix).copied().unwrap_or(0.);

@@ -149,6 +149,11 @@ impl Focusable for QiroApp {
     }
 }
 
+/// An account's media folders with the app's own scratch beside them.
+pub(super) fn with_scratch_roots(primary: Vec<PathBuf>) -> Vec<PathBuf> {
+    qiro::voice::with_capture_root(qiro::animation::with_gif_frame_cache(primary))
+}
+
 impl QiroApp {
     pub fn new(
         window: &mut Window,
@@ -218,7 +223,7 @@ impl QiroApp {
         if primary.is_empty() {
             primary
         } else {
-            qiro::voice::with_capture_root(qiro::animation::with_gif_frame_cache(primary))
+            with_scratch_roots(primary)
         }
     }
 

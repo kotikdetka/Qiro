@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::ui::play_intent::PlayTarget;
+use crate::ui::player_bar::owner::Whose;
 use qiro::lang::{keys, tr, tr_with};
 
 impl QiroApp {
@@ -35,7 +36,7 @@ impl QiroApp {
                     return;
                 };
                 if let Some(play_id) = item.play_file_id {
-                    self.fetch_the_rest(play_id, cx);
+                    self.fetch_the_rest(play_id, Whose::Screen, cx);
                 }
                 self.play_viewer_video(&item, &path, cx);
             }

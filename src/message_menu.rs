@@ -24,9 +24,6 @@ pub mod order {
     pub const REPLY: u8 = 10;
     /// "Reply with timecode" follows Reply on a playing voice message.
     pub const REPLY_TIMECODE: u8 = 11;
-    /// "Reply in Another Chat" is Qiro's own row. A voice message can show it
-    /// together with the timecode row, so it gets its own slot after it.
-    pub const REPLY_ELSEWHERE: u8 = 12;
     pub const COPY_SELECTED: u8 = 13;
     /// "Translate Selected Text" (`ui/translate_ui.rs`).
     pub const TRANSLATE_SELECTED: u8 = 14;
@@ -42,8 +39,6 @@ pub mod order {
     /// [`MediaAction::slot`](super::MediaAction::slot), `MEDIA_SLOTS` wide.
     pub const MEDIA: u8 = 32;
     pub const COPY_TEXT: u8 = 45;
-    /// Qiro's "Copy with Date and Author" follows Copy Text.
-    pub const COPY_WITH_META: u8 = 46;
     pub const COPY_LINK: u8 = 47;
     /// "Translate" (`ui/translate_ui.rs`) follows the copy rows (mokaGram).
     pub const TRANSLATE: u8 = 48;
@@ -52,9 +47,10 @@ pub mod order {
     /// "Send Money" to a TON address follows View in Explorer.
     pub const TON_SEND_MONEY: u8 = 50;
     pub const COPY_POST_LINK: u8 = 51;
-    /// Qiro's "Message Info" follows the post link (`ui/extras/message_info.rs`),
-    /// where mokaGram puts it.
-    pub const MESSAGE_INFO: u8 = 52;
+    /// "Screenshot Messages" follows the post link (`ui/message_shot/`).
+    pub const SCREENSHOT: u8 = 52;
+    /// A game's link is not a post link: its own row.
+    pub const GAME_LINK: u8 = 53;
     /// Qiro's "What Changed" of an edited message (`ui/extras/what_changed.rs`).
     pub const WHAT_CHANGED: u8 = 54;
     pub const FORWARD: u8 = 55;
@@ -468,15 +464,6 @@ pub fn copy_link_label(is_channel: bool) -> &'static str {
     }
 }
 
-/// What Qiro's "Copy with Date and Author" puts before the text:
-/// `[dd.MM.yyyy HH:mm] Author: ` (`CopyWithAuthor`).
-pub fn copy_meta(sent: &CivilTime, author: &str) -> String {
-    format!(
-        "[{:02}.{:02}.{} {:02}:{:02}] {author}: ",
-        sent.day, sent.month, sent.year, sent.hour, sent.minute
-    )
-}
-
 /// "Add Fact Check" or, once one exists, "Edit Fact Check"
 /// (`lng_context_add_factcheck` / `lng_context_edit_factcheck`).
 pub fn fact_check_label(has_fact_check: bool) -> &'static str {
@@ -562,19 +549,6 @@ pub fn noforwards_text(
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn copy_meta_prefixes_date_and_author() {
-        let sent = crate::local_time::CivilTime {
-            year: 2026,
-            month: 3,
-            day: 7,
-            hour: 9,
-            minute: 5,
-            weekday: 5,
-        };
-        assert_eq!(super::copy_meta(&sent, "Ann"), "[07.03.2026 09:05] Ann: ");
-    }
-
     #[test]
     fn emoji_pack_footer_names_one_pack_or_counts_them() {
         use super::emoji_pack_footer;

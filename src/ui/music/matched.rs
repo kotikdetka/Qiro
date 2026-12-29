@@ -11,7 +11,7 @@ type Song = (String, String);
 #[derive(Default)]
 pub(super) struct Matches {
     /// The latest asked last.
-    songs: Vec<(Song, Fetch<Option<Track>>)>,
+    pub(super) songs: Vec<(Song, Fetch<Option<Track>>)>,
 }
 
 /// The one track of that very name; of several, the one by that artist.
@@ -42,12 +42,16 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) -> Option<Track> {
         let song: Song = (title.trim().into(), artist.trim().into());
-        if song.0.is_empty() || self.demo_session.is_some() {
+        if song.0.is_empty() {
             return None;
         }
+        let demo = self.demo_session.is_some();
         let songs = &mut self.music.matches.songs;
         if let Some((_, answer)) = songs.iter().find(|(known, _)| *known == song) {
             return answer.ready().cloned().flatten();
+        }
+        if demo {
+            return None;
         }
         // A song that got no answer is asked for again when it plays again.
         songs.retain(|(_, answer)| !matches!(answer, Fetch::Failed(_)));

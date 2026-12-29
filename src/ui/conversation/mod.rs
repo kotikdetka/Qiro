@@ -583,6 +583,7 @@ mod conversation_part1;
 mod failed_send;
 pub(super) mod forward_bubbles;
 pub(super) mod header_view;
+mod shot_rows;
 pub(in crate::ui) use header_view::top_bar_button;
 mod history_message_list;
 mod history_reads;

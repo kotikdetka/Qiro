@@ -230,6 +230,10 @@ pub(crate) struct PlaybackUi {
     pub(super) autoplayed_gifs: std::collections::HashSet<ChatMessage>,
     /// A linked `?t=` media timestamp waiting for its message to load.
     pub(super) media_seek: MediaSeek,
+    /// The account the player's tracks, places and queue are of, once it
+    /// left the screen with them (`player_bar::owner`). `None`: always the
+    /// one on screen.
+    pub(super) owner: Option<qiro::ids::AccountKey>,
 }
 
 /// A linked media timestamp: none, or waiting for its message to load. The
@@ -415,6 +419,7 @@ impl PlaybackUi {
             animation: GifPlayback::Idle,
             autoplayed_gifs: Default::default(),
             media_seek: MediaSeek::Idle,
+            owner: None,
         }
     }
 }
@@ -529,16 +534,19 @@ impl super::app::QiroApp {
     }
 }
 
-/// The track, the GIF and the seek bar stop with the account: the engine
-/// is the app's, so it is told to stop, and the stickers of the old rows
-/// stop playing.
+/// The GIFs and stickers of the old rows stop. The track plays on through
+/// a switch of accounts (`player_bar::owner`).
 impl super::on_screen::Farewell for PlaybackUi {
     fn farewell(
         app: &mut super::app::QiroApp,
         _: &mut Window,
         cx: &mut Context<super::app::QiroApp>,
     ) {
-        app.close_player(cx);
+        let account = app
+            .live
+            .as_ref()
+            .map(|live| live.driver.session.account.clone());
+        app.player_outlives_screen(account, cx);
         app.stop_sticker_playback();
     }
 }

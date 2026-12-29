@@ -1,7 +1,7 @@
 //! Asking the services for a song's lyrics, and keeping their answers.
 
 use super::names::{self, Name};
-use super::{Lyrics, parse_words, pick};
+use super::{Lyrics, parse_words, pick, verses, written_in_verses};
 use std::path::Path;
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::Duration;
@@ -18,26 +18,77 @@ const SAME_SECS: f64 = 3.;
 struct Kept {
     seconds: f64,
     lyrics: Lyrics,
+    /// Its verses were looked for; not so in files of earlier versions.
+    #[serde(default)]
+    verses: bool,
 }
 
 /// The best answer so far, told as soon as it comes.
 struct Best<'a> {
-    kept: Mutex<Option<Lyrics>>,
+    found: Mutex<Found>,
     tell: &'a (dyn Fn(&Lyrics) + Sync),
 }
 
+#[derive(Default)]
+struct Found {
+    lyrics: Option<Lyrics>,
+    /// Plain texts written in verses; one of another song fits no line.
+    verses: Vec<String>,
+}
+
+impl Found {
+    /// The lyrics in their verses, as far as those are known.
+    fn divided(&self) -> Option<Lyrics> {
+        let mut lyrics = self.lyrics.clone()?;
+        let best = self
+            .verses
+            .iter()
+            .map(|text| verses::divided(lyrics.lines.clone(), text.lines()))
+            .max_by_key(Vec::len);
+        if let Some(lines) = best {
+            lyrics.lines = lines;
+        }
+        Some(lyrics)
+    }
+}
+
 impl Best<'_> {
+    fn found(&self) -> std::sync::MutexGuard<'_, Found> {
+        self.found.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn offer(&self, lyrics: Lyrics) {
-        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
-        if kept.as_ref().is_none_or(|old| rank(old) < rank(&lyrics)) {
+        let mut found = self.found();
+        if (found.lyrics.as_ref()).is_none_or(|old| rank(old) < rank(&lyrics)) {
+            found.lyrics = Some(lyrics);
+            self.tell(&found);
+        }
+    }
+
+    fn offer_verses(&self, answer: &serde_json::Value) {
+        let mut found = self.found();
+        let before = found.divided();
+        let texts = written_in_verses(answer).map(str::to_string);
+        found.verses.extend(texts);
+        if found.divided() != before {
+            self.tell(&found);
+        }
+    }
+
+    fn tell(&self, found: &Found) {
+        if let Some(lyrics) = found.divided() {
             (self.tell)(&lyrics);
-            *kept = Some(lyrics);
         }
     }
 
     fn timed(&self) -> bool {
-        let kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
-        kept.as_ref().is_some_and(|lyrics| lyrics.synced)
+        let found = self.found();
+        found.lyrics.as_ref().is_some_and(|lyrics| lyrics.synced)
+    }
+
+    /// Nothing more is needed: timed lines, and their verses.
+    fn whole(&self) -> bool {
+        self.timed() && !self.found().verses.is_empty()
     }
 }
 
@@ -64,14 +115,22 @@ pub fn fetch(
     // One file for every length of the song: a player's and a file's own
     // length differ by a moment.
     let path = root.and_then(|root| crate::speech::kept_in(root, "lyrics", title, artist, 0.));
-    if let Some(kept) = path.as_deref().and_then(read_kept)
-        && (kept.seconds - seconds).abs() <= SAME_SECS
-    {
-        return Ok(Some(kept.lyrics));
+    let kept = path
+        .as_deref()
+        .and_then(read_kept)
+        .filter(|kept| (kept.seconds - seconds).abs() <= SAME_SECS);
+    if let Some(kept) = &kept {
+        if kept.verses {
+            return Ok(Some(kept.lyrics.clone()));
+        }
+        early(&kept.lyrics);
     }
     let names = names::candidates(title, artist);
     let best = Best {
-        kept: Mutex::new(None),
+        found: Mutex::new(Found {
+            lyrics: kept.map(|kept| kept.lyrics),
+            verses: Vec::new(),
+        }),
         tell: early,
     };
     let (words, lines) = std::thread::scope(|scope| {
@@ -89,17 +148,25 @@ pub fn fetch(
         (words, lines)
     });
     let found = best
-        .kept
+        .found
         .into_inner()
         .unwrap_or_else(PoisonError::into_inner);
-    let Some(lyrics) = found else {
+    let Some(mut lyrics) = found.divided() else {
         return lines.map(|_| None);
     };
+    let texts = lyrics.lines.iter().map(|line| line.text.as_str());
+    if lyrics.synced && !verses::has_verses(texts) {
+        lyrics.lines = verses::by_pauses(lyrics.lines);
+    }
     // Kept only when no service may have something better.
-    if (rank(&lyrics) == 2 || (words.is_ok() && lines.is_ok()))
+    if ((rank(&lyrics) == 2 && !found.verses.is_empty()) || (words.is_ok() && lines.is_ok()))
         && let Some(path) = path
     {
-        let kept = Kept { seconds, lyrics };
+        let kept = Kept {
+            seconds,
+            lyrics,
+            verses: true,
+        };
         crate::speech::keep_json(&path, &kept, KEEP);
         return Ok(Some(kept.lyrics));
     }
@@ -143,12 +210,14 @@ fn ask_lines(name: &Name, seconds: f64, best: &Best) -> Result<(), String> {
             ("duration", &length),
         ];
         // An error here is the search's to repeat.
-        if let Ok(Some(song)) = ask(&format!("{LINES}/get"), &query, wait)
-            && let Some(lyrics) = pick(&serde_json::Value::Array(vec![song]), seconds)
-        {
-            best.offer(lyrics);
+        if let Ok(Some(song)) = ask(&format!("{LINES}/get"), &query, wait) {
+            let answer = serde_json::Value::Array(vec![song]);
+            best.offer_verses(&answer);
+            if let Some(lyrics) = pick(&answer, seconds) {
+                best.offer(lyrics);
+            }
         }
-        if best.timed() {
+        if best.whole() {
             return Ok(());
         }
     }
@@ -156,9 +225,11 @@ fn ask_lines(name: &Name, seconds: f64, best: &Best) -> Result<(), String> {
     if !name.artist.is_empty() {
         query.push(("artist_name", names::lead(&name.artist)));
     }
-    let answer = ask(&format!("{LINES}/search"), &query, wait)?;
-    if let Some(lyrics) = answer.and_then(|answer| pick(&answer, seconds)) {
-        best.offer(lyrics);
+    if let Some(answer) = ask(&format!("{LINES}/search"), &query, wait)? {
+        best.offer_verses(&answer);
+        if let Some(lyrics) = pick(&answer, seconds) {
+            best.offer(lyrics);
+        }
     }
     Ok(())
 }
@@ -226,11 +297,17 @@ mod tests {
         };
         Lyrics {
             synced,
-            lines: vec![LyricLine {
-                text: "oh".into(),
-                words: if words { vec![word] } else { Vec::new() },
-                ..LyricLine::default()
-            }],
+            lines: ["ah", "oh"]
+                .map(|text| LyricLine {
+                    text: text.into(),
+                    words: if words {
+                        vec![word.clone()]
+                    } else {
+                        Vec::new()
+                    },
+                    ..LyricLine::default()
+                })
+                .into(),
         }
     }
 
@@ -243,14 +320,17 @@ mod tests {
             }
         };
         let best = Best {
-            kept: Mutex::new(None),
+            found: Mutex::default(),
             tell: &tell,
         };
         for (synced, words) in [(false, false), (true, true), (true, false), (true, true)] {
             best.offer(lyrics(synced, words));
         }
-        assert!(best.timed());
-        assert_eq!(told.into_inner().ok(), Some(vec![0, 2]));
+        assert!(best.timed() && !best.whole());
+        // The verses of the plain text come to the words told already.
+        best.offer_verses(&serde_json::json!([{ "plainLyrics": "ah\n\noh" }]));
+        assert!(best.whole());
+        assert_eq!(told.into_inner().ok(), Some(vec![0, 2, 2]));
     }
 
     #[test]
@@ -260,6 +340,7 @@ mod tests {
         let kept = Kept {
             seconds: 180.,
             lyrics: lyrics(true, true),
+            verses: true,
         };
         crate::speech::keep_json(&path, &kept, KEEP);
         let got = fetch(Some(&root), "Song", "Someone", 181.4, &|_| {});

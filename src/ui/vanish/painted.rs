@@ -61,6 +61,14 @@ pub(super) fn painted_now(id: ChatMessage) -> Option<Painted> {
     (latest == Some(frame)).then_some(bounds)
 }
 
+/// Whether `at` is on the row but outside the bubble painted in it. A row
+/// with no bubble (a service line) has no beside.
+pub(in crate::ui) fn beside_bubble(id: ChatMessage, at: Point<Pixels>) -> bool {
+    painted_now(id)
+        .and_then(|(_, bubble)| bubble)
+        .is_some_and(|bubble| !bubble.contains(&at))
+}
+
 /// The window `closed` went: its frame counter and the rows painted in it
 /// are of no use any more (one entry per window ever shown would stay).
 pub(in crate::ui) fn window_closed(closed: WindowId) {

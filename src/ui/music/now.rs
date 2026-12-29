@@ -143,8 +143,12 @@ impl QiroApp {
         };
         // The words stand beside the cover, or under it in a narrow page;
         // with none the cover has the page to itself and says how they do.
+        let mut sung_at = None;
         let (words, status) = match self.lyrics_column(cx) {
-            Some((text, Words::There)) => (Some(text), None),
+            Some((text, Words::There(at))) => {
+                sung_at = at;
+                (Some(text), None)
+            }
             // No words to come: what plays next has their place.
             Some((text, Words::Missing))
                 if self.music.side == Side::Closed && self.cloud_plays_on() =>
@@ -177,12 +181,39 @@ impl QiroApp {
         } else {
             (0., 0.)
         };
+        // At the line being sung; in the corner while there is none.
+        let half = comments::ROW_H / 2.;
+        let middle = match sung_at {
+            Some(at) => (top + at).clamp(top + half, (height - half).max(top + half)),
+            None => 8. + half,
+        };
+        let right = 8. + if width >= WIDE { 24. } else { 0. };
+        // The words end before the comments' place, whether or not somebody
+        // is there now, so a line neither runs under them nor wraps anew.
+        let words_right = match playing.track {
+            Some(_) => right + comments::ROW_W + 8.,
+            None => right - 8.,
+        };
+        let comments = playing
+            .track
+            .as_ref()
+            .and_then(|track| self.track_comments(track, width - right - 8., middle - half, cx));
+        let glow = self.music_glow(if cx.theme().is_dark() { 0.45 } else { 0.16 });
         div()
             .size_full()
             .relative()
             .when(place.side >= 96., |page| {
                 page.child(
                     self.big_cover(&playing, place.side, cx)
+                        .when_some(glow, |cover, color| {
+                            cover.shadow(vec![BoxShadow {
+                                color,
+                                offset: point(px(0.), px(0.)),
+                                blur_radius: px(place.side * 0.3),
+                                spread_radius: px(place.side * 0.06),
+                                inset: false,
+                            }])
+                        })
                         .absolute()
                         .left(px(place.left))
                         .top(px(place.top)),
@@ -204,27 +235,25 @@ impl QiroApp {
                     .absolute()
                     .left(px(left))
                     .top(px(top))
-                    .right(px(if width >= WIDE { 24. } else { 0. }))
+                    .right(px(words_right))
                     .bottom_0()
                     .opacity(t)
-                    .rounded(px(22.))
-                    .clip_rounded()
-                    .bg(palette::deep(self.music_colors()))
-                    .child(self.lyrics_ground())
                     .flex()
                     .flex_col()
                     .child(words)
+            }))
+            .children(comments.map(|row| {
+                div()
+                    .absolute()
+                    .right(px(right))
+                    .top(px(middle - half))
+                    .child(row)
             }))
             .into_any_element()
     }
 
     fn big_cover(&mut self, playing: &Playing, side: f32, cx: &mut Context<Self>) -> Div {
         let height = side * COVER_RATIO;
-        // Clear of the spinner in the other corner.
-        let comments = playing
-            .track
-            .as_ref()
-            .and_then(|track| self.track_comments(track, side - 24. - 56., cx));
         let links = playing.track.as_ref().map(|track| {
             self.artist_links(
                 "music-now-artist",
@@ -309,7 +338,6 @@ impl QiroApp {
                             .child(crate::ui::bidi_line::one_line_plain(playing.artist.clone())),
                     }),
             )
-            .children(comments.map(|row| div().absolute().top(px(16.)).left(px(24.)).child(row)))
             .when(playing.loading, |cover| {
                 cover.child(
                     div()

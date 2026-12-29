@@ -101,7 +101,9 @@ impl QiroApp {
         }
         let client = self.music_client()?;
         let asked = url.to_string();
-        let task = self.spawn_screen(cx, async move |this, cx| {
+        // screen-scope: a cover belongs to no account, and the music outlives
+        // the screen.
+        let task = Self::spawn_app(cx, async move |this, cx| {
             let address = asked.clone();
             let path = cx
                 .background_spawn(async move { fetch(&client, &address) })

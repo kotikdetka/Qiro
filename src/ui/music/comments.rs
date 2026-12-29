@@ -1,12 +1,13 @@
-//! SoundCloud's comments over the cover, each at its second of the track
-//! (mokaGram's `TimedComments`): a row of round avatars, the newest first.
-//! Pointing at one shows what it says; a click goes to its second.
+//! SoundCloud's comments beside the words, each at its second of the track:
+//! a row of round avatars at the right edge, at
+//! the line being sung, the newest first. Pointing at one shows what it says;
+//! a click goes to its second.
 //!
 //! Where a comment stands and how much it shows come from the track's
 //! position alone, so a seek needs no upkeep.
 use super::*;
+use crate::ui::surface_reveal;
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::FluentBuilder as _;
 use qiro::soundcloud::{Comment, CommentPage};
 
@@ -16,13 +17,27 @@ const STAYS_MS: f64 = 7000.;
 const FADE_MS: f64 = 200.;
 const AVATAR: f32 = 28.;
 const STEP: f32 = 32.;
-/// Comments asked for ahead of the music, for the marks on the bar.
-const AHEAD: usize = 400;
-/// Marks closer than this on the bar stand as one.
-const MARK_GAP: f32 = 10.;
-const MARK: f32 = 6.;
-/// Comments a crowded place's card names.
-const NAMED: usize = 5;
+/// Avatars side by side; the last stands for all the rest.
+const PLACES: usize = 3;
+pub(super) const ROW_W: f32 = STEP * PLACES as f32;
+pub(super) const ROW_H: f32 = 32.;
+const CARD_W: f32 = 360.;
+
+/// The place of the row under the pointer, and which of the comments it
+/// stands for is being read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Pointed {
+    place: usize,
+    nth: usize,
+}
+
+/// What a comment's card says.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct CommentCard {
+    comment: Comment,
+    /// Which one it is, of how many in its place.
+    turn: Option<(usize, usize)>,
+}
 
 /// The comments of one track, as far as they were asked for.
 #[derive(Default)]
@@ -33,6 +48,7 @@ pub(super) struct Comments {
     list: Vec<Comment>,
     /// The page after `list`; ready with `None` when that was the last.
     more: Fetch<Option<String>>,
+    pointed: Option<Pointed>,
 }
 
 impl Comments {
@@ -42,6 +58,7 @@ impl Comments {
             track: track.into(),
             list,
             more: Fetch::Ready(None),
+            pointed: None,
         }
     }
 
@@ -60,12 +77,11 @@ impl Comments {
     fn wanted(&self, now_ms: f64) -> Option<Option<String>> {
         match &self.more {
             Fetch::Idle => Some(None),
-            Fetch::Ready(Some(next)) => (self.list.len() < AHEAD
-                || self
-                    .list
-                    .last()
-                    .is_none_or(|last| last.at_ms as f64 <= now_ms + STAYS_MS))
-            .then(|| Some(next.clone())),
+            Fetch::Ready(Some(next)) => self
+                .list
+                .last()
+                .is_none_or(|last| last.at_ms as f64 <= now_ms + STAYS_MS)
+                .then(|| Some(next.clone())),
             Fetch::Ready(None) | Fetch::Loading { .. } | Fetch::Failed(_) => None,
         }
     }
@@ -88,22 +104,14 @@ fn shown(list: &[Comment], now_ms: f64) -> Vec<(&Comment, f32)> {
         .collect()
 }
 
-/// The comments as marks on a line `width` wide: those of one place
-/// together.
-fn marks(list: &[Comment], duration_ms: f64, width: f32) -> Vec<(f32, Vec<Comment>)> {
-    let mut marks: Vec<(f32, Vec<Comment>)> = Vec::new();
-    for comment in list {
-        let at = (comment.at_ms as f64 / duration_ms) as f32;
-        // Left past the end, as after the track was cut.
-        if !(0. ..=1.).contains(&at) {
-            continue;
-        }
-        match marks.last_mut() {
-            Some((first, group)) if (at - *first) * width < MARK_GAP => group.push(comment.clone()),
-            _ => marks.push((at, vec![comment.clone()])),
-        }
+/// Who stands where in the row: each by itself while there is room.
+fn places(mut up: Vec<Comment>) -> Vec<Vec<Comment>> {
+    let rest = up.split_off(up.len().min(PLACES - 1));
+    let mut places: Vec<Vec<Comment>> = up.into_iter().map(|comment| vec![comment]).collect();
+    if !rest.is_empty() {
+        places.push(rest);
     }
-    marks
+    places
 }
 
 impl QiroApp {
@@ -126,110 +134,80 @@ impl QiroApp {
         Some(now_ms)
     }
 
-    /// A mark on the progress line for each place somebody commented; the
-    /// line is `width` wide, or close to it.
-    pub(super) fn comment_marks(
-        &mut self,
-        track: Option<&Track>,
-        duration: f64,
-        width: f32,
-        cx: &mut Context<Self>,
-    ) -> Vec<AnyElement> {
-        let Some(track) = track.filter(|_| duration > 0.) else {
-            return Vec::new();
-        };
-        if self.follow_comments(track, cx).is_none() {
-            return Vec::new();
-        }
-        let color = self.music_theme(cx).foreground;
-        marks(&self.music.comments.list, duration * 1000., width)
-            .into_iter()
-            .filter_map(|(at, group)| {
-                let first = group.first()?;
-                let (id, secs) = (first.id.clone(), first.at_ms as f64 / 1000.);
-                let label = format!("{}: {}", first.author, first.text);
-                Some(
-                    div()
-                        .id(SharedString::from(format!("music-mark-{id}")))
-                        .absolute()
-                        .left(relative(at))
-                        .top_0()
-                        .bottom_0()
-                        .ml(px(-MARK_GAP / 2.))
-                        .w(px(MARK_GAP))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .occlude()
-                        .cursor_pointer()
-                        .role(Role::Button)
-                        .aria_label(SharedString::from(label))
-                        .tooltip(move |window, cx| {
-                            let card = group.clone();
-                            Tooltip::element(move |_, cx| comment_card(&card, cx)).build(window, cx)
-                        })
-                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            cx.stop_propagation();
-                            this.seek_active_to(secs, cx);
-                        }))
-                        .child(div().size(px(MARK)).rounded_full().bg(color.opacity(0.55)))
-                        .with_animation(
-                            SharedString::from(format!("music-mark-in-{id}")),
-                            Animation::new(std::time::Duration::from_millis(200)),
-                            |mark, t| {
-                                mark.opacity(if crate::ui::motion::interface_animations_off() {
-                                    1.
-                                } else {
-                                    t
-                                })
-                            },
-                        )
-                        .into_any_element(),
-                )
-            })
-            .collect()
-    }
-
-    /// The row for a place `width` wide, or nothing while nobody has said
-    /// anything here.
+    /// The row, `ROW_W` by `ROW_H`, or nothing while nobody has said anything
+    /// here. A card is at most `wide` and goes over the row, or under it with
+    /// less than it needs of the `above`.
     pub(super) fn track_comments(
         &mut self,
         track: &Track,
-        width: f32,
+        wide: f32,
+        above: f32,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let now_ms = self.follow_comments(track, cx)?;
-        let up: Vec<(Comment, f32)> = shown(&self.music.comments.list, now_ms)
-            .into_iter()
-            .map(|(comment, presence)| (comment.clone(), presence))
-            .collect();
-        if up.iter().any(|(_, presence)| *presence < 1.) && self.is_playing() {
+        let (mut strength, mut up) = (Vec::new(), Vec::new());
+        for (comment, presence) in shown(&self.music.comments.list, now_ms) {
+            strength.push(presence);
+            up.push(comment.clone());
+        }
+        if strength.iter().any(|presence| *presence < 1.) && self.is_playing() {
             self.request_app_tick(60, cx);
         }
-        let places = ((width / STEP) as usize).max(1);
-        let alone = if up.len() > places {
-            places - 1
-        } else {
-            up.len()
-        };
-        let mut left = 0.;
-        let mut row = div().relative().w(px(width)).h(px(AVATAR + 4.));
-        for (comment, presence) in up.iter().take(alone) {
-            row =
-                row.child(self.comment_avatar(std::slice::from_ref(comment), left, *presence, cx));
+        let places = places(up);
+        let card = self.music.comments.pointed.and_then(|pointed| {
+            let group = places.get(pointed.place)?;
+            let nth = pointed.nth.min(group.len().saturating_sub(1));
+            Some(CommentCard {
+                comment: group.get(nth)?.clone(),
+                turn: (group.len() > 1).then_some((nth + 1, group.len())),
+            })
+        });
+        if card.is_none() {
+            self.music.comments.pointed = None;
+        }
+        let now = surface_reveal::now();
+        let animate = surface_reveal::animate(cx);
+        let presence = &mut self.frame.surfaces.music_comment;
+        let card = presence.follow(card, 0, animate, now);
+        if presence.moving(now) {
+            self.request_app_tick(60, cx);
+        }
+        if places.is_empty() && card.is_none() {
+            return None;
+        }
+        let mut row = div().relative().w(px(ROW_W)).h(px(ROW_H));
+        let mut left = 2.;
+        for (place, group) in places.iter().enumerate() {
+            let presence = if group.len() > 1 {
+                1.
+            } else {
+                strength.get(place).copied().unwrap_or(1.)
+            };
+            row = row.child(self.comment_avatar(place, group, left, presence, cx));
             // The ones after it give way as it grows.
             left += STEP * presence;
         }
-        let rest: Vec<Comment> = up
-            .into_iter()
-            .skip(alone)
-            .map(|(comment, _)| comment)
-            .collect();
-        if !rest.is_empty() {
-            row = row.child(self.comment_avatar(&rest, left, 1., cx));
-        }
-        Some(row.into_any_element())
+        let card = card.map(|drawn| {
+            let width = CARD_W.min(wide);
+            let card = self.comment_card(&drawn.value, cx);
+            // As tall as the text could make it.
+            let letters = drawn.value.comment.text.chars().count() as f32;
+            let tall = 72. + 18. * (letters * 7. / (width - 32.).max(1.)).ceil().min(12.);
+            div()
+                .absolute()
+                .right_0()
+                .w(px(width))
+                .opacity(drawn.shown)
+                .map(|place| {
+                    if above >= tall + 8. {
+                        place.bottom(px(ROW_H + 8.))
+                    } else {
+                        place.top(px(ROW_H + 8.))
+                    }
+                })
+                .child(card)
+        });
+        Some(row.children(card).into_any_element())
     }
 
     fn ask_comments(&mut self, next: Option<String>, cx: &mut Context<Self>) {
@@ -252,33 +230,25 @@ impl QiroApp {
         self.music.comments.more = Fetch::Loading { _task: task };
     }
 
-    /// The first of `group` as an avatar, with the count when it stands for
-    /// more than itself.
-    fn comment_avatar(
-        &mut self,
-        group: &[Comment],
-        left: f32,
-        presence: f32,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let Some(first) = group.first() else {
-            return div().into_any_element();
-        };
-        let picture = self.music_cover(&first.avatar, cx);
+    /// The picture of who wrote `comment`, or the first letter of the name.
+    fn comment_face(&mut self, comment: &Comment, cx: &mut Context<Self>) -> AnyElement {
+        let picture = self.music_cover(&comment.avatar, cx);
         let theme = cx.theme();
-        let face = match picture {
+        match picture {
             Some(path) => img(crate::ui::image_budget::sized_media(
                 &path,
                 (px(AVATAR), px(AVATAR)),
                 None,
                 crate::ui::image_budget::Fit::Cover,
             ))
-            .size_full()
+            .size(px(AVATAR))
+            .flex_none()
             .rounded_full()
             .object_fit(ObjectFit::Cover)
             .into_any_element(),
             None => div()
-                .size_full()
+                .size(px(AVATAR))
+                .flex_none()
                 .rounded_full()
                 .bg(theme.primary)
                 .text_color(theme.primary_foreground)
@@ -288,38 +258,80 @@ impl QiroApp {
                 .items_center()
                 .justify_center()
                 .children(
-                    first
+                    comment
                         .author
                         .chars()
                         .next()
                         .map(|c| c.to_uppercase().to_string()),
                 )
                 .into_any_element(),
+        }
+    }
+
+    /// The first of `group` as an avatar, with the count when it stands for
+    /// more than itself: the wheel goes through them.
+    fn comment_avatar(
+        &mut self,
+        place: usize,
+        group: &[Comment],
+        left: f32,
+        presence: f32,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let nth = match self.music.comments.pointed {
+            Some(pointed) if pointed.place == place => {
+                pointed.nth.min(group.len().saturating_sub(1))
+            }
+            _ => 0,
         };
+        let Some(first) = group.get(nth) else {
+            return div().into_any_element();
+        };
+        let face = self.comment_face(first, cx);
+        let theme = cx.theme();
         let count = match group.len() {
             0 | 1 => None,
             2..=99 => Some(group.len().to_string()),
             _ => Some("99+".to_string()),
         };
-        let (at, card) = (first.at_ms as f64 / 1000., group.to_vec());
+        let (at, many) = (first.at_ms as f64 / 1000., group.len());
         div()
-            .id(SharedString::from(format!("music-comment-{}", first.id)))
+            .id(("music-comment", place))
             .absolute()
-            .top(px(4.))
+            .top(px((ROW_H - AVATAR) / 2.))
             .left(px(left))
             .size(px(AVATAR))
             .rounded_full()
             .opacity(presence)
+            .occlude()
             .cursor_pointer()
             .role(Role::Button)
             .aria_label(SharedString::from(format!(
                 "{}: {}",
                 first.author, first.text
             )))
-            .tooltip(move |window, cx| {
-                let card = card.clone();
-                Tooltip::element(move |_, cx| comment_card(&card, cx)).build(window, cx)
-            })
+            .on_hover(cx.listener(move |this, over: &bool, _, cx| {
+                let pointed = &mut this.music.comments.pointed;
+                if *over {
+                    *pointed = Some(Pointed { place, nth: 0 });
+                } else if pointed.is_some_and(|pointed| pointed.place == place) {
+                    *pointed = None;
+                }
+                cx.notify();
+            }))
+            .on_scroll(cx.listener(move |this, event: &ScrollEvent, _, cx| {
+                cx.stop_propagation();
+                let down = event.delta.pixel_delta(px(18.)).y;
+                if many < 2 || down == px(0.) {
+                    return;
+                }
+                let step = if down < px(0.) { 1 } else { many - 1 };
+                this.music.comments.pointed = Some(Pointed {
+                    place,
+                    nth: (nth + step) % many,
+                });
+                cx.notify();
+            }))
             .on_click(cx.listener(move |this, _, _, cx| {
                 cx.stop_propagation();
                 this.seek_active_to(at, cx);
@@ -329,14 +341,14 @@ impl QiroApp {
                 avatar.child(
                     div()
                         .absolute()
-                        .top(px(-4.))
-                        .right(px(-6.))
+                        .bottom(px(-2.))
+                        .right(px(-2.))
                         .h(px(16.))
                         .min_w(px(16.))
-                        .px(px(4.))
+                        .px(px(3.))
                         .rounded_full()
-                        .bg(theme.primary)
-                        .text_color(theme.primary_foreground)
+                        .bg(theme.background)
+                        .text_color(theme.foreground)
                         .text_size(px(10.))
                         .line_height(px(16.))
                         .text_center()
@@ -345,46 +357,48 @@ impl QiroApp {
             })
             .into_any_element()
     }
-}
 
-/// Who says what, and at which second.
-fn comment_card(group: &[Comment], cx: &App) -> Div {
-    let muted = cx.theme().muted_foreground;
-    div()
-        .max_w(px(320.))
-        .flex()
-        .flex_col()
-        .gap(px(8.))
-        .children(group.iter().take(NAMED).map(|comment| {
-            div()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .flex()
-                        .gap(px(8.))
-                        .child(
-                            div()
-                                .min_w_0()
-                                .truncate()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(crate::ui::bidi_line::one_line_plain(
-                                    comment.author.clone(),
-                                )),
-                        )
-                        .child(div().flex_none().text_color(muted).child(
-                            qiro::voice::format_voice_duration((comment.at_ms / 1000) as i32),
-                        )),
-                )
-                .child(div().line_clamp(6).child(comment.text.clone()))
-        }))
-        .when(group.len() > NAMED, |card| {
-            card.child(
+    /// Who says what, and at which second.
+    fn comment_card(&mut self, card: &CommentCard, cx: &mut Context<Self>) -> Div {
+        let comment = &card.comment;
+        let face = self.comment_face(comment, cx);
+        let theme = cx.theme();
+        let author = match card.turn {
+            Some((nth, of)) => format!("{} · {nth}/{of}", comment.author),
+            None => comment.author.clone(),
+        };
+        div()
+            .p(px(16.))
+            .rounded(px(22.))
+            .bg(theme.popover)
+            .text_color(theme.popover_foreground)
+            .shadow(crate::ui::chrome::frames::card_shadow(theme))
+            .text_size(px(13.))
+            .line_height(px(18.))
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .child(
                 div()
-                    .text_color(muted)
-                    .child(format!("+{}", group.len() - NAMED)),
+                    .h(px(AVATAR))
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(face)
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(crate::ui::bidi_line::one_line_plain(author)),
+                    )
+                    .child(div().flex_none().text_color(theme.muted_foreground).child(
+                        qiro::voice::format_voice_duration((comment.at_ms / 1000) as i32),
+                    )),
             )
-        })
+            .child(div().line_clamp(12).child(comment.text.clone()))
+    }
 }
 
 #[cfg(test)]
@@ -428,30 +442,23 @@ mod tests {
             next: next.map(str::to_string),
         };
         comments.take(page(&[1, 2], Some("more")));
-        assert_eq!(comments.wanted(0.), Some(Some("more".into())));
-        let many: Vec<u32> = (1..=AHEAD as u32).collect();
-        comments.take(page(&many, Some("rest")));
         assert_eq!(comments.wanted(0.), None);
-        assert_eq!(
-            comments.wanted(AHEAD as f64 * 10_000.),
-            Some(Some("rest".into()))
-        );
+        assert_eq!(comments.wanted(12_000.), None);
+        assert_eq!(comments.wanted(13_000.), Some(Some("more".into())));
         comments.take(page(&[2, 3], None));
-        assert_eq!(comments.list.len(), AHEAD);
+        assert_eq!(comments.list.len(), 3);
         assert_eq!(comments.wanted(f64::MAX), None);
     }
 
     #[test]
-    fn close_comments_share_a_mark() {
-        let list = [
-            comment(1, 0),
-            comment(2, 500),
-            comment(3, 50_000),
-            comment(4, 200_000),
-        ];
-        let marks = marks(&list, 100_000., 400.);
-        let sizes: Vec<usize> = marks.iter().map(|(_, group)| group.len()).collect();
-        assert_eq!(sizes, [2, 1]);
-        assert_eq!(marks.last().map(|(at, _)| *at), Some(0.5));
+    fn the_third_place_stands_for_all_the_rest() {
+        let sizes = |count: u32| {
+            let up = (0..count).map(|id| comment(id, 0)).collect();
+            places(up).iter().map(Vec::len).collect::<Vec<_>>()
+        };
+        assert!(sizes(0).is_empty());
+        assert_eq!(sizes(2), [1, 1]);
+        assert_eq!(sizes(3), [1, 1, 1]);
+        assert_eq!(sizes(7), [1, 1, 5]);
     }
 }

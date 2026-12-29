@@ -142,6 +142,8 @@ impl QiroApp {
             // and their public data being polled behind the lock screen.
             app.widgets_left_window(app.windows.scope);
         });
+        // The hidden window a screenshot of messages is drawn in.
+        self.close_every_message_shot(cx);
         // A clip parked to play goes with the clips; a voice note or song
         // parked for its download plays on, as tdesktop's player does.
         self.drop_play_intents_for_lock();

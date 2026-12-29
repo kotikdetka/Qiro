@@ -75,7 +75,8 @@ impl QiroApp {
                         .at(event.position)
                         .filter(|tile| menu_ids.contains(tile))
                         .unwrap_or(first);
-                    this.open_message_menu(
+                    this.open_row_menu(
+                        first,
                         MessageMenuState {
                             chat_id: chat,
                             message_id,

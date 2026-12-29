@@ -559,6 +559,7 @@ impl QiroApp {
         // lock too, as tdesktop's player plays on while locked; the lock
         // dropped the parked clips.
         self.resume_play_intent(cx);
+        self.tend_player_away(cx);
         if let Some(live) = self.live.as_mut() {
             live.driver.download_wanted_ranges();
         }

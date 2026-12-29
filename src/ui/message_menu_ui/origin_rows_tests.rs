@@ -11,7 +11,7 @@ use crate::ui::shell::QiroShell;
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext, Entity, Focusable, TestAppContext, VisualTestContext, point, px, size};
-use qiro::ids::{ChatId, MessageId};
+use qiro::ids::{ChatId, ChatMessage, MessageId};
 use qiro::lang::{keys, tr};
 
 fn new_app(cx: &mut TestAppContext) -> (Entity<QiroApp>, VisualTestContext) {
@@ -81,6 +81,43 @@ fn open_menu_on(
                 window,
                 cx,
             );
+        });
+    });
+    frames(cx);
+}
+
+#[gpui_kit::test]
+fn a_right_click_beside_the_bubble_offers_only_select(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx);
+    let vcx = &mut vcx;
+    let id = MessageId(71);
+    // Paints the chat.
+    open_menu_on(&app, vcx, TIMES_CHAT, id);
+    assert!(has(vcx, "menu-reply") && has(vcx, "menu-select"));
+    let (row, bubble) = crate::ui::vanish::painted(ChatMessage::new(TIMES_CHAT, id)).unwrap();
+    let bubble = bubble.unwrap();
+    let beside = point((bubble.right() + row.right()) / 2., bubble.center().y);
+    for (at, whole) in [(beside, false), (bubble.center(), true)] {
+        open_row_menu_at(&app, vcx, id, at);
+        assert!(has(vcx, "menu-select"));
+        assert_eq!(has(vcx, "menu-reply"), whole);
+    }
+}
+
+fn open_row_menu_at(
+    app: &Entity<QiroApp>,
+    cx: &mut VisualTestContext,
+    id: MessageId,
+    position: gpui_kit::Point<gpui_kit::Pixels>,
+) {
+    cx.update(|window, cx| {
+        app.update(cx, |app, cx| {
+            let menu = MessageMenuState {
+                chat_id: TIMES_CHAT,
+                message_id: id,
+                position,
+            };
+            app.open_row_menu(id, menu, window, cx);
         });
     });
     frames(cx);

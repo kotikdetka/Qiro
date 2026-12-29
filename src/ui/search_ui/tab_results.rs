@@ -244,6 +244,7 @@ impl QiroApp {
         let edge = if duration.is_some() { 48. } else { 40. };
         // The song in the player: its mark on the cover, its name in accent.
         let now = is_song
+            && self.player_is_here()
             && self.active_playback_kind() == PlaybackKind::Audio
             && self.active_playback_key() == Some(ChatMessage::new(chat_id, message_id));
         let (loading, playing) = (self.waits_for_sound(), self.is_playing());

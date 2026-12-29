@@ -1,8 +1,8 @@
 //! The lyrics panel: Qiro's column of timed lyrics beside the chat
 //! (`qiro/music/qiro_lyrics_ui.cpp`, `LyricsPanel`): 340 wide, a
 //! 56-high head with the title, the artist and a close button, then the
-//! lines in bold 24/32 (`karaoke.rs`). The surface takes the cover's
-//! colours (`music::palette`), the words on it are white. The text
+//! lines in bold 24/32 (`karaoke.rs`). The surface is the cover,
+//! blurred (`music::palette`), the words on it are white. The text
 //! comes from `qiro::lyrics`; when the services have none, or have it
 //! without times, the song itself is listened to on this device
 //! (`qiro::speech`).
@@ -14,7 +14,6 @@ use crate::ui::audio::{CancelOnDrop, speech_sound};
 use crate::ui::chrome::frame::ConversationFrame;
 use crate::ui::conversation::header_view::HEADER_HEIGHT;
 use crate::ui::motion::Glide;
-use crate::ui::music::palette;
 use crate::ui::surface_reveal;
 use qiro::ids::ChatMessage;
 use qiro::lyrics::Lyrics;
@@ -82,9 +81,10 @@ pub(in crate::ui) struct LyricsShown {
 }
 
 /// How the words of what plays do.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(in crate::ui) enum Words {
-    There,
+    /// With the middle of the line being sung, from their top.
+    There(Option<f32>),
     Coming,
     Missing,
 }
@@ -104,15 +104,17 @@ impl QiroApp {
     #[cfg(feature = "demo-capture")]
     pub(in crate::ui) fn demo_lyrics(&mut self, at_ms: Option<u64>) {
         use qiro::lyrics::{LyricLine, LyricWord};
-        const LINES: [&str; 11] = [
+        const LINES: [&str; 13] = [
             "Город уснул, и гаснут окна",
             "Только фонари не спят",
             "Я иду вдоль тихой набережной",
             "И считаю всё подряд",
+            "",
             "Огни на той стороне реки",
             "Горят, как будто ждут меня",
             "И ветер носит обрывки песен",
             "Которых не помню я",
+            "",
             "Останься до первого света",
             "Останься, пока не рассвело",
             "Пусть будет одно только лето",
@@ -125,8 +127,11 @@ impl QiroApp {
         let synced = at_ms.is_some();
         let start = at_ms
             .unwrap_or(0)
-            .saturating_sub(LINE_MS * 4 + WORD_MS * 5 / 2);
+            .saturating_sub(LINE_MS * 5 + WORD_MS * 5 / 2);
         let lines = (0_u64..).zip(LINES).map(|(line, text)| {
+            if text.is_empty() {
+                return LyricLine::default();
+            }
             let at_ms = start + line * LINE_MS;
             let (mut from, mut words) = (0, Vec::new());
             for (word, part) in (0_u64..).zip(text.split(' ')) {
@@ -486,7 +491,8 @@ impl QiroApp {
         })
     }
 
-    /// The words, white on the cover's deep colours, or how they are doing.
+    /// The words, in the page's ink or white beside a chat, or how they are
+    /// doing.
     fn lyrics_body(
         &mut self,
         text: &LyricsText,
@@ -494,11 +500,12 @@ impl QiroApp {
         stage: Stage,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let ink = gpui_kit::white();
-        let muted = if stage.big {
-            self.music_theme(cx).muted_foreground
+        let (ink, muted, ground) = if stage.big {
+            let theme = self.music_theme(cx);
+            (theme.foreground, theme.muted_foreground, theme.background)
         } else {
-            ink.opacity(0.7)
+            let ink = gpui_kit::white();
+            (ink, ink.opacity(0.7), gpui_kit::black().opacity(0.7))
         };
         let (found, heard) = match text {
             LyricsText::Loading => {
@@ -562,7 +569,6 @@ impl QiroApp {
         if times.moving(now) {
             self.request_animation_tick(60, cx);
         }
-        let ground = palette::deep(self.music_colors());
         div()
             .relative()
             .flex_1()
@@ -607,9 +613,8 @@ impl QiroApp {
         }
         let shown = self.lyrics_shown(cx)?;
         let there = match shown.text {
-            LyricsText::Done(Found::Text(_)) | LyricsText::Hearing(Found::Text(_), _) => {
-                Words::There
-            }
+            LyricsText::Done(Found::Text(ref song))
+            | LyricsText::Hearing(Found::Text(ref song), _) => Words::There(song.sung_at()),
             LyricsText::Loading | LyricsText::Hearing(..) => Words::Coming,
             LyricsText::Done(_) => Words::Missing,
         };
@@ -730,7 +735,6 @@ impl QiroApp {
                         .flex_col()
                         .rounded(px(22.))
                         .clip_rounded()
-                        .bg(palette::deep(self.music_colors()))
                         .shadow(shadow)
                         .text_color(ink)
                         .role(Role::Group)

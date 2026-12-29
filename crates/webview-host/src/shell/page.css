@@ -70,6 +70,7 @@ html:not(.overlay-mode) #popup-backdrop {
   height: var(--header-height);
   padding: 0 8px 0 16px;
   background: var(--header-bg);
+  color: var(--text);
   -webkit-user-select: none;
   user-select: none;
 }

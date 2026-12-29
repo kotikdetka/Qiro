@@ -10,6 +10,7 @@ use super::playback_state::{
 use super::player_bar::TrackSource;
 use super::players_state::BuildsWatch;
 use super::*;
+use crate::ui::player_bar::owner::Whose;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::slider::{SliderEvent, SliderState, SliderValue};
 use gpui_kit::*;
@@ -601,7 +602,9 @@ impl QiroApp {
     ) -> SeekBarView {
         // Playback continues across chats, and message ids repeat between
         // them: a row is the active one only in the track's own chat.
-        let active = self.active_playback_id() == Some(message_id)
+        let here = self.player_is_here();
+        let active = here
+            && self.active_playback_id() == Some(message_id)
             && self
                 .playback
                 .active
@@ -634,6 +637,7 @@ impl QiroApp {
                     .playback
                     .positions
                     .get(&ChatMessage::new(chat_id, message_id))
+                    .filter(|_| here)
                     .copied()
                     .unwrap_or(0.0),
                 ..SeekBarView::idle(duration_secs)
@@ -650,6 +654,7 @@ impl QiroApp {
         duration_secs: f64,
         cx: &mut Context<Self>,
     ) {
+        self.bring_player_here(cx);
         if self.playback.active.voice() == Some(message_id)
             && self.playback.active.plays_file(file_id)
             && self
@@ -692,6 +697,7 @@ impl QiroApp {
         duration_secs: f64,
         cx: &mut Context<Self>,
     ) {
+        self.bring_player_here(cx);
         // A saved track (negative id) is the same row from any chat's
         // profile; a message's row is active only in its own chat.
         if self.playback.active.audio() == Some(message_id)
@@ -747,9 +753,12 @@ impl QiroApp {
             duration,
             listened,
         } = source;
-        self.forget_missing_files(&[file]);
+        match self.client_of(Whose::Player) {
+            Some(live) => live.driver.session.forget_missing_files(&[file]),
+            None => self.forget_missing_files(&[file]),
+        }
         let path = self
-            .session()
+            .session_of(Whose::Player)
             .and_then(|session| session.file(file))
             .and_then(|file| file.playable_path())
             .map(str::to_string);
@@ -771,7 +780,7 @@ impl QiroApp {
             return;
         };
         self.playback.intent = None;
-        self.fetch_the_rest(file, cx);
+        self.fetch_the_rest(file, Whose::Player, cx);
         let (outside, plays, fails) = match kind {
             PlaybackKind::Voice => (
                 keys::Q_AV_VOICE_FILE_IS_OUTSIDE_THE,
@@ -784,7 +793,7 @@ impl QiroApp {
                 keys::Q_AV_AUDIO_CANT_BE_PLAYED,
             ),
         };
-        let roots = self.media_display_roots();
+        let roots = self.player_roots();
         let Some(safe) = sandboxed_display_path(&path, &roots) else {
             self.set_note(StatusNote::silent(tr(outside)));
             cx.notify();
@@ -811,7 +820,7 @@ impl QiroApp {
             track.meta = Some(meta);
         }
         if kind == PlaybackKind::Voice && !listened {
-            self.mark_voice_opened(chat, message);
+            self.mark_voice_opened(chat, message, Whose::Player);
         }
         self.set_note(if playing {
             StatusNote::silent(tr(plays))
@@ -821,8 +830,13 @@ impl QiroApp {
         cx.notify();
     }
 
-    pub(super) fn mark_voice_opened(&mut self, chat_id: ChatId, message_id: MessageId) {
-        if let Some(live) = self.live.as_mut() {
+    pub(super) fn mark_voice_opened(
+        &mut self,
+        chat_id: ChatId,
+        message_id: MessageId,
+        whose: Whose,
+    ) {
+        if let Some(live) = self.client_of(whose) {
             let _ = live.driver.open_voice_content(chat_id, message_id);
             return;
         }

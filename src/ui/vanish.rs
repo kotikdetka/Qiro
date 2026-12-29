@@ -53,7 +53,7 @@ use settle::held_request;
 #[cfg(feature = "demo-capture")]
 pub(super) use painted::painted;
 use painted::painted_now;
-pub(super) use painted::{bubble_tracker, row_tracker, window_closed};
+pub(super) use painted::{beside_bubble, bubble_tracker, row_tracker, window_closed};
 /// One grain of dust.
 #[derive(Clone, Copy)]
 struct Grain {

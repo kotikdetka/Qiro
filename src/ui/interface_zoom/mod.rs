@@ -98,6 +98,19 @@ pub(crate) fn set_initial_zoom(zoom: f32) {
     ZOOM.with(|z| z.set(sanitize(zoom)));
 }
 
+/// Run `f` with `zoom` for the windows it opens, whatever the interface
+/// zoom is (the hidden window of `message_shot`).
+pub(crate) fn with_zoom<R>(zoom: f32, f: impl FnOnce() -> R) -> R {
+    struct Restore(f32);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            ZOOM.with(|z| z.set(self.0));
+        }
+    }
+    let _restore = Restore(ZOOM.with(|z| z.replace(sanitize(zoom))));
+    f()
+}
+
 /// Change the interface zoom of every open window, live.
 ///
 /// GPUI re-reads the window geometry through the resize callback, which

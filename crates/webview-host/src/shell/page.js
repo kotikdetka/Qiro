@@ -127,6 +127,28 @@
     return typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color);
   }
 
+  // Whether text on `color` is black (Rec. 709 luma), as Telegram picks it.
+  function isLight(color) {
+    const part = (at) => parseInt(color.slice(at, at + 2), 16);
+    return (0.2126 * part(1) + 0.7152 * part(3) + 0.0722 * part(5)) / 255 > 0.5;
+  }
+
+  // The app paints this part itself, so the theme's text may not show on it:
+  // the part takes its text, hints and lines from the colour. No colour: the
+  // theme's own again.
+  function readableOn(part, color) {
+    const own = isHex(color);
+    const text = own && isLight(color) ? '#000000' : '#ffffff';
+    const mix = (percent) => 'color-mix(in srgb, ' + text + ' ' + percent + '%, ' + color + ')';
+    const set = (name, value) => (own
+      ? part.style.setProperty(name, value) : part.style.removeProperty(name));
+    set('--bg', color);
+    set('--text', text);
+    set('--hint', mix(60));
+    set('--secondary-bg', mix(8));
+    set('--section-separator', mix(12));
+  }
+
   function applyTheme() {
     const t = state.theme;
     if (!t) {
@@ -136,8 +158,8 @@
     const set = (name, value, fallback) => root.setProperty(name, isHex(value) ? value : fallback);
     set('--bg', state.backgroundColor || t.bg_color, '#ffffff');
     set('--secondary-bg', t.secondary_bg_color, '#f1f3f5');
-    set('--header-bg', state.headerColor || t.header_bg_color, '#ffffff');
-    set('--bottom-bar-bg', state.bottomBarColor || t.bottom_bar_bg_color, '#ffffff');
+    set('--header-bg', state.headerColor || state.backgroundColor || t.header_bg_color, '#ffffff');
+    set('--bottom-bar-bg', state.bottomBarColor || state.backgroundColor || t.bottom_bar_bg_color, '#ffffff');
     set('--section-separator', t.section_separator_color, '#e1e4e8');
     set('--text', t.text_color, '#0f1419');
     set('--hint', t.hint_color, '#6b7280');
@@ -154,6 +176,9 @@
       popupBackdrop.style.colorScheme = scheme;
     } else {
       root.colorScheme = scheme;
+      readableOn(header, state.headerColor || state.backgroundColor);
+      readableOn($('stage'), state.backgroundColor);
+      readableOn(footer, state.bottomBarColor || state.backgroundColor);
     }
   }
 

@@ -125,6 +125,7 @@ Desktop Authors, licensed under the GNU GPL, version 3 or later
 | `src/deep_link_types/settings_rows.rs` | `core/deep_links/deep_links_settings.cpp` | The table of settings links, rewritten in Rust. |
 | `src/state/join_steps.rs`, `src/ui/web_app_ui/join_steps.rs` | `inline_bots/bot_attach_web_view.cpp` | Rewritten in Rust for GPUI. |
 | Videos converted before sending (`src/state/`, `src/ui/`) | `history/view/history_view_scheduled_section.cpp` | Rewritten in Rust for GPUI. |
+| `src/message_shot.rs`, `src/ui/message_shot/`, `assets/shot/frame.jpg` | The fork's message screenshot (`quote/`) | The screenshot of messages: its box and how the picture is put together, rewritten in Rust for GPUI; the frame unchanged. |
 | `src/video_ads.rs`, `src/ui/media_viewer/video_ads.rs` | `media/view/media_view_playback_sponsored.cpp` | Rewritten in Rust for GPUI. |
 
 ## Rust crates (compiled into the `qiro` binary)

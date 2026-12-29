@@ -825,6 +825,7 @@ impl QiroApp {
         // A photo a background account's notification waits for may have landed.
         self.settle_preview_waits(cx);
         self.sync_background_calls(cx);
+        self.tend_player_away(cx);
         self.restart_due(now, cx);
         if changed {
             cx.notify();

@@ -500,6 +500,7 @@ mod message_menu_state;
 mod message_menu_ui;
 mod message_payments;
 mod message_poll;
+mod message_shot;
 mod message_text;
 mod navigation;
 mod new_chat;

@@ -180,10 +180,7 @@ impl QiroApp {
             .opacity(shown)
             .role(Role::Group)
             .aria_label(tr(keys::Q_AV_NOW_PLAYING))
-            .child(aura::aura(
-                palette::spots(self.music_colors(), theme.is_dark()),
-                self.music_life(),
-            ))
+            .child(self.music_backdrop(cx))
             .child(header)
             .child(
                 div()
@@ -631,10 +628,6 @@ impl QiroApp {
             .track
             .as_ref()
             .map(|track| self.heart_button("music-bar-like", track, 44., 22., cx));
-        // The line's widest, less the times beside it and what a narrow bar
-        // gives to the sides.
-        let line = (width - if compact { 260. } else { 700. }).clamp(80., 464.);
-        let marks = self.comment_marks(playing.track.as_ref(), duration, line, cx);
         let look = self.music_theme(cx);
         let theme = &*look;
         let play = div()
@@ -767,23 +760,18 @@ impl QiroApp {
             .gap(px(8.))
             .child(time(elapsed).text_right())
             .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_w_0()
-                    .child(
-                        AudioScrubber::new(
-                            "music-bar-seek",
-                            &slider,
-                            ScrubberFace::Line,
-                            theme.primary,
-                            QiroApp::seek_hover_handler(SeekSite::PlayerBar, cx),
-                        )
-                        .progress(progress)
-                        .hover(hover)
-                        .dragging(dragging),
+                div().relative().flex_1().min_w_0().child(
+                    AudioScrubber::new(
+                        "music-bar-seek",
+                        &slider,
+                        ScrubberFace::Line,
+                        theme.primary,
+                        QiroApp::seek_hover_handler(SeekSite::PlayerBar, cx),
                     )
-                    .children(marks),
+                    .progress(progress)
+                    .hover(hover)
+                    .dragging(dragging),
+                ),
             )
             .child(time(duration));
         // On its own page a narrow bar has nothing to say of the track.

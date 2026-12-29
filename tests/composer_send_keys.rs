@@ -128,6 +128,7 @@ fn chat_prefs_roundtrip_and_missing_file() {
             enabled: true,
             ..Default::default()
         },
+        message_shot: qiro::message_shot::ShotLook::default(),
         private_mode: qiro::extras::PrivateModePrefs::default(),
         chats: qiro::extras::ChatsPrefs::default(),
         history: qiro::kept_history::HistoryPrefs {

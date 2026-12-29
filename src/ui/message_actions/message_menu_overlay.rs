@@ -162,7 +162,8 @@ impl QiroApp {
         }
         // A playing voice message also offers a reply stamped with where the
         // player is (Telegram Desktop `AddTimecodeAction`).
-        let playing_here = self.playback.active.voice() == Some(message_id)
+        let playing_here = self.player_is_here()
+            && self.playback.active.voice() == Some(message_id)
             && self
                 .playback
                 .active
@@ -215,23 +216,6 @@ impl QiroApp {
                     .into_any_element(),
             ));
         }
-        // Reply in Another Chat: TDLib decides per message, secret chats
-        // never take part.
-        if !is_secret && message_id.0 > 0 && allows(false, |a| a.can_be_replied_in_another_chat) {
-            item!(
-                order::REPLY_ELSEWHERE,
-                gpui_kit::assets::IconName::Replace,
-                "menu-reply-another-chat",
-                tr(keys::REPLY_IN_ANOTHER_CHAT),
-                this,
-                window,
-                cx,
-                {
-                    this.close_message_menu();
-                    this.begin_reply_elsewhere(chat_id, message_id, window, cx);
-                }
-            );
-        }
         let copy = match selection {
             Some(selected) => {
                 let nth = self.message_ui.menu.selection_nth();
@@ -245,29 +229,6 @@ impl QiroApp {
         let protected = self
             .session()
             .is_some_and(|session| session.chat_has_protected_content(chat_id));
-        // Qiro's "Copy with Date and Author" follows Copy Text (never a
-        // selection): `[dd.MM.yyyy HH:mm] Author: text`.
-        let with_meta = copy
-            .as_ref()
-            .filter(|(label, _)| *label == tr(keys::Q_CHAT_COPY_TEXT))
-            .filter(|_| !protected && allows(true, |a| a.can_be_copied))
-            .map(|(_, doc)| self.doc_with_meta(chat_id, &message, doc.clone()));
-        if let Some(doc) = with_meta {
-            item!(
-                order::COPY_WITH_META,
-                gpui_kit::assets::IconName::Copy,
-                "menu-copy-with-meta",
-                tr(keys::Q_CHAT_COPY_WITH_META),
-                this,
-                _window,
-                cx,
-                {
-                    crate::ui::rich_copy::copy_doc(&doc, cx);
-                    this.close_message_menu();
-                    cx.notify();
-                }
-            );
-        }
         if let Some((label, doc)) = copy.filter(|_| !protected && allows(true, |a| a.can_be_copied))
         {
             item!(
@@ -441,9 +402,29 @@ impl QiroApp {
                 }
             );
         }
+        if selectable && self.can_shoot(chat_id) {
+            let album = album.clone();
+            item!(
+                order::SCREENSHOT,
+                gpui_kit::assets::IconName::Camera,
+                "menu-screenshot",
+                tr(keys::Q_EXTRAS_SHOT),
+                this,
+                window,
+                cx,
+                {
+                    this.open_message_shot(chat_id, album.clone(), window, cx);
+                    this.close_message_menu();
+                }
+            );
+        }
         // Nothing leaves a secret chat, but a selection still copies and
         // deletes there.
-        if selectable && (is_secret || (!protected && allows(true, |a| a.can_be_forwarded))) {
+        if selectable
+            && (page == MessageMenuPage::Beside
+                || is_secret
+                || (!protected && allows(true, |a| a.can_be_forwarded)))
+        {
             let album = album.clone();
             item!(
                 order::SELECT,
@@ -483,7 +464,7 @@ impl QiroApp {
         // Telegram Desktop's share box copies a game's `t.me/<bot>?game=` link.
         if matches!(message.content, MessageContent::Game(_)) && !message.pending() {
             item!(
-                order::MESSAGE_INFO + 1,
+                order::GAME_LINK,
                 gpui_kit::assets::IconName::Link,
                 "menu-copy-game-link",
                 tr(keys::Q_CHAT_COPY_GAME_LINK),
@@ -620,23 +601,6 @@ impl QiroApp {
                 {
                     this.share_message_link(chat_id, message_id, cx);
                     this.close_message_menu();
-                    cx.notify();
-                }
-            );
-        }
-        if message.id.0 > 0 && !message.pending() {
-            // Qiro: «Информация о сообщении» after Copy Link.
-            item!(
-                order::MESSAGE_INFO,
-                gpui_kit::assets::IconName::Info,
-                "menu-message-info",
-                tr(keys::Q_EXTRAS_MESSAGE_INFO),
-                this,
-                _window,
-                cx,
-                {
-                    this.close_message_menu();
-                    this.open_message_info(chat_id, message_id, cx);
                     cx.notify();
                 }
             );
@@ -909,6 +873,10 @@ impl QiroApp {
         let on_audience = matches!(page, MessageMenuPage::Audience { .. });
         let page_rows: Vec<MenuRow> = match page {
             MessageMenuPage::Main => rows,
+            MessageMenuPage::Beside => rows
+                .into_iter()
+                .filter(|(order, _)| (order::SELECT..=order::SELECT + 1).contains(order))
+                .collect(),
             sub => {
                 let mut sub_rows = vec![menu_row(
                     0,

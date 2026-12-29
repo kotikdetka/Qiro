@@ -103,7 +103,7 @@ fn an_account_going_to_the_background_trims_the_chat_it_showed() {
     h.answer(ALICE, page, &ids);
     assert_eq!(h.history(ALICE).messages.len(), 80);
 
-    h.driver.leave_for_background().unwrap();
+    h.driver.leave_for_background([]).unwrap();
     assert_eq!(h.driver.session.open_chat_id(), None);
     assert_eq!(h.sent("closeChat", ALICE).len(), 1);
     assert_eq!(
@@ -391,7 +391,7 @@ fn going_to_the_background_saves_the_draft_waiting_to_be_saved() {
     assert!(matches!(outcome, DraftSaveOutcome::Debounced { .. }));
     assert!(h.driver.session.draft_is_dirty(ALICE, DraftTopic::Chat));
 
-    h.driver.leave_for_background().unwrap();
+    h.driver.leave_for_background([]).unwrap();
     let drafts = h.sent("setChatDraftMessage", ALICE);
     assert_eq!(drafts.len(), 1);
     assert_eq!(

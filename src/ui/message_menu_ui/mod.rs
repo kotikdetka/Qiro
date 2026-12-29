@@ -138,6 +138,50 @@ pub(super) fn info_row(
     )
 }
 
+/// The date line: muted like [`info_row`], and a click shows everything
+/// known about the message (`ui/extras/message_info.rs`).
+pub(super) fn date_row(
+    order: u8,
+    id: &'static str,
+    icon: Option<IconName>,
+    text: impl Into<SharedString>,
+    message: qiro::ids::ChatMessage,
+    items: &ContextMenuItems,
+    cx: &mut Context<QiroApp>,
+) -> MenuRow {
+    let text: SharedString = text.into();
+    let row_hover = cx.theme().accent;
+    (
+        order,
+        div()
+            .id(id)
+            .test_support()
+            .flex()
+            .items_center()
+            .gap_3()
+            .px_3()
+            .py_1()
+            .menu_row_corners(items, cx)
+            .cursor_pointer()
+            .text_xs()
+            .text_color(text_muted())
+            .hover_highlight(row_hover, cx)
+            .menu_key_target(row_key(order), items, cx)
+            .role(gpui_kit::Role::MenuItem)
+            .aria_label(tr(keys::Q_EXTRAS_MESSAGE_INFO))
+            .when_some(icon, |this, icon| {
+                this.child(crate::ui::pressable::row_icon(icon))
+            })
+            .child(text)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.close_message_menu();
+                this.open_message_info(message.chat, message.message, cx);
+                cx.notify();
+            }))
+            .into_any_element(),
+    )
+}
+
 /// The gap between two groups of rows, as in every other menu.
 pub(super) fn menu_separator(order: u8) -> MenuRow {
     (order, div().h(px(6.)).into_any_element())

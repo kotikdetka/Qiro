@@ -671,7 +671,7 @@ impl QiroApp {
             .playback
             .active
             .audio()
-            .filter(|_| self.playback.active.chat() == Some(chat));
+            .filter(|_| self.player_is_here() && self.playback.active.chat() == Some(chat));
         let is_playing = self.is_playing();
         let mut list = div()
             .id("playlist-tracks")

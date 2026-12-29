@@ -310,19 +310,25 @@ impl QiroApp {
         if message.date > 0 && message_id.0 > 0 && !message.pending() && !forwarded {
             if message.extras.edit_date > 0 {
                 let edited = qiro::local_time::civil_local(i64::from(message.extras.edit_date));
-                rows.push(info_row(
+                rows.push(date_row(
                     date_order,
                     "menu-edited",
                     Some(IconName::Pencil),
                     qiro::message_menu::edited_label(&edited, &now),
+                    qiro::ids::ChatMessage::new(chat_id, message_id),
+                    &self.frame.menu.items,
+                    cx,
                 ));
             } else {
                 let sent = qiro::local_time::civil_local(i64::from(message.date));
-                rows.push(info_row(
+                rows.push(date_row(
                     date_order,
                     "menu-sent",
                     None,
                     qiro::message_menu::sent_label(&sent, &now),
+                    qiro::ids::ChatMessage::new(chat_id, message_id),
+                    &self.frame.menu.items,
+                    cx,
                 ));
             }
         }

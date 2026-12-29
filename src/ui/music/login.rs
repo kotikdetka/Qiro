@@ -96,7 +96,8 @@ impl QiroApp {
             self.set_note(StatusNote::error(tr(keys::Q_MUSIC_LOGIN_MISSING)));
             return;
         };
-        let task = self.spawn_screen(cx, async move |this, cx| {
+        // screen-scope: the music outlives a switch of accounts.
+        let task = Self::spawn_app(cx, async move |this, cx| {
             let answer = cx
                 .background_spawn(async move { Some(client.sign_in(&read_token(out)?)) })
                 .await;

@@ -23,7 +23,11 @@ impl QiroApp {
             .clients_mut()
             .retain(|client| client.key != key);
         if !status.stops_client() && !in_call && !live.bridge.stopped_unexpectedly() {
-            let _ = live.driver.leave_for_background();
+            let playing = (self.playback.owner.as_ref() == Some(&key))
+                .then(|| self.player_chats())
+                .into_iter()
+                .flatten();
+            let _ = live.driver.leave_for_background(playing);
             let _ = live.driver.set_online(false);
             live.bridge.wake_with(&qiro::wake::BACKGROUND_UPDATES);
             let unread = AccountUnread::of(&live.driver.session);

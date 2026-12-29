@@ -29,7 +29,8 @@ impl QiroApp {
         let chat = self
             .session()
             .and_then(|session| session.media.shared_media.chat_id());
-        let active = self.active_playback_id() == Some(item.message_id)
+        let active = self.player_is_here()
+            && self.active_playback_id() == Some(item.message_id)
             && self
                 .playback
                 .active

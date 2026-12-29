@@ -82,6 +82,8 @@ pub(crate) struct MessageUi {
     pub(super) saved_tag_dialog: Option<super::saved_sublists::SavedTagDialog>,
     /// Qiro's «Информация о сообщении» box.
     pub(super) message_info: Option<super::extras::message_info::MessageInfoBox>,
+    /// Qiro's «Скриншот сообщений» box.
+    pub(super) message_shot: Option<super::message_shot::MessageShot>,
     /// Qiro's «Прежние версии» box of an edited message.
     pub(super) what_changed: Option<super::extras::what_changed::WhatChangedBox>,
     /// Qiro's «История удалённых и правок» box of a chat.
@@ -120,6 +122,7 @@ impl MessageUi {
             fact_check_dialog: None,
             saved_tag_dialog: None,
             message_info: None,
+            message_shot: None,
             what_changed: None,
             kept_box: None,
             link_box: None,

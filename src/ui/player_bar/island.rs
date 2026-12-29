@@ -9,6 +9,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::*;
+use crate::ui::player_bar::owner::Whose;
 use gpui_base::A11yDisabledExt as _;
 use std::time::Duration;
 
@@ -105,12 +106,12 @@ impl QiroApp {
         }
         let chat = self.playback.active.chat()?;
         let id = self.active_playback_id()?;
-        let session = self.session()?;
+        let session = self.session_of(Whose::Player)?;
         let cover = match &self.track_message(chat, id)?.content {
             MessageContent::Audio(audio) => audio.cover_file_id(),
             _ => None,
         }?;
-        let roots = self.media_display_roots();
+        let roots = self.player_roots();
         session
             .media
             .files

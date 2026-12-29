@@ -16,6 +16,8 @@ use qiro::text::LinkTarget;
 pub(super) enum MessageMenuPage {
     #[default]
     Main,
+    /// Opened beside the bubble, on the chat's background: only Select.
+    Beside,
     /// A song's "Save to..." destinations.
     SaveTo,
     /// "Add to Sticker Set" / "Add to Emoji Set": the sets the user

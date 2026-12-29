@@ -459,6 +459,11 @@ impl QiroApp {
         let new = OnScreen::new(epoch, &self.chat_prefs, note, window, cx);
         let mut old = std::mem::replace(&mut self.screen, new);
         self.keep_phone_restart(&mut old);
+        // The music is not the account's: the player and the Music page's
+        // library, search and queue go on.
+        self.screen.playback = old.playback.carried();
+        self.screen.music = old.music.carried();
+        self.player_on_new_screen(cx);
         // The new screen's 2FA box is closed: the session's recovery flow
         // (code wait, notice) must not outlive the box that showed it.
         self.twofa_forget_flow();
@@ -487,6 +492,7 @@ impl QiroApp {
         let app = cx.entity().downgrade();
         // screen-scope: the goodbyes of the screen that just left; its
         // epoch has already moved, and no client is on screen yet.
+        // window-scope: the main window's own update, outside any chat window's.
         cx.defer(move |cx| {
             let said = handle.update(cx, |_, window, cx| {
                 let _ = app.update(cx, |this, cx| this.say_due_goodbyes(window, cx));
@@ -512,6 +518,7 @@ impl QiroApp {
             return;
         }
         self.close_main_window_dialogs(window, cx);
+        self.close_player(cx);
         self.replace_screen(window, cx);
         self.screen.client = ScreenClient::Filled;
     }

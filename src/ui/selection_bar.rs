@@ -32,6 +32,7 @@ const LABEL_SIZE: f32 = 13.;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SelectionExtra {
     Copy,
+    Screenshot,
     Download,
     Save,
     SaveHtml,
@@ -43,6 +44,7 @@ impl SelectionExtra {
     fn label(self) -> &'static str {
         match self {
             Self::Copy => tr(keys::CONTEXT_COPY_SELECTED_ITEMS),
+            Self::Screenshot => tr(keys::Q_EXTRAS_SHOT),
             Self::Download => tr(keys::Q_CHAT_DOWNLOAD_SELECTED),
             Self::Save => tr(keys::Q_CHAT_SAVE_SELECTED),
             Self::SaveHtml => tr(keys::CONTEXT_SAVE_HTML),
@@ -54,6 +56,7 @@ impl SelectionExtra {
     fn icon(self) -> IconName {
         match self {
             Self::Copy => IconName::Copy,
+            Self::Screenshot => IconName::Camera,
             Self::Download => IconName::Download,
             Self::Save => IconName::Folder,
             Self::SaveHtml => IconName::FileText,
@@ -65,6 +68,12 @@ impl SelectionExtra {
     pub(super) fn run(self, app: &mut QiroApp, window: &mut Window, cx: &mut Context<QiroApp>) {
         match self {
             Self::Copy => app.copy_selection_text(cx),
+            Self::Screenshot => {
+                if let Some(draft) = app.forward_draft() {
+                    app.open_message_shot(draft.from_chat_id, draft.message_ids, window, cx);
+                    app.end_selection(window, cx);
+                }
+            }
             Self::Download => app.download_selection(cx),
             Self::Save => app.save_selection(cx),
             Self::SaveHtml => app.save_selection_html(window, cx),
@@ -89,6 +98,7 @@ impl QiroApp {
     pub(super) fn selection_extras(&self, chat_id: ChatId) -> Vec<SelectionExtra> {
         [
             (SelectionExtra::Copy, true),
+            (SelectionExtra::Screenshot, self.can_shoot(chat_id)),
             (
                 SelectionExtra::Download,
                 !self.selection_missing_files(chat_id).is_empty(),

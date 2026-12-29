@@ -3,6 +3,7 @@
 
 use super::app::QiroApp;
 use super::message_media::{download_display_name, format_bytes};
+use crate::ui::player_bar::owner::Whose;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
@@ -42,8 +43,13 @@ impl QiroApp {
 
     /// A press on Play downloads `file_id` as the user's, taking over an
     /// automatic download that fetches it (`ConnectDriver::download_file_to_play`).
-    pub(super) fn request_play_download(&mut self, file_id: FileId, cx: &mut Context<Self>) {
-        if let Some(live) = self.live.as_mut() {
+    pub(super) fn request_play_download(
+        &mut self,
+        file_id: FileId,
+        whose: Whose,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(live) = self.client_of(whose) {
             match live.driver.download_file_to_play(file_id) {
                 Ok(Some(_)) => self.set_note(StatusNote::silent(tr(keys::Q_OPS_DOWNLOADING))),
                 // Not on the disk and not on the server: nothing will land.
@@ -54,14 +60,14 @@ impl QiroApp {
                             && !file.local.is_downloading_active()
                     }) =>
                 {
-                    self.drop_play_intent_for(file_id);
+                    self.drop_play_intent_for(file_id, whose);
                     self.set_note(StatusNote::error(tr(
                         keys::Q_OPS_COULD_NOT_DOWNLOAD_PLEASE_TRY,
                     )));
                 }
                 Ok(None) => {}
                 Err(_) => {
-                    self.drop_play_intent_for(file_id);
+                    self.drop_play_intent_for(file_id, whose);
                     self.set_note(StatusNote::error(tr(
                         keys::Q_OPS_COULD_NOT_DOWNLOAD_PLEASE_TRY,
                     )));
@@ -102,7 +108,7 @@ impl QiroApp {
                 Ok(Some(_)) => StatusNote::silent(tr(keys::Q_OPS_DOWNLOADING)),
                 Ok(None) => StatusNote::silent(tr(keys::Q_OPS_ALREADY_LOCAL_OR_IN_PROGRESS)),
                 Err(_) => {
-                    self.drop_play_intent_for(file_id);
+                    self.drop_play_intent_for(file_id, Whose::Screen);
                     StatusNote::error(tr(keys::Q_OPS_COULD_NOT_DOWNLOAD_PLEASE_TRY))
                 }
             };
@@ -120,23 +126,23 @@ impl QiroApp {
     }
 
     pub(super) fn discard_stopped_media_playback(&mut self, cx: &mut Context<Self>) {
-        let Some(file_id) = self
+        let Some((file_id, whose)) = self
             .playback
             .intent
             .as_ref()
             .filter(|intent| !intent.target.outlives_a_stopped_download())
-            .map(|intent| intent.file)
+            .map(|intent| (intent.file, intent.target.whose()))
         else {
             return;
         };
-        let stopped = self.session().is_some_and(|s| {
+        let stopped = self.session_of(whose).is_some_and(|s| {
             s.media.downloads.is_failed(file_id.0)
                 || (s.file(file_id).and_then(|f| f.usable_path()).is_none()
                     && !s.media.downloads.is_downloading(file_id.0, &s.media.files)
                     && !s.requests.has_download(file_id))
         });
         if stopped {
-            self.drop_play_intent_for(file_id);
+            self.drop_play_intent_for(file_id, whose);
             self.set_note(StatusNote::silent(tr(
                 keys::Q_OPS_DOWNLOAD_STOPPED_PRESS_PLAY_TO,
             )));
@@ -181,7 +187,7 @@ impl QiroApp {
     /// through `removeFileFromDownloads`; one-shot automatic downloads use
     /// `cancelDownloadFile` (TGX's cancel button on downloading media).
     pub(super) fn cancel_media_download(&mut self, file_id: FileId, cx: &mut Context<Self>) {
-        self.drop_play_intent_for(file_id);
+        self.drop_play_intent_for(file_id, Whose::Screen);
         if let Some(live) = self.live.as_mut() {
             let note = match live.driver.cancel_download(file_id) {
                 Ok(true) => StatusNote::silent(tr(keys::Q_OPS_DOWNLOAD_CANCELED)),

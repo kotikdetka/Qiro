@@ -32,7 +32,7 @@ mod login;
 mod matched;
 mod now;
 mod pages;
-pub(in crate::ui) mod palette;
+mod palette;
 mod play;
 mod rows;
 mod shell;
@@ -41,6 +41,7 @@ mod source;
 mod tests;
 mod track_menu;
 
+pub(crate) use comments::CommentCard;
 pub(crate) use now::Playing;
 pub(in crate::ui) use play::{Then, is_cloud_message};
 pub(in crate::ui) use rows::cover_mark;
@@ -296,6 +297,18 @@ pub(in crate::ui) struct MusicUi {
 impl super::on_screen::Farewell for MusicUi {}
 
 impl MusicUi {
+    /// What the next account's screen takes over: all of it, with the page
+    /// closed and without «Из чатов», which searches the old account.
+    pub(in crate::ui) fn carried(self: Box<Self>) -> Box<Self> {
+        let mut music = self;
+        music.stage = Stage::Closed;
+        music.side = Side::Closed;
+        if music.search.source == Source::Chats {
+            music.search.source = Source::Cloud;
+        }
+        music
+    }
+
     pub(in crate::ui) fn new(window: &mut Window, cx: &mut Context<QiroApp>) -> Self {
         let search_input =
             cx.new(|cx| InputState::new(window, cx).placeholder(tr(keys::Q_MUSIC_SEARCH_CLOUD)));
@@ -414,7 +427,8 @@ impl QiroApp {
         done: impl FnOnce(&mut Self, qiro::soundcloud::Result<T>, &mut Context<Self>) + 'static,
     ) -> Task<()> {
         let client = self.music_client();
-        self.spawn_screen(cx, async move |this, cx| {
+        // screen-scope: the music outlives a switch of accounts.
+        Self::spawn_app(cx, async move |this, cx| {
             let Some(client) = client else {
                 return;
             };
@@ -655,7 +669,8 @@ impl QiroApp {
             self.music.search.kinds.clear();
         }
         let client = self.music_client();
-        let task = self.spawn_screen(cx, async move |this, cx| {
+        // screen-scope: the music outlives a switch of accounts.
+        let task = Self::spawn_app(cx, async move |this, cx| {
             cx.background_executor().timer(wait).await;
             let Some(client) = client else {
                 return;
