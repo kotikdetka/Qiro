@@ -22,6 +22,9 @@ pub(crate) fn parse_stickers_payload(
         )),
         "trendingStickerSets" => Ok(parse_trending_sticker_sets(value)),
         "stickers" => Ok(parse_stickers(value)),
+        "outline" => Ok(EnvelopePayload::Stickers(StickersPayload::StickerOutline {
+            outline: parse_sticker_outline(value),
+        })),
         // Slice S10: emoji backend payloads (parsers live in envelope_emoji).
         "emojiStatuses" => Ok(crate::telegram::envelope_emoji::parse_emoji_statuses(value)),
         "emojiStatusCustomEmojis" => {

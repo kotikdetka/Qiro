@@ -345,6 +345,7 @@ pub(in crate::ui) fn session_history_row(
                     downloading,
                     media_roots,
                     sticker_frame.clone(),
+                    session.and_then(|s| s.stickers.outlines.get(sticker.file_id)),
                     cx,
                 ),
                 cx,
@@ -801,7 +802,9 @@ pub(in crate::ui) fn session_history_row(
                 .items_end()
                 .gap_2()
                 .child(chips.flex_1().min_w_0())
-                .child(crate::ui::synthetic::time_corner(footer, media_led))
+                .child(crate::ui::synthetic::time_corner(
+                    footer, media_led, look.plain,
+                ))
                 .into_any_element(),
             None => chips.into_any_element(),
         }

@@ -26,9 +26,9 @@ impl QiroApp {
         self.message_ui.menu.press(chat_id, timer);
     }
 
-    /// Slice CL: open the read-only peek preview for a chat — recent
-    /// messages in a floating panel beside the row. Never opens the
-    /// chat and never marks anything read.
+    /// Slice CL: open the mini chat of a chat (`chat_peek`): its messages
+    /// in a floating panel beside the row. Never opens the chat and
+    /// never marks anything read.
     pub(in crate::ui) fn open_chat_preview(
         &mut self,
         chat_id: ChatId,
@@ -38,9 +38,12 @@ impl QiroApp {
         // The panel replaces a menu that was open: one thing floats.
         self.message_ui
             .menu
-            .open_peek(ChatPreviewState { chat_id, anchor });
-        // Live fetch for unopened chats; already-loaded history renders
-        // immediately. Demo/no-driver sessions skip the network.
+            .open_peek(ChatPreviewState::new(chat_id, anchor));
+        self.hook_chat_peek_scroll(cx);
+        // The press was for the panel, not for dragging a pinned row.
+        self.chat_list.pin.drop_press();
+        // Already-loaded history renders immediately. Demo/no-driver
+        // sessions skip the network.
         if let Some(live) = self.live.as_mut() {
             let _ = live.driver.fetch_chat_preview_history(chat_id);
         }

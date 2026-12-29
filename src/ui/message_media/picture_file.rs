@@ -56,20 +56,32 @@ pub(in crate::ui) fn picture_file_attachment(
     } else {
         format_bytes(size)
     };
+    // A long picture shows whole over its blurred copy, like a photo.
+    let fills = dims.is_none_or(|(w, h)| {
+        use qiro::bubble_layout::{Size, photo_fills};
+        let frame = Size::new(f32::from(frame_w) as i32, f32::from(frame_h) as i32);
+        photo_fills(frame, Size::new(w, h))
+    });
+    let fit = if fills { Fit::Cover } else { Fit::Contain };
+    let under = (!fills).then(|| {
+        let still = thumb_path.as_ref().or(full_path.as_ref());
+        clip_under(row_id, doc.minithumbnail.as_ref(), still, corners)
+    });
     let fill = move |element: Img| {
         element
             .absolute()
             .inset_0()
             .size_full()
-            .map(|this| corners.round(this))
-            .object_fit(ObjectFit::Cover)
+            .aspect_ratio(frame_w / frame_h)
+            .when(fills, |this| corners.round(this))
+            .object_fit(visual::object_fit(fills))
     };
     // The thumbnail (or the minithumbnail) underneath; the file on top once
     // it is here. A file that fails to decode leaves the thumbnail showing.
     let preview: Option<AnyElement> = match (&thumb_path, &doc.minithumbnail) {
-        (Some(path), _) => Some(
-            fill(img(sized_media(path, (frame_w, frame_h), dims, Fit::Cover))).into_any_element(),
-        ),
+        (Some(path), _) => {
+            Some(fill(img(sized_media(path, (frame_w, frame_h), dims, fit))).into_any_element())
+        }
         (None, Some(mini)) if !mini.data.is_empty() => {
             Some(fill(img(crate::ui::mini_image::mini_image(mini))).into_any_element())
         }
@@ -80,7 +92,7 @@ pub(in crate::ui) fn picture_file_attachment(
         .is_some_and(|path| crate::ui::hdr_image::has_hdr(path, cx));
     let format = qiro::media_viewer::picture_format_label(doc);
     let still = full_path.as_ref().map(|path| {
-        fill(img(sized_media(path, (frame_w, frame_h), dims, Fit::Cover)))
+        fill(img(sized_media(path, (frame_w, frame_h), dims, fit)))
             .with_fallback(|| div().into_any_element())
             .into_any_element()
     });
@@ -140,6 +152,7 @@ pub(in crate::ui) fn picture_file_attachment(
         ))
         .tab_index(0)
         .cursor_pointer()
+        .children(under)
         .children(preview)
         .children(picture)
         .children(disc)

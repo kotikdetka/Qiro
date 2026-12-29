@@ -145,6 +145,7 @@ mod stats;
 mod sticker_categories;
 mod sticker_creator;
 mod sticker_manager;
+mod sticker_outlines;
 mod sticker_tabs;
 mod sticker_trending;
 mod storage_refused;

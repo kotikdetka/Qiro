@@ -244,11 +244,22 @@ impl QiroApp {
                     .size_full()
                     .object_fit(ObjectFit::Contain)
                     .into_any_element(),
-                None => div()
-                    .size_full()
-                    .rounded_md()
-                    .bg(cx.theme().muted.opacity(0.5))
+                None => match self
+                    .session()
+                    .and_then(|s| s.stickers.outlines.get(file_id))
+                {
+                    Some(outline) => crate::ui::sticker_outline::silhouette(
+                        outline.clone(),
+                        (width, height),
+                        (px(STICKER_CELL - 8.), px(STICKER_CELL - 8.)),
+                    )
                     .into_any_element(),
+                    None => div()
+                        .size_full()
+                        .rounded_md()
+                        .bg(cx.theme().muted.opacity(0.5))
+                        .into_any_element(),
+                },
             })
             .children(premium_mark)
             .child(crate::ui::send_fly::cell_probe(self.windows.scope, file_id))

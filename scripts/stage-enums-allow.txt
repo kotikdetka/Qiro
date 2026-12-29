@@ -9,3 +9,4 @@ bare:RunStage::Stopping src/telegram/hub.rs: a stop was asked of the receive thr
 bare:Stage::Sending src/ui/story_editor/mod.rs: the send box is up with the rendered story and waits on the person (Back or Post), nothing Qiro started; the post request itself is the composer's ComposerStage::Posting { request }
 bare:RuleState::Busy src/extras.rs: not a stage of its own but a read of the session's `PrivacyKeyState` (Loading/Saving hold their requests); Private mode only waits on it.
 bare:LyricsText::Loading src/ui/player_bar/lyrics_panel.rs: a frame's copy of what the panel draws, kept while it slides away; the load itself is `LyricsFetch::Loading { _task }`, which holds the Task.
+bare:Landing::Waiting src/ui/conversation/peek_rows.rs: where the mini chat's list stands, not a request; the pages load in `chat_preview_fetch` (`Fetch<T>`, holds the RequestId). Any page with the unread bar, a failed or finished load, or the reader's scroll ends it.

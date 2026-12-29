@@ -39,5 +39,5 @@ the already open chat is a plain jump.
   message, and the jump becomes Ready (highlight) when it arrives.
 - GPUI UI test (`--features demo-capture`, `message_actions/go_to_tests.rs`):
   right-click on a preview row opens the menu, and clicking its item is not
-  eaten by the overlay's mouse-up close; the chat opens and the preview closes.
+  eaten by the overlay (which closes on a press outside the panel); the chat opens and the preview closes.
 - Gate. Not run against live TDLib.

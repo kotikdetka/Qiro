@@ -91,9 +91,8 @@ pub const FORUM_TOPICS_LIMIT: i32 = 100;
 pub const TOPIC_HISTORY_PAGE_SIZE: i32 = 50;
 /// Unigram `LoadMessageSliceImpl` page size around the jump target.
 pub const HISTORY_AROUND_LIMIT: i32 = 50;
-/// Slice CL: `getChatHistory.limit` for the chat-list peek preview — a
-/// peek shows the most recent messages, not a scrollable history.
-pub const PREVIEW_HISTORY_LIMIT: i32 = 10;
+/// `getChatHistory.limit` for one page of the mini chat (TDLib's largest).
+pub const PREVIEW_HISTORY_LIMIT: i32 = 100;
 
 /// In-flight global search extras (official empty = recents; typed = chats + messages).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

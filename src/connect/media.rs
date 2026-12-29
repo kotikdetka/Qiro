@@ -30,6 +30,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             .into_iter()
             .chain(self.session.gif_panel_file_ids_to_download())
             .chain(self.session.info_cover_file_ids_to_download())
+            .chain(self.session.suggestion_file_ids_to_download())
         {
             if let Some(extra) = self.download_file(file_id, INLINE_RESULTS_DOWNLOAD_PRIORITY)? {
                 extras.push(extra);
@@ -38,6 +39,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         if let Some(chat_id) = self.session.open_chat_id() {
             self.download_chat_look_files(chat_id.0, false);
         }
+        self.ask_sticker_outlines(self.session.outlines_in_view())?;
         let ids = self.session.thumb_file_ids_to_download();
         for file_id in ids {
             if let Some(extra) = self.download_file(file_id, THUMB_DOWNLOAD_PRIORITY)? {

@@ -264,9 +264,11 @@ pub(super) fn inline_paragraph(
     .message(msg_key)
     // Messages read top to bottom by id; paragraphs within one in order.
     .document_order(
-        msg_key.1.saturating_mul(1024)
-            + (first_index & ((1 << RUN_BITS) - 1)) as u64 * 2
-            + is_caption as u64,
+        // A copy of a row carries a negated id: past every real one.
+        msg_key
+            .1
+            .saturating_mul(1024)
+            .saturating_add((first_index & ((1 << RUN_BITS) - 1)) as u64 * 2 + is_caption as u64),
     )
     .on_click(click_ranges, move |ix, _, cx| {
         let Some(action) = actions.get(ix).cloned() else {

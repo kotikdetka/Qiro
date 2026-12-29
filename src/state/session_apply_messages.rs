@@ -81,11 +81,7 @@ impl Session {
         {
             // By chat: a late answer for another chat's peek never
             // replaces the one on screen.
-            self.chat_list
-                .chat_preview_fetch
-                .entry(chat_id)
-                .or_default()
-                .answered(Some(pending.id), messages.to_vec());
+            self.apply_chat_preview_page(chat_id, pending.id, messages);
             return;
         }
         if let Some(pending) = pending

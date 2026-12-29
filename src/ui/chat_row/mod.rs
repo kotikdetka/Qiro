@@ -21,9 +21,7 @@ use qiro::lang::{keys, tr, tr_with};
 use qiro::local_path::sandboxed_display_path;
 use qiro::peer_badge::TitleBadge;
 use qiro::state::{ChatSummary, RowStatusIcon, Session, SidebarLine};
-use qiro::telegram::envelope::{
-    ChatKind, EphemeralMessageContent, MessageContent, effective_content,
-};
+use qiro::telegram::envelope::ChatKind;
 use qiro::text::TextEntity;
 mod forum_titles_demo;
 mod narrow_badge;
@@ -33,39 +31,22 @@ mod topic_titles;
 #[cfg(test)]
 mod topic_titles_tests;
 use row_badges::open_app_button;
-/// Slice CL: floating chat-list peek preview — the chat being previewed
-/// plus where it floated from (`MouseDownEvent.position` is in window
-/// coordinates, same as the overlay's `.left()`/`.top()`).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ChatPreviewState {
-    pub chat_id: ChatId,
-    pub anchor: Point<Pixels>,
+/// The open mini chat of a long press: the chat, where it floated from
+/// (in window coordinates) and its messages.
+pub(in crate::ui) struct ChatPreviewState {
+    pub(in crate::ui) chat_id: ChatId,
+    pub(in crate::ui) anchor: Point<Pixels>,
+    pub(in crate::ui) list: super::conversation::peek_rows::PeekList,
 }
 
-/// Slice CL: one read-only peek-preview line — sender name + body text.
-/// The body is the same one-line `MessageContent::preview()` the chat
-/// list shows (media falls back to its type label, e.g. "Photo").
-/// Returns `(sender, body, message id)`. No interactive elements: the
-/// preview never opens chats, sends, or marks anything read.
-pub(super) fn chat_preview_line(
-    peer_title: &str,
-    is_outgoing: bool,
-    author_signature: Option<&str>,
-    content: &MessageContent,
-    ephemeral: Option<&EphemeralMessageContent>,
-    id: u64,
-) -> (String, String, u64) {
-    let name = if is_outgoing {
-        tr(keys::FROM_YOU).to_string()
-    } else {
-        author_signature.unwrap_or(peer_title).to_string()
-    };
-    let body = effective_content(content, ephemeral).preview_for(is_outgoing);
-    let shown = |text: String| match qiro::display_text::filtered(&text) {
-        std::borrow::Cow::Borrowed(_) => text,
-        std::borrow::Cow::Owned(shown) => shown,
-    };
-    (name, shown(body), id)
+impl ChatPreviewState {
+    pub(in crate::ui) fn new(chat_id: ChatId, anchor: Point<Pixels>) -> Self {
+        Self {
+            chat_id,
+            anchor,
+            list: super::conversation::peek_rows::PeekList::new(),
+        }
+    }
 }
 
 /// kit Phase 3: one flat item for the virtualized chat list — a chat row
@@ -969,7 +950,3 @@ pub(in crate::ui) use skeleton_row::chat_list_skeleton_row;
 mod with_call_badge;
 #[allow(unused_imports)]
 pub use with_call_badge::*;
-
-#[cfg(test)]
-#[path = "preview_line_tests.rs"]
-mod preview_line_tests;

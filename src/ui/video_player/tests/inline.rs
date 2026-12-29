@@ -24,6 +24,9 @@ use std::time::Instant;
 
 const TILE: (i64, i64) = (11, 204);
 const ROUND: (i64, i64) = (11, 611);
+/// A row outlives its picture by a few pixels only: a longer step can jump
+/// from "in view" straight to "row gone".
+const OUT_STEP: f32 = -2.;
 
 fn new_app(cx: &mut TestAppContext) -> (Entity<QiroApp>, VisualTestContext) {
     new_app_sized(cx, 900.)
@@ -232,11 +235,11 @@ fn a_clip_scrolled_out_of_view_pauses_is_released_and_comes_back(cx: &mut TestAp
     while round_state(&app, vcx) != Some((true, false)) {
         steps += 1;
         assert!(
-            steps < 60,
+            steps < 300,
             "never held off screen: {:?}",
             round_state(&app, vcx)
         );
-        scroll(vcx, -10.);
+        scroll(vcx, OUT_STEP);
     }
     let held = app
         .read_with(vcx, |app, _| app.players.inline_videos.player(ROUND))
@@ -324,8 +327,8 @@ fn a_round_video_playing_with_sound_keeps_going_off_screen(cx: &mut TestAppConte
     let mut steps = 0;
     while !app.read_with(vcx, |app, _| app.players.inline_videos.is_hidden(ROUND)) {
         steps += 1;
-        assert!(steps < 60, "never left the view");
-        scroll(vcx, -10.);
+        assert!(steps < 300, "never left the view");
+        scroll(vcx, OUT_STEP);
     }
     assert!(player.wants_play(), "kept playing off screen");
     vcx.executor().advance_clock(RELEASE_AFTER * 2);

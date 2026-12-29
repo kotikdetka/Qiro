@@ -28,6 +28,8 @@ Qiro: `media_frame(MediaFrameKind::Photo, w, h)` now is `photo_current` at the w
 
 `Gif::countThumbSize` picks the box by kind: `maxMediaSize` 430 for a video file, `maxGifSize` 320 for an animation, `maxVideoMessageSize` 240 for a round video (`clip_thumb_size`). The rest is the photo rule, plus: a clip that is not playing is at least as wide as its duration/size label with the pill margins (`clip_optimal`, `clip_current`). Qiro: videos and GIFs get their own kinds (`MediaFrameKind::Video` / `Gif`); round videos went from 220 to 240.
 
+A tall clip is not cropped by the photo rule. `Gif::adjustHeightForLessCrop` lets its height grow by up to a third of the frame (`adjust_clip_height`), and a clip that would still lose more than 1/20 of itself is shown whole over a blurred copy (`clip_fills`). The clip rules live in `src/bubble_layout/clips.rs`.
+
 ## Albums
 
 `GroupedMedia` lays the tiles out with `Ui::LayoutMediaGroup` at `historyGroupWidthMax` (= `maxMediaSize` 430), `historyGroupWidthMin` (= `minPhotoSize` 100) and `historyGroupSkip` 4, then scales the whole mosaic to the bubble width. Qiro's port of the algorithm (`album::layout_media_group`) already existed; its constants were 320/120/2 and are now 430/100/4.

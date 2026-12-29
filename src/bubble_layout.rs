@@ -10,6 +10,9 @@
 //! `docs/decisions/codex-bubble-layout.md` has the rules in words.
 #![deny(clippy::indexing_slicing)]
 
+mod clips;
+pub use clips::*;
+
 /// `msgMaxWidth`: the widest a text bubble gets (padding included).
 pub const MSG_MAX_WIDTH: i32 = 430;
 /// `msgMinWidth`: narrower bubbles still lay their text out at this width.
@@ -371,92 +374,6 @@ pub fn photo_current(dims: Size, context: MediaContext, new_width: i32) -> Size 
     }
     if width >= optimal.w {
         height = height.min(optimal.h);
-    }
-    Size::new(width, height)
-}
-
-/// Which moving picture `Gif` lays out.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ClipKind {
-    /// An animation (`maxGifSize`).
-    Gif,
-    /// A video file (`maxMediaSize`).
-    Video,
-    /// A round video message (`maxVideoMessageSize`).
-    VideoMessage,
-}
-
-impl ClipKind {
-    const fn max_size(self) -> i32 {
-        match self {
-            Self::Gif => MAX_GIF_SIZE,
-            Self::Video => MAX_MEDIA_SIZE,
-            Self::VideoMessage => MAX_VIDEO_MESSAGE_SIZE,
-        }
-    }
-}
-
-/// `Gif::countThumbSize`: the clip fitted into `min(width_max, kind max)`
-/// by its kind's box; returns the size and the capped width.
-pub fn clip_thumb_size(dims: Size, kind: ClipKind, width_max: i32) -> (Size, i32) {
-    let max_size = kind.max_size();
-    let width_max = width_max.min(max_size);
-    let dims = if dims.is_empty() {
-        Size::new(max_size, max_size)
-    } else {
-        dims
-    };
-    (downscaled(dims, Size::new(width_max, max_size)), width_max)
-}
-
-/// `Gif::countOptimalSize`. `status_width` is the duration/size label
-/// drawn over a clip that is not playing (`GifMaxStatusWidth`).
-pub fn clip_optimal(dims: Size, kind: ClipKind, context: MediaContext, status_width: i32) -> Size {
-    let min_width = context.min_width(PHOTO_BUBBLE_MIN_WIDTH, MAX_MEDIA_SIZE);
-    let (scaled, thumb_max_width) = clip_thumb_size(dims, kind, MSG_MAX_WIDTH);
-    let mut max_width = scaled.w.max(min_width).min(thumb_max_width);
-    let mut min_height = scaled.h.max(MIN_PHOTO_SIZE);
-    if status_width > 0 {
-        max_width = max_width.max(status_width + 2 * (DATE_IMG_DELTA + DATE_IMG_PADDING_X));
-    }
-    if context.has_bubble {
-        max_width = max_width.max(context.caption_max_width());
-        min_height = adjust_height_for_less_crop(scaled, Size::new(max_width, min_height));
-    }
-    Size::new(max_width, min_height)
-}
-
-/// `Gif::countCurrentSize` for `new_width`.
-pub fn clip_current(
-    dims: Size,
-    kind: ClipKind,
-    context: MediaContext,
-    status_width: i32,
-    new_width: i32,
-) -> Size {
-    let (scaled, thumb_max_width) = clip_thumb_size(dims, kind, new_width);
-    let min_width_by_info = if context.info_width > 0 {
-        context.info_width + 2 * (DATE_IMG_DELTA + DATE_IMG_PADDING_X)
-    } else {
-        0
-    };
-    let min_photo_width = MIN_PHOTO_SIZE.min(thumb_max_width);
-    let mut width = scaled
-        .w
-        .max(min_width_by_info)
-        .clamp(min_photo_width, thumb_max_width.max(min_photo_width));
-    let mut height = scaled.h.max(MIN_PHOTO_SIZE);
-    if status_width > 0 {
-        width = width.max(status_width + 2 * (DATE_IMG_DELTA + DATE_IMG_PADDING_X));
-    }
-    if context.has_bubble {
-        width = width.max(min_width_for_media(
-            context.info_width,
-            context.keyboard_width,
-        ));
-        let max_with_caption = MSG_MAX_WIDTH.min(context.caption_max_width());
-        width = width.max(max_with_caption).min(thumb_max_width);
-        height = adjust_height_for_less_crop(scaled, Size::new(width, height));
     }
     Size::new(width, height)
 }
@@ -836,33 +753,6 @@ mod tests {
             ..NO_CAPTION
         };
         assert_eq!(photo_current(Size::new(40, 40), context, 430).w, 174);
-    }
-
-    #[test]
-    fn clips_follow_their_kind_box() {
-        let dims = Size::new(1920, 1080);
-        let (gif, _) = clip_thumb_size(dims, ClipKind::Gif, 430);
-        assert_eq!(gif, Size::new(320, 180));
-        let (video, _) = clip_thumb_size(dims, ClipKind::Video, 430);
-        assert_eq!(video, Size::new(430, 241));
-        let (round, _) = clip_thumb_size(Size::new(640, 640), ClipKind::VideoMessage, 430);
-        assert_eq!(round, Size::new(240, 240));
-        let bare = clip_current(dims, ClipKind::Video, NO_CAPTION, 60, 430);
-        assert_eq!(bare, Size::new(430, 241));
-        let gif_in_bubble = clip_current(
-            dims,
-            ClipKind::Gif,
-            MediaContext {
-                has_bubble: true,
-                ..NO_CAPTION
-            },
-            60,
-            430,
-        );
-        assert_eq!(gif_in_bubble, Size::new(320, 180));
-        // The status label can widen a narrow clip.
-        let narrow = clip_current(Size::new(100, 400), ClipKind::Gif, NO_CAPTION, 120, 430);
-        assert_eq!(narrow.w, 144);
     }
 
     #[test]

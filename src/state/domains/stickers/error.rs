@@ -67,6 +67,11 @@ impl Session {
                     );
                 }
             }
+            Some(RequestPurpose::Stickers(StickersPurpose::GetStickerOutline { file_id })) => {
+                self.stickers
+                    .outlines
+                    .answered(FileId(file_id), pending.map(|p| p.id), None);
+            }
             Some(RequestPurpose::Stickers(StickersPurpose::EmojiPackTitle { set_id })) => {
                 // The ask failed: the next menu asks for the title again.
                 let titles = &mut self.stickers.emoji_pack_titles;

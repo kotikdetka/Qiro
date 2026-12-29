@@ -144,6 +144,16 @@ impl super::app::QiroApp {
         look: &super::wallpaper::ChatLook,
         cx: &gpui_kit::App,
     ) -> Option<ChatPalette> {
+        self.chat_palette_of(self.viewed_chat(), look, cx)
+    }
+
+    /// [`Self::history_palette`] of any chat, drawn with its `look`.
+    pub(super) fn chat_palette_of(
+        &self,
+        chat: Option<qiro::ids::ChatId>,
+        look: &super::wallpaper::ChatLook,
+        cx: &gpui_kit::App,
+    ) -> Option<ChatPalette> {
         use gpui_kit::component::theme::ActiveTheme;
         if super::chat_theme::high_contrast() {
             return None;
@@ -151,16 +161,14 @@ impl super::app::QiroApp {
         let dark = cx.theme().is_dark();
         // The chat's emoji theme, else the app theme's outgoing bubbles
         // (whose text follows the fill's lightness).
-        let (theme, dark) = match self
-            .viewed_chat()
-            .and_then(|chat| self.session()?.chat_theme_settings(chat.0, dark))
-        {
-            Some(theme) => (Some(theme), dark),
-            None => match self.default_chat_theme() {
-                Some((theme, fill_dark)) => (Some(theme), fill_dark),
-                None => (None, dark),
-            },
-        };
+        let (theme, dark) =
+            match chat.and_then(|chat| self.session()?.chat_theme_settings(chat.0, dark)) {
+                Some(theme) => (Some(theme), dark),
+                None => match self.default_chat_theme() {
+                    Some((theme, fill_dark)) => (Some(theme), fill_dark),
+                    None => (None, dark),
+                },
+            };
         let tone = look
             .wallpaper
             .as_ref()

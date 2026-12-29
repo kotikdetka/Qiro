@@ -2,7 +2,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::chat_row::{ChatPreviewState, chat_preview_line};
+use super::chat_row::ChatPreviewState;
 use super::context_menu_keys::{MenuKeyTarget, row_key, submenu_key};
 use super::message_menu_ui::{MenuRow, MessageMenuPage, menu_row, menu_separator, stack_rows};
 use super::message_text::message_rich_block;
@@ -10,13 +10,11 @@ use super::search_ui::chat_search_jump_note;
 use super::*;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
-use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::skeleton::Skeleton;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::composer::DeleteConfirm;
-use qiro::connect::PREVIEW_HISTORY_LIMIT;
 use qiro::diagnostics::DiagnosticSink;
 use qiro::ids::{ChatId, MessageId};
 use qiro::lang::{keys, tr};
@@ -152,6 +150,7 @@ pub(in crate::ui) fn confirm_hide_pinned(
 }
 
 mod chat_menu_submenus;
+mod chat_peek;
 mod clear_history_box;
 mod close_chat_preview;
 #[cfg(test)]

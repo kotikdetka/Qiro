@@ -11,8 +11,8 @@ use serde_json::Value;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 
-struct Harness {
-    driver: ConnectDriver<Arc<RecordingSender>>,
+pub(super) struct Harness {
+    pub(super) driver: ConnectDriver<Arc<RecordingSender>>,
     recorder: Arc<RecordingSender>,
     seq: AtomicU64,
     sink: Arc<dyn DiagnosticSink>,
@@ -20,7 +20,7 @@ struct Harness {
 }
 
 impl Harness {
-    fn ready() -> Self {
+    pub(super) fn ready() -> Self {
         let store = MemorySecretStore::new();
         let (dir, prepared) = prepared_tmp(&store);
         let sink: Arc<dyn DiagnosticSink> = Arc::new(MemorySink::new());
@@ -38,13 +38,13 @@ impl Harness {
         h
     }
 
-    fn ingest(&mut self, json: &str) {
+    pub(super) fn ingest(&mut self, json: &str) {
         self.driver
             .ingest(copy_and_parse(json, &self.seq, &self.sink).unwrap())
             .unwrap();
     }
 
-    fn sent(&self, ty: &str) -> Vec<Value> {
+    pub(super) fn sent(&self, ty: &str) -> Vec<Value> {
         self.recorder
             .snapshot()
             .into_iter()
@@ -53,7 +53,7 @@ impl Harness {
             .collect()
     }
 
-    fn extra_of(value: &Value) -> RequestId {
+    pub(super) fn extra_of(value: &Value) -> RequestId {
         RequestId(value["@extra"].as_str().unwrap().parse().unwrap())
     }
 }

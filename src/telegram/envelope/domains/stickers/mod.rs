@@ -49,6 +49,10 @@ pub enum StickersPayload {
         stickers: Vec<StickerItem>,
         files: Vec<ParsedFile>,
     },
+    /// `outline` — `getStickerOutline`.
+    StickerOutline {
+        outline: StickerOutline,
+    },
     /// Slice S10: `emojiStatuses` — `getRecentEmojiStatuses` / `getUpgradedGiftEmojiStatuses`.
     EmojiStatuses {
         statuses: Vec<EmojiStatusItem>,

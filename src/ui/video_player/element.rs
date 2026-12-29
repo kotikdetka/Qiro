@@ -212,6 +212,11 @@ fn picture_element(picture: Picture, fit: ObjectFit) -> AnyElement {
             .object_fit(fit)
             .into_any_element(),
         Picture::Image(image) => img(ImageSource::Render(image))
+            // Out of the flow: in it, an image takes its own shape and runs
+            // out of a frame of another one.
+            .absolute()
+            .top_0()
+            .left_0()
             .size_full()
             .object_fit(fit)
             .into_any_element(),

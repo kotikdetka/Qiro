@@ -706,6 +706,7 @@ impl QiroApp {
         };
         let mut need_sets: Vec<i64> = Vec::new();
         let mut need_files: Vec<FileId> = Vec::new();
+        let mut need_outlines: Vec<StickerItem> = Vec::new();
         let element = match row {
             PanelRow::Header { label, set_id } => {
                 need_sets.extend(set_id);
@@ -765,6 +766,7 @@ impl QiroApp {
                                 if let Some(file) = item.display_file_id() {
                                     need_files.push(file);
                                 }
+                                need_outlines.push(item.clone());
                                 self.panel_sticker_cell(
                                     id,
                                     item,
@@ -784,10 +786,11 @@ impl QiroApp {
                 line.into_any_element()
             }
         };
-        if !need_sets.is_empty() || !need_files.is_empty() {
+        if !need_sets.is_empty() || !need_files.is_empty() || !need_outlines.is_empty() {
             self.defer_screen(cx, move |this, _| {
                 if let Some(live) = this.live.as_mut() {
                     let _ = live.driver.ensure_library_sets(&need_sets);
+                    let _ = live.driver.ensure_sticker_outlines(&need_outlines);
                     let _ = live.driver.ensure_media_files(&need_files);
                 }
             });

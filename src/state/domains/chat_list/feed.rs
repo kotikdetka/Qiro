@@ -107,13 +107,8 @@ impl Session {
         for message in &page {
             self.remember_files(&message.files);
         }
-        let Some(source) = self.chat_list.feed.get_mut(&chat) else {
-            return;
-        };
-        if source.waits_for(request) {
-            let mut held = source.take_data().unwrap_or_default();
-            held.add(page);
-            *source = crate::state::fetch::Fetch::Ready(held);
+        if let Some(source) = self.chat_list.feed.get_mut(&chat) {
+            crate::channel_feed::add_page(source, request, page);
         }
     }
 }

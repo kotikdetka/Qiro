@@ -8,9 +8,9 @@ use crate::telegram::envelope::{ChannelMemberStatus, ChatKind, ParsedCommunity};
 use crate::telegram::requests::{
     add_chat_welcome_message, boost_chat, create_community, create_forum_topic,
     delete_chat_welcome_message, delete_community, delete_forum_topic, edit_chat_welcome_message,
-    edit_forum_topic, get_available_chat_boost_slots, get_chat_boost_status, get_chat_history,
-    get_chat_member, get_chat_statistics, get_community_full_info, get_forum_topics, get_me,
-    get_supergroup, get_supergroup_full_info, join_chat, leave_chat, load_chat_welcome_messages,
+    edit_forum_topic, get_available_chat_boost_slots, get_chat_boost_status, get_chat_member,
+    get_chat_statistics, get_community_full_info, get_forum_topics, get_me, get_supergroup,
+    get_supergroup_full_info, join_chat, leave_chat, load_chat_welcome_messages,
     search_chat_messages, set_chat_member_tag, set_chat_message_auto_delete_time,
     set_chat_slow_mode_delay, set_community_name, set_community_permissions, set_community_photo,
     toggle_forum_topic_closed, toggle_forum_topic_pinned, toggle_general_forum_topic_hidden,
@@ -529,56 +529,6 @@ impl<S: JsonSender> ConnectDriver<S> {
                 supergroup_id,
                 previous: Some(previous),
             });
-        }
-        Ok(Some(extra))
-    }
-
-    /// Slice CL: `getChatHistory` (schema 1.8.67, line 11829) for the
-    /// chat-list peek preview — the most recent messages of a chat the
-    /// user has not opened. Deduped per chat while one is in flight; the
-    /// `messages` answer lands in `Session::chat_preview_fetch`. Read-only:
-    /// no `openChat`, so nothing is marked read.
-    pub fn fetch_chat_preview_history(
-        &mut self,
-        chat_id: ChatId,
-    ) -> Result<Option<RequestId>, ConnectSendError> {
-        if !self.chats_path_active() {
-            return Err(ConnectSendError::InvalidRequest);
-        }
-        let purpose = RequestPurpose::GetChatPreview;
-        if self.session.requests.has_purpose_for_chat(purpose, chat_id) {
-            return Ok(None);
-        }
-        // Peeks are kept by chat; a handful stay, the rest of the old ones
-        // go.
-        let previews = &mut self.session.chat_list.chat_preview_fetch;
-        if previews.len() >= 8 {
-            previews.clear();
-        }
-        let extra = self.session.request(purpose, Some(chat_id));
-        let preview = self
-            .session
-            .chat_list
-            .chat_preview_fetch
-            .entry(chat_id)
-            .or_default();
-        preview.begin_with(extra);
-        if let Err(err) = self.sender.send_json(&get_chat_history(
-            extra,
-            chat_id,
-            MessageId(0),
-            0,
-            PREVIEW_HISTORY_LIMIT,
-            false,
-        )) {
-            self.session.requests.take(extra);
-            self.session
-                .chat_list
-                .chat_preview_fetch
-                .entry(chat_id)
-                .or_default()
-                .fail_dropping_data(err.stage_line());
-            return Err(err);
         }
         Ok(Some(extra))
     }

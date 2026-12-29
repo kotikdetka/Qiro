@@ -46,6 +46,8 @@ pub struct StickersState {
     pub emoji_pack_titles: HashMap<i64, PackTitle>,
     /// Installed regular sticker sets + the loaded `stickerSet` for the picker.
     pub stickers: StickerPanel,
+    /// Silhouettes of the stickers whose picture is not on disk yet.
+    pub outlines: StickerOutlines,
     pub emoji: EmojiPanel,
     /// Mask sticker sets: the manage dialog and the photo editor's strip.
     pub masks: MasksPanel,
@@ -77,6 +79,7 @@ impl StickersState {
             custom_emoji_answers: Default::default(),
             emoji_pack_titles: HashMap::new(),
             stickers: StickerPanel::default(),
+            outlines: StickerOutlines::default(),
             emoji: EmojiPanel::default(),
             masks: MasksPanel::default(),
             manager: StickersManager::default(),

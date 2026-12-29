@@ -799,7 +799,7 @@ fn cl_chat_preview_cached_for_unopened_chat() {
         .chat_preview_fetch
         .get(&ChatId(12))
         .expect("preview fetch");
-    assert_eq!(fetch.data().map(Vec::len), Some(1));
+    assert_eq!(fetch.data().map(|held| held.posts.len()), Some(1));
     assert_eq!(fetch.error(), None);
     assert!(
         session
@@ -874,7 +874,7 @@ fn a_late_preview_answer_for_another_chat_keeps_the_one_on_screen() {
         previews
             .get(&ChatId(12))
             .and_then(|fetch| fetch.data())
-            .map(Vec::len),
+            .map(|held| held.posts.len()),
         Some(1),
         "chat 12 keeps its messages"
     );

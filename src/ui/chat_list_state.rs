@@ -124,12 +124,31 @@ impl ChatOverlay {
     }
 
     /// The open peek panel, also while a new press waits over it.
-    pub(super) fn peek(&self) -> Option<ChatPreviewState> {
-        match *self {
+    pub(super) fn peek(&self) -> Option<&ChatPreviewState> {
+        match self {
             Self::Peek(state)
             | Self::Pressing {
                 over: Some(state), ..
             } => Some(state),
+            _ => None,
+        }
+    }
+
+    pub(super) fn peek_mut(&mut self) -> Option<&mut ChatPreviewState> {
+        match self {
+            Self::Peek(state)
+            | Self::Pressing {
+                over: Some(state), ..
+            } => Some(state),
+            _ => None,
+        }
+    }
+
+    /// Takes the open panel out, leaving nothing.
+    fn take_peek(&mut self) -> Option<ChatPreviewState> {
+        match std::mem::take(self) {
+            Self::Peek(state) => Some(state),
+            Self::Pressing { over, .. } => over,
             _ => None,
         }
     }
@@ -143,7 +162,7 @@ impl ChatOverlay {
     pub(super) fn press(&mut self, chat: ChatId, timer: Task<()>) {
         *self = Self::Pressing {
             chat,
-            over: self.peek(),
+            over: self.take_peek(),
             _timer: timer,
         };
     }
@@ -159,8 +178,8 @@ impl ChatOverlay {
 
     /// A release or a click elsewhere: a press ends, an open panel stays.
     pub(super) fn cancel_press(&mut self) {
-        if let Self::Pressing { over, .. } = *self {
-            *self = over.map_or(Self::None, Self::Peek);
+        if matches!(self, Self::Pressing { .. }) {
+            *self = self.take_peek().map_or(Self::None, Self::Peek);
         }
     }
 
@@ -328,6 +347,13 @@ impl PinStage {
         }
     }
 
+    /// A press that turned into something else starts no drag.
+    pub(super) fn drop_press(&mut self) {
+        if matches!(self, Self::Pressed { .. }) {
+            *self = Self::Idle;
+        }
+    }
+
     /// The press point for `chat`, consumed by the drag that starts from it.
     pub(super) fn take_press(&mut self, chat: i64) -> Option<f32> {
         match *self {
@@ -469,10 +495,7 @@ mod tests {
         assert_eq!(peek.pressing(), Some(ChatId(5)));
         peek.cancel_press();
         assert!(peek.peek_idle());
-        peek.open_peek(ChatPreviewState {
-            chat_id: ChatId(5),
-            anchor: Point::default(),
-        });
+        peek.open_peek(ChatPreviewState::new(ChatId(5), Point::default()));
         peek.cancel_press();
         assert!(peek.peek().is_some(), "an open panel stays");
         assert!(!peek.peek_idle());
@@ -486,17 +509,14 @@ mod tests {
     #[core::prelude::v1::test]
     fn the_menu_and_the_peek_replace_each_other_and_close_alone() {
         let menu = ChatMenuState::at(ChatId(1), Point::default());
-        let preview = ChatPreviewState {
-            chat_id: ChatId(2),
-            anchor: Point::default(),
-        };
+        let preview = || ChatPreviewState::new(ChatId(2), Point::default());
         let mut overlay = ChatOverlay::None;
-        overlay.open_peek(preview);
+        overlay.open_peek(preview());
         overlay.open_row(menu);
         assert!(overlay.peek().is_none() && overlay.row().is_some());
         overlay.close_peek();
         assert!(overlay.row().is_some(), "a peek close leaves the menu");
-        overlay.open_peek(preview);
+        overlay.open_peek(preview());
         assert!(!overlay.menu_open() && overlay.peek().is_some());
         overlay.close_menu();
         assert!(overlay.peek().is_some(), "a menu close leaves the peek");

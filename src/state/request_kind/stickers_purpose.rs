@@ -10,6 +10,7 @@ impl StickersPurpose {
             Self::ViewTrendingEmojiSets
             | Self::EmojiAnimations
             | Self::GetMessageEffect { .. }
+            | Self::GetStickerOutline { .. }
             | Self::LoadLibrarySet { .. }
             | Self::ViewStickerSet { .. }
             | Self::CustomEmojiPack { .. }

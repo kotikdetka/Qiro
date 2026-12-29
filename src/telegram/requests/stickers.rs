@@ -32,6 +32,18 @@ pub fn get_sticker_set(extra: RequestId, set_id: i64) -> String {
     .to_string()
 }
 
+/// `getStickerOutline`: an offline method; a 404 means there is none.
+pub fn get_sticker_outline(extra: RequestId, file_id: crate::ids::FileId) -> String {
+    json!({
+        "@type": "getStickerOutline",
+        "@extra": extra.as_extra(),
+        "sticker_file_id": file_id.0,
+        "for_animated_emoji": false,
+        "for_clicked_animated_emoji_message": false,
+    })
+    .to_string()
+}
+
 /// Slice S8: `getTrendingStickerSets` for regular stickers (Unigram trending
 /// tab). `offset`/`limit` page the server list.
 pub fn get_trending_sticker_sets(extra: RequestId, offset: i32, limit: i32) -> String {

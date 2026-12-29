@@ -575,12 +575,9 @@ impl Render for QiroApp {
             .when_some(self.message_ui.menu.folder_tab(), |this, menu| {
                 this.child(self.folder_tab_menu_overlay(menu, cx))
             })
-            // Slice CL: floating peek preview — read-only recent
-            // messages beside the pressed chat-list row. Rendered above
-            // the row menu; any click or the long-press release closes
-            // it.
+            // The mini chat of a long press, beside the pressed row.
             .when_some(self.message_ui.menu.peek(), |this, preview| {
-                this.child(self.chat_preview_overlay(preview, cx))
+                this.child(self.chat_preview_overlay(preview, window, cx))
             })
             // The copy menu of a phone number, card number, date or TON
             // address, and the tooltip of a text link; above the Instant

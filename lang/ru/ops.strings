@@ -406,7 +406,6 @@
 "qro_ops_netherlands" = "Нидерланды";
 "qro_ops_network_usage" = "Использование сети";
 "qro_ops_new_link" = "Новая ссылка";
-"qro_ops_new_login" = "Новый вход";
 "qro_ops_new_login_allowed_you_can" = "Новый вход разрешён. Список активных входов можно посмотреть в разделе «Активные устройства».";
 "qro_ops_new_login_prevented" = "Новый вход предотвращён";
 "qro_ops_new_logins_prevented" = "Новые входы предотвращены";

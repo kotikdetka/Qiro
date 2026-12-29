@@ -68,6 +68,7 @@ Desktop Authors, licensed under the GNU GPL, version 3 or later
 | `src/ui/premium_ui/star_model.rs` | `ui/effects/premium_3d_mesh.cpp`, `premium_star_renderer.cpp`, `shaders/premium_star.{vert,frag}` | Rewritten in Rust; the shaders run in software instead of on the GPU. |
 | `src/ui/premium_ui/star_motion.rs` | `ui/effects/premium_star.cpp`, `premium_star_particles.cpp` | Rewritten in Rust. |
 | `src/ui/premium_ui/stars_cover.rs` | `ui/effects/premium_top_bar.cpp` (3D star colours and sizes) | Rewritten in Rust for GPUI. |
+| `src/ui/sticker_outline.rs` | `chat_helpers/stickers_lottie.cpp` (`PaintStickerThumbnailPath`) | The silhouette of a sticker that is still loading, rewritten in Rust. |
 | `src/ui/tag_shape.rs` | `history/view/reactions/history_view_reactions.cpp` (the shape of a Saved Messages tag) | Rewritten in Rust as one outline. |
 | `src/ui/gift_confetti.rs` | `ui/effects/fireworks_animation.cpp` | Rewritten in Rust with fixed 16 ms steps; plays when a received gift comes on screen. |
 | `lang/ru/telegram.strings` | The official Russian language pack (translations.telegram.org) | Only the keys Qiro uses. |
@@ -94,6 +95,7 @@ Desktop Authors, licensed under the GNU GPL, version 3 or later
 | `src/ui/bot_previews.rs` | `info/profile/info_profile_bot_media_previews.cpp` | Rewritten in Rust for GPUI. No cancelling of an upload and no cover from a frame. |
 | `src/ui/search_ui/sponsored_chats.rs`, `src/ui/sponsored_about.rs` | `api/api_peer_search.cpp`, `menu/menu_sponsored.cpp`, `dialogs/dialogs_inner_widget.cpp` | Rewritten in Rust for GPUI. |
 | `assets/icons/premium/*.svg` | `Telegram/Resources/icons/premium/`, `Telegram/Resources/icons/settings/star.svg` | Unchanged shapes, one colour; the sparkle was drawn for Qiro. |
+| `src/ui/message_actions/chat_peek.rs`, `src/ui/conversation/peek_rows.rs` | `history/view/history_view_chat_preview.cpp`, `window/window_chat_preview.cpp`, `ui/chat/chat.style` | The mini chat a long press opens: its sizes, delay and behaviour, rewritten in Rust. |
 | `src/story_sibling_layout.rs` | `media/stories/media_stories_controller.cpp`, `media_stories_view.style` | The layout arithmetic, rewritten in Rust. |
 | `crates/webview-host/src/shell/icons.css` | `Telegram/Resources/icons/menu/` | The mini app menu's masks as embedded PNGs. |
 | `assets/animations/profile_muting.tgs`, `profile_unmuting.tgs` | `Telegram/Resources/animations/profile/` of mokaGram / Telegram Desktop | Unchanged; the bell on a profile's Mute tile (`src/ui/profile_panels/mute_bell.rs`). |

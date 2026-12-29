@@ -351,6 +351,18 @@ impl Session {
                     self.accept_saved_animations(pending.map(|p| p.id), animations);
                 }
             }
+            StickersPayload::StickerOutline { outline } => {
+                if let Some(pending) = pending
+                    && let RequestPurpose::Stickers(StickersPurpose::GetStickerOutline { file_id }) =
+                        pending.purpose
+                {
+                    self.stickers.outlines.answered(
+                        FileId(file_id),
+                        Some(pending.id),
+                        Some(outline),
+                    );
+                }
+            }
             StickersPayload::UpdateSavedAnimations { .. } => {
                 self.stickers.gifs.saved_outdated();
             }

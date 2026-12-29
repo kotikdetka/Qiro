@@ -156,8 +156,7 @@ fn is_type_label(content: &MessageContent) -> bool {
 }
 
 /// Sender line for the 3-line row: "You" for own messages, the author
-/// signature for signed channel posts, else the chat title. Mirrors the
-/// peek preview's name rule (`chat_preview_line`).
+/// signature for signed channel posts, else the chat title.
 pub fn preview_sender_name(
     is_outgoing: bool,
     author_signature: Option<&str>,

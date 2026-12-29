@@ -59,6 +59,19 @@ pub struct SourcePosts {
     pub ended: bool,
 }
 
+/// The page `source` waits for joins what it holds; any other is dropped.
+pub(crate) fn add_page(
+    source: &mut crate::state::fetch::Fetch<SourcePosts>,
+    request: crate::ids::RequestId,
+    page: Vec<ParsedMessage>,
+) {
+    if source.waits_for(request) {
+        let mut held = source.take_data().unwrap_or_default();
+        held.add(page);
+        *source = crate::state::fetch::Fetch::Ready(held);
+    }
+}
+
 impl SourcePosts {
     /// A page asked from below the oldest held post arrived. One with
     /// nothing new is the end.

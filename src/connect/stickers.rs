@@ -660,7 +660,9 @@ impl<S: JsonSender> ConnectDriver<S> {
         {
             Ok(()) => {
                 // The new ask replaces `suggest_for` once it is out: the
-                // answer of the one before it matches nothing.
+                // answer of the one before it matches nothing, and its
+                // stickers don't stand in for the new emoji's.
+                self.session.stickers.stickers.suggestions.clear();
                 self.session.stickers.stickers.suggest_for = crate::state::SuggestFor::Asked {
                     emoji: emoji.to_string(),
                     request: extra,

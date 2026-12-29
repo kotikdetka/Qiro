@@ -6,25 +6,32 @@ use crate::ui::render_decode::{OffRender, made_or_start};
 use qiro::lang::{keys, tr};
 use qiro::telegram::envelope::MessageContent;
 
-/// An autoplaying clip's picture, cropped to the media frame.
+/// An autoplaying clip's picture in the media frame: filling it (`fills`),
+/// or whole inside it over [`clip_under`].
 pub(super) fn inline_surface(
     inline: crate::ui::inline_video::InlineFrame,
     frame_w: Pixels,
     frame_h: Pixels,
     corners: MediaCorners,
+    fills: bool,
 ) -> AnyElement {
-    let radii = Corners {
-        top_left: corners.tl,
-        top_right: corners.tr,
-        bottom_right: corners.br,
-        bottom_left: corners.bl,
+    let (fit, radii) = if fills {
+        let radii = Corners {
+            top_left: corners.tl,
+            top_right: corners.tr,
+            bottom_right: corners.br,
+            bottom_left: corners.bl,
+        };
+        (ObjectFit::Cover, radii)
+    } else {
+        (ObjectFit::Contain, Corners::default())
     };
     div()
         .w(frame_w)
         .h(frame_h)
         .child(
             crate::ui::video_player::video_frame(&inline.player)
-                .object_fit(ObjectFit::Cover)
+                .object_fit(fit)
                 .corner_radii(radii),
         )
         .into_any_element()
@@ -341,6 +348,26 @@ pub(super) fn blurred_under(blurred: ImageSource, corners: MediaCorners) -> Div 
         )
 }
 
+/// What a clip shown whole in its frame lies on: its blurred preview (or
+/// `still`, its thumbnail file), a plain fill until that is here.
+pub(super) fn clip_under(
+    row_id: u64,
+    minithumbnail: Option<&qiro::telegram::envelope::MiniThumbnail>,
+    still: Option<&PathBuf>,
+    corners: MediaCorners,
+) -> Div {
+    let blurred = match minithumbnail.filter(|mini| !mini.data.is_empty()) {
+        Some(mini) => Some(blurred_preview(row_id, mini.data.clone())),
+        None => still.cloned().map(blurred_file),
+    };
+    div()
+        .absolute()
+        .inset_0()
+        .map(|this| corners.round(this))
+        .bg(fill_muted())
+        .children(blurred.map(|blurred| blurred_under(blurred, corners)))
+}
+
 /// The minithumbnail scaled up and Gaussian-blurred off the UI thread,
 /// cached per message and minithumbnail: an edit that replaces the media
 /// gets a new one.
@@ -391,7 +418,7 @@ pub(in crate::ui) fn clip_tile(
     corners: MediaCorners,
 ) -> AnyElement {
     live_tile(inline, still, (w, h), move |frame| {
-        inline_surface(frame, w, h, corners)
+        inline_surface(frame, w, h, corners, true)
     })
 }
 

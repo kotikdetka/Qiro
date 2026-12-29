@@ -300,7 +300,7 @@ impl Session {
                 .failed(
                     pending_id,
                     call_request_error_line(err, tr(keys::Q_CORE_COULD_NOT_LOAD_PREVIEW)),
-                    true,
+                    false,
                 );
         }
     }

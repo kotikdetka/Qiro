@@ -390,6 +390,182 @@ impl Session {
         ids
     }
 
+    /// The thumbnails one message's row draws and still need a download;
+    /// none of secret or spoiler media.
+    pub(super) fn row_thumb_files(&self, message: &HistoryMessage, ids: &mut Vec<FileId>) {
+        // The effect badge on a message sent with an effect, and the
+        // effect itself, ready to play when the message shows
+        // (tdesktop `preloadEffectImageFor` and `preloadEffect`).
+        if let Some(effect) = self.stickers.effects.get(message.extras.effect_id) {
+            let animation = effect.animation().map(|animation| animation.file);
+            for file in effect.icon_file().into_iter().chain(animation) {
+                if self.should_download(file) && !ids.contains(&file) {
+                    ids.push(file);
+                }
+            }
+        }
+        match &message.content {
+            MessageContent::Photo(photo) => {
+                if photo.is_secret || photo.has_spoiler {
+                    return;
+                }
+                if let Some(size) = photo.thumb_size()
+                    && self.should_download(size.file_id)
+                {
+                    ids.push(size.file_id);
+                }
+            }
+            // A chat-photo change / suggested profile photo shows its
+            // picture under the service row.
+            MessageContent::Action(action) => {
+                if let crate::telegram::envelope::ServiceAction::ChatPhoto {
+                    photo: Some(photo),
+                    ..
+                }
+                | crate::telegram::envelope::ServiceAction::SuggestProfilePhoto {
+                    photo: Some(photo),
+                    ..
+                } = action.as_ref()
+                    && let Some(size) = photo.thumb_size().or_else(|| photo.largest_size())
+                    && self.should_download(size.file_id)
+                {
+                    ids.push(size.file_id);
+                }
+                // A gift / giveaway card shows its sticker.
+                if let crate::telegram::envelope::ServiceAction::WithCard { card, .. } =
+                    action.as_ref()
+                    && let Some(file_id) = card.sticker.as_ref().and_then(|s| s.display_file_id())
+                    && self.should_download(file_id)
+                {
+                    ids.push(file_id);
+                }
+            }
+            MessageContent::Text(text) => {
+                if let Some(preview) = &text.link_preview
+                    && let Some(photo) = &preview.photo
+                    && let Some(size) = photo.thumb_size()
+                    && self.should_download(size.file_id)
+                {
+                    ids.push(size.file_id);
+                }
+                // Wallpaper and theme cards paint from their document.
+                if let Some(preview) = &text.link_preview {
+                    ids.extend(
+                        preview
+                            .kind
+                            .picture_files()
+                            .into_iter()
+                            .filter(|id| self.should_download(*id)),
+                    );
+                }
+                // Custom emoji stickers referenced by the text need
+                // their display file (thumbnail first, else static
+                // WEBP) before the inline image can render.
+                for entity in &text.entities {
+                    let TextEntityKind::CustomEmoji { custom_emoji_id } = entity.kind else {
+                        continue;
+                    };
+                    let resolved = self
+                        .stickers
+                        .emoji
+                        .custom_emoji_stickers
+                        .lookup(custom_emoji_id);
+                    if let Some(file_id) = resolved.and_then(|s| s.display_file_id())
+                        && self.should_download(file_id)
+                    {
+                        ids.push(file_id);
+                    }
+                }
+            }
+            MessageContent::Sticker(sticker) => {
+                if let Some(file_id) = sticker.display_file_id()
+                    && self.should_download(file_id)
+                {
+                    ids.push(file_id);
+                }
+            }
+            // A dice's roll and landing: their thumbnails are the
+            // stills shown until the animations decode.
+            MessageContent::Dice(dice) => {
+                for file_id in dice
+                    .stickers()
+                    .flat_map(|stickers| stickers.layers())
+                    .filter_map(|sticker| sticker.display_file_id())
+                {
+                    if self.should_download(file_id) {
+                        ids.push(file_id);
+                    }
+                }
+            }
+            MessageContent::Animation(animation) => {
+                if animation.is_secret || animation.has_spoiler {
+                    return;
+                }
+                if let Some(file_id) = animation.thumb_file_id()
+                    && self.should_download(file_id)
+                {
+                    ids.push(file_id);
+                }
+            }
+            MessageContent::Video(video) => {
+                if video.is_secret || video.has_spoiler {
+                    return;
+                }
+                if let Some(file_id) = video.thumb_file_id()
+                    && self.should_download(file_id)
+                {
+                    ids.push(file_id);
+                }
+            }
+            MessageContent::VideoNote(note) => {
+                if note.is_secret {
+                    return;
+                }
+                if let Some(file_id) = note.thumb_file_id()
+                    && self.should_download(file_id)
+                {
+                    ids.push(file_id);
+                }
+            }
+            MessageContent::Audio(audio) => {
+                if let Some(file_id) = audio.cover_file_id()
+                    && self.should_download(file_id)
+                {
+                    ids.push(file_id);
+                }
+            }
+            // The picture of a thumbed file row (image files and the
+            // other documents that carry a thumbnail).
+            MessageContent::Document(doc) => {
+                if let Some(thumb) = &doc.thumbnail
+                    && self.should_download(thumb.file_id)
+                {
+                    ids.push(thumb.file_id);
+                }
+            }
+            // The pictures beside poll options, and the custom emoji in
+            // their text.
+            MessageContent::Poll(poll) => {
+                for option in &poll.poll.options {
+                    let thumb = option
+                        .media
+                        .as_ref()
+                        .and_then(|media| media.thumb_candidates().into_iter().next());
+                    if let Some(file_id) = thumb
+                        && self.should_download(file_id)
+                    {
+                        ids.push(file_id);
+                    }
+                    ids.extend(self.custom_emoji_files_to_download(&option.entities));
+                }
+            }
+            MessageContent::RichMessage(rich) => {
+                ids.extend(self.rich_files_to_download(&rich.blocks));
+            }
+            _ => {}
+        }
+    }
+
     /// Photo thumbs in the open chat that are not secret/spoiler and still need a download.
     pub fn thumb_file_ids_to_download(&self) -> Vec<FileId> {
         let mut ids = Vec::new();
@@ -433,178 +609,7 @@ impl Session {
             .chain(saved_rows)
             .chain(pinned_rows)
         {
-            // The effect badge on a message sent with an effect, and the
-            // effect itself, ready to play when the message shows
-            // (tdesktop `preloadEffectImageFor` and `preloadEffect`).
-            if let Some(effect) = self.stickers.effects.get(message.extras.effect_id) {
-                let animation = effect.animation().map(|animation| animation.file);
-                for file in effect.icon_file().into_iter().chain(animation) {
-                    if self.should_download(file) && !ids.contains(&file) {
-                        ids.push(file);
-                    }
-                }
-            }
-            match &message.content {
-                MessageContent::Photo(photo) => {
-                    if photo.is_secret || photo.has_spoiler {
-                        continue;
-                    }
-                    if let Some(size) = photo.thumb_size()
-                        && self.should_download(size.file_id)
-                    {
-                        ids.push(size.file_id);
-                    }
-                }
-                // A chat-photo change / suggested profile photo shows its
-                // picture under the service row.
-                MessageContent::Action(action) => {
-                    if let crate::telegram::envelope::ServiceAction::ChatPhoto {
-                        photo: Some(photo),
-                        ..
-                    }
-                    | crate::telegram::envelope::ServiceAction::SuggestProfilePhoto {
-                        photo: Some(photo),
-                        ..
-                    } = action.as_ref()
-                        && let Some(size) = photo.thumb_size().or_else(|| photo.largest_size())
-                        && self.should_download(size.file_id)
-                    {
-                        ids.push(size.file_id);
-                    }
-                    // A gift / giveaway card shows its sticker.
-                    if let crate::telegram::envelope::ServiceAction::WithCard { card, .. } =
-                        action.as_ref()
-                        && let Some(file_id) =
-                            card.sticker.as_ref().and_then(|s| s.display_file_id())
-                        && self.should_download(file_id)
-                    {
-                        ids.push(file_id);
-                    }
-                }
-                MessageContent::Text(text) => {
-                    if let Some(preview) = &text.link_preview
-                        && let Some(photo) = &preview.photo
-                        && let Some(size) = photo.thumb_size()
-                        && self.should_download(size.file_id)
-                    {
-                        ids.push(size.file_id);
-                    }
-                    // Wallpaper and theme cards paint from their document.
-                    if let Some(preview) = &text.link_preview {
-                        ids.extend(
-                            preview
-                                .kind
-                                .picture_files()
-                                .into_iter()
-                                .filter(|id| self.should_download(*id)),
-                        );
-                    }
-                    // Custom emoji stickers referenced by the text need
-                    // their display file (thumbnail first, else static
-                    // WEBP) before the inline image can render.
-                    for entity in &text.entities {
-                        let TextEntityKind::CustomEmoji { custom_emoji_id } = entity.kind else {
-                            continue;
-                        };
-                        let resolved = self
-                            .stickers
-                            .emoji
-                            .custom_emoji_stickers
-                            .lookup(custom_emoji_id);
-                        if let Some(file_id) = resolved.and_then(|s| s.display_file_id())
-                            && self.should_download(file_id)
-                        {
-                            ids.push(file_id);
-                        }
-                    }
-                }
-                MessageContent::Sticker(sticker) => {
-                    if let Some(file_id) = sticker.display_file_id()
-                        && self.should_download(file_id)
-                    {
-                        ids.push(file_id);
-                    }
-                }
-                // A dice's roll and landing: their thumbnails are the
-                // stills shown until the animations decode.
-                MessageContent::Dice(dice) => {
-                    for file_id in dice
-                        .stickers()
-                        .flat_map(|stickers| stickers.layers())
-                        .filter_map(|sticker| sticker.display_file_id())
-                    {
-                        if self.should_download(file_id) {
-                            ids.push(file_id);
-                        }
-                    }
-                }
-                MessageContent::Animation(animation) => {
-                    if animation.is_secret || animation.has_spoiler {
-                        continue;
-                    }
-                    if let Some(file_id) = animation.thumb_file_id()
-                        && self.should_download(file_id)
-                    {
-                        ids.push(file_id);
-                    }
-                }
-                MessageContent::Video(video) => {
-                    if video.is_secret || video.has_spoiler {
-                        continue;
-                    }
-                    if let Some(file_id) = video.thumb_file_id()
-                        && self.should_download(file_id)
-                    {
-                        ids.push(file_id);
-                    }
-                }
-                MessageContent::VideoNote(note) => {
-                    if note.is_secret {
-                        continue;
-                    }
-                    if let Some(file_id) = note.thumb_file_id()
-                        && self.should_download(file_id)
-                    {
-                        ids.push(file_id);
-                    }
-                }
-                MessageContent::Audio(audio) => {
-                    if let Some(file_id) = audio.cover_file_id()
-                        && self.should_download(file_id)
-                    {
-                        ids.push(file_id);
-                    }
-                }
-                // The picture of a thumbed file row (image files and the
-                // other documents that carry a thumbnail).
-                MessageContent::Document(doc) => {
-                    if let Some(thumb) = &doc.thumbnail
-                        && self.should_download(thumb.file_id)
-                    {
-                        ids.push(thumb.file_id);
-                    }
-                }
-                // The pictures beside poll options, and the custom emoji in
-                // their text.
-                MessageContent::Poll(poll) => {
-                    for option in &poll.poll.options {
-                        let thumb = option
-                            .media
-                            .as_ref()
-                            .and_then(|media| media.thumb_candidates().into_iter().next());
-                        if let Some(file_id) = thumb
-                            && self.should_download(file_id)
-                        {
-                            ids.push(file_id);
-                        }
-                        ids.extend(self.custom_emoji_files_to_download(&option.entities));
-                    }
-                }
-                MessageContent::RichMessage(rich) => {
-                    ids.extend(self.rich_files_to_download(&rich.blocks));
-                }
-                _ => {}
-            }
+            self.row_thumb_files(message, &mut ids);
         }
         if let Some(page) = &self.messages.instant_view {
             ids.extend(self.rich_files_to_download(&page.rich.blocks));
@@ -629,10 +634,7 @@ impl Session {
             } else {
                 &[]
             };
-            for sticker in visible
-                .iter()
-                .chain(self.stickers.stickers.suggestions.iter())
-            {
+            for sticker in visible {
                 let file_id = sticker.display_file_id();
                 if let Some(file_id) = file_id
                     && self.should_download(file_id)

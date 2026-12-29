@@ -3,8 +3,8 @@
 use super::app::QiroApp;
 use super::business::{INTRO_STICKER, intro_bubble};
 use super::pressable::PressableDiv;
+use super::sticker_outline::{PICTURE_IN, silhouette, waiting_silhouette};
 use super::sticker_player::{HeadId, Part, panel_sticker_head};
-use super::*;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
 use gpui_kit::component::*;
@@ -234,51 +234,50 @@ impl QiroApp {
             .flatten()
             .filter_map(|id| self.session()?.media.files.get(&id.0)?.usable_path())
             .find_map(|path| sandboxed_display_path(path, &roots));
-        let label = if emoji.is_empty() {
-            tr(keys::Q_MEDIA_STICKER).to_string()
-        } else {
-            emoji.clone()
-        };
         let cell_id = format!("sticker-{prefix}-{}-{}", sticker.set_id, sticker.id);
         let animated = self.sticker_image(file_id, sticker.format, head, size, cx);
         let source = animated
             .map(ImageSource::Render)
             .or_else(|| path.map(ImageSource::from));
+        let outline = self
+            .session()
+            .and_then(|s| s.stickers.outlines.get(file_id))
+            .cloned();
+        let own = (sticker.width, sticker.height);
+        let box_size = (px(size), px(size));
         let cell = if let Some(source) = source {
-            img(source)
+            let picture = img(source)
                 .id(SharedString::from(cell_id.clone()))
-                .w(px(size))
-                .h(px(size))
-                .aspect_ratio(px(size) / px(size))
-                .map(|this| crate::ui::chrome::dropdown::sticker_tile(this, metrics))
-                .object_fit(ObjectFit::Contain)
-                .with_fallback({
-                    let label = label.clone();
-                    move || {
-                        div()
-                            .w(px(size))
-                            .h(px(size))
-                            .map(|this| crate::ui::chrome::dropdown::sticker_tile(this, metrics))
-                            .bg(fill_muted())
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(label.clone())
-                            .into_any_element()
-                    }
-                })
-                .into_any_element()
-        } else {
+                .size_full()
+                .object_fit(ObjectFit::Contain);
             div()
-                .id(SharedString::from(cell_id))
-                .w(px(size))
-                .h(px(size))
+                .relative()
+                .size(px(size))
                 .map(|this| crate::ui::chrome::dropdown::sticker_tile(this, metrics))
-                .bg(bg_subtle())
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(label)
+                // The silhouette gives way to the picture.
+                .children(outline.map(|outline| {
+                    silhouette(outline, own, box_size)
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .with_animation(
+                            SharedString::from(format!("{cell_id}-outline")),
+                            Animation::new(PICTURE_IN),
+                            |this, delta| this.opacity(1. - delta),
+                        )
+                }))
+                .child(div().size_full().child(picture).with_animation(
+                    SharedString::from(format!("{cell_id}-in")),
+                    Animation::new(PICTURE_IN).with_easing(ease_out_quint()),
+                    |this, delta| this.opacity(delta),
+                ))
+                .into_any_element()
+        } else if let Some(outline) = outline {
+            waiting_silhouette(SharedString::from(cell_id), outline, own, box_size)
+        } else {
+            gpui_kit::component::skeleton::Skeleton::new()
+                .size(px(size))
+                .rounded(px(16.))
                 .into_any_element()
         };
         let premium_mark = self
@@ -377,6 +376,9 @@ impl QiroApp {
             && let Some(live) = self.live.as_mut()
         {
             let _ = live.driver.ensure_media_files(&[file]);
+            let _ = live
+                .driver
+                .ensure_sticker_outlines(std::slice::from_ref(&sticker));
         }
         let head = greeting_head(chat.id, sticker.file_id);
         let cell = self.sticker_cell(&sticker, "greeting", head, INTRO_STICKER, cx);

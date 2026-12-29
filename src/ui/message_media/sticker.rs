@@ -10,6 +10,7 @@ pub(in crate::ui) fn sticker_attachment(
     downloading: &qiro::state::DownloadIntents,
     media_roots: &[PathBuf],
     animated: Option<crate::ui::sticker_player::StickerView>,
+    outline: Option<&std::sync::Arc<qiro::telegram::envelope::StickerOutline>>,
     cx: &mut Context<QiroApp>,
 ) -> AnyElement {
     // Telegram Desktop `Sticker::Size`: the sticker's own size, downscaled
@@ -60,8 +61,9 @@ pub(in crate::ui) fn sticker_attachment(
         })
         .into_any_element();
     }
-    // Until the image lands: the sticker's emoji, faded, in a box the size
-    // of the sticker itself so the row doesn't jump when it arrives.
+    // Until the image lands: the sticker's silhouette, or with none its
+    // emoji, faded, in a box the size of the sticker itself so the row
+    // doesn't jump when it arrives.
     let downloading_now = file_is_downloading(display_id, files, downloading);
     let label = if downloading_now {
         tr_with(
@@ -83,7 +85,7 @@ pub(in crate::ui) fn sticker_attachment(
         .h(h)
         .flex_none()
         .rounded_lg()
-        .bg(fill_muted().opacity(0.5))
+        .when(outline.is_none(), |this| this.bg(fill_muted().opacity(0.5)))
         .flex()
         .items_center()
         .justify_center()
@@ -98,11 +100,18 @@ pub(in crate::ui) fn sticker_attachment(
                     this.request_media_download(display_id, None, cx);
                 }))
         })
-        .child(
-            div()
+        .child(match outline {
+            Some(outline) => crate::ui::sticker_outline::silhouette(
+                outline.clone(),
+                (sticker.width, sticker.height),
+                (w, h),
+            )
+            .into_any_element(),
+            None => div()
                 .opacity(if downloading_now { 0.35 } else { 0.6 })
-                .child(crate::ui::emoji_sprites::drawn(&glyph, px(56.))),
-        )
+                .child(crate::ui::emoji_sprites::drawn(&glyph, px(56.)))
+                .into_any_element(),
+        })
         .into_any_element()
 }
 

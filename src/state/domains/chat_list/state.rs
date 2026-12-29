@@ -158,7 +158,8 @@ pub struct ChatListState {
     pub archive_mute: crate::archive_mute::ArchiveMute,
     /// Slice CL: chat-list peek preview — the latest `getChatHistory`
     /// result for one unopened chat (`parity:chatlist-chat-preview`).
-    pub chat_preview_fetch: HashMap<ChatId, crate::state::fetch::Fetch<Vec<ParsedMessage>>>,
+    pub chat_preview_fetch:
+        HashMap<ChatId, crate::state::fetch::Fetch<crate::channel_feed::SourcePosts>>,
     /// The pages held of each source of the feed («Лента»), dropped when
     /// it opens or is refreshed.
     pub feed: HashMap<ChatId, crate::state::fetch::Fetch<crate::channel_feed::SourcePosts>>,

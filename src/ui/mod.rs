@@ -652,6 +652,7 @@ mod statistics_graph;
 mod statistics_posts;
 mod status_emoji;
 mod status_note;
+mod sticker_outline;
 mod sticker_player;
 mod sticker_set_box;
 mod stickers_ui;

@@ -5,7 +5,9 @@ use super::QiroApp;
 use crate::ui::screenshot_demo::{DemoSpec, register_demos};
 use gpui_kit::{Context, Window};
 use qiro::ids::{FileId, RequestId};
-use qiro::telegram::envelope::{StickerFormat, StickerItem};
+use qiro::telegram::envelope::{
+    LocalFileState, OutlineStep, ParsedFile, StickerFormat, StickerItem, StickerOutline,
+};
 use qiro::telegram::envelope_emoji::EmojiKeyword;
 
 const PUMPKIN: &str = "\u{1f383}";
@@ -39,6 +41,21 @@ fn answer_keywords(app: &mut QiroApp) {
                 })
                 .collect(),
         );
+    }
+}
+
+/// A round head with a stalk, in curves and lines.
+fn pumpkin_outline() -> StickerOutline {
+    let curve = |from, to, end| OutlineStep::Curve { from, to, end };
+    StickerOutline {
+        paths: vec![vec![
+            OutlineStep::Line((230, 110)),
+            OutlineStep::Line((240, 40)),
+            OutlineStep::Line((290, 40)),
+            OutlineStep::Line((285, 110)),
+            curve((520, 80), (520, 470), (256, 470)),
+            curve((-8, 470), (-8, 80), (230, 110)),
+        ]],
     }
 }
 
@@ -81,6 +98,26 @@ register_demos![
                 request: qiro::ids::RequestId(0),
             };
             stickers.suggestions = (1..=6).map(sticker).collect();
+            // Two with a picture, two on their silhouette, two with neither.
+            for item in &mut stickers.suggestions {
+                item.file_id = FileId(9_000 + item.id as i32);
+            }
+            let path = crate::ui::demo::demo_media_allowlist()
+                .join("demo-thumb.png")
+                .to_string_lossy()
+                .into_owned();
+            for id in [9_001, 9_002] {
+                session.media.files.insert(ParsedFile {
+                    id: FileId(id),
+                    size: 1,
+                    expected_size: 1,
+                    remote_unique_id: String::new(),
+                    local: LocalFileState::from_parts(path.clone(), false, false, true, 1),
+                });
+            }
+            for id in [9_003, 9_004] {
+                session.stickers.outlines.set(FileId(id), pumpkin_outline());
+            }
         }
         draft(app, PUMPKIN, window, cx);
     }),

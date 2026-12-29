@@ -21,6 +21,11 @@ pub enum StickersPurpose {
     GetMessageEffect {
         effect_id: i64,
     },
+    /// `getStickerOutline`: the silhouette of one sticker
+    /// (`StickersState::outlines`).
+    GetStickerOutline {
+        file_id: i32,
+    },
     /// `getStickerSet` for the composer's emoji/sticker panel library
     /// (`Session::media_library`), one per installed set as its section
     /// comes into view.

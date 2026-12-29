@@ -219,6 +219,31 @@ pub(in crate::ui) fn photo_attachment(
         .into_any_element()
 }
 
+/// How a clip of `dims` is drawn in its frame: filling it when nothing
+/// noticeable is cut off, else whole (over [`clip_under`]).
+fn clip_fit(
+    (frame_w, frame_h): (Pixels, Pixels),
+    (w, h): (i32, i32),
+) -> (bool, crate::ui::image_budget::Fit) {
+    use crate::ui::image_budget::Fit;
+    use qiro::bubble_layout::{Size, clip_fills};
+    let frame = Size::new(f32::from(frame_w) as i32, f32::from(frame_h) as i32);
+    if clip_fills(frame, Size::new(w, h)) {
+        (true, Fit::Cover)
+    } else {
+        (false, Fit::Contain)
+    }
+}
+
+/// The element's side of [`clip_fit`].
+pub(super) fn object_fit(fills: bool) -> ObjectFit {
+    if fills {
+        ObjectFit::Cover
+    } else {
+        ObjectFit::Contain
+    }
+}
+
 pub(in crate::ui) fn animation_attachment(
     message_id: MessageId,
     animation: &qiro::telegram::envelope::AnimationContent,
@@ -251,32 +276,6 @@ pub(in crate::ui) fn animation_attachment(
     let gif = gif.filter(|_| playing);
     // The GIF and the controls over it are drawn by the animation layer.
     let gif_live = gif.is_some() && !(animation.is_secret || animation.has_spoiler);
-    let visual = [thumb_id, play_id].into_iter().find_map(|id| {
-        if id.0 == 0 {
-            return None;
-        }
-        files
-            .get(&id.0)
-            .and_then(|file| file.usable_path())
-            .and_then(|path| sandboxed_display_path(path, media_roots))
-            .map(|path| {
-                crate::ui::image_budget::sized_media(
-                    &path,
-                    media_frame_for(
-                        MediaFrameKind::Gif,
-                        animation.width,
-                        animation.height,
-                        caption_width,
-                        width_max,
-                    ),
-                    Some((animation.width, animation.height)),
-                    crate::ui::image_budget::Fit::Cover,
-                )
-            })
-    });
-    let downloading_now = waits_to_play(play_id, files, downloading)
-        || file_is_downloading(thumb_id, files, downloading);
-    let blocked = animation.is_secret || animation.has_spoiler;
     let (frame_w, frame_h) = media_frame_for(
         MediaFrameKind::Gif,
         animation.width,
@@ -284,6 +283,27 @@ pub(in crate::ui) fn animation_attachment(
         caption_width,
         width_max,
     );
+    let dims = (animation.width, animation.height);
+    let (fills, fit) = clip_fit((frame_w, frame_h), dims);
+    let still_path = [thumb_id, play_id].into_iter().find_map(|id| {
+        if id.0 == 0 {
+            return None;
+        }
+        files
+            .get(&id.0)
+            .and_then(|file| file.usable_path())
+            .and_then(|path| sandboxed_display_path(path, media_roots))
+    });
+    let blocked = animation.is_secret || animation.has_spoiler;
+    let under_clip = (!fills && !blocked).then(|| {
+        let mini = animation.minithumbnail.as_ref();
+        clip_under(row_id, mini, still_path.as_ref(), corners)
+    });
+    let visual = still_path.map(|path| {
+        crate::ui::image_budget::sized_media(&path, (frame_w, frame_h), Some(dims), fit)
+    });
+    let downloading_now = waits_to_play(play_id, files, downloading)
+        || file_is_downloading(thumb_id, files, downloading);
     let live = inline.is_some();
     let still = move |path| {
         img(path)
@@ -291,8 +311,8 @@ pub(in crate::ui) fn animation_attachment(
             .w(frame_w)
             .h(frame_h)
             .aspect_ratio(frame_w / frame_h)
-            .map(|this| corners.round(this))
-            .object_fit(ObjectFit::Cover)
+            .when(fills, |this| corners.round(this))
+            .object_fit(object_fit(fills))
             .with_fallback(move || {
                 div()
                     .w(frame_w)
@@ -312,7 +332,7 @@ pub(in crate::ui) fn animation_attachment(
                 .relative()
                 .w(frame_w)
                 .h(frame_h)
-                .child(inline_surface(frame, frame_w, frame_h, corners))
+                .child(inline_surface(frame, frame_w, frame_h, corners, fills))
                 .child(gif_badge())
                 .into_any_element()
         })
@@ -331,8 +351,9 @@ pub(in crate::ui) fn animation_attachment(
                     img(ImageSource::Render(frame))
                         .w(frame_w)
                         .h(frame_h)
-                        .map(|this| corners.round(this))
-                        .object_fit(ObjectFit::Cover),
+                        .aspect_ratio(frame_w / frame_h)
+                        .when(fills, |this| corners.round(this))
+                        .object_fit(object_fit(fills)),
                 )
                 .child(gif_badge())
                 .child(
@@ -409,6 +430,7 @@ pub(in crate::ui) fn animation_attachment(
                     },
                 )
                 .group(MEDIA_VISUAL_GROUP)
+                .children(under_clip)
                 .child(picture)
                 .when(!live && !gif_live, |this| this.child(gif_badge()))
                 // Autoplaying GIFs show no play control (Telegram Desktop).
@@ -510,20 +532,25 @@ pub(in crate::ui) fn video_attachment(
     );
     let live = inline.is_some();
     let total = video.duration;
-    let (width, height) = (video.width, video.height);
+    let dims = (video.width, video.height);
+    let (fills, fit) = clip_fit((frame_w, frame_h), dims);
+    let under_clip = (!fills && !blocked).then(|| {
+        let mini = video.minithumbnail.as_ref();
+        clip_under(row_id, mini, visual.as_ref(), corners)
+    });
     let still = move |path: PathBuf| {
         img(crate::ui::image_budget::sized_media(
             &path,
             (frame_w, frame_h),
-            Some((width, height)),
-            crate::ui::image_budget::Fit::Cover,
+            Some(dims),
+            fit,
         ))
         .id(("video-img", row_id))
         .w(frame_w)
         .h(frame_h)
         .aspect_ratio(frame_w / frame_h)
-        .map(|this| corners.round(this))
-        .object_fit(ObjectFit::Cover)
+        .when(fills, |this| corners.round(this))
+        .object_fit(object_fit(fills))
         .with_fallback(move || {
             div()
                 .w(frame_w)
@@ -548,7 +575,7 @@ pub(in crate::ui) fn video_attachment(
                 .relative()
                 .w(frame_w)
                 .h(frame_h)
-                .child(inline_surface(frame, frame_w, frame_h, corners))
+                .child(inline_surface(frame, frame_w, frame_h, corners, fills))
                 .child(video_badge(left, true))
                 .into_any_element()
         })
@@ -607,6 +634,7 @@ pub(in crate::ui) fn video_attachment(
                         }))
                 })
                 .group(MEDIA_VISUAL_GROUP)
+                .children(under_clip)
                 .child(picture)
                 .when(!live, |this| this.child(video_badge(duration, false)))
                 .when(!blocked && !live, |this| {

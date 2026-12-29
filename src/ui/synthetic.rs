@@ -418,12 +418,16 @@ pub(crate) fn media_footer_pill(
 
 /// The time in the bubble's bottom right corner: 5 px under the last
 /// line's own place and 2 px into the side padding (Telegram Desktop
-/// `msgDateDelta`). A `media_led` bubble has no padding of its own.
-pub(crate) fn time_corner(footer: AnyElement, media_led: bool) -> Div {
+/// `msgDateDelta`). A `media_led` bubble has no padding of its own. A `plain`
+/// message (sticker, dice, big emoji) has no bubble to reach into: there the
+/// offset would push the time onto the next message.
+pub(crate) fn time_corner(footer: AnyElement, media_led: bool, plain: bool) -> Div {
     div()
         .flex_none()
         .map(|this| {
-            if media_led {
+            if plain {
+                this
+            } else if media_led {
                 this.pr(px(10.)).pb(px(3.))
             } else {
                 this.mr(px(-2.)).mb(px(-5.))
@@ -748,7 +752,7 @@ fn message_bubble_with_quote(
                 div()
                     .flex()
                     .justify_end()
-                    .child(time_corner(footer, media_led && !look.plain)),
+                    .child(time_corner(footer, media_led, look.plain)),
             ),
             None => this,
         })
@@ -836,4 +840,22 @@ fn message_bubble_with_quote(
         .w_full()
         .child(message)
         .into_any_element()
+}
+
+#[cfg(test)]
+mod time_corner_tests {
+    use super::{Empty, IntoElement as _, Styled as _, px, time_corner};
+
+    /// The time reaches into a bubble's padding, and with no bubble it stays
+    /// inside its own message.
+    #[test]
+    fn a_time_without_a_bubble_stays_off_the_next_message() {
+        let below = |media_led, plain| {
+            let mut corner = time_corner(Empty.into_any_element(), media_led, plain);
+            corner.style().margin.bottom
+        };
+        assert_eq!(below(false, false), Some(px(-5.).into()));
+        assert_eq!(below(false, true), None);
+        assert_eq!(below(true, true), None);
+    }
 }
