@@ -370,8 +370,8 @@ If the PR grows past ~6,000 lines, split step 4 into its own PR
   features page (gifts section) like tdesktop's premium preview.
 - Resale listings load page by page with a "Show more" button under the
   grid instead of tdesktop's load-on-scroll.
-- The chat-list "Active Auction" bar is drawn first by
-  `suggestion_card` (tdesktop gives it the top `Priority::GiftAuctions`)
+- The chat-list "Active Auction" card is picked by `asked_notice`
+  (`list_notices.rs`), after a new login and before the suggestions (tdesktop gives it the top `Priority::GiftAuctions`)
   rather than as a new `Suggestion` enum variant, which is a hotspot.
 - The auction box's "⋯" menu has "About" and "Copy Link"; "Share" (the
   forward box) is left out.

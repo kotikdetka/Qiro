@@ -255,9 +255,7 @@ impl QiroApp {
             )
         });
         let bot_username = session
-            .histories
-            .get(&chat_id.0)
-            .and_then(|history| history.messages.get(&message_id.0))
+            .loaded_message(chat_id, message_id)
             .and_then(|message| message.sender)
             .and_then(|sender| match sender {
                 MessageSender::User { user_id } => session.users.get(&user_id),

@@ -677,85 +677,30 @@ impl QiroApp {
         )
     }
 
-    /// The chat-list bar while the user has bids in running auctions
-    /// (tdesktop `TopBarSuggestion` for gift auctions).
-    pub(super) fn gift_auction_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// The chat list's card while the user has bids in running auctions
+    /// (tdesktop `TopBarSuggestion` for gift auctions), drawn by
+    /// `list_notices`.
+    pub(super) fn auction_card(&self) -> Option<super::list_notices::AuctionCard> {
         let now = now_unix();
-        auction_bar(
-            &self.session()?.payments.gift_market.active_auctions(now),
-            now,
-        )?;
-        self.gift_auction_bar_body(cx)
+        let list = self.session()?.payments.gift_market.active_auctions(now);
+        Some(super::list_notices::AuctionCard {
+            bar: auction_bar(&list, now)?,
+            gift: match list.as_slice() {
+                [only] => Some(only.gift_id()),
+                _ => None,
+            },
+        })
     }
 
-    /// `gift_auction_bar` past its cheap check. A debug build reserves this
-    /// builder's whole frame on entry, so frames that show nothing skip
-    /// it (docs/decisions/main-thread-stack.md).
-    /// The outer function repeats this body's first check; keep the two in step.
-    #[inline(never)]
-    fn gift_auction_bar_body(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let session = self.session()?;
-        let now = now_unix();
-        let list = session.payments.gift_market.active_auctions(now);
-        let bar = auction_bar(&list, now)?;
-        // The countdown on the button.
-        self.request_animation_tick(1, cx);
-        let theme = cx.theme();
-        let text_color = if bar.outbid {
-            theme.danger
-        } else {
-            theme.muted_foreground
-        };
-        let fill = theme.accent.opacity(0.1);
-        let single = (list.len() == 1)
-            .then(|| list.first().map(AuctionState::gift_id))
-            .flatten();
-        let open = move |this: &mut QiroApp, cx: &mut Context<QiroApp>| {
-            #[cfg(test)]
-            {
-                this.gift_market.bar_opens = this.gift_market.bar_opens.saturating_add(1);
-            }
-            match single {
-                Some(gift_id) => this.raise_active_bid(gift_id, cx),
-                None => this.market_push(MarketBox::ActiveAuctions, cx),
-            }
-        };
-        Some(
-            div()
-                .id("gift-auction-bar")
-                .flex()
-                .items_center()
-                .gap_2()
-                .px_3()
-                .py_2()
-                .rounded(px(16.))
-                .bg(fill)
-                .cursor_pointer()
-                .role(Role::Button)
-                .aria_label(format!("{}. {}", bar.title, bar.text))
-                .on_click(cx.listener(move |this, _, _, cx| open(this, cx)))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .flex()
-                        .flex_col()
-                        .gap_0p5()
-                        .child(div().text_sm().font_semibold().child(bar.title))
-                        .child(div().text_xs().text_color(text_color).child(bar.text)),
-                )
-                .child(
-                    Button::new("gift-auction-bar-button")
-                        .label(bar.button)
-                        .small()
-                        .primary()
-                        // The bar's own click would open it a second time.
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            cx.stop_propagation();
-                            open(this, cx);
-                        })),
-                )
-                .into_any_element(),
-        )
+    /// The card's click: the bid box of `gift`, or the list of auctions.
+    pub(super) fn open_auction_card(&mut self, gift: Option<i64>, cx: &mut Context<Self>) {
+        #[cfg(test)]
+        {
+            self.gift_market.bar_opens = self.gift_market.bar_opens.saturating_add(1);
+        }
+        match gift {
+            Some(gift_id) => self.raise_active_bid(gift_id, cx),
+            None => self.market_push(MarketBox::ActiveAuctions, cx),
+        }
     }
 }

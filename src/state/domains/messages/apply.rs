@@ -464,7 +464,7 @@ impl Session {
                 if !is_pinned && let Some(fetch) = self.messages.pinned_messages.get_mut(&chat_id.0)
                 {
                     if let Some(list) = fetch.data_mut() {
-                        list.retain(|message| message.id != message_id);
+                        list.remove(&message_id.0);
                     }
                     if fetch.is_loading() {
                         fetch.outdate();
@@ -559,7 +559,7 @@ impl Session {
                     .get_mut(&chat_id.0)
                     .and_then(|fetch| fetch.data_mut())
                 {
-                    list.retain(|message| !message_ids.contains(&message.id));
+                    list.retain(|_, message| !message_ids.contains(&message.id));
                 }
                 self.forget_conference_invite(chat_id, &message_ids);
                 // A scheduled send leaves its list when it goes out at its

@@ -40,10 +40,7 @@ impl QiroApp {
     fn widget_message(&self, key: WidgetKey) -> Option<(&WidgetContent, bool)> {
         let message = self
             .session()?
-            .histories
-            .get(&key.chat_id.0)?
-            .messages
-            .get(&key.message_id.0)?;
+            .loaded_message(key.chat_id, key.message_id)?;
         match &message.content {
             MessageContent::Widget(widget) => Some((widget, message.is_outgoing)),
             _ => None,

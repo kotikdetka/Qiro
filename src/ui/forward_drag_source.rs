@@ -17,11 +17,7 @@ use qiro::state::{HistoryMessage, Session};
 /// Whether the message can be forwarded as far as the session knows:
 /// sent, not self-destructing, and not refused by its properties.
 fn forwardable(session: &Session, chat: ChatId, id: MessageId) -> bool {
-    let Some(message) = session
-        .histories
-        .get(&chat.0)
-        .and_then(|history| history.messages.get(&id.0))
-    else {
+    let Some(message) = session.loaded_message(chat, id) else {
         return false;
     };
     !message.pending()

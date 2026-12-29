@@ -1,14 +1,12 @@
 //! The suggestions block on top of the chat list (tdesktop
 //! `Dialogs::TopBarSuggestionContent`); what it shows and says is decided
-//! in `qiro::chatlist_suggestions`.
+//! in `qiro::chatlist_suggestions`, and `list_notices` draws it.
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use super::list_notices::SuggestionCard;
 use crate::ui::status_note::StatusNote;
-use gpui_kit::assets::IconName;
-use gpui_kit::component::button::*;
 use gpui_kit::component::*;
-use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::chatlist_suggestions::{BirthdayCard, Suggestion, copy, pick};
 use qiro::lang::{keys, tr, tr_with};
@@ -58,7 +56,7 @@ impl QiroApp {
     }
 
     /// The tap on the card itself.
-    fn open_suggestion(
+    pub(super) fn open_suggestion(
         &mut self,
         suggestion: &Suggestion,
         window: &mut Window,
@@ -162,111 +160,37 @@ impl QiroApp {
         )
     }
 
-    pub(super) fn suggestion_card(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        // Running gift auctions with a bid of the user take the slot
-        // first (tdesktop ranks them above every suggestion but the
-        // unreviewed-login one, `Priority::GiftAuctions`).
-        if let Some(bar) = self.gift_auction_bar(cx) {
-            return Some(bar);
-        }
+    /// The suggestion the chat list shows (`list_notices`), with its words
+    /// and the people it is about.
+    pub(super) fn suggestion_card(&self) -> Option<SuggestionCard> {
         let suggestion = self.current_suggestion()?;
         let session = self.session()?;
-        let names: Vec<String> = match &suggestion {
+        let people: Vec<(i64, String)> = match &suggestion {
             Suggestion::Birthdays(ids) => ids
                 .iter()
-                .filter_map(|id| session.user(*id).map(|user| user.display_name()))
+                .filter_map(|id| session.user(*id).map(|user| (*id, user.display_name())))
                 .collect(),
             _ => Vec::new(),
         };
+        // tdesktop says the first name alone.
+        let names: Vec<String> = people
+            .iter()
+            .filter_map(|(id, name)| {
+                let first = &session.user(*id)?.first_name;
+                Some(if first.is_empty() { name } else { first }.clone())
+            })
+            .collect();
         let phone = session
             .my_user_id
             .and_then(|me| session.user(me))
             .map(|user| super::group_panels::format_phone(&user.phone_number))
             .unwrap_or_default();
         let (title, about) = copy(&suggestion, &names, &phone);
-        let theme = cx.theme();
-        let (muted, fill) = (theme.muted_foreground, theme.accent.opacity(0.1));
-        let phone_check = matches!(suggestion, Suggestion::CheckPhone);
-        let can_hide = !matches!(suggestion, Suggestion::LoginEmail { can_hide: false });
-        let tap = suggestion.clone();
-        let dismiss = suggestion.clone();
-        let keep = suggestion.clone();
-        let body = div()
-            .id("suggestion-body")
-            .debug_selector(|| "suggestion-body".into())
-            .flex_1()
-            .min_w_0()
-            .flex()
-            .flex_col()
-            .gap_0p5()
-            .when(!phone_check, |this| {
-                this.cursor_pointer()
-                    .role(gpui_kit::Role::Button)
-                    .aria_label(title.clone())
-            })
-            .child(
-                div()
-                    .text_sm()
-                    .font_semibold()
-                    .child(crate::ui::earn::star_text(title)),
-            )
-            .child(div().text_xs().text_color(muted).child(about))
-            .when(!phone_check, |this| {
-                this.on_click(cx.listener(move |this, _, window, cx| {
-                    this.open_suggestion(&tap, window, cx);
-                }))
-            })
-            .when(phone_check, |this| {
-                this.child(
-                    div()
-                        .flex()
-                        .gap_2()
-                        .pt_1()
-                        .child(
-                            Button::new("suggestion-phone-yes")
-                                .label(tr(keys::BOX_YES))
-                                .small()
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.dismiss_suggestion(&keep, cx);
-                                })),
-                        )
-                        .child(
-                            Button::new("suggestion-phone-no")
-                                .label(tr(keys::BOX_NO))
-                                .small()
-                                .ghost()
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.set_note(StatusNote::silent(
-                                        qiro::phone_suggestion::change_note(),
-                                    ));
-                                    cx.notify();
-                                })),
-                        ),
-                )
-            });
-        Some(
-            div()
-                .id("suggestion-card")
-                .flex()
-                .items_start()
-                .gap_2()
-                .px_3()
-                .py_2()
-                .rounded(px(16.))
-                .bg(fill)
-                .child(body)
-                .children(can_hide.then(|| {
-                    Button::new("suggestion-dismiss")
-                        .icon(IconName::X)
-                        .ghost()
-                        .small()
-                        .tooltip(tr(keys::Q_MISC_HIDE))
-                        .accessibility_label(tr(keys::Q_MISC_HIDE_SUGGESTION))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.dismiss_suggestion(&dismiss, cx);
-                        }))
-                }))
-                .into_any_element(),
-        )
+        Some(SuggestionCard {
+            suggestion,
+            title,
+            about,
+            people,
+        })
     }
 }

@@ -346,8 +346,7 @@ impl QiroApp {
     ) {
         let content = self
             .session()
-            .and_then(|s| s.histories.get(&chat_id.0))
-            .and_then(|h| h.messages.get(&message_id.0))
+            .and_then(|s| s.loaded_message(chat_id, message_id))
             .and_then(|m| {
                 translatable_content(&m.content)
                     .map(|(text, entities)| (text.to_string(), entities.to_vec()))

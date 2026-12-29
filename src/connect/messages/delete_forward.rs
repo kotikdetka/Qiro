@@ -23,9 +23,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         }
         let Some(message) = self
             .session
-            .histories
-            .get(&confirm.chat_id.0)
-            .and_then(|history| history.messages.get(&confirm.message_id.0))
+            .loaded_message(confirm.chat_id, confirm.message_id)
         else {
             return Err(ConnectSendError::InvalidRequest);
         };
@@ -172,12 +170,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             return Err(ConnectSendError::InvalidRequest);
         }
         for id in &draft.message_ids {
-            let Some(message) = self
-                .session
-                .histories
-                .get(&draft.from_chat_id.0)
-                .and_then(|history| history.messages.get(&id.0))
-            else {
+            let Some(message) = self.session.loaded_message(draft.from_chat_id, *id) else {
                 return Err(ConnectSendError::InvalidRequest);
             };
             if message.pending() || id.0 <= 0 {

@@ -524,7 +524,8 @@ impl Session {
         let history = self.histories.get(&chat_id.0);
         match self.messages.pinned_data(chat_id.0) {
             Some(list) => list
-                .iter()
+                .values()
+                .rev()
                 .map(|message| {
                     history
                         .and_then(|history| history.messages.get(&message.id.0))

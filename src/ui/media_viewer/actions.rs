@@ -250,11 +250,7 @@ impl QiroApp {
         let item = self.viewer.state.current()?;
         let session = self.session()?;
         let chat_id = item.chat_id;
-        let message = session
-            .histories
-            .get(&chat_id.0)?
-            .messages
-            .get(&item.message_id.0)?;
+        let message = session.loaded_message(chat_id, item.message_id)?;
         let mut confirm = qiro::composer::DeleteConfirm::for_message(
             chat_id,
             item.message_id,
@@ -474,11 +470,7 @@ impl QiroApp {
     /// photos carry no message, so they show neither.
     pub(super) fn viewer_sender_line(&self, item: &MediaViewerItem) -> Option<(String, String)> {
         let session = self.session()?;
-        let message = session
-            .histories
-            .get(&item.chat_id.0)?
-            .messages
-            .get(&item.message_id.0)?;
+        let message = session.loaded_message(item.chat_id, item.message_id)?;
         let name = match message.sender {
             Some(qiro::telegram::envelope::MessageSender::User { user_id }) => {
                 session.user(user_id).map(|user| user.display_name())
@@ -510,11 +502,7 @@ impl QiroApp {
         item: &MediaViewerItem,
     ) -> Option<qiro::viewer_extras::SenderProfile> {
         let session = self.session()?;
-        let message = session
-            .histories
-            .get(&item.chat_id.0)?
-            .messages
-            .get(&item.message_id.0)?;
+        let message = session.loaded_message(item.chat_id, item.message_id)?;
         let sender_chat = match message.sender {
             Some(qiro::telegram::envelope::MessageSender::Chat { chat_id }) => {
                 session.chats.get(&chat_id).map(|chat| &chat.kind)
@@ -705,9 +693,7 @@ impl QiroApp {
         // Shared Media pages past the loaded history are sent messages.
         let sent = item.message_id.0 > 0
             && session
-                .histories
-                .get(&item.chat_id.0)
-                .and_then(|history| history.messages.get(&item.message_id.0))
+                .loaded_message(item.chat_id, item.message_id)
                 .is_none_or(|message| !message.pending());
         sent && session.open_chat_id() == Some(item.chat_id)
             && self.composer_available(self.pane_mode())
@@ -814,10 +800,7 @@ impl QiroApp {
     pub(in crate::ui) fn viewer_album_id(&self, message_id: MessageId) -> Option<i64> {
         let item = self.viewer.state.current()?;
         self.session()?
-            .histories
-            .get(&item.chat_id.0)?
-            .messages
-            .get(&message_id.0)
+            .loaded_message(item.chat_id, message_id)
             .and_then(|m| (m.media_album_id != 0).then_some(m.media_album_id))
     }
 }

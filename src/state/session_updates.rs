@@ -301,6 +301,16 @@ impl Session {
         self.in_every_view(|session| {
             found |= session.edit_view_copy(chat_id, message_id, &mut edit);
         });
+        // The chat's fetched pinned messages. Not counted as loaded.
+        if let Some(message) = self
+            .messages
+            .pinned_messages
+            .get_mut(&chat_id.0)
+            .and_then(|fetch| fetch.data_mut())
+            .and_then(|list| list.get_mut(&message_id.0))
+        {
+            edit(message);
+        }
         // A reply's original fetched with getRepliedMessage, kept beside the
         // histories: its strip shows the edit too. Not counted as loaded.
         for target in self.messages.reply_targets.values_mut() {

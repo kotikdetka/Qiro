@@ -224,6 +224,10 @@ pub(crate) struct Surfaces {
     pub(crate) forward_comment: Presence<()>,
     pub(crate) connection: std::cell::RefCell<super::connection_circle::ConnectionCircle>,
     pub(crate) pinned_bar: std::cell::RefCell<Presence<PinnedShown>>,
+    /// The cards over the chat list's rows (`list_notices`).
+    pub(crate) frozen_notice: super::list_notices::NoticePlace,
+    pub(crate) own_notice: super::list_notices::NoticePlace,
+    pub(crate) asked_notice: super::list_notices::NoticePlace,
     pub(crate) media_panel: Presence<super::media_panel::PanelTab>,
     pub(crate) lyrics: Presence<super::player_bar::LyricsShown>,
     /// How far the times for the words on screen are, over their foot.
@@ -266,6 +270,9 @@ impl Surfaces {
                 now,
             )),
             pinned_bar: std::cell::RefCell::new(Presence::new(SLIDE, EXIT, linear, now)),
+            frozen_notice: super::list_notices::NoticePlace::new(now),
+            own_notice: super::list_notices::NoticePlace::new(now),
+            asked_notice: super::list_notices::NoticePlace::new(now),
             media_panel: Presence::new(ENTER, EXIT, ease_out_circ, now).with_exit_ease(linear),
             lyrics: Presence::new(ENTER, EXIT, ease_out_circ, now).with_exit_ease(linear),
             lyrics_times: Presence::new(ENTER, EXIT, linear, now),

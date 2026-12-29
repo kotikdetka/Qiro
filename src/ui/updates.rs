@@ -673,52 +673,19 @@ impl QiroApp {
         }
     }
 
-    /// "Updated to Qiro X" after an update, with its notes; the update
-    /// itself is offered in the title bar.
-    pub(super) fn update_banner(&self, cx: &mut Context<Self>) -> AnyElement {
-        if !matches!(self.preferences.update_state, UpdateState::Installed(..)) {
-            return div().into_any_element();
+    /// "Updated to Qiro X" after an update, until it was put away; the chat
+    /// list shows it (`list_notices`). The update itself is offered in the
+    /// title bar.
+    pub(super) fn updated_label(&self) -> Option<String> {
+        let state = &self.preferences.update_state;
+        matches!(state, UpdateState::Installed(_, ChangelogBanner::Shown)).then(|| state.label())
+    }
+
+    pub(super) fn dismiss_updated_note(&mut self, cx: &mut Context<Self>) {
+        if let UpdateState::Installed(_, banner) = &mut self.preferences.update_state {
+            *banner = ChangelogBanner::Dismissed;
         }
-        let label = self.preferences.update_state.label();
-        div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .px_3()
-            .py_1()
-            .child(
-                div()
-                    .id("qiro-update-banner-message")
-                    .role(Role::Label)
-                    .aria_label(label.clone())
-                    .text_size(ROW_TITLE_SIZE)
-                    .child(label),
-            )
-            .child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .child(
-                        Button::new("show-release-notes")
-                            .label(tr(keys::Q_OPS_RELEASE_NOTES))
-                            .secondary()
-                            .on_click(cx.listener(|this, _, _, cx| this.open_whats_new(cx))),
-                    )
-                    .child(
-                        Button::new("dismiss-update-banner")
-                            .label(tr(keys::Q_OPS_DISMISS))
-                            .secondary()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if let UpdateState::Installed(_, banner) =
-                                    &mut this.preferences.update_state
-                                {
-                                    *banner = ChangelogBanner::Dismissed;
-                                }
-                                cx.notify();
-                            })),
-                    ),
-            )
-            .into_any_element()
+        cx.notify();
     }
 }
 

@@ -26,9 +26,11 @@ Qiro showed the newest pinned message among *loaded* rows only, with
 - **Bar.** tdesktop's titles and segments; a click jumps and steps the
   per-chat cursor. ✕ (one pin) or the list button (several) on the right,
   with tdesktop's confirmations through gpui-kit alert dialogs.
-- **List.** A panel below the bar instead of a separate section: rows
-  with day and preview that jump on click, and the unpin-all / hide
-  footer.
+- **List.** tdesktop's separate section (`PinnedWidget`), in the chat's
+  place: real bubbles, oldest first, opened around the pin the bar shows,
+  under "N pinned messages" with a back button; the composer's place holds
+  the unpin-all / hide button. A reply, an edit, a search, a jump or the
+  last unpin returns to the chat. It replaced a text panel below the bar.
 
 Covered by a state test (ordering, unpin, delete). Verified live in Saved
 Messages (six pins): segments, the jump moving the bar to "Pinned message

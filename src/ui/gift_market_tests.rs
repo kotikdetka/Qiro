@@ -272,10 +272,9 @@ fn the_chat_list_bar_shows_while_a_bid_runs(cx: &mut TestAppContext) {
     let (app, mut vcx) = new_app(cx, "ready-gift-auction");
     let vcx = &mut vcx;
     vcx.run_until_parked();
-    app.update_in(vcx, |app, _, cx| {
+    app.update_in(vcx, |app, _, _| {
         assert_eq!(app.session().and_then(|s| s.my_user_id), Some(ME));
-        assert!(app.gift_auction_bar(cx).is_some());
-        assert!(app.suggestion_card(cx).is_some());
+        assert!(app.auction_card().is_some());
         // A tap on the bar opens the bid box of its auction.
         let list = app
             .session()
@@ -294,7 +293,7 @@ fn the_chat_list_bar_shows_while_a_bid_runs(cx: &mut TestAppContext) {
         window.click("gift-auction-bar-button", cx);
     });
     vcx.run_until_parked();
-    app.update_in(vcx, |app, _, cx| {
+    app.update_in(vcx, |app, _, _| {
         assert_eq!(app.gift_market.bar_opens, 1);
         assert!(matches!(
             app.gift_market.top(),
@@ -303,7 +302,7 @@ fn the_chat_list_bar_shows_while_a_bid_runs(cx: &mut TestAppContext) {
         if let Some(market) = app.gift_market_mut() {
             market.active.clear();
         }
-        assert!(app.gift_auction_bar(cx).is_none());
+        assert!(app.auction_card().is_none());
     });
 }
 

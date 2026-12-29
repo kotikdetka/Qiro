@@ -76,6 +76,9 @@ impl QiroApp {
         let Some(chat_id) = session.open_chat_id() else {
             return false;
         };
+        if self.pinned_list_open_for(chat_id) {
+            return false;
+        }
         self.saved_mode() == Some(crate::ui::saved_sublists::SavedMode::Sublists)
             || (!forum_on_screen
                 && session
@@ -103,6 +106,10 @@ impl QiroApp {
     /// bottom.
     #[inline(never)]
     pub(super) fn history_bars(&mut self, cx: &mut Context<Self>) -> (AnyElement, Vec<AnyElement>) {
+        if let Some(chat) = self.pinned_page() {
+            let header = self.pinned_page_header(chat, cx);
+            return (self.with_island(header, cx), Vec::new());
+        }
         let session = self.session();
         let open = session.and_then(|s| s.open_chat_id());
         let chat = open.and_then(|id| session.and_then(|s| s.chats.get(&id.0)));
@@ -142,9 +149,6 @@ impl QiroApp {
         if let Some(chat_id) = open {
             bars.extend(self.chat_top_bars(chat_id, cx));
             bars.extend(self.pinned_message_banner(chat_id, cx));
-            if self.pinned_list_open_for(chat_id) {
-                bars.extend(self.pinned_list_panel(chat_id, cx));
-            }
         }
         bars.extend(self.pending_bot_reply(cx));
         if chat_search_open && !self.sidebar_hosts_chat_search() {

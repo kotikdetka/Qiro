@@ -104,9 +104,30 @@ fn confirm(
     });
 }
 
+/// Unpin every message of the chat, once the question is answered.
+pub(in crate::ui) fn confirm_unpin_all(
+    window: &mut Window,
+    cx: &mut App,
+    app: crate::ui::chat_window::ScopedApp,
+    chat_id: ChatId,
+) {
+    confirm(
+        window,
+        cx,
+        qiro::selection_pin::unpin_all_question(),
+        tr(keys::CONTEXT_UNPIN_FROM_TOP),
+        move |cx| {
+            let _ = app.update(cx, |this, cx| {
+                this.set_pinned_list_open(chat_id, false);
+                this.unpin_all_messages(chat_id, cx);
+            });
+        },
+    );
+}
+
 /// Hide the pinned bar until a newer message is pinned (Telegram
 /// Desktop's "Don't show pinned messages" for readers).
-fn confirm_hide_pinned(
+pub(in crate::ui) fn confirm_hide_pinned(
     window: &mut Window,
     cx: &mut App,
     app: crate::ui::chat_window::ScopedApp,

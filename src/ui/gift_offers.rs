@@ -182,7 +182,7 @@ impl QiroApp {
     ) {
         let found = self
             .session()
-            .and_then(|s| s.histories.get(&chat_id.0)?.messages.get(&message_id.0))
+            .and_then(|s| s.loaded_message(chat_id, message_id))
             .and_then(|message| {
                 let offer = answerable(message, qiro::local_time::now_unix())?;
                 Some((offer.gift.clone(), offer.price, message.sender))

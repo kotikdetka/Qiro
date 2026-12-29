@@ -134,8 +134,7 @@ impl QiroApp {
         });
         let can_get_voters = self
             .session()
-            .and_then(|session| session.histories.get(&chat_id.0))
-            .and_then(|history| history.messages.get(&message_id.0))
+            .and_then(|session| session.loaded_message(chat_id, message_id))
             .is_some_and(|message| match &message.content {
                 MessageContent::Poll(content) => content.poll.can_get_voters,
                 _ => false,
@@ -257,8 +256,7 @@ impl QiroApp {
         let selected = dialog.view.option();
         let poll = self
             .session()
-            .and_then(|session| session.histories.get(&chat_id.0))
-            .and_then(|history| history.messages.get(&message_id.0))
+            .and_then(|session| session.loaded_message(chat_id, message_id))
             .and_then(|message| match &message.content {
                 MessageContent::Poll(poll) => Some(poll.poll.clone()),
                 _ => None,

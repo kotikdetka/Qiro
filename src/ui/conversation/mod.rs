@@ -359,7 +359,7 @@ impl QiroApp {
             PaneMode::Ready => {
                 let session = self.session();
                 // A frozen account is read-only everywhere.
-                if session.is_some_and(|s| s.is_frozen()) {
+                if session.is_some_and(|s| s.is_frozen()) || self.pinned_page().is_some() {
                     return false;
                 }
                 let open = session.and_then(|s| s.open_chat_id());
@@ -594,6 +594,7 @@ mod album_row_frame;
 mod blocked_filter;
 pub(super) mod landing;
 mod older_retry;
+pub(super) mod pinned_page;
 mod render_history_row_body;
 mod row_build;
 pub(super) mod row_chrome;

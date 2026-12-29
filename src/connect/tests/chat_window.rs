@@ -522,7 +522,7 @@ fn an_unpin_during_the_pinned_fetch_asks_again_and_the_message_stays_gone() {
             .pinned_messages
             .get(&8)
             .and_then(|fetch| fetch.data())
-            .map(|rows| rows.iter().map(|row| row.id.0).collect::<Vec<_>>())
+            .map(|rows| rows.keys().copied().collect::<Vec<_>>())
     };
     assert_eq!(held(&h), None, "the old answer is dropped");
     h.ingest(&answer(&new, &[61]));

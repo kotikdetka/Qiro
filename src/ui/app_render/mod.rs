@@ -348,17 +348,7 @@ impl Render for QiroApp {
                 crate::ui::chrome::frames::StripActions::new(self.chrome(), self.card_glass(cx)),
                 cx,
             ))
-            .children(self.frozen_banner(cx))
             .children(self.disk_low_banner(cx))
-            .children(self.live_share_strip(cx))
-            .children(self.unconfirmed_login_banner(cx))
-            .when(
-                matches!(
-                    self.preferences.update_state,
-                    qiro::updater::UpdateState::Installed(_, qiro::updater::ChangelogBanner::Shown)
-                ),
-                |this| this.child(self.update_banner(cx)),
-            )
             .when(
                 self.pane_mode() == super::app::PaneMode::Connecting && !self.shows_disk_screen(),
                 |this| {

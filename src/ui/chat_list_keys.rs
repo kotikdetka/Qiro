@@ -617,7 +617,12 @@ impl QiroApp {
 
     /// Escape with no layer open.
     pub(super) fn escape_to_chat_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.shortcut_blocked(window, cx) || self.windows.scope.is_some() {
+        if self.shortcut_blocked(window, cx) {
+            return;
+        }
+        // The pinned page closes first, wherever the keys are; a chat
+        // window has no list to go back to.
+        if self.leave_pinned_page(window, cx) || self.windows.scope.is_some() {
             return;
         }
         let open = self.session().and_then(|s| s.open_chat_id());

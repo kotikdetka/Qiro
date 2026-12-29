@@ -32,7 +32,7 @@ pub(super) fn message_text_doc(message: &HistoryMessage) -> Option<ComposerDoc> 
 
 impl QiroApp {
     fn loaded_message(&self, chat: ChatId, id: MessageId) -> Option<&HistoryMessage> {
-        self.session()?.histories.get(&chat.0)?.messages.get(&id.0)
+        self.session()?.loaded_message(chat, id)
     }
 
     /// The text of the first of `ids` that has one: an album's caption

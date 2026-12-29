@@ -68,7 +68,7 @@ pub(in crate::ui) enum RowsInput {
 /// Changed messages past which the rows are built again instead.
 pub(super) const PATCH_MAX: usize = 32;
 
-fn hash_of(value: impl Hash) -> u64 {
+pub(super) fn hash_of(value: impl Hash) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     value.hash(&mut hasher);
     hasher.finish()

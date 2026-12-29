@@ -26,11 +26,7 @@ pub(in crate::ui) struct MessageInfoBox {
 impl QiroApp {
     fn message_info(&self, chat_id: ChatId, message_id: MessageId) -> Option<MessageInfo> {
         let session = self.session()?;
-        let message = session
-            .histories
-            .get(&chat_id.0)?
-            .messages
-            .get(&message_id.0)?;
+        let message = session.loaded_message(chat_id, message_id)?;
         let chat_title = |id: ChatId| session.chats.get(&id.0).map(|c| c.title.clone());
         let forward_from = message.forward_info.as_ref().map(|f| match &f.origin {
             MessageOrigin::User { user_id } => session

@@ -11,14 +11,14 @@ impl QiroApp {
     /// (the slot in place); the chat-row and top-person menus are the main
     /// window's.
     pub(in crate::ui) fn close_menus_of_gone_targets(&mut self) {
+        self.close_left_pinned_page();
         let Some(session) = self.session() else {
             return;
         };
         let message_gone = self.message_ui.menu.at().is_some_and(|menu| {
             !session
-                .histories
-                .get(&menu.chat_id.0)
-                .is_some_and(|history| history.messages.contains_key(&menu.message_id.0))
+                .loaded_message(menu.chat_id, menu.message_id)
+                .is_some()
         });
         let chat_menu_gone = !self.windows.in_window()
             && self
@@ -26,12 +26,6 @@ impl QiroApp {
                 .menu
                 .row()
                 .is_some_and(|menu| !session.chats.contains_key(&menu.chat_id.0));
-        let list_elsewhere = self.history.pinned_list_open.as_ref().is_some_and(|key| {
-            Some(key.chat) != session.open_chat_id() || key.account != session.account
-        });
-        if list_elsewhere {
-            self.history.pinned_list_open = None;
-        }
         if message_gone {
             self.close_message_menu();
         }

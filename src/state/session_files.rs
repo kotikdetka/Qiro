@@ -404,6 +404,12 @@ impl Session {
                 ids.push(file_id);
             }
         }
+        // The open chat's pinned messages have a page of their own.
+        let pinned_rows = self
+            .open_chat_id()
+            .and_then(|id| self.messages.pinned_data(id.0))
+            .into_iter()
+            .flat_map(|list| list.values());
         // The open Saved Messages sublist / tag filter keeps its own rows.
         let saved_rows = self
             .threads
@@ -425,6 +431,7 @@ impl Session {
             .into_iter()
             .flat_map(|history| history.messages.values())
             .chain(saved_rows)
+            .chain(pinned_rows)
         {
             // The effect badge on a message sent with an effect, and the
             // effect itself, ready to play when the message shows

@@ -300,7 +300,7 @@ impl QiroApp {
         let scale = self.players.inline_videos.scale();
         let message = self.session().and_then(|session| {
             let chat = session.open_chat_id()?;
-            session.histories.get(&chat.0)?.messages.get(&message_id.0)
+            session.loaded_message(chat, message_id)
         });
         let (width, height, caption) = match message {
             Some(message) => match &message.content {

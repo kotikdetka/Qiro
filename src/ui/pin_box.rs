@@ -35,7 +35,7 @@ impl QiroApp {
     ) {
         let pinned = self
             .session()
-            .and_then(|s| s.histories.get(&chat_id.0)?.messages.get(&message_id.0))
+            .and_then(|s| s.loaded_message(chat_id, message_id))
             .is_some_and(|message| message.is_pinned);
         if pinned {
             self.confirm_unpin(chat_id, vec![message_id], UnpinOrigin::Menu, window, cx);

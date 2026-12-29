@@ -33,13 +33,7 @@ impl QiroApp {
         // starts its timer (tdesktop `markTimedMediaRead`).
         let timed = self
             .session()
-            .and_then(|session| {
-                session
-                    .histories
-                    .get(&chat_id.0)?
-                    .messages
-                    .get(&message_id.0)
-            })
+            .and_then(|session| session.loaded_message(chat_id, message_id))
             .and_then(qiro::media_viewer::timed_viewer_item);
         if let Some(item) = timed {
             self.viewer.state = MediaViewer::open(vec![item], 0);
@@ -51,9 +45,24 @@ impl QiroApp {
         }
         let items = self
             .session()
-            .and_then(|session| session.histories.get(&chat_id.0))
-            .map(|history| {
-                collect_media_items(&history.ordered().into_iter().cloned().collect::<Vec<_>>())
+            .map(|session| {
+                let history = session
+                    .histories
+                    .get(&chat_id.0)
+                    .filter(|history| history.messages.contains_key(&message_id.0))
+                    .filter(|_| !self.pinned_list_open_for(chat_id));
+                // From the pinned page, or a pin not loaded with the chat:
+                // through the pinned messages.
+                let messages: Vec<_> = match history {
+                    Some(history) => history.ordered().into_iter().cloned().collect(),
+                    None => session
+                        .pinned_list(chat_id)
+                        .into_iter()
+                        .rev()
+                        .cloned()
+                        .collect(),
+                };
+                collect_media_items(&messages)
             })
             .unwrap_or_default();
         if items.is_empty() {
@@ -573,9 +582,7 @@ impl QiroApp {
             return Some(path.to_path_buf());
         }
         let outgoing = session
-            .histories
-            .get(&chat_id.0)
-            .and_then(|history| history.messages.get(&message_id.0))
+            .loaded_message(chat_id, message_id)
             .is_some_and(|message| message.is_outgoing);
         outgoing
             .then(|| std::fs::canonicalize(path).ok())

@@ -206,9 +206,9 @@ pub(crate) struct HistoryUi {
     /// Chats whose pinned bar was hidden, with the newest pinned message
     /// at the time: the bar returns when a newer message is pinned.
     pub(super) hidden_pinned: HashMap<AccountChat, MessageId>,
-    /// The chat whose pinned-messages list is open (the bar's list
-    /// button); another chat's bar shows it closed.
-    pub(super) pinned_list_open: Option<AccountChat>,
+    /// The pinned-messages page (the bar's list button), with the chat it
+    /// is for and what lay under it.
+    pub(super) pinned_list_open: Option<super::conversation::pinned_page::PinnedPage>,
     /// Middle-click autoscroll over the history (`autoscroll_ui`).
     pub(super) autoscroll: super::autoscroll_ui::AutoscrollUi,
     /// Smooth reveal of a bot's streaming reply (`bot_stream`).

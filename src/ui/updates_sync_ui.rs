@@ -8,6 +8,7 @@
 use super::account_state::OpenNotice;
 use super::ai_compose::marked_link;
 use super::app::QiroApp;
+use super::list_notices::{LiveCard, LiveRow};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
 use gpui_kit::component::*;
@@ -78,141 +79,53 @@ impl QiroApp {
         });
     }
 
-    /// "Your account is frozen!" strip above the chat list (tdesktop's
-    /// frozen account bar); a click opens the details.
-    pub(crate) fn frozen_banner(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        self.session()?.sync.freeze.as_ref()?;
-        Some(
-            div()
-                // square: notice_tile rounds it.
-                .id("frozen-account-banner")
-                .role(Role::Button)
-                .aria_label(tr(keys::Q_OPS_YOUR_ACCOUNT_IS_FROZEN_VIEW))
-                .tab_index(0)
-                .cursor_pointer()
-                .flex_none()
-                .flex()
-                .flex_col()
-                .items_center()
-                .px_3()
-                .py_2()
-                .map(crate::ui::chrome::bars::notice_tile)
-                .bg(cx.theme().danger.opacity(0.14))
-                .child(
-                    div()
-                        .font_semibold()
-                        .text_sm()
-                        .child(tr(keys::FROZEN_BAR_TITLE)),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(tr(keys::Q_OPS_CLICK_TO_VIEW_DETAILS)),
-                )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.account_boxes.notice = OpenNotice::Frozen;
-                    this.open_box(crate::ui::shell::DialogKind::AccountNotice);
-                    cx.notify();
-                }))
-                .into_any_element(),
-        )
+    /// The details of the frozen account.
+    pub(crate) fn open_frozen_notice(&mut self, cx: &mut Context<Self>) {
+        self.account_boxes.notice = OpenNotice::Frozen;
+        self.open_box(crate::ui::shell::DialogKind::AccountNotice);
+        cx.notify();
     }
 
-    /// One strip while a live location of ours is running: where, how
-    /// long is left, whether someone looked, and Stop.
-    pub(crate) fn live_share_strip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let now = qiro::local_time::now_unix();
-        self.session()?.sync.live_shares_at(now).next()?;
-        self.live_share_strip_body(cx)
-    }
-
-    /// `live_share_strip` past its cheap check. A debug build reserves this
-    /// builder's whole frame on entry, so frames that show nothing skip
-    /// it (docs/decisions/main-thread-stack.md).
-    /// The outer function repeats this body's first check; keep the two in step.
-    #[inline(never)]
-    fn live_share_strip_body(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// The live locations of ours that run now: where, how long is left and
+    /// whether someone looked. Drawn by `list_notices`.
+    pub(in crate::ui) fn live_card(&self) -> Option<LiveCard> {
         let session = self.session()?;
         let now = qiro::local_time::now_unix();
-        let shares: Vec<_> = session.sync.live_shares_at(now).copied().collect();
-        if shares.is_empty() {
+        let count = session.sync.live_shares_at(now).count();
+        if count == 0 {
             return None;
         }
-        let mut strip = div()
-            .id("live-share-strip")
-            .role(Role::Group)
-            .aria_label(tr(keys::Q_OPS_LIVE_LOCATION_SHARING))
-            .flex_none()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .px_3()
-            .py_2()
-            .map(crate::ui::chrome::bars::notice_tile)
-            .bg(cx.theme().primary.opacity(0.1))
-            .child(
-                div()
-                    .text_sm()
-                    .font_semibold()
-                    .child(live_strip_label(shares.len())),
-            );
-        for (index, share) in shares.iter().take(LIVE_STRIP_ROWS).enumerate() {
-            let title = session
-                .chats
-                .get(&share.chat_id.0)
-                .map(|chat| chat.title.clone())
-                .unwrap_or_else(|| tr(keys::Q_OPS_CHAT_2).to_string());
-            let mut detail = live_left_label(share.expires_at, now);
-            if share.viewed {
-                detail.push_str(tr(keys::Q_OPS_VIEWED));
-            }
-            let (chat_id, message_id) = (share.chat_id, share.message_id);
-            strip = strip.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap_2()
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .flex()
-                            .flex_col()
-                            .min_w_0()
-                            .child(div().text_sm().truncate().child(title))
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(detail),
-                            ),
-                    )
-                    .child(
-                        Button::new(("live-share-stop", index as u64))
-                            .label(tr(keys::Q_OPS_STOP))
-                            .small()
-                            .outline()
-                            .accessibility_label(tr(keys::Q_OPS_STOP_SHARING_LIVE_LOCATION))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.stop_live_location(chat_id, message_id, cx);
-                            })),
-                    ),
-            );
-        }
-        if shares.len() > LIVE_STRIP_ROWS {
-            strip = strip.child(
-                div()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr_with(
-                        keys::Q_OPS_AND_MORE,
-                        &[("len", &(shares.len() - LIVE_STRIP_ROWS).to_string())],
-                    )),
-            );
-        }
-        Some(strip.into_any_element())
+        let rows = session
+            .sync
+            .live_shares_at(now)
+            .take(LIVE_STRIP_ROWS)
+            .map(|share| {
+                let mut detail = live_left_label(share.expires_at, now);
+                if share.viewed {
+                    detail.push_str(tr(keys::Q_OPS_VIEWED));
+                }
+                LiveRow {
+                    title: session
+                        .chats
+                        .get(&share.chat_id.0)
+                        .map(|chat| chat.title.clone())
+                        .unwrap_or_else(|| tr(keys::Q_OPS_CHAT_2).to_string()),
+                    detail,
+                    chat: share.chat_id,
+                    message: share.message_id,
+                }
+            })
+            .collect();
+        Some(LiveCard {
+            label: live_strip_label(count),
+            rows,
+            more: (count > LIVE_STRIP_ROWS).then(|| {
+                tr_with(
+                    keys::Q_OPS_AND_MORE,
+                    &[("len", &(count - LIVE_STRIP_ROWS).to_string())],
+                )
+            }),
+        })
     }
 
     /// Dialog body for the frozen account (tdesktop `FrozenInfoBox`).

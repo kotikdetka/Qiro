@@ -152,9 +152,7 @@ impl QiroApp {
         let default_sender = session.payments.paid.default_sender;
         // Start on how the account already shows on this message.
         let shown_as = session
-            .histories
-            .get(&chat_id.0)
-            .and_then(|history| history.messages.get(&message_id.0))
+            .loaded_message(chat_id, message_id)
             .and_then(|message| message.paid_reactors().iter().find(|r| r.is_me))
             .map(|mine| match mine.sender {
                 _ if mine.is_anonymous => PaidSender::Anonymous,
@@ -340,10 +338,7 @@ impl QiroApp {
                 || tr(keys::Q_MONEY_THIS_CHANNEL).to_string(),
                 |chat| chat.title.clone(),
             );
-            let message = session
-                .histories
-                .get(&boxed.chat_id.0)
-                .and_then(|history| history.messages.get(&boxed.message_id.0));
+            let message = session.loaded_message(boxed.chat_id, boxed.message_id);
             let already = message
                 .map(|m| {
                     m.paid_reactors()

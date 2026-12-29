@@ -173,11 +173,7 @@ impl QiroApp {
         if session.chat_has_protected_content(chat_id) {
             return None;
         }
-        let message = session
-            .histories
-            .get(&chat_id.0)?
-            .messages
-            .get(&message_id.0)?;
+        let message = session.loaded_message(chat_id, message_id)?;
         // Per-message protection (a bot's `protect_content`), when the
         // message's properties are known, as Save As reads them.
         let unsavable = session

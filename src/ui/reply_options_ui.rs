@@ -86,12 +86,7 @@ impl QiroApp {
         chat_id: ChatId,
         message_id: MessageId,
     ) -> Option<QuotableText> {
-        let message = self
-            .session()?
-            .histories
-            .get(&chat_id.0)?
-            .messages
-            .get(&message_id.0)?;
+        let message = self.session()?.loaded_message(chat_id, message_id)?;
         let content = effective_content(&message.content, message.ephemeral.as_ref());
         QuotableText::for_reply(content, Self::message_copyable_text(content))
     }

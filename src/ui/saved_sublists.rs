@@ -125,7 +125,8 @@ impl QiroApp {
     pub(super) fn saved_mode(&self) -> Option<SavedMode> {
         let session = self.session()?;
         let chat_id = session.open_chat_id()?;
-        if !session.is_saved_messages(chat_id) {
+        // The pinned page stands over every view of the chat.
+        if !session.is_saved_messages(chat_id) || self.pinned_list_open_for(chat_id) {
             return None;
         }
         if session.threads.saved.tag_search.is_some() {
@@ -203,6 +204,11 @@ impl QiroApp {
     /// says it shows.
     pub(super) fn shown_history(&self, chat: ChatId) -> Option<&qiro::state::HistoryMessages> {
         let session = self.session()?;
+        if self.pinned_list_open_for(chat)
+            && let Some(pins) = session.messages.pinned_data(chat.0)
+        {
+            return Some(pins);
+        }
         if session.is_saved_messages(chat)
             && let Some((_, history)) = self.saved_history()
         {
@@ -218,6 +224,9 @@ impl QiroApp {
     /// chat. Negative, so it never names a reply thread.
     pub(super) fn saved_view_scope(&self) -> Option<i64> {
         use std::hash::{Hash, Hasher};
+        if self.pinned_page().is_some() {
+            return Some(super::conversation::pinned_page::PINNED_SCOPE);
+        }
         let saved = &self.session()?.threads.saved;
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         match self.saved_mode()? {

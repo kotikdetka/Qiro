@@ -5116,7 +5116,8 @@ land and the typed form was gone.
   pinned list opened for another chat (11-p2-007, 11-p2-008). The overlay
   drew nothing and the open value stayed, so the arrows were swallowed and the
   sidebar peeked until Escape. `HistoryUi::pinned_list_open` is
-  `Option<AccountChat>`, read through `pinned_list_open_for` (a lone pin has
+  `Option<PinnedPage>` (the chat, and what the chat showed under the page),
+  read through `pinned_list_open_for` (a lone pin has
   no list, as in tdesktop), so another chat never shows it open (11-p2-014).
 - **Per chat, not per composer.** `pending_inline_bot_alert` moved from
   `ComposerUi` to `ChatUi`, so a secret chat's warning stash goes with the

@@ -131,7 +131,10 @@ impl QiroApp {
     /// strip and the busy-decline banner.
     fn strip_rows(&mut self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         [
-            self.subsection_tabs_strip(SubsectionTabsMode::Bottom, cx)
+            self.pinned_page()
+                .is_none()
+                .then(|| self.subsection_tabs_strip(SubsectionTabsMode::Bottom, cx))
+                .flatten()
                 .map(IntoElement::into_any_element),
             // Phase C2i: busy-decline banner — the calls that arrived
             // while another call was active were declined with
@@ -146,6 +149,11 @@ impl QiroApp {
     /// The composer, or the note in its place, and the chat's ends under
     /// it (the channel footer, the bottom action bar), top to bottom.
     fn composer_rows(&mut self, mode: PaneMode, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if mode == PaneMode::Ready
+            && let Some(chat) = self.pinned_page()
+        {
+            return self.pinned_page_bar(chat, cx).into_iter().collect();
+        }
         let composer = self.composer_available(mode);
         let mut rows = Vec::new();
         if composer {
@@ -534,7 +542,11 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         super::video_player::warm_decoder(cx);
-        let tabs_left = self.subsection_tabs_column(cx);
+        let tabs_left = self
+            .pinned_page()
+            .is_none()
+            .then(|| self.subsection_tabs_column(cx))
+            .flatten();
         // Stacked, the header and the bars head the history; floating,
         // they are the header card's (`floating_bars`).
         let (header, bars) = match self.conversation_frame() {
@@ -626,6 +638,10 @@ impl QiroApp {
         // Saved Messages: the sublist list, one sublist or a tag filter.
         let saved_mode = self.saved_mode();
         let saved_rows = self.saved_rows_input(highlight_id);
+        // The pinned-messages page stands in the place of all of them.
+        let pinned_rows = self
+            .pinned_page()
+            .and_then(|chat| self.pinned_rows_input(chat));
         // A pane in the list's place keeps clear of the pills.
         let frame = self.conversation_frame().pane_frame();
         let composer_height = if frame.is_some() {
@@ -719,6 +735,18 @@ impl QiroApp {
                     tr(keys::Q_CHAT_THIS_CONVERSATION_TYPE_IS_NOT),
                     cx,
                 )))
+            } else if let Some((key, rows)) = pinned_rows {
+                let list = self.history_message_list(
+                    "pinned-history",
+                    rows,
+                    Self::pinned_page_chat(chat.as_ref()).as_ref(),
+                    &sender_name,
+                    None,
+                    media_roots,
+                    cx,
+                );
+                self.history.rows_key = Some(key);
+                list
             } else if saved_mode == Some(super::saved_sublists::SavedMode::Sublists) {
                 pane(self.saved_sublists_pane(cx))
             } else if let Some((key, rows)) = saved_rows {

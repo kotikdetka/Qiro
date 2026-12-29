@@ -199,7 +199,8 @@ impl Session {
 
     /// The loaded row of `message_id` in `chat_id`, wherever it is kept:
     /// the chat's history, a loaded forum topic, or a view's comment
-    /// thread or Saved Messages rows, in any window. The first copy found.
+    /// thread or Saved Messages rows, in any window, or the chat's fetched
+    /// pinned messages. The first copy found.
     pub fn loaded_message(
         &self,
         chat_id: ChatId,
@@ -229,5 +230,6 @@ impl Session {
             .flat_map(|view| view.layered_histories(saved_chat))
             .filter(|(chat, _)| *chat == chat_id)
             .find_map(|(_, history)| history.messages.get(&message_id.0))
+            .or_else(|| self.messages.pinned_data(chat_id.0)?.get(&message_id.0))
     }
 }

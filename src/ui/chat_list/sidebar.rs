@@ -168,6 +168,7 @@ impl QiroApp {
                     .justify_center()
                     .child(self.main_navigation_menu(cx)),
             );
+            list = list.children(self.frozen_mark(cx));
             return self.sidebar_chats(list, window, cx);
         }
         // The top row: main menu, search and stories (Qiro); Contacts
@@ -175,10 +176,11 @@ impl QiroApp {
         list = list.child(self.sidebar_search_row(story_stack, cx));
         // Searching spans every chat: the folder tabs step aside.
         if !self.search_is_open() {
-            list = list.children(self.suggestion_card(cx));
+            list = list.children(self.frozen_notice(cx));
             list = list.child(self.folder_tabs_with_community_banner(cx));
             // A shared folder whose owner added chats.
             list = list.children(self.folder_new_chats_bar(cx));
+            list = list.children(self.list_notices(cx));
         }
         if self.search_is_open() {
             return list.child(self.search_results(cx));

@@ -287,11 +287,12 @@ impl Session {
                 for message in &messages {
                     self.remember_files(&message.files);
                 }
-                let mut rows: Vec<HistoryMessage> = messages
-                    .into_iter()
-                    .map(|message| history_message(message, false))
-                    .collect();
-                rows.sort_by_key(|row| std::cmp::Reverse(row.id.0));
+                let mut rows = HistoryMessages::default();
+                for message in messages {
+                    let row = history_message(message, false);
+                    self.index_poll(&row);
+                    rows.insert(row.id.0, row);
+                }
                 // Only the request the bar waits for lands: an older one,
                 // answered after a newer fetch began, is dropped.
                 if let Some(fetch) = self.messages.pinned_messages.get_mut(&chat_id.0) {

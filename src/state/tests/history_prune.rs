@@ -256,11 +256,12 @@ fn a_dropped_chat_forgets_its_pinned_list_and_replied_messages() {
         // Row 5 leaves with the tail trim, row 80 stays in the tail.
         accept_reply(&mut session, ChatId(chat), MessageId(5), live(chat, 1));
         accept_reply(&mut session, ChatId(chat), MessageId(80), live(chat, 2));
-        let pinned = session.histories[&chat].messages[&80].clone();
+        let mut pinned = crate::state::HistoryMessages::default();
+        pinned.insert(80, session.histories[&chat].messages[&80].clone());
         session
             .messages
             .pinned_messages
-            .insert(chat, crate::state::fetch::Fetch::Ready(vec![pinned]));
+            .insert(chat, crate::state::fetch::Fetch::Ready(pinned));
     }
     leave(&mut session);
     assert!(!session.histories.contains_key(&1), "the oldest went");

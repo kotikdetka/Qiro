@@ -180,85 +180,30 @@ impl QiroApp {
         }
     }
 
-    /// "Someone just got access to your messages!" strip with the two
-    /// answers, above the chat list (tdesktop's top-bar suggestion).
-    pub(crate) fn unconfirmed_login_banner(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let notices = &self.session()?.settings.notices;
-        if notices.unconfirmed_entries().is_empty() {
-            return None;
-        }
-        self.unconfirmed_login_banner_body(cx)
-    }
-
-    /// `unconfirmed_login_banner` past its cheap check. A debug build reserves this
-    /// builder's whole frame on entry, so frames that show nothing skip
-    /// it (docs/decisions/main-thread-stack.md).
-    /// The outer function repeats this body's first check; keep the two in step.
-    #[inline(never)]
-    fn unconfirmed_login_banner_body(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// The words of the "Someone just got access to your messages!" card the
+    /// chat list shows (`list_notices`), `None` with no login to review.
+    pub(in crate::ui) fn login_card(&self) -> Option<crate::ui::list_notices::LoginCard> {
         let session = self.session()?;
         let notices = &session.settings.notices;
-        if notices.unconfirmed_entries().is_empty() {
+        let entries = notices.unconfirmed_entries();
+        if entries.is_empty() {
             return None;
         }
-        let entries = notices.unconfirmed_entries();
         let bot = entries.iter().find(|entry| entry.bot);
         let bot_name = bot.and_then(|bot| session.user(bot.id).map(|user| user.display_name()));
-        let message = unconfirmed_login_message(entries, bot_name.as_deref());
         let title = if entries.len() == 1 && bot.is_some() {
             tr(keys::UNCONFIRMED_AUTH_TITLE_BOT)
         } else {
             tr(keys::UNCONFIRMED_AUTH_TITLE)
         };
-        let busy = notices.review.busy();
-        let error = notices.review.error().map(str::to_string);
-        Some(
-            div()
-                .id("unconfirmed-login-banner")
-                .role(Role::Group)
-                .aria_label(tr(keys::Q_OPS_NEW_LOGIN))
-                .flex_none()
-                .flex()
-                .flex_col()
-                .items_center()
-                .gap_2()
-                .px_3()
-                .py_3()
-                .map(crate::ui::chrome::bars::notice_tile)
-                .bg(cx.theme().warning.opacity(0.1))
-                .child(div().font_semibold().text_sm().child(title))
-                .child(div().text_sm().text_center().max_w(px(520.)).child(message))
-                .when_some(error, |this, error| {
-                    this.child(div().text_size(px(13.)).text_color(danger()).child(error))
-                })
-                .child(
-                    div()
-                        .flex()
-                        .gap_2()
-                        .child(
-                            Button::new("unconfirmed-login-yes")
-                                .label(tr(keys::UNCONFIRMED_AUTH_CONFIRM))
-                                .primary()
-                                .disabled(busy)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.review_new_login(true, cx);
-                                })),
-                        )
-                        .child(
-                            Button::new("unconfirmed-login-no")
-                                .label(tr(keys::UNCONFIRMED_AUTH_DENY))
-                                .outline()
-                                .disabled(busy)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.review_new_login(false, cx);
-                                })),
-                        ),
-                )
-                .into_any_element(),
-        )
+        Some(crate::ui::list_notices::LoginCard {
+            title: title.into(),
+            message: unconfirmed_login_message(entries, bot_name.as_deref()),
+            review: notices.review.clone(),
+        })
     }
 
-    fn review_new_login(&mut self, confirmed: bool, cx: &mut Context<Self>) {
+    pub(crate) fn review_new_login(&mut self, confirmed: bool, cx: &mut Context<Self>) {
         // "No" ends in the prevented-login box, which the answer sets; the
         // box opens only once the request went out, so a refused send does
         // not leave an empty box behind.

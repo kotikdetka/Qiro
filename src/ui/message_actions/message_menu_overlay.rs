@@ -18,8 +18,7 @@ impl QiroApp {
         let (chat_id, message_id) = (menu.chat_id, menu.message_id);
         let message = self
             .session()
-            .and_then(|session| session.histories.get(&chat_id.0))
-            .and_then(|history| history.messages.get(&message_id.0))
+            .and_then(|session| session.loaded_message(chat_id, message_id))
             .cloned();
         let Some(message) = message else {
             return div().into_any_element();
@@ -559,6 +558,29 @@ impl QiroApp {
                 {
                     this.close_message_menu();
                     this.begin_add_offer(chat_id, message_id, window, cx);
+                }
+            );
+        }
+        // Telegram Desktop's "Go To Message" on the pinned page: the jump
+        // leaves the page.
+        if self.pinned_list_open_for(chat_id)
+            && qiro::go_to_message::go_to_message_offered(
+                qiro::go_to_message::MessageListContext::Pinned,
+                message_id,
+                message.pending(),
+            )
+        {
+            item!(
+                order::GO_TO_MESSAGE,
+                gpui_kit::assets::IconName::MessageSquare,
+                "menu-go-to-message",
+                tr(keys::Q_CHAT_GO_TO_MESSAGE),
+                this,
+                _window,
+                cx,
+                {
+                    this.close_message_menu();
+                    this.go_to_pinned(chat_id, message_id, cx);
                 }
             );
         }

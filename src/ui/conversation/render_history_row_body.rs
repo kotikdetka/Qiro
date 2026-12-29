@@ -431,6 +431,9 @@ impl QiroApp {
     /// The window stops short of the latest message and its end is near:
     /// load the next newer page (the driver dedupes in-flight requests).
     pub(in crate::ui) fn maybe_auto_load_newer(&mut self, cx: &mut Context<Self>) {
+        if self.pinned_page().is_some() {
+            return;
+        }
         let in_thread = self.thread_active();
         if let Some(live) = self.live.as_mut()
             && (in_thread || live.driver.session.threads.thread.is_none())
@@ -456,6 +459,14 @@ impl QiroApp {
     /// the bottom when it lands); otherwise just scroll down.
     pub(in crate::ui) fn jump_to_latest_messages(&mut self, cx: &mut Context<Self>) {
         self.end_landing();
+        // The pinned page holds all its rows: its end is the latest pin.
+        if self.pinned_page().is_some() {
+            self.history
+                .scroller
+                .update(cx, |state, cx| state.scroll_to_end(cx));
+            cx.notify();
+            return;
+        }
         self.forget_scroll_on_return_to_latest();
         let in_thread = self.thread_active();
         // Inside a thread the button addresses the thread's window: its
@@ -505,6 +516,7 @@ impl QiroApp {
     /// the bottom. A thread keeps jumping to its latest replies.
     pub(in crate::ui) fn jump_down_messages(&mut self, cx: &mut Context<Self>) {
         let unread = !self.thread_active()
+            && self.pinned_page().is_none()
             && self
                 .session()
                 .and_then(|session| session.open_chat_id())
@@ -611,6 +623,9 @@ impl QiroApp {
     }
 
     pub(in crate::ui) fn maybe_auto_load_older(&mut self, cx: &mut Context<Self>) {
+        if self.pinned_page().is_some() {
+            return;
+        }
         if let Some(live) = self.live.as_mut() {
             // Phase 5.1: a topic view pages its own history.
             let result = if live.driver.session.threads.saved.tag_search.is_some() {

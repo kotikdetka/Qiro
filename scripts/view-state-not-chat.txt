@@ -74,3 +74,6 @@ MessageUi.feed_edit.sources | the chats ticked for a category of the feed, over 
 MessageUi.music_source.sources | the chats pinned in the box that picks where music is searched, over the music page; it belongs to no open chat
 MessageUi.kept_box.chat | the chat whose kept history the box shows, taken when its menu opened it; a dialog of its own over the chat, the same whichever chat is behind it
 MessageUi.link_box.from.Composer.once.effect | a message effect's id, not a chat's; the box is modal, so the chat cannot change behind it
+HistoryUi.pinned_list_open.under.thread | what lay under the pinned page when it opened, only compared; the page holds its own chat and closes when another chat shows
+HistoryUi.pinned_list_open.under.saved | what lay under the pinned page when it opened, only compared; the page holds its own chat and closes when another chat shows
+HistoryUi.pinned_list_open.under.reply | what lay under the pinned page when it opened, only compared; the page holds its own chat and closes when another chat shows

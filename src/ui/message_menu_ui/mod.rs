@@ -397,11 +397,7 @@ impl QiroApp {
         message_id: MessageId,
     ) -> Option<(FileId, PathBuf)> {
         let session = self.session()?;
-        let message = session
-            .histories
-            .get(&chat_id.0)?
-            .messages
-            .get(&message_id.0)?;
+        let message = session.loaded_message(chat_id, message_id)?;
         let content = qiro::telegram::envelope::effective_content(
             &message.content,
             message.ephemeral.as_ref(),
@@ -442,7 +438,7 @@ impl QiroApp {
         self.forget_missing_media(chat_id, &[message_id]);
         let target = self
             .session()
-            .and_then(|s| s.histories.get(&chat_id.0)?.messages.get(&message_id.0))
+            .and_then(|s| s.loaded_message(chat_id, message_id))
             .and_then(|m| {
                 media_target(qiro::telegram::envelope::effective_content(
                     &m.content,

@@ -161,9 +161,20 @@ impl QiroApp {
             });
             return;
         }
-        if let Some((_, target)) = highlighted {
-            self.start_landing(LandingGoal::Message(target), cx);
-        } else if !self.start_landing(LandingGoal::Bar, cx) {
+        // The pinned page opens around the pin the bar shows.
+        let pin = self
+            .pinned_page()
+            .and_then(|chat| self.pinned_bar_state(chat))
+            .map(|shown| MessageId(shown.message));
+        let landed = match (highlighted, pin) {
+            (Some((_, target)), _) => {
+                self.start_landing(LandingGoal::Message(target), cx);
+                true
+            }
+            (None, Some(pin)) => self.start_landing(LandingGoal::Message(pin), cx),
+            (None, None) => self.start_landing(LandingGoal::Bar, cx),
+        };
+        if !landed {
             self.history
                 .scroller
                 .update(cx, |state, cx| state.scroll_to_end(cx));

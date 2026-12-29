@@ -64,7 +64,9 @@ impl QiroApp {
         // before the state below is assigned.
         let viewed_chat = self.viewed_chat();
         let viewed_topic = self.viewed_topic();
+        let pinned_page = self.pinned_page().is_some();
         let thread_window = session
+            .filter(|_| !pinned_page)
             .and_then(|s| viewed_chat.and_then(|chat| s.thread_for_chat(chat)))
             .map(|thread| ThreadWindow {
                 thread_id: thread.thread_id,
@@ -87,7 +89,8 @@ impl QiroApp {
         );
         let saved_window = saved_scope
             .and_then(|_| self.saved_history())
-            .map(|(_, history)| (None, history.has_newer(), history.window_epoch));
+            .map(|(_, history)| (None, history.has_newer(), history.window_epoch))
+            .or(pinned_page.then_some((None, false, 0)));
         // The loaded window: the thread's own (it opens around its read
         // position and pages forward like the main history), the topic's
         // (no unread divider) or the main history's.
@@ -112,7 +115,7 @@ impl QiroApp {
         };
         let unread_count = match &thread_window {
             Some(thread) => thread.unread_count,
-            None => chat.map_or(0, |chat| {
+            None => chat.filter(|_| !pinned_page).map_or(0, |chat| {
                 session
                     .and_then(|s| s.direct_unread_count(chat.id))
                     .unwrap_or(chat.unread_count)
@@ -684,7 +687,8 @@ impl QiroApp {
                             &painted_ids,
                             &seen,
                             &on_screen_rows,
-                            viewed_chat,
+                            // Pins read on their own page read nothing in the chat.
+                            viewed_chat.filter(|_| !pinned_page),
                             bounds,
                             || {
                                 // Redraw so `report_visible_history` reads the
