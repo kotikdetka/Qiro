@@ -9,7 +9,6 @@ use super::app::QiroApp;
 use super::chat_theme::{accent, text_muted, text_on_fill};
 use super::pressable::PressableDiv;
 use super::status_note::StatusNote;
-use gpui_kit::component::button::*;
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::ids::{ChatId, MessageId};
@@ -72,24 +71,16 @@ pub(in crate::ui) fn summary_button(
             tr(keys::TRANSLATE_SHOW_ORIGINAL),
         ),
     };
-    let asking = look == ButtonLook::Spinner;
-    Button::new(format!("message-summary-{}", message_id.0))
-        .icon(if asking {
-            gpui_kit::assets::IconName::LoaderCircle
-        } else {
-            icon
+    super::history::round_button(("message-summary", message_id.0 as u64), label, cx)
+        .size(px(qiro::corner_buttons::SIZE))
+        .min_h(px(qiro::corner_buttons::SIZE))
+        .child(match look {
+            ButtonLook::Spinner => gpui_kit::component::spinner::Spinner::new()
+                .xsmall()
+                .color(cx.theme().secondary_foreground)
+                .into_any_element(),
+            _ => Icon::new(icon).size(px(18.)).into_any_element(),
         })
-        .loading(asking)
-        .xsmall()
-        .rounded_full()
-        .custom(
-            ButtonCustomVariant::new(cx)
-                .color(cx.theme().background.opacity(0.85))
-                .foreground(cx.theme().primary)
-                .hover(cx.theme().background),
-        )
-        .tooltip(label)
-        .accessibility_label(label)
         .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
             this.press_message_summary(chat_id, message_id, cx);
         }))

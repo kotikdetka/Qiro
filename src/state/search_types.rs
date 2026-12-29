@@ -204,6 +204,9 @@ pub struct SearchState {
     /// The one chat whose messages are searched instead of every chat's
     /// (the music page's «Источник музыки»). It goes when the search closes.
     pub within: Option<ChatId>,
+    /// The community whose chats alone are searched: the search opened over
+    /// its chat list. It goes when the search closes.
+    pub community: Option<i64>,
     /// `searchChatsOnServer` results, merged behind the offline
     /// `searchChats` hits (see [`Self::merged_chat_ids`]). They never gate
     /// the status: the server answer is a supplement, not a requirement.
@@ -247,6 +250,7 @@ impl Default for SearchState {
             public_chat_ids: Vec::new(),
             filters: crate::search_filters::GlobalSearchFilters::default(),
             within: None,
+            community: None,
             server_chats: Default::default(),
             sponsored: Default::default(),
             top_chats: Default::default(),
@@ -327,6 +331,7 @@ impl SearchState {
         self.query.clear();
         self.filters = Default::default();
         self.within = None;
+        self.community = None;
         self.confirm = None;
         self.top_view = Default::default();
         // A failed frequent-contacts fetch is tried again at the next open.

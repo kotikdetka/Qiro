@@ -330,6 +330,16 @@ impl QiroApp {
                 keys::Q_CHAT_SEARCH_CHATS_AND_MESSAGES,
             )));
         }
+        // Over a community's list only its chats are searched.
+        let community = match self.chat_list.view.filter() {
+            crate::ui::app::ChatListFilter::Community(id) => Some(id),
+            _ => None,
+        };
+        if let Some(live) = self.live.as_mut() {
+            live.driver.session.search.search.community = community;
+        } else if let Some(session) = self.demo_session.as_mut() {
+            session.search.search.community = community;
+        }
         self.search_ui
             .input
             .update(cx, |input, cx| input.focus(window, cx));

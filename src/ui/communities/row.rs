@@ -249,17 +249,18 @@ impl QiroApp {
         self.community_userpic_on(community_id, size, cx.theme().background, cx)
     }
 
-    /// The same, with an empty strip on the right as wide as the peek, so
+    /// The picture on `surface`, with an empty strip on the right as wide as the peek, so
     /// a centered picture centers on the userpic.
     pub(in crate::ui) fn community_userpic_centered(
         &self,
         community_id: i64,
         size: f32,
+        surface: Hsla,
         cx: &App,
     ) -> AnyElement {
         div()
             .pr(px(size * PEEK))
-            .child(self.community_userpic(community_id, size, cx))
+            .child(self.community_userpic_on(community_id, size, surface, cx))
             .into_any_element()
     }
 }

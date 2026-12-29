@@ -333,7 +333,7 @@ impl QiroApp {
                 IconName::Info,
                 tr(keys::CONTEXT_VIEW_COMMUNITY),
                 Box::new(move |this, window, cx| {
-                    this.open_info_panel_target(
+                    this.open_profile_modal_target(
                         qiro::state::InfoPanelTarget::Community(community_id),
                         window,
                         cx,

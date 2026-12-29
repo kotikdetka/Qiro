@@ -20,6 +20,12 @@ register_demos![
         "screenshot demo — lone emoji and custom emoji drawn as stickers"
     )
     .setup(QiroApp::demo_animated_emoji)
+    .timing(900, 3000),
+    DemoSpec::chats(
+        "ready-bare-run",
+        "screenshot demo — messages without a bubble between ordinary ones"
+    )
+    .setup(QiroApp::demo_bare_run)
     .timing(900, 3000)
 ];
 
@@ -95,6 +101,59 @@ pub(super) fn custom_sticker(id: i64) -> StickerItem {
 }
 
 impl QiroApp {
+    /// Emoji, custom emoji, a sticker and a round video, each between two
+    /// ordinary messages of the same sender. `QIRO_DEMO_RUN_OUT=1` sends them.
+    fn demo_bare_run(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = self.demo_session.as_mut() else {
+            return;
+        };
+        self.demo_ui.seq.store(session.last_seq, Ordering::SeqCst);
+        let sink: std::sync::Arc<dyn qiro::diagnostics::DiagnosticSink> = self.demo_ui.sink.clone();
+        let outgoing = std::env::var("QIRO_DEMO_RUN_OUT").is_ok();
+        let text = |text: &str| {
+            format!(
+                r#"{{"@type":"messageText","text":{{"@type":"formattedText","text":"{text}","entities":[]}}}}"#
+            )
+        };
+        let sticker_path = demo_media_allowlist().join("demo-sticker-60.tgs");
+        let sticker = sticker_json(CUSTOM_FILE, &sticker_path.to_string_lossy(), "⭐", None);
+        let contents = [
+            text("ID"),
+            text("✅✅✅"),
+            text("Готово"),
+            format!(r#"{{"@type":"messageSticker","is_premium":false,"sticker":{sticker}}}"#),
+            text("Проверил"),
+            r#"{"@type":"messageVideoNote","video_note":{"@type":"videoNote","duration":8,"waveform":"","length":240,"minithumbnail":null,"thumbnail":null,"speech_recognition_result":null,"video":{"@type":"file","id":7303,"size":1,"expected_size":1,"local":{"@type":"localFile","path":"","can_be_downloaded":true},"remote":{"@type":"remoteFile","id":"","unique_id":""}}},"is_viewed":true,"is_secret":false}"#.to_string(),
+            text("Ок"),
+            text("😂"),
+            text("👍👍"),
+            text("Всё"),
+        ];
+        let mut updates: Vec<String> = (FIRST_MESSAGE..)
+            .zip(&contents)
+            .map(|(id, content)| {
+                format!(
+                    r#"{{"@type":"updateNewMessage","message":{{"id":{id},"chat_id":{CHAT},"date":1760000000,"is_outgoing":{outgoing},"content":{content}}}}}"#
+                )
+            })
+            .collect();
+        updates.extend([1, 3].map(|index| {
+            let id = FIRST_MESSAGE + index;
+            format!(
+                r#"{{"@type":"updateMessageInteractionInfo","chat_id":{CHAT},"message_id":{id},"interaction_info":{{"@type":"messageInteractionInfo","view_count":0,"forward_count":0,"reply_info":null,"reactions":{{"@type":"messageReactions","reactions":[{{"@type":"messageReaction","type":{{"@type":"reactionTypeEmoji","emoji":"❤"}},"total_count":1,"is_chosen":false,"recent_sender_ids":[]}}],"are_tags":false,"paid_reactors":[],"can_get_added_reactions":false}}}}}}"#
+            )
+        }));
+        for json in updates {
+            if let Some(owned) = copy_and_parse(&json, &self.demo_ui.seq, &sink) {
+                session.apply(owned);
+            }
+        }
+        if let Some(history) = session.histories.get_mut(&CHAT) {
+            history.messages.retain(|id, _| *id >= FIRST_MESSAGE);
+        }
+        cx.notify();
+    }
+
     fn demo_animated_emoji(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
         let Some(session) = self.demo_session.as_mut() else {
             return;

@@ -47,7 +47,7 @@ impl QiroApp {
                                 .aria_label(name.clone())
                                 .hover(|row| row.bg(cx.theme().list_hover))
                                 .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.open_info_panel_target(
+                                    this.open_profile_modal_target(
                                         InfoPanelTarget::Community(community_id),
                                         window,
                                         cx,

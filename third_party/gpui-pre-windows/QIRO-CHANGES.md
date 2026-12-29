@@ -716,3 +716,7 @@ polychrome flags divides the sample by its alpha.
   DirectWrite still lays the line out and draws every other font.
 - `src/shaders.hlsl` `monochrome_sprite_fragment_impl`: no contrast or
   gamma on grey text and icons; the coverage is the alpha.
+
+- `src/shaders.hlsl` `polychrome_sprite`: samples stop at the centers of the tile's
+  outer texels (`tile_range`). A picture drawn larger than its texture had a
+  thin line of the neighbouring atlas tile along its edges.

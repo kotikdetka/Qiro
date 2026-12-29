@@ -7,6 +7,7 @@
 mod animated_emoji;
 mod bot_threads;
 mod bots_profile;
+mod channel_authors;
 mod chat_list;
 mod code_highlight;
 mod common_groups;

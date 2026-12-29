@@ -275,7 +275,6 @@
 "qro_ops_edit_link" = "Изменить ссылку";
 "qro_ops_edit_message" = "Изменить сообщение";
 "qro_ops_edit_my_tag" = "Изменить мой тег";
-"qro_ops_edit_name" = "✏️ Изменить имя";
 "qro_ops_edit_video" = "Изменить видео";
 "qro_ops_editing_a_message" = "Изменение сообщения.";
 "qro_ops_email_reset_requested_waiting_for" = "Сброс адреса запрошен — ждём Telegram";

@@ -86,4 +86,6 @@ pub(in crate::ui) struct ChatRowInput<'a> {
     pub(in crate::ui) open_app: Option<i64>,
     /// The list is dragged down to its photo column: only the photo shows.
     pub(in crate::ui) narrow: bool,
+    /// The community the chat is in: its badge on the photo.
+    pub(in crate::ui) community: Option<i64>,
 }

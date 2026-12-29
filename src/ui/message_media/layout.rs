@@ -54,14 +54,12 @@ pub(in crate::ui) fn caption_width_with_pill(caption_width: i32, info_width: Pix
     caption_width.max(pill - textual_max_width(0))
 }
 
-/// Outer bubble width for `content` width: a media-led bubble keeps only
-/// its 1 px border around the picture, a padded one adds the text padding
-/// (`px_3`) too, the plain look has neither.
+/// Outer bubble width for `content` width: a media-led bubble is as
+/// wide as its picture, a padded one adds the text padding (`px_3`) and
+/// the kit's 1 px border, the plain look has neither.
 pub(in crate::ui) fn bubble_outer_width(content: Pixels, media_led: bool, plain: bool) -> Pixels {
-    if plain {
+    if plain || media_led {
         content
-    } else if media_led {
-        content + px(2.)
     } else {
         content + px(26.)
     }
@@ -262,8 +260,8 @@ impl MediaCorners {
 
     /// Corners for a tile in a message bubble. A `led` tile (photo, video
     /// or GIF with no header) fills the bubble's width, so its free edges
-    /// take the bubble's radius (`bubble_theme::BUBBLE_RADIUS` less its 1 px
-    /// border); `top_free`/`bottom_free` say whether the sender name, a
+    /// take the bubble's radius (`bubble_theme::BUBBLE_RADIUS`);
+    /// `top_free`/`bottom_free` say whether the sender name, a
     /// caption or other rows sit above or below it. Tiles that share the
     /// bubble with a header, and the plain (bubble-less) look, keep the
     /// small radius.
@@ -277,7 +275,7 @@ impl MediaCorners {
             return Self::small();
         }
         let large = if led {
-            px(crate::ui::bubble_theme::BUBBLE_RADIUS - 1.)
+            px(crate::ui::bubble_theme::BUBBLE_RADIUS)
         } else {
             px(MEDIA_SMALL_RADIUS)
         };
@@ -290,8 +288,7 @@ impl MediaCorners {
     /// edge change, so the tile's outline follows the bubble's
     /// (Telegram Desktop `Media::adjustedBubbleRounding`).
     pub(in crate::ui) fn joined(self, right: bool, joined_above: bool, joined_below: bool) -> Self {
-        // Inside the bubble's 1 px border, as the large radius is.
-        let joined = px(crate::ui::synthetic::JOINED_RADIUS - 1.);
+        let joined = px(crate::ui::synthetic::JOINED_RADIUS);
         let cap = |own: Pixels, on: bool| {
             if on && own > px(MEDIA_SMALL_RADIUS) {
                 joined
@@ -422,7 +419,7 @@ mod tests {
 
     #[test]
     fn outer_width_adds_only_the_bubble_chrome() {
-        assert_eq!(bubble_outer_width(px(360.), true, false), px(362.));
+        assert_eq!(bubble_outer_width(px(360.), true, false), px(360.));
         assert_eq!(bubble_outer_width(px(360.), false, false), px(386.));
         assert_eq!(bubble_outer_width(px(360.), true, true), px(360.));
     }
@@ -433,7 +430,7 @@ mod tests {
     #[test]
     fn a_led_tile_takes_the_bubbles_small_corners() {
         let large = px(17.);
-        let joined = px(crate::ui::synthetic::JOINED_RADIUS - 1.);
+        let joined = px(crate::ui::synthetic::JOINED_RADIUS);
         let all = super::MediaCorners::edges(large, true, true, true, true);
         let incoming = all.joined(false, true, true);
         assert_eq!(

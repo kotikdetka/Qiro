@@ -1,10 +1,11 @@
-use super::pump::Upstream;
-use super::routes::{Link, Routes, WebRoute, upgrade, web_routes};
+use super::pump::{Silence, Upstream};
+use super::routes::{Link, Routes, WebRoute, open_web, race, upgrade, web_routes};
 use super::wire::{Cipher, Framing, Hello, INIT_LEN, MAX_PACKET, Packets, Relay};
 use super::{pump, wire};
 use ctr::cipher::StreamCipher;
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
+use std::time::{Duration, Instant};
 use tungstenite::Message;
 
 const SECRET: [u8; 16] = [7; 16];
@@ -86,11 +87,18 @@ fn an_opening_like_another_protocol_is_not_sent() {
 }
 
 #[test]
-fn the_open_web_server_comes_first_and_hidden_names_last() {
+fn telegrams_servers_come_first_and_the_relay_last() {
     let route = |host: &str, fixed: bool, named| WebRoute {
         host: format!("{host}.web.telegram.org"),
+        path: "/apiws".to_string(),
         ip: fixed.then(|| Ipv4Addr::new(149, 154, 167, 220).into()),
         named,
+    };
+    let relay = |path: &str| WebRoute {
+        host: "qirogram.com".to_string(),
+        path: path.to_string(),
+        ip: None,
+        named: true,
     };
     assert_eq!(
         web_routes(203),
@@ -99,6 +107,7 @@ fn the_open_web_server_comes_first_and_hidden_names_last() {
             route("kws2", false, true),
             route("kws2", true, false),
             route("kws2", false, false),
+            relay("/ws/kws2"),
         ]
     );
     assert_eq!(
@@ -108,9 +117,52 @@ fn the_open_web_server_comes_first_and_hidden_names_last() {
             route("kws1", false, true),
             route("kws1-1", false, false),
             route("kws1", false, false),
+            relay("/ws/kws1-1"),
         ]
     );
     assert!(web_routes(9).is_empty());
+}
+
+#[test]
+fn a_way_that_hangs_does_not_hold_up_the_next() {
+    let (_hold, hung) = std::sync::mpsc::channel::<()>();
+    let hung = std::sync::Arc::new(std::sync::Mutex::new(hung));
+    let opened = race(
+        vec!["hangs", "refused", "open"],
+        Duration::ZERO,
+        move |way| match way {
+            "hangs" => {
+                let _ = hung.lock().unwrap().recv();
+                Err(std::io::ErrorKind::TimedOut.into())
+            }
+            "refused" => Err(std::io::ErrorKind::ConnectionRefused.into()),
+            way => Ok(way),
+        },
+    );
+    assert_eq!(opened, Some("open"));
+    let refused = |_| Err::<(), _>(std::io::ErrorKind::ConnectionRefused.into());
+    assert_eq!(race(vec![1, 2], Duration::ZERO, refused), None);
+}
+
+#[test]
+fn a_silent_way_is_told_from_an_idle_one() {
+    let start = Instant::now();
+    let at = |seconds| start + Duration::from_secs(seconds);
+    let mut silence = Silence::default();
+    assert!(!silence.stalled(at(60)), "nothing was asked");
+    silence.sent(at(0));
+    assert!(!silence.stalled(at(4)));
+    assert!(silence.stalled(at(5)), "never answered");
+    silence.heard();
+    silence.sent(at(6));
+    assert!(
+        !silence.stalled(at(60)),
+        "an acknowledgement gets no answer"
+    );
+    silence.sent(at(20));
+    assert!(silence.stalled(at(20)), "cut off in the middle");
+    silence.heard();
+    assert!(!silence.stalled(at(60)));
 }
 
 /// TDLib on one end and a WebSocket server on the other, over loopback.
@@ -160,8 +212,10 @@ fn packets_cross_the_bridge_both_ways_as_one_message_each() {
         let _ = socket.flush();
     });
     let bridge = std::thread::spawn(move || {
-        let web = upgrade(up, "kws2.web.telegram.org", &init).unwrap();
-        pump::run(&client, web, hello, relay)
+        let mut web = upgrade(up, "kws2.web.telegram.org", "/apiws").unwrap();
+        web.send(init.to_vec()).unwrap();
+        web.flush().unwrap();
+        pump::run(&client, web, hello, relay, &mut Silence::default())
     });
 
     let sent = [&[4, 0, 0, 0, 1, 2, 3, 4][..], &[2, 0, 0, 0, 5, 6]].concat();
@@ -176,43 +230,48 @@ fn packets_cross_the_bridge_both_ways_as_one_message_each() {
     assert!(bridge.join().unwrap().is_err(), "ends with the server");
 }
 
-/// Asks every data centre for `resPQ`, no account needed.
+/// Asks `dc` for `resPQ`, no account needed; true when it answers.
+fn asks(web: &mut impl Upstream, relay: &mut Relay) -> std::io::Result<bool> {
+    let nonce: [u8; 16] = rand::random();
+    let mut request = vec![40, 0, 0, 0];
+    request.extend([0; 8]);
+    // A message id is the time in 2^-32 s, a multiple of 4.
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap();
+    request.extend((now.as_secs() << 32).to_le_bytes());
+    request.extend(20u32.to_le_bytes());
+    request.extend(0xbe7e_8ef1u32.to_le_bytes());
+    request.extend(nonce);
+    relay.to_server.apply_keystream(&mut request);
+    web.send(request)?;
+    web.flush()?;
+    let mut answer = web.recv()?;
+    relay.from_server.apply_keystream(&mut answer);
+    Ok(answer.windows(16).any(|part| part == nonce))
+}
+
+const EVERY_DC: [i16; 12] = [1, 2, 3, 4, 5, -1, -2, -3, -4, -5, 203, -203];
+
 #[test]
 #[ignore = "talks to Telegram's servers"]
 fn every_data_centre_answers_through_the_web_servers() {
-    let mut failed = Vec::new();
-    for dc in [1, 2, 3, 4, 5, -1, -2, -3, -4, -5, 203, -203] {
-        let nonce: [u8; 16] = rand::random();
-        let mut request = vec![40, 0, 0, 0];
-        request.extend([0; 8]);
-        // A message id is the time in 2^-32 s, a multiple of 4.
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap();
-        request.extend((now.as_secs() << 32).to_le_bytes());
-        request.extend(20u32.to_le_bytes());
-        request.extend(0xbe7e_8ef1u32.to_le_bytes());
-        request.extend(nonce);
+    for dc in EVERY_DC {
         let mut relay = Relay::new(Framing::Intermediate, dc);
-        let outcome = match Routes::default().open(dc, &relay.init) {
-            Ok(Link::Web(mut web)) => {
-                relay.to_server.apply_keystream(&mut request);
-                web.send(request)
-                    .and_then(|()| web.flush())
-                    .and_then(|()| web.recv())
-                    .map(|mut answer| {
-                        relay.from_server.apply_keystream(&mut answer);
-                        answer.windows(16).any(|part| part == nonce)
-                    })
-                    .map_err(|error| error.to_string())
-            }
-            Ok(Link::Direct(_)) => Err("only directly".to_string()),
-            Err(error) => Err(error.to_string()),
+        let Link::Web(mut web, _) = Routes::default().open(dc, &relay.init).unwrap() else {
+            panic!("dc {dc}: only directly");
         };
-        println!("dc {dc}: {outcome:?}");
-        if outcome != Ok(true) {
-            failed.push(dc);
-        }
+        assert!(asks(&mut *web, &mut relay).unwrap(), "dc {dc}");
     }
-    assert!(failed.is_empty(), "{failed:?}");
+}
+
+#[test]
+#[ignore = "talks to Qiro's relay"]
+fn every_data_centre_answers_through_the_relay() {
+    for dc in EVERY_DC {
+        let mut relay = Relay::new(Framing::Intermediate, dc);
+        let mut web = open_web(web_routes(dc).last().unwrap()).unwrap();
+        web.send(relay.init.to_vec()).unwrap();
+        assert!(asks(&mut web, &mut relay).unwrap(), "dc {dc}");
+    }
 }

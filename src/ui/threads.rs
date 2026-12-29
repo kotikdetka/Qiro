@@ -35,6 +35,10 @@ pub(super) enum ReplyBarKind {
 /// Size of the commenter avatars in the bar.
 const BAR_AVATAR: f32 = 20.;
 
+/// The bar, and what it takes in the bubble with the gap above it.
+const BAR_HEIGHT: f32 = 32.;
+pub(super) const BAR_SPAN: f32 = BAR_HEIGHT + 4.;
+
 /// The bar at the bottom of a bubble that opens the thread: commenter
 /// avatars (or a comment icon), "N comments" / "Leave a comment" /
 /// "N replies", an unread dot and a chevron (tdesktop
@@ -66,7 +70,7 @@ pub(super) fn reply_bar(
         .flex()
         .items_center()
         .gap_2()
-        .h(px(32.))
+        .h(px(BAR_HEIGHT))
         .mt_1()
         .pt_1()
         .border_t_1()
@@ -99,13 +103,6 @@ pub(super) fn reply_bar(
                 .children(avatars.iter().enumerate().map(|(ix, (name, photo))| {
                     div()
                         .when(ix > 0, |this| this.ml(px(-6.)))
-                        .rounded_full()
-                        .border_1()
-                        .border_color(if outgoing {
-                            accent_strong()
-                        } else {
-                            bg_bubble_incoming()
-                        })
                         .child(kit_avatar_element(name, photo.as_deref(), px(BAR_AVATAR)))
                 }))
                 .into_any_element()

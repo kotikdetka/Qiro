@@ -142,6 +142,8 @@ impl ChromeInputs<'_> {
             .chat
             .is_some_and(|chat| {
                 qiro::chat_wide::shows_sender_photo(&chat.kind, message.is_outgoing, self.wide)
+                    || ((self.wide || !message.is_outgoing)
+                        && session.is_some_and(|s| s.channel_shows_authors(chat.id)))
             })
             .then(|| {
                 if spot.next_same_sender {

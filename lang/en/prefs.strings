@@ -916,7 +916,7 @@
 "qro_prefs_previews_off" = "off";
 "qro_prefs_allow_sound" = "Allow sound";
 "qro_prefs_bypass_blocking" = "Bypass blocking";
-"qro_prefs_bypass_blocking_about" = "Bypass blocking connects through Telegram's web servers, as its web version does. No other program is needed. Unless the proxy is disabled, Qiro turns it on by itself when Telegram does not answer directly. Calls still connect directly.";
+"qro_prefs_bypass_blocking_about" = "Bypass blocking connects through Telegram's web servers, as its web version does, and if those are blocked too, through Qiro's server, which cannot read your messages. No other program is needed. Unless the proxy is disabled, Qiro turns it on by itself when Telegram does not answer directly. Calls still connect directly.";
 "qro_prefs_speech" = "Speech recognition";
 "qro_prefs_speech_device" = "Recognize voice messages on this device";
 "qro_prefs_speech_device_about" = "The text shows under the voice message. No sound is sent anywhere, the model is part of the app.";

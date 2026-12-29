@@ -24,6 +24,7 @@ impl CornerActions {
     pub(in crate::ui) fn mount(self, build: impl FnOnce() -> AnyElement) -> Option<AnyElement> {
         (self != Self::Absent).then(|| {
             div()
+                .flex()
                 .when(self == Self::TreeOnly, |this| this.invisible())
                 .child(build())
                 .into_any_element()

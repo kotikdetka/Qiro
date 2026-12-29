@@ -567,7 +567,6 @@
 "qro_ops_edit_link" = "Edit Link";
 "qro_ops_edit_message" = "Edit message";
 "qro_ops_edit_my_tag" = "Edit my tag";
-"qro_ops_edit_name" = "✏️ Edit name";
 "qro_ops_edit_video" = "Edit video";
 "qro_ops_editing_a_message" = "Editing a message.";
 "qro_ops_email_reset_requested_waiting_for" = "Email reset requested — waiting for Telegram";

@@ -436,6 +436,9 @@ fn a_blocked_direct_connection_turns_the_bridge_on() {
         detected("sys.lan")
     );
     assert_eq!(look(direct(), connecting, true, later), Detected::Direct);
+    // Cut off while updating: it never got through.
+    let updating = ConnectionState::Updating;
+    assert_eq!(look(direct(), updating, true, later), Detected::Direct);
 
     let blocked = later + DIRECT_TIMEOUT;
     let bridge = look(direct(), connecting, true, blocked);

@@ -305,3 +305,7 @@ instances, the gamma write is a function of its own, and
 (a lost device counts at once and its recovery again). The pool lives in
 `WgpuResources`, so recovery drops it. `src/shaders.wgsl`: bit 2 of the
 polychrome flags divides the sample by its alpha.
+
+- `src/shaders.wgsl` `poly_sprite`: samples stop at the centers of the tile's
+  outer texels (`tile_range`). A picture drawn larger than its texture had a
+  thin line of the neighbouring atlas tile along its edges.

@@ -219,6 +219,15 @@ fn to_tile_position(unit_vertex: vec2<f32>, tile: AtlasTile) -> vec2<f32> {
   return (vec2<f32>(tile.bounds.origin) + unit_vertex * vec2<f32>(tile.bounds.size)) / atlas_size;
 }
 
+// QIRO: the centers of a tile's outer texels (min, max). A scaled picture
+// sampled past them would take in the tile next to it in the atlas.
+fn tile_sample_range(tile: AtlasTile) -> vec4<f32> {
+  let atlas_size = vec2<f32>(textureDimensions(t_sprite, 0));
+  let origin = vec2<f32>(tile.bounds.origin);
+  let end = origin + vec2<f32>(tile.bounds.size);
+  return vec4<f32>((origin + 0.5) / atlas_size, (end - 0.5) / atlas_size);
+}
+
 fn distance_from_clip_rect_impl(position: vec2<f32>, clip_bounds: Bounds) -> vec4<f32> {
     let tl = position - clip_bounds.origin;
     let br = clip_bounds.origin + clip_bounds.size - position;
@@ -1492,6 +1501,7 @@ struct PolySpriteVarying {
     @location(0) tile_position: vec2<f32>,
     @location(1) @interpolate(flat) sprite_id: u32,
     @location(2) @interpolate(flat) opacity: f32,
+    @location(3) @interpolate(flat) tile_range: vec4<f32>,
 }
 
 @vertex
@@ -1507,12 +1517,14 @@ fn vs_poly_sprite(@builtin(vertex_index) vertex_id: u32, @builtin(instance_index
         && !has_rounded_mask(sprite.content_mask);
     out.sprite_id = instance_id | select(0u, SIMPLE_PRIMITIVE_FLAG, simple);
     out.opacity = sprite.opacity;
+    out.tile_range = tile_sample_range(sprite.tile);
     return out;
 }
 
 @fragment
 fn fs_poly_sprite(input: PolySpriteVarying) -> @location(0) vec4<f32> {
-    var color = textureSample(t_sprite, s_sprite, input.tile_position);
+    var color = textureSample(t_sprite, s_sprite,
+        clamp(input.tile_position, input.tile_range.xy, input.tile_range.zw));
     if ((input.sprite_id & SIMPLE_PRIMITIVE_FLAG) != 0u) {
         return blend_color(color, input.opacity);
     }

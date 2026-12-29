@@ -50,13 +50,13 @@ fn plate_width(outer: i32) -> Option<f32> {
     (beside >= SIDE_MIN).then(|| beside.min(PLATE_MAX))
 }
 
-fn plate(cx: &App) -> Div {
+pub(in crate::ui) fn plate(cx: &App) -> Div {
     div()
         .bg(crate::ui::chat_palette::service_bg())
         .text_color(cx.theme().secondary_foreground)
 }
 
-fn round_button(
+pub(in crate::ui) fn round_button(
     id: (&'static str, u64),
     label: impl Into<SharedString>,
     cx: &App,
@@ -290,6 +290,7 @@ pub(super) fn round_row(
             ))
     });
     div()
+        .mt_2()
         .flex()
         .flex_col()
         .gap_1()

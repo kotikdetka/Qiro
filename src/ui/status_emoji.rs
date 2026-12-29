@@ -215,14 +215,16 @@ impl QiroApp {
         sender: Option<&super::history_row::SenderLabel>,
         message: qiro::ids::ChatMessage,
         from: Option<MessageSender>,
+        on_fill: bool,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let label = sender?;
         let id = label.status?;
-        let color = label
-            .accent
-            .map(super::chat_theme::peer_name_color)
-            .unwrap_or_else(|| Hsla::from(super::chat_theme::text_bright()));
+        let color = match label.accent {
+            _ if on_fill => Hsla::from(super::chat_theme::text_on_fill()),
+            Some(accent) => super::chat_theme::peer_name_color(accent),
+            None => Hsla::from(super::chat_theme::text_bright()),
+        };
         let glyph = (id != 0)
             .then(|| self.status_glyph_in(StatusSurface::MessageName, message, id, color, cx))
             .flatten();

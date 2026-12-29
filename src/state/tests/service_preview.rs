@@ -45,3 +45,43 @@ fn member_joined_preview_uses_the_user_name() {
         "Dana Cole joined the group"
     );
 }
+
+/// A channel that shows its authors names them in the list, like a group;
+/// any other channel shows the text alone.
+#[test]
+fn a_channel_that_shows_its_authors_names_them() {
+    let preview = |show: bool| {
+        let group = format!(
+            r#"{{"@type":"updateSupergroup","supergroup":{{"@type":"supergroup","id":61,"is_channel":true,"sign_messages":true,"show_message_sender":{show},"status":{{"@type":"chatMemberStatusMember"}}}}}}"#
+        );
+        let session = apply_all(&[
+            r#"{"@type":"updateNewChat","chat":{"id":61,"title":"News","type":{"@type":"chatTypeSupergroup","supergroup_id":61,"is_channel":true},"unread_count":0}}"#,
+            DANA,
+            &group,
+            r#"{"@type":"updateChatLastMessage","chat_id":61,"last_message":{"id":12,"chat_id":61,"is_outgoing":false,"sender_id":{"@type":"messageSenderUser","user_id":1},"date":6,"content":{"@type":"messageText","text":{"@type":"formattedText","text":"Hi","entities":[]}}},"positions":[]}"#,
+        ]);
+        session.chat_preview_sender(&session.chats[&61])
+    };
+    assert_eq!(preview(true).as_deref(), Some("Dana"));
+    assert_eq!(preview(false), None);
+}
+
+/// TDLib lists the Star reaction with no Stars where the first one can be
+/// given: that is no reaction to show yet.
+#[test]
+fn a_star_reaction_shows_from_the_first_star() {
+    let stars = |count: i32| {
+        let message = format!(
+            r#"{{"@type":"updateNewMessage","message":{{"id":5,"chat_id":61,"is_outgoing":false,"interaction_info":{{"@type":"messageInteractionInfo","view_count":1,"forward_count":0,"reply_info":null,"reactions":{{"@type":"messageReactions","reactions":[{{"@type":"messageReaction","type":{{"@type":"reactionTypePaid"}},"total_count":{count},"is_chosen":false,"recent_sender_ids":[]}}],"are_tags":false,"paid_reactors":[],"can_get_added_reactions":false}}}},"content":{{"@type":"messageText","text":{{"@type":"formattedText","text":"Hi","entities":[]}}}}}}}}"#
+        );
+        let session = apply_all(&[GROUP, &message]);
+        session.histories[&61]
+            .messages
+            .values()
+            .next()
+            .and_then(|message| message.paid_reaction())
+            .map(|reaction| reaction.total_count)
+    };
+    assert_eq!(stars(0), None);
+    assert_eq!(stars(1), Some(1));
+}

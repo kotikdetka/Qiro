@@ -313,7 +313,7 @@ impl QiroApp {
             .unwrap_or_default()
     }
 
-    fn community_name(&self, community_id: i64) -> String {
+    pub(in crate::ui) fn community_name(&self, community_id: i64) -> String {
         self.session()
             .and_then(|s| s.groups.communities.get(&community_id))
             .map(|community| community.name.clone())

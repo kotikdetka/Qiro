@@ -7,6 +7,20 @@ use crate::telegram::envelope::{
 };
 
 impl Session {
+    /// A channel whose posts show who wrote them, like messages in a group:
+    /// name, photo and runs (Telegram Desktop `signatureProfiles`).
+    pub fn channel_shows_authors(&self, chat_id: ChatId) -> bool {
+        self.chats.get(&chat_id.0).is_some_and(|chat| {
+            matches!(
+                chat.kind,
+                ChatKind::Supergroup {
+                    is_channel: true,
+                    ..
+                }
+            )
+        }) && self.chat_show_message_sender(chat_id)
+    }
+
     /// Track a background's file and thumbnail so downloads update them.
     pub fn upsert_background_files(&mut self, background: &Background) {
         for file in [&background.file, &background.thumbnail]

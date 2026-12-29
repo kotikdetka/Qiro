@@ -331,6 +331,7 @@ impl QiroApp {
             InfoPanelTarget::User(_)
                 | InfoPanelTarget::Supergroup(_)
                 | InfoPanelTarget::BasicGroup(_)
+                | InfoPanelTarget::Community(_)
         ) || is_list_page(target);
         if !shown || !profile || modal.fade.is_closing() {
             self.dialogs.profile_modal = None;
@@ -512,8 +513,11 @@ impl QiroApp {
                         .when(header > 0.5, |bar| bar.block_mouse_except_scroll())
                         .child(
                             div().min_w_0().truncate().font_semibold().child(name_line(
-                                peer.and_then(|peer| peer_name(self, peer))
-                                    .unwrap_or_else(|| info_title.to_string()),
+                                match modal.target {
+                                    InfoPanelTarget::Community(id) => Some(self.community_name(id)),
+                                    _ => peer.and_then(|peer| peer_name(self, peer)),
+                                }
+                                .unwrap_or_else(|| info_title.to_string()),
                             )),
                         ),
                 )

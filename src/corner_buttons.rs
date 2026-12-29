@@ -7,10 +7,13 @@
 use crate::ids::{ChatId, MessageId};
 use crate::state::SendState;
 
-/// One button's width plus the gap after it.
-const SLOT: f32 = 28.;
-/// Margin between the bubble and the first button.
-const MARGIN: f32 = 6.;
+/// Diameter of the round buttons (`historyFastShareSize`).
+pub const SIZE: f32 = 31.;
+/// Between the bubble and the buttons (`historyFastShareLeft`).
+const MARGIN: f32 = 13.;
+/// The share button stands this far over the bubble's foot
+/// (`historyFastShareBottom`).
+pub const SHARE_BOTTOM: f32 = 5.;
 
 /// Which of the (reply, react) buttons show. `prefs` is the two settings
 /// (both on by default, as in Telegram Desktop; unknown means defaults).
@@ -20,16 +23,8 @@ pub fn visible(prefs: Option<(bool, bool)>, replyable: bool, reactable: bool) ->
     (reply && replyable, react && reactable)
 }
 
-/// Room the buttons take beside the bubble: the "..." button always, plus
-/// one slot for each extra.
-pub fn span(summary: bool, fast_share: bool, reply: bool, react: bool) -> f32 {
-    let buttons = 1
-        + usize::from(summary)
-        + usize::from(fast_share)
-        + usize::from(reply)
-        + usize::from(react);
-    MARGIN + SLOT * buttons as f32
-}
+/// Room the buttons take beside the bubble: they stand in one column.
+pub const SPAN: f32 = MARGIN + SIZE;
 
 /// The kind of chat a message sits in, as far as the fast share button
 /// cares (tdesktop `Message::displayFastShare`).
@@ -106,7 +101,7 @@ pub fn fast_share(facts: FastShareFacts) -> Option<FastShare> {
 
 #[cfg(test)]
 mod tests {
-    use super::{FastShare, FastShareChat, FastShareFacts, fast_share, span, visible};
+    use super::{FastShare, FastShareChat, FastShareFacts, fast_share, visible};
     use crate::ids::{ChatId, MessageId};
     use crate::state::SendState;
 
@@ -202,14 +197,5 @@ mod tests {
     fn unsent_or_unreactable_messages_lose_buttons() {
         assert_eq!(visible(None, false, false), (false, false));
         assert_eq!(visible(None, true, false), (true, false));
-    }
-
-    #[test]
-    fn span_grows_with_the_buttons() {
-        assert_eq!(span(false, false, false, false), 34.);
-        assert!(span(false, false, true, false) > span(false, false, false, false));
-        assert!(span(false, true, true, true) > span(false, false, true, true));
-        assert!(span(false, false, true, true) > span(false, false, true, false));
-        assert!(span(true, true, true, true) > span(false, true, true, true));
     }
 }

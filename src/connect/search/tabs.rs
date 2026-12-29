@@ -16,7 +16,7 @@ impl<S: JsonSender> ConnectDriver<S> {
     pub(super) fn current_message_filters(&self) -> SearchMessagesFilters {
         let search = &self.session.search.search;
         SearchMessagesFilters {
-            community_id: None,
+            community_id: search.community,
             chat_type: search.filters.chat_type(),
             media: search.filters.media(),
         }

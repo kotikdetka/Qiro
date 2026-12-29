@@ -81,8 +81,10 @@ impl FooterMeta {
         if self.pinned {
             width += px(20.);
         }
-        if self.views.is_some() {
-            width += px(48.);
+        if let Some(views) = self.views {
+            // The eye, the gaps around it and the count.
+            let count = crate::ui::statistics::format_view_count(views);
+            width += px(28. + 7. * count.chars().count() as f32);
         }
         if self.effect.is_some() {
             // The cell and the footer's gap after it (tdesktop

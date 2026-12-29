@@ -751,6 +751,13 @@ impl Session {
             return;
         }
         if self.search.search.awaits(pending) {
+            let chat_ids = match self.search.search.community {
+                Some(community) if !self.search.search.is_recents() => chat_ids
+                    .into_iter()
+                    .filter(|chat| self.chat_community_id(chat.0) == Some(community))
+                    .collect(),
+                _ => chat_ids,
+            };
             match pending.map(|p| p.purpose) {
                 Some(RequestPurpose::SearchChats | RequestPurpose::SearchRecentlyFoundChats) => {
                     self.search.search.accept_chats(chat_ids, false);

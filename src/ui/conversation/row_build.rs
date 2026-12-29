@@ -120,12 +120,17 @@ impl RowBuild<'_> {
             .chrome
             .session
             .is_some_and(|session| session.is_saved_messages(message.chat_id));
+        // Posts that show their authors run together like a group's.
+        let authors = self
+            .chrome
+            .session
+            .is_some_and(|session| session.channel_shows_authors(message.chat_id));
         RowEdge {
             outgoing: message.is_outgoing,
             sender: message.sender,
             id: message.id,
             date: message.date,
-            alone: post || crate::ui::service_row::is_service_row(&message.content),
+            alone: (post && !authors) || crate::ui::service_row::is_service_row(&message.content),
             keyboard: has_buttons(message),
             topic: message.extras.forum_topic_id(),
             saved_from: message

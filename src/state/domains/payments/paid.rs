@@ -1,7 +1,5 @@
-//! Star reactions: what a chat allows.
-use crate::ids::ChatId;
+//! Star reactions: what TDLib settled.
 use crate::state::{PaymentsPurpose, PendingRequest, RequestPurpose, Session};
-use crate::telegram::envelope::{ChatAvailableReactions, ReactionType};
 
 impl Session {
     /// `ok` for a commit or an Undo: those Stars are settled with TDLib.
@@ -17,16 +15,5 @@ impl Session {
         {
             self.payments.paid.settled(p.id);
         }
-    }
-
-    /// Whether the chat lists the Star reaction among its allowed ones
-    /// (tdesktop `allowedReactions().paidEnabled`). `chatAvailableReactionsAll`
-    /// never includes it.
-    pub fn paid_reactions_enabled(&self, chat_id: ChatId) -> bool {
-        matches!(
-            self.chat_available_reactions(chat_id),
-            Some(ChatAvailableReactions::Some { reactions, .. })
-                if reactions.contains(&ReactionType::Paid)
-        )
     }
 }

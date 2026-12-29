@@ -58,11 +58,12 @@ pub(in crate::ui) fn session_history_row(
     // the theme's text color instead of the bubble's.
     let emoji_media = super::super::animated_emoji::message_emoji_media(message, session);
     let emoji_only = emoji_media.is_some();
-    let look = if emoji_only
+    let stands_alone = emoji_only
         || matches!(
             message.content,
             MessageContent::Sticker(_) | MessageContent::VideoNote(_) | MessageContent::Dice(_)
-        ) {
+        );
+    let look = if stands_alone {
         BubbleLook {
             plain: true,
             text: cx.theme().foreground,
@@ -131,7 +132,7 @@ pub(in crate::ui) fn session_history_row(
         cx,
     );
     // How wide the bubble may get in this history (`BubbleRoom`), and its
-    // picture: inside the border when it leads the bubble, inside the
+    // picture: edge to edge when it leads the bubble, inside the
     // padding under a header.
     let room = bubble_width::BubbleRoom::new(look.history, sender_avatar.is_some(), look.plain);
     // Qiro: a photo, video or GIF runs to the bubble's edges under a
@@ -144,28 +145,15 @@ pub(in crate::ui) fn session_history_row(
     let header_free = header.is_none();
     let chat_id = message.chat_id;
     let message_id = message.id;
-    let mut actions_span = Pixels::default();
-    // The channel's share button stands beside the post at all times
-    // (Telegram Desktop `displayFastShare`), not only under the pointer.
-    let has_share = super::fast_share::facts(message, session)
-        .and_then(qiro::corner_buttons::fast_share)
-        .is_some();
-    let corner = if corner != CornerActions::Shown && has_share {
-        CornerActions::Shown
-    } else {
-        corner
-    };
+    let (corner, has_share) = corner_with_share(corner, message, session);
     let mut more_btn = corner.mount(|| {
         // Comments take the share button's place beside a round video.
         if round_comments.is_some() {
             return message_actions_button(chat_id, message_id, cx);
         }
-        let (buttons, span) = message_corner_actions(chat_id, message_id, message, session, cx);
-        actions_span = span;
-        buttons
+        message_corner_actions(chat_id, message_id, message, session, cx)
     });
     let footer_meta = row_footer_meta(message, receipt, session, files, media_roots);
-    let views = footer_meta.views;
     let signature = footer_meta.signature.clone();
     // Telegram Desktop widens a picture to its caption's longest line (the
     // time's skip block included when the caption ends the bubble).
@@ -572,9 +560,7 @@ pub(in crate::ui) fn session_history_row(
     let tail_empty = fact_check.is_none()
         && self_destruct_badge.is_none()
         && auto_delete_chip.is_none()
-        && views.is_none()
         && signature.is_none()
-        && reply_bar_el.is_none()
         && chip_row.is_none();
     // A message ending in a right-to-left line takes its time on a line of
     // its own (Telegram Desktop): that line ends at the bubble's left.
@@ -734,26 +720,33 @@ pub(in crate::ui) fn session_history_row(
         ));
     // Media with nothing under it shows its time on the picture.
     // Bubble-less media keeps it there even with reactions under it.
+    // Views and a signature ride on the pill with the time.
+    let ends_with_media = caption_below_el.is_none()
+        && fact_check.is_none()
+        && self_destruct_badge.is_none()
+        && auto_delete_chip.is_none()
+        && !has_chips
+        && message.date > 0;
     let footer_overlay = media_led
         && match &message.content {
             MessageContent::Widget(_) => time_over_widget(message, reply_bar_el.is_some()),
-            _ => caption_below_el.is_none() && (reserve_footer || (bubbleless && message.date > 0)),
+            _ => {
+                caption_below_el.is_none()
+                    && ((ends_with_media && reply_bar_el.is_none())
+                        || (bubbleless && message.date > 0))
+            }
         };
-    // Qiro: media under a reply or forward header, with nothing under
-    // it, also shows its time on the picture, not on a line of its own.
-    let media_tail = !media_led
-        && !bubbleless
-        && header.is_some()
+    // Media under a reply or forward header, and media over the comments
+    // bar, show their time on the picture too, not on a line of its own.
+    let media_tail = !bubbleless
+        && (reply_bar_el.is_some() || (!media_led && header.is_some()))
         && extra_media.is_some()
         && !matches!(message.content, MessageContent::Widget(_))
         && leads_with_media(effective_content(
             &message.content,
             message.ephemeral.as_ref(),
         ))
-        && caption_below_el.is_none()
-        && reserve_footer
-        && !has_chips
-        && reply_bar_el.is_none();
+        && ends_with_media;
     let caption_below_el = caption_below_el.map(|caption| {
         if media_led {
             div().px_3().py_1().child(caption).into_any_element()
@@ -789,8 +782,7 @@ pub(in crate::ui) fn session_history_row(
             .into_any_element()
     });
     // mokaGram: the time rides on the reactions' line, not under it.
-    let chips_carry_time =
-        has_chips && !is_round && !bubbleless && !media_tail && reply_bar_el.is_none();
+    let chips_carry_time = has_chips && !is_round && !bubbleless && !media_tail;
     let chip_row = chip_row.map(|chips| {
         let chips = chips.when(
             media_led && !bubbleless,
@@ -858,7 +850,7 @@ pub(in crate::ui) fn session_history_row(
     let max_width = bubble_width::message_width_limit(cx, content, look.font, look.plain);
     let mut avatar_link = avatar_link(&sender_avatar, message, cx);
     let mut sender_status = sender_status;
-    let (mut sender_click, mut sender_after) = sender_links(message, sender.as_ref(), cx);
+    let (mut sender_click, mut sender_after) = sender_links(message, sender.as_ref(), on_fill, cx);
     let mut chrome = |footer_inline: bool| {
         let mut chrome = message_chrome(
             sender.clone(),
@@ -889,10 +881,10 @@ pub(in crate::ui) fn session_history_row(
         }
         chrome.media_led = media_led;
         chrome.bubbleless = bubbleless;
+        chrome.ends_bare = stands_alone || (bubbleless && has_chips);
         chrome.media_width = media_width;
         chrome.max_width = max_width;
         chrome.actions = more_btn.take();
-        chrome.actions_span = actions_span;
         chrome.bottom_bar = reply_bar_el.take();
         chrome.below = keyboard.take();
         chrome

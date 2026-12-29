@@ -390,29 +390,6 @@ fn channel_senders_load_once_per_chat() {
 }
 
 #[test]
-fn star_reactions_are_enabled_only_when_listed() {
-    use crate::telegram::envelope::{ChatAvailableReactions, ReactionType};
-    let (mut driver, _recorder, _sink, _seq) = driver_parts();
-    let chats = &mut driver.session.chats_state.chat_available_reactions;
-    chats.insert(
-        -100,
-        ChatAvailableReactions::Some {
-            reactions: vec![ReactionType::emoji("❤"), ReactionType::Paid],
-            max_reaction_count: 11,
-        },
-    );
-    chats.insert(
-        -101,
-        ChatAvailableReactions::All {
-            max_reaction_count: 11,
-        },
-    );
-    assert!(driver.session.paid_reactions_enabled(ChatId(-100)));
-    assert!(!driver.session.paid_reactions_enabled(ChatId(-101)));
-    assert!(!driver.session.paid_reactions_enabled(ChatId(-102)));
-}
-
-#[test]
 fn a_failed_star_pack_request_is_a_way_out_asked_again_at_the_next_open() {
     let (mut driver, recorder, sink, seq) = driver_parts();
     assert!(driver.maybe_fetch_star_packs().unwrap().is_some());

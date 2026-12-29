@@ -496,7 +496,7 @@ impl QiroApp {
                                 .xsmall()
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.flush_and_close_community_box(cx);
-                                    this.open_info_panel_target(
+                                    this.open_profile_modal_target(
                                         qiro::state::InfoPanelTarget::Community(community_id),
                                         window,
                                         cx,

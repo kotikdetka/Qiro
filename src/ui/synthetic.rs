@@ -353,11 +353,13 @@ pub(crate) struct MessageChrome {
     /// border or gradient, and the media carries its own time pill
     /// (`media_footer_pill`).
     pub bubbleless: bool,
+    /// Its last part stands on the chat background (big emoji, a sticker,
+    /// a round video, reactions under a bare picture): the next message of
+    /// the run keeps `BARE_GAP` more away.
+    pub ends_bare: bool,
     /// Control in the bubble's top-right corner, under the pointer (message
     /// actions, `history::row_hover`). Right-click opens the same menu.
     pub actions: Option<AnyElement>,
-    /// Room the actions take beside the bubble.
-    pub actions_span: Pixels,
     /// Full-width bar under the footer (the comments / replies bar).
     pub bottom_bar: Option<AnyElement>,
     /// Under the bubble, outside it, as wide as it: the inline keyboard
@@ -373,6 +375,8 @@ pub(crate) struct MessageChrome {
     pub max_width: Option<Pixels>,
 }
 
+/// Room under a message without a bubble, on top of the run's own gap.
+const BARE_GAP: f32 = 6.;
 /// The time pill's distance from the picture's right and bottom edges.
 const MEDIA_PILL_INSET: f32 = 10.;
 /// The time pill's padding beside the time (`px_1p5`).
@@ -559,8 +563,8 @@ fn message_bubble_with_quote(
         footer_rebuild,
         media_led,
         bubbleless,
+        ends_bare,
         actions,
-        actions_span,
         bottom_bar,
         below,
         media_width,
@@ -646,7 +650,11 @@ fn message_bubble_with_quote(
                     .pb_0p5()
                     .text_size(look.font)
                     .font_weight(FontWeight::SEMIBOLD)
-                    .when_some(sender_color, |this, color| this.text_color(color))
+                    // On the outgoing fill the name is the bubble's own
+                    // text: a peer colour would sink into it.
+                    .when_some(sender_color.filter(|_| !row.outgoing), |this, color| {
+                        this.text_color(color)
+                    })
                     .map(|this| match bare_sender {
                         true => this.truncate().child(sender),
                         // The status sits right after the name, which
@@ -726,7 +734,9 @@ fn message_bubble_with_quote(
         // (`monospaceMaxWidth`); the kit bubble's 80% share caps that one.
         .max_w(max_width.unwrap_or(px(room.outer() as f32)))
         .line_height(relative(super::message_text::LINE_HEIGHT))
-        .when(media_led && !look.plain, |this| this.p_0())
+        // The picture runs to the bubble's edge: the kit's clear border
+        // would show the bubble's color around it.
+        .when(media_led && !look.plain, |this| this.p_0().border_0())
         .when_some(media_width, |this, width| {
             this.w(super::message_media::bubble_outer_width(
                 width,
@@ -737,7 +747,19 @@ fn message_bubble_with_quote(
         .map(|this| match footer {
             Some(footer) if footer_overlay => this.child(media_footer_pill(footer, footer_rebuild)),
             Some(footer) if footer_inline => {
-                this.child(div().absolute().right(px(10.)).bottom(px(3.)).child(footer))
+                // On the last line of the text, over the comments bar if any.
+                let bottom = if bottom_bar.is_some() {
+                    super::threads::BAR_SPAN + 6.
+                } else {
+                    3.
+                };
+                this.child(
+                    div()
+                        .absolute()
+                        .right(px(10.))
+                        .bottom(px(bottom))
+                        .child(footer),
+                )
             }
             // The comments bar closes the bubble, not the time.
             Some(footer) if bottom_bar.is_some() => this.child(
@@ -775,15 +797,19 @@ fn message_bubble_with_quote(
         let region = component::bubble::BubbleReactions::new()
             .side(component::bubble::BubbleReactionSide::Top)
             .alignment(side_alignment)
+            // As tall as the bubble: the summary at its top, the share
+            // button at its foot.
             .top(px(2.))
+            .bottom(px(qiro::corner_buttons::SHARE_BOTTOM))
+            .items_stretch()
             .p_0()
             .border_0()
             .bg(gpui_kit::transparent_black())
             .map(|this| {
                 if outside {
-                    this.left(-actions_span)
+                    this.left(px(-qiro::corner_buttons::SPAN))
                 } else {
-                    this.right(-actions_span)
+                    this.right(px(-qiro::corner_buttons::SPAN))
                 }
             })
             .child(actions);
@@ -838,6 +864,7 @@ fn message_bubble_with_quote(
         .id(("row", row.id))
         .group(MEDIA_TIME_GROUP)
         .w_full()
+        .when(ends_bare && look.joined_below, |this| this.pb(px(BARE_GAP)))
         .child(message)
         .into_any_element()
 }

@@ -80,30 +80,18 @@ impl BubbleRoom {
     }
 
     /// The widest a picture is drawn: `maxMediaSize`, or what the room
-    /// leaves inside the bubble's border (`led`: the picture leads the
-    /// bubble) or inside its padding.
+    /// leaves in the bubble (`led`: the picture leads it, edge to edge) or
+    /// inside its padding.
     pub(in crate::ui) fn media(self, led: bool) -> i32 {
-        let chrome = if self.plain {
-            0
-        } else if led {
-            2
-        } else {
-            PADDED_CHROME
-        };
+        let chrome = if self.plain || led { 0 } else { PADDED_CHROME };
         MAX_MEDIA_SIZE.min(self.room - chrome).max(1)
     }
 
     /// The widest a widget is drawn: the bubble's width (`msgMaxWidth`,
-    /// narrowed to the room) inside its border when the widget leads the
+    /// narrowed to the room) edge to edge when the widget leads the
     /// bubble (`led`), inside its padding under a header.
     pub(in crate::ui) fn widget(self, led: bool) -> i32 {
-        let chrome = if self.plain {
-            0
-        } else if led {
-            2
-        } else {
-            PADDED_CHROME
-        };
+        let chrome = if self.plain || led { 0 } else { PADDED_CHROME };
         (self.outer() - chrome).max(1)
     }
 
@@ -196,7 +184,7 @@ pub(in crate::ui) struct CaptionTail {
     /// An inline keyboard, reactions, a self-destruct or auto-delete
     /// badge, or the comments / replies bar renders after it.
     pub(in crate::ui) rows_after: bool,
-    /// The footer carries views or a signature and takes its own line.
+    /// The footer carries a signature and takes its own line.
     pub(in crate::ui) footer_own_line: bool,
     /// The caption's last line is right-to-left: the time goes under it.
     pub(in crate::ui) ends_rtl: bool,
@@ -218,11 +206,7 @@ pub(in crate::ui) fn caption_tail(
     bottom_bar: bool,
     now_ms: u64,
 ) -> CaptionTail {
-    let views = message
-        .interaction_info
-        .as_ref()
-        .is_some_and(|info| info.view_count > 0);
-    let signature = message.author_signature.is_some() && message.forward_info.is_none();
+    let signature = super::row_parts::shown_signature(message).is_some();
     let (caption, _) = caption_parts(&message.content);
     CaptionTail {
         above_media: crate::ui::message_text::caption_above_media(&message.content),
@@ -232,7 +216,7 @@ pub(in crate::ui) fn caption_tail(
             || message.paid_reaction().is_some()
             || message.self_destruct_badge(now_ms).is_some()
             || message.auto_delete_chip(now_ms).is_some(),
-        footer_own_line: views || signature,
+        footer_own_line: signature,
         ends_rtl: qiro::text::last_line_is_rtl(caption),
         dated: message.date > 0,
     }
@@ -648,8 +632,8 @@ mod tests {
         let own = BubbleRoom::new(HistoryWidth::new(380.), false, false);
         assert_eq!(group.outer(), 252);
         assert_eq!(own.outer(), 284);
-        // Pictures: inside the 1 px border, or the padding under a header.
-        assert_eq!(group.media(true), 250);
+        // Pictures: edge to edge, or inside the padding under a header.
+        assert_eq!(group.media(true), 252);
         assert_eq!(group.media(false), 226);
         // Files and polls drop their msgFileMinWidth floor to the room.
         assert_eq!(file_row_bounds(group), (px(226.), px(226.)));

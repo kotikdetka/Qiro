@@ -146,11 +146,9 @@ fn reaction_chip_row(
         .gap_1()
         .mt_1();
     // The Star reaction leads the row (tdesktop sorts it first).
-    if let Some(paid) =
-        super::super::paid_reaction_chip::row_paid_reaction(message, session, !chips.is_empty())
-    {
+    if let Some(paid) = message.paid_reaction() {
         row = row.child(super::super::paid_reaction_chip::paid_reaction_chip(
-            message, &paid, cx,
+            message, paid, cx,
         ));
     }
     for (index, chip) in chips.iter().enumerate() {
@@ -289,18 +287,13 @@ fn reaction_chip_row(
                     // further, overlapping by 7 (reactionInlineUserpics).
                     this.child(div().flex().items_center().children(
                         reactors.iter().enumerate().map(|(ix, (name, photo))| {
-                            div()
-                                .when(ix > 0, |this| {
-                                    this.ml(px(-7.))
-                                        .rounded_full()
-                                        .border_1()
-                                        .border_color(fill)
-                                })
-                                .child(super::super::message_text::kit_avatar_element(
+                            div().when(ix > 0, |this| this.ml(px(-7.))).child(
+                                super::super::message_text::kit_avatar_element(
                                     name,
                                     photo.as_deref(),
-                                    px(if ix > 0 { 18. } else { 20. }),
-                                ))
+                                    px(20.),
+                                ),
+                            )
                         }),
                     ))
                 }

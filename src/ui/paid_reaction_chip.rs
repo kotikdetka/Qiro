@@ -12,28 +12,6 @@ use qiro::premium_hub::group_digits;
 use qiro::state::HistoryMessage;
 use qiro::telegram::envelope::MessageReaction;
 
-/// The Star reaction as the row shows it. TDLib already folds Stars
-/// waiting for their Undo window into the count it sends (and marks the
-/// reaction chosen), so nothing is added locally. A message with other
-/// reactions in a chat that allows Star reactions gets an empty chip to
-/// start from; tdesktop does the same.
-pub(super) fn row_paid_reaction(
-    message: &HistoryMessage,
-    session: Option<&qiro::state::Session>,
-    has_other_chips: bool,
-) -> Option<MessageReaction> {
-    if let Some(paid) = message.paid_reaction() {
-        return Some(paid.clone());
-    }
-    let enabled = session.is_some_and(|s| s.paid_reactions_enabled(message.chat_id));
-    (has_other_chips && enabled).then(|| MessageReaction {
-        reaction_type: qiro::telegram::envelope::ReactionType::Paid,
-        total_count: 0,
-        is_chosen: false,
-        recent_senders: Vec::new(),
-    })
-}
-
 /// The chip for `paid`; mine (the account has sent Stars) is filled.
 pub(super) fn paid_reaction_chip(
     message: &HistoryMessage,
@@ -43,6 +21,12 @@ pub(super) fn paid_reaction_chip(
     let (chat_id, message_id) = (message.chat_id, message.id);
     let mine = paid.is_chosen;
     let count = group_digits(i64::from(paid.total_count));
+    // The light theme's dark gold is unreadable on the accent bubble.
+    let (gold, ink): (Hsla, Hsla) = if message.is_outgoing {
+        (rgb(super::earn::STAR_GOLD).into(), gpui_kit::white())
+    } else {
+        (warning().into(), warning().into())
+    };
     div()
         .id(("paid-reaction-chip", message_id.0 as u64))
         .flex()
@@ -62,8 +46,8 @@ pub(super) fn paid_reaction_chip(
         .focus_ring_visible(cx.theme())
         // mokaGram: a gold-tinted pill with a gold count, no outline;
         // your own stars fill it a little more.
-        .bg(warning().opacity(if mine { 0.35 } else { 0.2 }))
-        .text_color(warning())
+        .bg(gold.opacity(if mine { 0.35 } else { 0.2 }))
+        .text_color(ink)
         .tooltip(|window, cx| {
             gpui_kit::component::tooltip::Tooltip::new(tr(keys::Q_MONEY_SEND_A_STAR_RIGHT_CLICK))
                 .build(window, cx)

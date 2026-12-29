@@ -32,8 +32,9 @@ impl Session {
     }
 
     /// Who wrote a chat's last message, for group previews ("Dad: hi",
-    /// "You: hi"), as Telegram Desktop shows them. `None` for private
-    /// chats and channels, which show the text alone.
+    /// "You: hi") and those of a channel that shows its authors, as
+    /// Telegram Desktop shows them. `None` for private chats and other
+    /// channels, which show the text alone.
     pub fn chat_preview_sender(&self, chat: &ChatSummary) -> Option<String> {
         if chat.last_preview_style().service {
             return None;
@@ -46,7 +47,10 @@ impl Session {
                     ..
                 }
         );
-        let last = chat.last_message().copied().filter(|_| group)?;
+        let last = chat
+            .last_message()
+            .copied()
+            .filter(|_| group || self.channel_shows_authors(chat.id))?;
         self.preview_sender(last.is_outgoing, last.sender)
     }
 

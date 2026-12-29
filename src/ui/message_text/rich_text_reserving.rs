@@ -367,13 +367,17 @@ pub(in crate::ui) fn message_text_block(
         });
     }
     let row_id = msg_key.1;
-    let font = if big_emoji && text.link_preview.is_none() {
-        match qiro::emoji_catalog::big_emoji_count_with_entities(&text.text, &text.entities) {
-            // Telegram Desktop `largeEmojiSize`: the same size for one,
-            // two or three emoji.
-            Some(1..=3) => font.max(px(qiro::bubble_layout::LARGE_EMOJI_SIZE as f32)),
-            _ => font,
-        }
+    // Emoji drawn big stand on their own, without a bubble.
+    let bare = big_emoji
+        && text.link_preview.is_none()
+        && matches!(
+            qiro::emoji_catalog::big_emoji_count_with_entities(&text.text, &text.entities),
+            Some(1..=3)
+        );
+    // Telegram Desktop `largeEmojiSize`: the same size for one, two or
+    // three emoji.
+    let font = if bare {
+        font.max(px(qiro::bubble_layout::LARGE_EMOJI_SIZE as f32))
     } else {
         font
     };
@@ -416,7 +420,11 @@ pub(in crate::ui) fn message_text_block(
         })
     });
     let has_text = !text.text.is_empty();
-    let mut block = div().id(("msg-text-block", row_id)).flex().flex_col();
+    let mut block = div()
+        .id(("msg-text-block", row_id))
+        .when(bare, |this| this.mt_2())
+        .flex()
+        .flex_col();
     if above {
         block = block.when_some(card, |this, card| this.child(card));
         if has_text {

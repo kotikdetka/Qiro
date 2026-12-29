@@ -333,7 +333,8 @@ pub(super) fn album_history_row(
     // without a caption, the time rides on the picture.
     let has_caption = caption.is_some();
     let avatar_link = avatar_link(&sender_avatar, first, cx);
-    let (sender_click, sender_after) = sender_links(first, sender.as_ref(), cx);
+    let (sender_click, sender_after) =
+        sender_links(first, sender.as_ref(), first.is_outgoing && !look.plain, cx);
     let mut chrome = message_chrome(sender, receipt, sender_avatar, first.date, first.send);
     if let Some(link) = avatar_link
         && let Some(avatar) = chrome.avatar.take()
@@ -344,7 +345,9 @@ pub(super) fn album_history_row(
     chrome.sender_click = sender_click;
     chrome.sender_after = sender_after;
     chrome.footer_overlay = !has_caption && chip_row.is_none() && reply_bar.is_none();
-    let footer_meta = footer_meta.on_picture(chrome.footer_overlay || bubbleless);
+    // Over the comments bar the time stays on the pictures too.
+    let time_over_bar = !has_caption && chip_row.is_none() && reply_bar.is_some();
+    let footer_meta = footer_meta.on_picture(chrome.footer_overlay || bubbleless || time_over_bar);
     chrome.footer = message_footer_meta(&footer_meta);
     // The time ends the caption's last line, as under a single photo.
     chrome.footer_inline = has_caption && chip_row.is_none() && reply_bar.is_none();
@@ -352,10 +355,11 @@ pub(super) fn album_history_row(
         .then(|| footer_meta.reserve(footer_reserve(first.is_outgoing)));
     chrome.media_led = true;
     chrome.bubbleless = bubbleless;
+    chrome.ends_bare = bubbleless && chip_row.is_some();
     chrome.media_width = Some(px(box_w as f32));
     // Bubble-less, the time stays on the picture with reactions under it;
     // in a bubble it moves to the reactions' line.
-    let pill = (bubbleless && chip_row.is_some())
+    let pill = (time_over_bar || (bubbleless && chip_row.is_some()))
         .then(|| message_footer_meta(&footer_meta))
         .flatten()
         .map(|footer| {
@@ -365,7 +369,7 @@ pub(super) fn album_history_row(
                 Some(std::rc::Rc::new(move || message_footer_meta(&meta))),
             )
         });
-    if chip_row.is_some() && bubbleless {
+    if time_over_bar || (chip_row.is_some() && bubbleless) {
         chrome.footer = None;
     }
     let mosaic = div()
@@ -374,7 +378,9 @@ pub(super) fn album_history_row(
         .child(mosaic)
         .children(pill);
     chrome.bottom_bar = reply_bar;
-    chrome.actions = corner.mount(|| message_actions_button(first.chat_id, first.id, cx));
+    chrome.actions = corner_with_share(corner, first, session)
+        .0
+        .mount(|| message_corner_actions(first.chat_id, first.id, first, session, cx));
     let emoji: HashMap<i64, ImageSource> = HashMap::new();
     let layered: HashMap<i64, super::sticker_player::StickerView> = HashMap::new();
     let extra = div()
@@ -450,33 +456,31 @@ fn corner_button(
         .into_any_element()
 }
 
-/// The hover buttons beside a bubble: the summary and the channel share,
-/// then the undrawn "…" ([`message_actions_button`]). Reply, react and the
-/// rest are on right-click. Returns them with the room they take.
+/// The buttons beside a bubble, in a column as tall as it: the summary at
+/// the top, the channel's share button at the foot (Telegram Desktop
+/// `drawRightAction`), and the undrawn "…" ([`message_actions_button`]).
+/// Reply, react and the rest are on right-click.
 fn message_corner_actions(
     chat_id: ChatId,
     message_id: MessageId,
     message: &HistoryMessage,
     session: Option<&Session>,
     cx: &mut Context<QiroApp>,
-) -> (AnyElement, Pixels) {
+) -> AnyElement {
     let more = message_actions_button(chat_id, message_id, cx);
     let fast_share = fast_share::facts(message, session).and_then(qiro::corner_buttons::fast_share);
     let summary = crate::ui::summary_ui::offers_summary(message, session);
     if fast_share.is_none() && !summary {
-        return (
-            more,
-            px(qiro::corner_buttons::span(false, false, false, false)),
-        );
+        return more;
     }
-    let mut row = div().flex().items_center().gap_1();
+    let mut column = div().relative().flex().flex_col().gap_1();
     if summary {
-        row = row.child(crate::ui::summary_ui::summary_button(
+        column = column.child(crate::ui::summary_ui::summary_button(
             chat_id, message_id, session, cx,
         ));
     }
     if let Some(what) = fast_share {
-        row = row.child(fast_share::button(
+        column = column.child(div().flex_1()).child(fast_share::button(
             chat_id,
             message_id,
             message.pending(),
@@ -484,8 +488,23 @@ fn message_corner_actions(
             cx,
         ));
     }
-    let span = qiro::corner_buttons::span(summary, fast_share.is_some(), false, false);
-    (row.child(more).into_any_element(), px(span))
+    column
+        .child(div().absolute().top_0().left_0().child(more))
+        .into_any_element()
+}
+
+/// Which corner buttons a row has: a channel's share button stands beside
+/// the post at all times (Telegram Desktop `displayFastShare`), the others
+/// only under the pointer.
+fn corner_with_share(
+    corner: CornerActions,
+    message: &HistoryMessage,
+    session: Option<&Session>,
+) -> (CornerActions, bool) {
+    let share = fast_share::facts(message, session)
+        .and_then(qiro::corner_buttons::fast_share)
+        .is_some();
+    (if share { CornerActions::Shown } else { corner }, share)
 }
 
 /// The "…" button beside a bubble, which opens the message menu. It is laid
@@ -564,6 +583,7 @@ pub(in crate::ui) mod bubble_width;
 pub(in crate::ui) mod demo_chat;
 mod reaction_chip_row;
 mod round_row;
+pub(in crate::ui) use round_row::round_button;
 mod row_parts;
 pub(in crate::ui) use row_parts::row_header;
 use row_parts::{comments_info, row_footer_meta, row_reply_bar, sender_links};

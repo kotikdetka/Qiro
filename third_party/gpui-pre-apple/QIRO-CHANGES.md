@@ -346,3 +346,7 @@ The rules for a `CAMetalDisplayLink`'s own drawables (`drawables.rs`,
 `owes_present`) went with that link (`docs/decisions/view-display-link.md`):
 every frame asks the layer, so glass swaps a framebuffer-only drawable for
 the layer's next one, and a drawable in the wrong format likewise.
+
+- `src/shaders.metal` `polychrome_sprite`: samples stop at the centers of the tile's
+  outer texels (`tile_range`). A picture drawn larger than its texture had a
+  thin line of the neighbouring atlas tile along its edges.

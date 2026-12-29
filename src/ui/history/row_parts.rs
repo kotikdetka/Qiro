@@ -85,6 +85,7 @@ pub(in crate::ui) fn row_header(
 pub(super) fn sender_links(
     message: &HistoryMessage,
     sender: Option<&SenderLabel>,
+    on_fill: bool,
     cx: &mut Context<QiroApp>,
 ) -> (Option<crate::ui::synthetic::SenderClick>, Vec<AnyElement>) {
     let Some(label) = sender else {
@@ -103,7 +104,7 @@ pub(super) fn sender_links(
             .min_w_0()
             .truncate()
             .cursor_pointer()
-            .text_color(accent())
+            .text_color(if on_fill { text_on_fill() } else { accent() })
             .child(text)
     };
     let via = label.via_bot.clone().map(|bot| {
@@ -131,6 +132,18 @@ pub(super) fn sender_links(
     (click, via.into_iter().chain(guest).collect())
 }
 
+/// The author's name beside the time. A forwarded post names its author in
+/// the forward header, and a post sent by a person (a channel that shows
+/// its authors) on top of the bubble (Telegram Desktop `BottomInfo`).
+pub(super) fn shown_signature(message: &HistoryMessage) -> Option<&String> {
+    let named = message.forward_info.is_some()
+        || matches!(
+            message.sender,
+            Some(qiro::telegram::envelope::MessageSender::User { .. })
+        );
+    message.author_signature.as_ref().filter(|_| !named)
+}
+
 /// The time line of `message`: channel views and the author signature
 /// ride with the time ("Demo Admin · 👁 12.4K · 16:44"), with the
 /// message's effect badge and its forward drag.
@@ -146,11 +159,8 @@ pub(super) fn row_footer_meta(
         .as_ref()
         .map(|info| info.view_count)
         .filter(|&count| count > 0);
-    // A forwarded post names its author in the forward header instead.
-    let signature = message
-        .author_signature
-        .clone()
-        .filter(|_| message.forward_info.is_none())
+    let signature = shown_signature(message)
+        .cloned()
         // A bot that answers for a business account signs with its name.
         .or_else(|| {
             session?

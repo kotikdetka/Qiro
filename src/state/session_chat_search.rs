@@ -126,8 +126,12 @@ impl Session {
         let chat_ids: Vec<ChatId> = if query.trim().is_empty() {
             Vec::new()
         } else {
+            let community = self.search.search.community;
             self.local_search_chats(query)
                 .into_iter()
+                .filter(|chat| {
+                    community.is_none() || self.chat_community_id(chat.id.0) == community
+                })
                 .map(|chat| chat.id)
                 .collect()
         };

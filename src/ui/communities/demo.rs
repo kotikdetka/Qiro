@@ -212,16 +212,16 @@ impl QiroApp {
         let step = std::env::var("QIRO_DEMO_COMMUNITY").unwrap_or_default();
         let open = match step.as_str() {
             "info" => {
-                self.open_info_panel_target(InfoPanelTarget::Community(GUILD), window, cx);
+                self.open_profile_modal_target(InfoPanelTarget::Community(GUILD), window, cx);
                 None
             }
             "requests" => {
-                self.open_info_panel_target(InfoPanelTarget::Community(GUILD), window, cx);
+                self.open_profile_modal_target(InfoPanelTarget::Community(GUILD), window, cx);
                 self.open_community_requests(GUILD, cx);
                 None
             }
             "choose" => {
-                self.open_info_panel_target(InfoPanelTarget::Community(GUILD), window, cx);
+                self.open_profile_modal_target(InfoPanelTarget::Community(GUILD), window, cx);
                 self.open_choose_community_chat(GUILD, window, cx);
                 None
             }

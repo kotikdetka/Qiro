@@ -583,7 +583,7 @@ pub struct HistoryWidth(i32);
 
 impl HistoryWidth {
     /// From this width on every bubble gets its whole `msgMaxWidth` and a
-    /// picture its whole `maxMediaSize` inside the bubble's border: the
+    /// picture its whole `maxMediaSize`: the
     /// narrowest row, one with a sender photo, leaves
     /// `(640 - 24 - 40) * 4 / 5 = 460`.
     pub const WIDE: Self = Self(640);
@@ -858,8 +858,7 @@ mod tests {
     fn a_wide_history_leaves_every_bubble_its_full_width() {
         let wide = HistoryWidth::WIDE;
         for (photo, plain) in [(false, false), (true, false), (false, true), (true, true)] {
-            // msgMaxWidth, plus the 1 px border on each side of a picture.
-            assert!(wide.bubble_room(photo, plain) >= MSG_MAX_WIDTH + 2);
+            assert!(wide.bubble_room(photo, plain) >= MSG_MAX_WIDTH);
         }
         assert_eq!(wide.bubble_room(true, false), 460);
         assert_eq!(wide.bubble_room(false, false), 492);

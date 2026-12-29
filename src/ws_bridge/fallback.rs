@@ -48,9 +48,15 @@ impl Direct {
     /// Follow `connection`; true once it went unanswered for too long.
     #[must_use]
     pub fn step(&mut self, connection: ConnectionState, network: bool, now: Instant) -> bool {
-        if !network || connection != ConnectionState::Connecting {
-            *self = Self::Fine;
-            return false;
+        match connection {
+            ConnectionState::Connecting if network => {}
+            // Not through yet: where the line is cut again and again, this
+            // comes between two "Connecting".
+            ConnectionState::Updating if network => return false,
+            _ => {
+                *self = Self::Fine;
+                return false;
+            }
         }
         match *self {
             Self::Fine => {

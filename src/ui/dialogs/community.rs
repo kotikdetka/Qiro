@@ -1,5 +1,6 @@
 use super::super::app::QiroApp;
-use super::super::pressable::action_row;
+use super::super::profile_panels::action_row::click_tile;
+use super::super::profile_panels::{TileLook, profile_top_card};
 use super::super::shell::{DialogKind, QiroShell};
 use super::super::status_note::StatusNote;
 use super::super::user_error::user_error_for;
@@ -8,12 +9,10 @@ use gpui_kit::component::button::*;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::{Textarea, TextareaState};
-use gpui_kit::component::switch::Switch;
-use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
-use qiro::lang::{keys, tr, tr_with};
+use qiro::lang::{keys, tr};
 use qiro::state::{InfoPanelTarget, Session};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -335,7 +334,7 @@ pub fn build_community_hub_dialog(
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 cx.stop_propagation();
                                 this.close_community_hub(cx);
-                                this.open_info_panel_target(
+                                this.open_profile_modal_target(
                                     InfoPanelTarget::Community(community_id),
                                     window,
                                     cx,
@@ -373,14 +372,11 @@ pub fn build_community_hub_dialog(
     })
 }
 
-/// Slice G10: the community info panel body for
-/// `InfoPanelTarget::Community` — name with an edit button (opens the
-/// `CommunityName` text prompt; shown with `can_change_info`), full-info
-/// counts, the member chats with hidden badges, and the TDLib 1.8.68
-/// management controls: the member chat-list permission switch
-/// (`can_ban_members`) and "Delete community" (owner). `getCommunityFullInfo` is kicked off by
-/// `open_info_panel_target`; a missing pack renders "Loading…" while its
-/// ask is out and the error with a Retry when it failed.
+/// The community's box (tdesktop `SetupCommunityContent`): the cover with
+/// the picture, the name, how many chats and Search, then
+/// `community_info_sections` and what an admin manages. The full info is
+/// asked for as the box opens; until it is here the chats are placeholders,
+/// and a failed ask shows its error with a Retry.
 pub fn render_community_info_panel(
     app: &QiroApp,
     community_id: i64,
@@ -390,157 +386,91 @@ pub fn render_community_info_panel(
     let Some(community) = session.and_then(|s| s.groups.communities.get(&community_id).cloned())
     else {
         return div()
+            .p_4()
             .text_sm()
             .text_color(cx.theme().muted_foreground)
             .child(tr(keys::Q_OPS_COMMUNITY_NOT_FOUND))
             .into_any_element();
     };
-    let full_info = session
-        .and_then(|s| s.groups.community_full_infos.get(&community_id))
-        .cloned();
-    // A failed ask is drawn with its error and a Retry, not as "Loading".
-    let failed = session
-        .and_then(|s| s.groups.community_full_infos.fetch(community_id))
+    let infos = session.map(|s| &s.groups.community_full_infos);
+    let chats = infos
+        .and_then(|infos| infos.get(&community_id))
+        .map(|info| info.chats.len());
+    let failed = infos
+        .and_then(|infos| infos.fetch(community_id))
         .and_then(|fetch| fetch.error())
         .map(str::to_string);
-    let mut body = div()
-        .flex()
-        .flex_col()
-        .items_center()
-        .gap_3()
-        .p_4()
-        .child(app.community_userpic_centered(community_id, 72., cx))
+    let surface = cx.theme().secondary;
+    let look = TileLook {
+        fill: cx.theme().background,
+        hover: crate::ui::pressable::hover_fill(cx.theme()),
+        ink: cx.theme().foreground,
+    };
+    let cover = profile_top_card(cx)
+        .bg(surface)
+        .child(app.community_userpic_centered(community_id, 80., surface, cx))
         .child(
             div()
-                .text_lg()
-                .font_semibold()
-                .child(community.name.clone()),
-        )
-        .when_some(full_info.as_ref(), |body, info| {
-            body.child(
-                div()
-                    .text_sm()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(qiro::lang::trn(keys::COMMUNITY_CHATS, info.chats.len())),
-            )
-        })
-        .when(community.can_change_info, |body| {
-            body.child(
-                Button::new(format!("g10-info-edit-name-{community_id}"))
-                    .label(tr(keys::Q_OPS_EDIT_NAME))
-                    .ghost()
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.open_community_name_dialog(community_id, window, cx);
-                    })),
-            )
-        });
-    body = body.child(match full_info {
-        Some(info) => {
-            let stats = div()
-                .text_sm()
-                .text_color(cx.theme().muted_foreground)
-                .child(tr_with(
-                    keys::Q_OPS_ADMINS_BANNED_PENDING_REQUESTS,
-                    &[
-                        ("administrator_count", &info.administrator_count.to_string()),
-                        ("banned_count", &info.banned_count.to_string()),
-                        (
-                            "add_chat_request_count",
-                            &info.add_chat_request_count.to_string(),
-                        ),
-                    ],
-                ));
-            div()
-                .flex()
-                .flex_col()
-                .gap_2()
-                .w_full()
-                .child(stats)
-                .child(app.community_info_sections(community_id, cx))
-        }
-        None => match failed {
-            Some(error) => div()
                 .flex()
                 .flex_col()
                 .items_center()
-                .gap_2()
-                .child(div().text_sm().text_color(cx.theme().danger).child(error))
-                .child(
-                    Button::new(format!("community-info-retry-{community_id}"))
-                        .debug_selector(|| "community-info-retry".into())
-                        .label(tr(keys::BOT_DOWNLOAD_RETRY))
-                        .secondary()
-                        .small()
-                        .rounded_full()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.retry_community_full_info(community_id, cx);
-                        })),
-                ),
-            None => div()
-                .flex()
-                .flex_col()
-                .children(crate::ui::chrome::person_row::waiting_people(3)),
-        },
-    });
-    // TDLib 1.8.68 `setCommunityPermissions` (needs `can_ban_members`):
-    // the community's single member permission. Not optimistic — the
-    // switch follows `updateCommunity`.
-    if community.can_ban_members {
-        let allowed = community.members_can_edit_chat_list;
-        body = body.child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap_3()
                 .w_full()
                 .child(
                     div()
-                        .flex()
-                        .flex_col()
-                        .flex_1()
-                        .min_w_0()
-                        .child(
-                            div()
-                                .text_sm()
-                                .child(tr(keys::Q_OPS_MEMBERS_CAN_EDIT_THE_CHAT)),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(13.))
-                                .text_color(cx.theme().muted_foreground)
-                                .child(tr(keys::Q_OPS_LET_MEMBERS_ADD_AND_REMOVE)),
-                        ),
+                        .max_w_full()
+                        .truncate()
+                        .text_lg()
+                        .font_semibold()
+                        .child(community.name.clone()),
                 )
-                .child(
-                    div().flex_none().child(
-                        Switch::new(format!("community-members-edit-chats-{community_id}"))
-                            .checked(allowed)
-                            .accessibility_label(tr(keys::Q_OPS_MEMBERS_CAN_EDIT_THE_CHAT))
-                            .on_click(cx.listener(move |this, &on, _, cx| {
-                                this.set_community_members_can_edit_chat_list(community_id, on, cx);
+                .when_some(chats, |lines, chats| {
+                    lines.child(
+                        div()
+                            .text_size(px(13.))
+                            .text_color(cx.theme().muted_foreground)
+                            .child(qiro::lang::trn(keys::COMMUNITY_CHATS, chats)),
+                    )
+                }),
+        )
+        .child(div().w_full().child(click_tile(
+            "community-info-search",
+            "icons/search.svg",
+            tr(keys::DLG_FILTER),
+            look,
+            cx,
+            move |this, window, cx| this.search_in_community(community_id, window, cx),
+        )));
+    div()
+        .flex()
+        .flex_col()
+        .gap_3()
+        .w_full()
+        .pb_4()
+        .child(cover)
+        .child(app.community_info_sections(community_id, cx))
+        .when_some(failed.filter(|_| chats.is_none()), |body, error| {
+            body.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap_2()
+                    .child(div().text_sm().text_color(cx.theme().danger).child(error))
+                    .child(
+                        Button::new(format!("community-info-retry-{community_id}"))
+                            .debug_selector(|| "community-info-retry".into())
+                            .label(tr(keys::BOT_DOWNLOAD_RETRY))
+                            .secondary()
+                            .small()
+                            .rounded_full()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.retry_community_full_info(community_id, cx);
                             })),
                     ),
-                )
-                .switch_row(),
-        );
-    }
-    // TDLib 1.8.68 `deleteCommunity` — owner only, behind a confirm.
-    if community.is_owner {
-        body = body.child(
-            action_row(
-                format!("community-delete-{community_id}"),
-                Some(gpui_kit::assets::IconName::Trash),
-                tr(keys::COMMUNITY_DELETE),
-                true,
-                cx,
             )
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.open_group_confirm(GroupConfirmAction::DeleteCommunity { community_id }, cx);
-            })),
-        );
-    }
-    body.into_any_element()
+        })
+        .child(app.community_manage_rows(community_id, cx))
+        .into_any_element()
 }
 
 crate::ui::shell::register_dialogs! {

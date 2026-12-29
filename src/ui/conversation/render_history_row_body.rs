@@ -62,6 +62,7 @@ impl QiroApp {
                         chrome.sender.as_ref(),
                         qiro::ids::ChatMessage::new(first.chat_id, first.id),
                         first.sender,
+                        first.is_outgoing && !look.plain,
                         cx,
                     )
                 });
@@ -188,11 +189,11 @@ impl QiroApp {
                     chrome.sender.as_ref(),
                     qiro::ids::ChatMessage::new(message.chat_id, message.id),
                     message.sender,
+                    message.is_outgoing && !look.plain,
                     cx,
                 );
                 let avatar = self.history_sender_avatar(chrome, message.sender, cx);
-                // A widget fills its bubble edge to edge, inside the
-                // border, as wide as the bubble gets (Telegram Desktop
+                // A widget fills its bubble edge to edge, as wide as the bubble gets (Telegram Desktop
                 // `HtmlWidget::countCurrentSize`).
                 let room = crate::ui::history::bubble_width::BubbleRoom::new(
                     look.history,

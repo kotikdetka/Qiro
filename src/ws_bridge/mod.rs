@@ -6,7 +6,8 @@
 //! WebSocket inside TLS. TDLib cannot do that, so Qiro runs a small MTProto
 //! proxy on 127.0.0.1 and hands it to TDLib as the hidden managed proxy
 //! (`crate::system_proxy`). Each TDLib connection becomes one WebSocket to
-//! `kws<dc>.web.telegram.org`. Everything inside stays encrypted by TDLib;
+//! `kws<dc>.web.telegram.org`, or to Qiro's own server, which hands it on
+//! there, where Telegram's addresses are blocked too. Everything inside stays encrypted by TDLib;
 //! only the outer obfuscation layer is changed here.
 //!
 //! Ported from tg-ws-proxy (<https://github.com/Flowseal/tg-ws-proxy>, MIT,
@@ -30,7 +31,7 @@ use std::io::{self, Read};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// More connections than TDLib opens for every account together.
 const MAX_CONNECTIONS: usize = 256;
@@ -100,8 +101,19 @@ fn carry(mut client: TcpStream, secret: &[u8; 16], routes: &routes::Routes) -> i
     let hello = wire::Hello::read(&first, secret)
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "not from this Qiro"))?;
     let relay = wire::Relay::new(hello.framing, hello.dc);
-    match routes.open(hello.dc, &relay.init)? {
-        routes::Link::Web(socket) => pump::run(&client, *socket, hello, relay),
-        routes::Link::Direct(socket) => pump::run(&client, pump::Raw::new(socket), hello, relay),
+    let dc = hello.dc;
+    let mut silence = pump::Silence::default();
+    match routes.open(dc, &relay.init)? {
+        routes::Link::Web(socket, place) => {
+            let ended = pump::run(&client, *socket, hello, relay, &mut silence);
+            if silence.stalled(Instant::now()) {
+                routes.stalled(dc, place);
+            }
+            ended
+        }
+        routes::Link::Direct(socket) => {
+            let socket = pump::Raw::new(socket);
+            pump::run(&client, socket, hello, relay, &mut silence)
+        }
     }
 }

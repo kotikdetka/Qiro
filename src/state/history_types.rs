@@ -205,7 +205,8 @@ impl HistoryMessage {
     }
 
     /// The Star reaction (`reactionTypePaid`) with its count, if the
-    /// message has Stars.
+    /// message has Stars. An empty one (TDLib sends it where the first
+    /// Star can be given) is no reaction yet.
     pub fn paid_reaction(&self) -> Option<&MessageReaction> {
         self.interaction_info
             .as_ref()?
@@ -214,7 +215,8 @@ impl HistoryMessage {
             .reactions
             .iter()
             .find(|reaction| {
-                reaction.reaction_type == crate::telegram::envelope::ReactionType::Paid
+                reaction.total_count > 0
+                    && reaction.reaction_type == crate::telegram::envelope::ReactionType::Paid
             })
     }
 

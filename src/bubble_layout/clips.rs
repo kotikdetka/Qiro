@@ -37,18 +37,21 @@ pub fn clip_thumb_size(dims: Size, kind: ClipKind, width_max: i32) -> (Size, i32
 }
 
 /// `Gif::adjustHeightForLessCrop`: a clip widened by its bubble grows
-/// toward its full height, by a third at most.
+/// toward its full height, by a third at most there. Here a phone's 9:16
+/// clip gets all of it, so nothing is cut off and nothing is left beside it.
 fn adjust_clip_height(clip: Size, current: Size) -> i32 {
     if clip.is_empty() {
         return current.h;
     }
     let full = i64::from(current.w) * i64::from(clip.h) / i64::from(clip.w);
-    let limit = i64::from(current.h) * 4 / 3;
+    let phone = i64::from(current.w) * 16 / 9;
+    let limit = (i64::from(current.h) * 4 / 3).max(phone);
     current.h.max(full.min(limit) as i32)
 }
 
-/// Whether a clip of `dims` fills `frame` with nothing noticeable cut off
-/// (a twentieth at most). Otherwise, or while its size is unknown, it
+/// Whether a clip of `dims` fills `frame` (`DecideVideoFrameResize`): one
+/// taller than the frame while half of it still shows, any other with a
+/// twentieth cut off at most. Otherwise, or while its size is unknown, it
 /// shows whole over a blurred copy of itself.
 pub fn clip_fills(frame: Size, dims: Size) -> bool {
     if frame.is_empty() || dims.is_empty() {
@@ -56,7 +59,8 @@ pub fn clip_fills(frame: Size, dims: Size) -> bool {
     }
     let across = i64::from(frame.w) * i64::from(dims.h);
     let down = i64::from(frame.h) * i64::from(dims.w);
-    across.min(down) * 20 >= across.max(down) * 19
+    let taller = across > down && down * 2 >= across;
+    taller || across.min(down) * 20 >= across.max(down) * 19
 }
 
 /// `Gif::countOptimalSize`. `status_width` is the duration/size label
@@ -150,16 +154,21 @@ mod tests {
     }
 
     #[test]
-    fn a_captioned_clip_is_never_cropped() {
+    fn a_captioned_clip_leaves_nothing_beside_it() {
         let long = MediaContext {
             has_bubble: true,
             caption_width: 1000,
             ..NO_CAPTION
         };
         let frame = |w, h| clip_current(Size::new(w, h), ClipKind::Video, long, 0, 430);
-        // A phone clip: taller than the square box, whole over its blur.
-        assert_eq!(frame(720, 1280), Size::new(430, 573));
-        assert!(!clip_fills(frame(720, 1280), Size::new(720, 1280)));
+        // A phone clip gets its full height.
+        assert_eq!(frame(720, 1280).w, 430);
+        assert!((760..=764).contains(&frame(720, 1280).h));
+        assert!(clip_fills(frame(720, 1280), Size::new(720, 1280)));
+        // A still taller one is cut at that height, down to half of it.
+        assert_eq!(frame(720, 1600), Size::new(430, 764));
+        assert!(clip_fills(frame(720, 1600), Size::new(720, 1600)));
+        assert!(!clip_fills(frame(100, 1000), Size::new(100, 1000)));
         // 4:5 reaches its full height, landscape already had it.
         assert_eq!(frame(864, 1080), Size::new(430, 537));
         assert!(clip_fills(frame(864, 1080), Size::new(864, 1080)));

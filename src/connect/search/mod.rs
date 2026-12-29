@@ -306,7 +306,9 @@ impl<S: JsonSender> ConnectDriver<S> {
             self.session.requests.take(server_extra);
             self.session.search.search.server_chats.cancel();
         }
-        self.send_sponsored_search(trimmed);
+        if self.session.search.search.community.is_none() {
+            self.send_sponsored_search(trimmed);
+        }
         match self
             .sender
             .send_json(&search_public_chats(public_extra, trimmed))

@@ -305,6 +305,7 @@ pub(super) fn session_chat_row(
         glass,
         open_app,
         narrow,
+        community,
     } = input;
     let id = chat.id;
     // The open row's colours: Classic's tint, the solid accent row, or on
@@ -488,6 +489,14 @@ pub(super) fn session_chat_row(
     let tags = chat_row_tags(chat, folders, show_tags, viewing_folder);
     let m = row_style.metrics();
     let avatar_size = m.avatar;
+    let ring_over = ink.open_hover.map_or_else(
+        || {
+            cx.theme()
+                .sidebar
+                .blend(crate::ui::pressable::hover_fill(cx.theme()))
+        },
+        |(over, _)| cx.theme().sidebar.blend(over),
+    );
     div()
         .id(("chat-row", id.0 as u64))
         .group(PRESENCE_ROW)
@@ -595,7 +604,8 @@ pub(super) fn session_chat_row(
                     checked,
                     ink.title.map(|text| (text, ink.fill)),
                 )))
-                .child(with_presence_dot_scaled(
+                .child(community_badge::with_community_badge(
+                    with_presence_dot_scaled(
                     with_call_badge(
                     match story_ring {
                         Some(ring) => super::story_ring::with_story_ring(
@@ -627,10 +637,12 @@ pub(super) fn session_chat_row(
                     fx.online,
                     ink.activity,
                     ink.ring,
-                    ink.open_hover.map_or_else(
-                        || cx.theme().sidebar.blend(crate::ui::pressable::hover_fill(cx.theme())),
-                        |(over, _)| cx.theme().sidebar.blend(over),
+                    ring_over,
                     ),
+                    community,
+                    story_ring.is_none(),
+                    (ink.ring, ring_over),
+                    cx,
                 ))
                 // mokaGram's narrow list: only the photo, its unread count on
                 // the photo's corner.
@@ -932,11 +944,12 @@ pub(in crate::ui) use presence_dot::{PRESENCE_ROW, with_presence_dot, with_prese
 /// for it plus vertical padding.
 pub(in crate::ui) const CHAT_ROW_AVATAR: f32 = 46.;
 
+mod community_badge;
 mod folder_tag_context;
 mod row_input;
 pub(in crate::ui) use row_input::ChatRowInput;
 mod pin_lift;
-pub(in crate::ui) use folder_tag_context::FolderTagContext;
+pub(in crate::ui) use folder_tag_context::{FolderTagContext, RowPlace};
 mod marks_demo;
 mod promoted_demo;
 mod row_ink;

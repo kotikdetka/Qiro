@@ -139,7 +139,8 @@ pub(in crate::ui) fn file_album_history_row(
         );
     }
     let avatar_link = avatar_link(&sender_avatar, first, cx);
-    let (sender_click, sender_after) = sender_links(first, sender.as_ref(), cx);
+    let (sender_click, sender_after) =
+        sender_links(first, sender.as_ref(), first.is_outgoing && !look.plain, cx);
     let mut chrome = message_chrome(sender, receipt, sender_avatar, first.date, first.send);
     if let Some(link) = avatar_link
         && let Some(avatar) = chrome.avatar.take()
@@ -159,7 +160,9 @@ pub(in crate::ui) fn file_album_history_row(
     chrome.bottom_bar = messages
         .iter()
         .find_map(|message| row_reply_bar(message, session, media_roots, cx));
-    chrome.actions = corner.mount(|| message_actions_button(first.chat_id, first.id, cx));
+    chrome.actions = corner_with_share(corner, first, session)
+        .0
+        .mount(|| message_corner_actions(first.chat_id, first.id, first, session, cx));
     session_bubble_quoted(
         first.chat_id,
         album_id as u64,

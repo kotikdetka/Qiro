@@ -102,6 +102,14 @@ them. tdesktop sources read: `boxes/peers/add_to_community_box.cpp`,
   - When they own none, or the ask fails, the ban goes at once, as
     tdesktop's `requestParticipantJoinedChats` does.
 
+- **Badge.** A chat of a community carries a small chevron badge on its
+  photo in the chat list (tdesktop `PaintCommunityBadge`); a click opens the
+  community's box. The online dot and the call badge take its place.
+- **The community's box** opens as a profile window over the chat list:
+  name, number of chats, Search, "Show as One Chat", then the chats as
+  chat-list rows. Search turns the list to the community and keeps the
+  results to its chats (`SearchState::community`).
+
 ## Where Qiro differs, and why
 
 - **Pin and Add to folder** are missing from the collapsed row's menu.

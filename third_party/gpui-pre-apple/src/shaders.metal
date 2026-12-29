@@ -789,6 +789,7 @@ struct PolychromeSpriteFragmentInput {
   float2 tile_position;
   uint sprite_id [[flat]];
   float opacity [[flat]];
+  float4 tile_range [[flat]];
 };
 
 vertex PolychromeSpriteFragmentInput polychrome_sprite_vertex(
@@ -808,6 +809,13 @@ vertex PolychromeSpriteFragmentInput polychrome_sprite_vertex(
       to_tile_position(clipped.unit_vertex, sprite.tile, atlas_size);
   // QIRO: `flags` (`SpriteFlags`): 1 grayscale, 2 premultiplied (a
   // snapshot's texture); either takes the full path.
+  // QIRO: the centers of a tile's outer texels (min, max). A scaled picture
+  // sampled past them would take in the tile next to it in the atlas.
+  float2 tile_origin = float2(sprite.tile.bounds.origin.x, sprite.tile.bounds.origin.y);
+  float2 tile_size = float2(sprite.tile.bounds.size.width, sprite.tile.bounds.size.height);
+  float2 atlas = float2((float)atlas_size->width, (float)atlas_size->height);
+  float4 tile_range = float4((tile_origin + 0.5) / atlas,
+                             (tile_origin + tile_size - 0.5) / atlas);
   bool simple = !has_rounded_corners(sprite.corner_radii) &&
                 sprite.flags == 0u &&
                 !has_rounded_mask(sprite.content_mask);
@@ -815,7 +823,8 @@ vertex PolychromeSpriteFragmentInput polychrome_sprite_vertex(
       device_position,
       tile_position,
       sprite_id | (simple ? SIMPLE_PRIMITIVE_FLAG : 0u),
-      sprite.opacity};
+      sprite.opacity,
+      tile_range};
 }
 
 fragment float4 polychrome_sprite_fragment(
@@ -825,7 +834,9 @@ fragment float4 polychrome_sprite_fragment(
   constexpr sampler atlas_texture_sampler(mag_filter::linear,
                                           min_filter::linear);
   float4 color =
-      atlas_texture.sample(atlas_texture_sampler, input.tile_position);
+      atlas_texture.sample(atlas_texture_sampler,
+                           clamp(input.tile_position, input.tile_range.xy,
+                                 input.tile_range.zw));
   if ((input.sprite_id & SIMPLE_PRIMITIVE_FLAG) != 0u) {
     return float4(color.rgb, color.a * input.opacity);
   }

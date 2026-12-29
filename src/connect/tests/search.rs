@@ -662,3 +662,38 @@ fn a_search_kept_to_one_chat_asks_and_pages_that_chat() {
     assert_eq!(driver.session.search.search.within, None);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The search opened over a community's chats asks for their messages only,
+/// drops chats found elsewhere, and forgets the community as it closes.
+#[test]
+fn a_search_over_a_community_keeps_to_its_chats() {
+    let store = MemorySecretStore::new();
+    let (dir, prepared) = prepared_tmp(&store);
+    let dyn_sink: Arc<dyn DiagnosticSink> = Arc::new(MemorySink::new());
+    let recorder = Arc::new(RecordingSender::new());
+    let session = Session::new(AccountKey::primary(), dyn_sink.clone());
+    let mut driver = ConnectDriver::new(session, recorder.clone(), test_credentials(), prepared);
+    let seq = AtomicU64::new(0);
+    seed_ready_alice(&mut driver, &seq, &dyn_sink);
+    driver.open_search().unwrap();
+    driver.session.search.search.community = Some(900);
+    commit_typed_search(&mut driver, "plan");
+    let sent: Vec<Value> = recorder
+        .snapshot()
+        .iter()
+        .map(|json| serde_json::from_str(json).unwrap())
+        .collect();
+    let ask = |kind: &str| sent.iter().rfind(|v| v["@type"] == kind).unwrap();
+    let kept = &ask("searchMessages")["chat_type_filter"];
+    assert_eq!(kept["@type"], "searchMessagesChatTypeFilterCommunity");
+    assert_eq!(kept["community_id"], 900);
+    let extra = &ask("searchChats")["@extra"];
+    let found = format!(r#"{{"@type":"chats","@extra":{extra},"total_count":1,"chat_ids":[7]}}"#);
+    driver
+        .ingest(copy_and_parse(&found, &seq, &dyn_sink).unwrap())
+        .unwrap();
+    assert!(driver.session.search.search.chat_ids.is_empty());
+    driver.close_search();
+    assert_eq!(driver.session.search.search.community, None);
+    let _ = std::fs::remove_dir_all(&dir);
+}

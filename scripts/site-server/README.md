@@ -37,6 +37,12 @@ root by hand:
 - check: `python -B badges/test_qiro_badges.py` (needs aiogram); log:
   `journalctl -u qiro-badges`
 
+Relay for networks that block Telegram (`/ws/kws<dc>`, used last by
+`src/ws_bridge`): only `nginx.conf`, nothing else to install. It hands
+WebSockets on to Telegram's web servers, cannot read them and logs nothing;
+all of a user's media goes through the server, so watch its traffic. Check:
+`cargo test --lib through_the_relay -- --ignored`.
+
 Publish now: `systemctl start qirogram-site`. Log: `journalctl -u qirogram-site`.
 
 The Flatpak repo (`/flatpak/`) is not served here: it needs `FLATPAK_GPG_KEY`,

@@ -2,7 +2,9 @@
 //! `Message::displayFastShare` / `displayGoToOriginal`).
 #![deny(clippy::indexing_slicing)]
 
-use super::{QiroApp, corner_button};
+use super::QiroApp;
+use super::round_row::round_button;
+use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::corner_buttons::{FastShare, FastShareChat, FastShareFacts};
 use qiro::ids::{ChatId, MessageId};
@@ -91,24 +93,33 @@ pub(super) fn button(
     what: FastShare,
     cx: &mut Context<QiroApp>,
 ) -> AnyElement {
+    let button =
+        |id: &'static str, icon: gpui_kit::assets::IconName, label: &'static str, cx: &App| {
+            round_button((id, message_id.0 as u64), label, cx)
+                .size(px(qiro::corner_buttons::SIZE))
+                .min_h(px(qiro::corner_buttons::SIZE))
+                .child(Icon::new(icon).size(px(18.)))
+        };
     match what {
-        FastShare::Share => corner_button(
-            format!("message-fast-share-{}", message_id.0),
+        FastShare::Share => button(
+            "message-fast-share",
             gpui_kit::assets::IconName::Forward,
             tr(keys::Q_CHAT_FORWARD),
-            cx.listener(move |this, _: &ClickEvent, window, cx| {
-                this.begin_forward_one(chat_id, message_id, pending, window, cx);
-            }),
             cx,
-        ),
-        FastShare::GoToOriginal(source_chat, source_message) => corner_button(
-            format!("message-go-to-original-{}", message_id.0),
+        )
+        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+            this.begin_forward_one(chat_id, message_id, pending, window, cx);
+        }))
+        .into_any_element(),
+        FastShare::GoToOriginal(source_chat, source_message) => button(
+            "message-go-to-original",
             gpui_kit::assets::IconName::ArrowUpRight,
             tr(keys::Q_CHAT_GO_TO_MESSAGE),
-            cx.listener(move |this, _: &ClickEvent, window, cx| {
-                this.go_to_message_in(source_chat, source_message, window, cx);
-            }),
             cx,
-        ),
+        )
+        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+            this.go_to_message_in(source_chat, source_message, window, cx);
+        }))
+        .into_any_element(),
     }
 }

@@ -590,7 +590,7 @@ fn tile_row(count: usize) -> Div {
 }
 
 /// A tile whose click runs `run` on the app.
-fn click_tile(
+pub(in crate::ui) fn click_tile(
     id: &'static str,
     icon: &'static str,
     label: &'static str,

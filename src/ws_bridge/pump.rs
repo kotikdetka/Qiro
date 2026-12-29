@@ -6,10 +6,13 @@ use ctr::cipher::StreamCipher;
 use polling::{Event, Events, Poller};
 use std::io::{self, Read, Write};
 use std::net::TcpStream;
+use std::time::{Duration, Instant};
 use tungstenite::{Message, WebSocket};
 
 /// Bytes held for a slow TDLib before Telegram is asked to wait.
 const HOLD: usize = 1024 * 1024;
+/// How long Telegram may leave a packet unanswered on a way that works.
+const SILENCE: Duration = Duration::from_secs(5);
 const CLIENT: usize = 0;
 const SERVER: usize = 1;
 
@@ -147,12 +150,44 @@ fn ready<T>(result: io::Result<T>) -> io::Result<Option<T>> {
     }
 }
 
+/// Whether Telegram stopped answering: some filters let a connection open
+/// and then drop everything on it.
+#[derive(Debug, Default)]
+pub struct Silence {
+    heard: bool,
+    /// The first and the last packet sent since Telegram's last bytes.
+    unanswered: Option<(Instant, Instant)>,
+}
+
+impl Silence {
+    pub fn sent(&mut self, now: Instant) {
+        let first = self.unanswered.map_or(now, |(first, _)| first);
+        self.unanswered = Some((first, now));
+    }
+
+    pub fn heard(&mut self) {
+        self.heard = true;
+        self.unanswered = None;
+    }
+
+    /// Asked when the connection ends. After an answer one packet left over
+    /// proves nothing (an acknowledgement gets none), so then it takes a
+    /// second one, sent later into the same silence.
+    pub fn stalled(&self, now: Instant) -> bool {
+        self.unanswered.is_some_and(|(first, last)| {
+            let until = if self.heard { last } else { now };
+            until.saturating_duration_since(first) >= SILENCE
+        })
+    }
+}
+
 /// Carry both ways until one side ends, which is the `Err` returned.
 pub fn run(
     client: &TcpStream,
     mut server: impl Upstream,
     hello: Hello,
     relay: Relay,
+    silence: &mut Silence,
 ) -> io::Result<()> {
     client.set_nonblocking(true)?;
     server.tcp().set_nonblocking(true)?;
@@ -163,7 +198,7 @@ pub fn run(
         poller.add(client, Event::none(CLIENT))?;
         poller.add(server.tcp(), Event::none(SERVER))?;
     }
-    let ended = carry(&poller, client, &mut server, hello, relay);
+    let ended = carry(&poller, client, &mut server, hello, relay, silence);
     let _ = poller.delete(client);
     let _ = poller.delete(server.tcp());
     ended
@@ -175,6 +210,7 @@ fn carry(
     server: &mut impl Upstream,
     hello: Hello,
     relay: Relay,
+    silence: &mut Silence,
 ) -> io::Result<()> {
     let mut packets = Packets::new(hello.framing);
     let (mut from_client, mut to_client) = (hello.from_client, hello.to_client);
@@ -194,12 +230,14 @@ fn carry(
             {
                 to_server.apply_keystream(&mut packet);
                 server.send(packet)?;
+                silence.sent(Instant::now());
             }
             moved = true;
         }
         if to_tdlib.len() < HOLD
             && let Some(mut data) = ready(server.recv())?
         {
+            silence.heard();
             from_server.apply_keystream(&mut data);
             to_client.apply_keystream(&mut data);
             to_tdlib.extend(data);
