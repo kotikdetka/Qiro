@@ -18,6 +18,7 @@ mod heard;
 mod names;
 #[cfg(feature = "ui")]
 mod service;
+#[cfg_attr(not(feature = "ui"), allow(dead_code))]
 mod verses;
 
 pub use align::align;

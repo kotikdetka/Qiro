@@ -160,7 +160,7 @@ impl QiroApp {
         {
             return false;
         }
-        self.start_video_note_recording(true, cx);
+        self.start_video_note_recording(cx);
         true
     }
 

@@ -11,9 +11,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use crate::ui::status_note::StatusNote;
 use gpui_kit::*;
-use qiro::lang::{keys, tr};
 
 /// One dismissible layer: how to tell it is open, and how to close it.
 pub(super) struct EscLayer {
@@ -111,14 +109,7 @@ pub(super) static ESC_LAYERS: &[EscLayer] = &[
         "story-reply-recording",
         |app| app.story_reply_recording_active(),
         |app, _, cx| {
-            if app.recording.locked() {
-                app.set_note(StatusNote::silent(tr(
-                    keys::Q_MISC_RECORDING_IS_LOCKED_UNLOCK_IT,
-                )));
-                cx.notify();
-            } else {
-                app.request_discard_recording(cx);
-            }
+            app.request_discard_recording(cx);
         }
     ),
     layer!(
@@ -199,7 +190,7 @@ pub(super) static ESC_LAYERS: &[EscLayer] = &[
     ),
     // MED2: Esc never discards a recording silently. With the discard box
     // open, Esc dismisses it and keeps recording; otherwise Esc opens the
-    // box (locked recordings ignore Esc beyond a hint).
+    // box.
     layer!(
         "record-discard-confirm",
         |app| app.recording.discard_confirming() && app.recording_here(),
@@ -208,14 +199,7 @@ pub(super) static ESC_LAYERS: &[EscLayer] = &[
         }
     ),
     layer!("recording", |app| app.recording_here(), |app, _, cx| {
-        if app.recording.locked() {
-            app.set_note(StatusNote::silent(tr(
-                keys::Q_MISC_RECORDING_IS_LOCKED_UNLOCK_IT,
-            )));
-            cx.notify();
-        } else {
-            app.request_discard_recording(cx);
-        }
+        app.request_discard_recording(cx);
     }),
     layer!("gif-panel", |app| app.gif_panel_open(), |app, _, cx| app
         .close_gif_panel(cx)),

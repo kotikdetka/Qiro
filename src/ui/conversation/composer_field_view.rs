@@ -32,7 +32,7 @@ impl QiroApp {
                     .appearance(false)
                     .bordered(false)
                     // Under the record bar: nothing types into it unseen.
-                    .readonly(self.recording_here())
+                    .readonly(self.composer_records())
                     .aria_label(tr(keys::SR_CHAT_COLUMN_MESSAGE))
                     // Custom emoji drawn inline (codex:composer-input).
                     .token(self.composer_token_renderer(cx))

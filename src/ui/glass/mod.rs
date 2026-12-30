@@ -27,6 +27,7 @@ use qiro::glass::{GlassLook, GlassOverride, Material, Readings, SolidReason, res
 use qiro::glass_tuning::GlassTuning;
 
 pub(crate) use recipes::GlassRole;
+pub(in crate::ui) use recipes::mix;
 pub(crate) use surface::{GlassFill, GlassSurface, glass_button, media_glass_button};
 
 /// Everything the look is made of, and the look.

@@ -156,17 +156,18 @@ impl VideoControlsState {
     }
 }
 
-/// The seek slider's range: the clip length, at least one second (a
+/// The seek slider's range: the clip length, at least one step (a
 /// zero-width range has no drag).
 pub(crate) fn seek_range(total: f64) -> f64 {
-    total.max(1.0)
+    total.max(0.1)
 }
 
 /// The seek slider was built for another length: its range has no setter,
-/// so it is made again. Compared against [`seek_range`], so a clip under a
-/// second keeps its one slider.
+/// so it is made again. Any visible difference counts: a 2.67 s clip on
+/// the message's whole 3 s would stop short of the line's end. Compared
+/// against [`seek_range`], so a very short clip keeps its one slider.
 pub(crate) fn seek_range_stale(max: f32, total: f64) -> bool {
-    total > 0.0 && (f64::from(max) - seek_range(total)).abs() > 0.5
+    total > 0.0 && (f64::from(max) - seek_range(total)).abs() > 0.01
 }
 
 /// The volume icon's tier (tdesktop `VolumeController`: off at 0, the

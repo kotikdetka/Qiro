@@ -133,7 +133,7 @@ impl QiroApp {
     /// recorded. The field opens on a press, and the story holds then.
     pub(in crate::ui) fn story_reply_row(&self, cx: &mut Context<Self>) -> AnyElement {
         if self.story_reply_recording_active() {
-            return div().w_full().child(self.record_bar(cx)).into_any_element();
+            return self.record_row(cx);
         }
         let input = &self.stories.reply_input;
         let text = input.read(cx).value();
@@ -143,26 +143,42 @@ impl QiroApp {
         let action = if text.trim().is_empty() {
             let video = self.record_mode() == RecordMode::Video;
             let (icon, label) = if video {
-                (IconName::Video, tr(keys::Q_MEDIA_RECORD_A_VIDEO_MESSAGE))
+                ("icons/record-round.svg", tr(keys::RECORD_VIDEO_TIP))
             } else {
-                (IconName::Mic, tr(keys::Q_MEDIA_RECORD_A_VOICE_MESSAGE))
+                ("icons/record-mic.svg", tr(keys::RECORD_VOICE_TIP))
             };
-            // Right-click flips voice / video, as on the composer's mic.
+            // Held, clicked and right-clicked as the composer's mic.
             div()
                 .id("story-reply-mic-wrap")
+                .relative()
+                .capture_any_mouse_down(cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                    if event.button == MouseButton::Left {
+                        this.press_record(CaptureFor::StoryReply, cx);
+                    }
+                }))
                 .on_mouse_down(
                     MouseButton::Right,
                     cx.listener(|this, _, _, cx| this.toggle_record_mode(cx)),
                 )
                 .child(
-                    icon_button("story-reply-mic", icon, label, chrome::compose(cx), plate)
-                        .rounded_full()
-                        .bg(chrome::compose_bg())
-                        .on_click(cx.listener(|this, _, _, cx| {
+                    icon_button(
+                        "story-reply-mic",
+                        IconName::Mic,
+                        label,
+                        chrome::compose(cx),
+                        plate,
+                    )
+                    .rounded_full()
+                    .bg(chrome::compose_bg())
+                    .icon(Icon::empty().path(icon).with_size(px(PLATE_ICON)))
+                    .on_click(cx.listener(|this, event, _, cx| {
+                        if matches!(event, ClickEvent::Keyboard(_)) {
                             this.open_story_reply(cx);
                             this.start_story_reply_recording(cx);
-                        })),
+                        }
+                    })),
                 )
+                .children(self.record_press_watch(CaptureFor::StoryReply, cx))
                 .into_any_element()
         } else {
             icon_button(
@@ -524,7 +540,7 @@ impl QiroApp {
     }
 
     fn begin_story_video_capture(&mut self, cx: &mut Context<Self>) {
-        self.start_video_capture(CaptureFor::StoryReply, false, cx);
+        self.start_video_capture(CaptureFor::StoryReply, cx);
     }
 
     /// The recording bar's Send for a round video started from the reply

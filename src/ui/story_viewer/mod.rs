@@ -353,7 +353,7 @@ impl QiroApp {
 
     /// Phase 9.2: the reply row takes text (`story.can_be_replied` gates
     /// the row).
-    pub(super) fn open_story_reply(&mut self, cx: &mut Context<Self>) {
+    pub(in crate::ui) fn open_story_reply(&mut self, cx: &mut Context<Self>) {
         if let Some(open) = self.stories.viewer_ui_mut() {
             open.open_reply();
         }

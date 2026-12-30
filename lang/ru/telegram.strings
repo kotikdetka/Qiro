@@ -2848,6 +2848,11 @@
 "lng_recent_frequent_all" = "Показать все";
 "lng_recent_frequent_collapse" = "Свернуть";
 "lng_recent_posts" = "Посты";
+"lng_record_cancel" = "Для отмены отпустите курсор вне поля";
+"lng_record_cancel_stories" = "Для отмены отпустите вне поля";
+"lng_record_lock" = "Закрепить запись";
+"lng_record_voice_tip" = "Удерживайте для записи голоса. Нажмите, чтобы переключить на видео.";
+"lng_record_video_tip" = "Удерживайте для записи видео. Нажмите, чтобы переключить на голос.";
 "lng_record_listen_cancel_sure" = "Удалить записанное голосовое сообщение?";
 "lng_record_lock_cancel_sure" = "Остановить запись и удалить голосовое сообщение?";
 "lng_record_lock_cancel_sure_round" = "Остановить запись и удалить видеосообщение?";

@@ -33,10 +33,7 @@ pub(super) fn media(
             .track
             .filter(|track| track.file.is_none_or(|own| own == file))
         {
-            Some(track) => SeekBarView {
-                duration_secs,
-                ..track.clone()
-            },
+            Some(track) => track.clone(),
             None => SeekBarView::idle(duration_secs),
         }
     };

@@ -300,7 +300,7 @@ pub(crate) fn recipe(role: GlassRole, colors: &ThemeColor, t: &GlassTuning) -> L
 const HIGHLIGHT_TINT: f32 = 0.25;
 
 /// `from` moved `t` of the way to `to`, in sRGB.
-fn mix(from: Hsla, to: Hsla, t: f32) -> Hsla {
+pub(in crate::ui) fn mix(from: Hsla, to: Hsla, t: f32) -> Hsla {
     let (a, b) = (Rgba::from(from), Rgba::from(to));
     let lerp = |x: f32, y: f32| x + (y - x) * t;
     Rgba {

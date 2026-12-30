@@ -1,13 +1,18 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{AppContext, Entity, Focusable, TestAppContext, VisualTestContext, px, size};
+use gpui_kit::{
+    AppContext, Entity, Focusable, Modifiers, MouseButton, Pixels, Point, TestAppContext,
+    VisualTestContext, point, px, size,
+};
 use qiro::ids::ChatId;
 use qiro::voice::VoiceCapture;
 
 use crate::ui::app::QiroApp;
+use crate::ui::recording::RecordMode;
 use crate::ui::recording_state::CaptureFor;
 use crate::ui::screenshot_demo::ScreenshotDemo;
 use crate::ui::shell::QiroShell;
@@ -254,14 +259,14 @@ fn play_once_and_lock_end_with_the_recording_whoever_takes_it(cx: &mut TestAppCo
     vcx.run_until_parked();
     app.update(&mut vcx, |app, cx| {
         app.toggle_record_once(cx);
-        app.recording.set_locked(true);
+        assert!(app.recording.active() && app.recording.held().is_none());
         // A story reply sends the capture without reading "Play once".
         assert!(app.recording.take_voice().is_some());
         assert!(
             !app.recording.play_once(),
             "the next voice message is not view-once"
         );
-        assert!(!app.recording.locked());
+        assert!(!app.recording.active());
     });
 }
 
@@ -393,5 +398,110 @@ fn a_chat_changed_elsewhere_cancels_the_recording(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     app.read_with(&vcx, |app, _| {
         assert!(!app.recording_active(), "the old chat's recording ended");
+    });
+}
+
+/// The record button goes down and stays down for `held`; where it is.
+fn hold_record(vcx: &mut VisualTestContext, held: u64) -> Point<Pixels> {
+    vcx.update(|window, cx| window.render_frame(cx));
+    let at = vcx
+        .debug_bounds("record-mode-wrap")
+        .expect("the record button")
+        .center();
+    vcx.simulate_mouse_down(at, MouseButton::Left, Modifiers::default());
+    vcx.executor().advance_clock(Duration::from_millis(held));
+    vcx.run_until_parked();
+    vcx.update(|window, cx| window.render_frame(cx));
+    at
+}
+
+fn let_go(vcx: &mut VisualTestContext, at: Point<Pixels>) {
+    vcx.simulate_mouse_up(at, MouseButton::Left, Modifiers::default());
+    vcx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn a_click_on_record_only_switches_voice_and_video(cx: &mut TestAppContext) {
+    let (app, mut vcx) = open_chat(cx);
+    let opens = fake_microphone(&app, &mut vcx);
+    let at = hold_record(&mut vcx, 40);
+    let_go(&mut vcx, at);
+    app.read_with(&vcx, |app, _| {
+        assert_eq!(app.record_mode(), RecordMode::Video);
+        assert!(!app.recording_busy());
+    });
+    assert_eq!(
+        opens.load(Ordering::SeqCst),
+        0,
+        "the microphone stayed shut"
+    );
+}
+
+#[gpui_kit::test]
+fn a_held_recording_is_dropped_outside_the_field(cx: &mut TestAppContext) {
+    let (app, mut vcx) = open_chat(cx);
+    fake_microphone(&app, &mut vcx);
+    let at = hold_record(&mut vcx, 400);
+    app.read_with(&vcx, |app, _| {
+        assert!(app.recording.held().is_some_and(|reach| reach.in_field));
+    });
+    let away = at - point(px(300.), px(120.));
+    vcx.simulate_mouse_move(away, Some(MouseButton::Left), Modifiers::default());
+    app.read_with(&vcx, |app, _| {
+        assert!(app.recording.held().is_some_and(|reach| !reach.in_field));
+    });
+    let_go(&mut vcx, away);
+    app.read_with(&vcx, |app, _| {
+        assert!(!app.recording_busy());
+        assert_eq!(app.record_mode(), RecordMode::Audio);
+    });
+}
+
+#[gpui_kit::test]
+fn a_recording_dragged_to_the_lock_goes_on_without_the_hand(cx: &mut TestAppContext) {
+    let (app, mut vcx) = open_chat(cx);
+    fake_microphone(&app, &mut vcx);
+    let at = hold_record(&mut vcx, 400);
+    let lock = at - point(px(0.), px(200.));
+    vcx.simulate_mouse_move(lock, Some(MouseButton::Left), Modifiers::default());
+    let_go(&mut vcx, lock);
+    app.read_with(&vcx, |app, _| {
+        assert!(app.recording.active() && app.recording.held().is_none());
+    });
+}
+
+#[gpui_kit::test]
+fn a_held_recording_is_sent_when_let_go_in_the_field(cx: &mut TestAppContext) {
+    let (app, mut vcx) = open_chat(cx);
+    fake_microphone(&app, &mut vcx);
+    let at = hold_record(&mut vcx, 400);
+    assert!(app.read_with(&vcx, |app, _| app.recording.active()));
+    let_go(&mut vcx, at);
+    assert!(!app.read_with(&vcx, |app, _| app.recording.active()));
+}
+
+#[gpui_kit::test]
+fn the_words_of_a_recording_take_its_place_in_the_field(cx: &mut TestAppContext) {
+    let (app, mut vcx) = open_chat(cx);
+    fake_microphone(&app, &mut vcx);
+    start(&app, CaptureFor::Message, &mut vcx);
+    vcx.run_until_parked();
+    app.update_in(&mut vcx, |app, window, cx| {
+        app.record_heard(" ".into(), window, cx);
+        assert!(app.recording.active(), "no words: the recording stays");
+        app.record_heard(" see you at six ".into(), window, cx);
+        assert!(!app.recording_busy());
+        assert_eq!(app.composer.read(cx).value(), "see you at six");
+    });
+}
+
+#[gpui_kit::test]
+fn a_story_reply_recording_leaves_the_chat_under_it_alone(cx: &mut TestAppContext) {
+    let (app, mut vcx) = open_chat(cx);
+    fake_microphone(&app, &mut vcx);
+    start(&app, CaptureFor::StoryReply, &mut vcx);
+    vcx.run_until_parked();
+    app.read_with(&vcx, |app, _| {
+        assert!(app.recording_here() && !app.composer_records());
     });
 }

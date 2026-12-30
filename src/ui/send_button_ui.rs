@@ -11,6 +11,7 @@
 
 use super::app::QiroApp;
 use super::recording::RecordMode;
+use super::recording_state::CaptureFor;
 use crate::ui::composer_sends::SendOnce;
 use gpui_kit::component::button::*;
 use gpui_kit::component::*;
@@ -30,6 +31,8 @@ const BUTTON_SIZE: f32 = 32.;
 const GLYPH_SIZE: f32 = 16.;
 /// The bare mic and camera match the composer's other icons.
 const BARE_GLYPH_SIZE: f32 = 24.;
+/// The bare plane: its picture has no margins of its own.
+const BARE_PLANE_SIZE: f32 = 21.33;
 /// A record button whose recording the chat refuses is drawn at this
 /// opacity (tdesktop `kForbiddenOpacity`); clicking it says why.
 const FORBIDDEN_OPACITY: f32 = 0.5;
@@ -172,10 +175,10 @@ impl QiroApp {
                 SendButtonKind::Record { .. } => tr(keys::Q_MONEY_RECORD),
             })
             .child(glyphs)
-            .on_click(cx.listener(move |this, _, window, cx| {
+            .on_click(cx.listener(move |this, event, window, cx| {
                 if kind.submits() {
                     this.submit_from_send_button(SendOnce::default(), window, cx);
-                } else {
+                } else if matches!(event, ClickEvent::Keyboard(_)) {
                     this.start_recording(cx);
                 }
             }));
@@ -203,15 +206,23 @@ impl QiroApp {
                 )
                 .into_any_element()
         } else if !kind.submits() {
-            // MED2: right-click flips audio/video mode (TGX tap-to-switch,
-            // desktop-mapped).
+            // Held, it records; a click or right-click flips audio/video
+            // (`record_press.rs`).
             div()
                 .id("record-mode-wrap")
+                .debug_selector(|| "record-mode-wrap".into())
+                .relative()
+                .capture_any_mouse_down(cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                    if event.button == MouseButton::Left {
+                        this.press_record(CaptureFor::Message, cx);
+                    }
+                }))
                 .on_mouse_down(
                     MouseButton::Right,
                     cx.listener(|this, _, _, cx| this.toggle_record_mode(cx)),
                 )
                 .child(button)
+                .children(self.record_press_watch(CaptureFor::Message, cx))
                 .into_any_element()
         } else {
             // Save and the slow-mode counter have no options menu.
@@ -242,6 +253,8 @@ fn glyph_layer(
     };
     let glyph = if matches!(kind, SendButtonKind::Record { .. }) {
         BARE_GLYPH_SIZE
+    } else if bare && matches!(kind, SendButtonKind::Send) {
+        BARE_PLANE_SIZE
     } else {
         GLYPH_SIZE
     };
@@ -254,12 +267,14 @@ fn glyph_layer(
         crate::ui::chat_theme::text_faint().into()
     };
     let icon = |name| layer().child(Icon::new(name).size(size).text_color(color));
+    let record =
+        |path: &'static str| layer().child(Icon::empty().path(path).size(size).text_color(color));
     match kind {
         SendButtonKind::Send => icon(gpui_kit::assets::IconName::Send),
         SendButtonKind::Save => icon(gpui_kit::assets::IconName::Check),
         SendButtonKind::Schedule => icon(gpui_kit::assets::IconName::Clock),
-        SendButtonKind::Record { video: false } => icon(gpui_kit::assets::IconName::Mic),
-        SendButtonKind::Record { video: true } => icon(gpui_kit::assets::IconName::Video),
+        SendButtonKind::Record { video: false } => record("icons/record-mic.svg"),
+        SendButtonKind::Record { video: true } => record("icons/record-round.svg"),
         SendButtonKind::Slowmode => layer().child(
             div()
                 .text_size(px(11. * scale))

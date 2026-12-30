@@ -255,6 +255,7 @@ pub(super) fn install_in_fields(cx: &mut App) {
             let text = token.token().text();
             div()
                 .h(height)
+                .px(EMOJI_GAP)
                 .flex()
                 .items_center()
                 .when(token.is_selected(), |el| {
@@ -268,6 +269,10 @@ pub(super) fn install_in_fields(cx: &mut App) {
         },
     });
 }
+
+/// Air on each side of an emoji in a line, so that neighbours never touch
+/// (tdesktop `emojiPadding`).
+pub(super) const EMOJI_GAP: Pixels = px(1.);
 
 /// The edge of an emoji picture next to text of `font` size (a glyph's
 /// box is a little larger than the font size).
@@ -325,13 +330,7 @@ pub(super) fn words(text: &str, font: Pixels, end: bool) -> Option<Div> {
                     Some(pieces) => row.children(pieces.into_iter().flat_map(|piece| {
                         let stretch = line.get(piece.range).unwrap_or_default();
                         match piece.image {
-                            Some(image) => vec![
-                                img(ImageSource::Render(image))
-                                    .size(edge)
-                                    .flex_none()
-                                    .object_fit(ObjectFit::Contain)
-                                    .into_any_element(),
-                            ],
+                            Some(image) => vec![inline_picture(ImageSource::Render(image), edge)],
                             None => stretch
                                 .split_inclusive(' ')
                                 .map(|word| {
@@ -369,13 +368,7 @@ pub(super) fn one_line(text: &str, font: Pixels) -> Option<AnyElement> {
     let line = pieces
         .into_iter()
         .map(|piece| match piece.image {
-            Some(image) => Piece::Picture(
-                img(ImageSource::Render(image))
-                    .size(edge)
-                    .flex_none()
-                    .object_fit(ObjectFit::Contain)
-                    .into_any_element(),
-            ),
+            Some(image) => Piece::Picture(inline_picture(ImageSource::Render(image), edge)),
             None => Piece::Text(div().child(text.get(piece.range).unwrap_or_default().to_string())),
         })
         .collect();
@@ -427,9 +420,11 @@ fn name_pieces(
     out.iter().any(|(_, image)| image.is_some()).then_some(out)
 }
 
-fn name_picture(image: ImageSource, edge: Pixels) -> AnyElement {
+/// An emoji's picture inside a line of text.
+fn inline_picture(image: ImageSource, edge: Pixels) -> AnyElement {
     img(image)
         .size(edge)
+        .mx(EMOJI_GAP)
         .flex_none()
         .object_fit(ObjectFit::Contain)
         .into_any_element()
@@ -447,7 +442,7 @@ pub(super) fn name_line(
     let line = name_pieces(name, entities, images)?
         .into_iter()
         .map(|(range, image)| match image {
-            Some(image) => Piece::Picture(name_picture(image, edge)),
+            Some(image) => Piece::Picture(inline_picture(image, edge)),
             None => Piece::Text(div().child(name.get(range).unwrap_or_default().to_string())),
         })
         .collect();
@@ -465,7 +460,7 @@ pub(super) fn name_words(
     let mut row = div().flex().flex_wrap().items_center().justify_center();
     for (range, image) in name_pieces(name, entities, images)? {
         row = match image {
-            Some(image) => row.child(name_picture(image, edge)),
+            Some(image) => row.child(inline_picture(image, edge)),
             None => row.children(
                 name.get(range)
                     .unwrap_or_default()

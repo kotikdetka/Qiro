@@ -395,6 +395,21 @@ impl QiroApp {
         cx.notify();
     }
 
+    /// Demos never open the microphone: they record a copy of a file,
+    /// `QIRO_DEMO_VOICE` or the fixture.
+    pub(in crate::ui) fn use_demo_microphone(&mut self) {
+        self.recording.open_voice = std::sync::Arc::new(|| {
+            let sound = std::env::var_os("QIRO_DEMO_VOICE")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| demo_media_allowlist().join("demo-voice.ogg"));
+            let copy = std::env::temp_dir().join(format!("qiro-demo-voice-{}", std::process::id()));
+            // A missing fixture still shows the bar.
+            let _ = std::fs::copy(sound, &copy);
+            let bars = vec![4, 16, 28, 12, 8, 20, 6, 18, 10, 24, 8, 14];
+            Ok(VoiceCapture::preview(copy, 2, bars))
+        });
+    }
+
     fn demo_ready_voice(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
         if let Some(session) = self.demo_session.as_mut() {
             self.demo_ui.seq.store(session.last_seq, Ordering::SeqCst);
@@ -437,8 +452,7 @@ impl QiroApp {
             )),
             CaptureFor::Message,
         );
-        // MED2: demo shows the locked record bar + a transcribed note.
-        self.recording.set_locked(true);
+        // The demo shows the locked record bar + a transcribed note.
         self.set_note(StatusNote::silent(
             "screenshot demo — recording voice · locked",
         ));

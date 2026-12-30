@@ -826,9 +826,39 @@ mod viewer {
         assert_eq!(vcx.update(|window, cx| window.focused(cx)), None);
     }
 
-    /// A clip under a second: the slider's range is one second, which must
-    /// not read as stale on every tick (a new slider and subscription per
-    /// render).
+    /// A clip whose length is not the message's whole seconds, and one under
+    /// a second: once it ended the seek line is full.
+    #[gpui_kit::test]
+    fn an_ended_clip_fills_the_seek_line(cx: &mut TestAppContext) {
+        for length in [11.67, 0.3] {
+            let script = Rc::new(RefCell::new(Script {
+                ready: true,
+                duration: Some(length),
+                ..Script::default()
+            }));
+            let (app, mut vcx) = open_scripted(cx, &script);
+            let vcx = &mut vcx;
+            {
+                let mut script = script.borrow_mut();
+                script.position = length;
+                script.at_end = true;
+            }
+            for _ in 0..5 {
+                vcx.executor()
+                    .advance_clock(std::time::Duration::from_millis(50));
+                settle(vcx);
+            }
+            let filled = app.read_with(vcx, |app, cx| {
+                let slider = app.viewer.controls.seek.as_ref().expect("a seek slider");
+                let slider = slider.read(cx);
+                slider.value().end() / slider.max_value()
+            });
+            assert!(filled > 0.999, "{length}: {filled}");
+        }
+    }
+
+    /// A clip under a second: the slider's range must not read as stale on
+    /// every tick (a new slider and subscription per render).
     #[gpui_kit::test]
     fn a_short_clip_keeps_one_seek_slider(cx: &mut TestAppContext) {
         let script = Rc::new(RefCell::new(Script {

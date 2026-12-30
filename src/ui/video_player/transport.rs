@@ -542,7 +542,10 @@ impl TransportMachine {
         // While a loop's seek has not landed the backend still reports the
         // end: keep the position at the start (no flash of the end in the
         // remaining-time pill).
-        if status.position.is_finite() && !self.stage.landing() {
+        // An ended clip stays at its end: AVPlayer reports a last frame a
+        // little before it.
+        if status.position.is_finite() && !self.stage.landing() && self.state() != PlayState::Ended
+        {
             self.position = status.position.max(0.0);
             self.pulled_at = now;
         }
@@ -708,6 +711,8 @@ mod tests {
         };
         machine.observe(&end, t0);
         assert_eq!(machine.state(), PlayState::Ended);
+        // The next polls still say a little before the end.
+        machine.observe(&end, t0);
         assert_eq!(machine.snapshot(t0).position, 10.0);
         // Play after the end starts over.
         assert_eq!(machine.play(t0), PlayStart::FromStart);

@@ -421,6 +421,11 @@ impl AudioEngine {
         }
     }
 
+    /// The loaded track's own length, once its file is open.
+    pub(in crate::ui) fn length_secs(&self) -> Option<f64> {
+        Some(self.playback.track()?.length?.as_secs_f64())
+    }
+
     /// How hard the bass hits now, 0 to 1.
     pub(in crate::ui) fn beat(&self) -> f32 {
         match &self.playback {
@@ -571,6 +576,7 @@ impl AudioEngine {
                 self.playback = Playback::Settled(Sound::Current(Track {
                     player: built.player,
                     probe: built.probe,
+                    length: built.length,
                 }));
                 if playing {
                     self.fault.worked();

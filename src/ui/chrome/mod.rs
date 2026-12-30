@@ -502,7 +502,7 @@ fn over_fill(fill: Hsla, tint: Hsla) -> Hsla {
 
 /// Qiro's chat header and composer corners (`history_widget.cpp`,
 /// `history_view_top_bar_widget.cpp`).
-const EXTRAS_BAR_RADIUS: f32 = 22.;
+pub(in crate::ui) const EXTRAS_BAR_RADIUS: f32 = 22.;
 
 /// Qiro's split composer (`history_widget.cpp` paint): attach and send
 /// each on a 40 circle, the field a pill between them, 6 apart.

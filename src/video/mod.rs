@@ -775,6 +775,10 @@ impl VideoNoteCapture {
         })
     }
 
+    pub fn elapsed(&self) -> std::time::Duration {
+        self.started.elapsed()
+    }
+
     pub fn elapsed_secs(&self) -> i32 {
         self.started
             .elapsed()

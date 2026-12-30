@@ -18,11 +18,8 @@ impl QiroApp {
             MessageContent::RichMessage(rich) => {
                 let bar = self.seek_bar_view(message.chat_id, message.id, 0.0);
                 bar.slider.as_ref()?;
-                let duration = crate::ui::message_text::rich_track_secs(&rich.blocks, bar.file)?;
-                return Some(crate::ui::playback::SeekBarView {
-                    duration_secs: f64::from(duration),
-                    ..bar
-                });
+                crate::ui::message_text::rich_track_secs(&rich.blocks, bar.file)?;
+                return Some(bar);
             }
             _ => return None,
         };

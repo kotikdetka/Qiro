@@ -473,12 +473,7 @@ impl QiroApp {
     /// tapping record never stalls drawing. The capture is held by the
     /// window that asked, or dropped (clip and log removed) once that
     /// window closed.
-    pub(super) fn start_video_capture(
-        &mut self,
-        purpose: CaptureFor,
-        lock: bool,
-        cx: &mut Context<Self>,
-    ) {
+    pub(super) fn start_video_capture(&mut self, purpose: CaptureFor, cx: &mut Context<Self>) {
         // Nothing records under the lock (`close_for_lock` stops it).
         if self.recording_busy() || self.refused_while_locked() {
             return;
@@ -495,7 +490,7 @@ impl QiroApp {
                 .background_spawn(async move { VideoNoteCapture::start(hq, &choice) })
                 .await;
             let held = this.update(cx, |this, cx| {
-                this.hold_started_video(result, start, purpose, lock, cx);
+                this.hold_started_video(result, start, purpose, cx);
             });
             if held.is_err() {
                 let _ = this.main().update(cx, |this, _| {
@@ -511,7 +506,6 @@ impl QiroApp {
         result: Result<VideoNoteCapture, String>,
         start: StartId,
         purpose: CaptureFor,
-        lock: bool,
         cx: &mut Context<Self>,
     ) {
         let wanted = self.recording.finish_start(start);
@@ -521,7 +515,6 @@ impl QiroApp {
                 self.begin_record_tick(cx);
                 let note = match purpose {
                     CaptureFor::Message => {
-                        self.recording.set_locked(lock);
                         self.sync_voice_action();
                         keys::Q_MISC_RECORDING_VIDEO_NOTE
                     }

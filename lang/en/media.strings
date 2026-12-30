@@ -548,8 +548,6 @@
 "qro_media_reacted_3" = "Reacted ✨";
 "qro_media_reaction_removed" = "Reaction removed";
 "qro_media_reactions" = "Reactions";
-"qro_media_record_a_video_message" = "Record a video message";
-"qro_media_record_a_voice_message" = "Record a voice message";
 "qro_media_recording_video_reply" = "recording video reply";
 "qro_media_recording_voice_reply" = "recording voice reply";
 "qro_media_remove" = "Remove \"{title}\"?";

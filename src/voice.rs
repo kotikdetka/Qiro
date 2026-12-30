@@ -197,6 +197,8 @@ struct Control {
     handshake: AtomicU8,
     /// Why the encoder thread ended before the microphone closed.
     ended: Mutex<Option<String>>,
+    /// The peak of the sound heard last, in 16-bit steps.
+    loud: std::sync::atomic::AtomicU32,
 }
 
 /// Where the pause handshake between the capture and its encoder thread
@@ -438,6 +440,10 @@ impl VoiceCapture {
                             continue;
                         };
                         encoder.push(&chunk)?;
+                        let peak = chunk.iter().fold(0_f32, |peak, s| peak.max(s.abs()));
+                        control
+                            .loud
+                            .store((peak * 32767.) as u32, Ordering::Relaxed);
                         samples.store(encoder.samples() as u64, Ordering::Relaxed);
                         if let Some(fresh) = encoder.levels().get(sent..)
                             && !fresh.is_empty()
@@ -507,14 +513,37 @@ impl VoiceCapture {
         }
     }
 
-    pub fn elapsed_secs(&self) -> i32 {
+    pub fn elapsed(&self) -> Duration {
         if let Source::Fixture { seconds, .. } = self.source {
-            return seconds;
+            return Duration::from_secs(seconds.max(0) as u64);
         }
         self.clock()
             .map_or(Duration::ZERO, |clock| clock.elapsed_at(Instant::now()))
-            .as_secs()
-            .min(u64::from(i32::MAX as u32)) as i32
+    }
+
+    pub fn elapsed_secs(&self) -> i32 {
+        self.elapsed().as_secs().min(u64::from(i32::MAX as u32)) as i32
+    }
+
+    /// How loud the microphone hears the user now, 0 to 1 (tdesktop
+    /// `kMaxLevel`): the waves around the record button follow it.
+    pub fn live_level(&self) -> f32 {
+        #[cfg(feature = "ui")]
+        const LOUD: f32 = 1800.;
+        if self.is_paused() {
+            return 0.;
+        }
+        match &self.source {
+            #[cfg(feature = "ui")]
+            Source::Live(live) => {
+                let peak = live.control.loud.load(std::sync::atomic::Ordering::Relaxed);
+                (peak as f32 / LOUD).min(1.)
+            }
+            Source::Fixture { .. } => {
+                f32::from(self.bars.iter().copied().max().unwrap_or(0)).min(31.) / 31.
+            }
+            _ => 0.,
+        }
     }
 
     /// Stop listening but keep what was recorded. The microphone is
@@ -553,6 +582,23 @@ impl VoiceCapture {
         };
         match &self.recording {
             Recording::Ours(path) if ready => Some(path.as_path()),
+            _ => None,
+        }
+    }
+
+    /// The file of a paused recording, to wait for off the UI thread.
+    #[cfg(feature = "ui")]
+    pub fn paused_file(&self) -> Option<PausedFile> {
+        let control = match &self.source {
+            Source::Live(live) => Some(live.control.clone()),
+            Source::Fixture { .. } => None,
+            Source::Closed => return None,
+        };
+        match &self.recording {
+            Recording::Ours(path) if self.is_paused() => Some(PausedFile {
+                path: path.clone(),
+                control,
+            }),
             _ => None,
         }
     }
@@ -862,74 +908,31 @@ impl Drop for VoiceFinish {
     }
 }
 
-/// A control in the recording bar.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RecordControl {
-    /// Hands-free recording: Esc stops cancelling.
-    Lock,
-    /// Stop listening and keep what was said.
-    Pause,
-    /// Listen again after a pause.
-    Resume,
-    /// Play what was recorded so far (only while paused).
-    Preview,
-    /// "Play once": the recipient can listen a single time.
-    PlayOnce,
-    /// Throw the recording away.
-    Discard,
-    Send,
+/// The file of a paused recording. The encoder flushes it a moment after
+/// the pause (`Handshake`).
+#[cfg(feature = "ui")]
+pub struct PausedFile {
+    path: PathBuf,
+    /// `None`: a fixture, ready at once.
+    control: Option<Arc<Control>>,
 }
 
-/// What the bar needs to know to choose its controls.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct RecordBarFacts {
-    /// A round video message (it cannot be paused).
-    pub video: bool,
-    pub paused: bool,
-    /// Self-destructing messages exist only in private chats.
-    pub once_allowed: bool,
-}
-
-/// The bar's controls, left to right, in tdesktop's order: Cancel (the bin
-/// on a paused recording, with what was recorded beside it), the one-time
-/// switch, then the lock and pause. Tdesktop swaps the lock for a pause
-/// button once locked; Qiro keeps both.
-pub fn record_controls(facts: RecordBarFacts) -> Vec<RecordControl> {
-    let paused = facts.paused && !facts.video;
-    let mut controls = vec![RecordControl::Discard];
-    if paused {
-        controls.push(RecordControl::Preview);
-    }
-    if facts.once_allowed {
-        controls.push(RecordControl::PlayOnce);
-    }
-    if paused {
-        controls.push(RecordControl::Resume);
-    } else {
-        controls.push(RecordControl::Lock);
-        if !facts.video {
-            controls.push(RecordControl::Pause);
+#[cfg(feature = "ui")]
+impl PausedFile {
+    /// Blocks until the file can be read; `None` when the encoder failed,
+    /// recording went on, or it did not answer in two seconds.
+    pub fn wait(self) -> Option<PathBuf> {
+        let Some(control) = &self.control else {
+            return Some(self.path);
+        };
+        for _ in 0..200 {
+            match control.stage() {
+                Handshake::Flushed => return Some(self.path),
+                Handshake::PauseAsked => std::thread::sleep(Duration::from_millis(10)),
+                Handshake::Recording | Handshake::Failed => return None,
+            }
         }
-    }
-    controls.push(RecordControl::Send);
-    controls
-}
-
-impl RecordControl {
-    /// Tooltip and accessible name (tdesktop `lng_record_*`).
-    pub fn label(self, active: bool) -> &'static str {
-        match self {
-            RecordControl::Lock if active => tr(keys::Q_CORE_UNLOCK_RECORDING),
-            RecordControl::Lock => tr(keys::Q_CORE_LOCK_RECORDING),
-            RecordControl::Pause => tr(keys::Q_CORE_PAUSE_RECORDING),
-            RecordControl::Resume => tr(keys::Q_CORE_RESUME_RECORDING),
-            RecordControl::Preview if active => tr(keys::Q_CORE_PAUSE_PLAYBACK),
-            RecordControl::Preview => tr(keys::Q_CORE_PLAY_RECORDING),
-            RecordControl::PlayOnce if active => tr(keys::RECORD_ONCE_ACTIVE_TOOLTIP),
-            RecordControl::PlayOnce => tr(keys::Q_CORE_CLICK_TO_SET_THIS_MESSAGE_TO_PLAY),
-            RecordControl::Discard => tr(keys::Q_CORE_DELETE_RECORDING),
-            RecordControl::Send => tr(keys::Q_CORE_SEND_RECORDING),
-        }
+        None
     }
 }
 
@@ -1079,53 +1082,6 @@ mod tests {
         assert_eq!(
             clock.elapsed_at(t0 + Duration::from_secs(104)),
             Duration::from_secs(7)
-        );
-    }
-
-    #[test]
-    fn the_bar_offers_pause_while_recording_and_resume_when_paused() {
-        use RecordControl::*;
-        let live = RecordBarFacts::default();
-        assert_eq!(record_controls(live), vec![Discard, Lock, Pause, Send]);
-        let paused = RecordBarFacts {
-            paused: true,
-            ..live
-        };
-        assert_eq!(
-            record_controls(paused),
-            vec![Discard, Preview, Resume, Send]
-        );
-        // Play once only where self-destructing messages exist.
-        let private = RecordBarFacts {
-            once_allowed: true,
-            ..paused
-        };
-        assert_eq!(
-            record_controls(private),
-            vec![Discard, Preview, PlayOnce, Resume, Send]
-        );
-    }
-
-    #[test]
-    fn a_video_message_cannot_pause_or_preview() {
-        use RecordControl::*;
-        let video = RecordBarFacts {
-            video: true,
-            paused: true,
-            once_allowed: false,
-        };
-        assert_eq!(record_controls(video), vec![Discard, Lock, Send]);
-    }
-
-    #[test]
-    fn control_labels_follow_tdesktop() {
-        assert_eq!(RecordControl::Pause.label(false), "Pause recording");
-        assert_eq!(RecordControl::Resume.label(false), "Resume recording");
-        assert_eq!(RecordControl::Preview.label(false), "Play recording");
-        assert_eq!(RecordControl::Discard.label(false), "Delete recording");
-        assert_eq!(
-            RecordControl::PlayOnce.label(true),
-            "The recipient will be able to listen only once."
         );
     }
 

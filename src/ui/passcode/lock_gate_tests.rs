@@ -104,7 +104,7 @@ fn no_recording_starts_while_locked(cx: &mut TestAppContext) {
     lock(&app, &mut vcx);
     app.update(&mut vcx, |app, cx| {
         app.start_voice_capture(CaptureFor::Message, cx);
-        app.start_video_capture(CaptureFor::Message, false, cx);
+        app.start_video_capture(CaptureFor::Message, cx);
     });
     vcx.run_until_parked();
     app.read_with(&vcx, |app, _| {

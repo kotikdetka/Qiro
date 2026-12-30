@@ -74,8 +74,6 @@
 "qro_misc_choose_wallpaper_2" = "Выбрать обои…";
 "qro_misc_clear" = "Очистить";
 "qro_misc_clear_formatting" = "Очистить форматирование";
-"qro_misc_click_to_record_audio_right" = "Нажмите, чтобы записать аудио · правый клик — видео";
-"qro_misc_click_to_record_video_right" = "Нажмите, чтобы записать видео · правый клик — аудио";
 "qro_misc_close_player" = "Закрыть плеер";
 "qro_misc_close_topic" = "Закрыть тему";
 "qro_misc_closing" = "Закрытие…";
@@ -259,8 +257,6 @@
 "qro_misc_wait_for_the_dictionary_download" = "Дождитесь завершения загрузки текущего словаря.";
 "qro_misc_you_have_no_emoji_packs" = "У вас нет наборов эмодзи";
 "qro_misc_location" = "📍 Местоположение";
-"qro_misc_lock_hands_free_recording_esc" = "Блокировка: запись без рук — Esc не отменит";
-"qro_misc_locked_esc_wont_cancel_click" = "Заблокировано — Esc не отменит. Нажмите, чтобы разблокировать";
 "qro_misc_looking_up" = "Поиск «{name}»…";
 "qro_misc_looks_good" = "Выглядит хорошо.";
 "qro_misc_no_cover_gifts" = "У Вас нет подарков, которые подходят для оформления обложки профиля.";
@@ -400,12 +396,11 @@
 "qro_misc_read_all_reactions" = "Отметить все реакции прочитанными";
 "qro_misc_recently_used" = "Недавние";
 "qro_misc_recolors_the_theme_around_the" = "Перекрашивает тему вокруг выбранного цвета. Пользовательские цвета остаются достаточно светлыми на тёмных темах и достаточно тёмными на светлых.";
+"qro_misc_record_to_text" = "Отправить текстом";
+"qro_misc_record_no_words" = "Не удалось разобрать слова.";
 "qro_misc_recording" = "Запись";
 "qro_misc_recording_discarded_its_window_closed" = "Запись отменена — окно её чата закрылось";
-"qro_misc_recording_is_locked_unlock_it" = "Запись заблокирована — разблокируйте её или нажмите «Отменить»";
-"qro_misc_recording_locked_esc_wont_cancel" = "Запись заблокирована — Esc её не отменит";
 "qro_misc_recording_paused" = "Запись приостановлена";
-"qro_misc_recording_unlocked" = "Запись разблокирована";
 "qro_misc_recording_video_note" = "Запись видеосообщения";
 "qro_misc_recording_voice_note" = "Запись голосового сообщения";
 "qro_misc_recovery_code_sent_check_your" = "Код восстановления отправлен — проверьте почту";
@@ -546,13 +541,11 @@
 "qro_misc_venue" = "Место";
 "qro_misc_via" = "{coords_label} · через {provider}";
 "qro_misc_video_message" = "видеосообщение";
-"qro_misc_video_note_mode" = "Режим видеосообщения";
 "qro_misc_video_note_not_sent_its_window_closed" = "Видеосообщение не отправлено — окно его чата закрылось";
 "qro_misc_video_recording_cancelled" = "Запись видео отменена";
 "qro_misc_view_contact" = "Просмотреть контакт";
 "qro_misc_view_photo" = "Просмотреть фото";
 "qro_misc_voice_message" = "голосовое сообщение";
-"qro_misc_voice_note_mode" = "Режим голосового сообщения";
 "qro_misc_voice_recording_cancelled" = "Запись голоса отменена";
 "qro_misc_waiting_for_network" = "Ожидание сети…";
 "qro_misc_waiting_for_telegram_to_link" = "Ожидание привязки устройства в Telegram…";

@@ -19,7 +19,8 @@ pub(crate) struct SeekBarView {
     /// Seconds shown in the time label and as bar fill: live elapsed, scrub
     /// preview, paused offset, or the remembered position for inactive rows.
     pub(crate) display_secs: f64,
-    /// Total track length in seconds (TDLib `duration`).
+    /// Total track length in seconds (TDLib `duration`; the active track's
+    /// own once its file is open).
     pub(crate) duration_secs: f64,
     /// True while the active row's player is running or starting (vs
     /// paused).

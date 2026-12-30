@@ -47,7 +47,8 @@ pub(super) struct Track {
     pub(super) file: Option<FileId>,
     /// What the player bar shows about it.
     pub(super) meta: Option<super::player_bar::TrackMeta>,
-    /// Length of the loaded track (TDLib's rounded duration).
+    /// Length of the loaded track: TDLib's rounded duration until the file
+    /// is open, then the file's own (`fit_track_length`).
     pub(super) length: Option<f64>,
     /// Interactive seek slider bound to the track's row (Phase 4.6).
     pub(super) slider: Option<Entity<SliderState>>,
@@ -90,6 +91,16 @@ impl ActiveTrack {
     pub(super) fn plays_file(&self, file: FileId) -> bool {
         self.track()
             .is_some_and(|track| track.file.is_none_or(|own| own == file))
+    }
+
+    /// The length to show in place of the track's, now that its file says
+    /// `real`: `None` when they agree. A song keeps its label when they are
+    /// far apart, as an MP3 without a header only guesses.
+    pub(super) fn fitted_length(&self, real: f64) -> Option<f64> {
+        let shown = self.track()?.length.unwrap_or(0.0);
+        let off = (shown - real).abs();
+        let guessed = matches!(self, Self::Audio(_)) && shown > 0.0 && off > 1.0;
+        (real.is_finite() && real > 0.0 && off > 0.01 && !guessed).then_some(real)
     }
 
     pub(super) fn track(&self) -> Option<&Track> {

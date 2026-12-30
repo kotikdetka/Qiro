@@ -276,6 +276,15 @@ pub(crate) fn get(path: &str) -> Option<&'static [u8]> {
         "icons/call-row-mic-off.svg" => include_bytes!("../assets/icons/moka/call-row-mic-off.svg"),
         "icons/call-settings.svg" => include_bytes!("../assets/icons/moka/call-settings.svg"),
         "icons/call-share.svg" => include_bytes!("../assets/icons/moka/call-share.svg"),
+        "icons/record-mic.svg" => include_bytes!("../assets/icons/moka/record-mic.svg"),
+        "icons/record-round.svg" => include_bytes!("../assets/icons/moka/record-round.svg"),
+        "icons/record-bin.svg" => include_bytes!("../assets/icons/moka/record-bin.svg"),
+        "icons/record-arrow.svg" => include_bytes!("../assets/icons/moka/record-arrow.svg"),
+        "icons/record-once-fill.svg" => include_bytes!("../assets/icons/moka/record-once-fill.svg"),
+        "icons/record-once-number.svg" => {
+            include_bytes!("../assets/icons/moka/record-once-number.svg")
+        }
+        "icons/record-once.svg" => include_bytes!("../assets/icons/moka/record-once.svg"),
         "icons/zap.svg" => include_bytes!("../assets/icons/moka/zap.svg"),
         _ => return None,
     };

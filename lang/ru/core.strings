@@ -149,8 +149,6 @@
 "qro_core_click_here_to_view_it" = "Нажмите, чтобы посмотреть";
 "qro_core_click_here_to_view_them" = "Нажмите, чтобы посмотреть";
 "qro_core_click_to_bid_more" = "нажмите, чтобы поставить больше";
-"qro_core_click_to_record_audio_right_click_for" = "Нажмите, чтобы записать голосовое · правый клик — видео";
-"qro_core_click_to_record_video_right_click_for" = "Нажмите, чтобы записать видео · правый клик — голосовое";
 "qro_core_click_to_set_this_message_to_play" = "Нажмите, чтобы сообщение можно было прослушать только один раз.";
 "qro_core_clicks_count#few" = "{count} перехода";
 "qro_core_clicks_count#many" = "{count} переходов";
@@ -703,7 +701,6 @@
 "qro_core_load_the_sessions_list" = "загрузить список сеансов";
 "qro_core_load_the_websites_list" = "загрузить список сайтов";
 "qro_core_loading" = "Загрузка…";
-"qro_core_lock_recording" = "Заблокировать запись";
 "qro_core_low_ton_button" = "Пополнить через Fragment";
 "qro_core_m_ago" = "{age} мин назад";
 "qro_core_m_ago_2" = "{secs} мин назад";
@@ -1296,7 +1293,6 @@
 "qro_core_unknown_address" = "Неизвестный адрес";
 "qro_core_unknown_artist" = "Неизвестный исполнитель";
 "qro_core_unknown_dictionary" = "Неизвестный словарь.";
-"qro_core_unlock_recording" = "Снять блокировку записи";
 "qro_core_unmute_stories" = "Включить уведомления об историях";
 "qro_core_unnamed" = "Ключ доступа";
 "qro_core_unpin_all_question" = "Открепить все сообщения?";

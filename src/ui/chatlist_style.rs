@@ -214,13 +214,15 @@ pub(crate) fn chat_list_preview_line_layered(
         if let Some(clip) = run.custom_emoji_id.and_then(|id| layered.get(&id)) {
             let frames = super::anim_layer::frames(clip.clone());
             items.push(Item::picture(
-                div().child(frames.size(px(PREVIEW_EMOJI.0)).flex_none()),
+                div()
+                    .mx(super::emoji_sprites::EMOJI_GAP)
+                    .child(frames.size(px(PREVIEW_EMOJI.0)).flex_none()),
             ));
             continue;
         }
         if let Some(source) = run.custom_emoji_id.and_then(|id| emoji.get(&id)) {
             items.push(Item::picture(
-                div().child(
+                div().mx(super::emoji_sprites::EMOJI_GAP).child(
                     img(source.clone())
                         .id(SharedString::from(format!("preview-emoji-{key}-{index}")))
                         .size(px(PREVIEW_EMOJI.0))
@@ -240,7 +242,7 @@ pub(crate) fn chat_list_preview_line_layered(
                     let segment = run.text.get(piece.range).unwrap_or_default().to_string();
                     items.push(match piece.image {
                         Some(image) => Item::picture(
-                            div().child(
+                            div().mx(super::emoji_sprites::EMOJI_GAP).child(
                                 img(ImageSource::Render(image))
                                     .size(px(PREVIEW_EMOJI.0))
                                     .object_fit(ObjectFit::Contain),

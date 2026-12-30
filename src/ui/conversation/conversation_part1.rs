@@ -307,7 +307,6 @@ impl QiroApp {
             && matches!(mode, PaneMode::Ready)
             && bot_menu.is_none()
             && rich_preview.is_none()
-            && !self.recording_here()
             && !forward_banner
             && self.open_chat_custom_keyboard().is_none()
             && !self.chat_ui.rich.editor_open()
@@ -456,8 +455,8 @@ impl QiroApp {
                     // placeholder machinery), the voice/video record
                     // button, and the round send button.
                     // While it records, the record bar stands in the row's place.
-                    .child(if self.recording_here() {
-                        self.record_input_row(seat, cx)
+                    .child(if self.composer_records() {
+                        self.record_input_row(split, seat, cx)
                     } else {
                         crate::ui::recording_bar::input_row_in(
                             div()

@@ -145,8 +145,6 @@
 "qro_core_click_here_to_view_it" = "Click here to view it";
 "qro_core_click_here_to_view_them" = "Click here to view them";
 "qro_core_click_to_bid_more" = "click to bid more";
-"qro_core_click_to_record_audio_right_click_for" = "Click to record audio · right-click for video";
-"qro_core_click_to_record_video_right_click_for" = "Click to record video · right-click for audio";
 "qro_core_click_to_set_this_message_to_play" = "Click to set this message to Play Once.";
 "qro_core_clicks_count#one" = "{count} click";
 "qro_core_clicks_count#other" = "{count} clicks";
@@ -637,7 +635,6 @@
 "qro_core_load_the_sessions_list" = "load the sessions list";
 "qro_core_load_the_websites_list" = "load the websites list";
 "qro_core_loading" = "Loading...";
-"qro_core_lock_recording" = "Lock recording";
 "qro_core_low_ton_button" = "Add Funds via Fragment";
 "qro_core_m_ago" = "{age}m ago";
 "qro_core_m_ago_2" = "{secs}m ago";
@@ -1170,7 +1167,6 @@
 "qro_core_unknown_address" = "Unknown Address";
 "qro_core_unknown_artist" = "Unknown artist";
 "qro_core_unknown_dictionary" = "Unknown dictionary.";
-"qro_core_unlock_recording" = "Unlock recording";
 "qro_core_unmute_stories" = "Unmute stories";
 "qro_core_unnamed" = "Passkey";
 "qro_core_unpin_all_question" = "Do you want to unpin all messages?";

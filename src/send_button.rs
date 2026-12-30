@@ -97,12 +97,8 @@ impl SendButtonKind {
                     &(format_slowmode_words(wait.unwrap_or(0))).to_string(),
                 )],
             ),
-            SendButtonKind::Record { video: false } => {
-                tr(keys::Q_CORE_CLICK_TO_RECORD_AUDIO_RIGHT_CLICK_FOR).into()
-            }
-            SendButtonKind::Record { video: true } => {
-                tr(keys::Q_CORE_CLICK_TO_RECORD_VIDEO_RIGHT_CLICK_FOR).into()
-            }
+            SendButtonKind::Record { video: false } => tr(keys::RECORD_VOICE_TIP).into(),
+            SendButtonKind::Record { video: true } => tr(keys::RECORD_VIDEO_TIP).into(),
         }
     }
 }

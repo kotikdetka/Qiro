@@ -205,22 +205,7 @@ impl QiroApp {
             .get(&ChatMessage::new(chat_id, message_id))
             .copied()
             .unwrap_or(0.0);
-        let slider = cx.new(|_| {
-            SliderState::new()
-                .label(tr(keys::Q_AV_PLAYBACK_POSITION))
-                .min(0.0)
-                .max(duration_secs.max(0.1) as f32)
-                .step(0.1)
-                .default_value(offset_secs.clamp(0.0, duration_secs.max(0.0)) as f32)
-        });
-        cx.subscribe(&slider, |this, entity, event: &SliderEvent, cx| {
-            // A slider the element still holds from before the track
-            // changed (a drag in progress) is not this track's.
-            if this.playback.seek_slider() == Some(&entity) {
-                this.on_seek_event(event, cx);
-            }
-        })
-        .detach();
+        let slider = Self::track_slider(duration_secs, offset_secs, cx);
         // The track and all that is about it arrive as one value.
         let meta = self.track_meta_for(chat_id, message_id, kind);
         let track = Track {
@@ -239,6 +224,53 @@ impl QiroApp {
         };
         self.note_track_started(cx);
         self.spawn_playback_tick(cx);
+    }
+
+    /// The active row's seek slider, over `0..=length`.
+    fn track_slider(length: f64, at: f64, cx: &mut Context<Self>) -> Entity<SliderState> {
+        let slider = cx.new(|_| {
+            SliderState::new()
+                .label(tr(keys::Q_AV_PLAYBACK_POSITION))
+                .min(0.0)
+                .max(length.max(0.1) as f32)
+                .step(0.1)
+                .default_value(at.clamp(0.0, length.max(0.0)) as f32)
+        });
+        cx.subscribe(&slider, |this, entity, event: &SliderEvent, cx| {
+            // A slider the element still holds from before the track
+            // changed (a drag in progress) is not this track's.
+            if this.playback.seek_slider() == Some(&entity) {
+                this.on_seek_event(event, cx);
+            }
+        })
+        .detach();
+        slider
+    }
+
+    /// The file is open and knows its own length: the seek bars take it in
+    /// place of the message's whole seconds, or they stop short of the end.
+    /// Their sliders are made again (a range has no setter), so a drag is
+    /// let go of first.
+    pub(super) fn fit_track_length(&mut self, cx: &mut Context<Self>) {
+        if self.playback.scrub().is_dragging() {
+            return;
+        }
+        let Some(length) = self
+            .players
+            .audio
+            .length_secs()
+            .and_then(|real| self.playback.active.fitted_length(real))
+        else {
+            return;
+        };
+        let at = self.active_position_secs().unwrap_or(0.0);
+        let slider = Self::track_slider(length, at, cx);
+        if let Some(track) = self.playback.active.track_mut() {
+            track.length = Some(length);
+            track.slider = Some(slider);
+        }
+        self.playback.player.sliders.clear();
+        cx.notify();
     }
 
     /// Start the in-process player on `path` at `offset_secs` with the
@@ -477,6 +509,7 @@ impl QiroApp {
                         // ends (its real length can differ from TDLib's
                         // rounded duration).
                         this.players.audio.settle();
+                        this.fit_track_length(cx);
                         let finished = this.players.audio.is_ended();
                         if finished && !this.playback.scrub().is_dragging() {
                             this.finish_track(cx);
@@ -620,7 +653,7 @@ impl QiroApp {
                 slider: self.playback.seek_slider().cloned(),
                 file: self.playback.active.track().and_then(|track| track.file),
                 display_secs: display.unwrap_or(0.0),
-                duration_secs,
+                duration_secs: self.playback.track_duration().unwrap_or(duration_secs),
                 is_playing: self.is_playing(),
                 // The engine's error shows on the active row.
                 error: self.players.audio.error().map(audio_error_text),

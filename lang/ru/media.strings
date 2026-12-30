@@ -370,8 +370,6 @@
 "qro_media_reacted_3" = "Реакция ✨";
 "qro_media_reaction_removed" = "Реакция удалена";
 "qro_media_reactions" = "Реакции";
-"qro_media_record_a_video_message" = "Записать видеосообщение";
-"qro_media_record_a_voice_message" = "Записать голосовое сообщение";
 "qro_media_recording_video_reply" = "Запись видеоответа";
 "qro_media_recording_voice_reply" = "Запись голосового ответа";
 "qro_media_remove" = "Удалить «{title}»?";

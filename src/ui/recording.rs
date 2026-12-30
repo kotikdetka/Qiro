@@ -14,10 +14,8 @@ use qiro::playback::PlaybackClock;
 use qiro::send_rights::SendKind;
 use qiro::telegram::client::copy_and_parse;
 use std::sync::Arc;
-/// MED2: the record button's mode (TGX `preferVideoMode`, persisted in
-/// `MediaPrefs`). Desktop mapping of TGX's hold-to-record / tap-to-switch:
-/// click records in the current mode, right-click switches mode (tdesktop's
-/// mapping) — a touch hold gesture has no honest mouse equivalent.
+/// The record button's mode (persisted in `MediaPrefs`): holding the
+/// button records in it, a click switches it (`record_press.rs`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum RecordMode {
     Audio,
@@ -27,19 +25,14 @@ pub(super) enum RecordMode {
 impl RecordMode {
     pub(super) fn hint(self) -> &'static str {
         match self {
-            // TGX strings, desktop-mapped.
-            RecordMode::Audio => tr(keys::Q_MISC_CLICK_TO_RECORD_AUDIO_RIGHT),
-            RecordMode::Video => tr(keys::Q_MISC_CLICK_TO_RECORD_VIDEO_RIGHT),
+            RecordMode::Audio => tr(keys::RECORD_VOICE_TIP),
+            RecordMode::Video => tr(keys::RECORD_VIDEO_TIP),
         }
     }
 }
 
 impl QiroApp {
-    /// MED2: the record button's mode (TGX `preferVideoMode`, persisted in
-    /// `MediaPrefs`). Desktop mapping of TGX's hold-to-record /
-    /// tap-to-switch: click records in the current mode, right-click
-    /// switches mode (tdesktop's mapping) — a touch hold gesture has no
-    /// honest mouse equivalent.
+    /// The record button's mode.
     pub(super) fn record_mode(&self) -> RecordMode {
         if self
             .session()
@@ -60,8 +53,8 @@ impl QiroApp {
         self.recording.busy()
     }
 
-    /// MED2: right-click on the record button flips audio/video mode
-    /// (TGX tap-to-switch, desktop-mapped). Ignored while recording.
+    /// A click (or right-click) on the record button flips audio/video
+    /// mode. Ignored while recording.
     pub(super) fn toggle_record_mode(&mut self, cx: &mut Context<Self>) {
         if self.recording_active() {
             self.set_note(StatusNote::silent(tr(
@@ -72,22 +65,14 @@ impl QiroApp {
         }
         let next = !matches!(self.record_mode(), RecordMode::Video);
         self.set_media_pref(|prefs| prefs.prefer_video_mode = next, cx);
-        self.set_note(StatusNote::silent(format!(
-            "{} — {}",
-            if next {
-                tr(keys::Q_MISC_VIDEO_NOTE_MODE)
-            } else {
-                tr(keys::Q_MISC_VOICE_NOTE_MODE)
-            },
-            self.record_mode().hint()
-        )));
+        self.set_note(StatusNote::info(self.record_mode().hint()));
         cx.notify();
     }
 
     pub(super) fn start_recording(&mut self, cx: &mut Context<Self>) {
         match self.record_mode() {
             RecordMode::Audio => self.start_voice_recording(cx),
-            RecordMode::Video => self.start_video_note_recording(false, cx),
+            RecordMode::Video => self.start_video_note_recording(cx),
         }
     }
 
@@ -113,9 +98,9 @@ impl QiroApp {
 
     /// MED2: start a round video-note camera capture (ffmpeg V4L2, squared
     /// at finish; HQ size from media prefs). Needs a camera, honest error
-    /// otherwise. `locked`: it starts locked (the "Record Round Message"
-    /// shortcut, `startRecordingAndLock`).
-    pub(super) fn start_video_note_recording(&mut self, locked: bool, cx: &mut Context<Self>) {
+    /// otherwise. Not started by a held press, it records hands-free (the
+    /// "Record Round Message" shortcut, `startRecordingAndLock`).
+    pub(super) fn start_video_note_recording(&mut self, cx: &mut Context<Self>) {
         if self.chat_ui.is_editing() || self.recording_busy() {
             return;
         }
@@ -140,20 +125,11 @@ impl QiroApp {
         if self.deny_send(SendKind::VideoMessages, cx) {
             return;
         }
-        let begin = if locked {
-            Self::begin_locked_video_note_capture
-        } else {
-            Self::begin_video_note_capture
-        };
-        self.with_capture_access(true, begin, cx);
+        self.with_capture_access(true, Self::begin_video_note_capture, cx);
     }
 
     fn begin_video_note_capture(&mut self, cx: &mut Context<Self>) {
-        self.start_video_capture(CaptureFor::Message, false, cx);
-    }
-
-    fn begin_locked_video_note_capture(&mut self, cx: &mut Context<Self>) {
-        self.start_video_capture(CaptureFor::Message, true, cx);
+        self.start_video_capture(CaptureFor::Message, cx);
     }
 
     /// A capture that stopped by itself: a video message that reached the
@@ -178,14 +154,13 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// MED2: Cancel / Esc on an unlocked recording asks in a box
-    /// instead of discarding silently.
+    /// Cancel and Esc ask in a box instead of discarding silently.
     pub(super) fn request_discard_recording(&mut self, cx: &mut Context<Self>) {
-        // MED2 fix-up: locked recordings CAN be cancelled — the box
-        // still guards against accidental discards. Esc stays locked.
         if !self.recording_active() {
             return;
         }
+        // Letting the button go must not send what the box asks about.
+        self.recording.lift_press();
         self.recording.set_discard_confirming(true);
         self.open_box(crate::ui::shell::DialogKind::DiscardRecording);
         cx.notify();
@@ -202,22 +177,6 @@ impl QiroApp {
         self.cancel_recording(cx);
     }
 
-    /// MED2: Lock ↔ unlock the in-progress recording (TGX `RecordLockView`,
-    /// desktop-mapped to a Lock button). A locked recording ignores Esc.
-    pub(super) fn toggle_record_lock(&mut self, cx: &mut Context<Self>) {
-        if !self.recording_active() {
-            return;
-        }
-        let locked = !self.recording.locked();
-        self.recording.set_locked(locked);
-        self.set_note(if locked {
-            StatusNote::silent(tr(keys::Q_MISC_RECORDING_LOCKED_ESC_WONT_CANCEL))
-        } else {
-            StatusNote::silent(tr(keys::Q_MISC_RECORDING_UNLOCKED))
-        });
-        cx.notify();
-    }
-
     /// Pause the voice recording, or carry on after a pause. Pausing
     /// releases the microphone; resuming stops any preview first.
     pub(super) fn toggle_record_pause(&mut self, cx: &mut Context<Self>) {
@@ -226,6 +185,7 @@ impl QiroApp {
         };
         if capture.is_paused() {
             capture.resume();
+            self.stop_wording();
             self.stop_record_preview();
             self.begin_record_tick(cx);
             self.set_note(StatusNote::silent(tr(keys::Q_MISC_RECORDING_VOICE_NOTE)));
@@ -265,7 +225,8 @@ impl QiroApp {
             cx.notify();
             return;
         };
-        let seconds = f64::from(capture.elapsed_secs());
+        // Not whole seconds: the preview would stop before the last words.
+        let seconds = capture.elapsed().as_secs_f64();
         let mut resumed_preview = false;
         if let Some(clock) = self.screen.recording.preview_mut() {
             if clock.is_playing() {

@@ -133,6 +133,49 @@ fn a_finished_build_lands_when_it_says_so_and_a_failed_one_tells_the_user(cx: &m
     });
 }
 
+/// A voice note labelled 3 s whose file lasts 2 s: every seek bar takes the
+/// file's length, so the line is full when the sound ends. A song far off
+/// its label keeps the label (an MP3 without a header guesses).
+#[gpui_kit::test]
+fn the_seek_bars_take_the_length_of_the_file(cx: &mut TestAppContext) {
+    use crate::ui::playback::PlaybackKind;
+    use crate::ui::playback_state::ActiveTrack;
+    let (app, mut vcx) = open_app(cx);
+    let (output, _device) = device();
+    let sound = track("ui-real-length.wav", 2);
+    let row = app.update_in(&mut vcx, |app, window, cx| {
+        app.players.audio = AudioEngine::new(output);
+        app.players.audio.set_simulation(None);
+        // Not `begin_track_playback`: a demo's own starts are simulated.
+        app.players.audio.start(&sound, 0.0, 1.0, 1.0, 3.0).unwrap();
+        app.show_track(PlaybackKind::Voice, DEMO_CHAT, DEMO_SONG, 3.0, cx);
+        app.players.audio.await_landing();
+        app.fit_track_length(cx);
+        app.players.audio.pause();
+        app.seek_active_to(2.0, cx);
+        app.sync_seek_slider(window, cx);
+        let bar = app.player_bar_slider(cx);
+        let row = app.seek_bar_view(DEMO_CHAT, DEMO_SONG, 3.0);
+        for slider in [&bar, row.slider.as_ref().expect("the row's slider")] {
+            assert_eq!(slider.read(cx).max_value(), 2.0);
+            assert_eq!(slider.read(cx).value().end(), 2.0);
+        }
+        let same = app.playback.seek_slider().cloned();
+        app.fit_track_length(cx);
+        assert!(app.playback.seek_slider() == same.as_ref(), "made once");
+        row
+    });
+    assert_eq!(row.fraction(), 1.0);
+
+    let labelled = |secs| {
+        ActiveTrack::Audio(crate::ui::playback_state::Track::new(DEMO_SONG).with_length(secs))
+    };
+    assert_eq!(labelled(214.0).fitted_length(214.6), Some(214.6));
+    assert_eq!(labelled(214.0).fitted_length(214.0), None);
+    assert_eq!(labelled(214.0).fitted_length(90.0), None);
+    assert_eq!(labelled(0.0).fitted_length(90.0), Some(90.0));
+}
+
 /// Message ids repeat between chats: a position saved for message 801 of
 /// one chat is not the seek position of the same id in another.
 #[gpui_kit::test]

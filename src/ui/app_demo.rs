@@ -151,6 +151,7 @@ impl QiroApp {
             app.start_spell_engine(chosen, cx);
         }
         if let Some(demo) = demo {
+            app.use_demo_microphone();
             demo.setup(&mut app, window, cx);
             app.demo_look(cx);
             app.seed_demo_attachments(pending_attachments);

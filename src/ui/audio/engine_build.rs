@@ -240,6 +240,7 @@ impl<S: Source> Source for Gate<S> {
 pub(super) struct Built {
     pub(super) player: Arc<OutputPlayer>,
     pub(super) probe: Arc<Probe>,
+    pub(super) length: Option<Duration>,
 }
 
 /// One loaded track: its player and its position probe. Dropping it stops
@@ -247,6 +248,8 @@ pub(super) struct Built {
 pub(super) struct Track {
     pub(super) player: Arc<OutputPlayer>,
     pub(super) probe: Arc<Probe>,
+    /// The whole file's length, as its decoder says.
+    pub(super) length: Option<Duration>,
 }
 
 impl Drop for Track {
@@ -326,6 +329,7 @@ pub(super) fn build_paused_player(
     check()?;
     let probe = Arc::new(Probe::default());
     let (mut decoded, place) = open_decoded(path, cancelled)?;
+    let length = decoded.total_duration();
     check()?;
     // Seeked below `Counted`, so its `try_seek` answers only the player's
     // seeks. A source that can't seek starts from the top.
@@ -344,6 +348,7 @@ pub(super) fn build_paused_player(
     Ok(Built {
         player: Arc::new(player),
         probe,
+        length,
     })
 }
 

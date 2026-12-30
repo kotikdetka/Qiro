@@ -516,6 +516,7 @@ impl QiroApp {
             let selected = token.is_selected();
             div()
                 .h(height)
+                .px(super::emoji_sprites::EMOJI_GAP)
                 .flex()
                 .items_center()
                 .when(selected, |el| el.bg(Hsla::from(accent_info()).opacity(0.3)))

@@ -80,13 +80,15 @@ pub(crate) struct Capture {
     /// (`chat_window::recording`).
     origin: Option<ChatId>,
     purpose: CaptureFor,
-    /// Lock, the discard row, "Play once" and the preview of a paused
+    /// The discard box, "Play once", the preview and the words of a paused
     /// voice message belong to this recording: whatever ends it (send,
     /// story reply, cancel, a closed window) drops them with it, so none
     /// carries over into the next one.
-    mode: RecordMode,
     discard: DiscardRow,
     delivery: Delivery,
+    pub(super) wording: super::voice_to_text_send::Wording,
+    /// How far the button, its waves and the lock have moved.
+    motion: std::rc::Rc<std::cell::Cell<super::record_button::Motion>>,
     /// The paused recording is being played back (position of the
     /// preview).
     preview: Option<PlaybackClock>,
@@ -97,14 +99,6 @@ pub(crate) struct Capture {
     /// no window draws (a background recording keeps its chat action,
     /// reports a failed device and sends a round video at its limit).
     wake: RecordWake,
-}
-
-/// MED2: lock-to-record — a locked recording ignores Esc; only Send or
-/// Cancel (with confirmation) ends it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum RecordMode {
-    Held,
-    Locked,
 }
 
 /// MED2: the record bar's discard-confirmation row.
@@ -123,6 +117,8 @@ enum Delivery {
 
 pub(crate) struct RecordingUi {
     stage: RecordStage,
+    /// The mouse button on the record button (`record_press.rs`).
+    pub(super) press: super::record_press::RecordPress,
     next_start: u64,
     pub(super) open_voice: Arc<dyn Fn() -> Result<VoiceCapture, String> + Send + Sync>,
     /// What the OS says about the microphone and camera, and its prompt.
@@ -215,6 +211,7 @@ impl RecordingUi {
     pub(super) fn new() -> Self {
         Self {
             stage: RecordStage::Idle,
+            press: super::record_press::RecordPress::Up,
             next_start: 0,
             open_voice: Arc::new(VoiceCapture::start),
             device_os: Default::default(),
@@ -223,14 +220,14 @@ impl RecordingUi {
 }
 
 impl RecordingUi {
-    fn capture(&self) -> Option<&Capture> {
+    pub(super) fn capture(&self) -> Option<&Capture> {
         match &self.stage {
             RecordStage::Recording(capture) => Some(capture.as_ref()),
             _ => None,
         }
     }
 
-    fn capture_mut(&mut self) -> Option<&mut Capture> {
+    pub(super) fn capture_mut(&mut self) -> Option<&mut Capture> {
         match &mut self.stage {
             RecordStage::Recording(capture) => Some(capture.as_mut()),
             _ => None,
@@ -240,7 +237,10 @@ impl RecordingUi {
     /// Take the recording out, leaving the stage idle.
     fn take_capture(&mut self) -> Option<Capture> {
         match std::mem::replace(&mut self.stage, RecordStage::Idle) {
-            RecordStage::Recording(capture) => Some(*capture),
+            RecordStage::Recording(capture) => {
+                self.lift_press();
+                Some(*capture)
+            }
             other => {
                 self.stage = other;
                 None
@@ -248,20 +248,8 @@ impl RecordingUi {
         }
     }
 
-    pub(super) fn locked(&self) -> bool {
-        self.capture()
-            .is_some_and(|capture| capture.mode == RecordMode::Locked)
-    }
-
-    /// Locks or unlocks the recording; nothing records, nothing changes.
-    pub(super) fn set_locked(&mut self, locked: bool) {
-        if let Some(capture) = self.capture_mut() {
-            capture.mode = if locked {
-                RecordMode::Locked
-            } else {
-                RecordMode::Held
-            };
-        }
+    pub(super) fn motion(&self) -> Option<&std::cell::Cell<super::record_button::Motion>> {
+        self.capture().map(|capture| capture.motion.as_ref())
     }
 
     pub(super) fn discard_confirming(&self) -> bool {
@@ -387,6 +375,7 @@ impl RecordingUi {
     pub(super) fn cancel_start(&mut self) {
         if self.starting() {
             self.stage = RecordStage::Idle;
+            self.lift_press();
         }
     }
 
@@ -508,9 +497,10 @@ impl QiroApp {
             media,
             origin: self.windows.scope,
             purpose,
-            mode: RecordMode::Held,
             discard: DiscardRow::Hidden,
             delivery: Delivery::Normal,
+            wording: Default::default(),
+            motion: Default::default(),
             preview: None,
             round: Default::default(),
             wake: RecordWake::Stopped,

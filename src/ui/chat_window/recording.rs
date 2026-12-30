@@ -23,6 +23,12 @@ impl QiroApp {
         self.recording.origin() == Some(self.windows.scope)
     }
 
+    /// This window's composer records, not a story's reply field over it.
+    pub(in crate::ui) fn composer_records(&self) -> bool {
+        self.recording_here()
+            && self.recording.purpose() == Some(crate::ui::recording_state::CaptureFor::Message)
+    }
+
     pub(in crate::ui) fn cancel_recording_here(&mut self, cx: &mut Context<Self>) {
         let opening_here = self.recording.opening_origin() == Some(self.windows.scope);
         if self.recording_here() || opening_here {
