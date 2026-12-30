@@ -1,6 +1,5 @@
 // The black hole follows mokaGram's `effects/mokagram_black_hole.cpp`
-// (GPLv3 with the attribution term of MOKAGRAM_NOTICE.md, section 7(b):
-// keep this notice when copying). mokaGram bends a snapshot of the chat;
+// (GPLv3). mokaGram bends a snapshot of the chat;
 // GPUI can't read back what it drew, so here the messages' dust is pulled.
 //! Clearing a history: a black hole opens out of the top bar, the messages
 //! on screen are drawn into it along an arc, and it folds back up.

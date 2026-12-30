@@ -1,6 +1,6 @@
 # Downloaded documents go to the download folder
 
-Contributed by `@pgiacome` (branch `fix/document-download-folder`). It fixes
+Contributed (branch `fix/document-download-folder`). It fixes
 a gap in an item already checked in STATUS.md
 (`parity:data-download-path`), so there is no parity fragment.
 

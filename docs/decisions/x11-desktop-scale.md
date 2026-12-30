@@ -1,6 +1,6 @@
 # X11: follow the desktop's scale, not the monitor's pixel density
 
-Contributed by `@pgiacome` (#1471, branch `fix/x11-desktop-scale`); the
+Contributed (#1471, branch `fix/x11-desktop-scale`); the
 review fixes were made on top by the maintainers. No parity item.
 
 ## The problem

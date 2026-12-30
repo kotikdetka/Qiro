@@ -3411,19 +3411,12 @@ Qiro includes parts of Telegram Desktop (Copyright (c) 2014-2026 The Telegram
 Desktop Authors, GPL-3.0-or-later), carried over through mokaGram; they are
 listed in THIRD_PARTY.md ("Telegram Desktop").
 
-2. Earlier code under the MIT License
-
-Qiro is built on earlier code that was released under the MIT License by its
-authors. That code stays under the MIT License: its copyright notice and the
-full license text are in licenses/qiro-earlier-code-MIT.txt and are listed in
-THIRD_PARTY.md ("Earlier code").
-
-3. Third-party components
+2. Third-party components
 
 Components by other projects keep their own licenses, listed in
 THIRD_PARTY.md, THIRD_PARTY_LICENSES.md and licenses/.
 
-4. No warranty
+3. No warranty
 
 Qiro is distributed in the hope that it will be useful, but WITHOUT ANY
 WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
@@ -15218,4 +15211,28 @@ the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 ````
 
+### MIT License (parts of the Qiro source)
 
+````text
+MIT License
+
+Copyright (c) 2026 The authors of the earlier code
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+````

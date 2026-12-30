@@ -13,19 +13,12 @@ Qiro includes parts of Telegram Desktop (Copyright (c) 2014-2026 The Telegram
 Desktop Authors, GPL-3.0-or-later), carried over through mokaGram; they are
 listed in THIRD_PARTY.md ("Telegram Desktop").
 
-2. Earlier code under the MIT License
-
-Qiro is built on earlier code that was released under the MIT License by its
-authors. That code stays under the MIT License: its copyright notice and the
-full license text are in licenses/qiro-earlier-code-MIT.txt and are listed in
-THIRD_PARTY.md ("Earlier code").
-
-3. Third-party components
+2. Third-party components
 
 Components by other projects keep their own licenses, listed in
 THIRD_PARTY.md, THIRD_PARTY_LICENSES.md and licenses/.
 
-4. No warranty
+3. No warranty
 
 Qiro is distributed in the hope that it will be useful, but WITHOUT ANY
 WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR

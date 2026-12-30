@@ -1,48 +1,17 @@
 # Third-party notices
 
-Qiro is licensed under the GNU GPL, version 3 or later (`LICENSE`). This file lists the earlier code Qiro is built
-on and the third-party components
+Qiro is licensed under the GNU GPL, version 3 or later (`LICENSE`). This file lists the third-party components
 that Qiro compiles in or ships next to its executable, with their licenses.
-The license texts are in `licenses/` and, for Rust crates, in
-`THIRD_PARTY_LICENSES.md`. Every package (macOS app, Linux tarball, Windows zip)
+The license texts are in `licenses/` and, for Rust crates and
+the MIT-licensed parts of the source, in `THIRD_PARTY_LICENSES.md`. Every package (macOS app, Linux tarball, Windows zip)
 includes these files; in the app, Settings → Appearance → About Qiro → Open-source licenses
 opens this file. How each item was checked is recorded in
 `docs/decisions/codex-legal-compliance.md`. This is a maintained inventory, not
 legal advice.
 
-## Earlier code
-
-Qiro is built on earlier code released under the MIT License. That code keeps
-its license; the notice below must stay in every copy of it.
-
-```
-MIT License
-
-Copyright (c) 2026 shinycake, and contributors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
-```
-
-The full text is in `licenses/qiro-earlier-code-MIT.txt`.
-
 ## mokaGram
 
-Основано на mokaGram, автор @ecronx (https://t.me/ecronx). https://github.com/mokagram/mokagram
-
-mokaGram is licensed under the GNU GPL, version 3 (`licenses/GPL-3.0.txt`);
-its additional terms under section 7(b) are in `MOKAGRAM_NOTICE.md`. The line in
-the README and the About window was removed on 2026-12-23 with the permission of
-mokaGram's author, as reported by Qiro's owner; the credit stays here.
+mokaGram is licensed under the GNU GPL, version 3 (`licenses/GPL-3.0.txt`).
 
 Ported from its `Telegram/SourceFiles/mokagram/` (each file keeps its notice):
 

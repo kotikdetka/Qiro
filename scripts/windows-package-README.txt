@@ -14,7 +14,7 @@ Needs Windows 10 or newer. Nothing is installed or written outside your user
 profile. Account data lives in the per-user application data directory,
 never next to the executable.
 
-Licenses: Qiro is MIT (LICENSE). THIRD_PARTY.md lists every bundled
+Licenses: Qiro is GPL-3.0-or-later (LICENSE). THIRD_PARTY.md lists every bundled
 component and its license. The license texts are in licenses\, and the Rust
 crate licenses are in THIRD_PARTY_LICENSES.md. No Visual C++ Redistributable
 is needed: the C runtime is linked into qiro.exe and the DLLs.
