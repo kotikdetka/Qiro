@@ -25,8 +25,7 @@
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Organization", "@id": "https://qirogram.com/#org", "name": "Qiro", "url": "https://qirogram.com/", "logo": "https://qirogram.com/logo.png", "sameAs": ["https://github.com/kotikdetka/Qiro"]}, {"@type": "WebSite", "@id": "https://qirogram.com/#site", "name": "Qiro", "alternateName": ["Qirogram", "Киро"], "url": "https://qirogram.com/", "inLanguage": "ru", "publisher": {"@id": "https://qirogram.com/#org"}}, {"@type": "SoftwareApplication", "name": "Qiro", "description": "Бесплатный клиент Telegram для компьютера с открытым кодом. Ответы в поле ввода, команды через точку, скачивание видео по ссылке, режим стримера и приватный режим.", "url": "https://qirogram.com/", "image": "https://qirogram.com/og.png", "applicationCategory": "CommunicationApplication", "operatingSystem": "Windows 10, Windows 11, macOS, Linux", "downloadUrl": "https://github.com/kotikdetka/Qiro/releases/latest", "license": "https://github.com/kotikdetka/Qiro/blob/main/LICENSE", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "RUB"}, "publisher": {"@id": "https://qirogram.com/#org"}}]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Manrope:wght@400;500;600;700&amp;display=swap">
-<link rel="stylesheet" href="icons.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;display=swap">
 <link rel="stylesheet" href="styles.css">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js">
 <script>document.documentElement.classList.add("js")</script>
@@ -35,28 +34,12 @@
 <a class="skip" href="#main">К содержимому</a>
 <canvas id="laptop" aria-hidden="true"></canvas>
 
-<div id="scr" aria-hidden="true">
-  <div id="app">
-    <div class="tb"><i></i><i></i><i></i></div>
-    <div class="side">
-      <div class="sh"><i class="bg"></i><span class="sp"><i class="ic search"></i>Поиск</span></div>
-      <div class="lst"><i id="aPill"></i><div id="aList"></div></div>
-    </div>
-    <div class="main">
-      <div class="hd"><span class="ht"><b id="aTitle"></b><i class="ic mute"></i><small id="aStatus"></small></span><i class="ic search"></i><i class="ic panel"></i><i class="ic more"></i></div>
-      <div class="ms"><span class="dy">Сегодня</span><div id="aMsgs"></div></div>
-      <div id="aToast"></div>
-      <div class="cm"><i class="rn"><i class="ic clip"></i></i><div id="aField"><p><span id="aDraft"></span><i class="cr-t"></i><span id="aAnswer"></span></p><i class="ic smile"></i></div><i class="rn" id="aAct"><i class="ic mic"></i><i class="ic send"></i></i></div>
-    </div>
-    <div id="aOver"></div>
-    <div id="aPop"><span class="av g6">А</span><p><b>Аня</b><small></small></p></div>
-  </div>
-</div>
+<div id="scr" aria-hidden="true"><div id="view"><img src="shots/welcome.webp" alt="" width="1120" height="700"></div></div>
 
 <header class="top">
   <a class="brand" href="#welcome"><img src="logo.svg" alt="" width="34" height="34">Qiro</a>
   <nav aria-label="Разделы">
-    <a href="#compare" data-tab="compare">Сравнение</a>
+    <a href="#compare" data-tab="compare" class="narrow">Сравнение</a>
     <a href="#early" data-tab="early" class="wide">Ранний доступ</a>
     <a href="#faq" data-tab="faq">Вопросы</a>
     <a href="https://github.com/kotikdetka/Qiro" class="wide">GitHub</a>
@@ -80,94 +63,86 @@
 
 <section class="step" id="inline" aria-labelledby="inline-h">
   <div class="copy">
-    <div class="progress" aria-hidden="true"></div>
     <h2 id="inline-h">Ответы прямо в&nbsp;поле ввода</h2>
     <p>Посчитает пример, переведёт единицы и время. Tab вставит ответ в сообщение.</p>
     <dl class="vs">
       <div class="no"><dt>Telegram Desktop</dt><dd>Отправит <code>2+2*3</code> как текст</dd></div>
       <div class="yes"><dt>Qiro</dt><dd>Покажет <code>8</code> ещё до отправки</dd></div>
     </dl>
-    <div class="actions"><a class="btn" href="#commands">Дальше</a><a class="btn-ghost" href="#welcome">Назад</a></div>
+    <div class="actions"><a class="btn" href="#commands">Дальше</a><a class="btn-ghost back" href="#welcome">Назад</a></div>
   </div>
 </section>
 
 <section class="step" id="commands" aria-labelledby="commands-h">
   <div class="copy">
-    <div class="progress" aria-hidden="true"></div>
     <h2 id="commands-h">Команды через точку</h2>
     <p>Напишите команду в чате и нажмите Enter. Собеседник её не увидит.</p>
     <dl class="vs">
       <div class="no"><dt>Telegram Desktop</dt><dd>Отправит <code>.mute 2h</code> собеседнику</dd></div>
       <div class="yes"><dt>Qiro</dt><dd>Выключит звук на два часа</dd></div>
     </dl>
-    <div class="actions"><a class="btn" href="#links">Дальше</a><a class="btn-ghost" href="#inline">Назад</a></div>
+    <div class="actions"><a class="btn" href="#links">Дальше</a><a class="btn-ghost back" href="#inline">Назад</a></div>
   </div>
 </section>
 
 <section class="step" id="links" aria-labelledby="links-h">
   <div class="copy">
-    <div class="progress" aria-hidden="true"></div>
     <h2 id="links-h">Видео по&nbsp;ссылке</h2>
     <p>TikTok, Instagram, YouTube, X, VK, Pinterest, SoundCloud и Twitch.</p>
     <dl class="vs">
       <div class="no"><dt>Telegram Desktop</dt><dd>Отправит только ссылку</dd></div>
       <div class="yes"><dt>Qiro</dt><dd>Скачает видео или звук и приложит к сообщению</dd></div>
     </dl>
-    <div class="actions"><a class="btn" href="#streamer">Дальше</a><a class="btn-ghost" href="#commands">Назад</a></div>
+    <div class="actions"><a class="btn" href="#streamer">Дальше</a><a class="btn-ghost back" href="#commands">Назад</a></div>
   </div>
 </section>
 
 <section class="step" id="streamer" aria-labelledby="streamer-h">
   <div class="copy">
-    <div class="progress" aria-hidden="true"></div>
     <h2 id="streamer-h">Режим стримера</h2>
     <p>Показывайте экран и не думайте, что на нём видно.</p>
     <dl class="vs">
       <div class="no"><dt>Telegram Desktop</dt><dd>Прячет текст уведомлений, остальное видно</dd></div>
       <div class="yes"><dt>Qiro</dt><dd>Скрывает номер, имя пользователя, уведомления и само окно от захвата</dd></div>
     </dl>
-    <div class="actions"><a class="btn" href="#privacy">Дальше</a><a class="btn-ghost" href="#links">Назад</a></div>
+    <div class="actions"><a class="btn" href="#privacy">Дальше</a><a class="btn-ghost back" href="#links">Назад</a></div>
   </div>
 </section>
 
 <section class="step" id="privacy" aria-labelledby="privacy-h">
   <div class="copy">
-    <div class="progress" aria-hidden="true"></div>
     <h2 id="privacy-h">Приватный режим</h2>
     <p>Одно нажатие закрывает номер, время захода, фото и звонки. Второе возвращает всё как было.</p>
     <dl class="vs">
       <div class="no"><dt>Telegram Desktop</dt><dd>Каждая настройка отдельно</dd></div>
       <div class="yes"><dt>Qiro</dt><dd>Всё одним переключателем</dd></div>
     </dl>
-    <div class="actions"><a class="btn" href="#compare">Дальше</a><a class="btn-ghost" href="#streamer">Назад</a></div>
+    <div class="actions"><a class="btn" href="#compare">Дальше</a><a class="btn-ghost back" href="#streamer">Назад</a></div>
   </div>
 </section>
 
 <section class="step" id="compare" aria-labelledby="compare-h">
   <div class="copy">
-    <div class="progress" aria-hidden="true"></div>
     <h2 id="compare-h">Чего нет в&nbsp;Telegram</h2>
     <table class="cmp">
       <thead><tr><td></td><th scope="col">Telegram</th><th scope="col">Qiro</th></tr></thead>
       <tbody><tr><th scope="row">Ответы в поле ввода</th><td class="no"><span class="vh">нет</span></td><td class="yes"><span class="vh">есть</span></td></tr><tr><th scope="row">Команды через точку</th><td class="no"><span class="vh">нет</span></td><td class="yes"><span class="vh">есть</span></td></tr><tr><th scope="row">Скачивание видео по ссылке</th><td class="no"><span class="vh">нет</span></td><td class="yes"><span class="vh">есть</span></td></tr><tr><th scope="row">Режим стримера</th><td class="no"><span class="vh">нет</span></td><td class="yes"><span class="vh">есть</span></td></tr><tr><th scope="row">Приватный режим одним нажатием</th><td class="no"><span class="vh">нет</span></td><td class="yes"><span class="vh">есть</span></td></tr><tr><th scope="row">Пинг дата-центров</th><td class="no"><span class="vh">нет</span></td><td class="yes"><span class="vh">есть</span></td></tr><tr><th scope="row">Выбрать сообщений за раз</th><td>100</td><td>3000</td></tr></tbody>
     </table>
     <p class="note">Сравнение с Telegram Desktop 7.6, декабрь 2026.</p>
-    <div class="actions"><a class="btn" href="#install">Дальше</a><a class="btn-ghost" href="#privacy">Назад</a></div>
+    <div class="actions"><a class="btn" href="#install">Дальше</a><a class="btn-ghost back" href="#privacy">Назад</a></div>
   </div>
 </section>
 
 <section class="step" id="install" aria-labelledby="install-h">
   <div class="copy">
-    <div class="progress" aria-hidden="true"></div>
     <h2 id="install-h">Установка за минуту</h2>
-    <p>Выберите систему, скачайте файл и войдите в свой аккаунт.</p>
     <div class="seg" role="group" aria-label="Система">
       <button type="button" data-os="win" aria-pressed="true">Windows</button>
       <button type="button" data-os="mac" aria-pressed="false">macOS</button>
       <button type="button" data-os="linux" aria-pressed="false">Linux</button>
     </div>
     <ol class="how" id="installHow"></ol>
-    <div class="actions"><a class="btn" id="installBtn" href="https://github.com/kotikdetka/Qiro/releases/latest">Скачать</a><a class="btn-ghost" href="#compare">Назад</a></div>
+    <div class="actions"><a class="btn" id="installBtn" href="https://github.com/kotikdetka/Qiro/releases/latest">Скачать</a><a class="btn-ghost back" href="#compare">Назад</a></div>
     <p class="note" id="installFile">Все файлы есть на странице выпуска.</p>
   </div>
 </section>
@@ -220,6 +195,16 @@
 </section>
 
 </main>
+
+<nav class="rail" aria-label="Возможности Qiro">
+  <a href="#inline" data-tab="inline">Ответы</a>
+  <a href="#commands" data-tab="commands">Команды</a>
+  <a href="#links" data-tab="links">Видео по ссылке</a>
+  <a href="#streamer" data-tab="streamer">Режим стримера</a>
+  <a href="#privacy" data-tab="privacy">Приватный режим</a>
+  <a href="#compare" data-tab="compare">Сравнение с Telegram</a>
+  <a href="#install" data-tab="install">Установка</a>
+</nav>
 
 <script src="demo.js" defer></script>
 <script src="app.js" defer></script>

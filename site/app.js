@@ -9,8 +9,7 @@
   const story = steps.filter((s) => s.id !== "faq" && s.id !== "early");
   const byId = (id) => steps.find((s) => s.id === id);
 
-  const onEnter = new Map(); // step -> what its scene is given
-  const tabs = [...document.querySelectorAll(".top [data-tab]")];
+  const tabs = [...document.querySelectorAll("[data-tab]")];
 
   // --- step switching ---
   let current = null, leaving = null, leaveTimer = 0;
@@ -30,7 +29,7 @@
     current.classList.add("on");
     current.scrollTop = 0;
     document.documentElement.classList.toggle("at-faq", id === "faq");
-    QiroDemo.play(id, onEnter.get(id)?.());
+    QiroDemo.play(id);
     tabs.forEach((t) => { if (t.dataset.tab === id) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current"); });
     if (!first) history.replaceState(null, "", `#${id}`);
     document.dispatchEvent(new CustomEvent("qiro:step", { detail: { id, index: steps.indexOf(current) } }));
@@ -52,28 +51,23 @@
     if (e.key === "ArrowLeft" && i > 0) go(story[i - 1].id);
   });
 
-  // progress pills and staggered copy
-  const feat = story.slice(1);
-  feat.forEach((st, k) => {
-    const p = $(".progress", st);
-    if (p) p.innerHTML = feat.map((_, j) => `<span${j === k ? ' class="on"' : ""}></span>`).join("");
-  });
+  // staggered copy
   steps.forEach((st) => [...$(".copy", st).children].forEach((c, i) => c.style.setProperty("--i", i)));
 
   // --- install helper ---
   const OS = {
     win: { asset: "qiro-windows-x86_64-setup.exe", label: "для Windows", steps: [
-      "Скачайте установщик: чёрная кнопка на этой странице.",
+      "Скачайте установщик.",
       "Запустите файл. Если Windows покажет синее окно, нажмите «Подробнее», затем «Выполнить в любом случае».",
       "Откройте Qiro и войдите: по QR-коду с телефона или по номеру.",
       "Готово. Обновления Qiro будет ставить сам." ] },
     mac: { asset: "qiro-macos-aarch64.dmg", label: "для Mac", steps: [
-      "Скачайте образ: чёрная кнопка на этой странице. Нужен Mac на Apple Silicon.",
+      "Скачайте образ. Нужен Mac на Apple Silicon.",
       "Перетащите Qiro в «Программы».",
       "Первый раз откройте через правый щелчок и «Открыть»: сборка не подписана сертификатом Apple.",
       "Войдите по QR-коду с телефона или по номеру." ] },
     linux: { asset: "qiro-linux-x86_64-bundle.tar.gz", label: "для Linux", steps: [
-      "Скачайте архив: чёрная кнопка на этой странице. Для ARM есть сборка aarch64 на странице выпуска.",
+      "Скачайте архив. Для ARM есть сборка aarch64 на странице выпуска.",
       "Распакуйте его в удобную папку.",
       "Запустите qiro из распакованной папки.",
       "Войдите по QR-коду с телефона или по номеру." ] },
@@ -96,9 +90,7 @@
     btn.textContent = `Скачать ${o.label}`;
     file.textContent = sizes[o.asset] ? `${o.asset}, ${mb(sizes[o.asset])}` : o.asset;
     how.replaceChildren(...o.steps.map((t) => { const li = document.createElement("li"); li.textContent = t; return li; }));
-    if (current && current.id === "install") QiroDemo.play("install", o);
   };
-  onEnter.set("install", () => OS[os]);
   document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => showOs(b.dataset.os)));
   hero.href = assetUrl(os);
   hero.textContent = `Скачать ${OS[os].label}`;
@@ -114,7 +106,7 @@
     macTag = d.mac_tag;
     btn.href = hero.href = assetUrl(os);
     if (sizes["qiro-linux-x86_64.AppImage"])
-      OS.linux.steps[0] = "Скачайте архив: чёрная кнопка на этой странице. Есть и AppImage, один файл без установки, но обновлять его нужно вручную. Он и сборки для ARM лежат на странице выпуска.";
+      OS.linux.steps[0] = "Скачайте архив. Есть и AppImage, один файл без установки, но обновлять его нужно вручную. Он и сборки для ARM лежат на странице выпуска.";
     const o = OS[os];
     if (sizes[o.asset]) file.textContent = `${o.asset}, ${mb(sizes[o.asset])}`;
   }).catch(() => { /* the static links still work */ });

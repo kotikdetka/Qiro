@@ -180,11 +180,11 @@ const run = async () => {
         const x = (k.x - KX) * S, y = (k.z - KZ) * S, w = k.w * S, h = k.d * S, two = k.label.split(" ");
         if (k.label === "win") { for (const [i, j] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) g.fillRect(x + i * 17 + 1.5, y + j * 17 + 1.5, 14, 14); }
         else if (two.length === 2 && two[0]) {
-          g.font = "500 42px Inter, system-ui, sans-serif"; g.fillText(two[0], x - w * .2, y - h * .19);
-          g.globalAlpha = .82; g.font = "500 36px Inter, system-ui, sans-serif"; g.fillText(two[1], x + w * .2, y + h * .2); g.globalAlpha = 1;
+          g.font = "500 42px Manrope, system-ui, sans-serif"; g.fillText(two[0], x - w * .2, y - h * .19);
+          g.globalAlpha = .82; g.font = "500 36px Manrope, system-ui, sans-serif"; g.fillText(two[1], x + w * .2, y + h * .2); g.globalAlpha = 1;
         } else if (k.label.trim()) {
           const word = k.label.length > 1;
-          g.font = `500 ${word ? 29 : 36}px Inter, system-ui, sans-serif`;
+          g.font = `500 ${word ? 29 : 36}px Manrope, system-ui, sans-serif`;
           const left = word && k.w > KEY * 1.3, right = left && k.x > 0;
           g.textAlign = right ? "right" : left ? "left" : "center";
           g.fillText(k.label, right ? x + w / 2 - 20 : left ? x - w / 2 + 20 : x, left ? y + h * .24 : y);
@@ -265,7 +265,7 @@ const run = async () => {
     laptop.updateMatrixWorld();
 
     // the area the laptop has: right of the text, or above it on a phone
-    const area = wide ? { x: vw * .385, y: 56, w: vw * .6, h: vh - 76 } : { x: 0, y: 56, w: vw, h: vh * .38 - 60 };
+    const area = wide ? { x: vw * .385, y: 56, w: vw * .6, h: vh - 120 } : { x: 0, y: 56, w: vw, h: vh * .38 - 60 };
     // on a low, wide window the height is what limits it
     const width = Math.min(area.w * pose.fit, (area.h * (wide ? .84 : .98)) * 1.6 * Math.min(1, pose.fit + .06));
     const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
