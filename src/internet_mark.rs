@@ -67,7 +67,8 @@ pub(crate) fn mark(path: &Path) {
 #[cfg(not(any(windows, target_os = "macos")))]
 pub(crate) fn mark(_path: &Path) {}
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
+#[cfg(windows)]
 mod tests {
     use super::*;
 
