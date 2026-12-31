@@ -11,6 +11,7 @@ mod feed_demo;
 mod ghost_page;
 pub(in crate::ui) mod kept_box;
 pub(in crate::ui) mod link_box;
+pub(in crate::ui) mod link_send;
 mod streamer_page;
 mod tools_page;
 pub(in crate::ui) use tools_page::DcPing;
@@ -126,10 +127,7 @@ fn noted(card: AnyElement, note: &'static str, cx: &App) -> AnyElement {
 impl QiroApp {
     /// The signed-in account's key for Private mode.
     fn extras_account(&self) -> Option<String> {
-        self.live
-            .as_ref()
-            .and_then(|live| live.driver.session.my_user_id)
-            .map(|id| id.to_string())
+        self.session()?.my_user_id.map(|id| id.to_string())
     }
 
     pub(in crate::ui) fn private_mode_on(&self) -> bool {

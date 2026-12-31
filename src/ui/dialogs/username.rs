@@ -1,4 +1,5 @@
 use super::super::app::QiroApp;
+use super::super::message_text::looks_like_emoji;
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::*;
 use qiro::ids::ChatId;
@@ -30,20 +31,32 @@ impl UsernameDialog {
             TextareaState::new(window, cx)
                 .placeholder(placeholder)
                 .auto_grow(1, 1)
-                .submit_on_enter(false)
+                .submit_on_enter(true)
         });
         input.update(cx, |input, cx| {
             input.set_value(current, window, cx);
         });
-        if matches!(kind, TextPromptKind::CustomTitle { .. }) {
-            // The length counter follows every keystroke.
-            cx.subscribe(&input, |_this, _, event: &InputEvent, cx| {
-                if matches!(event, InputEvent::Change) {
-                    cx.notify();
+        let tag = matches!(kind, TextPromptKind::CustomTitle { .. });
+        cx.subscribe_in(
+            &input,
+            window,
+            move |this, input, event: &InputEvent, window, cx| {
+                match event {
+                    InputEvent::Change if tag => {
+                        let typed = input.read(cx).value().to_string();
+                        let allowed = qiro::admin_extras::allowed_tag(&typed, looks_like_emoji);
+                        if allowed != typed {
+                            input.update(cx, |input, cx| input.set_value(allowed, window, cx));
+                        }
+                        // The example message and the counter follow the text.
+                        cx.notify();
+                    }
+                    InputEvent::PressEnter { .. } => this.submit_username_dialog(cx),
+                    _ => {}
                 }
-            })
-            .detach();
-        }
+            },
+        )
+        .detach();
         Self {
             kind,
             input,

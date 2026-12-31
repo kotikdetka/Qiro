@@ -1,16 +1,20 @@
 //! Qiro's "Deleted" (mokaGram `history.save_deleted` / `save_edited`):
 //! messages other people delete stay in the chat, marked, and a copy is
 //! kept; edits keep the text each message had before. The copies live in
-//! `kept_history.json` under the app data root (isolated in demos), and
-//! are dropped after `keep_days`.
+//! `kept_history.bin` under the app data root (isolated in demos), sealed
+//! by `crate::history_vault`, and are dropped after `keep_days`.
 #![deny(clippy::indexing_slicing)]
 
 use crate::telegram::envelope::MessageSender;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::PathBuf;
 use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
+
+const FILE: &str = "kept_history.bin";
+/// The readable file versions up to 2026.1230.74 kept.
+const PLAIN_FILE: &str = "kept_history.json";
 
 /// The Deleted switches, in `chat_prefs.json`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -128,21 +132,53 @@ pub fn revision() -> u64 {
 }
 
 fn path() -> Option<PathBuf> {
-    crate::settings::safe_app_root().map(|root| root.join("kept_history.json"))
+    crate::settings::safe_app_root().map(|root| root.join(FILE))
 }
 
 fn edit_key(chat_id: i64, message_id: i64) -> String {
     format!("{chat_id}:{message_id}")
 }
 
-fn load() -> Stored {
+fn seal(stored: &Stored) -> Option<Vec<u8>> {
+    crate::history_vault::seal(FILE, &serde_json::to_vec(stored).ok()?)
+}
+
+/// `None` while the files are sealed: no account has connected yet.
+fn load() -> Option<Stored> {
     if !PERSIST.load(Ordering::SeqCst) {
-        return Stored::default();
+        return Some(Stored::default());
     }
-    path()
-        .and_then(|path| crate::settings::read_with_pending(&path).ok())
+    let Some(path) = path() else {
+        return Some(Stored::default());
+    };
+    if !crate::history_vault::is_open() {
+        return None;
+    }
+    let mut stored = crate::settings::read_with_pending(&path)
+        .ok()
+        .and_then(|sealed| crate::history_vault::unseal(FILE, &sealed))
         .and_then(|bytes| serde_json::from_slice::<Stored>(&bytes).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    // The readable file goes only once its copies are sealed on disk.
+    let plain = path.with_file_name(PLAIN_FILE);
+    if let Ok(bytes) = std::fs::read(&plain)
+        && let Ok(old) = serde_json::from_slice::<Stored>(&bytes)
+    {
+        stored.take_in(old);
+        if let Some(sealed) = seal(&stored)
+            && crate::settings::write_bytes_atomic(&path, &sealed).is_ok()
+        {
+            let _ = std::fs::remove_file(&plain);
+        }
+    }
+    Some(stored)
+}
+
+/// The files can be opened from now on: read them, so what an earlier
+/// version left readable is sealed.
+pub(crate) fn opened() {
+    let _ = read(|_| ());
+    REVISION.fetch_add(1, Ordering::Relaxed);
 }
 
 /// Run `f` on the store, then prune old copies and write it out.
@@ -150,7 +186,12 @@ fn change(now: i32, f: impl FnOnce(&mut Stored)) {
     let Ok(mut guard) = STORE.write() else {
         return;
     };
-    let stored = guard.get_or_insert_with(load);
+    if guard.is_none() {
+        *guard = load();
+    }
+    let Some(stored) = guard.as_mut() else {
+        return;
+    };
     f(stored);
     let days = KEEP_DAYS.load(Ordering::Relaxed);
     if days > 0 {
@@ -164,8 +205,11 @@ fn change(now: i32, f: impl FnOnce(&mut Stored)) {
     REVISION.fetch_add(1, Ordering::Relaxed);
     if PERSIST.load(Ordering::SeqCst)
         && let Some(path) = path()
+        // With no key an emptied store still empties its file.
+        && let Some(bytes) = seal(stored)
+            .or_else(|| (*stored == Stored::default()).then(Vec::new))
     {
-        crate::settings::write_json_deferred(&path, &*stored);
+        crate::settings::write_bytes_deferred(&path, bytes);
     }
 }
 
@@ -178,7 +222,10 @@ fn read<T>(f: impl FnOnce(&Stored) -> T) -> Option<T> {
     let Ok(mut guard) = STORE.write() else {
         return None;
     };
-    Some(f(guard.get_or_insert_with(load)))
+    if guard.is_none() {
+        *guard = load();
+    }
+    guard.as_ref().map(f)
 }
 
 /// Qiro asked TDLib to delete these: they leave the chat for real.
@@ -219,6 +266,34 @@ pub fn should_keep(copy: &KeptCopy, is_outgoing: bool) -> bool {
 }
 
 impl Stored {
+    /// Add what `old` kept and this does not have.
+    fn take_in(&mut self, old: Stored) {
+        let id = |copy: &KeptCopy| (copy.chat_id, copy.message_id);
+        let known: HashSet<_> = self.deleted.iter().map(id).collect();
+        let new = old.deleted.into_iter();
+        self.deleted
+            .extend(new.filter(|copy| !known.contains(&id(copy))));
+        self.deleted.sort_by_key(|copy| copy.at);
+        for (message, versions) in old.edits {
+            let kept = self.edits.entry(message).or_default();
+            for version in versions {
+                if !kept.contains(&version) {
+                    kept.push(version);
+                }
+            }
+            kept.sort_by_key(|copy| copy.at);
+        }
+        for (chat, at) in old.cleared {
+            let kept = self.cleared.entry(chat).or_insert(at);
+            *kept = (*kept).max(at);
+        }
+        for days in old.cleared_days {
+            if !self.cleared_days.contains(&days) {
+                self.cleared_days.push(days);
+            }
+        }
+    }
+
     fn outlives_clear(&self, copy: &KeptCopy) -> bool {
         self.cleared
             .get(&copy.chat_id)
@@ -361,7 +436,15 @@ pub fn remove_deleted(chat_id: i64, message_id: i64, now: i32) {
 
 /// Drop every kept copy and what was seen of other messages.
 pub fn clear(now: i32) {
-    change(now, |stored| *stored = Stored::default());
+    if let Ok(mut store) = STORE.write() {
+        *store = Some(Stored::default());
+    }
+    change(now, |_| {});
+    if persists()
+        && let Some(path) = path()
+    {
+        let _ = std::fs::remove_file(path.with_file_name(PLAIN_FILE));
+    }
     crate::seen_messages::clear();
 }
 

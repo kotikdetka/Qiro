@@ -21,6 +21,17 @@ pub(super) const MAYA: i64 = 52;
 pub(super) const PHOTO_CHANNEL: i64 = 56;
 const STEP: i64 = 1_048_576;
 
+/// The hikers' chat muted for two hours.
+pub(super) fn mute_hikers(session: &mut Session, sink: &Arc<MemorySink>, seq: &AtomicU64) {
+    let sink: Arc<dyn DiagnosticSink> = sink.clone();
+    let json = format!(
+        r#"{{"@type":"updateChatNotificationSettings","chat_id":{HIKERS},"notification_settings":{{"@type":"chatNotificationSettings","use_default_mute_for":false,"mute_for":7200,"use_default_sound":true,"sound_id":"0","use_default_show_preview":true,"show_preview":true}}}}"#
+    );
+    if let Some(owned) = copy_and_parse(&json, seq, &sink) {
+        session.apply(owned);
+    }
+}
+
 /// Which conversation the scene opens.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Scene {
@@ -789,7 +800,13 @@ pub(super) fn apply_ready_showcase(
         jsons.extend(super::showcase_polls_demo::poll_gallery(now));
     }
 
+    let russian = super::showcase_ru::wanted();
     for json in jsons {
+        let json = if russian {
+            super::showcase_ru::translate(json)
+        } else {
+            json
+        };
         if let Some(owned) = copy_and_parse(&json, seq, &dyn_sink) {
             session.apply(owned);
         }

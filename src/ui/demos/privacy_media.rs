@@ -259,6 +259,8 @@ impl QiroApp {
             _ => sc::Scene::Hikers,
         };
         if let Some(session) = self.demo_session.as_mut() {
+            // Private mode is per account, so its switch needs one.
+            session.my_user_id.get_or_insert(777);
             self.demo_ui.seq.store(session.last_seq, Ordering::SeqCst);
             sc::apply_ready_showcase(session, &self.demo_ui.sink, &self.demo_ui.seq, scene);
         }
@@ -302,12 +304,29 @@ impl QiroApp {
             "accent" => {
                 self.appearance.accent_rgb = 0x8b5cf6;
             }
+            "streamer" => {
+                self.chat_prefs.streamer.enabled = true;
+                qiro::streamer::apply(self.chat_prefs.streamer);
+                self.open_settings(None, cx);
+                self.show_settings_sub(crate::ui::settings_window::SubPage::ExtrasStreamer, cx);
+            }
+            // What `.mute 2h` leaves once Telegram has answered.
+            "muted" => {
+                if let Some(session) = self.demo_session.as_mut() {
+                    sc::mute_hikers(session, &self.demo_ui.sink, &self.demo_ui.seq);
+                }
+            }
             "calls" => self.demo_showcase_calls(),
             "contacts" => self.demo_showcase_contacts(),
             _ => {}
         }
         // The README captures carry no debug caption.
         self.connection.clear_note();
+        if view == "muted" {
+            self.set_note(crate::ui::status_note::StatusNote::silent(qiro::lang::tr(
+                qiro::lang::keys::BOX_DONE,
+            )));
+        }
     }
 
     fn demo_ready_text_entities(&mut self, _window: &mut Window, _cx: &mut Context<Self>) {

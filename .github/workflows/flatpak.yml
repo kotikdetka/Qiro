@@ -66,7 +66,7 @@ jobs:
       TAG: ${{ inputs.tag }}
       ARTIFACT: ${{ inputs.artifact }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # The image ships its runtimes in a lower overlayfs layer. When Flathub
       # has a newer build, flatpak-builder updates them, and renaming a
@@ -79,7 +79,7 @@ jobs:
           mv /var/lib/flatpak.copy /var/lib/flatpak
           flatpak list --runtime --columns=ref
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: env.ARTIFACT != ''
         with:
           name: ${{ env.ARTIFACT }}
@@ -99,7 +99,7 @@ jobs:
           [[ "${{ github.event_name }}" == pull_request ]] && net=(--no-net)
           appstreamcli validate --strict "${net[@]}" --explain "assets/linux/$APP_ID.metainfo.xml"
 
-      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6.8
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6.8
         with:
           manifest-path: ${{ env.MANIFEST }}
           arch: ${{ matrix.arch }}
@@ -159,8 +159,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ inputs.tag }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: qiro-flatpak-*
           merge-multiple: true
@@ -169,13 +169,13 @@ jobs:
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: bash scripts/release-sign-updates.sh bundles "${TAG#v}" qiro-linux-x86_64.flatpak qiro-linux-aarch64.flatpak
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: qiro-flatpak-signatures
           path: bundles/*.sig
           if-no-files-found: error
       - name: Attest the bundles
-        uses: actions/attest-build-provenance@v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: bundles/*.flatpak
       - name: Attach the bundles to the draft

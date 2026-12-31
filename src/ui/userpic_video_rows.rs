@@ -1,8 +1,8 @@
-//! Where video userpics play ([`super::userpic_videos`]): the userpic
-//! beside a user's messages and a private chat's row in the chat list,
-//! the places tdesktop calls `validateVideoUserpic` (history_inner_widget,
-//! history_view_list_widget, dialogs_inner_widget). The chat header and
-//! search results keep the still, as in tdesktop.
+//! The video userpics their slice's animation layer draws
+//! ([`super::userpic_videos`]): beside a sender's messages and in the chat
+//! list's rows, the places tdesktop calls `validateVideoUserpic`
+//! (history_inner_widget, history_view_list_widget, dialogs_inner_widget).
+//! Every other avatar plays by itself ([`super::playing_avatar`]).
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
@@ -10,20 +10,20 @@ use super::history_row::{RowChrome, SenderAvatar};
 use super::userpic_videos::{Surface, UserpicFrame};
 use gpui_kit::*;
 use qiro::ids::{ChatId, FileId};
-use qiro::state::UserpicVideo;
+use qiro::state::{ChatSummary, PhotoOwner, UserpicVideo};
 use qiro::telegram::envelope::{ChatKind, MessageSender};
 
 /// The userpic's side beside messages (`message_chrome`).
 pub(super) const HISTORY_USERPIC: f32 = 32.;
 
 impl QiroApp {
-    /// `user_id`'s playing clip on `surface`, `size` pt;
-    /// `None` keeps the still. A clip still unknown asks for the user's
+    /// `owner`'s playing clip on `surface`, `size` pt;
+    /// `None` keeps the still. A clip still unknown asks for the owner's
     /// full info; one not downloaded yet downloads.
     pub(super) fn userpic_frame(
         &self,
         surface: Surface,
-        user_id: i64,
+        owner: PhotoOwner,
         size: f32,
         cx: &mut Context<Self>,
     ) -> Option<UserpicFrame> {
@@ -31,10 +31,10 @@ impl QiroApp {
             return None;
         }
         let session = self.session()?;
-        let clip = match session.userpic_video(user_id) {
+        let clip = match session.userpic_video(owner) {
             UserpicVideo::Still => return None,
             UserpicVideo::Unknown => {
-                self.defer_userpic_fetch(UserpicFetch::FullInfo(user_id), cx);
+                self.defer_userpic_fetch(UserpicFetch::FullInfo(owner), cx);
                 return None;
             }
             UserpicVideo::Clip(clip) => clip,
@@ -54,7 +54,7 @@ impl QiroApp {
         };
         let roots = self.media_display_roots();
         let videos = &self.players.userpic_videos;
-        let key = (surface, user_id);
+        let key = (surface, super::playing_avatar::owner_key(owner));
         let player = videos.frame(
             key,
             clip,
@@ -65,14 +65,19 @@ impl QiroApp {
         Some(UserpicFrame::new(videos.clone(), key, player))
     }
 
-    fn defer_userpic_fetch(&self, fetch: UserpicFetch, cx: &mut Context<Self>) {
+    pub(super) fn defer_userpic_fetch(&self, fetch: UserpicFetch, cx: &mut Context<Self>) {
         self.defer_screen(cx, move |this, _| {
             let Some(live) = this.live.as_mut() else {
                 return;
             };
             let _ = match fetch {
-                UserpicFetch::FullInfo(user_id) => live.driver.fetch_userpic_full_info(user_id),
-                UserpicFetch::Clip(file_id) => live.driver.download_file(file_id, 1),
+                UserpicFetch::FullInfo(PhotoOwner::User(user_id)) => {
+                    live.driver.fetch_userpic_full_info(user_id).map(drop)
+                }
+                UserpicFetch::FullInfo(PhotoOwner::Chat(chat_id)) => {
+                    live.driver.fetch_userpic_chat_info(chat_id)
+                }
+                UserpicFetch::Clip(file_id) => live.driver.download_file(file_id, 1).map(drop),
             };
         });
     }
@@ -85,32 +90,33 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) -> Option<SenderAvatar> {
         let (name, photo) = chrome.sender_avatar.clone()?;
-        let video = match sender {
-            Some(MessageSender::User { user_id }) if !name.is_empty() => {
-                let surface = self.history_userpic_surface();
-                self.userpic_frame(surface, user_id, HISTORY_USERPIC, cx)
-            }
-            _ => None,
-        };
+        let owner = sender.map(|sender| match sender {
+            MessageSender::User { user_id } => PhotoOwner::User(user_id),
+            MessageSender::Chat { chat_id } => PhotoOwner::Chat(ChatId(chat_id)),
+        });
+        let video = owner.filter(|_| !name.is_empty()).and_then(|owner| {
+            let surface = self.history_userpic_surface();
+            self.userpic_frame(surface, owner, HISTORY_USERPIC, cx)
+        });
         Some(SenderAvatar { name, photo, video })
     }
 
-    /// A chat-list row's clip: a private chat's user, except Saved
-    /// Messages.
+    /// A chat-list row's clip, except Saved Messages'.
     pub(super) fn chat_row_userpic(
         &self,
-        kind: &ChatKind,
+        chat: &ChatSummary,
         saved: bool,
         size: f32,
         cx: &mut Context<Self>,
     ) -> Option<UserpicFrame> {
-        let ChatKind::Private { user_id } = kind else {
-            return None;
-        };
         if saved {
             return None;
         }
-        self.userpic_frame(Surface::ChatList, user_id.0, size, cx)
+        let owner = match chat.kind {
+            ChatKind::Private { user_id } => PhotoOwner::User(user_id.0),
+            _ => PhotoOwner::Chat(chat.id),
+        };
+        self.userpic_frame(Surface::ChatList, owner, size, cx)
     }
 
     /// The history surface of the window being built: the main window's,
@@ -142,7 +148,14 @@ impl QiroApp {
     /// At the start of every main-window frame: the clips hold still while
     /// no Qiro window is in front, and the main window's while something
     /// covers its chat.
-    pub(super) fn sync_userpic_videos(&self, active: bool, scale: f32, history_drawn: bool) {
+    pub(super) fn sync_userpic_videos(
+        &mut self,
+        active: bool,
+        scale: f32,
+        history_drawn: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.sync_avatar_clips(cx);
         if let Some(session) = self.session() {
             self.players.userpic_videos.own(&session.account);
         }
@@ -152,6 +165,8 @@ impl QiroApp {
             scale,
             history_drawn,
         );
+        // The clips no surface sweeps, playing again.
+        self.players.userpic_videos.arm_timer(cx);
     }
 
     /// At each render of `chat`'s window, its state in place: its clips
@@ -164,7 +179,7 @@ impl QiroApp {
 }
 
 #[derive(Clone, Copy)]
-enum UserpicFetch {
-    FullInfo(i64),
+pub(super) enum UserpicFetch {
+    FullInfo(PhotoOwner),
     Clip(FileId),
 }

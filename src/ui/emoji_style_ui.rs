@@ -667,17 +667,7 @@ fn preview(id: EmojiSetId) -> AnyElement {
             .collect(),
         None => PREVIEW
             .iter()
-            .map(|emoji| {
-                div()
-                    .size(px(PREVIEW_EMOJI))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_size(px(PREVIEW_EMOJI * 0.8))
-                    .line_height(px(PREVIEW_EMOJI))
-                    .child(*emoji)
-                    .into_any_element()
-            })
+            .map(|emoji| system_glyph(emoji).into_any_element())
             .collect(),
     };
     div()
@@ -689,6 +679,29 @@ fn preview(id: EmojiSetId) -> AnyElement {
         .justify_between()
         .children(cells)
         .into_any_element()
+}
+
+/// `emoji` in the system font, whichever set is in use: a bare layout is
+/// painted without the set's pictures.
+fn system_glyph(emoji: &'static str) -> impl IntoElement {
+    let edge = px(PREVIEW_EMOJI);
+    canvas(
+        move |_, window, _| {
+            let run = window.text_style().to_run(emoji.len());
+            window
+                .text_system()
+                .shape_line(emoji.into(), edge * 0.8, &[run], None)
+        },
+        move |bounds, line, window, cx| {
+            let origin = bounds.origin + point((edge - line.width) / 2., px(0.));
+            let painted =
+                LineLayout::paint(&line, origin, edge, TextAlign::Left, None, &[], window, cx);
+            if let Err(error) = painted {
+                log::warn!("emoji preview not painted: {error}");
+            }
+        },
+    )
+    .size(edge)
 }
 
 thread_local! {

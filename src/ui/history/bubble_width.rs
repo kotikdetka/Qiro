@@ -51,6 +51,9 @@ pub(in crate::ui) fn content_for_outer(outer: i32, plain: bool) -> Pixels {
 pub(in crate::ui) struct BubbleRoom {
     room: i32,
     plain: bool,
+    /// What a file row keeps free at the end of its last line for the
+    /// message's time ([`Self::with_time`]).
+    time: i32,
 }
 
 impl BubbleRoom {
@@ -60,7 +63,22 @@ impl BubbleRoom {
         Self {
             room: history.bubble_room(photo, plain),
             plain,
+            time: 0,
         }
+    }
+
+    /// The same room for a file row whose last line carries the message's
+    /// time, `info_width` wide (`Element::skipBlockWidth`).
+    pub(in crate::ui) fn with_time(self, info_width: i32) -> Self {
+        Self {
+            time: skip_block_width(info_width),
+            ..self
+        }
+    }
+
+    /// The end of a file row's last line the time takes.
+    pub(in crate::ui) fn time(self) -> Pixels {
+        px(self.time as f32)
     }
 
     /// A row in a wide history: nothing is narrowed.
@@ -461,7 +479,7 @@ mod tests {
 
     #[test]
     fn a_voice_row_is_as_wide_as_a_full_waveform() {
-        // 60 bars of 5 px, the row's 12 + 10 padding, the 44 px disc and
+        // 100 bars of 3 px, the row's 12 + 10 padding, the 44 px disc and
         // its 11 px skip: 377, as Telegram Desktop; 351 inside the bubble.
         assert_eq!(voice_row_width(40, 30, 0, PLAIN), px(377.));
         assert_eq!(voice_row_width(40, 30, 0, PADDED), px(351.));
@@ -476,17 +494,16 @@ mod tests {
     fn waveform_fills_the_row() {
         let samples: Vec<u8> = (0..100).map(|i| (i % 32) as u8).collect();
         let bars = waveform_bars(&samples, 300);
-        // A bar and its gap take 5 px.
-        assert_eq!(bars.len(), 60);
+        // A bar and its gap take 3 px.
+        assert_eq!(bars.len(), 100);
         assert_eq!(bars[0].left, 0);
-        assert_eq!(bars[59].left, 295);
+        assert_eq!(bars[99].left, 297);
         let tallest = bars.iter().map(|bar| bar.height).max().unwrap();
         assert!(
             tallest <= WAVEFORM_MAX && tallest > WAVEFORM_MAX - 2,
             "{tallest}"
         );
-        // The quietest bar merges samples 0 and 1.
-        assert_eq!(bars[0].height, WAVEFORM_MIN + 1);
+        assert_eq!(bars[0].height, WAVEFORM_MIN);
         // A flat bar sits centred in the band under 1 px of room.
         assert_eq!(
             waveform_bars(&[], 300)[0].top,
@@ -494,15 +511,15 @@ mod tests {
         );
         // Fewer pixels: the samples merge, taking each cell's peak.
         let merged = waveform_bars(&samples, 150);
-        assert_eq!(merged.len(), 30);
-        assert!(merged[0].height >= bars[0].height);
+        assert_eq!(merged.len(), 50);
+        assert!(waveform_bars(&samples, 30)[0].height > bars[0].height);
     }
 
     #[test]
     fn short_and_missing_waveforms_still_fill_the_row() {
-        assert_eq!(waveform_bars(&[4, 16, 28], 300).len(), 60);
+        assert_eq!(waveform_bars(&[4, 16, 28], 300).len(), 100);
         let flat = waveform_bars(&[], 300);
-        assert_eq!(flat.len(), 60);
+        assert_eq!(flat.len(), 100);
         assert!(flat.iter().all(|bar| bar.height == WAVEFORM_MIN));
         assert!(waveform_bars(&[1, 2], 2).is_empty());
     }

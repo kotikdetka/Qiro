@@ -20,6 +20,7 @@ use super::model::{Body, ExportMessage, MediaRef};
 use super::names::Namer;
 use super::settings::{ExportSettings, Skip};
 use crate::json_access::JsonExt;
+use crate::lang::{keys, tr, tr_with, trn};
 use serde_json::{Value, json};
 use std::fs;
 use std::io::{self, BufWriter};
@@ -130,17 +131,27 @@ impl Progress {
     /// One line for the progress box.
     pub fn label(&self) -> String {
         match &self.stage {
-            Stage::Collecting { read: 0 } => "Starting the export…".into(),
-            Stage::Collecting { read } => format!("Reading messages… {read}"),
-            Stage::Written { done, total } => {
-                format!("Saving messages… {done} of {total} · {} files", self.files)
+            Stage::Collecting { read: 0 } => tr(keys::Q_OPS_EXPORT_STARTING).into(),
+            Stage::Collecting { read } => {
+                tr_with(keys::Q_OPS_EXPORT_READING, &[("count", &read.to_string())])
             }
-            Stage::Finished(summary) => format!(
-                "Exported {} messages and {} files",
-                summary.messages, summary.files
+            Stage::Written { done, total } => tr_with(
+                keys::Q_OPS_EXPORT_SAVING,
+                &[
+                    ("done", &done.to_string()),
+                    ("total", &total.to_string()),
+                    ("files", &trn(keys::Q_MEDIA_COUNT_FILES, self.files)),
+                ],
             ),
-            Stage::Failed(reason) => format!("Export failed: {reason}"),
-            Stage::Cancelled => "Export cancelled".into(),
+            Stage::Finished(summary) => tr_with(
+                keys::Q_OPS_EXPORT_DONE,
+                &[
+                    ("messages", &trn(keys::FORUM_MESSAGES, summary.messages)),
+                    ("files", &trn(keys::Q_MEDIA_COUNT_FILES, summary.files)),
+                ],
+            ),
+            Stage::Failed(reason) => tr_with(keys::Q_OPS_EXPORT_FAILED, &[("reason", reason)]),
+            Stage::Cancelled => tr(keys::Q_OPS_EXPORT_CANCELLED).into(),
         }
     }
 

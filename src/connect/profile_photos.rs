@@ -26,6 +26,54 @@ impl<S: JsonSender> ConnectDriver<S> {
         if !self.chats_path_active() {
             return Err(ConnectSendError::InvalidRequest);
         }
+        self.fetch_chat_current_photo(chat_id)?;
+        if matches!(
+            self.session.users_state.chat_photo_history.get(&chat_id.0),
+            Some(ChatPhotosFetch::Loading(_) | ChatPhotosFetch::Loaded { .. })
+        ) {
+            return Ok(());
+        }
+        let extra = self
+            .session
+            .request(RequestPurpose::GetChatPhotoHistory, Some(chat_id));
+        self.session
+            .users_state
+            .chat_photo_history
+            .insert(chat_id.0, ChatPhotosFetch::Loading(extra));
+        let json = search_chat_photos(extra, chat_id, MessageId(0), CHAT_PHOTOS_LIMIT);
+        if let Err(err) = self.send_json_request(extra, &json) {
+            self.session
+                .users_state
+                .chat_photo_history
+                .remove(&chat_id.0);
+            return Err(err);
+        }
+        Ok(())
+    }
+
+    /// The current photo of a chat whose userpic is a video, to learn its
+    /// clip: asked once per photo, so a refusal is not repeated on every
+    /// draw.
+    pub fn fetch_userpic_chat_info(&mut self, chat_id: ChatId) -> Result<(), ConnectSendError> {
+        if !self.chats_path_active() {
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        let photo = self
+            .session
+            .chats
+            .get(&chat_id.0)
+            .and_then(|chat| chat.photo_file_id)
+            .ok_or(ConnectSendError::InvalidRequest)?;
+        let asked = &mut self.session.users_state.chat_userpic_asked;
+        if asked.insert(chat_id.0, photo) == Some(photo) {
+            return Ok(());
+        }
+        self.fetch_chat_current_photo(chat_id)
+    }
+
+    /// The chat's full info, which names its current photo, unless that is
+    /// known or on its way.
+    fn fetch_chat_current_photo(&mut self, chat_id: ChatId) -> Result<(), ConnectSendError> {
         let kind = self
             .session
             .chats
@@ -64,27 +112,6 @@ impl<S: JsonSender> ConnectDriver<S> {
                 }
                 _ => return Err(ConnectSendError::InvalidRequest),
             }
-        }
-        if matches!(
-            self.session.users_state.chat_photo_history.get(&chat_id.0),
-            Some(ChatPhotosFetch::Loading(_) | ChatPhotosFetch::Loaded { .. })
-        ) {
-            return Ok(());
-        }
-        let extra = self
-            .session
-            .request(RequestPurpose::GetChatPhotoHistory, Some(chat_id));
-        self.session
-            .users_state
-            .chat_photo_history
-            .insert(chat_id.0, ChatPhotosFetch::Loading(extra));
-        let json = search_chat_photos(extra, chat_id, MessageId(0), CHAT_PHOTOS_LIMIT);
-        if let Err(err) = self.send_json_request(extra, &json) {
-            self.session
-                .users_state
-                .chat_photo_history
-                .remove(&chat_id.0);
-            return Err(err);
         }
         Ok(())
     }

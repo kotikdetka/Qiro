@@ -24,6 +24,7 @@ use qiro::peer_qr::layout::{
 use qiro::peer_qr::link::countdown_text;
 use qiro::peer_qr::pattern::Rect;
 use qiro::peer_qr::state::{QrAction, QrPanel, QrToast};
+use qiro::peer_qr::theme::ThemeEmoji;
 use std::rc::Rc;
 use std::sync::OnceLock;
 
@@ -79,6 +80,12 @@ pub(super) fn toast_text(toast: &QrToast) -> String {
         QrToast::Copied => tr(keys::GROUP_INVITE_QR_COPIED).into(),
         QrToast::LinkCopied => tr(keys::USERNAME_COPIED).into(),
         QrToast::PictureCopied => tr(keys::Q_EXTRAS_PICTURE_COPIED).into(),
+        QrToast::GifCopied => tr(keys::Q_QR_BOX_GIF_COPIED).into(),
+        QrToast::GifCopyFailed => tr(keys::Q_QR_BOX_GIF_COPY_FAILED).into(),
+        QrToast::SavedTo(path) => tr_with(keys::Q_EXTRAS_SHOT_SAVED, &[("path", path.as_str())]),
+        QrToast::SaveFailed => tr(keys::Q_EXTRAS_SHOT_NOT_SAVED).into(),
+        QrToast::PremiumEmoji => tr(keys::Q_QR_BOX_PREMIUM_EMOJI).into(),
+        QrToast::EmojiNotLoaded => tr(keys::Q_QR_BOX_EMOJI_NOT_LOADED).into(),
     }
 }
 
@@ -100,6 +107,7 @@ impl QiroApp {
         let height = self.qr_panel_height(panel, width);
         let content = match panel {
             QrPanel::Colors => self.qr_colors_panel(view, width, cx).into_any_element(),
+            QrPanel::Emoji if self.qr_is_profile() => self.qr_emoji_picker(view, cx),
             QrPanel::Emoji => self.qr_emoji_panel(view, width, cx).into_any_element(),
             QrPanel::Gifts => self.qr_gifts_panel(view, width, cx),
         };
@@ -272,7 +280,9 @@ impl QiroApp {
                                             .accessibility_label(emoji)
                                             .on_click(cx.listener(move |this, _, _, cx| {
                                                 this.qr_act(
-                                                    QrAction::ToggleEmoji(emoji.to_string()),
+                                                    QrAction::ToggleEmoji(ThemeEmoji::Plain(
+                                                        emoji.to_string(),
+                                                    )),
                                                     cx,
                                                 );
                                             }))

@@ -93,10 +93,8 @@ pub(crate) struct GroupCallUi {
     pub(super) ptt_clock: Instant,
     /// System-wide push-to-talk hook, live only while joined with PTT on.
     pub(super) global_ptt: GlobalPtt,
-    /// Your own microphone level on the mute button: the halo follows
-    /// the driver's level over `LEVEL_ANIMATION_MS` (tdesktop's blobs); it
-    /// holds the level it was last aimed at (`retarget`).
-    pub(super) level_anim: qiro::calls::audio_level::LevelAnimation,
+    /// The waves around the mute button: they follow the driver's level.
+    pub(super) mute_halo: super::group_call_controls::MuteHalo,
     pub(super) panel_scroll: ScrollHandle,
     /// The call whose first page of participants was asked for: TDLib
     /// sends none until `loadGroupCallParticipants`, so the list showed
@@ -408,8 +406,8 @@ pub(crate) enum CallBox {
     Rename(GroupCallTitleDialog),
     /// The call window's Settings box (`group_call_settings.rs`).
     Settings,
-    /// Phase C2f: voice-chat invite picker overlay (contacts list).
-    Invite,
+    /// The invite box (`group_call_invite.rs`).
+    Invite(super::group_call_invite::InviteBox),
     /// "Share Invite Link" box: asked for (it shows once both links are in).
     Share(ShareStage),
     /// A box over the live stream window (`group_call_stream_boxes.rs`).
@@ -466,7 +464,7 @@ impl QiroApp {
     }
 
     pub(super) fn invite_open(&self) -> bool {
-        matches!(self.call_box(), Some(CallBox::Invite))
+        self.invite_box().is_some()
     }
 
     pub(super) fn share_open(&self) -> bool {
@@ -621,10 +619,7 @@ impl GroupCallUi {
             ptt_clock: std::time::Instant::now(),
             global_ptt: GlobalPtt::default(),
             tile_overlays: HashMap::new(),
-            level_anim: qiro::calls::audio_level::LevelAnimation::new(
-                0.0,
-                qiro::calls::audio_level::LEVEL_ANIMATION_MS,
-            ),
+            mute_halo: Default::default(),
             panel_scroll: ScrollHandle::new(),
             first_page_asked: None,
             rows_place: Default::default(),

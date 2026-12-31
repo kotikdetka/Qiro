@@ -538,6 +538,14 @@ pub(crate) fn parse_chat_photo_small(value: Option<&Value>) -> Option<ParsedFile
     parse_file(photo.get("small")).ok()
 }
 
+/// `chatPhotoInfo.has_animation`: the photo is a video.
+pub(crate) fn chat_photo_has_animation(value: Option<&Value>) -> bool {
+    value
+        .and_then(|photo| photo.get("has_animation"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+}
+
 pub(crate) fn parse_photo_sizes(photo: &Value) -> (Vec<PhotoSizeView>, Vec<ParsedFile>) {
     let mut files = Vec::new();
     let mut sizes = Vec::new();

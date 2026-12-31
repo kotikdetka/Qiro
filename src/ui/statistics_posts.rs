@@ -98,6 +98,20 @@ fn post_counts(views: i32, forwards: i32, reactions: i32) -> Div {
         .child(bottom)
 }
 
+/// How a row's picture is cut.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ThumbShape {
+    Rounded,
+    Round,
+    Story,
+}
+
+impl ThumbShape {
+    fn of_post(round: bool) -> Self {
+        if round { Self::Round } else { Self::Rounded }
+    }
+}
+
 impl QiroApp {
     /// "Recent posts": ten first, thirty more per "Show more"; a row
     /// opens that post's or story's statistics.
@@ -120,40 +134,47 @@ impl QiroApp {
             .child(section_title(tr(keys::Q_MONEY_RECENT_POSTS)));
         let mut rows = 0;
         for (index, info) in stats.recent_interactions.iter().take(shown).enumerate() {
-            let (text, date, open, thumbs): (String, i32, StatsPage, Vec<FileId>) =
-                match info.object {
-                    ChatStatisticsObject::Message { message_id } => {
-                        match session.stats_post(chat_id, message_id) {
-                            PostLookup::Ready(post) => (
-                                post.text,
-                                post.date,
-                                StatsPage::Message(message_id),
-                                post.thumbs,
-                            ),
-                            PostLookup::Missing | PostLookup::Loading(_) => continue,
-                            PostLookup::Unknown => {
-                                request_post(self, chat_id, message_id, cx);
-                                continue;
-                            }
+            let (text, date, open, thumbs, shape): (
+                String,
+                i32,
+                StatsPage,
+                Vec<FileId>,
+                ThumbShape,
+            ) = match info.object {
+                ChatStatisticsObject::Message { message_id } => {
+                    match session.stats_post(chat_id, message_id) {
+                        PostLookup::Ready(post) => (
+                            post.text,
+                            post.date,
+                            StatsPage::Message(message_id),
+                            post.thumbs,
+                            ThumbShape::of_post(post.round_thumb),
+                        ),
+                        PostLookup::Missing | PostLookup::Loading(_) => continue,
+                        PostLookup::Unknown => {
+                            request_post(self, chat_id, message_id, cx);
+                            continue;
                         }
                     }
-                    // tdesktop lists a story only when it is loaded.
-                    ChatStatisticsObject::Story { story_id } => {
-                        match session.stories.stories.get(&(chat_id, story_id)) {
-                            Some(story) => (
-                                if story.caption.is_empty() {
-                                    tr(keys::Q_MONEY_STORY).to_string()
-                                } else {
-                                    story.caption.clone()
-                                },
-                                story.date,
-                                StatsPage::Story(story_id),
-                                story_thumb_candidates(story),
-                            ),
-                            None => continue,
-                        }
+                }
+                // tdesktop lists a story only when it is loaded.
+                ChatStatisticsObject::Story { story_id } => {
+                    match session.stories.stories.get(&(chat_id, story_id)) {
+                        Some(story) => (
+                            if story.caption.is_empty() {
+                                tr(keys::Q_MONEY_STORY).to_string()
+                            } else {
+                                story.caption.clone()
+                            },
+                            story.date,
+                            StatsPage::Story(story_id),
+                            story_thumb_candidates(story),
+                            ThumbShape::Story,
+                        ),
+                        None => continue,
                     }
-                };
+                }
+            };
             rows += 1;
             let title = if text.is_empty() {
                 tr(keys::Q_MONEY_POST).to_string()
@@ -166,7 +187,7 @@ impl QiroApp {
                         keys::Q_MONEY_STATISTICS_OF,
                         &[("title", &title.to_string())],
                     )))
-                    .child(self.post_thumb(&thumbs, matches!(open, StatsPage::Story(_)), cx))
+                    .child(self.post_thumb(&thumbs, shape, cx))
                     .child(row_text(title, stamp(date)))
                     .child(post_counts(
                         info.view_count,
@@ -201,9 +222,9 @@ impl QiroApp {
         Some(list.into_any_element())
     }
 
-    /// A post's picture, rounded, or a story's in a ring (tdesktop
+    /// A post's picture, rounded (a round video's in a circle), or a story's in a ring (tdesktop
     /// `MessagePreview`); the slot stays for text posts so rows align.
-    fn post_thumb(&self, files: &[FileId], story: bool, cx: &App) -> AnyElement {
+    fn post_thumb(&self, files: &[FileId], shape: ThumbShape, cx: &App) -> AnyElement {
         const SIZE: f32 = 40.;
         let roots = self.media_display_roots();
         let path = self.session().and_then(|session| {
@@ -220,7 +241,7 @@ impl QiroApp {
         let Some(path) = path else {
             return slot.into_any_element();
         };
-        if story {
+        if shape == ThumbShape::Story {
             slot.p_0p5()
                 .rounded_full()
                 .border_2()
@@ -236,7 +257,10 @@ impl QiroApp {
             slot.child(
                 img(path)
                     .size_full()
-                    .rounded_md()
+                    .map(|this| match shape {
+                        ThumbShape::Round => this.rounded_full(),
+                        _ => this.rounded_md(),
+                    })
                     .object_fit(ObjectFit::Cover),
             )
             .into_any_element()
@@ -397,7 +421,11 @@ impl QiroApp {
                     .items_center()
                     .gap_2()
                     .when(!post.thumbs.is_empty(), |row| {
-                        row.child(self.post_thumb(&post.thumbs, false, cx))
+                        row.child(self.post_thumb(
+                            &post.thumbs,
+                            ThumbShape::of_post(post.round_thumb),
+                            cx,
+                        ))
                     })
                     .child(row_text(title, stamp(post.date)))
                     .child(
@@ -637,7 +665,7 @@ impl QiroApp {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .child(self.post_thumb(&story_thumb_candidates(story), true, cx))
+                    .child(self.post_thumb(&story_thumb_candidates(story), ThumbShape::Story, cx))
                     .child(row_text(title, stamp(story.date))),
             );
         }

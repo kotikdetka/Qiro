@@ -1820,6 +1820,18 @@ impl SpriteFlags {
         if grayscale { Self::GRAYSCALE } else { Self::NONE }
     }
 
+    /// The picture turned clockwise by `radians`: the top 16 bits, as a
+    /// share of a full turn. No turn leaves them 0.
+    pub fn turned(radians: f32) -> Self {
+        let turns = (radians / std::f32::consts::TAU).rem_euclid(1.);
+        Self((((turns * 65536.).round() as u32) & 0xFFFF) << 16)
+    }
+
+    /// Whether [`Self::turned`] set an angle.
+    pub fn is_turned(self) -> bool {
+        self.0 >> 16 != 0
+    }
+
     /// Whether every bit of `flags` is set.
     pub fn contains(self, flags: Self) -> bool {
         self.0 & flags.0 == flags.0

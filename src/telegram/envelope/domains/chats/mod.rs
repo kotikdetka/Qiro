@@ -90,6 +90,8 @@ pub enum ChatsPayload {
         /// Parity slice: `chat.photo.small` (`chatPhotoInfo`, schema 1.8.67,
         /// line 762). `None` when the chat has no photo.
         photo: Option<ParsedFile>,
+        /// `chatPhotoInfo.has_animation`: the photo is a video.
+        photo_has_animation: bool,
         /// Parity slice 4: `chat.permissions.can_send_basic_messages`
         /// (`chatPermissions`, schema 1.8.67, line 1070). Defaults to true
         /// when the block is absent (the real `chat` object always carries
@@ -237,6 +239,8 @@ pub enum ChatsPayload {
     UpdateChatPhoto {
         chat_id: ChatId,
         photo: Option<ParsedFile>,
+        /// `chatPhotoInfo.has_animation`: the photo is a video.
+        photo_has_animation: bool,
     },
     /// `updateChatAction` — peer activity (`chatActionTyping` /
     /// `chatActionChoosingSticker` / `chatActionCancel`).

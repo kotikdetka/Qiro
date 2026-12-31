@@ -4,6 +4,7 @@
 use super::scrubber::waveform_canvas;
 use super::*;
 use crate::ui::playback_state::SeekSite;
+use qiro::bubble_layout::{MEDIA_UNREAD_SIZE, MEDIA_UNREAD_SKIP};
 use qiro::lang::{keys, tr, tr_with};
 
 /// Round video note. tdesktop paints `history/view/media` round video as a
@@ -75,9 +76,18 @@ pub(in crate::ui) fn transcription_row(
 
 /// Telegram Desktop's transcribe button (`historyTranscribeSize`,
 /// `historyTranscribeRadius`), right of a voice note's waveform.
-const TRANSCRIBE_SIZE: (f32, f32) = (32., 28.);
+const TRANSCRIBE_SIZE: (f32, f32) = (28., 22.);
 /// `historyTranscribeSkip`: the gap between the waveform and the button.
 const TRANSCRIBE_SKIP: f32 = 10.;
+
+/// Whether [`transcription_row`] draws anything.
+pub(in crate::ui) fn transcription_shown(transcription: &Option<SpeechRecognition>) -> bool {
+    match transcription {
+        None => false,
+        Some(SpeechRecognition::Pending { partial_text }) => !partial_text.is_empty(),
+        Some(SpeechRecognition::Text { .. } | SpeechRecognition::Error { .. }) => true,
+    }
+}
 
 /// The width a voice row gives its transcribe button, its skip included.
 pub(in crate::ui) fn transcribe_button_width() -> i32 {
@@ -104,7 +114,7 @@ pub(super) fn transcribe_button(
         .ml(px(TRANSCRIBE_SKIP))
         .w(px(TRANSCRIBE_SIZE.0))
         .h(px(TRANSCRIBE_SIZE.1))
-        .rounded_full()
+        .rounded(px(6.))
         .bg(fill)
         .flex()
         .items_center()
@@ -124,8 +134,9 @@ pub(super) fn transcribe_button(
                 .cursor_pointer()
                 .hover(|style| style.opacity(0.8))
                 .child(
-                    Icon::new(gpui_kit::assets::IconName::Captions)
-                        .size(px(16.))
+                    Icon::empty()
+                        .path("icons/voice-to-text.svg")
+                        .size(px(24.))
                         .text_color(accent),
                 )
                 .tooltip(|window, cx| {
@@ -137,6 +148,12 @@ pub(super) fn transcribe_button(
                 }))
         })
         .into_any_element()
+}
+
+/// A voice note's time with both minute digits (`FormatDurationText`).
+fn clock(seconds: i32) -> String {
+    let seconds = seconds.max(0);
+    format!("{:02}:{:02}", seconds / 60, seconds % 60)
 }
 
 pub(in crate::ui) fn voice_note_row(
@@ -163,19 +180,26 @@ pub(in crate::ui) fn voice_note_row(
     let active = seek.slider.is_some();
     let accent = bubble_accent(outgoing, cx);
     // Phase 4.6: the active row shows elapsed / total (tdesktop-style).
-    let total = format_voice_duration(note.duration);
-    // The widest the status line gets ("played / total").
-    let widest_status = format!("{total} / {total}");
+    let total = clock(note.duration);
+    // Telegram Desktop's `lng_duration_and_size`, "00:08, 28.3 KB".
+    let size = format_bytes(files.get(&file_id.0).map_or(0, |file| file.display_size()));
+    let at_rest = if size.is_empty() {
+        total.clone()
+    } else {
+        tr_with(
+            keys::DURATION_AND_SIZE,
+            &[("duration", &total), ("size", &size)],
+        )
+    };
+    // The widest the status line gets.
+    let widest_status = format!("{total} / {total}\n{at_rest}");
     let meta = if downloading_now && !seek.is_playing {
         tr(keys::Q_AV_DOWNLOADING_4).to_string()
     } else if active {
         // Hovering the waveform shows the time under the pointer (tdesktop).
-        format!(
-            "{} / {total}",
-            format_voice_duration(seek.label_secs() as i32)
-        )
+        format!("{} / {total}", clock(seek.label_secs() as i32))
     } else {
-        total
+        at_rest
     };
     let unheard = !outgoing && !note.is_listened && !active;
     let (icon, label, ring) = if seek.is_playing {
@@ -206,7 +230,7 @@ pub(in crate::ui) fn voice_note_row(
     let status_width = crate::ui::history::bubble_width::longest_line_width(
         cx,
         &widest_status,
-        px(12.),
+        px(13.),
         FontWeight::NORMAL,
         0,
     );
@@ -232,7 +256,7 @@ pub(in crate::ui) fn voice_note_row(
         .child(
             div()
                 .flex()
-                .items_center()
+                .items_start()
                 .gap_3()
                 .child(
                     action_disc(("voice-play", row_key), outgoing, icon, ring, label, cx).on_click(
@@ -276,12 +300,17 @@ pub(in crate::ui) fn voice_note_row(
                             div()
                                 .flex()
                                 .items_center()
-                                .gap_1()
-                                .text_size(px(12.))
+                                .gap(px(MEDIA_UNREAD_SKIP as f32))
+                                .text_size(px(13.))
                                 .child(div().opacity(0.7).child(meta))
                                 // Unheard incoming note: a small accent dot.
                                 .when(unheard, |this| {
-                                    this.child(div().size(px(6.)).rounded_full().bg(accent))
+                                    this.child(
+                                        div()
+                                            .size(px(MEDIA_UNREAD_SIZE as f32))
+                                            .rounded_full()
+                                            .bg(accent),
+                                    )
                                 })
                                 .children(row_playback_error(seek)),
                         ),
@@ -294,13 +323,15 @@ pub(in crate::ui) fn voice_note_row(
         )
         // MED2: transcription (schema 1.8.67 `speechRecognitionResult`
         // on `voiceNote`).
-        .child(transcription_row(
-            chat_id,
-            message_id,
-            &note.transcription,
-            accent,
-            cx,
-        ))
+        .when(transcription_shown(&note.transcription), |this| {
+            this.child(transcription_row(
+                chat_id,
+                message_id,
+                &note.transcription,
+                accent,
+                cx,
+            ))
+        })
         .into_any_element()
 }
 
@@ -439,7 +470,14 @@ pub(in crate::ui) fn audio_row(
                             .truncate()
                             .child(title),
                     )
-                    .child(div().text_size(px(13.)).opacity(0.7).truncate().child(meta)),
+                    .child(
+                        div()
+                            .pr(room.time())
+                            .text_size(px(13.))
+                            .opacity(0.7)
+                            .truncate()
+                            .child(meta),
+                    ),
             ),
         )
         // The playing row: the scrubber under the title.

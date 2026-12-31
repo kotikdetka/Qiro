@@ -133,6 +133,7 @@ impl QiroApp {
             sender_name: "",
             media_roots: &roots,
             wide: false,
+            every_author: false,
         };
         let build = RowBuild {
             chrome: &chrome,

@@ -312,6 +312,8 @@ pub(crate) struct ComposerSends {
     /// The media sends being prepared, of every window and account
     /// (`send_prep`): one guard per slot whichever window shows it.
     pub(super) prep: super::send_prep::SendPrepState,
+    /// The links being downloaded and sent in the background.
+    pub(super) links: super::extras::link_send::LinkSends,
     /// What was read about the files of every tray (`send_box_state`).
     pub(super) reads: super::send_box_state::TrayReads,
 }
@@ -869,6 +871,7 @@ impl QiroApp {
         self.delivery.forget_account(account);
         self.forget_widget_storage(account);
         self.composer_sends.prep.cancel_account(account);
+        self.composer_sends.links.cancel_account(account);
         let dropped = self.composer_sends.forget_account(account);
         self.forget_tray_checks(&dropped);
     }

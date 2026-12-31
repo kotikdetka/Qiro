@@ -228,3 +228,43 @@ fn a_refused_send_is_not_remembered_as_no_speaker_link() {
     assert_eq!(requests.len(), 2, "both links are asked for again");
     assert_eq!(requests[1]["can_self_unmute"], true);
 }
+
+#[test]
+fn the_invite_box_adds_outsiders_to_the_group_before_inviting_everyone() {
+    use crate::ids::ChatId;
+    use crate::state::CallInvitePicks;
+    let (_dir, recorder, mut driver, _seq) = group_call_test_driver();
+    driver.session.calls.active_group_call = Some(video_chat(false, false));
+    let sink: Arc<dyn DiagnosticSink> = Arc::new(MemorySink::new());
+    let chat = r#"{"@type":"updateNewChat","chat":{"@type":"chat","id":-1009,"title":"Group","type":{"@type":"chatTypeSupergroup","supergroup_id":9,"is_channel":false},"permissions":{"@type":"chatPermissions","can_invite_users":true},"unread_count":0}}"#;
+    driver
+        .ingest(copy_and_parse(chat, &SEQ, &sink).unwrap())
+        .unwrap();
+    let group = Some(ChatId(-1009));
+
+    let members = CallInvitePicks {
+        members: vec![10, 11],
+        others: vec![],
+    };
+    driver.invite_to_group_call(group, &members).unwrap();
+    let request = sent(&recorder).pop().unwrap();
+    assert_eq!(request["@type"], "inviteVideoChatParticipants");
+    assert_eq!(request["user_ids"], serde_json::json!([10, 11]));
+
+    let mixed = CallInvitePicks {
+        members: vec![10],
+        others: vec![20],
+    };
+    driver.invite_to_group_call(group, &mixed).unwrap();
+    let add = sent(&recorder).pop().unwrap();
+    assert_eq!(add["@type"], "addChatMembers");
+    assert_eq!(add["user_ids"], serde_json::json!([20]));
+    // Someone's privacy refused the add: the call's invitation still goes.
+    fail(&mut driver, &add);
+    let invites: Vec<Value> = sent(&recorder)
+        .into_iter()
+        .filter(|request| request["@type"] == "inviteVideoChatParticipants")
+        .collect();
+    assert_eq!(invites.len(), 2);
+    assert_eq!(invites[1]["user_ids"], serde_json::json!([10, 20]));
+}

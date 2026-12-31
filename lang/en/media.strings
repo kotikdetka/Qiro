@@ -178,7 +178,6 @@
 "lng_url_auth_site_access" = "This site will receive your **name**, **username** and **profile photo**.";
 "lng_url_auth_unverified_app" = "Unverified App";
 "lng_view_button_story" = "View story";
-"qro_media_about" = "About";
 "qro_media_about_fact_checks" = "About fact checks";
 "qro_media_add" = "Add";
 "qro_media_add_2" = "Add {bot_name}";
@@ -216,13 +215,11 @@
 "qro_media_bot" = "Bot";
 "qro_media_bot_2" = "Bot {id}";
 "qro_media_bot_3" = "Bot {user_id}";
-"qro_media_bot_about_text" = "Bot about text";
 "qro_media_bot_actions" = "Bot actions";
 "qro_media_bot_link_copied" = "Bot link copied";
 "qro_media_bot_menu" = "Bot menu";
 "qro_media_bot_started_demo" = "Bot started (demo)";
 "qro_media_bot_username" = "Bot username";
-"qro_media_change_profile_photo" = "Change profile photo";
 "qro_media_changes_you_made_may_not" = "Changes you made may not be saved.";
 "qro_media_channel" = "Channel {chat_id}";
 "qro_media_chat_2" = "Chat {chat_id}";
@@ -236,7 +233,6 @@
 "qro_media_checklist_updated_demo" = "Checklist updated (demo)";
 "qro_media_checklists_need_a_live_connection" = "Checklists need a live connection (demo)";
 "qro_media_choose_a_chat_to_share" = "Choose a chat to share to";
-"qro_media_choose_a_jpeg_png_or" = "Choose a JPEG, PNG or WebP image.";
 "qro_media_choose_a_photo_or_a" = "Choose a photo or a video";
 "qro_media_choose_a_photo_or_video" = "Choose a photo or video for the story.";
 "qro_media_choose_a_sticker" = "Choose a sticker";
@@ -244,7 +240,6 @@
 "qro_media_choose_a_user_channel_or" = "Choose a user, channel or group to verify or unverify.";
 "qro_media_choose_emoji_in_the_emoji" = "Choose emoji in the emoji panel";
 "qro_media_choose_image" = "Choose Image";
-"qro_media_choose_photo" = "Choose Photo";
 "qro_media_close_anyway" = "Close anyway";
 "qro_media_close_friends" = "Close friends…";
 "qro_media_close_friends_selected" = "Close friends · {count} selected";
@@ -311,7 +306,6 @@
 "qro_media_could_not_send_the_cover" = "Could not send the cover request";
 "qro_media_could_not_send_the_edit" = "Could not send the edit request";
 "qro_media_could_not_send_the_inline" = "Couldn't send the inline result";
-"qro_media_could_not_send_the_photo" = "Could not send the photo.";
 "qro_media_could_not_send_the_post" = "Could not send the post request";
 "qro_media_could_not_send_the_privacy" = "Could not send the privacy request";
 "qro_media_could_not_send_the_request" = "Could not send the request.";
@@ -437,7 +431,6 @@
 "qro_media_link_t_me" = "Link: t.me/{full}";
 "qro_media_live_story" = "🔴 Live story";
 "qro_media_load_archived_stories" = "load archived stories";
-"qro_media_loading" = "Loading…";
 "qro_media_loading_results" = "Loading results…";
 "qro_media_loading_similar_bots" = "Loading similar bots…";
 "qro_media_loading_stats" = "Loading stats…";
@@ -454,7 +447,6 @@
 "qro_media_mini_apps_need_the_microsoft" = "Mini apps need the Microsoft Edge WebView2 runtime.";
 "qro_media_mini_apps_need_webkitgtk_libwebkit2gtk" = "Mini apps need WebKitGTK (libwebkit2gtk-4.1) installed.";
 "qro_media_more" = "More";
-"qro_media_name" = "Name";
 "qro_media_new_checklist" = "New Checklist";
 "qro_media_new_poll_option" = "New poll option";
 "qro_media_new_quiz" = "New quiz";
@@ -677,7 +669,6 @@
 "qro_media_the_story_where" = "The story where ";
 "qro_media_the_story_where_you_mentioned" = "The story where you mentioned ";
 "qro_media_the_username_ends_with_bot" = "The username ends with bot.";
-"qro_media_these_open_botfather_with_this" = "These open @BotFather with this bot selected.";
 "qro_media_this_bot" = "this bot";
 "qro_media_this_button_is_protected_by" = "This button is protected by your two-step verification password.";
 "qro_media_this_game_has_no_shareable" = "This game has no shareable link.";
@@ -811,7 +802,6 @@
 "lng_polls_votes_count#other" = "{count} votes";
 "qro_media_a11y_via_bot" = "via @{bot}";
 "qro_media_a11y_at_time" = "at {time}";
-"qro_media_a11y_downloaded" = "Downloaded";
 "qro_media_a11y_views#one" = "{count} Views";
 "qro_media_a11y_views#other" = "{count} Views";
 "qro_media_empty_media_title" = "No media to show";
@@ -857,3 +847,8 @@
 "qro_media_open_app_agree" = "By launching this mini app, you agree to the {terms}.";
 "qro_media_play_sound" = "Play";
 "lng_todo_create_settings" = "Settings";
+"lng_manage_peer_bot_about" = "Use {bot} to manage this bot.";
+"lng_create_bot_no_manage" = "{bot} doesn't have Bot Management Mode enabled.";
+"lng_emoji_set_active" = "Current set";
+"lng_emoji_set_ready" = "Downloaded";
+"lng_emoji_set_download" = "Download {size}";

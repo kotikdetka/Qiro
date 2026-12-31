@@ -67,6 +67,33 @@ fn reply_header_names_the_original_sender_in_their_color() {
 }
 
 #[test]
+fn a_reply_to_a_round_video_has_a_round_picture() {
+    let (mut session, sink, seq) = seeded();
+    let reply = |id: i64, to: i64| {
+        text_message(
+            id,
+            77,
+            "answer",
+            &format!(
+                r#","reply_to":{{"@type":"messageReplyToMessage","chat_id":-1001,"message_id":{to},"quote":null,"checklist_task_id":0,"poll_option_id":"","origin":null,"origin_send_date":0,"content":null}}"#
+            ),
+        )
+    };
+    let round = r#"{"@type":"updateNewMessage","message":{"id":10,"chat_id":-1001,"sender_id":{"@type":"messageSenderUser","user_id":31},"is_outgoing":false,"date":1700000000,"content":{"@type":"messageVideoNote","video_note":{"@type":"videoNote","duration":3,"waveform":"","length":240,"minithumbnail":null,"thumbnail":null,"speech_recognition_result":null,"video":{"@type":"file","id":900,"size":10,"expected_size":10,"local":{"@type":"localFile","path":"","can_be_downloaded":true,"can_be_deleted":false,"is_downloading_active":false,"is_downloading_completed":false,"download_offset":0,"downloaded_prefix_size":0,"downloaded_size":0},"remote":{"@type":"remoteFile","id":"r","unique_id":"u","is_uploading_active":false,"is_uploading_completed":true,"uploaded_size":10}}},"is_viewed":true,"is_secret":false}}}"#;
+    for json in [round, &reply(11, 10), &reply(12, 11)] {
+        apply_json(&mut session, &seq, &sink, json);
+    }
+    let round = |id| {
+        session
+            .reply_header(&message(&session, id))
+            .unwrap()
+            .round_thumb
+    };
+    assert!(round(11));
+    assert!(!round(12));
+}
+
+#[test]
 fn reply_header_names_an_unloaded_peer_from_their_private_chat() {
     let (mut session, sink, seq) = seeded();
     for json in [

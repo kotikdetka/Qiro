@@ -123,6 +123,7 @@ pub(crate) fn parse_new_chat(chat: &Value) -> Result<EnvelopePayload, ParseError
         // Parity slice: `chat.photo.small` (`chatPhotoInfo`, schema
         // 1.8.67, lines 762 and 3627).
         photo: parse_chat_photo_small(chat.get("photo")),
+        photo_has_animation: super::message_media::chat_photo_has_animation(chat.get("photo")),
         // Parity slice 4: `chat.permissions.can_send_basic_messages`
         // (schema 1.8.67, line 1070). Lenient default true — the
         // real `chat` object always carries `permissions`.

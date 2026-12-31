@@ -6028,6 +6028,35 @@ impl Window {
         frame_index: usize,
         grayscale: bool,
     ) -> Result<()> {
+        let flags = SpriteFlags::grayscale(grayscale);
+        self.paint_image_as(bounds, image_bounds, corner_radii, data, frame_index, flags)
+    }
+
+    /// QIRO: a square picture turned clockwise by `radians` around the
+    /// middle of `bounds`, which stay its size.
+    pub fn paint_turned_image(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        radians: f32,
+        data: Arc<RenderImage>,
+        frame_index: usize,
+    ) -> Result<()> {
+        // The shader fits the turned square into the sprite.
+        let grown = bounds.size.width * (radians.sin().abs() + radians.cos().abs() - 1.) / 2.;
+        let bounds = bounds.dilate(grown);
+        let flags = SpriteFlags::turned(radians);
+        self.paint_image_as(bounds, bounds, Corners::default(), data, frame_index, flags)
+    }
+
+    fn paint_image_as(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        image_bounds: Bounds<Pixels>,
+        corner_radii: Corners<Pixels>,
+        data: Arc<RenderImage>,
+        frame_index: usize,
+        flags: SpriteFlags,
+    ) -> Result<()> {
         self.invalidator.debug_assert_paint();
 
         let visible_bounds = bounds.intersect(&image_bounds);
@@ -6107,8 +6136,12 @@ impl Window {
         self.next_frame.scene.insert_primitive(PolychromeSprite {
             order: 0,
             pad: 0,
-            flags: SpriteFlags::grayscale(grayscale),
-            bounds: visible_bounds_snapped,
+            flags,
+            bounds: if flags.is_turned() {
+                visible_bounds.scale(self.scale_factor())
+            } else {
+                visible_bounds_snapped
+            },
             content_mask,
             corner_radii,
             tile: sub_tile,

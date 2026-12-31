@@ -95,6 +95,75 @@ impl Render for DivArea {
     }
 }
 
+/// A page with a strip of `cells` 100 px cells on top, where the tests' wheel
+/// lands.
+struct StripPage {
+    page: ScrollHandle,
+    strip: ScrollHandle,
+    cells: usize,
+}
+
+impl Render for StripPage {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .id("page")
+            .w(px(200.))
+            .h(px(400.))
+            .overflow_y_scroll()
+            .track_scroll(&self.page)
+            .child(
+                div()
+                    .id("strip")
+                    .flex()
+                    .w_full()
+                    .h(px(200.))
+                    .overflow_x_scroll()
+                    .track_scroll(&self.strip)
+                    .children((0..self.cells).map(|_| div().flex_none().w(px(100.)).h_full())),
+            )
+            .child(div().w_full().h(px(2_000.)))
+    }
+}
+
+/// Where the page and the strip stand after `delta` over a strip of `cells`.
+fn wheel_over_strip(cx: &mut TestAppContext, cells: usize, delta: ScrollDelta) -> (Pixels, Pixels) {
+    let (page, strip) = (ScrollHandle::new(), ScrollHandle::new());
+    let vcx = open(cx, {
+        let (page, strip) = (page.clone(), strip.clone());
+        move || StripPage { page, strip, cells }
+    });
+    wheel(vcx, delta);
+    frame(vcx, WHEEL_GLIDE_DURATION);
+    (page.offset().y, strip.offset().x)
+}
+
+#[gpui_kit::test]
+fn a_strip_keeps_the_wheel_from_its_page(cx: &mut TestAppContext) {
+    let notch = |lines| ScrollDelta::Lines(point(0., lines));
+    let (page, strip) = wheel_over_strip(cx, 10, notch(-3.));
+    assert_eq!(page, px(0.));
+    assert!(strip < px(0.), "the strip moved: {strip:?}");
+    // At its start the strip still keeps the wheel.
+    assert_eq!(wheel_over_strip(cx, 10, notch(3.)), (px(0.), px(0.)));
+    // With nothing to scroll, the page takes it.
+    let (page, strip) = wheel_over_strip(cx, 1, notch(-3.));
+    assert!(page < px(0.), "the page moved: {page:?}");
+    assert_eq!(strip, px(0.));
+}
+
+#[gpui_kit::test]
+fn a_vertical_swipe_over_a_strip_moves_the_page(cx: &mut TestAppContext) {
+    let swipe = |x, y| ScrollDelta::Pixels(point(px(x), px(y)));
+    assert_eq!(
+        wheel_over_strip(cx, 10, swipe(0., -30.)),
+        (px(-30.), px(0.))
+    );
+    assert_eq!(
+        wheel_over_strip(cx, 10, swipe(-30., 0.)),
+        (px(0.), px(-30.))
+    );
+}
+
 /// The same area with the kit's bounce taking the wheel, as kit
 /// `Scrollable`s and the history do.
 struct BounceArea(ScrollHandle);
@@ -338,4 +407,33 @@ fn a_list_glides_a_notch_and_a_jump_stops_it(cx: &mut TestAppContext) {
     draw(vcx);
     frame(vcx, WHEEL_GLIDE_DURATION);
     assert_eq!(top(&state), px(0.));
+}
+
+#[gpui_kit::test]
+fn a_list_at_rest_at_its_end_glides_up(cx: &mut TestAppContext) {
+    let state = ListState::new(50, ListAlignment::Bottom, px(0.)).measure_all();
+    let vcx = open(cx, {
+        let state = state.clone();
+        move || ListArea(state)
+    });
+    let top = |state: &ListState| {
+        let top = state.logical_scroll_top();
+        px(40.) * top.item_ix as f32 + top.offset_in_item
+    };
+    // Fifty 40 px rows in 200 px rest 1,800 px down.
+    notch(vcx, 3.);
+    frame(vcx, FRAME);
+    let partway = top(&state);
+    assert!(
+        partway > px(1_740.) && partway < px(1_800.),
+        "partway: {partway:?}"
+    );
+    frame(vcx, WHEEL_GLIDE_DURATION);
+    assert_near(top(&state), px(1_740.));
+
+    state.scroll_to_end();
+    draw(vcx);
+    state.scroll_by(px(-50.));
+    draw(vcx);
+    assert_near(top(&state), px(1_750.));
 }

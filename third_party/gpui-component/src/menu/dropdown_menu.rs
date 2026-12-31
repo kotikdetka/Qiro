@@ -1,9 +1,10 @@
 use std::rc::Rc;
 
 use gpui::{
-    Anchor, AnyElement, App, Context, DismissEvent, Element, ElementId, Entity, FocusHandle,
-    Focusable, GlobalElementId, InspectorElementId, InteractiveElement, IntoElement, LayoutId,
-    RenderOnce, SharedString, Styled, Window, prelude::FluentBuilder,
+    Anchor, AnyElement, App, Context, DefiniteLength, DismissEvent, Element, ElementId, Entity,
+    FocusHandle, Focusable, GlobalElementId, InspectorElementId, InteractiveElement, IntoElement,
+    LayoutId, Length, RenderOnce, SharedString, StyleRefinement, Styled, Window,
+    prelude::FluentBuilder,
 };
 
 use crate::{Selectable, button::Button, menu::PopupMenu, popover::Popover};
@@ -25,8 +26,17 @@ pub trait DropdownMenu: Styled + Selectable + InteractiveElement + IntoElement +
         f: impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static,
     ) -> DropdownMenuPopover<Self> {
         let id = self.interactivity().element_id.clone();
+        // A share of the parent (`w_full`) must size the popover's container
+        // too: it is the element the parent lays out.
+        let size = self.style().size.clone();
+        let share = |length: Option<Length>| {
+            length.filter(|length| matches!(length, Length::Definite(DefiniteLength::Fraction(_))))
+        };
+        let mut container = StyleRefinement::default();
+        container.size.width = share(size.width);
+        container.size.height = share(size.height);
 
-        DropdownMenuPopover::new(id.unwrap_or(0.into()), anchor, self, f)
+        DropdownMenuPopover::new(id.unwrap_or(0.into()), anchor, self, f).container(container)
     }
 }
 
@@ -37,6 +47,7 @@ pub struct DropdownMenuPopover<T: Selectable + IntoElement + 'static> {
     id: ElementId,
     anchor: Anchor,
     trigger: T,
+    container: StyleRefinement,
     builder: Rc<dyn Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu>,
     on_open_change: Option<Rc<dyn Fn(&bool, &mut Window, &mut App)>>,
     open_on_hover: bool,
@@ -56,10 +67,16 @@ where
             id: SharedString::from(format!("dropdown-menu:{:?}", id)).into(),
             anchor: anchor.into(),
             trigger,
+            container: StyleRefinement::default(),
             builder: Rc::new(builder),
             on_open_change: None,
             open_on_hover: false,
         }
+    }
+
+    fn container(mut self, style: StyleRefinement) -> Self {
+        self.container = style;
+        self
     }
 
     /// Also open the menu when the pointer rests on the trigger.
@@ -122,6 +139,7 @@ where
             .overlay_closable(false)
             .open_on_hover(self.open_on_hover)
             .trigger(self.trigger)
+            .trigger_style(self.container)
             .anchor(self.anchor)
             .when_some(self.on_open_change, |this, callback| {
                 this.on_open_change(move |open, window, cx| callback(open, window, cx))

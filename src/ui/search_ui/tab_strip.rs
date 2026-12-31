@@ -144,7 +144,6 @@ impl QiroApp {
                 .child(plate(slide.pill.0, slide.pill.1, accent))
             });
         let owner = cx.entity().downgrade();
-        let wheel_handle = handle.clone();
         let strip = div()
             .id("search-tabs")
             .relative()
@@ -157,19 +156,9 @@ impl QiroApp {
             .gap(px(4.))
             .overflow_x_scroll()
             .track_scroll(&handle)
-            .on_scroll(move |event, window, cx| {
+            .on_scroll(move |_, _, cx| {
                 // The wheel takes the strip over from a slide.
                 let _ = owner.update(cx, |this, _| this.search_ui.tab_slide.set(None));
-                // A vertical wheel moves the strip sideways.
-                let delta = event.delta.pixel_delta(window.line_height());
-                if delta.y.abs() > delta.x.abs() {
-                    let offset = wheel_handle.offset();
-                    let max = wheel_handle.max_offset().x;
-                    let x = (offset.x + delta.y).clamp(-max, px(0.));
-                    wheel_handle.set_offset(point(x, offset.y));
-                    window.refresh();
-                    cx.stop_propagation();
-                }
             })
             .child(layer)
             .children(chips);

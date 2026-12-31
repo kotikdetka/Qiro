@@ -56,7 +56,7 @@ pub fn song(
     so_far: &(dyn Fn(Vec<Heard>) + Sync),
 ) -> Option<Vec<Heard>> {
     crate::thread_guard::run_guarded(|| {
-        let models = load()?;
+        let models = load()?.for_songs();
         let part = kept.map(|path| path.with_extension("part"));
         let Part {
             next: first,
@@ -122,7 +122,7 @@ fn heard(word: tinyasr::Word) -> Heard {
     Heard {
         start_ms: ms(word.start),
         end_ms: ms(word.end),
-        text: word.text,
+        text: crate::lyrics::in_english(&word.text),
         join: word.join,
     }
 }
@@ -149,7 +149,8 @@ fn languages(title: &str) -> &'static [&'static str] {
 /// Where the words of one song are kept; the name says nothing about it.
 /// `None` for a song without a title: another one could take its words.
 pub fn kept_at(root: &Path, title: &str, artist: &str, seconds: f64) -> Option<PathBuf> {
-    kept_in(root, "heard", title, artist, seconds)
+    // «heard» holds what versions before `Models::for_songs` heard.
+    kept_in(root, "heard2", title, artist, seconds)
 }
 
 pub(crate) fn kept_in(

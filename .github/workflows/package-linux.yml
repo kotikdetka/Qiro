@@ -54,13 +54,13 @@ jobs:
     environment: ${{ inputs.embed_credentials && github.ref == 'refs/heads/main' && 'build-credentials' || '' }}
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: 1.100.1
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           # A credential build's target/ holds the embedded pair (dep-info
           # records env values): never save it to the shared cache.
@@ -77,7 +77,7 @@ jobs:
             libxcomposite1 libxdamage1 libxrandr2 libxtst6 squashfs-tools fuse3
       - name: restore TDLib build
         id: tdlib-cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: native/prefix
           key: tdlib-linux-${{ runner.arch }}-${{ hashFiles('src/pins.rs', 'scripts/build-tdlib.sh', 'native/patches/*') }}
@@ -88,7 +88,7 @@ jobs:
         run: bash scripts/build-tdlib.sh
       - name: save TDLib build
         if: steps.tdlib-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: native/prefix
           key: tdlib-linux-${{ runner.arch }}-${{ hashFiles('src/pins.rs', 'scripts/build-tdlib.sh', 'native/patches/*') }}
@@ -96,7 +96,7 @@ jobs:
       # FFmpeg (LGPL, shared) with the ffmpeg/ffprobe programs + the qirovideo shim.
       - name: restore FFmpeg build
         id: ffmpeg-cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: vendor/ffmpeg/prefix
           key: ffmpeg-linux-${{ runner.arch }}-${{ hashFiles('scripts/build-ffmpeg.sh', 'native/qirovideo/*') }}
@@ -105,7 +105,7 @@ jobs:
         run: bash scripts/build-ffmpeg.sh
       - name: save FFmpeg build
         if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: vendor/ffmpeg/prefix
           key: ffmpeg-linux-${{ runner.arch }}-${{ hashFiles('scripts/build-ffmpeg.sh', 'native/qirovideo/*') }}
@@ -122,7 +122,7 @@ jobs:
       # The call library (docs/decisions/tgcalls-engine.md), built against
       # this same FFmpeg by qiro-calls.yml earlier in the run.
       - name: download libqiro_calls
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: qiro-calls-linux-${{ matrix.arch }}
           path: vendor/qiro-calls
@@ -188,7 +188,7 @@ jobs:
           mkdir -p dist/update
           cp dist/linux/qiro-linux-${{ matrix.arch }}/qiro dist/update/qiro-linux-${{ matrix.arch }}
           test "$(dist/update/qiro-linux-${{ matrix.arch }} --release-asset-name)" = qiro-linux-${{ matrix.arch }}
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: qiro-linux-${{ matrix.arch }}-bundle
           path: |

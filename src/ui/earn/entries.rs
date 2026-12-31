@@ -68,6 +68,19 @@ impl QiroApp {
             .child(value)
     }
 
+    /// The same in an edit box, whose rows stand on one line.
+    fn edit_value_row(
+        id: &'static str,
+        icon: IconName,
+        label: &'static str,
+        value: Div,
+        cx: &App,
+    ) -> gpui_kit::Stateful<Div> {
+        action_row(id, Some(icon), label, false, cx)
+            .child(div().flex_1())
+            .child(value)
+    }
+
     /// The channel profile's "Balance" row, shown once a balance is above
     /// zero (tdesktop `canViewBalance` with the balances toggled on).
     pub(in crate::ui) fn channel_balance_row(
@@ -238,7 +251,7 @@ impl QiroApp {
         if positive_ton(ton) {
             any = true;
             column = column.child(
-                Self::earn_value_row(
+                Self::edit_value_row(
                     "bot-edit-ton",
                     IconName::Gem,
                     tr(keys::Q_MONEY_TONCOIN),
@@ -257,7 +270,7 @@ impl QiroApp {
         if positive_stars(stars) {
             any = true;
             column = column.child(
-                Self::earn_value_row(
+                Self::edit_value_row(
                     "bot-edit-stars",
                     IconName::Star,
                     tr(keys::Q_MONEY_STARS),
@@ -287,7 +300,7 @@ impl QiroApp {
                 tr(keys::Q_MONEY_OFF).into()
             };
             column = column.child(
-                Self::earn_value_row(
+                Self::edit_value_row(
                     "bot-edit-affiliate",
                     IconName::Share2,
                     tr(keys::Q_MONEY_AFFILIATE_PROGRAM),

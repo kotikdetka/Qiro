@@ -66,6 +66,8 @@ pub struct ReplyHeader {
     pub external_chat: Option<String>,
     /// Candidate files for the media thumbnail (best first).
     pub thumb: Vec<FileId>,
+    /// The original is a round video: its thumbnail is a circle.
+    pub round_thumb: bool,
     /// Whether a click can take the user to the original.
     pub clickable: bool,
     /// Custom emoji repeated behind the strip in the sender's color
@@ -321,6 +323,7 @@ impl Session {
             is_quote: false,
             external_chat: None,
             thumb: story.map(story_thumb_candidates).unwrap_or_default(),
+            round_thumb: false,
             clickable: in_tray,
             background_emoji: self.sender_background_emoji(Some(sender)),
             story: Some(reply.story_id()),
@@ -405,16 +408,14 @@ impl Session {
             (ReplyTargetView::Loading, None) => tr(keys::PROFILE_LOADING).to_string(),
             (ReplyTargetView::Deleted, None) => tr(keys::Q_CORE_DELETED_MESSAGE).to_string(),
         };
-        let thumb = if quote.is_some() {
-            Vec::new()
+        let pictured =
+            |content: &MessageContent| (thumb_candidates(content), content.is_round_video());
+        let (thumb, round_thumb) = if quote.is_some() {
+            Default::default()
         } else if let Some(found) = original {
-            thumb_candidates(effective_content(&found.content, found.ephemeral.as_ref()))
+            pictured(effective_content(&found.content, found.ephemeral.as_ref()))
         } else {
-            reply
-                .content()
-                .as_deref()
-                .map(thumb_candidates)
-                .unwrap_or_default()
+            reply.content().as_deref().map(pictured).unwrap_or_default()
         };
         let external_chat = external
             .then(|| {
@@ -436,6 +437,7 @@ impl Session {
             is_quote: quote.is_some(),
             external_chat,
             thumb,
+            round_thumb,
             clickable,
             background_emoji: self.reply_background_emoji(message),
             story: None,

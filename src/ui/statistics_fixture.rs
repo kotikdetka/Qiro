@@ -339,6 +339,7 @@ pub(crate) fn seed_channel_statistics(session: &mut Session, chat_id: i64) {
                 views: 12_000 - i as i32 * 500,
                 forwards: 20 - i as i32,
                 thumbs: Vec::new(),
+                round_thumb: false,
                 is_poll: false,
             }),
         );

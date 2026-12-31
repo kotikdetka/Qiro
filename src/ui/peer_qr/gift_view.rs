@@ -6,6 +6,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::super::app::QiroApp;
+use super::background::frame_at;
 use gpui_kit::*;
 use qiro::peer_qr::gift_pattern::{
     ENTRY_MS, GiftMetrics, SYMBOL_ALPHA, gift_models, gift_symbols, model_scale, symbol_opacity,
@@ -24,6 +25,8 @@ struct Placed {
     x: f64,
     y: f64,
     size: f64,
+    /// Degrees, clockwise.
+    tilt: f64,
 }
 
 /// A frame of the gift pattern and whether the next one differs.
@@ -31,7 +34,8 @@ pub(super) struct GiftFrame {
     symbol: Option<Arc<RenderImage>>,
     /// The symbols by opacity step.
     symbols: Vec<(f32, Vec<Placed>)>,
-    model: Option<Arc<RenderImage>>,
+    /// The model and which of its frames.
+    model: Option<(Arc<RenderImage>, usize)>,
     models: Vec<Placed>,
     pub(super) moving: bool,
 }
@@ -98,6 +102,7 @@ impl QiroApp {
                     x: item.x,
                     y: item.y,
                     size: item.size,
+                    tilt: item.tilt,
                 };
                 match symbols.iter_mut().find(|(at, _)| *at == level) {
                     Some((_, list)) => list.push(placed),
@@ -118,37 +123,49 @@ impl QiroApp {
                     x: item.x,
                     y: item.y,
                     size,
+                    tilt: item.tilt,
                 });
             }
         }
+        // The still stands in until every frame of the model is made.
+        let model = model.map(|(still, _)| {
+            let image = self.qr_playing_model(args.gift).unwrap_or(still);
+            let elapsed = if args.animate {
+                ms(args.opened, args.now)
+            } else {
+                0
+            };
+            let frame = frame_at(&image, elapsed);
+            (image, frame)
+        });
         GiftFrame {
             symbol: symbol.map(|(image, _)| image),
             symbols,
-            model: model.map(|(image, _)| image),
+            model,
             models,
             moving: args.animate,
         }
     }
 }
 
-fn layer(image: Arc<RenderImage>, items: Vec<Placed>) -> impl IntoElement {
+fn layer(image: Arc<RenderImage>, frame: usize, items: Vec<Placed>) -> impl IntoElement {
     canvas(
         |_, _, _| {},
         move |bounds, (), window, _| {
-            for item in items {
-                let half = item.size / 2.;
-                let at =
-                    bounds.origin + point(px((item.x - half) as f32), px((item.y - half) as f32));
-                let side = px(item.size as f32);
-                let _ = window.paint_image(
-                    bounds,
-                    Bounds::new(at, size(side, side)),
-                    Corners::default(),
-                    image.clone(),
-                    0,
-                    false,
-                );
-            }
+            window.with_content_mask(Some(ContentMask::rect(bounds)), |window| {
+                for item in items {
+                    let half = item.size / 2.;
+                    let at = bounds.origin
+                        + point(px((item.x - half) as f32), px((item.y - half) as f32));
+                    let side = px(item.size as f32);
+                    let _ = window.paint_turned_image(
+                        Bounds::new(at, size(side, side)),
+                        item.tilt.to_radians() as f32,
+                        image.clone(),
+                        frame,
+                    );
+                }
+            });
         },
     )
     .size_full()
@@ -173,7 +190,7 @@ pub(super) fn gift_canvas(frame: GiftFrame) -> impl IntoElement {
                     .left_0()
                     .size_full()
                     .opacity(opacity)
-                    .child(layer(image.clone(), items))
+                    .child(layer(image.clone(), 0, items))
             })
             .collect(),
         None => Vec::new(),
@@ -184,12 +201,12 @@ pub(super) fn gift_canvas(frame: GiftFrame) -> impl IntoElement {
         .left_0()
         .size_full()
         .children(symbol_layers)
-        .children(model.map(|image| {
+        .children(model.map(|(image, frame)| {
             div()
                 .absolute()
                 .top_0()
                 .left_0()
                 .size_full()
-                .child(layer(image, models))
+                .child(layer(image, frame, models))
         }))
 }

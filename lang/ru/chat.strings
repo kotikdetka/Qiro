@@ -33,7 +33,6 @@
 "qro_chat_ban" = "Заблокировать {name}";
 "qro_chat_block" = "Заблокировать";
 "qro_chat_block_2" = "Заблокировать {name}";
-"qro_chat_block_user" = "Заблокировать пользователя";
 "qro_chat_bold" = "Полужирный";
 "qro_chat_call" = "Позвонить";
 "qro_chat_cancel_editing" = "Отменить редактирование";
@@ -445,7 +444,6 @@
 "qro_chat_typing" = "печатает";
 "qro_chat_unarchive" = "Разархивировать";
 "qro_chat_unarchive_chat" = "Разархивировать чат";
-"qro_chat_unblock_user" = "Разблокировать пользователя";
 "qro_chat_underline" = "Подчёркнутый";
 "qro_chat_unknown" = "Неизвестно";
 "qro_chat_unmute_notifications" = "Включить уведомления";

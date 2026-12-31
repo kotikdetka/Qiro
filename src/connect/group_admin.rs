@@ -466,13 +466,19 @@ impl<S: JsonSender> ConnectDriver<S> {
     /// After `apply`: run the step that was waiting. Steps whose chat is
     /// gone or no longer allowed leave a note instead of failing silently.
     fn run_admin_followup(&mut self, followup: AdminFollowup, ok: bool) {
-        let linking = matches!(followup, AdminFollowup::LinkAfterHistory { .. });
+        let failure = followup.failure_note();
         let result = match followup {
             // The history toggle may be a no-op or lack the right; the
             // link request reports the real error either way.
             AdminFollowup::LinkAfterHistory { channel, group } => self
                 .send_discussion_link(channel, group)
                 .map(|sent| sent.is_some()),
+            // Whoever could not be added is refused by the call as well;
+            // the others are invited.
+            AdminFollowup::InviteToCall {
+                group_call_id,
+                users,
+            } => self.invite_after_joining_group(group_call_id, &users),
             _ if !ok => return,
             AdminFollowup::EnableTopicsAfterUpgrade { old, tabs } => {
                 match self.session.upgraded_chat_for(old) {
@@ -500,10 +506,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             }
         };
         if !matches!(result, Ok(true)) {
-            self.session
-                .chats_state
-                .chat_action_error
-                .push(crate::state::admin_followup_failure_note(linking));
+            self.session.chats_state.chat_action_error.push(failure);
         }
     }
 }

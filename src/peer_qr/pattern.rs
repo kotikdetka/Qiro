@@ -11,6 +11,11 @@ const SMALL_TIER: f64 = 0.9;
 const NODE_SCALE_MIN: f64 = 0.92;
 const NODE_SCALE_MAX: f64 = 1.08;
 const BOB_SPEED: f64 = 0.45;
+/// A tile leans up to this many degrees either way.
+const TILT: f64 = 13.;
+/// And sways this much around its lean.
+const SWAY: f64 = 4.;
+const SWAY_SPEED: f64 = 0.3;
 const SCALE_CUTOFF: f64 = 0.05;
 const FALLOFF_MIN: f64 = 0.15;
 const TABLE_SIZE: usize = 64;
@@ -49,9 +54,11 @@ pub const DRIFT_SPEED: f64 = 6.;
 enum Salt {
     Empty = 1,
     Scale,
-    Radius = 4,
+    Tilt,
+    Radius,
     Angle,
-    Bob = 7,
+    Sway,
+    Bob,
     Delay,
 }
 
@@ -297,6 +304,8 @@ pub struct Tile {
     pub row: i32,
     pub column: i32,
     pub pick: usize,
+    /// Degrees, clockwise: the tile's own lean plus its slow sway.
+    pub tilt: f64,
 }
 
 pub(crate) fn place_item(falloff: &Falloff, flat: (f64, f64), size: f64) -> Option<Place> {
@@ -359,6 +368,8 @@ pub fn tiles(
                 row,
                 column,
                 pick: pick_index(row, column, count),
+                tilt: TILT * (2. * random(Salt::Tilt) - 1.)
+                    + SWAY * (SWAY_SPEED * seconds + 2. * PI * random(Salt::Sway)).sin(),
             });
         }
     }

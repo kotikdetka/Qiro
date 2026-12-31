@@ -33,7 +33,7 @@ fn the_lock_closes_the_invite_and_share_boxes(cx: &mut TestAppContext) {
         session.calls.active_group_call = Some(qiro::state::ActiveGroupCall::fresh(1));
     });
     for open in [
-        CallBox::Invite,
+        CallBox::Invite(crate::ui::group_call_invite::InviteBox::new()),
         CallBox::Share(crate::ui::group_call_state::ShareStage::Choosing(
             crate::ui::group_call_state::ShareLink::Listener,
         )),

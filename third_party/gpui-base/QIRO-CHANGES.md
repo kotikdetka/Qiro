@@ -336,3 +336,4 @@ its spans and tokens as it does for a copy from an input.
 `TextSelection::drag_from` starts a selection again at the place of a press
 that is still held. The app clears the text selection when the drag leaves the
 message (whole messages are selected then) and restores it on the way back.
+- `input/base/state.rs`: `set_placeholder_color` draws a field's placeholder in the ink of a coloured plate.

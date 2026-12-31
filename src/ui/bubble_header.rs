@@ -62,6 +62,7 @@ pub(super) fn reply_header_strip(
     });
     let external = header.external_chat.is_some();
     let clickable = header.clickable;
+    let round_thumb = header.round_thumb;
     let state = header.state;
     let text = super::search_ui::one_line_preview(&header.text);
     // A quote keeps the formatting of the part it was cut from.
@@ -134,7 +135,10 @@ pub(super) fn reply_header_strip(
                 ))
                 .w(px(REPLY_THUMB))
                 .h(px(REPLY_THUMB))
-                .rounded_sm()
+                .map(|this| match round_thumb {
+                    true => this.rounded_full(),
+                    false => this.rounded_sm(),
+                })
                 .object_fit(ObjectFit::Cover)
                 .flex_shrink_0(),
             )

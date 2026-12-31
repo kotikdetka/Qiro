@@ -239,17 +239,21 @@ pub(super) fn pieces(text: &str) -> Option<Vec<SpritePiece>> {
     out.iter().any(|p| p.image.is_some()).then_some(out)
 }
 
-/// Every text field draws the emoji of the active set, as messages do.
-pub(super) fn install_in_fields(cx: &mut App) {
+/// The emoji of `text` the active set draws, and their pictures.
+fn pictures(text: &str) -> Vec<(Range<usize>, Arc<RenderImage>)> {
+    pieces(text)
+        .into_iter()
+        .flatten()
+        .filter_map(|piece| Some((piece.range, piece.image?)))
+        .collect()
+}
+
+/// All text and every text field draw the emoji of the active set, as
+/// messages do.
+pub(super) fn install_in_text(cx: &mut App) {
+    cx.set_global(EmojiPictures(pictures));
     cx.set_global(gpui_kit::component::input::InlineEmoji {
-        find: |text| {
-            pieces(text)
-                .into_iter()
-                .flatten()
-                .filter(|piece| piece.image.is_some())
-                .map(|piece| piece.range)
-                .collect()
-        },
+        find: |text| pictures(text).into_iter().map(|(range, _)| range).collect(),
         draw: |token| {
             let height = token.line_height();
             let text = token.token().text();
@@ -327,18 +331,14 @@ pub(super) fn words(text: &str, font: Pixels, end: bool) -> Option<Div> {
                     .when(end, |row| row.justify_end());
                 match pieces(line) {
                     None => row.child(div().min_w_0().child(line.to_string())),
-                    Some(pieces) => row.children(pieces.into_iter().flat_map(|piece| {
-                        let stretch = line.get(piece.range).unwrap_or_default();
-                        match piece.image {
-                            Some(image) => vec![inline_picture(ImageSource::Render(image), edge)],
-                            None => stretch
-                                .split_inclusive(' ')
-                                .map(|word| {
-                                    div().min_w_0().child(word.to_string()).into_any_element()
-                                })
-                                .collect(),
-                        }
-                    })),
+                    Some(pieces) => {
+                        let pieces = pieces
+                            .into_iter()
+                            .map(|piece| (piece.range, piece.image.map(ImageSource::Render)));
+                        row.children(wrapping_pieces(line, pieces, edge, |word| {
+                            div().min_w_0().child(word)
+                        }))
+                    }
                 }
             })),
     )
@@ -457,26 +457,81 @@ pub(super) fn name_words(
     font: Pixels,
 ) -> Option<Div> {
     let edge = edge_for(font);
-    let mut row = div().flex().flex_wrap().items_center().justify_center();
-    for (range, image) in name_pieces(name, entities, images)? {
-        row = match image {
-            Some(image) => row.child(inline_picture(image, edge)),
-            None => row.children(
-                name.get(range)
-                    .unwrap_or_default()
-                    .split_inclusive(' ')
-                    .map(|word| div().max_w_full().truncate().child(word.to_string())),
-            ),
-        };
+    let pieces = name_pieces(name, entities, images)?;
+    Some(
+        div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .justify_center()
+            .children(wrapping_pieces(name, pieces, edge, |word| {
+                div().max_w_full().truncate().child(word)
+            })),
+    )
+}
+
+/// How much of `text`, which follows a picture, stays on the picture's row:
+/// the punctuation right after it.
+fn stuck_to_picture(text: &str) -> usize {
+    text.find(|sign: char| sign.is_alphanumeric() || sign.is_whitespace())
+        .unwrap_or(text.len())
+}
+
+/// The words and pictures of `text` as children of a wrapping row. A row
+/// never begins with the punctuation of the picture before it.
+fn wrapping_pieces(
+    text: &str,
+    pieces: impl IntoIterator<Item = (Range<usize>, Option<ImageSource>)>,
+    edge: Pixels,
+    word: impl Fn(String) -> Div,
+) -> Vec<AnyElement> {
+    let mut row = Vec::new();
+    let mut picture: Option<AnyElement> = None;
+    for (range, image) in pieces {
+        match image {
+            Some(image) => row.extend(picture.replace(inline_picture(image, edge))),
+            None => {
+                let mut stretch = text.get(range).unwrap_or_default();
+                if let Some(picture) = picture.take() {
+                    let (stuck, rest) = stretch.split_at(stuck_to_picture(stretch));
+                    stretch = rest;
+                    row.push(if stuck.is_empty() {
+                        picture
+                    } else {
+                        div()
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .child(picture)
+                            .child(stuck.to_string())
+                            .into_any_element()
+                    });
+                }
+                row.extend(
+                    stretch
+                        .split_inclusive(' ')
+                        .map(|part| word(part.to_string()).into_any_element()),
+                );
+            }
+        }
     }
-    Some(row)
+    row.extend(picture);
+    row
 }
 
 #[cfg(test)]
 mod name_tests {
-    use super::{TextEntity, TextEntityKind, name_pieces};
+    use super::{TextEntity, TextEntityKind, name_pieces, stuck_to_picture};
     use gpui_kit::ImageSource;
     use std::collections::HashMap;
+
+    #[test]
+    fn punctuation_stays_with_the_picture_before_it() {
+        assert_eq!(stuck_to_picture("). Next"), 2);
+        assert_eq!(stuck_to_picture("!"), 1);
+        assert_eq!(stuck_to_picture(" next"), 0);
+        assert_eq!(stuck_to_picture("next"), 0);
+    }
 
     #[test]
     fn a_name_is_cut_at_the_custom_emoji_that_have_pictures() {

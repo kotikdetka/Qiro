@@ -184,7 +184,9 @@ fn esc_in_the_video_chat_window_closes_the_invite_and_share_boxes(cx: &mut TestA
         )));
         assert!(app.group_call_window_escape(cx), "Esc closes the share box");
         assert!(matches!(app.call_box(), Some(CallBox::None)));
-        assert!(app.open_call_box(CallBox::Invite));
+        assert!(app.open_call_box(CallBox::Invite(
+            crate::ui::group_call_invite::InviteBox::new()
+        )));
         assert!(
             app.group_call_window_escape(cx),
             "Esc closes the invite box"

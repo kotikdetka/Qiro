@@ -56,10 +56,6 @@ pub enum BotSave {
 }
 
 impl BotSave {
-    pub fn is_saving(&self) -> bool {
-        matches!(self, Self::Saving { .. })
-    }
-
     fn waits_for(&self, id: RequestId) -> bool {
         matches!(self, Self::Saving { request, .. } if *request == id)
     }
@@ -205,12 +201,15 @@ impl BotEditTexts {
         !self.confirmed.is_empty()
     }
 
-    /// Saves sent and not yet answered.
-    pub fn saving(&self) -> usize {
+    /// The saves sent and not yet answered.
+    pub fn saving(&self) -> Vec<RequestId> {
         [&self.name_save, &self.about_save, &self.photo_save]
             .into_iter()
-            .filter(|save| save.is_saving())
-            .count()
+            .filter_map(|save| match save {
+                BotSave::Saving { request, .. } => Some(*request),
+                BotSave::Idle | BotSave::Failed(_) => None,
+            })
+            .collect()
     }
 
     /// A load failed.

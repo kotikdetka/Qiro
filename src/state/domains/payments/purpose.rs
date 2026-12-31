@@ -83,6 +83,9 @@ pub enum PaymentsPurpose {
     /// `getUpgradedGift` for the gift worn as a clicked emoji status.
     /// Response is `upgradedGift`.
     GetWornGift,
+    /// `getUpgradedGift` for a kept profile screenshot background
+    /// (`crate::peer_qr::looks`).
+    GetProfileLookGift,
     /// `getApplicationConfig` for `ton_blockchain_explorer_url`, asked
     /// when a TON address menu opens. Response is `jsonValueObject`.
     GetTonExplorerUrl,
@@ -240,6 +243,7 @@ flat_purposes!(Payments(PaymentsPurpose) {
     GetBankCardInfo,
     GetCollectibleInfo,
     GetGiftValueInfo,
+    GetProfileLookGift,
     GetWornGift,
     GetTonExplorerUrl,
     CheckPremiumGiftCode,

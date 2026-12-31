@@ -14,7 +14,6 @@ use super::settings_window::rows::{card, card_note, section_heading, switch_row}
 use super::shell::{DialogKind, QiroShell};
 use crate::ui::gift_market_state::OpeningFrom;
 use crate::ui::status_note::StatusNote;
-use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::Textarea;
@@ -53,6 +52,9 @@ pub(super) fn waiting_tiles(count: usize, height: f32) -> impl Iterator<Item = S
 pub(super) fn waiting_rows(count: usize) -> impl Iterator<Item = Skeleton> {
     (0..count).map(|_| Skeleton::new().h(px(28.)).rounded(px(TILE_RADIUS)))
 }
+
+/// The Premium tile's picture, with its place above the length.
+const PREMIUM_STICKER: f32 = 58.;
 
 /// A gift tile's card: filled like a settings card, a hover step lighter.
 fn tile_card(cx: &App) -> Div {
@@ -361,7 +363,7 @@ impl QiroApp {
                 body = body.child(selected_gift_panel(this, session, selected, &roots, cx));
             } else {
                 if send.premium_loading() || !send.premium_options().is_empty() {
-                    body = body.child(premium_section(this, session, cx));
+                    body = body.child(premium_section(this, session, &roots, cx));
                 }
                 // Qiro: a heading over the grid, the balance at its right.
                 body = body.child(
@@ -439,6 +441,11 @@ fn send_gift_downloads(send: &qiro::gift_manage::SendGiftState) -> Vec<qiro::ids
     send.gifts()
         .iter()
         .filter_map(|g| g.sticker.as_ref())
+        .chain(
+            send.premium_options()
+                .iter()
+                .filter_map(|option| option.sticker.as_ref()),
+        )
         .filter_map(|s| s.display_file_id())
         .collect()
 }
@@ -712,7 +719,12 @@ fn selected_gift_panel(
     .into_any_element()
 }
 
-fn premium_section(this: &QiroApp, session: &Session, cx: &mut Context<QiroApp>) -> AnyElement {
+fn premium_section(
+    this: &QiroApp,
+    session: &Session,
+    roots: &[std::path::PathBuf],
+    cx: &mut Context<QiroApp>,
+) -> AnyElement {
     let send = &session.payments.gifts_manage.send;
     let can_pay = send
         .recipient()
@@ -757,18 +769,16 @@ fn premium_section(this: &QiroApp, session: &Session, cx: &mut Context<QiroApp>)
         } else {
             option.price_label()
         };
-        // Qiro's Premium tile: the star, the length, the price pill.
+        // Telegram's picture of the gift, the length, the price pill.
         let tile = tile_card(cx)
             .id(("premium-gift-option", ix as u64))
-            .child(
-                div()
-                    .size(px(56.))
-                    .mt(px(2.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(Icon::new(IconName::Star).size(px(44.)).text_color(accent)),
-            )
+            .child(this.gift_sticker(
+                ("premium-gift-sticker", ix as u64),
+                option.sticker.as_ref(),
+                PREMIUM_STICKER,
+                roots,
+                cx,
+            ))
             .child(div().text_sm().font_semibold().child(option.title()))
             .child(price)
             .when(option.discount_percentage > 0, |tile| {

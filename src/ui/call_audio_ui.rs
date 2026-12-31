@@ -259,6 +259,14 @@ impl QiroApp {
         if let Some(live) = self.live.as_ref() {
             return live.driver.group_call_self_level();
         }
+        // The offline demo's voice: `QIRO_DEMO_VOICE=1`, 0 to 1.
+        #[cfg(feature = "demo-capture")]
+        if let Some(level) = std::env::var("QIRO_DEMO_VOICE")
+            .ok()
+            .and_then(|level| level.parse().ok())
+        {
+            return (level, level > 0.);
+        }
         (0.0, false)
     }
 

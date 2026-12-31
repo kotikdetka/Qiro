@@ -63,6 +63,7 @@ fn chat(id: i64, unread_count: i32) -> ChatSummary {
         my_joined_date: None,
         is_forum: None,
         photo_file_id: None,
+        photo_has_animation: false,
         permissions: None,
         can_be_deleted_for_all_users: false,
         can_be_deleted_only_for_self: false,

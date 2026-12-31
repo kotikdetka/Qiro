@@ -185,7 +185,7 @@ fn update_chat_photo_parsed() {
     let json = r#"{"@type":"updateChatPhoto","chat_id":11,"photo":{"@type":"chatPhotoInfo","small":{"@type":"file","id":93,"size":24,"expected_size":24,"local":{"@type":"localFile","path":"","can_be_downloaded":true,"can_be_deleted":false,"is_downloading_active":false,"is_downloading_completed":false,"download_offset":0,"downloaded_prefix_size":0,"downloaded_size":0},"remote":{"@type":"remoteFile","id":"x","unique_id":"u","is_uploading_active":false,"is_uploading_completed":false,"uploaded_size":0}},"big":{"@type":"file","id":94,"size":0,"expected_size":0,"local":{"@type":"localFile","path":"","can_be_downloaded":true,"can_be_deleted":false,"is_downloading_active":false,"is_downloading_completed":false,"download_offset":0,"downloaded_prefix_size":0,"downloaded_size":0},"remote":{"@type":"remoteFile","id":"x","unique_id":"u","is_uploading_active":false,"is_uploading_completed":false,"uploaded_size":0}},"minithumbnail":null,"has_animation":false,"is_personal":false}}"#;
     let env = parse_envelope(json).unwrap();
     match env.payload {
-        EnvelopePayload::Chats(ChatsPayload::UpdateChatPhoto { chat_id, photo }) => {
+        EnvelopePayload::Chats(ChatsPayload::UpdateChatPhoto { chat_id, photo, .. }) => {
             assert_eq!(chat_id.0, 11);
             assert_eq!(photo.map(|f| f.id.0), Some(93));
         }

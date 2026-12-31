@@ -3,7 +3,7 @@
 
 use gpui::{
     AnyElement, App, AvailableSpace, Image, ImageFormat, ImageSource, IntoElement, ObjectFit,
-    ParentElement, Pixels, SharedString, Styled, StyledImage, StyledText, TextAlign, TextLayout,
+    ParentElement, Pixels, Point, SharedString, Styled, StyledImage, StyledText, TextAlign, TextLayout,
     Window, canvas, div, img, point, px, size,
 };
 
@@ -57,11 +57,25 @@ pub fn split_stars(text: &str) -> (String, Vec<usize>) {
     (text.replace(['\u{2605}', '\u{2B50}'], GAP), stars)
 }
 
+/// `text` with the space between an amount and its star unbreakable, so a
+/// row never begins with the star of the row above.
+fn with_amounts_whole(text: &str) -> String {
+    let mut whole = String::with_capacity(text.len());
+    let mut signs = text.chars().peekable();
+    while let Some(sign) = signs.next() {
+        let parts_amount = sign == ' '
+            && whole.ends_with(|before: char| before.is_ascii_digit())
+            && matches!(signs.peek(), Some('\u{2605}' | '\u{2B50}'));
+        whole.push(if parts_amount { '\u{A0}' } else { sign });
+    }
+    whole
+}
+
 /// `text` that wraps, aligns and truncates as any other, its star signs
 /// drawn as Telegram's star.
 pub fn star_text(text: impl Into<SharedString>) -> AnyElement {
     let text = text.into();
-    let (shown, stars) = split_stars(&text);
+    let (shown, stars) = split_stars(&with_amounts_whole(&text));
     if stars.is_empty() {
         return text.into_any_element();
     }
@@ -94,6 +108,17 @@ pub fn star_layer(layout: TextLayout, text: SharedString, stars: Vec<usize>) -> 
     .size_0()
 }
 
+/// Where a sign's row really is, from the places before and after it: for
+/// the first sign of a wrapped row the place before it is the end of the
+/// row above.
+fn place_in_row(start: Point<Pixels>, end: Point<Pixels>, left: Pixels) -> Point<Pixels> {
+    if end.y > start.y {
+        point(left, end.y)
+    } else {
+        start
+    }
+}
+
 fn placed_star(
     layout: &TextLayout,
     text: &str,
@@ -101,7 +126,11 @@ fn placed_star(
     window: &mut Window,
     cx: &mut App,
 ) -> Option<AnyElement> {
-    let start = layout.position_for_index(at)?;
+    let start = place_in_row(
+        layout.position_for_index(at)?,
+        layout.position_for_index(at + GAP.len())?,
+        layout.bounds().left(),
+    );
     let style = window.text_style();
     let em = style.font_size.to_pixels(window.rem_size());
     // The layout answers as if every row began at the left edge.
@@ -131,7 +160,24 @@ fn placed_star(
 
 #[cfg(test)]
 mod tests {
-    use super::split_stars;
+    use super::{place_in_row, split_stars, with_amounts_whole};
+    use gpui::{point, px};
+
+    #[test]
+    fn a_star_that_begins_a_row_is_drawn_on_that_row() {
+        let (above, below) = (point(px(180.), px(10.)), point(px(24.), px(30.)));
+        assert_eq!(place_in_row(above, below, px(10.)), point(px(10.), px(30.)));
+        let after = point(px(194.), px(10.));
+        assert_eq!(place_in_row(above, after, px(10.)), above);
+    }
+
+    #[test]
+    fn an_amount_and_its_star_share_a_row() {
+        assert_eq!(
+            with_amounts_whole("Pay 50 \u{2B50} (17 \u{2605} left) or \u{2B50}"),
+            "Pay 50\u{A0}\u{2B50} (17\u{A0}\u{2605} left) or \u{2B50}"
+        );
+    }
 
     #[test]
     fn a_star_sign_gives_its_place_without_moving_the_text() {

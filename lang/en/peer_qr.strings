@@ -35,3 +35,10 @@
 "lng_seconds#other" = "{count} seconds";
 "lng_minutes#one" = "{count} minute";
 "lng_minutes#other" = "{count} minutes";
+"qro_qr_box_copy_picture" = "Copy picture";
+"qro_qr_box_copy_gif" = "Copy as GIF";
+"qro_qr_box_save_gif" = "Save as GIF";
+"qro_qr_box_gif_copied" = "GIF copied";
+"qro_qr_box_gif_copy_failed" = "Couldn't copy the GIF";
+"qro_qr_box_premium_emoji" = "Premium emoji are only available to Telegram Premium subscribers.";
+"qro_qr_box_emoji_not_loaded" = "Couldn't load the emoji";

@@ -4,7 +4,8 @@
 //! - `QIRO_DEMO_PEER_QR_SUBJECT=friend|group|invite`: another user's,
 //!   a public group's or an invite link's box instead of your own.
 //! - `QIRO_DEMO_PEER_QR_COLOR=<n>`: pick the n-th offered color (1-6).
-//! - `QIRO_DEMO_PEER_QR_EMOJI=<a>,<b>`: pick emoji for the pattern.
+//! - `QIRO_DEMO_PEER_QR_EMOJI=<a>,<b>`: pick emoji for the pattern; a
+//!   number is a premium emoji (9101 and 9102 in `ready-profile-screenshot`).
 //! - `QIRO_DEMO_PEER_QR_PANEL=colors|emoji|gifts`: open a panel.
 //! - `QIRO_DEMO_PEER_QR_GIFTS=<n>`: how many upgraded gifts you own
 //!   (default 5; 0 shows the empty state), served twelve to a page.
@@ -34,7 +35,7 @@ use qiro::peer_qr::theme::{
 use qiro::privacy::{NewChatPrivacy, NewChatPrivacyState};
 use qiro::state::Session;
 use qiro::telegram::client::copy_and_parse;
-use qiro::telegram::envelope::{StickerContent, StickerFormat};
+use qiro::telegram::envelope::{StickerContent, StickerFormat, StickerItem, StickerSetInfo};
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 
@@ -77,7 +78,45 @@ fn seed_profile_screenshot_session(sink: Arc<MemorySink>) -> Session {
     apply(&format!(
         r#"{{"@type":"updateUserFullInfo","user_id":{ME},"user_full_info":{{"@type":"userFullInfo","bio":{{"@type":"formattedText","text":"Designer in Lisbon. I collect film cameras and write about small software that does one thing well.","entities":[]}},"bot_info":null}}}}"#
     ));
+    seed_premium_emoji(&mut session);
     session
+}
+
+/// An installed pack of two animated premium emoji, 9101 and 9102.
+fn seed_premium_emoji(session: &mut Session) {
+    let covers: Vec<StickerItem> = [(MODEL_FILE, false), (SYMBOL_FILE, true)]
+        .into_iter()
+        .map(|(file, needs_repainting)| StickerItem {
+            custom_emoji_id: Some(i64::from(file)),
+            id: i64::from(file),
+            set_id: 91,
+            emoji: "🐍".into(),
+            width: 100,
+            height: 100,
+            format: StickerFormat::Tgs,
+            file_id: FileId(file),
+            thumb_file_id: None,
+            thumb_width: 0,
+            thumb_height: 0,
+            needs_repainting,
+            premium: None,
+        })
+        .collect();
+    session.media.media_library.insert(91, covers.clone());
+    let emoji = &mut session.stickers.emoji;
+    emoji.custom_emoji_stickers = covers.iter().cloned().collect();
+    emoji.lists.installed.succeed(vec![StickerSetInfo {
+        id: 91,
+        title: "Lunar Snakes".into(),
+        name: "LunarSnakes".into(),
+        size: 2,
+        is_installed: true,
+        is_official: false,
+        is_owned: false,
+        covers,
+        cover_files: Vec::new(),
+        is_viewed: true,
+    }]);
 }
 
 /// The account, another user and a public group, all with usernames.
@@ -264,6 +303,7 @@ pub(super) fn demo_gift(index: usize) -> ThemeGift {
         .unwrap_or(0);
     ThemeGift {
         id: 7_001 + index as i64,
+        slug: format!("LunarSnake-{}", 128 + index),
         received_id: format!("demo-gift-{index}"),
         name: format!("Lunar Snake #{}", 128 + index),
         center: Rgb::hex(center),
@@ -282,6 +322,7 @@ impl QiroApp {
             _ => ME,
         };
         self.open_profile_screenshot(user, cx);
+        self.demo_qr_look(cx);
     }
 
     fn demo_peer_qr(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
@@ -291,6 +332,11 @@ impl QiroApp {
             Ok("invite") => self.open_invite_link_qr("https://t.me/+qiroreaders", cx),
             _ => self.open_qr_box(QrSubject::Peer(QrPeer::User(ME)), cx),
         }
+        self.demo_qr_look(cx);
+    }
+
+    /// The box's look and open panel, from the environment.
+    fn demo_qr_look(&mut self, cx: &mut Context<Self>) {
         let color = std::env::var("QIRO_DEMO_PEER_QR_COLOR")
             .ok()
             .and_then(|value| value.parse::<usize>().ok())
@@ -304,7 +350,11 @@ impl QiroApp {
             .split(',')
             .filter(|emoji| !emoji.is_empty())
         {
-            self.qr_act(QrAction::ToggleEmoji(emoji.to_string()), cx);
+            let emoji = match emoji.parse() {
+                Ok(id) => ThemeEmoji::Custom(id),
+                Err(_) => ThemeEmoji::Plain(emoji.to_string()),
+            };
+            self.qr_act(QrAction::ToggleEmoji(emoji), cx);
         }
         let free = |permanent: bool| qiro::peer_qr::free::FreeCode {
             link: qiro::peer_qr::link::UserLinkData {

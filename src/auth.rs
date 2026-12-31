@@ -224,8 +224,14 @@ pub fn view_for(state: &AuthorizationState) -> AuthView {
         } => AuthView {
             title: tr(keys::Q_CORE_EMAIL_VERIFICATION_CODE),
             body: match code_length {
-                Some(len) => format!("Enter the {len}-character code sent to {email_pattern}."),
-                None => format!("Enter the code sent to {email_pattern}."),
+                Some(len) => tr_with(
+                    keys::Q_CORE_ENTER_THE_EMAIL_CODE_OF_LENGTH,
+                    &[("count", &len.to_string()), ("email", email_pattern)],
+                ),
+                None => tr_with(
+                    keys::Q_CORE_ENTER_THE_EMAIL_CODE,
+                    &[("email", email_pattern)],
+                ),
             },
             action: AuthAction::EnterCode,
             blocking: true,

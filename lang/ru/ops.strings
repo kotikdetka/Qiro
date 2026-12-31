@@ -866,3 +866,16 @@
 "qro_ops_qr_location" = "Геопозиция";
 "qro_ops_qr_checklist" = "Чек-лист";
 "qro_ops_qr_message" = "Сообщение";
+"qro_ops_dictionary_enabled" = "Включено";
+"qro_ops_dictionary_download_size" = "Размер загрузки: {size}";
+"qro_ops_dictionary_downloading" = "Загрузка: {percent}%";
+"qro_ops_dictionary_failed" = "Не удалось загрузить. Нажмите, чтобы повторить.";
+"qro_ops_export_starting" = "Начинаем экспорт…";
+"qro_ops_export_reading" = "Чтение сообщений… {count}";
+"qro_ops_export_saving" = "Сохранение сообщений… {done} из {total} · {files}";
+"qro_ops_export_done" = "Экспортировано: {messages} и {files}";
+"qro_ops_export_failed" = "Не удалось выполнить экспорт: {reason}";
+"qro_ops_export_cancelled" = "Экспорт отменён";
+"qro_ops_export_account_chat" = "Чаты: {index} из {count} · {name}";
+"qro_ops_export_account_done" = "Сохранено: {chats}, {messages} и {files}. Пропущено: {skipped}.";
+"qro_ops_update_failed_version_check" = "Скачанная программа не прошла проверку версии. Ничего не установлено.";

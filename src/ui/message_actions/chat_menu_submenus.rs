@@ -19,6 +19,7 @@ use qiro::telegram::envelope::{
 };
 
 pub(super) use crate::ui::menu_surface::MENU_WIDTH;
+use crate::ui::menu_surface::submenu_arrow;
 
 /// Sort order of the Mute row (and Unmute, which takes its place), shared by
 /// the row's key and its submenu-parent mark so the two cannot drift.
@@ -60,7 +61,7 @@ pub(super) fn menu_row<I: Into<ElementId>>(
             Some(icon) => crate::ui::pressable::row_icon(icon).into_any_element(),
             None => div().size(px(24.)).into_any_element(),
         })
-        .child(div().flex_1().child(label))
+        .child(div().flex_1().min_w_0().truncate().child(label))
 }
 
 impl QiroApp {
@@ -166,7 +167,7 @@ impl QiroApp {
             &self.frame.menu.items,
             cx,
         )
-        .child(Icon::new(IconName::ChevronRight).size(px(16.)))
+        .child(submenu_arrow())
         .menu_aim_row(row_key(MUTE_ROW_ORDER), cx)
         .on_click(cx.listener(|this, _, _, cx| {
             this.open_chat_submenu(ChatMenuSubmenu::Mute, cx);
@@ -317,7 +318,7 @@ impl QiroApp {
             &self.frame.menu.items,
             cx,
         )
-        .child(Icon::new(IconName::ChevronRight).size(px(16.)))
+        .child(submenu_arrow())
         .menu_aim_row(row_key(FOLDERS_ROW_ORDER), cx)
         .on_click(cx.listener(|this, _, _, cx| {
             this.open_chat_submenu(ChatMenuSubmenu::Folders, cx);

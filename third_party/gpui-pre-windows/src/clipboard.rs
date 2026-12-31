@@ -96,7 +96,7 @@ pub(crate) fn write_to_clipboard_as(item: ClipboardItem, owner: Option<HWND>) {
                         promise_dib(image);
                     }
                 }
-                ClipboardEntry::ExternalPaths(_) => {}
+                ClipboardEntry::ExternalPaths(paths) => write_files(paths)?,
             }
         }
         Ok(())
@@ -214,6 +214,24 @@ fn write_string(item: &ClipboardString) -> Result<()> {
         set_clipboard_bytes(&wide, *CLIPBOARD_METADATA_FORMAT)?;
     }
     Ok(())
+}
+
+/// `CF_HDROP`: a `DROPFILES` header, then the paths as UTF-16, each ended
+/// by a NUL and the list by one more.
+fn write_files(paths: &ExternalPaths) -> Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    /// `sizeof(DROPFILES)`: the offset of the list, a point, `fNC`, `fWide`.
+    const HEADER: u32 = 20;
+    let mut data: Vec<u8> = [HEADER, 0, 0, 0, 1]
+        .into_iter()
+        .flat_map(u32::to_le_bytes)
+        .collect();
+    for path in paths.paths() {
+        let wide = path.as_os_str().encode_wide().chain(Some(0));
+        data.extend(wide.flat_map(u16::to_le_bytes));
+    }
+    data.extend(0u16.to_le_bytes());
+    set_clipboard_bytes(&data, CF_HDROP.0 as u32)
 }
 
 fn write_image(item: &Image) -> Result<()> {

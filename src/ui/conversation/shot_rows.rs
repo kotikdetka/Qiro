@@ -1,5 +1,5 @@
 //! The messages of a screenshot (`ui::message_shot`) as the history draws
-//! them: every sender with a photo, days between them, nothing to press.
+//! them: every sender with a name and a photo, days between them, nothing to press.
 #![deny(clippy::indexing_slicing)]
 
 use super::chat_palette::{row_is_outgoing, with_palette};
@@ -42,6 +42,7 @@ impl QiroApp {
             sender_name: &title,
             media_roots: &roots,
             wide: true,
+            every_author: true,
         };
         let build = RowBuild {
             chrome: &chrome,

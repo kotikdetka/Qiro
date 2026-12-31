@@ -70,7 +70,18 @@ Parity: `parity:premium-animated-userpics-history`.
   userpics (`history_sender_avatar`), and on a private chat's row in the
   chat list except Saved Messages (`chat_row_userpic`).
 
+- Everywhere else (since 2026-12-31): `src/ui/playing_avatar.rs` `avatar`
+  is the one photo circle every screen draws. It finds whose photo the
+  path is once, and plays that owner's clip over the still through the
+  same pool (`Surface::Anywhere(size)`), for every user, Premium or not,
+  and for groups and channels. These avatars play above dialogs as well,
+  because they are drawn there. Avatars of the other signed-in accounts
+  keep the still: their session is not on screen to ask for a clip.
+
 ## Deviations
+
+- tdesktop plays them only beside messages and in the chat list, and only
+  for Premium users. Qiro plays every video photo (owner's decision).
 
 - "Autoplay GIFs" off or data saver on keeps the still, like the profile
   cover. tdesktop plays them regardless. Qiro's autoplay switch is the

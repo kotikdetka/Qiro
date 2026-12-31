@@ -55,7 +55,7 @@ pub enum QrAction {
     PickColor(SwatchKey),
     /// Add the emoji, or remove it when already picked; a seventh drops
     /// the oldest (tdesktop `ChooseEmoji`).
-    ToggleEmoji(String),
+    ToggleEmoji(ThemeEmoji),
     /// A tile of the gifts panel (tdesktop `ChooseGift`).
     PickGift(Box<ThemeGift>),
     /// The gifts panel scrolled near its end.
@@ -148,6 +148,15 @@ pub enum QrToast {
     /// The profile screenshot is on the clipboard (Qiro
     /// «Картинка скопирована»).
     PictureCopied,
+    GifCopied,
+    GifCopyFailed,
+    /// The picture or GIF is in this file.
+    SavedTo(String),
+    SaveFailed,
+    /// Premium emoji are for Premium accounts.
+    PremiumEmoji,
+    /// A picked emoji did not load in time for the picture.
+    EmojiNotLoaded,
 }
 
 /// Work the UI does after an action.
@@ -302,11 +311,11 @@ impl PeerQrBox {
                 }
             }
             QrAction::ToggleEmoji(emoji) => {
-                if styling && !emoji.is_empty() {
+                if styling && emoji != "" {
                     // A gift has no emoji: the picks go on the default
                     // backdrop (tdesktop `BackdropHalf`).
                     let mut picks = self.emoji().to_vec();
-                    toggle_emoji(&mut picks, ThemeEmoji::Plain(emoji));
+                    toggle_emoji(&mut picks, emoji);
                     self.shown = ThemeChoice::Emoji {
                         color: self.color(),
                         emoji: picks,
@@ -449,6 +458,11 @@ impl PeerQrBox {
             return Vec::new();
         }
         vec![QrEffect::SaveTheme { choice }]
+    }
+
+    /// What was picked in this box, if anything was.
+    pub fn picked_choice(&self) -> Option<ThemeChoice> {
+        (self.theme != ThemeStage::Following).then(|| self.choice())
     }
 
     /// The save of `choice` went out as `request`: the box waits for it. A

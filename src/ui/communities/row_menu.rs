@@ -12,7 +12,7 @@ use crate::ui::dismiss_layer::DismissLayer;
 use crate::ui::menu_aim::{MenuAimPanel as _, MenuAimRow as _};
 use crate::ui::menu_states::ChatMenuSubmenu;
 use crate::ui::menu_surface::MenuRowCorners as _;
-use crate::ui::menu_surface::{MENU_WIDTH, MenuSurface};
+use crate::ui::menu_surface::{MENU_WIDTH, MenuSurface, submenu_arrow};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::*;
 use qiro::telegram::envelope::{
@@ -171,7 +171,7 @@ impl QiroApp {
         )
         .relative()
         .child(div().flex_1())
-        .child(Icon::new(IconName::ChevronRight).size(px(16.)))
+        .child(submenu_arrow())
         .menu_aim_row(row_key(MUTE_ROW_ORDER), cx)
         .on_click(cx.listener(|this, _, _, cx| {
             this.open_community_submenu(ChatMenuSubmenu::Mute, cx);

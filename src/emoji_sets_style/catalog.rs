@@ -3,7 +3,7 @@
 //! `ComputeState`, `StateDescription`).
 #![deny(clippy::indexing_slicing)]
 
-use crate::lang::{keys, tr};
+use crate::lang::{keys, tr, tr_with};
 use std::path::{Path, PathBuf};
 
 /// Release of kotikdetka/Qiro the packs are attached to. A pinned tag keeps
@@ -195,9 +195,11 @@ impl SetRowView {
     /// The status line (tdesktop `lng_emoji_set_*`).
     pub fn description(&self) -> String {
         match self {
-            Self::Active => "Current set".into(),
-            Self::Ready => "Downloaded".into(),
-            Self::Available(bytes) => format!("Download {}", format_size(*bytes)),
+            Self::Active => tr(keys::EMOJI_SET_ACTIVE).into(),
+            Self::Ready => tr(keys::EMOJI_SET_READY).into(),
+            Self::Available(bytes) => {
+                tr_with(keys::EMOJI_SET_DOWNLOAD, &[("size", &format_size(*bytes))])
+            }
             Self::Loading { done, total } => {
                 let percent = if *total == 0 {
                     0

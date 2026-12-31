@@ -101,6 +101,11 @@ impl Session {
                 GiftManagePayload::PremiumOptions(options),
                 PaymentsPurpose::GetPremiumGiftOptions,
             ) => {
+                let files: Vec<ParsedFile> = options
+                    .iter()
+                    .flat_map(|option| option.files.iter().cloned())
+                    .collect();
+                self.remember_files(&files);
                 let send = &mut self.payments.gifts_manage.send;
                 if !send.asked_premium(pending) {
                     return;

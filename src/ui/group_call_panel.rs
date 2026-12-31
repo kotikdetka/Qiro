@@ -15,7 +15,7 @@
 use super::app::QiroApp;
 use super::call_panel_button::ported_icon;
 use super::format_helpers::format_starts_in;
-use super::group_call_controls::{CONTROLS_HEIGHT, MuteButtonView, breath_at, mute_state};
+use super::group_call_controls::{CONTROLS_HEIGHT, MuteButtonView, connecting_turn, mute_state};
 use super::group_call_members_view::{GroupCallMembers, ROW_HEIGHT, RowsPlace};
 use super::pressable::PressableDiv;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -39,7 +39,19 @@ pub(super) const MEMBER_MUTED_ICON: u32 = 0xed7372;
 pub(super) const MEMBER_NOT_JOINED: u32 = call_chrome::GROUP_MUTED;
 
 const CARD_PADDING: f32 = 4.;
-const INVITE_ROW_HEIGHT: f32 = 50.;
+const INVITE_HEIGHT: f32 = 44.;
+
+/// Clear of the menu, the pin and the window's three buttons on both sides.
+const TITLE_WIDTH: f32 = 130.;
+
+/// "Invite Members"; a conference call has no group to be a member of.
+fn invite_label(call: &qiro::state::ActiveGroupCall) -> Key {
+    if call.is_conference() {
+        keys::GROUP_CALL_INVITE_CONF
+    } else {
+        keys::GROUP_CALL_INVITE
+    }
+}
 
 /// A member menu entry's effect.
 pub(super) type MemberAction = Box<dyn Fn(&mut QiroApp, &mut Context<QiroApp>)>;
@@ -50,7 +62,7 @@ impl QiroApp {
         &mut self,
         panel: EntityId,
         members: &Entity<GroupCallMembers>,
-        window: &Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let Some(call) = self
@@ -69,19 +81,22 @@ impl QiroApp {
         );
         let now = self.group_call_now_ms();
         let still = qiro::power_saving::on(qiro::power_saving::Flag::Calls);
-        if !still {
+        let turn = (!still).then(|| connecting_turn(now));
+        // Your own microphone: the halo follows its level while live.
+        let live = state == MuteButtonView::Live;
+        let level = if live {
+            self.group_call_self_level().0
+        } else {
+            0.
+        };
+        let halo = self
+            .group_call
+            .mute_halo
+            .step(super::surface_reveal::now(), level, !still);
+        self.group_call.mute_halo = halo;
+        if !still && (live || halo.moving() || state == MuteButtonView::Connecting) {
             self.request_window_view_tick(panel, window, 30, cx);
         }
-        let breath = (!still).then(|| breath_at(now, state));
-        // Your own microphone: the ring follows the level while live.
-        let (self_level, _) = self.group_call_self_level();
-        let level = (state == MuteButtonView::Live).then(|| {
-            // Aimed again each frame: an unchanged target is not a new move.
-            self.group_call
-                .level_anim
-                .retarget(self_level.clamp(0.0, 1.0), now);
-            self.group_call.level_anim.value(now)
-        });
         let title = if call.title.is_empty() {
             if call.is_conference() {
                 tr(keys::CONFCALL_JOIN_TITLE)
@@ -122,35 +137,41 @@ impl QiroApp {
         let tiles = self.group_call_tiles(&call, cx);
 
         let can_invite = call.is_joined && self.group_call_invite_row(&call).is_some();
-        let invite_row = can_invite.then(|| {
+        // tdesktop `Members::setupAddMember`: a button of its own under the
+        // card, in the accent colour.
+        let invite_pill = can_invite.then(|| {
+            let accent = cx.theme().primary;
             div()
                 .id("group-call-invite")
+                .debug_selector(|| "group-call-invite".into())
+                .flex_none()
+                .h(px(INVITE_HEIGHT))
+                .rounded_full()
                 .role(Role::Button)
-                .aria_label(tr(keys::GROUP_CALL_INVITE))
+                .aria_label(tr(invite_label(&call)))
                 .tab_index(0)
-                .h(px(INVITE_ROW_HEIGHT))
-                .px(px(16.))
-                .rounded(px(12.))
                 .flex()
                 .items_center()
-                .gap(px(15.))
+                .justify_center()
+                .gap(px(10.))
+                .bg(accent)
                 .cursor_pointer()
                 .focus_ring_visible(cx.theme())
-                .hover(|style| style.bg(call_chrome::group_raised_over()))
+                .pressable(cx.theme())
                 .on_click(cx.listener(|this, _, _, cx| this.group_call_invite_row_clicked(cx)))
-                .child(ported_icon("call-add-member").text_color(rgb(MEMBER_INACTIVE_ICON)))
+                .text_color(cx.theme().primary_foreground)
+                .child(ported_icon("call-add-member").text_color(cx.theme().primary_foreground))
                 .child(
                     div()
                         .text_size(px(14.))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(call_chrome::group_muted())
-                        .child(tr(keys::GROUP_CALL_INVITE)),
+                        .child(tr(invite_label(&call))),
                 )
         });
 
         self.group_call.rows_place = RowsPlace {
             card_child: usize::from(tiles.is_some()),
-            rows_top: CARD_PADDING + if can_invite { INVITE_ROW_HEIGHT } else { 0. },
+            rows_top: CARD_PADDING,
         };
         let rows_height = call.participants.len() as f32 * ROW_HEIGHT;
 
@@ -159,7 +180,10 @@ impl QiroApp {
             .flex_1()
             .min_h_0()
             .mx(px(16.))
+            // The card is cut round where the list is scrolled under it.
+            .rounded(px(12.))
             .overflow_y_scroll()
+            .clip_rounded()
             .track_scroll(&self.group_call.panel_scroll)
             .flex()
             .flex_col()
@@ -172,7 +196,6 @@ impl QiroApp {
                     .bg(call_chrome::group_raised())
                     .overflow_hidden()
                     .py(px(CARD_PADDING))
-                    .children(invite_row)
                     .child(
                         members
                             .clone()
@@ -216,6 +239,7 @@ impl QiroApp {
                         },
                     ),
             )
+            .children(invite_pill)
             .when(
                 self.call_view().is_some_and(|view| view.chat_shown),
                 |this| {
@@ -233,7 +257,8 @@ impl QiroApp {
         let header = div()
             .relative()
             .min_h(px(51.))
-            .pt(px(7.))
+            // The title, the menu and the window's buttons share one line.
+            .pt(px(10.))
             .pb(px(7.))
             .flex()
             .flex_col()
@@ -241,9 +266,10 @@ impl QiroApp {
             .child(
                 div()
                     .text_size(px(14.))
+                    .line_height(px(20.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(white())
-                    .max_w(px(260.))
+                    .max_w(px(TITLE_WIDTH))
                     .truncate()
                     .child(title),
             )
@@ -307,21 +333,7 @@ impl QiroApp {
                 .child(tr(keys::Q_AV_CONNECTION_LOST_CLICK_TO_REJOIN))
         });
 
-        // A conference made with "Create Call Link" opens on its link.
-        let link_open = call.conference.as_ref().is_some_and(|c| c.link_open());
-        let invite = ((self.invite_open() || link_open) && !self.account.passcode.is_locked())
-            .then(|| {
-                crate::ui::group_call_ui::call_box(
-                    "group-call-invite-overlay",
-                    self.group_call_invite_panel(&call, cx).into_any_element(),
-                    cx.listener(|this, _, _, cx| {
-                        this.close_call_box();
-                        this.close_conference_link();
-                        cx.notify();
-                    }),
-                    cx,
-                )
-            });
+        let invite = self.group_call_invite_overlay(&call, window, cx);
 
         // Rename (`setVideoChatTitle`).
         let rename = self.group_call_rename_overlay(tr(keys::Q_AV_EDIT_TITLE).into(), cx);
@@ -406,7 +418,7 @@ impl QiroApp {
             .children(stream)
             .children(self.group_call_join_as_row(&call, cx))
             .child(members)
-            .child(self.group_call_controls(&call, state, level, breath, cx))
+            .child(self.group_call_controls(&call, state, halo, turn, cx))
             .children(invite)
             .children(self.group_call_share_overlay(&call, cx))
             .children(rename)

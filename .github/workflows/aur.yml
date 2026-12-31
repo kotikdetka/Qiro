@@ -35,7 +35,7 @@ jobs:
     if: ${{ (github.event_name == 'repository_dispatch' && !github.event.client_payload.prerelease) || inputs.push }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: the release is the newest signed one
         env:
           GH_TOKEN: ${{ github.token }}
@@ -58,7 +58,7 @@ jobs:
     steps:
       - name: tools
         run: pacman -Syu --noconfirm --needed git openssh python github-cli
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: version
         id: v
         env:

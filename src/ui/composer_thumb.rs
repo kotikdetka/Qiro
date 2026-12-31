@@ -8,6 +8,7 @@
 use super::app::QiroApp;
 use super::message_media::photo_display_path;
 use gpui_kit::component::*;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use qiro::ids::{ChatId, FileId, MessageId};
 use qiro::local_path::sandboxed_display_path;
@@ -50,7 +51,7 @@ pub(crate) fn thumb_sources(content: &MessageContent) -> ThumbSources<'_> {
                 mini: None,
             }
         }
-        MessageContent::VideoNote(note) => ThumbSources {
+        MessageContent::VideoNote(note) if !note.is_secret => ThumbSources {
             files: ids(&[note.thumb_file_id()]),
             mini: None,
         },
@@ -104,10 +105,14 @@ impl QiroApp {
                     .and_then(|path| sandboxed_display_path(path, &roots))
             })
         });
+        let round = message.content.is_round_video();
         let frame = |this: Div| {
             this.size(px(size))
                 .flex_none()
-                .rounded(px(4.))
+                .map(|this| match round {
+                    true => this.rounded_full(),
+                    false => this.rounded(px(4.)),
+                })
                 .clip_rounded()
                 .bg(cx.theme().muted)
         };

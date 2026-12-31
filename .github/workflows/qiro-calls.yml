@@ -70,7 +70,7 @@ jobs:
         # Git Bash on Windows; the MSYS2 steps say so themselves.
         shell: bash
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Linux build dependencies
         if: runner.os == 'Linux'
         run: |
@@ -89,7 +89,7 @@ jobs:
       - name: restore OpenSSL build
         id: openssl-cache
         if: runner.os == 'macOS'
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: native/openssl/prefix
           key: openssl-macos-${{ runner.arch }}-${{ hashFiles('scripts/build-openssl.sh') }}
@@ -98,7 +98,7 @@ jobs:
         run: bash scripts/build-openssl.sh
       - name: save OpenSSL build
         if: runner.os == 'macOS' && steps.openssl-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: native/openssl/prefix
           key: openssl-macos-${{ runner.arch }}-${{ hashFiles('scripts/build-openssl.sh') }}
@@ -109,7 +109,7 @@ jobs:
       # and gives the MSVC build make, perl and nasm (tdesktop's msys64 stage).
       - name: Windows build dependencies
         if: runner.os == 'Windows'
-        uses: msys2/setup-msys2@v2
+        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2
         with:
           msystem: UCRT64
           update: false
@@ -121,7 +121,7 @@ jobs:
       # The same key as package-windows' FFmpeg, so either job's build serves both.
       - name: restore FFmpeg build
         id: ffmpeg-cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: vendor/ffmpeg/prefix
           key: ffmpeg-${{ runner.os == 'macOS' && 'macos' || runner.os == 'Windows' && 'windows' || 'linux' }}-${{ runner.arch }}-${{ hashFiles('scripts/build-ffmpeg.sh', 'native/qirovideo/*') }}
@@ -134,12 +134,12 @@ jobs:
         run: bash scripts/build-ffmpeg.sh
       - name: save FFmpeg build
         if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: vendor/ffmpeg/prefix
           key: ffmpeg-${{ runner.os == 'macOS' && 'macos' || runner.os == 'Windows' && 'windows' || 'linux' }}-${{ runner.arch }}-${{ hashFiles('scripts/build-ffmpeg.sh', 'native/qirovideo/*') }}
       # After FFmpeg, whose MinGW build must not see MSVC's tools.
-      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
         if: runner.os == 'Windows'
         with:
           arch: x64
@@ -147,7 +147,7 @@ jobs:
       # script, so cache them apart from the C API, which changes often.
       - name: restore tg_owt and codecs
         id: deps-cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: vendor/qiro-calls/work/deps
           key: qiro-calls-deps-${{ matrix.target }}-${{ hashFiles('scripts/build-tgcalls.sh', 'scripts/build-ffmpeg.sh', 'native/qiro-calls/patches/libvpx-*') }}
@@ -164,7 +164,7 @@ jobs:
         run: bash scripts/build-tgcalls.sh
       - name: save tg_owt and codecs
         if: steps.deps-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: vendor/qiro-calls/work/deps
           key: qiro-calls-deps-${{ matrix.target }}-${{ hashFiles('scripts/build-tgcalls.sh', 'scripts/build-ffmpeg.sh', 'native/qiro-calls/patches/libvpx-*') }}
@@ -247,7 +247,7 @@ jobs:
           [[ "$RUNNER_OS" == Windows ]] && root="$(cygpath -m "$PWD")"
           export QIRO_CALLS_LIB="$root/vendor/qiro-calls/lib/${{ matrix.lib }}"
           cargo test --no-default-features --lib --locked calls::engine::tgcalls
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: inputs.mode != 'test'
         with:
           name: qiro-calls-${{ matrix.target }}

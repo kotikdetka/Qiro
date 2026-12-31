@@ -106,6 +106,11 @@ impl Session {
                 }
             }
             Some(RequestPurpose::GetGiftValueInfo) => self.apply_gift_value_error(err, pending),
+            Some(RequestPurpose::GetProfileLookGift) => {
+                if let Some(id) = extra {
+                    self.users_state.peer_qr.looks.gift_answered(id, None);
+                }
+            }
             Some(RequestPurpose::GetWornGift) => {
                 if extra.is_some_and(|id| self.payments.hub.worn_gift.waits_for(id)) {
                     self.payments.hub.worn_gift = Default::default();

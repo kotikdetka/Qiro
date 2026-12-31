@@ -253,11 +253,7 @@ fn unseal_key_bytes(mut stored: Vec<u8>) -> Result<Vec<u8>, SecretStoreError> {
     plain
 }
 
-/// Seal a file only this user should read, as the database key is.
-pub(crate) fn seal_for_user(bytes: &[u8]) -> Option<Vec<u8>> {
-    seal_key_bytes(bytes).ok()
-}
-
+/// A file earlier versions sealed as the database key is.
 pub(crate) fn unseal_for_user(stored: Vec<u8>) -> Option<Vec<u8>> {
     unseal_key_bytes(stored).ok()
 }

@@ -159,7 +159,7 @@ fn a_users_cover_plays_the_shown_photo() {
     );
     assert_eq!(session.info_cover_animation(), None);
 
-    // Saved Messages never plays one.
+    // Your own profile plays yours; Saved Messages, a bookmark, has none.
     apply_user_full_info(
         &mut session,
         &seq,
@@ -167,5 +167,10 @@ fn a_users_cover_plays_the_shown_photo() {
         &format!(r#","photo":{}"#, photo_json(701, 71, Some(79))),
     );
     session.my_user_id = Some(USER);
+    assert_eq!(
+        session.info_cover_animation(),
+        Some((PhotoOwner::User(USER), clip(79)))
+    );
+    session.users_state.open_info_panel = Some(InfoPanelTarget::SavedMessages);
     assert_eq!(session.info_cover_animation(), None);
 }

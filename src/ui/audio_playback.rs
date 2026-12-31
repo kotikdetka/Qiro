@@ -72,8 +72,9 @@ pub(super) fn apply_ready_voice(session: &mut Session, sink: &Arc<MemorySink>, s
         .to_string_lossy()
         .into_owned();
     let wave = voice::waveform_base64(&[4, 16, 28, 12, 8, 20, 6, 18, 10, 24, 8, 14]);
-    let incoming_file = demo_file_json(81, &path, true);
-    let outgoing_file = demo_file_json(82, &path, true);
+    let voice_file = |id| demo_file_json(id, &path, true).replace("size\":24", "size\":28979");
+    let incoming_file = voice_file(81);
+    let outgoing_file = voice_file(82);
     let wave_json = serde_json::to_string(&wave).unwrap_or_else(|_| "\"\"".into());
     // MED2: the incoming note carries a real transcript so the demo
     // shows the transcription row.

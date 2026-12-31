@@ -311,3 +311,5 @@ popover shape, the dialog surface draws no border. Re-apply when re-vendoring.
 - `input/token.rs`, `input/input.rs`: `InlineEmoji`, a global that draws the app's emoji set inside every `Input` and `Textarea` as derived tokens (id `inline-emoji`); the field's text is unchanged.
 - `menu/popup_menu.rs`: a separator is a gap of 6 between the rows, with no line; a menu draws its rows in the normal weight even when it opens from a bold header.
 - `input/input.rs`: `one_line_padding`: a `Textarea` with a fixed height that has room for one line holds the text in the middle of that height, not 8 px from the top.
+- `menu/dropdown_menu.rs`: a trigger sized as a share of its parent (`w_full`, `h_full`) sizes the popover's container too, so it fills a flex row instead of shrinking to its icon.
+- `star_text.rs`: a star that begins a wrapped row is drawn on that row, not at the end of the one above; an amount and the star after it stay together.

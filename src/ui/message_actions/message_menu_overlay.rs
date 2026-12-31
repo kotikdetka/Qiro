@@ -638,7 +638,7 @@ impl QiroApp {
                 cx,
                 {
                     this.close_message_menu();
-                    this.open_link_box(link.clone(), cx);
+                    this.open_link_box(link.clone(), chat_id, message_id, cx);
                 }
             );
         }

@@ -5,6 +5,7 @@
 
 use super::super::app::QiroApp;
 use super::Export;
+use super::background::frame_at;
 use super::qr_path::{QrGrid, qr_body};
 use base64::Engine as _;
 use gpui_kit::*;
@@ -18,7 +19,9 @@ use qiro::peer_qr::layout::{
     BOX_WIDTH, CARD_WIDTH, CardLayout, SHADOW_ALPHA, SHADOW_RADIUS, SHADOW_SHIFT, UsernameFit,
     card_layout,
 };
-use qiro::peer_qr::pattern::{Falloff, LAYER_BAND, Metrics, Rect, behind_card, pick_index, tiles};
+use qiro::peer_qr::pattern::{
+    Falloff, LAYER_BAND, Metrics, Rect, behind_card, drift_offset, pick_index, tiles,
+};
 use qiro::peer_qr::state::{QrToast, ShownLink};
 use qiro::scratch::TempFile;
 use std::fmt::Write as _;
@@ -33,35 +36,72 @@ const FONT_FALLBACK: &str =
     "'SF Pro Display', 'Segoe UI', Inter, 'Noto Sans', 'DejaVu Sans', sans-serif";
 
 /// Everything the picture is made of, read on the UI thread.
-struct Picture {
+pub(super) struct Picture {
     link: String,
     ink: Rgb,
     center: Rgb,
     edge: Rgb,
     /// The card as the box shows it: with the name band for a peer.
-    card: CardLayout,
+    pub(super) card: CardLayout,
     name: Option<UsernameFit>,
-    font: String,
+    pub(super) font: String,
     /// Each name line's width in the box, so the saved line matches it
     /// whichever font the renderer finds.
     name_widths: Vec<f64>,
-    stills: Vec<Arc<RenderImage>>,
-    tiles: Vec<PictureTile>,
+    pub(super) stills: Vec<Arc<RenderImage>>,
+    pattern: Pattern,
+    /// The moment of the box's animation the picture shows.
+    pub(super) elapsed_ms: i64,
     /// What the box showed, to check the image against when it is done.
     appearance: Appearance,
     /// The profile screenshot's card, drawn in place of the code card.
     profile: Option<super::profile_card::ProfileFace>,
 }
 
+/// What is drawn behind the card.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Pattern {
+    /// Every still is a picked emoji.
+    Emoji,
+    /// A gift's symbol, then its model, each when its still is made.
+    Gift { symbol: bool, model: bool },
+}
+
+/// What of the picture is drawn: a GIF draws the pattern itself, between
+/// the other two.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Part {
+    All,
+    Backdrop,
+    Card,
+}
+
 /// One emoji, model or symbol of the pattern, centered on `(x, y)`.
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct PictureTile {
-    x: f64,
-    y: f64,
-    size: f64,
+pub(super) struct PictureTile {
+    pub(super) x: f64,
+    pub(super) y: f64,
+    pub(super) size: f64,
+    /// Degrees, clockwise.
+    pub(super) tilt: f64,
     /// Which of the picture's stills.
-    still: usize,
-    opacity: f64,
+    pub(super) still: usize,
+    pub(super) opacity: f64,
+}
+
+impl Picture {
+    /// The pattern `elapsed_ms` into the box's animation.
+    pub(super) fn tiles_at(&self, elapsed_ms: i64) -> Vec<PictureTile> {
+        match self.pattern {
+            Pattern::Emoji => picture_tiles(self.stills.len(), &self.card, elapsed_ms),
+            Pattern::Gift { symbol, model } => gift_tiles(symbol, model, &self.card, elapsed_ms),
+        }
+    }
+}
+
+/// The saved image in points.
+pub(super) fn picture_size(card: &CardLayout) -> (f64, f64) {
+    (BOX_WIDTH, card.height + 2. * MARGIN)
 }
 
 fn hex(color: Rgb) -> String {
@@ -70,8 +110,12 @@ fn hex(color: Rgb) -> String {
 
 /// A still as a PNG data URI.
 pub(super) fn still_uri(still: &RenderImage) -> Option<String> {
-    let size = still.size(0);
-    let mut pixels = still.as_bytes(0)?.to_vec();
+    frame_uri(still, 0)
+}
+
+fn frame_uri(still: &RenderImage, frame: usize) -> Option<String> {
+    let size = still.size(frame);
+    let mut pixels = still.as_bytes(frame)?.to_vec();
     for pixel in pixels.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
     }
@@ -94,8 +138,10 @@ fn escape(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
-/// The picture's SVG, `width × height` points.
-fn picture_svg(picture: &Picture, card: &CardLayout, width: f64, height: f64) -> Option<String> {
+/// `part` of the picture as SVG, [`picture_size`] points.
+fn picture_svg(picture: &Picture, part: Part) -> Option<String> {
+    let card = &picture.card;
+    let (width, height) = picture_size(card);
     let grid = match &picture.profile {
         Some(_) => None,
         None => Some(QrGrid::encode(&picture.link)?),
@@ -120,15 +166,29 @@ fn picture_svg(picture: &Picture, card: &CardLayout, width: f64, height: f64) ->
     }
     let _ = write!(
         svg,
-        r#"</radialGradient><filter id="s" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="{}"/></filter></defs><rect width="{width}" height="{height}" fill="url(#b)"/>"#,
+        r#"</radialGradient><filter id="s" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="{}"/></filter></defs>"#,
         SHADOW_RADIUS / 2.
     );
+    if part != Part::Card {
+        let _ = write!(
+            svg,
+            r#"<rect width="{width}" height="{height}" fill="url(#b)"/>"#
+        );
+    }
+    if part == Part::Backdrop {
+        svg.push_str("</svg>");
+        return Some(svg);
+    }
     let uris: Vec<Option<String>> = picture
         .stills
         .iter()
-        .map(|still| still_uri(still))
+        .map(|still| frame_uri(still, frame_at(still, picture.elapsed_ms)))
         .collect();
-    for tile in &picture.tiles {
+    let tiles = match part {
+        Part::All => picture.tiles_at(picture.elapsed_ms),
+        Part::Backdrop | Part::Card => Vec::new(),
+    };
+    for tile in &tiles {
         if let Some(Some(uri)) = uris.get(tile.still) {
             let half = tile.size / 2.;
             let opacity = if tile.opacity < 1. {
@@ -136,9 +196,17 @@ fn picture_svg(picture: &Picture, card: &CardLayout, width: f64, height: f64) ->
             } else {
                 String::new()
             };
+            let turn = if tile.tilt == 0. {
+                String::new()
+            } else {
+                format!(
+                    r#" transform="rotate({} {} {})""#,
+                    tile.tilt, tile.x, tile.y
+                )
+            };
             let _ = write!(
                 svg,
-                r#"<image x="{}" y="{}" width="{size}" height="{size}"{opacity} xlink:href="{uri}"/>"#,
+                r#"<image x="{}" y="{}" width="{size}" height="{size}"{opacity}{turn} xlink:href="{uri}"/>"#,
                 tile.x - half,
                 tile.y - half,
                 size = tile.size,
@@ -202,15 +270,19 @@ fn picture_svg(picture: &Picture, card: &CardLayout, width: f64, height: f64) ->
     Some(svg)
 }
 
-/// The picture as PNG bytes.
-fn render_png(renderer: &SvgRenderer, picture: &Picture) -> Option<Vec<u8>> {
-    let card = &picture.card;
-    let (width, height) = (BOX_WIDTH, card.height + 2. * MARGIN);
-    let svg = picture_svg(picture, card, width, height)?;
+/// `part` of the picture, `scale` pixels per point.
+pub(super) fn render_rgba(
+    renderer: &SvgRenderer,
+    picture: &Picture,
+    part: Part,
+    scale: f64,
+) -> Option<image::RgbaImage> {
+    let (width, height) = picture_size(&picture.card);
+    let svg = picture_svg(picture, part)?;
     let parsed = renderer.parse_svg(svg.as_bytes()).ok()?;
     let pixels = size(
-        DevicePixels((width * EXPORT_SCALE).round() as i32),
-        DevicePixels((height * EXPORT_SCALE).round() as i32),
+        DevicePixels((width * scale).round() as i32),
+        DevicePixels((height * scale).round() as i32),
     );
     let image = renderer
         .render_parsed(&parsed, SvgSize::ExactSize(pixels))
@@ -220,11 +292,16 @@ fn render_png(renderer: &SvgRenderer, picture: &Picture) -> Option<Vec<u8>> {
     for pixel in bytes.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
     }
-    let rgba = image::RgbaImage::from_raw(
+    image::RgbaImage::from_raw(
         u32::try_from(size.width.0).ok()?,
         u32::try_from(size.height.0).ok()?,
         bytes,
-    )?;
+    )
+}
+
+/// The picture as PNG bytes.
+pub(super) fn render_png(renderer: &SvgRenderer, picture: &Picture) -> Option<Vec<u8>> {
+    let rgba = render_rgba(renderer, picture, Part::All, EXPORT_SCALE)?;
     let mut png = std::io::Cursor::new(Vec::new());
     rgba.write_to(&mut png, image::ImageFormat::Png).ok()?;
     Some(png.into_inner())
@@ -232,7 +309,7 @@ fn render_png(renderer: &SvgRenderer, picture: &Picture) -> Option<Vec<u8>> {
 
 /// The saved image's area and its card.
 fn picture_area(card: &CardLayout) -> (Falloff, Rect) {
-    let (width, height) = (BOX_WIDTH, card.height + 2. * MARGIN);
+    let (width, height) = picture_size(card);
     let falloff = Falloff {
         area: Rect::new(0., 0., width, height),
         band: LAYER_BAND,
@@ -240,20 +317,29 @@ fn picture_area(card: &CardLayout) -> (Falloff, Rect) {
     (falloff, Rect::new(MARGIN, MARGIN, card.width, card.height))
 }
 
-/// Where the pattern's emoji go in the saved image: its first frame, none
-/// wholly behind the card.
-fn picture_tiles(count: usize, card: &CardLayout) -> Vec<PictureTile> {
+/// The pattern's middle, drifting like the box's.
+fn drifted((x, y): (f64, f64), elapsed_ms: i64) -> (f64, f64) {
+    let (dx, dy) = drift_offset(elapsed_ms);
+    (x + dx, y + dy)
+}
+
+/// Where the pattern's emoji go in the saved image, none wholly behind the
+/// card.
+fn picture_tiles(count: usize, card: &CardLayout, elapsed_ms: i64) -> Vec<PictureTile> {
     if count == 0 {
         return Vec::new();
     }
     let (falloff, card_rect) = picture_area(card);
-    tiles(&falloff, card_rect.center(), &Metrics::LIVE, count, 0.)
+    let origin = drifted(card_rect.center(), elapsed_ms);
+    let seconds = elapsed_ms as f64 / 1000.;
+    tiles(&falloff, origin, &Metrics::LIVE, count, seconds)
         .into_iter()
         .filter(|tile| !behind_card(&card_rect, tile.x, tile.y, tile.size))
         .map(|tile| PictureTile {
             x: tile.x,
             y: tile.y,
             size: tile.size,
+            tilt: tile.tilt,
             still: pick_index(tile.row, tile.column, count),
             opacity: 1.,
         })
@@ -263,14 +349,9 @@ fn picture_tiles(count: usize, card: &CardLayout) -> Vec<PictureTile> {
 /// A gift's pattern in the saved image, settled: the faint symbols, then
 /// the models over them, none wholly behind the card. Each layer only when its
 /// still is made.
-fn gift_picture(
-    model: Option<Arc<RenderImage>>,
-    symbol: Option<Arc<RenderImage>>,
-    card: &CardLayout,
-) -> (Vec<Arc<RenderImage>>, Vec<PictureTile>) {
+fn gift_tiles(symbol: bool, model: bool, card: &CardLayout, elapsed_ms: i64) -> Vec<PictureTile> {
     let (falloff, card_rect) = picture_area(card);
-    let origin = card_rect.center();
-    let mut stills = Vec::new();
+    let origin = drifted(card_rect.center(), elapsed_ms);
     let mut out = Vec::new();
     let layers = [
         (
@@ -280,12 +361,7 @@ fn gift_picture(
         ),
         (model, gift_models(&falloff, origin, &GiftMetrics::LIVE), 1.),
     ];
-    for (still, items, opacity) in layers {
-        let Some(still) = still else {
-            continue;
-        };
-        let index = stills.len();
-        stills.push(still);
+    for (index, (_, items, opacity)) in layers.into_iter().filter(|layer| layer.0).enumerate() {
         out.extend(
             items
                 .into_iter()
@@ -294,12 +370,13 @@ fn gift_picture(
                     x: item.x,
                     y: item.y,
                     size: item.size,
+                    tilt: item.tilt,
                     still: index,
                     opacity,
                 }),
         );
     }
-    (stills, out)
+    out
 }
 
 /// What Copy puts on the clipboard on this platform. macOS writes only
@@ -321,6 +398,9 @@ const COPY_KIND: CopyKind = if cfg!(target_os = "macos") {
     CopyKind::Link
 };
 
+/// Copy holds a picture here, so a profile screenshot offers it as a GIF too.
+pub(super) const COPIES_PICTURES: bool = !matches!(COPY_KIND, CopyKind::Link);
+
 /// The clipboard item for `kind` and the toast saying what it holds.
 fn copy_item(kind: CopyKind, png: Vec<u8>, link: String) -> (ClipboardItem, QrToast) {
     let image = ClipboardEntry::Image(gpui_kit::Image::from_bytes(ImageFormat::Png, png));
@@ -332,9 +412,19 @@ fn copy_item(kind: CopyKind, png: Vec<u8>, link: String) -> (ClipboardItem, QrTo
     (ClipboardItem { entries }, QrToast::Copied)
 }
 
+/// The names' font, as the window draws them.
+pub(super) fn picture_font(window: &Window) -> String {
+    let family = window.text_style().font().family;
+    if family.starts_with('.') {
+        FONT_FALLBACK.to_string()
+    } else {
+        format!("'{family}', {FONT_FALLBACK}")
+    }
+}
+
 impl QiroApp {
     /// The link copy and share may use, or the toast saying why not.
-    fn qr_shareable(
+    pub(super) fn qr_shareable(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -372,20 +462,34 @@ impl QiroApp {
             Some(face) => face.layout(),
             None => card_layout(CARD_WIDTH, view.peer_box()),
         };
-        let (stills, tiles) = match open.state.gift() {
-            Some(gift) => gift_picture(
-                self.qr_gift_model(gift).map(|(image, _)| image),
-                self.qr_gift_symbol(gift).map(|(image, _)| image),
-                &card,
-            ),
-            None => {
-                let stills = super::plain_picks(open.state.emoji())
-                    .iter()
-                    .filter_map(|emoji| self.qr_emoji_still(emoji))
-                    .collect::<Vec<_>>();
-                let tiles = picture_tiles(stills.len(), &card);
-                (stills, tiles)
+        let (stills, pattern) = match open.state.gift() {
+            Some(gift) => {
+                let symbol = self.qr_gift_symbol(gift).map(|(image, _)| image);
+                let model = self
+                    .qr_playing_model(gift)
+                    .or_else(|| self.qr_gift_model(gift).map(|(image, _)| image));
+                let pattern = Pattern::Gift {
+                    symbol: symbol.is_some(),
+                    model: model.is_some(),
+                };
+                (symbol.into_iter().chain(model).collect(), pattern)
             }
+            None => {
+                let stills = open
+                    .state
+                    .emoji()
+                    .iter()
+                    .filter_map(|pick| self.qr_pick_image(pick))
+                    .map(|(image, _)| image)
+                    .collect::<Vec<_>>();
+                (stills, Pattern::Emoji)
+            }
+        };
+        // A code's picture is the first frame, a screenshot what is shown.
+        let elapsed_ms = if profile.is_some() && !cx.reduce_motion() {
+            i64::try_from(open.opened.elapsed().as_millis()).unwrap_or(0)
+        } else {
+            0
         };
         let name = view
             .label
@@ -401,8 +505,9 @@ impl QiroApp {
             name,
             font: String::new(),
             name_widths: Vec::new(),
-            tiles,
             stills,
+            pattern,
+            elapsed_ms,
             appearance: view.appearance,
             profile,
         };
@@ -450,14 +555,14 @@ impl QiroApp {
         }
     }
 
-    /// Render `picture` and pass its PNG through `finish` off the UI
+    /// Make something of `picture` off the UI
     /// thread, then hand the result to `done`, with whether the box still
     /// shows what was drawn.
-    fn qr_export<T: Send + 'static>(
+    pub(super) fn qr_export<T: Send + 'static>(
         &mut self,
         mut picture: Picture,
         window: &mut Window,
-        finish: impl FnOnce(Vec<u8>) -> Option<T> + Send + 'static,
+        make: impl FnOnce(&SvgRenderer, &Picture) -> Option<T> + Send + 'static,
         done: impl FnOnce(&mut Self, Option<T>, bool, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
@@ -468,12 +573,7 @@ impl QiroApp {
                 .map(|line| super::card::bold_width(line, name.size, window))
                 .collect();
         }
-        let family = window.text_style().font().family;
-        picture.font = if family.starts_with('.') {
-            FONT_FALLBACK.to_string()
-        } else {
-            format!("'{family}', {FONT_FALLBACK}")
-        };
+        picture.font = picture_font(window);
         if self.peer_qr.open.is_none() {
             return;
         }
@@ -481,7 +581,7 @@ impl QiroApp {
         let link = picture.link.clone();
         let appearance = picture.appearance.clone();
         let rendering = self.run_off_ui_held(
-            move || render_png(&renderer, &picture).and_then(finish),
+            move || make(&renderer, &picture),
             move |this, result, cx| {
                 // The render is held by the box that asked (`Export::Rendering`),
                 // so a box closed or replaced since dropped it: this answer
@@ -526,7 +626,7 @@ impl QiroApp {
         self.qr_export(
             picture,
             window,
-            Some,
+            render_png,
             move |this, png, current, cx| match png {
                 Some(png) if current => {
                     let (item, toast) = copy_item(kind, png, shown.link);
@@ -556,7 +656,8 @@ impl QiroApp {
         self.qr_export(
             picture,
             window,
-            |png| {
+            |renderer, picture| {
+                let png = render_png(renderer, picture)?;
                 qiro::composer::clipboard_image_attachment(&png, "png")
                     .map(|file| TempFile::new(file.path))
             },
@@ -588,11 +689,27 @@ impl QiroApp {
 mod tests {
     use super::TempFile;
     use super::{
-        BOX_WIDTH, CARD_WIDTH, CopyKind, FONT_FALLBACK, MARGIN, Picture, QrToast, Rgb, UsernameFit,
-        card_layout, copy_item, gift_picture, picture_svg, picture_tiles,
+        CARD_WIDTH, CopyKind, FONT_FALLBACK, MARGIN, Part, Pattern, Picture, QrToast, Rgb,
+        UsernameFit, card_layout, copy_item, gift_tiles, picture_svg, picture_tiles,
     };
     use gpui_kit::ClipboardEntry;
     use qiro::peer_qr::appearance::Appearance;
+
+    fn still() -> std::sync::Arc<gpui_kit::RenderImage> {
+        std::sync::Arc::new(gpui_kit::RenderImage::new(smallvec::SmallVec::from_buf([
+            image::Frame::new(image::RgbaImage::new(1, 1)),
+        ])))
+    }
+
+    #[test]
+    fn a_later_moment_moves_the_emoji() {
+        let card = card_layout(CARD_WIDTH, true);
+        assert_ne!(picture_tiles(1, &card, 0), picture_tiles(1, &card, 900));
+        assert_ne!(
+            gift_tiles(true, true, &card, 0),
+            gift_tiles(true, true, &card, 900)
+        );
+    }
 
     #[test]
     fn the_picture_holds_the_code_the_name_and_the_pattern() {
@@ -609,8 +726,9 @@ mod tests {
             }),
             font: FONT_FALLBACK.into(),
             name_widths: vec![120.],
-            stills: Vec::new(),
-            tiles: picture_tiles(1, &card),
+            stills: vec![still()],
+            pattern: Pattern::Emoji,
+            elapsed_ms: 0,
             profile: None,
             appearance: Appearance {
                 center: Rgb::hex(0x44_5566),
@@ -619,24 +737,23 @@ mod tests {
                 gift: None,
             },
         };
-        let svg = picture_svg(&picture, &card, BOX_WIDTH, card.height + 2. * MARGIN).expect("svg");
+        let svg = picture_svg(&picture, Part::All).expect("svg");
         assert!(svg.contains("@QIRO"));
         assert!(svg.contains(r#"textLength="120""#));
         assert!(svg.contains("fill=\"#223344\""));
         assert!(svg.contains("radialGradient"));
-        assert!(!picture.tiles.is_empty());
+        assert!(svg.contains("rotate("));
+        // The GIF's layers together hold the same, each only its own.
+        let backdrop = picture_svg(&picture, Part::Backdrop).expect("svg");
+        assert!(backdrop.contains("url(#b)") && !backdrop.contains("@QIRO"));
+        let card = picture_svg(&picture, Part::Card).expect("svg");
+        assert!(card.contains("@QIRO") && !card.contains("url(#b)") && !card.contains("<image"));
     }
 
     #[test]
     fn a_gift_picture_puts_faint_symbols_under_the_models_off_the_card() {
         let card = card_layout(CARD_WIDTH, true);
-        let still = || {
-            std::sync::Arc::new(gpui_kit::RenderImage::new(smallvec::SmallVec::from_buf([
-                image::Frame::new(image::RgbaImage::new(1, 1)),
-            ])))
-        };
-        let (stills, tiles) = gift_picture(Some(still()), Some(still()), &card);
-        assert_eq!(stills.len(), 2);
+        let tiles = gift_tiles(true, true, &card, 0);
         let symbols: Vec<_> = tiles.iter().filter(|tile| tile.still == 0).collect();
         let models: Vec<_> = tiles.iter().filter(|tile| tile.still == 1).collect();
         assert!(!symbols.is_empty() && !models.is_empty());
@@ -650,8 +767,7 @@ mod tests {
                 .iter()
                 .all(|tile| !super::behind_card(&card_rect, tile.x, tile.y, tile.size))
         );
-        let (stills, tiles) = gift_picture(None, Some(still()), &card);
-        assert_eq!(stills.len(), 1);
+        let tiles = gift_tiles(true, false, &card, 0);
         assert!(tiles.iter().all(|tile| tile.still == 0));
     }
 

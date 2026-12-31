@@ -2772,6 +2772,7 @@ impl Interactivity {
                                                 );
                                             }
 
+                                            self.keep_strip_wheel(hitbox, &style, window);
                                             self.paint_mouse_listeners(
                                                 hitbox,
                                                 element_state.as_mut(),
@@ -3523,6 +3524,35 @@ impl Interactivity {
         }
     }
 
+    /// Qiro: a strip that scrolls only sideways and has something to scroll
+    /// keeps the wheel, so the page under it stands still. Registered ahead of
+    /// the element's own scroll listeners, it runs after them in the bubble.
+    fn keep_strip_wheel(&self, hitbox: &Hitbox, style: &Style, window: &mut Window) {
+        if self.scroll_offset.is_none()
+            || style.overflow.x != Overflow::Scroll
+            || style.overflow.y == Overflow::Scroll
+            || style.restrict_scroll_to_axis
+        {
+            return;
+        }
+        let padding = style
+            .padding
+            .to_pixels(hitbox.bounds.size.into(), window.rem_size());
+        let content = self.content_size.width + padding.left + padding.right;
+        if content - hitbox.bounds.size.width < px(1.) {
+            return;
+        }
+        let hitbox = hitbox.clone();
+        window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
+            if phase == DispatchPhase::Bubble
+                && hitbox.should_handle_scroll(window)
+                && !vertical_swipe(event)
+            {
+                cx.stop_propagation();
+            }
+        });
+    }
+
     fn paint_scroll_listener(
         &self,
         hitbox: &Hitbox,
@@ -3556,8 +3586,11 @@ impl Interactivity {
 
                     let mut delta_x = match overflow.x {
                         Overflow::Scroll if !delta.x.is_zero() => delta.x,
+                        // Qiro: a vertical swipe over a strip is the page's.
                         Overflow::Scroll
-                            if !restrict_scroll_to_axis && overflow.y != Overflow::Scroll =>
+                            if !restrict_scroll_to_axis
+                                && overflow.y != Overflow::Scroll
+                                && !vertical_swipe(event) =>
                         {
                             delta.y
                         }
@@ -3928,6 +3961,14 @@ static HOVER_FADE_ON: AtomicBool = AtomicBool::new(false);
 /// that look at a hovered element see its hover style at once.
 pub fn set_hover_fade(enabled: bool) {
     HOVER_FADE_ON.store(enabled, AtomicOrdering::Relaxed);
+}
+
+/// Qiro: a trackpad swipe that goes mostly up or down.
+fn vertical_swipe(event: &ScrollEvent) -> bool {
+    match event.delta {
+        crate::ScrollDelta::Pixels(delta) => delta.y.abs() > delta.x.abs(),
+        crate::ScrollDelta::Lines(_) => false,
+    }
 }
 
 fn hover_fade_enabled() -> bool {

@@ -9,7 +9,8 @@ use super::message_games::game_card;
 use super::message_media::{
     ContactCardState, action_card, animation_attachment, audio_row, call_card, contact_row,
     dice_row, document_chip, location_row, photo_attachment, picture_file_attachment,
-    sticker_attachment, venue_row, video_attachment, video_note_circle, voice_note_row,
+    sticker_attachment, transcription_shown, venue_row, video_attachment, video_note_circle,
+    voice_note_row,
 };
 use super::message_media::{
     DocOrigin, MediaCorners, caption_width_with_pill, fading_spoiler, leads_with_media,

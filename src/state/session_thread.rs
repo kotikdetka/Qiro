@@ -118,11 +118,11 @@ impl Session {
             return;
         }
         thread.chat_id = info.chat_id;
-        thread.thread_id = info.message_thread_id;
+        thread.thread_id = info.root_id();
         // `messageThreadInfo.draft_message`: the thread's own draft. An
         // unsaved composer edit for this thread (a re-resolve while
         // typing) wins over TDLib's copy.
-        let slot = crate::composer::DraftTopic::Thread(info.message_thread_id);
+        let slot = crate::composer::DraftTopic::Thread(thread.thread_id);
         if !self
             .messages
             .draft_dirty

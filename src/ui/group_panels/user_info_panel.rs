@@ -18,7 +18,11 @@ impl QiroApp {
     ) -> AnyElement {
         let avatar = self.info_cover_avatar(
             qiro::state::PhotoOwner::Chat(chat_id),
-            chat_avatar(title, photo, crate::ui::video_avatar::COVER_SIZE).into_any_element(),
+            crate::ui::message_text::kit_still_avatar(
+                title,
+                photo,
+                px(crate::ui::video_avatar::COVER_SIZE),
+            ),
         );
         let has_photo = self
             .session()

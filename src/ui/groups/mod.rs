@@ -126,7 +126,7 @@ pub const CHAT_PERMISSION_LABELS: [qiro::lang::Key; 16] = [
     keys::Q_PEOPLE_SEND_OTHER_STICKERS_GIFS,
     keys::Q_PEOPLE_ADD_LINK_PREVIEWS,
     keys::Q_PEOPLE_REACT_TO_MESSAGES,
-    keys::Q_PEOPLE_EDIT_TAG,
+    keys::RIGHTS_EDIT_TAG_TITLE,
     keys::Q_PEOPLE_CHANGE_INFO,
     keys::Q_PEOPLE_INVITE_USERS,
     keys::RIGHTS_GROUP_PIN,
@@ -736,3 +736,4 @@ crate::ui::shell::register_dialogs! {
 
 mod build_group_confirm_dialog;
 mod open_custom_title_dialog;
+mod tag_preview;

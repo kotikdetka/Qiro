@@ -6,8 +6,11 @@
 use crate::ui::app::QiroApp;
 use crate::ui::screenshot_demo::{DemoSpec, register_demos};
 use gpui_kit::*;
-use qiro::state::ActiveGroupCall;
-use qiro::telegram::envelope::{MessageSender, ParsedGroupCallParticipant};
+use qiro::state::{ActiveGroupCall, SupergroupMembersFetch, VideoChatInfo};
+use qiro::telegram::envelope::{
+    ChatKind, ChatPermissions, MemberStatus, MessageSender, ParsedChatMember,
+    ParsedGroupCallParticipant,
+};
 
 register_demos![
     DemoSpec::chats(
@@ -19,7 +22,12 @@ register_demos![
         "ready-group-call-window",
         "screenshot demo — the voice chat window with its members (QIRO_DEMO_CAPTURE_WINDOWS=1; QIRO_DEMO_MUTED=1 for your own mute)"
     )
-    .setup(QiroApp::demo_group_call_window)
+    .setup(QiroApp::demo_group_call_window),
+    DemoSpec::chats(
+        "ready-group-call-invite",
+        "screenshot demo — the voice chat window with its invite box (QIRO_DEMO_CAPTURE_WINDOWS=1; QIRO_DEMO_BOX=0 for the window alone)"
+    )
+    .setup(QiroApp::demo_group_call_invite)
 ];
 
 /// Who is in the voice chat; the first one is you.
@@ -33,7 +41,88 @@ const MEMBERS: &[(i64, &str)] = &[
     (4607, "Tamar Golan"),
 ];
 
+/// Members of the group who aren't in the call, then contacts outside it.
+const GROUP_ONLY: &[(i64, &str)] = &[(4611, "Lior Avraham"), (4612, "Noam Shapiro")];
+const CONTACTS: &[(i64, &str)] = &[
+    (4621, "Анна Белова"),
+    (4622, "Илья Громов"),
+    (4623, "Shira Levin"),
+    (4624, "Eitan Mor"),
+    (4625, "Михаил Орлов"),
+    (4626, "Noa Peretz"),
+];
+
 impl QiroApp {
+    /// The call of a group you may add people to, with its invite box.
+    fn demo_group_call_invite(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.demo_group_call_window(window, cx);
+        let sink: std::sync::Arc<dyn qiro::diagnostics::DiagnosticSink> = self.demo_ui.sink.clone();
+        if let Some(session) = self.demo_session.as_mut() {
+            self.demo_ui
+                .seq
+                .store(session.last_seq, std::sync::atomic::Ordering::SeqCst);
+            for (id, name) in GROUP_ONLY.iter().chain(CONTACTS) {
+                let update = format!(
+                    r#"{{"@type":"updateUser","user":{{"id":{id},"first_name":"{name}","status":{{"@type":"userStatusRecently"}},"type":{{"@type":"userTypeRegular"}}}}}}"#
+                );
+                if let Some(owned) =
+                    qiro::telegram::client::copy_and_parse(&update, &self.demo_ui.seq, &sink)
+                {
+                    session.apply(owned);
+                }
+            }
+            session
+                .users_state
+                .contacts
+                .insert_data_if_missing(Vec::new);
+            if let Some(contacts) = session.users_state.contacts.data_mut() {
+                contacts.extend(CONTACTS.iter().map(|(id, _)| *id));
+                contacts.push(4611);
+            }
+            let Some(chat_id) = session.chats.keys().min().copied() else {
+                return;
+            };
+            if let Some(chat) = session.chats.get_mut(&chat_id) {
+                chat.kind = ChatKind::BasicGroup {
+                    basic_group_id: 4400,
+                };
+                chat.title = "Weekly sync".into();
+                chat.permissions = Some(ChatPermissions {
+                    can_invite_users: true,
+                    ..ChatPermissions::default()
+                });
+                chat.video_chat = Some(VideoChatInfo {
+                    group_call_id: 4401,
+                    has_participants: true,
+                    default_participant_id: None,
+                });
+            }
+            let members: Vec<ParsedChatMember> = MEMBERS
+                .iter()
+                .skip(1)
+                .chain(GROUP_ONLY)
+                .map(|(user_id, _)| ParsedChatMember {
+                    member_id: MessageSender::User { user_id: *user_id },
+                    standing: MemberStatus::Member,
+                    tag: String::new(),
+                    inviter_user_id: 0,
+                    joined_chat_date: 0,
+                })
+                .collect();
+            session.groups.basic_group_members.insert(
+                chat_id,
+                SupergroupMembersFetch::Loaded {
+                    total_count: members.len() as i32,
+                    members,
+                },
+            );
+        }
+        if std::env::var("QIRO_DEMO_BOX").as_deref() != Ok("0") {
+            self.open_group_call_invite(cx);
+        }
+        cx.notify();
+    }
+
     fn demo_group_call_bar(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
         if let Some(session) = self.demo_session.as_mut() {
             session.calls.active_group_call = Some(ActiveGroupCall {

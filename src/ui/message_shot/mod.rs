@@ -300,21 +300,26 @@ impl QiroApp {
         }
     }
 
-    /// The finished picture. `None` while another is being made: the one
-    /// on screen may still show what was just hidden.
-    fn finished_message_shot(&self) -> Option<Arc<RgbaImage>> {
-        match &self.message_ui.message_shot.as_ref()?.picture {
+    /// What makes the picture to copy or save, off the UI thread. While
+    /// another is being made the one on screen may still show what was just
+    /// hidden, so it is composed anew.
+    fn finish_message_shot(&self) -> Option<impl FnOnce() -> Arc<RgbaImage> + Send + 'static> {
+        let open = self.message_ui.message_shot.as_ref()?;
+        let shown = match &open.picture {
             Picture::Shown(print) => Some(print.image.clone()),
             Picture::Drawing | Picture::Composing { .. } | Picture::Failed => None,
-        }
+        };
+        let (shot, masks) = (open.shot.clone()?, open.masks.clone());
+        let look = self.chat_prefs.message_shot;
+        Some(move || shown.unwrap_or_else(|| Arc::new(compose(&shot, &look, &masks).image)))
     }
 
     fn copy_message_shot(&mut self, cx: &mut Context<Self>) {
-        let Some(image) = self.finished_message_shot() else {
+        let Some(image) = self.finish_message_shot() else {
             return;
         };
         self.run_off_ui_scoped_then(
-            move || png(&image),
+            move || png(&image()),
             |this, bytes, cx| {
                 let Some(bytes) = bytes else {
                     this.set_note(StatusNote::error(tr(keys::Q_EXTRAS_SHOT_FAILED)));
@@ -330,11 +335,11 @@ impl QiroApp {
     }
 
     fn save_message_shot(&mut self, cx: &mut Context<Self>) {
-        let Some(image) = self.finished_message_shot() else {
+        let Some(image) = self.finish_message_shot() else {
             return;
         };
         self.run_off_ui_scoped_then(
-            move || save(&image),
+            move || save(&image()),
             |this, path, cx| {
                 this.set_note(match path {
                     Some(path) => StatusNote::info(tr_with(
@@ -367,7 +372,9 @@ fn retake(app: &ScopedApp, studio: &Studio, cx: &mut AsyncApp) {
         let Some(shot) = shot else {
             return this.message_shot_failed(cx);
         };
-        if let Some(open) = this.message_ui.message_shot.as_mut() {
+        if let Some(open) = this.message_ui.message_shot.as_mut()
+            && open.shot.as_deref() != Some(&shot)
+        {
             open.shot = Some(Arc::new(shot));
             this.compose_message_shot(cx);
         }

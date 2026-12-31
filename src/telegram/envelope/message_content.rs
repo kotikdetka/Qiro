@@ -325,6 +325,12 @@ impl From<String> for TextContent {
 pub const PREVIEW_CHARS: usize = 512;
 
 impl MessageContent {
+    /// A round video message: every small picture of it is a circle (its
+    /// thumbnail file is a square with white corners).
+    pub fn is_round_video(&self) -> bool {
+        matches!(self, MessageContent::VideoNote(_))
+    }
+
     /// [`Self::preview`] of a message whose direction is known: a call
     /// nobody answered is "Cancelled" for the caller, "Missed" for the other.
     pub fn preview_for(&self, is_outgoing: bool) -> String {

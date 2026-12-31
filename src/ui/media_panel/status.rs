@@ -103,7 +103,7 @@ impl QiroApp {
             let cells: Vec<PanelCell> = listed.collect();
             if !cells.is_empty() {
                 rows.push(PanelRow::Header {
-                    label: tr(keys::Q_MISC_SEARCH_RESULTS).into(),
+                    label: tr(keys::GROUP_CALL_INVITE_SEARCH_RESULTS).into(),
                     set_id: None,
                 });
                 push_grid(&mut rows, cells, EMOJI_COLS, false);

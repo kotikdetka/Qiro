@@ -203,6 +203,8 @@ fn gift_option() -> PremiumGiftOption {
         amount: 1999,
         star_count: 1000,
         discount_percentage: 10,
+        sticker: None,
+        files: Vec::new(),
     }
 }
 

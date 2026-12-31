@@ -12,17 +12,22 @@
 #![deny(clippy::indexing_slicing)]
 
 mod art;
+mod background;
 mod card;
 mod code_view;
+mod emoji_picker;
 mod entry;
+pub(in crate::ui) use emoji_picker::ProfilePick;
 pub(in crate::ui) use entry::qr_row_button;
 mod export;
+mod gif;
 mod gift_art;
 mod gift_view;
 mod gifts_panel;
 mod panels;
 mod pattern_view;
 mod profile_card;
+mod profile_out;
 pub(super) mod qr_path;
 mod surface;
 mod view_model;
@@ -39,7 +44,7 @@ use qiro::peer_qr::free::FreeMode;
 use qiro::peer_qr::link::OwnLinkView;
 use qiro::peer_qr::session::PeerQrData;
 use qiro::peer_qr::state::{PeerQrBox, QrAction, QrEffect, QrPanel, QrPeer, QrSubject, QrToast};
-use qiro::peer_qr::theme::ThemeChoice;
+use qiro::peer_qr::theme::{ThemeChoice, ThemeEmoji};
 use qiro::telegram::requests_privacy::PrivacySettingKey;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -164,7 +169,7 @@ impl PanelMotion {
 /// swap (tdesktop `PeerQrEmojiField::setPicks`).
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct PatternSwap {
-    pub(super) previous: Vec<String>,
+    pub(super) previous: Vec<ThemeEmoji>,
     pub(super) started: Instant,
 }
 
@@ -186,7 +191,7 @@ impl ToastStage {
 }
 
 /// The plain emoji of `picks`, the ones the pattern draws.
-pub(super) fn plain_picks(picks: &[qiro::peer_qr::theme::ThemeEmoji]) -> Vec<String> {
+pub(super) fn plain_picks(picks: &[ThemeEmoji]) -> Vec<String> {
     picks
         .iter()
         .filter_map(|pick| pick.plain().map(str::to_string))
@@ -248,6 +253,8 @@ pub(super) struct OpenQr {
     pub(super) share: QrShare,
     /// A card image is being made for copy or share.
     pub(super) export: Export,
+    /// The menu open over a profile screenshot's Copy or Share.
+    pub(super) out_menu: profile_out::OutMenu,
     /// The gifts grid's scroll position, kept across frames and reset
     /// each time the panel opens.
     pub(super) gifts_scroll: gpui_kit::base::VirtualListScrollHandle,
@@ -275,6 +282,12 @@ impl QrClock {
 /// so closing the box ends it and its result never lands.
 pub(super) enum Export {
     Idle,
+    /// The row `out` waits for the background's emoji to load, at most until
+    /// its timeout.
+    Waiting {
+        out: profile_out::ProfileOut,
+        _timeout: Task<()>,
+    },
     Rendering(
         #[expect(dead_code, reason = "held so that closing the box ends the render")] Task<()>,
     ),
@@ -282,7 +295,7 @@ pub(super) enum Export {
 
 impl Export {
     pub(super) fn is_rendering(&self) -> bool {
-        matches!(self, Self::Rendering(_))
+        !matches!(self, Self::Idle)
     }
 }
 
@@ -299,6 +312,7 @@ pub(crate) struct PeerQrUi {
     pub(super) open: Option<Box<OpenQr>>,
     art: art::Art,
     gift_art: gift_art::GiftArt,
+    custom: background::CustomArt,
     /// A shared card waiting for its chat's composer.
     pub(super) pending_attach: Option<(ChatId, PathBuf)>,
 }
@@ -321,6 +335,7 @@ impl PeerQrUi {
             open: None,
             art: art::Art::default(),
             gift_art: gift_art::GiftArt::default(),
+            custom: background::CustomArt::default(),
             pending_attach: None,
         }
     }
@@ -381,6 +396,7 @@ impl QiroApp {
             gift_entry: now,
             share: QrShare::Idle,
             export: Export::Idle,
+            out_menu: profile_out::OutMenu::Closed,
             gifts_scroll: gpui_kit::base::VirtualListScrollHandle::new(),
             emoji_scroll: gpui_kit::base::VirtualListScrollHandle::new(),
             clock: QrClock::Stopped,
@@ -407,6 +423,7 @@ impl QiroApp {
             }
         }
         self.qr_serve_theme(cx);
+        self.qr_fetch_look_gift();
         self.qr_refresh(cx);
         cx.notify();
     }
@@ -423,8 +440,10 @@ impl QiroApp {
         {
             remove_card_file(path, cx);
         }
+        self.qr_sync_emoji_picker(cx);
         self.peer_qr.art.clear();
         self.peer_qr.gift_art.clear();
+        self.peer_qr.custom.clear();
         cx.notify();
     }
 
@@ -441,6 +460,9 @@ impl QiroApp {
         let Some(peer) = self.qr_peer() else {
             return;
         };
+        if self.qr_serve_look(peer, cx) {
+            return;
+        }
         let served = self.session().and_then(|session| {
             let theme = session.qr_served_theme(peer)?;
             Some(theme.choice(&session.users_state.peer_qr.backdrops.list))
@@ -460,9 +482,13 @@ impl QiroApp {
         let before = open.state.clone();
         let effects = open.state.apply(action, env);
         let changed = open.state != before;
+        let look = open
+            .state
+            .picked_choice()
+            .filter(|choice| open.face == QrFace::Profile && *choice != before.choice());
         if open.state.emoji() != before.emoji() {
             open.swap = Some(PatternSwap {
-                previous: plain_picks(before.emoji()),
+                previous: before.emoji().to_vec(),
                 started: now,
             });
         }
@@ -479,6 +505,10 @@ impl QiroApp {
         if !changed && effects.is_empty() {
             return;
         }
+        if let Some(look) = look {
+            self.qr_keep_look(look);
+        }
+        self.qr_sync_emoji_picker(cx);
         self.run_qr_effects(effects, cx);
         self.qr_refresh(cx);
         cx.notify();
@@ -514,6 +544,10 @@ impl QiroApp {
     /// `setProfileShareTheme`; its answer comes back on a poll step. The
     /// demo has no server: the save is taken at once.
     fn qr_save_theme(&mut self, choice: ThemeChoice, cx: &mut Context<Self>) {
+        // A screenshot's background stays on this computer.
+        if self.qr_is_profile() {
+            return;
+        }
         let Some(peer) = self.qr_peer() else {
             return;
         };
@@ -585,6 +619,7 @@ impl QiroApp {
         self.ensure_qr_contact_link();
         self.qr_prepare_art(cx);
         self.qr_prepare_gift_art(cx);
+        self.qr_prepare_custom_art(cx);
         self.sync_qr_clock(cx);
     }
 
@@ -666,6 +701,7 @@ impl QiroApp {
     /// replaced drops it with its clock), and each tick replaces the task
     /// that ran it.
     fn arm_qr_clock(&mut self, cx: &mut Context<Self>) {
+        // window-scope: the box is the account's, not a chat window's; the tick touches the box alone.
         let clock = self.spawn_screen(cx, async move |this, cx| {
             let due = Instant::now() + qr_clock_wait();
             let wait = due.saturating_duration_since(Instant::now());

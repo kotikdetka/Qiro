@@ -398,9 +398,9 @@ impl QiroApp {
                 Lucide::Ban,
                 "chat-menu-block",
                 if blocked {
-                    tr(keys::Q_CHAT_UNBLOCK_USER)
+                    tr(keys::PROFILE_UNBLOCK_USER)
                 } else {
-                    tr(keys::Q_CHAT_BLOCK_USER)
+                    tr(keys::PROFILE_BLOCK_USER)
                 },
                 this,
                 cx,

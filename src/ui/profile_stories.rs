@@ -22,11 +22,6 @@ use qiro::story_page::{StoryPageOpKind, StoryPageOpState, story_page_op_label};
 /// Telegram Desktop `infoMediaSkip` and its story tile's proportions.
 pub(super) const TILE_GAP: f32 = 2.;
 const PAGE: i32 = 50;
-/// How far from the end of the scroll the "New story" button starts to
-/// show, and the way it takes to show in full.
-const PILL_NEAR: f32 = 120.;
-const PILL_RAMP: f32 = 40.;
-const PILL_HEIGHT: f32 = 40.;
 
 /// What a right click on a story tile offers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,11 +74,6 @@ pub(super) fn moved_to<T: Copy + PartialEq>(ids: &[T], moved: T, over: T) -> Opt
     order.retain(|id| *id != moved);
     order.insert(to.min(order.len()), moved);
     Some(order)
-}
-
-/// How much of the "New story" button shows with `left` px to scroll.
-fn pill_shown(left: f32) -> f32 {
-    1. - ((left - PILL_NEAR) / PILL_RAMP).clamp(0., 1.)
 }
 
 impl QiroApp {
@@ -155,13 +145,7 @@ impl QiroApp {
             .unwrap_or_default();
         let section = self.stories_block(chat, posted, cx)?;
         after_layout(cx, |this, cx| this.profile_stories_more(false, cx));
-        Some(
-            div()
-                .child(section)
-                // The floating button never covers the last row for good.
-                .child(div().h(px(PILL_HEIGHT + 8.)).flex_none())
-                .into_any_element(),
-        )
+        Some(section)
     }
 
     /// The archive row, the album chips and the grid of `posted`, or of the
@@ -780,65 +764,6 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// The floating "New story" button of a profile you post stories to: it
-    /// slides in near the end of the scroll.
-    pub(super) fn new_story_pill(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let chat = self.profile_stories_chat()?;
-        let has_stories = self
-            .session()?
-            .stories
-            .chat_page_stories
-            .contains_key(&chat.0);
-        if !self.edits_stories_of(chat) || !has_stories {
-            return None;
-        }
-        let scroll = &self.inline_members.scroll;
-        let shown = pill_shown(f32::from(scroll.max_offset().y + scroll.offset().y));
-        if shown <= 0. {
-            return None;
-        }
-        let theme = cx.theme();
-        let (fill, over) = (theme.primary, theme.primary_hover);
-        Some(
-            div()
-                .absolute()
-                .bottom(px(8. - (1. - shown) * (PILL_HEIGHT + 8.)))
-                .left_0()
-                .right_0()
-                .flex()
-                .justify_center()
-                .opacity(shown)
-                .child(
-                    div()
-                        .id("profile-new-story")
-                        .test_support()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .h(px(PILL_HEIGHT))
-                        .px(px(20.))
-                        .rounded_full()
-                        .bg(fill)
-                        .shadow_md()
-                        .text_color(theme.primary_foreground)
-                        .text_size(px(14.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .cursor_pointer()
-                        .role(Role::Button)
-                        .aria_label(tr(keys::STORY_ADD_BUTTON))
-                        .tab_index(0)
-                        .hover(move |style| style.rounded_full().bg(over))
-                        .child(Icon::new(IconName::Camera).size(px(18.)))
-                        .child(tr(keys::STORY_ADD_BUTTON))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.dismiss_profile_modal();
-                            this.start_new_story(chat, None, window, cx);
-                        })),
-                )
-                .into_any_element(),
-        )
-    }
-
     /// Show the profile whose stories are `chat`'s.
     pub(super) fn open_stories_profile(
         &mut self,
@@ -904,13 +829,5 @@ mod tests {
         assert_eq!(moved_to(&[1, 2, 3], 3, 1), Some(vec![3, 1, 2]));
         assert_eq!(moved_to(&[1, 2, 3], 2, 2), None);
         assert_eq!(moved_to(&[1, 2, 3], 9, 1), None);
-    }
-
-    #[test]
-    fn the_new_story_button_shows_near_the_end_only() {
-        assert_eq!(pill_shown(0.), 1.);
-        assert_eq!(pill_shown(120.), 1.);
-        assert_eq!(pill_shown(140.), 0.5);
-        assert_eq!(pill_shown(400.), 0.);
     }
 }

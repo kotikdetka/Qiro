@@ -425,7 +425,7 @@ pub(super) fn live_pinned_strip(
             .pr(px(10.))
             .py(px(2.))
             .rounded_full()
-            .overflow_hidden()
+            .clip_rounded()
             .bg(level_color(pin.color, PAID_BG_OPACITY))
             .cursor_pointer()
             .role(gpui_kit::Role::Button)

@@ -12,6 +12,7 @@ use super::card::{card, fit, hsla};
 use super::code_view::{CodeFrame, millis};
 use super::gift_view::{GiftArgs, gift_canvas};
 use super::pattern_view::{PatternArgs, pattern_canvas};
+use super::profile_out::OutMenu;
 use super::view_model::QrView;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
@@ -22,7 +23,7 @@ use qiro::lang::{keys, tr};
 use qiro::peer_qr::color::Rgba;
 use qiro::peer_qr::layout::{
     BOX_WIDTH, BUTTON, BUTTON_SKIP, CARD_SKIP, CARD_WIDTH, ISLAND_BUTTON, PANEL_MARGIN, PILL_SKIP,
-    box_layout, card_layout, placement_with, profile_box_layout,
+    box_layout, card_layout, placement_with, profile_box_layout, profile_placement,
 };
 use qiro::peer_qr::motion::{FLY_IN_MS, Wave, bounce_scale, dip_scale, ease_out_cubic, wave_tint};
 use qiro::peer_qr::pattern::Rect;
@@ -137,6 +138,7 @@ impl QiroApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        self.qr_follow_waiting_out(window, cx);
         let now = Instant::now();
         let animate = !cx.reduce_motion();
         let Some(open) = self.peer_qr.open.as_ref() else {
@@ -144,7 +146,7 @@ impl QiroApp {
         };
         let motion = open.motion;
         let opened = open.opened;
-        let picks = super::plain_picks(open.state.emoji());
+        let picks = open.state.emoji().to_vec();
         let swap = open.swap.clone();
         let gift = open.state.gift().cloned().map(Box::new);
         let gift_entry = open.gift_entry;
@@ -159,7 +161,10 @@ impl QiroApp {
         let panel_height = shown.map_or(0., |panel| {
             self.qr_panel_height(panel, layout.width - 2. * PANEL_MARGIN)
         });
-        let place = placement_with(&layout, progress, panel_height);
+        let place = match &face {
+            Some(_) => profile_placement(&layout, progress, panel_height),
+            None => placement_with(&layout, progress, panel_height),
+        };
         if motion.running(now, animate) {
             self.request_animation_tick(FPS, cx);
         }
@@ -251,6 +256,14 @@ impl QiroApp {
                 pattern_canvas(frame).into_any_element()
             }
         };
+        // Each menu stands on its button.
+        let out_menus = [
+            point(at(layout.copy.x), at(layout.copy.y - 8.)),
+            point(
+                at(layout.share.x + layout.share.width),
+                at(layout.share.y - 8.),
+            ),
+        ];
         let controls = (1. - progress).clamp(0., 1.) as f32;
         let card_face = match &face {
             Some(face) => {
@@ -334,6 +347,7 @@ impl QiroApp {
             );
         }
         root.children(self.qr_free_menu(view, place.pill_top, window, cx))
+            .children(self.qr_out_menu(out_menus, window, cx))
             .children(self.qr_toast_element())
             .into_any_element()
     }
@@ -497,7 +511,11 @@ impl QiroApp {
                 cx,
             )
             .loading(busy)
-            .on_click(cx.listener(|this, _, window, cx| this.qr_copy(window, cx))),
+            .on_click(cx.listener(|this, _, window, cx| {
+                if !this.qr_open_out_menu(OutMenu::Copy, cx) {
+                    this.qr_copy(window, cx);
+                }
+            })),
         )
     }
 
@@ -511,7 +529,11 @@ impl QiroApp {
                 view,
                 cx,
             )
-            .on_click(cx.listener(|this, _, window, cx| this.qr_share(window, cx))),
+            .on_click(cx.listener(|this, _, window, cx| {
+                if !this.qr_open_out_menu(OutMenu::Share, cx) {
+                    this.qr_share(window, cx);
+                }
+            })),
         )
     }
 }

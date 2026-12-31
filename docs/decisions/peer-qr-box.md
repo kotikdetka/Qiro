@@ -31,10 +31,16 @@ Parity item `profile-qr-code-box`, PR 1 of 2. PR 2 adds the upgraded-gift themes
 - The image is one SVG: the radial gradient, the pattern, the card shadow, the card, the code and the name. It is rendered at four pixels per point off the UI thread and encoded as PNG.
 - The color circles, the emoji cells, the pill and the menu items are buttons, so Tab reaches them and Space presses them.
 
+## Profile screenshot (2026-12-31)
+
+- The same box shows a profile card in place of the code, for any person. The backdrop controls are the QR box's: colors, emoji (premium ones included, from the custom emoji picker drawn in the backdrop's inks) and your gifts. A pick is saved only where you may save it.
+- Copy and Share open menus: a picture or a GIF to copy; send to a chat, save as a picture, save as a GIF. The pick waits (`Export::Waiting`) until the art is ready, then one export runs.
+- The GIF (`gif.rs`) is 120 frames of 40 ms at most 720 x 1080, one shared 255-color palette, its last 12 frames blended into the frames before the first so the loop has no jump. It is drawn on every core off the UI thread. A copied GIF is a file on the clipboard (`CF_HDROP` on Windows).
+
 ## Deviations
 
 - **The mark in the middle.** The code carries Telegram's plane, as tdesktop draws it (`peer_qr_surface.cpp` `PaintCard`). It was Qiro's "Q" until 23.12.2026; the owner asked for Telegram's look. The middle quarter of the modules stays clear under it (`Qr::ReplaceSize`). Error correction is M, so that square stays well inside what the code can lose.
-- **No rotation in the pattern.** GPUI cannot rotate an image. The tiles keep the drift, bob, falloff, entry pop and the swap's shrink and pop. The bloom from the code, the dust, the wave and the plane fly-in are ported (`src/peer_qr/motion.rs`). The tiles lose the tilt and sway, dragging and the glide. With reduced motion or power saving the pattern holds its first frame.
+- **Rotation in the pattern.** Emoji and gift models are turned like in tdesktop (`paint_turned_image`, a Qiro addition to the vendored GPUI, see its QIRO-CHANGES.md). The tiles keep the drift, bob, falloff, entry pop and the swap's shrink and pop. The bloom from the code, the dust, the wave and the plane fly-in are ported (`src/peer_qr/motion.rs`). The tiles lose dragging and the glide. With reduced motion or power saving the pattern holds its first frame.
 - **Tiles stay off the card and the glass.** tdesktop tucks tiles partly under the card's edge and under its blurred buttons and panels. Qiro's glass has no blur, so no tile is drawn where it would touch the card, a button or an open panel. The saved image leaves out tiles touching the card the same way.
 - **Backdrop.** GPUI has no radial gradient, so Qiro draws one image per color pair at half size in Rust (off the UI thread) and scales it up. It follows the card while a panel opens. A new color spreads from the code with the wave. The backdrop is clipped to the box's rounded corners when it is painted.
 - **Saving the theme** and the upgraded-gift themes are in docs/decisions/profile-share-theme.md (PR 2).

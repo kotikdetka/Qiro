@@ -3,6 +3,7 @@
 use super::*;
 use crate::ids::RequestId;
 use crate::owned_bots::{self, EditChanges};
+use crate::profile_photo_sources::ChatPhotoInput;
 use crate::state::{
     BotEditTexts, BotSave, BotUsernameCheck, BotsPurpose, CreateStage, CreateSubmission,
     ManagedBotShare, RequestPurpose,
@@ -90,9 +91,16 @@ impl<S: JsonSender> ConnectDriver<S> {
         Ok(())
     }
 
-    /// `setBotProfilePhoto` from a local image.
-    pub fn set_bot_photo(&mut self, bot_user_id: i64, path: &str) -> Result<(), ConnectSendError> {
+    /// `setBotProfilePhoto` with a photo any of the sources made.
+    pub fn set_bot_photo(
+        &mut self,
+        bot_user_id: i64,
+        photo: &ChatPhotoInput,
+    ) -> Result<(), ConnectSendError> {
         self.owned_bots_ready(bot_user_id)?;
+        if !photo.is_valid() {
+            return Err(ConnectSendError::InvalidRequest);
+        }
         let extra = self.session.request(
             RequestPurpose::Bots(BotsPurpose::SetBotPhoto { bot_user_id }),
             None,
@@ -103,7 +111,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 text: String::new(),
             }
         });
-        let json = owned_bots::set_photo_request(&extra.as_extra(), bot_user_id, path);
+        let json = owned_bots::set_photo_request(&extra.as_extra(), bot_user_id, photo);
         self.send_save(extra, &json)
     }
 

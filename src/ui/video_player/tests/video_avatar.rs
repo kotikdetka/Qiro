@@ -62,8 +62,9 @@ fn cover_playing(app: &Entity<QiroApp>, vcx: &mut VisualTestContext) -> Option<b
 fn the_cover_plays_pauses_under_the_viewer_and_stops_with_the_panel(cx: &mut TestAppContext) {
     let cover = ready_script();
     queue_backend(&cover);
-    let viewer = ready_script();
-    queue_backend(&viewer);
+    // The small avatars beside the cover play too, in any order.
+    let others: Vec<_> = (0..12).map(|_| ready_script()).collect();
+    others.iter().for_each(queue_backend);
     let (app, mut vcx) = new_app(cx);
     let vcx = &mut vcx;
     vcx.update(|window, _| window.activate_window());
@@ -92,6 +93,10 @@ fn the_cover_plays_pauses_under_the_viewer_and_stops_with_the_panel(cx: &mut Tes
 
     // The viewer covers the panel: the cover pauses, the viewer loops the
     // clip with no transport.
+    let unused: Vec<_> = others
+        .into_iter()
+        .filter(|script| super::calls(script).is_empty())
+        .collect();
     app.update_in(vcx, |app, _, cx| {
         app.open_peer_photos(PhotoOwner::Chat(ChatId(VIDEO_GROUP)), cx)
     });
@@ -108,7 +113,8 @@ fn the_cover_plays_pauses_under_the_viewer_and_stops_with_the_panel(cx: &mut Tes
         assert!(app.viewer_video_playing());
         assert!(app.viewer.controls.seek.is_none(), "no seek bar");
     });
-    assert!(super::calls(&viewer).contains(&"seek 1".to_string()));
+    let viewer = unused.first().expect("a decoder for the viewer");
+    assert!(super::calls(viewer).contains(&"seek 1".to_string()));
 
     // Back to the panel: the cover plays on.
     app.update_in(vcx, |app, _, cx| app.close_media_viewer(cx));

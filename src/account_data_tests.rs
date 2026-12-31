@@ -299,6 +299,7 @@ fn a_reused_slot_opens_other_mini_app_stores() {
 const DROPPED: &[&str] = &[
     "web_app_trust.json",
     "notify_volumes.json",
+    "profile_looks.json",
     "chat_windows.json",
     "recent_hashtags.json",
     "channel_feed.json",
@@ -310,6 +311,8 @@ const DROPPED: &[&str] = &[
     "story_privacy.json",
     "saved_documents.json",
     "kept_history.json",
+    "kept_history.bin",
+    "history-keys.json",
     "seen_messages.bin",
     "private_reads.json",
 ];

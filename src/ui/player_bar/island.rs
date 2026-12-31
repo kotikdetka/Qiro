@@ -4,8 +4,9 @@
 //! progress, the transport row and the volume / close row. Voice notes keep
 //! the strip (`player_bar`).
 //!
-//! The island is black in every theme, as Qiro's (`QColor(0, 0, 0)`):
-//! the cover and the white controls read over it.
+//! The pill is black in every theme, as Qiro's (`QColor(0, 0, 0)`). The
+//! card's ground is the cover's own colours, wandering with the beat
+//! (`lyrics_ground`), dark enough for the white controls in either theme.
 #![deny(clippy::indexing_slicing)]
 
 use super::*;
@@ -13,8 +14,6 @@ use crate::ui::player_bar::owner::Whose;
 use gpui_base::A11yDisabledExt as _;
 use std::time::Duration;
 
-/// Secondary text on the island (Qiro's artist line, `#8e8e93`).
-pub(super) const ISLAND_MUTED: u32 = 0x98989e;
 /// The closed pill (Qiro: 37 high, 150..260 wide, padding 7, cover 24).
 const PILL_H: f32 = 37.;
 const PILL_MIN_W: f32 = 150.;
@@ -145,8 +144,10 @@ impl QiroApp {
         let island = div()
             .id("player-island")
             .flex_none()
+            .relative()
             .occlude()
             .overflow_hidden()
+            .clip_rounded()
             .bg(gpui_kit::black())
             .text_color(gpui_kit::white())
             .role(Role::Group)
@@ -223,9 +224,22 @@ impl QiroApp {
                         body.opacity(t)
                     },
                 );
+                // The pill's black turns into the song's colours.
+                let ground = self.island_ground(cx).with_animation(
+                    "player-island-ground",
+                    Animation::new(Duration::from_millis(OPEN_MS)),
+                    |ground, t| {
+                        ground.opacity(if crate::ui::motion::interface_animations_off() {
+                            1.
+                        } else {
+                            t
+                        })
+                    },
+                );
                 island
                     .flex()
                     .justify_center()
+                    .child(ground)
                     .child(body)
                     .with_animation(
                         "player-island-open",
@@ -244,6 +258,18 @@ impl QiroApp {
                     .into_any_element()
             }
         })
+    }
+
+    /// The cover's colours under the open card, following the song.
+    fn island_ground(&mut self, cx: &mut Context<Self>) -> Div {
+        let now = crate::ui::surface_reveal::now();
+        let animate = crate::ui::surface_reveal::animate(cx);
+        let playing = self.music_playing(cx);
+        if self.follow_music_colors(playing.as_ref(), animate, now, cx) {
+            self.request_animation_tick(60, cx);
+        }
+        self.live_music(now, cx);
+        self.lyrics_ground()
     }
 
     fn island_card(
@@ -275,7 +301,7 @@ impl QiroApp {
             self.playback.player.lyrics,
             super::lyrics_panel::LyricsPanel::Open { .. }
         );
-        let muted_text: Hsla = rgb(ISLAND_MUTED).into();
+        let muted_text = white_a(0.7);
         let like = self.playing_heart("player-island-like", 34., 20., white_a(1.), cx);
         let remaining = (duration - elapsed).max(0.0);
 

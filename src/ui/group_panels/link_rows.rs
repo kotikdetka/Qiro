@@ -79,7 +79,6 @@ impl QiroApp {
         let link = qiro::profile_forms::profile_link(&name);
         let shown = link.trim_start_matches("https://").to_string();
         let muted = cx.theme().muted_foreground;
-        let hover = crate::ui::pressable::hover_fill(cx.theme());
         let owner = cx.entity().downgrade();
         let owner_name = title.to_string();
         let tapped = link.clone();
@@ -94,7 +93,6 @@ impl QiroApp {
             .role(gpui_kit::Role::Button)
             .aria_label(format!("{label}: {shown}"))
             .tab_index(0)
-            .hover(move |style| style.bg(hover))
             .child(div().text_color(cx.theme().link).child(shown))
             .child(div().text_color(muted).child(label))
             .child(

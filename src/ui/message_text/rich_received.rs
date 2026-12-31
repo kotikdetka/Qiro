@@ -897,6 +897,8 @@ fn table(
         .id("cells")
         .max_w_full()
         .overflow_x_scroll()
+        // The wheel over a wide table belongs to the chat.
+        .restrict_scroll_to_axis()
         .rounded(px(8.))
         .when(bordered, |this| this.border_1().border_color(line))
         .child(grid)

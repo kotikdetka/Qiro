@@ -1281,3 +1281,8 @@
 "qro_core_your_bid" = "your bid";
 "qro_core_your_channel_will_receive_of_the_selected" = "Your channel will receive {per_mille} of the selected fee for each incoming message.";
 "qro_core_answer_the_offer" = "answer the offer";
+"qro_core_enter_the_email_code_of_length" = "Enter the {count}-character code sent to {email}.";
+"qro_core_enter_the_email_code" = "Enter the code sent to {email}.";
+"qro_core_ptt_connection_lost" = "Lost the connection for listening to keys.";
+"qro_core_ptt_wayland" = "Wayland does not allow system-wide keyboard shortcuts for apps.";
+"qro_core_ptt_no_display" = "No display was found for system-wide shortcuts.";

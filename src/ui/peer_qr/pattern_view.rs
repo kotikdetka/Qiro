@@ -7,11 +7,13 @@
 
 use super::super::app::QiroApp;
 use super::PatternSwap;
+use super::background::frame_at;
 use gpui_kit::*;
 use qiro::peer_qr::pattern::{
     ENTRY_STAGGER_MS, Falloff, LAYER_BAND, Metrics, POP_DELAY_MS, Rect, SWAP_MS, SWAP_STAGGER_MS,
     behind_card, drift_offset, overlaps, pick_index, pop_scale, shrink_scale, tiles,
 };
+use qiro::peer_qr::theme::ThemeEmoji;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -20,7 +22,10 @@ pub(super) struct DrawnTile {
     x: f64,
     y: f64,
     size: f64,
-    still: Arc<RenderImage>,
+    /// Radians, clockwise.
+    tilt: f32,
+    image: Arc<RenderImage>,
+    frame: usize,
 }
 
 /// A frame of the pattern and whether the next one differs.
@@ -31,7 +36,7 @@ pub(super) struct PatternFrame {
 
 /// What a frame is made of.
 pub(super) struct PatternArgs<'a> {
-    pub(super) picks: &'a [String],
+    pub(super) picks: &'a [ThemeEmoji],
     pub(super) swap: Option<&'a PatternSwap>,
     pub(super) opened: Instant,
     pub(super) now: Instant,
@@ -51,7 +56,7 @@ fn ms(from: Instant, till: Instant) -> i64 {
 impl QiroApp {
     /// The tiles of one frame (tdesktop `PeerQrEmojiField::paint`).
     pub(super) fn qr_pattern_frame(&self, args: PatternArgs<'_>) -> PatternFrame {
-        let previous: &[String] = args.swap.map_or(&[], |swap| &swap.previous);
+        let previous: &[ThemeEmoji] = args.swap.map_or(&[], |swap| &swap.previous);
         let count = args.picks.len().max(previous.len());
         if count == 0 {
             return PatternFrame {
@@ -92,7 +97,7 @@ impl QiroApp {
             if blocked {
                 continue;
             }
-            let shown = |list: &[String]| {
+            let shown = |list: &[ThemeEmoji]| {
                 (!list.is_empty())
                     .then(|| list.get(pick_index(tile.row, tile.column, list.len())))
                     .flatten()
@@ -100,16 +105,27 @@ impl QiroApp {
             };
             let new = shown(args.picks);
             let old = swap_elapsed.and_then(|_| shown(previous));
-            let draw = |emoji: &str, scale: f64, out: &mut Vec<DrawnTile>| {
+            let draw = |pick: &ThemeEmoji, scale: f64, out: &mut Vec<DrawnTile>| {
                 if scale <= 0. {
                     return;
                 }
-                if let Some(still) = self.qr_emoji_still(emoji) {
+                if let Some((image, ready)) = self.qr_pick_image(pick) {
+                    // One that came late pops in on its own.
+                    let scale = ready
+                        .filter(|_| args.animate)
+                        .map(|at| ms(at, args.now))
+                        .filter(|elapsed| *elapsed < SWAP_MS)
+                        .map_or(scale, |elapsed| {
+                            let start = (tile.delay * ENTRY_STAGGER_MS as f64) as i64;
+                            scale.min(pop_scale(elapsed, start))
+                        });
                     out.push(DrawnTile {
                         x: tile.x,
                         y: tile.y,
                         size: tile.size * scale,
-                        still,
+                        tilt: tile.tilt.to_radians() as f32,
+                        frame: frame_at(&image, elapsed),
+                        image,
                     });
                 }
             };
@@ -144,20 +160,20 @@ pub(super) fn pattern_canvas(frame: PatternFrame) -> impl IntoElement {
     canvas(
         |_, _, _| {},
         move |bounds, (), window, _| {
-            for tile in frame.tiles {
-                let half = tile.size / 2.;
-                let at =
-                    bounds.origin + point(px((tile.x - half) as f32), px((tile.y - half) as f32));
-                let side = px(tile.size as f32);
-                let _ = window.paint_image(
-                    bounds,
-                    Bounds::new(at, size(side, side)),
-                    Corners::default(),
-                    tile.still,
-                    0,
-                    false,
-                );
-            }
+            window.with_content_mask(Some(ContentMask::rect(bounds)), |window| {
+                for tile in frame.tiles {
+                    let half = tile.size / 2.;
+                    let at = bounds.origin
+                        + point(px((tile.x - half) as f32), px((tile.y - half) as f32));
+                    let side = px(tile.size as f32);
+                    let _ = window.paint_turned_image(
+                        Bounds::new(at, size(side, side)),
+                        tile.tilt,
+                        tile.image,
+                        tile.frame,
+                    );
+                }
+            });
         },
     )
     .absolute()

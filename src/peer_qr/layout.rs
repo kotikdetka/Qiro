@@ -206,6 +206,15 @@ pub struct Placement {
     pub panel: Rect,
 }
 
+/// [`placement_with`] for the profile card: its top edge stays where it
+/// is and the card shrinks up to it, so opening a panel never makes the
+/// face jump.
+pub fn profile_placement(layout: &BoxLayout, progress: f64, height: f64) -> Placement {
+    let mut place = placement_from(layout, progress, height, |_| layout.card.y);
+    place.card.y = layout.card.y;
+    place
+}
+
 /// tdesktop `ComputeOpenLayout` blended with the closed layout, for a
 /// panel as tall as the colors panel.
 pub fn placement(layout: &BoxLayout, progress: f64) -> Placement {
@@ -219,6 +228,24 @@ pub fn placement(layout: &BoxLayout, progress: f64) -> Placement {
 /// [`placement`] for a panel `height` tall (the gifts panel opens only
 /// as tall as its tiles).
 pub fn placement_with(layout: &BoxLayout, progress: f64, height: f64) -> Placement {
+    placement_from(layout, progress, height, |scale_for| {
+        let scale = scale_for(BUTTON_SKIP);
+        let right = (layout.width + layout.card.width * scale) / 2. + PANEL_SKIP;
+        if right > layout.width - BUTTON_SKIP - BUTTON {
+            BUTTON_SKIP + BUTTON + PANEL_SKIP
+        } else {
+            BUTTON_SKIP
+        }
+    })
+}
+
+/// The open card fills the room from `top_of` to the pill.
+fn placement_from(
+    layout: &BoxLayout,
+    progress: f64,
+    height: f64,
+    top_of: impl FnOnce(&dyn Fn(f64) -> f64) -> f64,
+) -> Placement {
     let progress = progress.clamp(0., 1.);
     let width = layout.width - 2. * PANEL_MARGIN;
     let panel = Rect::new(
@@ -237,10 +264,8 @@ pub fn placement_with(layout: &BoxLayout, progress: f64, height: f64) -> Placeme
             ((bottom - top) / card.height).clamp(0., 1.)
         }
     };
-    let mut scale = scale_for(BUTTON_SKIP);
-    if (layout.width + card.width * scale) / 2. + PANEL_SKIP > layout.width - BUTTON_SKIP - BUTTON {
-        scale = scale_for(BUTTON_SKIP + BUTTON + PANEL_SKIP);
-    }
+    let top = top_of(&scale_for);
+    let scale = scale_for(top);
     let open_card = Rect::new(
         (layout.width - card.width * scale) / 2.,
         bottom - card.height * scale,

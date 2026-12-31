@@ -39,6 +39,8 @@ pub struct PeerQrData {
     /// Each peer's `share_theme` from its full info, or what a save sent
     /// (tdesktop `ShareThemes::_kept`).
     pub themes: HashMap<ThemeOwner, ShareTheme>,
+    /// The backgrounds kept here for profile screenshots.
+    pub looks: super::looks::ProfileLooks,
     /// The gifts panel's owned upgraded gifts.
     pub gifts: ThemeGifts,
     /// `setProfileShareTheme` requests on their way, by request: whose

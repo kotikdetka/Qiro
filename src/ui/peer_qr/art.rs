@@ -34,7 +34,7 @@ pub(super) fn backdrop_radius() -> f64 {
     f64::from(GRADIENT_RADIUS_TO_CARD) * CARD_WIDTH
 }
 
-enum Slot<T = Arc<RenderImage>> {
+pub(super) enum Slot<T = Arc<RenderImage>> {
     /// Being made off the UI thread; dropping the slot cancels the work.
     Loading {
         _job: Task<()>,
@@ -48,7 +48,7 @@ enum Slot<T = Arc<RenderImage>> {
 }
 
 impl<T: Clone> Slot<T> {
-    fn ready(&self) -> Option<(T, Instant)> {
+    pub(super) fn ready(&self) -> Option<(T, Instant)> {
         match self {
             Slot::Ready { image, at } => Some((image.clone(), *at)),
             Slot::Loading { .. } | Slot::Failed => None,
@@ -239,10 +239,8 @@ impl QiroApp {
                     .swap
                     .iter()
                     .flat_map(|swap| swap.previous.iter().cloned());
-                super::plain_picks(open.state.emoji())
-                    .into_iter()
-                    .chain(previous)
-                    .collect()
+                let picks: Vec<_> = open.state.emoji().iter().cloned().chain(previous).collect();
+                super::plain_picks(&picks)
             })
             .unwrap_or_default();
         for emoji in emoji {

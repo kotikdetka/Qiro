@@ -138,6 +138,22 @@ impl Session {
                 }
             }
             PaymentsPayload::MarketplaceGift { gift, .. }
+                if pending.is_some_and(|p| p.purpose == RequestPurpose::GetProfileLookGift) =>
+            {
+                if let Some(p) = pending {
+                    let gift = gift
+                        .as_ref()
+                        .and_then(|gift| gift.gift.collectible.as_deref())
+                        .map(|gift| {
+                            crate::peer_qr::theme::ThemeGift::from_collectible(gift, String::new())
+                        });
+                    if let Some(gift) = &gift {
+                        self.remember_files(&gift.files);
+                    }
+                    self.users_state.peer_qr.looks.gift_answered(p.id, gift);
+                }
+            }
+            PaymentsPayload::MarketplaceGift { gift, .. }
                 if pending.is_some_and(|p| p.purpose == RequestPurpose::GetWornGift) =>
             {
                 if let Some(gift) = gift

@@ -2,7 +2,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::{PaneMode, QiroApp};
-use super::message_text::kit_avatar_element;
+use super::message_text::{kit_avatar_element, kit_still_avatar};
 use super::pressable::PressableDiv;
 use super::userpic_videos::UserpicFrame;
 use super::*;
@@ -615,7 +615,7 @@ pub(super) fn session_chat_row(
                                 } else {
                                     UserpicFrame::over(
                                         video.as_ref(),
-                                        chat_avatar(&title, photo_path, size).into_any_element(),
+                                        kit_still_avatar(&title, photo_path, px(size)),
                                         size,
                                     )
                                 }
@@ -627,7 +627,7 @@ pub(super) fn session_chat_row(
                         None if saved => saved_messages_avatar(avatar_size),
                         None => UserpicFrame::over(
                             video.as_ref(),
-                            chat_avatar(&title, photo_path, avatar_size).into_any_element(),
+                            kit_still_avatar(&title, photo_path, px(avatar_size)),
                             avatar_size,
                         ),
                     },

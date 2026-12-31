@@ -482,13 +482,16 @@ impl QiroApp {
             };
             let copied = cx
                 .background_executor()
-                .spawn(async move { std::fs::copy(&path, &dest).map(|_| dest) })
+                .spawn(async move { qiro::internet_mark::save_copy(&path, dest) })
                 .await;
             let _ = this.update(cx, |this, cx| {
                 this.set_note(match copied {
-                    Ok(dest) => StatusNote::info(format!(
-                        "saved to {}",
-                        dest.file_name().and_then(|n| n.to_str()).unwrap_or("file")
+                    Ok(dest) => StatusNote::info(tr_with(
+                        keys::Q_MEDIA_SAVED_TO,
+                        &[(
+                            "display",
+                            dest.file_name().and_then(|n| n.to_str()).unwrap_or("file"),
+                        )],
                     )),
                     Err(err) => StatusNote::error(tr_with(
                         keys::Q_CHAT_COULDNT_SAVE,

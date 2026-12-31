@@ -191,7 +191,6 @@
 "lng_sure_delete_group" = "Are you sure you want to delete this group? All members will be removed, and all messages will be lost.";
 "lng_switch_emoji" = "Emoji";
 "qro_people_1_more_boost" = "1 more boost";
-"qro_people_a_title_that_members_will" = "A title that members will see instead of 'Admin'. Empty removes it.";
 "qro_people_age_years#one" = "{count} year old";
 "qro_people_age_years#other" = "{count} years old";
 "qro_people_abort" = "Abort";
@@ -319,7 +318,7 @@
 "qro_people_could_not_save_invite_link" = "Couldn't save invite link";
 "qro_people_could_not_save_topic" = "Couldn't save topic";
 "qro_people_could_not_search_members" = "Couldn't search members";
-"qro_people_could_not_set_custom_title" = "could not set custom title";
+"qro_people_could_not_set_custom_title" = "could not change the tag";
 "qro_people_could_not_unban_member" = "Couldn't unban member";
 "qro_people_could_not_update_admin_rights" = "could not update admin rights";
 "qro_people_could_not_update_community_name" = "could not update community name";
@@ -347,12 +346,11 @@
 "qro_people_creating_communities_needs_a_live" = "Creating communities needs a live connection (demo)";
 "qro_people_creating_invite_link" = "Creating invite link…";
 "qro_people_custom_background" = "Custom background";
-"qro_people_custom_title" = "Custom title";
-"qro_people_custom_title_cannot_contain_emoji" = "Custom title cannot contain emoji";
-"qro_people_custom_title_must_be_at" = "Custom title must be at most 16 characters";
-"qro_people_custom_title_removed" = "custom title removed";
-"qro_people_custom_title_updated" = "custom title updated";
-"qro_people_custom_titles_need_a_live" = "custom titles need a live connection (demo)";
+"qro_people_custom_title_cannot_contain_emoji" = "Tag cannot contain emoji";
+"qro_people_custom_title_must_be_at" = "Tag must be at most 16 characters";
+"qro_people_custom_title_removed" = "tag removed";
+"qro_people_custom_title_updated" = "tag updated";
+"qro_people_custom_titles_need_a_live" = "tags need a live connection (demo)";
 "qro_people_dana" = "Dana";
 "qro_people_day" = "Day";
 "qro_people_decline" = "Decline";
@@ -393,7 +391,6 @@
 "qro_people_edit_name_title" = "Edit name";
 "qro_people_edit_rights" = "Edit rights — {name}";
 "qro_people_edit_stories" = "Edit stories";
-"qro_people_edit_tag" = "Edit tag";
 "qro_people_enable_paid_reactions" = "Enable Paid Reactions";
 "qro_people_enter_a_name_for_the" = "Enter a name for the contact.";
 "qro_people_enter_a_name_or_phone" = "Enter a name or phone number to add the contact.";
@@ -792,3 +789,7 @@
 "lng_bot_languages_add" = "Add Language";
 "lng_bot_copy_text_tooltip" = "Copy to Clipboard: {text}";
 "lng_bot_download_retry" = "Retry";
+"lng_rights_edit_tag_title" = "Edit tag";
+"lng_rights_tag_about" = "Add short tag next to {name}'s name.";
+"lng_rights_tag_about_self" = "Share your role, title, or how you're known in this group. Your tag is visible to all members.";
+"qro_people_tag_field" = "Tag";

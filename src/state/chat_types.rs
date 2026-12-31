@@ -211,6 +211,8 @@ pub struct ChatSummary {
     /// 1.8.67 line 762). `None` when the chat has no photo. Updated by
     /// `updateChatPhoto`; the file itself lives in `Session::files`.
     pub photo_file_id: Option<i32>,
+    /// `chatPhotoInfo.has_animation`: the photo is a video.
+    pub photo_has_animation: bool,
     /// The full default `chat.permissions` block
     /// (`chatPermissions`, schema 1.8.67 line 1070), refreshed by
     /// `updateChatPermissions` (line 10500). Drives the default chat

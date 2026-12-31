@@ -57,6 +57,18 @@ impl SupergroupMembersFetch {
         Self::Loading { request, last }
     }
 
+    /// The members it holds now: the page that came, or the one still
+    /// drawn while a newer is out.
+    pub fn members(&self) -> &[ParsedChatMember] {
+        match self {
+            Self::Loaded { members, .. } => members,
+            Self::Loading { last, .. } | Self::Stale { last } => {
+                last.as_ref().map_or(&[], |page| &page.members)
+            }
+            Self::Failed(_) | Self::NotSent(_) => &[],
+        }
+    }
+
     /// Whether the fetch is out.
     pub fn in_flight(&self) -> bool {
         matches!(self, Self::Loading { .. })

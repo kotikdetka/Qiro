@@ -2,7 +2,7 @@
 //! so "Deleted" (`crate::kept_history`) still has the text of one deleted
 //! while its chat was not loaded or while Qiro was closed. Written only
 //! while the switch is on, to `seen_messages.bin` under the app data root,
-//! sealed for this user like the database key. Secret chats and
+//! sealed by `crate::history_vault`. Secret chats and
 //! self-destructing messages never get here.
 #![deny(clippy::indexing_slicing)]
 
@@ -11,6 +11,8 @@ use crate::locks::lock_or_recover;
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::Mutex;
+
+const FILE: &str = "seen_messages.bin";
 
 /// shortcut: 4000 messages and one whole-file write per batch, move to an
 /// append-only table if the cap has to grow.
@@ -56,20 +58,45 @@ fn path() -> Option<PathBuf> {
     if !crate::kept_history::persists() {
         return None;
     }
-    crate::settings::safe_app_root().map(|root| root.join("seen_messages.bin"))
+    crate::settings::safe_app_root().map(|root| root.join(FILE))
 }
 
-fn load() -> Seen {
+/// `None` while the file is sealed: no account has connected yet.
+fn load() -> Option<Seen> {
     let mut seen = Seen::default();
-    let stored = path()
-        .and_then(|path| crate::settings::read_with_pending(&path).ok())
-        .and_then(crate::platform::unseal_for_user)
-        .and_then(|bytes| serde_json::from_slice::<Vec<KeptCopy>>(&bytes).ok());
+    let Some(path) = path() else {
+        return Some(seen);
+    };
+    if !crate::history_vault::is_open() {
+        return None;
+    }
+    let parse = |bytes: Vec<u8>| serde_json::from_slice::<Vec<KeptCopy>>(&bytes).ok();
+    let file = crate::settings::read_with_pending(&path).unwrap_or_default();
+    let sealed = crate::history_vault::unseal(FILE, &file).and_then(parse);
+    let is_sealed = sealed.is_some();
+    // Versions up to 2026.1230.74 left it readable on Linux and macOS.
+    let stored = sealed.or_else(|| crate::platform::unseal_for_user(file).and_then(parse));
     for copy in stored.unwrap_or_default() {
         seen.note(copy, KEEP);
     }
-    seen.unsaved = 0;
-    seen
+    if is_sealed {
+        seen.unsaved = 0;
+    }
+    save(&mut seen);
+    Some(seen)
+}
+
+fn loaded(seen: &mut Option<Seen>) -> Option<&mut Seen> {
+    if seen.is_none() {
+        *seen = load();
+    }
+    seen.as_mut()
+}
+
+/// The file can be opened from now on: read it, so what an earlier version
+/// left readable is sealed.
+pub(crate) fn opened() {
+    let _ = loaded(&mut lock_or_recover(&SEEN));
 }
 
 fn save(seen: &mut Seen) {
@@ -79,7 +106,7 @@ fn save(seen: &mut Seen) {
     seen.unsaved = 0;
     if let Some(path) = path()
         && let Ok(plain) = serde_json::to_vec(&seen.in_order())
-        && let Some(sealed) = crate::platform::seal_for_user(&plain)
+        && let Some(sealed) = crate::history_vault::seal(FILE, &plain)
     {
         crate::settings::write_bytes_deferred(&path, sealed);
     }
@@ -88,7 +115,9 @@ fn save(seen: &mut Seen) {
 /// Remember `copy`, replacing what was seen of the message before.
 pub(crate) fn note(copy: KeptCopy) {
     let mut guard = lock_or_recover(&SEEN);
-    let seen = guard.get_or_insert_with(load);
+    let Some(seen) = loaded(&mut guard) else {
+        return;
+    };
     seen.note(copy, KEEP);
     if seen.unsaved >= BATCH {
         save(seen);
@@ -97,8 +126,7 @@ pub(crate) fn note(copy: KeptCopy) {
 
 /// What was seen of a message, if it is still remembered.
 pub(crate) fn find(chat_id: i64, message_id: i64) -> Option<KeptCopy> {
-    lock_or_recover(&SEEN)
-        .get_or_insert_with(load)
+    loaded(&mut lock_or_recover(&SEEN))?
         .copies
         .get(&(chat_id, message_id))
         .cloned()

@@ -92,13 +92,13 @@ impl QiroApp {
             (own, "Я", true, text("И ещё одна новость"), info(0, Some(3))),
         ];
         let mut updates = vec![
-            person(LENA, "Лена"),
-            person(MARK, "Марк"),
+            person(LENA, "Лена 🍒"),
+            person(MARK, "Марк 👨‍👩‍👧 🇫🇷"),
             format!(
                 r#"{{"@type":"updateSupergroup","supergroup":{{"@type":"supergroup","id":{GROUP},"is_channel":true,"sign_messages":true,"show_message_sender":true,"status":{{"@type":"chatMemberStatusCreator","is_member":true}}}}}}"#
             ),
             format!(
-                r#"{{"@type":"updateNewChat","chat":{{"id":{CHANNEL},"title":"Новости проекта","type":{{"@type":"chatTypeSupergroup","supergroup_id":{GROUP},"is_channel":true}},"unread_count":0}}}}"#
+                r#"{{"@type":"updateNewChat","chat":{{"id":{CHANNEL},"title":"Новости проекта 🚀","type":{{"@type":"chatTypeSupergroup","supergroup_id":{GROUP},"is_channel":true}},"unread_count":0}}}}"#
             ),
         ];
         updates.extend((7_401..).zip(&posts).map(|(id, (sender, name, outgoing, content, info))| {

@@ -89,6 +89,7 @@ impl Session {
                 notification_settings,
                 draft,
                 photo,
+                photo_has_animation,
                 can_send_basic_messages: _,
                 permissions,
                 can_be_deleted_for_all_users,
@@ -159,6 +160,7 @@ impl Session {
                     notification_settings,
                     draft,
                     photo,
+                    photo_has_animation,
                     permissions,
                     can_be_deleted_for_all_users,
                     can_be_deleted_only_for_self,
@@ -206,19 +208,21 @@ impl Session {
             }
             // Parity slice: `updateChatPhoto` — swap the cached small
             // photo file id (the chat list re-renders avatars from it).
-            ChatsPayload::UpdateChatPhoto { chat_id, photo } => {
+            ChatsPayload::UpdateChatPhoto {
+                chat_id,
+                photo,
+                photo_has_animation,
+            } => {
                 let photo_file_id = photo.as_ref().map(|file| file.id.0);
                 if let Some(file) = &photo {
                     self.remember_files(std::slice::from_ref(file));
                 }
-                let old_photo_file_id = std::mem::replace(
-                    &mut self
-                        .chats
-                        .entry(chat_id.0)
-                        .or_insert_with(|| placeholder_chat(chat_id))
-                        .photo_file_id,
-                    photo_file_id,
-                );
+                let chat = self
+                    .chats
+                    .entry(chat_id.0)
+                    .or_insert_with(|| placeholder_chat(chat_id));
+                chat.photo_has_animation = photo_has_animation;
+                let old_photo_file_id = std::mem::replace(&mut chat.photo_file_id, photo_file_id);
                 if old_photo_file_id != photo_file_id {
                     self.forget_chat_photos(chat_id);
                 }

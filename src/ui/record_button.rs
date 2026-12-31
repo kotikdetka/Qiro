@@ -17,19 +17,19 @@ use std::time::Instant;
 /// `historyRecordMainBlobMinRadius` / `MaxRadius`.
 const CIRCLE: (f32, f32) = (23., 37.);
 /// `kLevelDuration` and the times of the button's own moves, in ms.
-const LEVEL_MS: f32 = 265.;
+pub(super) const LEVEL_MS: f32 = 265.;
 const SHOW_MS: f32 = 120.;
 const ICON_MS: f32 = 240.;
 const SIDE_MS: f32 = 150.;
 /// Room for the largest wave.
 const AREA: f32 = 120.;
 /// `kBlobAlpha`.
-const WAVE_ALPHA: f32 = 76. / 255.;
+pub(super) const WAVE_ALPHA: f32 = 76. / 255.;
 
-struct Wave {
-    segments: u32,
-    min_scale: f32,
-    radius: (f32, f32),
+pub(super) struct Wave {
+    pub(super) segments: u32,
+    pub(super) min_scale: f32,
+    pub(super) radius: (f32, f32),
 }
 
 /// `MinorBlobs` and `MajorBlobs`.
@@ -67,7 +67,7 @@ pub(super) struct Motion {
 }
 
 /// `value` going to `goal`, the whole way in `ms`.
-fn toward(value: f32, goal: f32, dt: f32, ms: f32) -> f32 {
+pub(super) fn toward(value: f32, goal: f32, dt: f32, ms: f32) -> f32 {
     let step = dt / ms;
     value + (goal - value).clamp(-step, step)
 }
@@ -151,7 +151,7 @@ fn corner(wave: &Wave, index: u32, turns: f32) -> (f32, f32) {
     (angle, radius)
 }
 
-fn paint_wave(
+pub(super) fn paint_wave(
     wave: &Wave,
     centre: Point<Pixels>,
     level: f32,

@@ -28,19 +28,20 @@ use qiro::telegram::requests::PrivacyWho;
 use qiro::telegram::requests_privacy::PrivacySettingKey;
 
 fn new_app(cx: &mut TestAppContext) -> (Entity<QiroApp>, Entity<QiroShell>, VisualTestContext) {
+    demo_app("ready-peer-qr", cx)
+}
+
+fn demo_app(
+    demo: &'static str,
+    cx: &mut TestAppContext,
+) -> (Entity<QiroApp>, Entity<QiroShell>, VisualTestContext) {
     cx.update(gpui_kit::init);
     cx.update(bind_keys);
     let slot = std::rc::Rc::new(std::cell::RefCell::new(None));
     let slot_in = slot.clone();
     let handle = cx.open_window(size(px(1100.), px(800.)), move |window, cx| {
-        let view = cx.new(|cx| {
-            QiroApp::new_with_demo(
-                window,
-                cx,
-                None,
-                Some(ScreenshotDemo::named("ready-peer-qr")),
-            )
-        });
+        let view = cx
+            .new(|cx| QiroApp::new_with_demo(window, cx, None, Some(ScreenshotDemo::named(demo))));
         let shell = cx.new(|_| QiroShell::new(view.clone()));
         *slot_in.borrow_mut() = Some((view, shell.clone()));
         Root::new(shell, window, cx)
@@ -97,6 +98,41 @@ fn close_box(app: &Entity<QiroApp>, vcx: &mut VisualTestContext) {
     app.update(vcx, |app, cx| app.close_qr_box(cx));
     frames(vcx);
     assert!(!shown(vcx, "peer-qr-box"));
+}
+
+/// The GIF of the real box: every frame is there, it moves, and the last
+/// frame runs into the first.
+#[gpui_kit::test]
+fn the_profile_screenshot_makes_a_moving_gif(cx: &mut TestAppContext) {
+    use qiro::peer_qr::state::QrAction;
+    use qiro::peer_qr::theme::ThemeEmoji;
+    let (app, _shell, mut vcx) = demo_app("ready-profile-screenshot", cx);
+    let vcx = &mut vcx;
+    frames(vcx);
+    for action in [
+        QrAction::PickColor(SwatchKey::Backdrop(BACKDROPS[2].0)),
+        QrAction::ToggleEmoji(ThemeEmoji::Plain("🌸".into())),
+        QrAction::ToggleEmoji(ThemeEmoji::Custom(9_101)),
+    ] {
+        app.update(vcx, |app, cx| app.qr_act(action, cx));
+        frames(vcx);
+    }
+    let (_, picture) = app
+        .update_in(vcx, |app, window, cx| app.qr_shareable(window, cx))
+        .expect("the picture");
+    let renderer = vcx.update(|_, cx| cx.svg_renderer());
+    let bytes = super::gif::render_gif(&renderer, &picture).expect("the GIF");
+    let mut options = gif::DecodeOptions::new();
+    options.set_color_output(gif::ColorOutput::RGBA);
+    let mut decoder = options.read_info(bytes.as_slice()).expect("a GIF");
+    let size = (decoder.width(), decoder.height());
+    assert!(size.0 <= 720 && size.1 <= 1080, "{size:?}");
+    let mut shown = Vec::new();
+    while let Some(frame) = decoder.read_next_frame().expect("a frame") {
+        shown.push(frame.buffer.to_vec());
+    }
+    assert_eq!(shown.len(), 120);
+    assert_ne!(shown.first(), shown.get(60), "it moves");
 }
 
 #[gpui_kit::test]

@@ -20,6 +20,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use crate::lang::{keys, tr};
+use crate::profile_photo_sources::ChatPhotoInput;
 use serde_json::json;
 
 /// The bot's name length limit (`setBotName`: 0-64 characters).
@@ -226,16 +227,13 @@ pub fn set_about_request(extra: &str, bot_user_id: i64, about: &str) -> String {
     .to_string()
 }
 
-/// `setBotProfilePhoto` with a local file (`schema/td_api.tl:15450`).
-pub fn set_photo_request(extra: &str, bot_user_id: i64, path: &str) -> String {
+/// `setBotProfilePhoto` (`schema/td_api.tl:15450`).
+pub fn set_photo_request(extra: &str, bot_user_id: i64, photo: &ChatPhotoInput) -> String {
     json!({
         "@type": "setBotProfilePhoto",
         "@extra": extra,
         "bot_user_id": bot_user_id,
-        "photo": {
-            "@type": "inputChatPhotoStatic",
-            "photo": {"@type": "inputFileLocal", "path": path},
-        },
+        "photo": photo.to_json(),
     })
     .to_string()
 }
@@ -355,7 +353,13 @@ mod tests {
         let v = parse(set_about_request("7", 21, "Hi"));
         assert_eq!(v["@type"], "setBotInfoShortDescription");
         assert_eq!(v["short_description"], "Hi");
-        let v = parse(set_photo_request("7", 21, "/tmp/a.png"));
+        let v = parse(set_photo_request(
+            "7",
+            21,
+            &ChatPhotoInput::Static {
+                path: "/tmp/a.png".into(),
+            },
+        ));
         assert_eq!(v["photo"]["@type"], "inputChatPhotoStatic");
         assert_eq!(v["photo"]["photo"]["path"], "/tmp/a.png");
         assert_eq!(parse(get_name_request("7", 21))["@type"], "getBotName");

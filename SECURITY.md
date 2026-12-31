@@ -27,7 +27,8 @@ The programs carry no paid Microsoft or Apple certificate, so Windows and macOS 
 | That key, macOS | the Keychain | the system's |
 | That key, Linux | the password store (GNOME Keyring, KWallet, KeePassXC) | the store's; with no store, or a locked one, and in Flatpak: a file only your user can read. Up to 2026.1223.33 it is always that file |
 | Downloaded photos, videos and files | the app data folder, and Downloads for what you save | none, these are ordinary files |
-| Copies of deleted and edited messages, only if you turn that on | `kept_history.json` in the app data folder | none, this is an ordinary file |
+| Copies of deleted and edited messages, only if you turn that on | `kept_history.bin` in the app data folder | encrypted with a random 32-byte key. That key is in `history-keys.json`, itself encrypted with each account's database key. The readable `kept_history.json` of older versions is encrypted and deleted on the first start |
+| The last 4000 messages Qiro saw, for those copies, only while that is on | `seen_messages.bin` in the app data folder | the same |
 | Settings | the app data folder | none |
 
 Turn on a local passcode (Settings, Privacy) and the key itself is encrypted with it and removed from the places above: without the passcode the database cannot be opened.
@@ -42,6 +43,7 @@ What this does not protect against: a program that already runs as your user. It
 | GitHub | checks for updates (can be turned off), installs one, downloads an emoji set or a spelling dictionary you picked |
 | qirogram.com | every few minutes: the whole list of Qiro badges, so it never learns whose profile you open. And when you download by a link: that link. With "Bypass blocking" on and Telegram's servers out of reach: your encrypted Telegram traffic, passed on and not logged |
 | lrclib.net, lrcmux.dev | when you open the lyrics of a song: its title, artist and length. While the lyrics stay open, also those of the song that plays next |
+| music.163.com (NetEase), genius.com | the same, only for a song those two do not know: its title and artist |
 | The payment provider (Stripe, Smart Glocal) | when you pay a bot with a new card: the card goes to the provider, never to Telegram or to Qiro |
 | cable.ua5v.com, cable.auth.com, or the server your phone names | while you sign in with a passkey from your phone |
 | A proxy, a mini app or a web page | when you set one up or open it |

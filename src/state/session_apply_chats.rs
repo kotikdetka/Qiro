@@ -68,6 +68,7 @@ impl Session {
         notification_settings: ChatNotificationSettings,
         draft: Option<ChatDraft>,
         photo: Option<ParsedFile>,
+        photo_has_animation: bool,
         permissions: Option<ChatPermissions>,
         can_be_deleted_for_all_users: bool,
         can_be_deleted_only_for_self: bool,
@@ -202,6 +203,7 @@ impl Session {
             chat.notification_settings = notification_settings;
         }
         let old_photo_file_id = std::mem::replace(&mut chat.photo_file_id, photo_file_id);
+        chat.photo_has_animation = photo_has_animation;
         // Slice G1: full default permissions block for the editor.
         chat.permissions = permissions;
         chat.can_be_deleted_for_all_users = can_be_deleted_for_all_users;

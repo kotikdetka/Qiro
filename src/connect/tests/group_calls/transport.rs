@@ -591,27 +591,27 @@ fn group_call_self_mute_reaches_the_microphone_and_telegram() {
         &sink,
         &group_participant_json(7, true, "null", "null"),
     );
-    driver.toggle_group_call_self_mute().expect("mute");
-    assert_eq!(handle.group_mutes(), vec![(555, true)]);
-    let sent = sent_request(&recorder, "toggleGroupCallParticipantIsMuted");
-    assert_eq!(sent["participant_id"]["user_id"], 7);
-    assert_eq!(sent["is_muted"], true);
-    driver.toggle_group_call_self_mute().expect("mute");
-    assert_eq!(handle.group_mutes(), vec![(555, true), (555, false)]);
+    for muted in [false, true] {
+        driver.toggle_group_call_self_mute().expect("toggle");
+        let sent = sent_request(&recorder, "toggleGroupCallParticipantIsMuted");
+        assert_eq!(sent["participant_id"]["user_id"], 7);
+        assert_eq!(sent["is_muted"], muted);
+    }
+    assert_eq!(handle.group_mutes(), vec![(555, false), (555, true)]);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Muting right after joining, before the participant list holds your row,
+/// Unmuting right after joining, before the participant list holds your row,
 /// still tells Telegram (by your account).
 #[test]
-fn a_mute_before_your_row_arrives_is_still_sent() {
+fn an_unmute_before_your_row_arrives_is_still_sent() {
     let (dir, mut driver, recorder, _handle, sink, seq) = ready_group_call_driver();
     ingest_call_json(&mut driver, &seq, &sink, JOINED_GROUP_CALL);
     driver.session.my_user_id = Some(7);
-    driver.set_group_call_self_mute(true).expect("mute");
+    driver.set_group_call_self_mute(false).expect("unmute");
     let sent = sent_request(&recorder, "toggleGroupCallParticipantIsMuted");
     assert_eq!(sent["participant_id"]["user_id"], 7);
-    assert_eq!(sent["is_muted"], true);
+    assert_eq!(sent["is_muted"], false);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

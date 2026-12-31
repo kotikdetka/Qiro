@@ -4,7 +4,8 @@
 //! timed (LRC) text when there is one, else the plain text. The time of
 //! each word, for the karaoke fill, comes from `https://api.lrcmux.dev`
 //! when it knows exactly this recording. Both are asked for the song's
-//! cleaned names (`names`) and their answers are kept (`service`). For the rest the song itself is
+//! cleaned names (`names`) and their answers are kept (`service`). Songs they do not know are
+//! asked from `NetEase` and Genius (`more`). For the rest the song itself is
 //! listened to (`crate::speech`): [`align`] puts the words heard on a text
 //! without times, [`from_words`] makes lines of them when there is no text.
 //!
@@ -15,6 +16,10 @@
 mod align;
 mod heard;
 #[cfg_attr(not(feature = "ui"), allow(dead_code))]
+mod loanwords;
+#[cfg(feature = "ui")]
+mod more;
+#[cfg_attr(not(feature = "ui"), allow(dead_code))]
 mod names;
 #[cfg(feature = "ui")]
 mod service;
@@ -23,6 +28,8 @@ mod verses;
 
 pub use align::align;
 pub use heard::{Heard, from_words};
+#[cfg(feature = "ui")]
+pub(crate) use loanwords::in_english;
 #[cfg(feature = "ui")]
 pub use service::fetch;
 

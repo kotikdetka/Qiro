@@ -6,6 +6,7 @@
 
 mod account;
 mod arrival;
+mod avatar_camera;
 mod log_out;
 mod nav;
 mod notifications;

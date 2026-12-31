@@ -123,6 +123,8 @@ fn copy_into_dir(
             let _ = std::fs::remove_file(&candidate);
             return Err(err);
         }
+        drop(output);
+        crate::internet_mark::mark(&candidate);
         return Ok(candidate);
     }
 }

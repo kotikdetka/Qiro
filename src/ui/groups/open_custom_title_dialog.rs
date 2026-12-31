@@ -36,7 +36,10 @@ impl QiroApp {
             cx,
             TextPromptKind::CustomTitle { chat_id, user_id },
             current,
-            qiro::admin_extras::custom_title_placeholder(false),
+            match self.member_role(chat_id, user_id) {
+                Some(owner) => qiro::admin_extras::custom_title_placeholder(owner),
+                None => tr(keys::Q_PEOPLE_TAG_FIELD),
+            },
         ));
         self.open_box(DialogKind::Username);
         cx.notify();
@@ -487,45 +490,39 @@ impl QiroApp {
             let Some(dialog_state) = this.admin.username_dialog.as_ref() else {
                 return dialog
                     .title(crate::ui::shell::dialog_title(tr(
-                        keys::Q_PEOPLE_CUSTOM_TITLE,
+                        keys::RIGHTS_EDIT_TAG_TITLE,
                     )))
                     .on_close(on_close);
             };
-            let (title, hint) = match dialog_state.kind {
-                TextPromptKind::CustomTitle { .. } => (
-                    tr(keys::Q_PEOPLE_CUSTOM_TITLE),
-                    tr(keys::Q_PEOPLE_A_TITLE_THAT_MEMBERS_WILL),
+            let typed = dialog_state.input.read(cx).value().trim().to_string();
+            let (title, hint, preview) = match dialog_state.kind {
+                TextPromptKind::CustomTitle { chat_id, user_id } => (
+                    tr(keys::RIGHTS_EDIT_TAG_TITLE),
+                    this.tag_about(user_id),
+                    Some(this.tag_preview(chat_id, user_id, &typed, cx)),
                 ),
                 // Slice G10: community rename prompt.
                 TextPromptKind::CommunityName { .. } => (
                     tr(keys::COMMUNITY_MANAGE_NAME),
-                    tr(keys::Q_PEOPLE_SHOWN_IN_THE_COMMUNITIES_HUB),
+                    tr(keys::Q_PEOPLE_SHOWN_IN_THE_COMMUNITIES_HUB).to_string(),
+                    None,
                 ),
             };
             // Admin titles show a live counter once fewer than half the
             // limit is left, like tdesktop's length-limited fields.
             let counter = matches!(dialog_state.kind, TextPromptKind::CustomTitle { .. })
                 .then(|| {
-                    let count = dialog_state.input.read(cx).value().trim().chars().count();
                     qiro::admin_extras::length_counter(
-                        count,
+                        typed.chars().count(),
                         qiro::admin_extras::CUSTOM_TITLE_LIMIT,
                     )
                 })
                 .flatten();
-            let over_limit = counter
-                .as_ref()
-                .is_some_and(|text| text.starts_with('\u{2212}'));
             let body = div()
                 .flex()
                 .flex_col()
                 .gap_2()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(hint),
-                )
+                .children(preview.map(|preview| div().pb_2().child(preview)))
                 .child(
                     div()
                         .flex()
@@ -534,7 +531,7 @@ impl QiroApp {
                         .child(
                             div().flex_1().child(
                                 Textarea::new(&dialog_state.input)
-                                    .aria_label(tr(keys::Q_PEOPLE_PUBLIC_USERNAME_2))
+                                    .aria_label(title)
                                     .h(px(40.)),
                             ),
                         )
@@ -543,14 +540,16 @@ impl QiroApp {
                                 div()
                                     .id("custom-title-counter")
                                     .text_sm()
-                                    .text_color(if over_limit {
-                                        cx.theme().danger
-                                    } else {
-                                        cx.theme().muted_foreground
-                                    })
+                                    .text_color(cx.theme().muted_foreground)
                                     .child(text),
                             )
                         }),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(hint),
                 )
                 .when_some(
                     match &dialog_state.submit {

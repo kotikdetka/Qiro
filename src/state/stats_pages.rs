@@ -154,6 +154,8 @@ pub struct StatsPostPreview {
     pub forwards: i32,
     /// Files to show as the row's thumbnail, best first.
     pub thumbs: Vec<FileId>,
+    /// A round video: the thumbnail is a circle.
+    pub round_thumb: bool,
     /// A poll: its message statistics add the votes chart.
     pub is_poll: bool,
 }
@@ -169,6 +171,7 @@ fn preview(
         views: info.map_or(0, |i| i.view_count),
         forwards: info.map_or(0, |i| i.forward_count),
         thumbs: thumb_candidates(content),
+        round_thumb: content.is_round_video(),
         is_poll: matches!(content, crate::telegram::envelope::MessageContent::Poll(_)),
     }
 }

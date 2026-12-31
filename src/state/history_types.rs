@@ -59,6 +59,7 @@ pub(crate) fn placeholder_chat(chat_id: ChatId) -> ChatSummary {
         my_joined_date: None,
         is_forum: None,
         photo_file_id: None,
+        photo_has_animation: false,
         // Parity slice 4: lenient default true — the real `chat` object
         // always carries `permissions`; only `updateNewChat` /
         // `updateChatPermissions` ever set it to false.

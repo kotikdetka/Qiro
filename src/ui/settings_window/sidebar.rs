@@ -3,6 +3,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::QiroApp;
+use super::avatar_camera::SIZE;
 use crate::ui::pressable::PressableDiv as _;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
@@ -556,61 +557,11 @@ impl QiroApp {
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.show_settings_page(Page::Account, cx);
                 }))
-                // Qiro: hovering the photo shows a camera along its
-                // bottom; it opens the photo sources menu.
-                .child(
-                    div()
-                        .id("settings-profile-avatar")
-                        .group("settings-profile-avatar")
-                        .relative()
-                        .flex_none()
-                        .size(px(72.))
-                        .rounded_full()
-                        .overflow_hidden()
-                        .child(crate::ui::chat_row::chat_avatar(
-                            &name,
-                            photo.as_deref(),
-                            72.,
-                        ))
-                        .child(
-                            div()
-                                .absolute()
-                                .left_0()
-                                .bottom_0()
-                                .w_full()
-                                .h(px(24.))
-                                .flex()
-                                .justify_center()
-                                .opacity(0.)
-                                .group_hover("settings-profile-avatar", |s| s.opacity(1.))
-                                // The card under it opens the Account page.
-                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                                .child({
-                                    let owner = cx.entity().downgrade();
-                                    Button::new("settings-profile-avatar-camera")
-                                        .icon(Icon::new(IconName::Camera).size(px(16.)))
-                                        .custom(
-                                            ButtonCustomVariant::new(cx)
-                                                .color(gpui_kit::black().opacity(0.45))
-                                                .foreground(gpui_kit::white())
-                                                .hover(gpui_kit::black().opacity(0.55))
-                                                .active(gpui_kit::black().opacity(0.65)),
-                                        )
-                                        .w_full()
-                                        .h(px(24.))
-                                        .rounded(ButtonRounded::Size(px(0.)))
-                                        .tooltip(tr(keys::PROFILE_SET_PHOTO_BUTTON))
-                                        .accessibility_label(tr(keys::PROFILE_SET_PHOTO_BUTTON))
-                                        .dropdown_menu(move |menu, _, cx| {
-                                            super::account::photo_sources_menu(
-                                                menu,
-                                                owner.clone(),
-                                                cx,
-                                            )
-                                        })
-                                }),
-                        ),
-                )
+                .child(super::avatar_camera::AvatarCamera {
+                    picture: crate::ui::chat_row::chat_avatar(&name, photo.as_deref(), SIZE)
+                        .into_any_element(),
+                    owner: cx.entity().downgrade(),
+                })
                 .child(
                     div()
                         .flex()

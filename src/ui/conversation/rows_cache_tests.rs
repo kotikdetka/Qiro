@@ -614,3 +614,36 @@ mod album_row;
 
 #[path = "service_reactions_tests.rs"]
 mod service_reactions;
+
+#[gpui_kit::test]
+fn a_screenshot_names_every_author_in_a_private_chat(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx, "ready-chats");
+    let vcx = &mut vcx;
+    let named = app.read_with(vcx, |app, _| {
+        let session = app.session()?;
+        let messages = &session.histories.get(&11)?.messages;
+        let names = |every_author| {
+            let chrome = super::row_chrome::ChromeInputs {
+                session: Some(session),
+                chat: session.chats.get(&11),
+                sender_name: "Demo chat A",
+                media_roots: &[],
+                wide: true,
+                every_author,
+            };
+            let spot = crate::ui::history_row::ChromeSpot {
+                sender_changed: true,
+                next_same_sender: false,
+                with_headers: false,
+            };
+            messages
+                .values()
+                .filter(|message| chrome.chrome(message, spot).sender.is_some())
+                .count()
+        };
+        Some((messages.len(), names(false), names(true)))
+    });
+    let (all, in_history, in_screenshot) = named.expect("the demo chat is loaded");
+    assert!(all > 1);
+    assert_eq!((in_history, in_screenshot), (0, all));
+}

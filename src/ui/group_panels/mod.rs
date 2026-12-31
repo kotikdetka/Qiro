@@ -2,8 +2,8 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use super::chat_row::compact_count;
 use super::chat_row::initials_avatar;
-use super::chat_row::{chat_avatar, compact_count};
 use super::profile_panels::list_pages::{is_list_page, list_page_body};
 use super::profile_panels::{CopyAction, copy_menu};
 use super::*;
@@ -24,11 +24,10 @@ use qiro::state::{InfoPanelTarget, SupergroupMembersFetch};
 use qiro::telegram::envelope::ChatKind;
 use std::path::PathBuf;
 /// Parity slice: data for the channel/supergroup conversation header —
-/// primary @username, subscriber/member count, and the linked discussion
+/// subscriber/member count, and the linked discussion
 /// chat id (`linked_chat_id`, 0 = none).
 pub(super) struct SupergroupHeaderExtras {
     pub(super) is_channel: bool,
-    pub(super) username: Option<String>,
     pub(super) member_count: Option<i32>,
     /// Members online (groups, while open); 0 when unknown.
     pub(super) online_count: i32,
@@ -595,8 +594,7 @@ impl QiroApp {
                             .flex_col()
                             .flex_1()
                             .min_h_0()
-                            .child(body)
-                            .children(self.new_story_pill(cx)),
+                            .child(body),
                         cx,
                     ),
                 )

@@ -522,7 +522,6 @@ impl QiroApp {
                         ),
                 )
             })
-            .when(!framed, |card| card.children(self.new_story_pill(cx)))
             .when(!framed && !modal.back.is_empty(), |card| {
                 card.child(
                     div().absolute().top(px(12.)).left(px(12.)).child(

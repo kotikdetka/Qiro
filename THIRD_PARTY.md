@@ -18,6 +18,7 @@ Ported from its `Telegram/SourceFiles/mokagram/` (each file keeps its notice):
 | In Qiro | From | How |
 |---|---|---|
 | `third_party/tinyasr/` | `mokagram/`'s on-device speech recognizer | The recognizer rewritten in Rust; `models/en-ru-uk.tzf` and `models/silero_vad.onnx` are unchanged copies of mokaGram's model files. |
+| `src/lyrics/more.rs` | the lyrics search | Asking NetEase and Genius for a song's text, rewritten in Rust. |
 | `src/lyrics/align.rs`, `src/lyrics/heard.rs` | the lyrics recognizer | Matching known words to what was heard, and lines made of heard words, rewritten in Rust. |
 | `src/ui/music/comments.rs` | the player's SoundCloud comments | Rewritten in Rust for GPUI. |
 | `src/ui/vanish/black_hole.rs` | `effects/mokagram_black_hole.cpp` | Stages and sizes; the messages' dust is pulled instead of a bent snapshot. |

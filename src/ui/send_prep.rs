@@ -203,7 +203,10 @@ impl QiroApp {
 
     /// The client of `account`: the screen's, or the one an account in the
     /// background keeps.
-    fn live_of(&mut self, account: &AccountKey) -> Option<&mut qiro::connect::LiveConnect> {
+    pub(super) fn live_of(
+        &mut self,
+        account: &AccountKey,
+    ) -> Option<&mut qiro::connect::LiveConnect> {
         let on_screen = self
             .session()
             .is_some_and(|session| &session.account == account);

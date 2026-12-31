@@ -21,7 +21,7 @@ pub enum GroupToggle {
 }
 
 /// A step that runs once the request it waits for succeeds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdminFollowup {
     /// The basic group `old` was upgraded: turn topics on in the new
     /// supergroup (tdesktop `saveForum` migrates first).
@@ -37,6 +37,25 @@ pub enum AdminFollowup {
     /// The group's history is now visible: link it to `channel`
     /// (TDLib: `toggleSupergroupIsAllHistoryAvailable` must come first).
     LinkAfterHistory { channel: ChatId, group: ChatId },
+    /// The people picked in a video chat's invite box joined the group (or
+    /// were refused): invite everyone picked.
+    InviteToCall { group_call_id: i32, users: Vec<i64> },
+}
+
+impl AdminFollowup {
+    /// What the person reads when the step can't run.
+    pub(crate) fn failure_note(&self) -> String {
+        tr(match self {
+            Self::LinkAfterHistory { .. } => keys::Q_CORE_COULD_NOT_LINK_THE_DISCUSSION_GROUP,
+            Self::InviteToCall { .. } => keys::Q_AV_COULDNT_INVITE_TO_THE_VOICE,
+            Self::EnableTopicsAfterUpgrade { .. }
+            | Self::HistoryAfterUpgrade { .. }
+            | Self::PermissionsAfterUpgrade { .. } => {
+                keys::Q_CORE_THE_GROUP_WAS_UPGRADED_BUT_THE_SETTING
+            }
+        })
+        .to_string()
+    }
 }
 
 /// Why the Topics control can't be switched on.
@@ -432,15 +451,10 @@ impl Session {
     /// settled with its account) takes its waiting steps with it and tells
     /// the person, as a refused request does.
     pub fn drop_admin_followups_of_lost(&mut self, request: RequestId) {
-        let mut linking = None;
         while let Some(followup) = self.take_admin_followup(request) {
-            let is_link = matches!(followup, AdminFollowup::LinkAfterHistory { .. });
-            linking = Some(linking.unwrap_or(false) || is_link);
-        }
-        if let Some(linking) = linking {
             self.chats_state
                 .chat_action_error
-                .push(admin_followup_failure_note(linking));
+                .push(followup.failure_note());
         }
     }
 
@@ -500,14 +514,5 @@ impl Session {
             reactions,
             max_reaction_count: max,
         }
-    }
-}
-
-/// The note shown when a waiting group-admin step could not run.
-pub(crate) fn admin_followup_failure_note(linking: bool) -> String {
-    if linking {
-        tr(keys::Q_CORE_COULD_NOT_LINK_THE_DISCUSSION_GROUP).to_string()
-    } else {
-        tr(keys::Q_CORE_THE_GROUP_WAS_UPGRADED_BUT_THE_SETTING).to_string()
     }
 }

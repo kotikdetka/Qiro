@@ -5,13 +5,95 @@ use crate::ui::glass::{GlassRole, GlassSurface as _};
 use crate::ui::status_note::StatusNote;
 use crate::ui::sticker_player::{Part, panel_sticker_head};
 use qiro::lang::{keys, tr, tr_with};
+use qiro::peer_qr::theme::ThemeEmoji;
 
 impl QiroApp {
+    pub(super) fn emoji_cell(
+        &self,
+        id: u64,
+        emoji: SharedString,
+        inks: &PanelInks,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        // A recently used emoji offers "Reset recent emoji" (the list is
+        // local; tdesktop clears it from the same section).
+        let in_recent = self.pickers.media_panel.reaction().is_none()
+            && self.session().is_some_and(|s| {
+                s.settings
+                    .media_prefs
+                    .recent_emoji
+                    .iter()
+                    .any(|e| *e == *emoji)
+            });
+        let owner = cx.entity().downgrade();
+        let this_emoji = emoji.to_string();
+        let hover = inks.hover;
+        let pick = self.profile_background_pick(&ThemeEmoji::Plain(emoji.to_string()), cx);
+        let cell = div()
+            .id(("panel-emoji", id))
+            .relative()
+            .size(px(EMOJI_CELL))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(16.))
+            .cursor_pointer()
+            .text_size(px(26.))
+            .when(pick.is_some(), |cell| cell.bg(inks.chosen))
+            .hover(|style| style.bg(hover))
+            .role(gpui_kit::Role::Button)
+            .aria_label(emoji.clone())
+            .on_click(cx.listener({
+                let emoji = emoji.clone();
+                move |this, _, window, cx| this.insert_panel_emoji(emoji.clone(), window, cx)
+            }))
+            .child(
+                crate::ui::emoji_sprites::glyph(
+                    &emoji,
+                    crate::ui::emoji_sprites::edge_for(px(26.)),
+                )
+                .unwrap_or_else(|| emoji.clone().into_any_element()),
+            )
+            .children(pick);
+        if !in_recent {
+            return cell.into_any_element();
+        }
+        cell.context_menu(move |menu, _, _| {
+            let reset_owner = owner.clone();
+            let remove_owner = owner.clone();
+            let emoji = this_emoji.clone();
+            menu.item(
+                PopupMenuItem::new(tr(keys::Q_MISC_REMOVE_FROM_RECENT)).on_click(
+                    move |_, _, cx| {
+                        let emoji = emoji.clone();
+                        let _ = remove_owner.update(cx, |this, cx| {
+                            this.set_media_pref(
+                                move |prefs| prefs.recent_emoji.retain(|e| *e != emoji),
+                                cx,
+                            );
+                            this.pickers.media_panel.key = None;
+                            cx.notify();
+                        });
+                    },
+                ),
+            )
+            .item(
+                PopupMenuItem::new(tr(keys::Q_MISC_RESET_RECENT_EMOJI)).on_click(
+                    move |_, _, cx| {
+                        let _ = reset_owner.update(cx, |this, cx| this.reset_recent_emoji(cx));
+                    },
+                ),
+            )
+        })
+        .into_any_element()
+    }
+
     pub(super) fn custom_emoji_cell(
         &self,
         id: u64,
         item: StickerItem,
         on_screen: bool,
+        inks: &PanelInks,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         // Every visible custom emoji animates (Telegram Desktop), each
@@ -25,7 +107,11 @@ impl QiroApp {
         } else {
             qiro::power_saving::Flag::EmojiPanel
         };
-        let ink = crate::ui::chat_theme::text_primary().into();
+        let ink = inks.emoji;
+        let hover = inks.hover;
+        let pick = item
+            .custom_emoji_id
+            .and_then(|id| self.profile_background_pick(&ThemeEmoji::Custom(id), cx));
         // Battery and animations: the emoji panel shows stills.
         let saving = qiro::power_saving::on(flag);
         let layered = self
@@ -59,7 +145,8 @@ impl QiroApp {
             .justify_center()
             .rounded(px(16.))
             .cursor_pointer()
-            .hover(|style| style.bg(cx.theme().accent))
+            .when(pick.is_some(), |cell| cell.bg(inks.chosen))
+            .hover(|style| style.bg(hover))
             .role(gpui_kit::Role::Button)
             .aria_label(tr_with(
                 keys::SR_MESSAGE_CUSTOM_EMOJI,
@@ -79,7 +166,8 @@ impl QiroApp {
                         .into_any_element(),
                     None => div().text_size(px(22.)).child(fallback).into_any_element(),
                 }
-            }));
+            }))
+            .children(pick);
         if let Some(status_id) = status_id {
             return self.with_status_duration_menu(cell, status_id, cx);
         }
@@ -288,6 +376,9 @@ impl QiroApp {
         if self.react_from_panel(qiro::state::ReactionChoice::Emoji(emoji.to_string()), cx) {
             return;
         }
+        if self.route_profile_background_emoji(ThemeEmoji::Plain(emoji.to_string()), cx) {
+            return;
+        }
         if self.route_story_reply_emoji(emoji.as_ref(), window, cx)
             || self.route_story_editor_emoji(emoji.as_ref(), window, cx)
         {
@@ -330,6 +421,11 @@ impl QiroApp {
         }
         if let Some(id) = item.custom_emoji_id
             && self.react_from_panel(qiro::state::ReactionChoice::CustomEmoji(id), cx)
+        {
+            return;
+        }
+        if let Some(id) = item.custom_emoji_id
+            && self.route_profile_background_emoji(ThemeEmoji::Custom(id), cx)
         {
             return;
         }
@@ -389,107 +485,46 @@ impl QiroApp {
         }
     }
 
-    /// The popover itself (absolutely positioned by the caller above the
-    /// composer).
-    pub(in crate::ui) fn media_panel(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        self.sync_media_panel_rows(cx);
-        let tab = self.pickers.media_panel.tab;
+    /// The panel's contents under its tabs: the search field, the grid and
+    /// the strip of sections.
+    pub(in crate::ui) fn media_panel_body(
+        &mut self,
+        tab: PanelTab,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let metrics = self.chrome_metrics();
-        // A live story comment takes emoji only (tdesktop's video stream
-        // field has no sticker or GIF tabs).
-        // The send box's caption too (tdesktop `SendFilesBox`).
-        let emoji_only = (self.live_story_shown().is_some() && self.story_reply_panel_active())
-            || self.text_field_emoji_active()
-            || self.send_box_shown();
-        // The business start page takes a sticker (`Mode::ChatIntro`).
-        let sticker_only = self.start_page_sticker_active();
-        // One rounded track across the panel, three equal segments; the
-        // shown tab filled with the accent.
-        let tabs = super::segment_track(cx.theme())
-            .flex_1()
-            .min_w_0()
-            .children(
-                [
-                    (PanelTab::Emoji, tr(keys::SWITCH_EMOJI)),
-                    (PanelTab::Stickers, tr(keys::Q_MEDIA_STICKERS_2)),
-                    (PanelTab::Gifs, tr(keys::MEDIA_ANIMATION_TITLE)),
-                ]
-                .into_iter()
-                .filter(|(value, _)| !emoji_only || *value == PanelTab::Emoji)
-                .filter(|(value, _)| !sticker_only || *value == PanelTab::Stickers)
-                .map(|(value, label)| {
-                    super::segment_pill(
-                        SharedString::from(format!("panel-tab-{label}")),
-                        label.into(),
-                        tab == value,
-                        cx.theme(),
-                    )
-                    .flex_1()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.set_media_panel_tab(value, false, cx);
-                    }))
-                }),
-            );
-        let header = div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .gap_2()
-            .px_2()
-            .pt_2()
-            .child(if self.pickers.media_panel.status().is_some() {
-                div()
-                    .px_1()
-                    .text_sm()
-                    .font_semibold()
-                    .child(tr(keys::Q_EMOJI_STATUS_SELECTOR))
-                    .into_any_element()
-            } else if self.pickers.media_panel.reaction().is_some() {
-                div()
-                    .px_1()
-                    .text_sm()
-                    .font_semibold()
-                    .child(tr(keys::Q_MEDIA_REACTIONS))
-                    .into_any_element()
-            } else {
-                tabs.into_any_element()
-            })
-            .child(
-                Button::new("media-panel-close")
-                    .icon(gpui_kit::assets::IconName::X)
-                    .ghost()
-                    .small()
-                    .tooltip(tr(keys::CLOSE))
-                    .accessibility_label(tr(keys::CLOSE))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.close_media_panel(cx);
-                    })),
-            );
-        let body: AnyElement = if tab == PanelTab::Gifs {
+        if tab == PanelTab::Gifs {
             self.gif_picker_panel(cx)
         } else {
+            let inks = self.panel_inks(cx);
             let weak = cx.weak_entity();
             let sections = self.pickers.media_panel.sections.clone();
             let active = self.pickers.media_panel.active_section;
-            let search = div().px_2().pt_2().child(panel_search_field(
-                Textarea::new(if self.pickers.media_panel.status().is_some() {
-                    &self.pickers.status_search_input
-                } else if self.pickers.media_panel.reaction().is_some() {
-                    &self.pickers.reaction_search_input
-                } else if tab == PanelTab::Emoji {
-                    &self.pickers.emoji_search_input
-                } else {
-                    &self.pickers.sticker_search_input
-                })
-                .aria_label(if self.pickers.media_panel.status().is_some() {
-                    tr(keys::Q_EMOJI_STATUS_SEARCH)
-                } else if tab == PanelTab::Emoji {
-                    tr(keys::Q_MEDIA_SEARCH_EMOJI)
-                } else {
-                    tr(keys::Q_MEDIA_SEARCH_STICKERS)
-                })
-                .appearance(false),
-                cx,
+            let on_backdrop = self.panel_on_backdrop();
+            let field = if self.pickers.media_panel.status().is_some() {
+                &self.pickers.status_search_input
+            } else if self.pickers.media_panel.reaction().is_some() {
+                &self.pickers.reaction_search_input
+            } else if tab == PanelTab::Emoji {
+                &self.pickers.emoji_search_input
+            } else {
+                &self.pickers.sticker_search_input
+            };
+            field.update(cx, |field, _| {
+                field.set_placeholder_color(on_backdrop.then_some(inks.weak));
+            });
+            let search = div().px_2().pt_2().child(panel_search_plate(
+                Textarea::new(field)
+                    .aria_label(if self.pickers.media_panel.status().is_some() {
+                        tr(keys::Q_EMOJI_STATUS_SEARCH)
+                    } else if tab == PanelTab::Emoji {
+                        tr(keys::Q_MEDIA_SEARCH_EMOJI)
+                    } else {
+                        tr(keys::Q_MEDIA_SEARCH_STICKERS)
+                    })
+                    .appearance(false)
+                    .text_color(inks.text),
+                &inks,
             ));
             // Footer pack icons are each set's first sticker: load the sets
             // and icon files they need, after the visible rows (two defers
@@ -584,13 +619,29 @@ impl QiroApp {
                         }),
                         cx,
                     )
+                    .when(on_backdrop, |chip| {
+                        chip.rounded(px(16.))
+                            .text_color(inks.weak)
+                            .when(index == active, |chip| {
+                                chip.bg(inks.chosen).text_color(inks.text)
+                            })
+                            .hover(|chip| chip.bg(inks.hover))
+                    })
                     .map(|chip| crate::ui::chrome::dropdown::footer_chip(chip, metrics))
                 }));
+            // On the backdrop the strip stands on top (Telegram Desktop's
+            // drop-down selector).
+            let (above, below) = if on_backdrop {
+                (Some(footer), None)
+            } else {
+                (None, Some(footer))
+            };
             div()
                 .flex_1()
                 .min_h_0()
                 .flex()
                 .flex_col()
+                .children(above)
                 .child(search)
                 .children(strip)
                 .child(if empty {
@@ -600,7 +651,7 @@ impl QiroApp {
                         .items_center()
                         .justify_center()
                         .text_sm()
-                        .text_color(cx.theme().muted_foreground)
+                        .text_color(inks.weak)
                         .child(if tab == PanelTab::Stickers {
                             tr(keys::Q_MEDIA_NO_STICKERS_HERE_YET)
                         } else {
@@ -610,9 +661,88 @@ impl QiroApp {
                 } else {
                     list.into_any_element()
                 })
-                .child(footer)
+                .children(below)
                 .into_any_element()
-        };
+        }
+    }
+
+    /// The popover itself (absolutely positioned by the caller above the
+    /// composer).
+    pub(in crate::ui) fn media_panel(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        self.sync_media_panel_rows(cx);
+        let tab = self.pickers.media_panel.tab;
+        let metrics = self.chrome_metrics();
+        // A live story comment takes emoji only (tdesktop's video stream
+        // field has no sticker or GIF tabs).
+        // The send box's caption too (tdesktop `SendFilesBox`).
+        let emoji_only = (self.live_story_shown().is_some() && self.story_reply_panel_active())
+            || self.text_field_emoji_active()
+            || self.send_box_shown();
+        // The business start page takes a sticker (`Mode::ChatIntro`).
+        let sticker_only = self.start_page_sticker_active();
+        // One rounded track across the panel, three equal segments; the
+        // shown tab filled with the accent.
+        let tabs = super::segment_track(cx.theme())
+            .flex_1()
+            .min_w_0()
+            .children(
+                [
+                    (PanelTab::Emoji, tr(keys::SWITCH_EMOJI)),
+                    (PanelTab::Stickers, tr(keys::Q_MEDIA_STICKERS_2)),
+                    (PanelTab::Gifs, tr(keys::MEDIA_ANIMATION_TITLE)),
+                ]
+                .into_iter()
+                .filter(|(value, _)| !emoji_only || *value == PanelTab::Emoji)
+                .filter(|(value, _)| !sticker_only || *value == PanelTab::Stickers)
+                .map(|(value, label)| {
+                    super::segment_pill(
+                        SharedString::from(format!("panel-tab-{label}")),
+                        label.into(),
+                        tab == value,
+                        cx.theme(),
+                    )
+                    .flex_1()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.set_media_panel_tab(value, false, cx);
+                    }))
+                }),
+            );
+        let header = div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap_2()
+            .px_2()
+            .pt_2()
+            .child(if self.pickers.media_panel.status().is_some() {
+                div()
+                    .px_1()
+                    .text_sm()
+                    .font_semibold()
+                    .child(tr(keys::Q_EMOJI_STATUS_SELECTOR))
+                    .into_any_element()
+            } else if self.pickers.media_panel.reaction().is_some() {
+                div()
+                    .px_1()
+                    .text_sm()
+                    .font_semibold()
+                    .child(tr(keys::Q_MEDIA_REACTIONS))
+                    .into_any_element()
+            } else {
+                tabs.into_any_element()
+            })
+            .child(
+                Button::new("media-panel-close")
+                    .icon(gpui_kit::assets::IconName::X)
+                    .ghost()
+                    .small()
+                    .tooltip(tr(keys::CLOSE))
+                    .accessibility_label(tr(keys::CLOSE))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.close_media_panel(cx);
+                    })),
+            );
+        let body = self.media_panel_body(tab, cx);
         // The panel occludes what is under it, the chat's region tag too,
         // so it carries the tag itself: the UI driver treats it as part of
         // the chat it opens over (the surface check already allowed that
@@ -643,6 +773,10 @@ impl QiroApp {
 /// The panel's search (emoji, stickers, GIFs): magnifier, then the field
 /// on a filled plate, radius 12, 34 high, full width.
 pub(in crate::ui) fn panel_search_field(field: impl IntoElement, cx: &App) -> Div {
+    panel_search_plate(field, &PanelInks::theme(cx))
+}
+
+fn panel_search_plate(field: impl IntoElement, inks: &PanelInks) -> Div {
     div()
         .w_full()
         .h(px(34.))
@@ -651,11 +785,11 @@ pub(in crate::ui) fn panel_search_field(field: impl IntoElement, cx: &App) -> Di
         .gap(px(6.))
         .px(px(10.))
         .rounded(px(12.))
-        .bg(cx.theme().secondary)
+        .bg(inks.plate)
         .child(
             Icon::new(gpui_kit::assets::IconName::Search)
                 .size(px(16.))
-                .text_color(cx.theme().muted_foreground),
+                .text_color(inks.weak),
         )
         .child(div().flex_1().min_w_0().child(field))
 }

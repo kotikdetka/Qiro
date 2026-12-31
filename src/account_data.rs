@@ -113,6 +113,7 @@ pub fn forget_after_helper(
     helper_gone: Option<std::sync::mpsc::Receiver<()>>,
 ) {
     let account = key.0.as_str();
+    let paths = AccountPaths::for_root(app_root, key);
     // The app-wide stores are this process's, kept under its own app root
     // (a test may name another root, with stores of its own).
     if crate::settings::safe_app_root().as_deref() == Some(app_root) {
@@ -120,13 +121,17 @@ pub fn forget_after_helper(
         crate::web_app::trust::forget_account(account);
         crate::notify_volume::forget_account(account);
         crate::settings::forget_chat_windows_of(account);
+        // These are kept by the Telegram user, not by the slot.
+        if let Previous::Known(user_id) = read_owner(&paths.root.join(OWNER_FILE)) {
+            crate::peer_qr::looks::forget_account(user_id);
+        }
         // Kept copies of deleted and edited messages are not split by
         // account: a log-out drops them all, never leaving someone's chats.
         crate::kept_history::clear(
             i32::try_from(crate::local_time::now_unix()).unwrap_or(i32::MAX),
         );
+        crate::history_vault::forget(app_root, key);
     }
-    let paths = AccountPaths::for_root(app_root, key);
     forget_folder_data(&paths);
     let _ = std::fs::remove_dir_all(widget_dir(app_root, account));
     let dir = webview_dir(app_root, account);

@@ -160,7 +160,6 @@
 "qro_chat_ban" = "Ban {name}";
 "qro_chat_block" = "Block";
 "qro_chat_block_2" = "Block {name}";
-"qro_chat_block_user" = "Block user";
 "qro_chat_bold" = "Bold";
 "qro_chat_call" = "Call";
 "qro_chat_cancel_editing" = "Cancel editing";
@@ -577,7 +576,6 @@
 "qro_chat_typing" = "typing";
 "qro_chat_unarchive" = "Unarchive";
 "qro_chat_unarchive_chat" = "Unarchive chat";
-"qro_chat_unblock_user" = "Unblock user";
 "qro_chat_underline" = "Underline";
 "qro_chat_unknown" = "Unknown";
 "qro_chat_unmute_notifications" = "Unmute notifications";

@@ -5,9 +5,10 @@
 
 use crate::ui::chrome::menu_shape::menu_shape_in;
 use crate::ui::glass::{GlassRole, GlassSurface as _};
+use gpui_kit::assets::IconName;
 use gpui_kit::base::ElementExt as _;
-use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::popover_shape::concentric_radius;
+use gpui_kit::component::{ActiveTheme, Icon};
 use gpui_kit::*;
 use qiro::layout_style::Look;
 
@@ -89,7 +90,18 @@ pub(crate) trait RowHighlight: InteractiveElement + Styled + Sized {
 impl<E: InteractiveElement + Styled> RowHighlight for E {}
 
 /// Width of a context menu panel and of the submenu beside it.
-pub(crate) const MENU_WIDTH: f32 = 240.;
+/// Wide enough for the Russian "Mute notifications" with its arrow; a longer
+/// label (a folder's name) shortens.
+pub(crate) const MENU_WIDTH: f32 = 272.;
+
+/// The arrow at the end of a row that opens a submenu; it never shrinks or
+/// leaves the row.
+pub(crate) fn submenu_arrow() -> Div {
+    div()
+        .debug_selector(|| "submenu-arrow".into())
+        .flex_none()
+        .child(Icon::new(IconName::ChevronRight).size(px(16.)))
+}
 /// A menu panel's inner padding, which a submenu's top rows level with:
 /// Qiro's item pill sits 8 in from the menu's sides.
 pub(crate) const PANEL_PADDING: f32 = 8.;

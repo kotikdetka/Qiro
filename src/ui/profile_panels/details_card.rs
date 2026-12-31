@@ -34,16 +34,9 @@ struct DetailRow {
     extra_copy: Option<CopyAction>,
 }
 
-/// A name inside the username row with its own rounded hover; the negative
-/// margin keeps the text where it was without the pill.
-fn name_pill(id: impl Into<gpui_kit::ElementId>, hover: Hsla) -> gpui_kit::Stateful<gpui_kit::Div> {
-    div()
-        .id(id)
-        .mx(px(-3.))
-        .px(px(3.))
-        .rounded(px(6.))
-        .cursor_pointer()
-        .hover(move |style| style.bg(hover))
+/// A name inside the username row, a link of its own.
+fn name_link(id: impl Into<gpui_kit::ElementId>) -> gpui_kit::Stateful<gpui_kit::Div> {
+    div().id(id).cursor_pointer()
 }
 
 /// The `+digits` form copied from the phone row.
@@ -293,10 +286,9 @@ impl QiroApp {
             .p_1()
             .bg(Into::<Hsla>::into(cx.theme().tokens.group_box));
         let muted = cx.theme().muted_foreground;
-        let hover = crate::ui::pressable::hover_fill(cx.theme());
         for row in rows {
             let interactive = row.copy.is_some() || !matches!(row.action, RowAction::None);
-            // With "also @b, @c" each name hovers on its own, not the row.
+            // With "also @b, @c" each name is a link of its own.
             let split_names = row.id == "info-username" && !other_usernames.is_empty();
             let copy = row.copy.clone();
             let action = row.action.clone();
@@ -310,9 +302,6 @@ impl QiroApp {
                         .role(gpui_kit::Role::Button)
                         .aria_label(format!("{}: {}", row.label, row.value.replace('\n', ": ")))
                         .tab_index(0)
-                        .when(!split_names, |this| {
-                            this.hover(move |style| style.bg(hover))
-                        })
                 })
                 .child(if row.id == "info-bio" {
                     // The bio takes part in text selection, so the menu can
@@ -337,7 +326,7 @@ impl QiroApp {
                             this.text_color(cx.theme().link)
                         });
                     if split_names {
-                        name_pill("info-username-main", hover)
+                        name_link("info-username-main")
                             .child(value)
                             .into_any_element()
                     } else {
@@ -448,7 +437,7 @@ impl QiroApp {
 impl QiroApp {
     /// Qiro's username label: "also" muted, then each other active
     /// username as a link that opens it.
-    /// Each name hovers on its own; a collectible one opens its Fragment box,
+    /// A collectible one opens its Fragment box,
     /// and the right-click menu copies its link or `@name`.
     fn also_usernames_label(
         &self,
@@ -459,7 +448,6 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let link = cx.theme().link;
-        let hover = crate::ui::pressable::hover_fill(cx.theme());
         let last = names.len().saturating_sub(1);
         div()
             .flex()
@@ -489,7 +477,7 @@ impl QiroApp {
                 div()
                     .flex()
                     .child(
-                        name_pill(("info-also-username", index as u64), hover)
+                        name_link(("info-also-username", index as u64))
                             .text_color(link)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 cx.stop_propagation();

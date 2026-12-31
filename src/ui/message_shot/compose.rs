@@ -21,6 +21,7 @@ const FRAME: &[u8] = include_bytes!("../../../assets/shot/frame.jpg");
 const HOLE: [u32; 4] = [139, 191, 388, 607];
 
 /// What the hidden window drew, `dpr` pixels to a point.
+#[derive(PartialEq)]
 pub(super) struct Shot {
     pub(super) content: RgbaImage,
     /// The caption in white, [`INNER_PAD`] high.

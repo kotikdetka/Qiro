@@ -311,6 +311,7 @@ pub(in crate::ui) fn document_chip(
                         .flex_wrap()
                         .items_center()
                         .gap_x_2()
+                        .pr(room.time())
                         .text_xs()
                         .child(div().opacity(0.7).child(meta))
                         .when(failed_now, |this| {

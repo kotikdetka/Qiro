@@ -1,4 +1,6 @@
+use super::{MENU_WIDTH, menu_row, submenu_arrow};
 use crate::ui::app::QiroApp;
+use crate::ui::context_menu_keys::ContextMenuItems;
 use crate::ui::dialogs::group_confirm::GroupConfirmAction;
 use crate::ui::keybindings::bind_keys;
 use crate::ui::menu_states::{ChatMenuState, ChatMenuSubmenu};
@@ -6,7 +8,10 @@ use crate::ui::screenshot_demo::ScreenshotDemo;
 use crate::ui::shell::QiroShell;
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{AppContext, Entity, TestAppContext, VisualTestContext, point, px, size};
+use gpui_kit::{
+    AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
+    VisualTestContext, Window, div, point, px, size,
+};
 use qiro::ids::ChatId;
 use qiro::telegram::envelope::{
     ChatFolderInfo, ChatKind, NotificationSettingsScope, ScopeNotificationSettings,
@@ -427,4 +432,27 @@ fn the_mute_submenu_moves_left_of_the_menu_near_the_right_edge(cx: &mut TestAppC
     // child menu on the parent's left.
     let (menu, submenu) = menu_and_submenu_at(1000., cx);
     assert_eq!(submenu.right(), menu.left(), "{submenu:?} beside {menu:?}");
+}
+
+/// A long label shortens; the arrow stays inside the menu.
+#[gpui_kit::test]
+fn a_long_label_leaves_room_for_the_submenu_arrow(cx: &mut TestAppContext) {
+    struct Menu(ContextMenuItems);
+    impl Render for Menu {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let label = "A label far too long for the width of this menu".to_string();
+            let row = menu_row("row", None, label, false, gpui_kit::red(), 0, &self.0, cx);
+            div().w(px(MENU_WIDTH)).child(row.child(submenu_arrow()))
+        }
+    }
+
+    cx.update(gpui_kit::init);
+    let (_, cx) = cx.add_window_view(|_, _| Menu(ContextMenuItems::default()));
+    cx.update(|window, cx| window.render_frame(cx));
+    let arrow = cx
+        .debug_bounds("submenu-arrow")
+        .expect("the arrow is drawn");
+    assert_eq!(arrow.size.width, px(16.));
+    // The row's own padding.
+    assert_eq!(arrow.right(), px(MENU_WIDTH - 12.));
 }

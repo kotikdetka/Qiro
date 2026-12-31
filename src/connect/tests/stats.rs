@@ -500,6 +500,7 @@ fn the_open_panel_downloads_recent_post_thumbnails() {
             views: 1,
             forwards: 0,
             thumbs: vec![FileId(55), FileId(56)],
+            round_thumb: false,
             is_poll: false,
         }),
     );

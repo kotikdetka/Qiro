@@ -334,7 +334,7 @@ pub fn build_bot_webview(
     bot_context: &mut WebContext,
     proxy: EventLoopProxy<Message>,
 ) -> wry::Result<WebView> {
-    let ipc_token = new_ipc_token();
+    let ipc_token = new_ipc_token()?;
     let ipc_token_check = ipc_token.clone();
     let ipc_proxy = proxy.clone();
     let load_proxy = proxy.clone();

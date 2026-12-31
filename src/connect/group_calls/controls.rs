@@ -1,5 +1,7 @@
 //! Connect driver: in-call controls (screen share, mute, video, participants, invitations).
 use super::*;
+use crate::ids::ChatId;
+use crate::state::{AdminFollowup, CallInvitePicks};
 
 impl<S: JsonSender> ConnectDriver<S> {
     /// Phase C2g: start or stop screen sharing in the tracked group
@@ -341,22 +343,92 @@ impl<S: JsonSender> ConnectDriver<S> {
             Some(call) => (call.id, call.is_video_chat),
             None => return Err(ConnectSendError::InvalidRequest),
         };
-        let purpose = if is_video_chat {
-            CallsPurpose::InviteVideoChatParticipants { group_call_id }
-        } else {
-            CallsPurpose::InviteGroupCallParticipant { group_call_id }
-        };
-        let extra = self.session.request(RequestPurpose::Calls(purpose), None);
-        let json = if is_video_chat {
-            invite_video_chat_participants(extra, group_call_id, &[user_id])
-        } else {
-            invite_group_call_participant(extra, group_call_id, user_id, false)
-        };
-        if let Err(err) = self.sender.send_json(&json) {
-            self.session.requests.take(extra);
-            return Err(err);
+        if is_video_chat {
+            return self.invite_to_video_chat(group_call_id, &[user_id]);
         }
+        let extra = self.session.request(
+            RequestPurpose::Calls(CallsPurpose::InviteGroupCallParticipant { group_call_id }),
+            None,
+        );
+        self.send_json_request(
+            extra,
+            &invite_group_call_participant(extra, group_call_id, user_id, false),
+        )?;
         Ok(extra)
+    }
+
+    fn invite_to_video_chat(
+        &mut self,
+        group_call_id: i32,
+        user_ids: &[i64],
+    ) -> Result<RequestId, ConnectSendError> {
+        let extra = self.session.request(
+            RequestPurpose::Calls(CallsPurpose::InviteVideoChatParticipants { group_call_id }),
+            None,
+        );
+        self.send_json_request(
+            extra,
+            &invite_video_chat_participants(extra, group_call_id, user_ids),
+        )?;
+        Ok(extra)
+    }
+
+    /// The invite box's button: everyone in `picks` is invited to the
+    /// tracked call. A video chat's group is joined first by those who
+    /// aren't in it, and the invitations wait for that answer (tdesktop
+    /// `inviteWithAdd`).
+    pub fn invite_to_group_call(
+        &mut self,
+        chat_id: Option<ChatId>,
+        picks: &CallInvitePicks,
+    ) -> Result<(), ConnectSendError> {
+        let call = self.session.calls.active_group_call.as_ref();
+        let Some((group_call_id, is_video_chat)) = call.map(|call| (call.id, call.is_video_chat))
+        else {
+            return Err(ConnectSendError::InvalidRequest);
+        };
+        let everyone = picks.all();
+        if !is_video_chat {
+            for user_id in everyone {
+                self.invite_group_call_participant(user_id)?;
+            }
+            return Ok(());
+        }
+        if !self.chats_path_active() || everyone.is_empty() {
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        if picks.others.is_empty() {
+            return self
+                .invite_to_video_chat(group_call_id, &everyone)
+                .map(|_| ());
+        }
+        let chat_id = chat_id.ok_or(ConnectSendError::InvalidRequest)?;
+        let added = self
+            .add_chat_members(chat_id, &picks.others)?
+            .ok_or(ConnectSendError::InvalidRequest)?;
+        self.session.queue_admin_followup(
+            added,
+            AdminFollowup::InviteToCall {
+                group_call_id,
+                users: everyone,
+            },
+        );
+        Ok(())
+    }
+
+    /// The people who had to join the group first have their answer: the
+    /// invitations go out, if the call is still the one on screen.
+    pub(crate) fn invite_after_joining_group(
+        &mut self,
+        group_call_id: i32,
+        users: &[i64],
+    ) -> Result<bool, ConnectSendError> {
+        let call = self.session.calls.active_group_call.as_ref();
+        if call.is_none_or(|call| call.id != group_call_id) {
+            return Ok(true);
+        }
+        self.invite_to_video_chat(group_call_id, users)
+            .map(|_| true)
     }
 
     /// Phase C2f: `banGroupCallParticipants` (schema 1.8.67, :14385)

@@ -97,7 +97,7 @@ fn transcribe(
     match transcription {
         None => Some(
             button
-                .child(Icon::new(gpui_kit::assets::IconName::Captions).size(px(16.)))
+                .child(Icon::empty().path("icons/voice-to-text.svg").size(px(24.)))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.request_transcription(chat_id, message_id, cx);
                 }))

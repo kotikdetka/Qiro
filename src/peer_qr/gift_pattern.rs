@@ -13,6 +13,8 @@ const SYMBOL_SCALE_MIN: f64 = 0.75;
 const SYMBOL_SCALE_RANGE: f64 = 0.5;
 const SYMBOL_EMPTY_SHARE: f64 = 0.39;
 const CLEARANCE: f64 = 0.8;
+/// The most a model leans, in degrees.
+const MODEL_TILT: f64 = 11.;
 /// tdesktop `kSymbolAlpha`.
 pub const SYMBOL_ALPHA: f64 = 0.37;
 /// One model's pop and the spread of the pops.
@@ -33,8 +35,6 @@ enum Salt {
     ModelRadius = 101,
     ModelAngle,
     ModelScale,
-    /// tdesktop tilts each model by this; GPUI draws images unrotated.
-    #[allow(dead_code)]
     ModelTilt,
     ModelDelay,
     SymbolEmpty,
@@ -83,6 +83,8 @@ pub struct GiftItem {
     pub x: f64,
     pub y: f64,
     pub size: f64,
+    /// Degrees, clockwise.
+    pub tilt: f64,
     /// `0..1`: the item's share of the entry stagger.
     pub delay: f64,
 }
@@ -157,6 +159,7 @@ pub fn gift_models(falloff: &Falloff, origin: (f64, f64), m: &GiftMetrics) -> Ve
                 x: place.x,
                 y: place.y,
                 size: size * place.scale,
+                tilt: MODEL_TILT * (2. * random(row, column, Salt::ModelTilt) - 1.),
                 delay: random(row, column, Salt::ModelDelay),
             });
         }
@@ -204,6 +207,7 @@ pub fn gift_symbols(falloff: &Falloff, origin: (f64, f64), m: &GiftMetrics) -> V
                 x: place.x,
                 y: place.y,
                 size: size * place.scale,
+                tilt: 0.,
                 delay: r(Salt::SymbolDelay),
             });
         }

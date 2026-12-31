@@ -90,7 +90,7 @@ impl From<SecretStoreError> for PasscodeError {
 pub struct MasterKey([u8; 32]);
 
 impl MasterKey {
-    fn generate() -> Self {
+    pub(crate) fn generate() -> Self {
         let mut bytes = [0u8; 32];
         rand::rng().fill_bytes(&mut bytes);
         Self(bytes)
@@ -253,7 +253,7 @@ fn derive_kek(passcode: &str, salt: &[u8], iterations: u32) -> MasterKey {
     MasterKey(out)
 }
 
-fn seal(key: &MasterKey, aad: &[u8], plain: &[u8]) -> Result<Vec<u8>, PasscodeError> {
+pub(crate) fn seal(key: &MasterKey, aad: &[u8], plain: &[u8]) -> Result<Vec<u8>, PasscodeError> {
     let cipher = XChaCha20Poly1305::new(<&Key>::from(key.as_bytes()));
     let mut nonce = [0u8; NONCE_LEN];
     rand::rng().fill_bytes(&mut nonce);
@@ -267,7 +267,7 @@ fn seal(key: &MasterKey, aad: &[u8], plain: &[u8]) -> Result<Vec<u8>, PasscodeEr
     Ok(out)
 }
 
-fn open(key: &MasterKey, aad: &[u8], sealed: &[u8]) -> Result<Vec<u8>, PasscodeError> {
+pub(crate) fn open(key: &MasterKey, aad: &[u8], sealed: &[u8]) -> Result<Vec<u8>, PasscodeError> {
     let header = WRAP_MAGIC.len() + NONCE_LEN;
     let (Some(magic), Some(nonce), Some(msg)) = (
         sealed.get(..WRAP_MAGIC.len()),

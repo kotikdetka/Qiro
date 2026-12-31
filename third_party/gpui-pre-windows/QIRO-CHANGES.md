@@ -720,3 +720,6 @@ polychrome flags divides the sample by its alpha.
 - `src/shaders.hlsl` `polychrome_sprite`: samples stop at the centers of the tile's
   outer texels (`tile_range`). A picture drawn larger than its texture had a
   thin line of the neighbouring atlas tile along its edges.
+- `polychrome sprite` shader: a sprite can be turned about its center (`paint_turned_image` in
+  `gpui-pre/src/window.rs`); the angle comes in the sprite's flags.
+- `src/clipboard.rs`: `ClipboardEntry::ExternalPaths` writes the files as `CF_HDROP`, so other apps paste them.

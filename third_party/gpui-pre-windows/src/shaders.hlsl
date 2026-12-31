@@ -1511,6 +1511,20 @@ float4 polychrome_sprite_fragment_impl(PolychromeSpriteFragmentInput input){
     }
 
     PolychromeSprite sprite = poly_sprites[input.sprite_id];
+    // QIRO: the top 16 bits of `flags` turn the picture around the middle of
+    // the sprite, which holds the turned square whole (`SpriteFlags::turned`).
+    if ((sprite.flags >> 16u) != 0u) {
+        float angle = float(sprite.flags >> 16u) * (6.283185307 / 65536.0);
+        float s = sin(angle);
+        float c = cos(angle);
+        float2 from_middle = input.position.xy - (sprite.bounds.origin + sprite.bounds.size * 0.5);
+        float2 unit = float2(c * from_middle.x + s * from_middle.y, c * from_middle.y - s * from_middle.x)
+            * (abs(s) + abs(c)) / sprite.bounds.size + 0.5;
+        if (any(unit < 0.0) || any(unit > 1.0)) {
+            return float4(0.0, 0.0, 0.0, 0.0);
+        }
+        color = t_sprite.SampleLevel(s_sprite, lerp(input.tile_range.xy, input.tile_range.zw, unit), 0.0);
+    }
     // QIRO: `flags` (`SpriteFlags`): 2, the texture holds premultiplied
     // colour (a snapshot, `snapshots.rs`); 1, draw it in grey.
     if ((sprite.flags & 2u) != 0u && color.a > 0.0) {

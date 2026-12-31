@@ -33,7 +33,8 @@ register_demos![
 ];
 
 /// Pinned, oldest first.
-#[cfg(all(test, feature = "demo-capture"))]
+#[cfg(test)]
+#[cfg(feature = "demo-capture")]
 pub(super) const PINNED: [i64; 4] = [201, 203, 206, 210];
 
 fn seed_admin(sink: Arc<MemorySink>) -> Session {

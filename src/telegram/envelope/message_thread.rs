@@ -17,6 +17,27 @@ pub struct ParsedMessageThreadInfo {
     pub draft: Option<ChatDraft>,
 }
 
+impl ParsedMessageThreadInfo {
+    /// The message the replies hang on. TDLib names the oldest message of
+    /// an album as the thread, but the replies may hang on another of its
+    /// messages: only the one with `reply_info` is a thread TDLib can read.
+    pub(crate) fn root_id(&self) -> i64 {
+        let has_replies = |message: &&ParsedMessage| {
+            message
+                .interaction_info
+                .as_ref()
+                .is_some_and(|info| info.reply_info.is_some())
+        };
+        let mut roots = self.messages.iter().filter(has_replies).map(|m| m.id.0);
+        let first = roots.next().unwrap_or(self.message_thread_id);
+        if first == self.message_thread_id || roots.any(|id| id == self.message_thread_id) {
+            self.message_thread_id
+        } else {
+            first
+        }
+    }
+}
+
 /// `message.topic_id` as a comment / reply thread (`messageTopicThread`).
 pub(crate) fn parse_message_thread_topic(value: Option<&Value>) -> Option<i64> {
     let value = value?;

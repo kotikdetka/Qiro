@@ -110,7 +110,7 @@ impl QiroApp {
                         div()
                             .px_2()
                             .pb_2()
-                            .text_xs()
+                            .text_size(px(13.))
                             .text_color(muted)
                             .child(by_kind(
                                 kind,

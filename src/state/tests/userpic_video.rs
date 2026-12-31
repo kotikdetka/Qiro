@@ -1,30 +1,20 @@
-//! State reducer tests: video userpics beside messages and in the chat
-//! list. A Premium user's video photo plays its small clip once the full
-//! info names it; everyone else, and every still photo, keeps the still.
+//! State reducer tests: video userpics. Anyone's video photo, a group's
+//! too, plays its small clip once the full info names it; a still photo
+//! keeps the still.
 use super::common::*;
 use super::*;
-use crate::state::USERPIC_INFO_RETRY;
+use crate::state::{PhotoOwner, USERPIC_INFO_RETRY};
 use std::time::Instant;
 
 const USER: i64 = 8301;
 
 fn update_user(session: &mut Session, seq: &AtomicU64, sink: &Arc<MemorySink>, photo: &str) {
-    update_user_premium(session, seq, sink, photo, true);
-}
-
-fn update_user_premium(
-    session: &mut Session,
-    seq: &AtomicU64,
-    sink: &Arc<MemorySink>,
-    photo: &str,
-    premium: bool,
-) {
     apply_json(
         session,
         seq,
         sink,
         &format!(
-            r#"{{"@type":"updateUser","user":{{"@type":"user","id":{USER},"first_name":"Noa","last_name":"","is_premium":{premium},"profile_photo":{photo},"type":{{"@type":"userTypeRegular"}}}}}}"#
+            r#"{{"@type":"updateUser","user":{{"@type":"user","id":{USER},"first_name":"Noa","last_name":"","is_premium":false,"profile_photo":{photo},"type":{{"@type":"userTypeRegular"}}}}}}"#
         ),
     );
 }
@@ -68,13 +58,16 @@ fn full_info(session: &mut Session, seq: &AtomicU64, sink: &Arc<MemorySink>, fie
 }
 
 #[test]
-fn a_premium_users_video_photo_plays_its_small_clip() {
+fn a_users_video_photo_plays_its_small_clip() {
     let (mut session, sink) = session();
     let seq = AtomicU64::new(0);
     update_user(&mut session, &seq, &sink, &profile_photo(901, true));
     let user = session.user(USER).expect("known");
     assert_eq!((user.photo_id, user.photo_has_animation), (901, true));
-    assert_eq!(session.userpic_video(USER), UserpicVideo::Unknown);
+    assert_eq!(
+        session.userpic_video(PhotoOwner::User(USER)),
+        UserpicVideo::Unknown
+    );
     assert!(ask(&mut session));
     assert!(!ask(&mut session));
 
@@ -84,7 +77,10 @@ fn a_premium_users_video_photo_plays_its_small_clip() {
         &sink,
         &format!(r#","photo":{}"#, chat_photo(901, true)),
     );
-    assert_eq!(session.userpic_video(USER), UserpicVideo::Clip(FileId(89)));
+    assert_eq!(
+        session.userpic_video(PhotoOwner::User(USER)),
+        UserpicVideo::Clip(FileId(89))
+    );
     assert!(session.media.files.contains_key(&89));
     assert!(!ask(&mut session));
 
@@ -94,7 +90,10 @@ fn a_premium_users_video_photo_plays_its_small_clip() {
         &sink,
         &format!(r#","photo":{}"#, chat_photo(901, false)),
     );
-    assert_eq!(session.userpic_video(USER), UserpicVideo::Clip(FileId(88)));
+    assert_eq!(
+        session.userpic_video(PhotoOwner::User(USER)),
+        UserpicVideo::Clip(FileId(88))
+    );
 }
 
 #[test]
@@ -110,10 +109,16 @@ fn a_new_photo_asks_for_the_full_info_again_once() {
     );
     assert!(!ask(&mut session));
     update_user(&mut session, &seq, &sink, &profile_photo(902, true));
-    assert_eq!(session.userpic_video(USER), UserpicVideo::Unknown);
+    assert_eq!(
+        session.userpic_video(PhotoOwner::User(USER)),
+        UserpicVideo::Unknown
+    );
     assert!(ask(&mut session));
     full_info(&mut session, &seq, &sink, "");
-    assert_eq!(session.userpic_video(USER), UserpicVideo::Unknown);
+    assert_eq!(
+        session.userpic_video(PhotoOwner::User(USER)),
+        UserpicVideo::Unknown
+    );
     assert!(!ask(&mut session));
 }
 
@@ -121,20 +126,76 @@ fn a_new_photo_asks_for_the_full_info_again_once() {
 fn stills_stay_still() {
     let (mut session, sink) = session();
     let seq = AtomicU64::new(0);
-    update_user_premium(&mut session, &seq, &sink, &profile_photo(901, true), false);
-    full_info(
+    update_user(&mut session, &seq, &sink, &profile_photo(903, false));
+    assert_eq!(
+        session.userpic_video(PhotoOwner::User(USER)),
+        UserpicVideo::Still
+    );
+    update_user(&mut session, &seq, &sink, "null");
+    assert_eq!(
+        session.userpic_video(PhotoOwner::User(USER)),
+        UserpicVideo::Still
+    );
+    assert_eq!(
+        session.userpic_video(PhotoOwner::User(USER + 1)),
+        UserpicVideo::Still
+    );
+}
+
+#[test]
+fn a_groups_video_photo_plays_and_its_file_names_it() {
+    const GROUP: i64 = -1_009;
+    let (mut session, sink) = session();
+    let seq = AtomicU64::new(0);
+    let photo = |video: bool| {
+        format!(
+            r#"{{"@type":"chatPhotoInfo","small":{},"big":{},"has_animation":{video},"is_personal":false}}"#,
+            media_file_json(91, "/p/91_a.jpg", true),
+            media_file_json(92, "", false),
+        )
+    };
+    apply_json(
         &mut session,
         &seq,
         &sink,
-        &format!(r#","photo":{}"#, chat_photo(901, true)),
+        &format!(
+            r#"{{"@type":"updateNewChat","chat":{{"id":{GROUP},"title":"Runners","type":{{"@type":"chatTypeSupergroup","supergroup_id":9,"is_channel":false}},"photo":{},"unread_count":0}}}}"#,
+            photo(true)
+        ),
     );
-    assert_eq!(session.userpic_video(USER), UserpicVideo::Still);
-    assert!(!ask(&mut session));
-    update_user(&mut session, &seq, &sink, &profile_photo(903, false));
-    assert_eq!(session.userpic_video(USER), UserpicVideo::Still);
-    update_user(&mut session, &seq, &sink, "null");
-    assert_eq!(session.userpic_video(USER), UserpicVideo::Still);
-    assert_eq!(session.userpic_video(USER + 1), UserpicVideo::Still);
+    let owner = PhotoOwner::Chat(ChatId(GROUP));
+    assert_eq!(session.userpic_video(owner), UserpicVideo::Unknown);
+    let file = std::ffi::OsStr::new("91_a.jpg");
+    assert_eq!(session.video_userpic_owner(file), Some(owner));
+    assert_eq!(
+        session.video_userpic_owner(std::ffi::OsStr::new("92_a.jpg")),
+        None
+    );
+
+    let extra = session.request_for_supergroup(RequestPurpose::GetSupergroupFullInfo, 9);
+    apply_json(
+        &mut session,
+        &seq,
+        &sink,
+        &format!(
+            r#"{{"@type":"supergroupFullInfo","@extra":"{}","photo":{}}}"#,
+            extra.0,
+            chat_photo(701, true)
+        ),
+    );
+    assert_eq!(session.userpic_video(owner), UserpicVideo::Clip(FileId(89)));
+
+    apply_json(
+        &mut session,
+        &seq,
+        &sink,
+        &format!(
+            r#"{{"@type":"updateChatPhoto","chat_id":{GROUP},"photo":{}}}"#,
+            photo(false)
+        ),
+    );
+    assert_eq!(session.userpic_video(owner), UserpicVideo::Still);
+    assert_eq!(session.video_userpic_owner(file), None);
 }
 
 #[test]
@@ -149,10 +210,16 @@ fn autoplay_off_or_data_saver_keeps_the_still() {
         &format!(r#","photo":{}"#, chat_photo(901, true)),
     );
     session.settings.media_prefs.autoplay_gifs = false;
-    assert_eq!(session.userpic_video(USER), UserpicVideo::Still);
+    assert_eq!(
+        session.userpic_video(PhotoOwner::User(USER)),
+        UserpicVideo::Still
+    );
     session.settings.media_prefs.autoplay_gifs = true;
     session.settings.media_prefs.data_saver = true;
-    assert_eq!(session.userpic_video(USER), UserpicVideo::Still);
+    assert_eq!(
+        session.userpic_video(PhotoOwner::User(USER)),
+        UserpicVideo::Still
+    );
     assert!(!ask(&mut session));
 }
 
@@ -171,7 +238,10 @@ fn a_personal_photo_is_the_one_matched() {
             chat_photo(905, true)
         ),
     );
-    assert_eq!(session.userpic_video(USER), UserpicVideo::Clip(FileId(89)));
+    assert_eq!(
+        session.userpic_video(PhotoOwner::User(USER)),
+        UserpicVideo::Clip(FileId(89))
+    );
 }
 
 #[test]

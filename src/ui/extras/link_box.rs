@@ -1,7 +1,9 @@
 //! «Скачать по ссылке» (mokaGram `mokagram_saveinator.cpp`): a TikTok,
 //! Instagram or YouTube link of a message, or one typed into the composer,
-//! becomes a file. It lands in the composer of the chat it was asked in,
-//! ready to send; where one cannot write, in the downloads folder.
+//! becomes a file. «Send» downloads and sends it in the background
+//! (`link_send`). A send that needs one more answer first (its price, a
+//! bot's new thread, a post's terms) gets the file into the composer
+//! instead; where one cannot write, it goes to the downloads folder.
 #![deny(clippy::indexing_slicing)]
 
 use super::super::QiroApp;
@@ -16,7 +18,8 @@ use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::*;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
-use qiro::composer::ComposerAttachment;
+use qiro::composer::{ComposerAttachment, ComposerReplyTo};
+use qiro::ids::{ChatId, MessageId};
 use qiro::lang::{keys, tr, tr_with, trn};
 use qiro::link_media::{HEIGHTS, LinkError, Media, media_link, sound_only};
 use std::path::{Path, PathBuf};
@@ -33,7 +36,10 @@ pub(in crate::ui) struct LinkBox {
 
 #[derive(Clone)]
 enum LinkFrom {
-    Message,
+    Message {
+        chat: ChatId,
+        message: MessageId,
+    },
     /// Sent from the composer: the text and how it was being sent.
     Composer {
         text: String,
@@ -53,13 +59,21 @@ pub(in crate::ui) enum LinkJob {
     },
 }
 
+/// What the box's main button does in the open chat.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LinkWay {
+    Send,
+    ToComposer,
+    ToDownloads,
+}
+
 /// Where the files go, settled when the download starts.
 enum Landing {
     Composer(SendSlot),
     Downloads,
 }
 
-fn error_note(error: LinkError) -> StatusNote {
+pub(super) fn error_note(error: LinkError) -> StatusNote {
     StatusNote::error(tr(match error {
         LinkError::Offline => keys::Q_EXTRAS_LINK_OFFLINE,
         LinkError::Busy => keys::Q_EXTRAS_LINK_BUSY,
@@ -101,8 +115,68 @@ impl QiroApp {
         qiro::link_media::first_media_link(text, entities)
     }
 
-    pub(in crate::ui) fn open_link_box(&mut self, link: String, cx: &mut Context<Self>) {
-        self.show_link_box(link, LinkFrom::Message, cx);
+    pub(in crate::ui) fn open_link_box(
+        &mut self,
+        link: String,
+        chat: ChatId,
+        message: MessageId,
+        cx: &mut Context<Self>,
+    ) {
+        self.show_link_box(link, LinkFrom::Message { chat, message }, cx);
+    }
+
+    /// The reply a link of a message is sent with: that message, while it
+    /// is in the open chat.
+    fn link_reply(&self, from: &LinkFrom) -> Option<ComposerReplyTo> {
+        match *from {
+            LinkFrom::Composer { .. } => self.chat_ui.reply().cloned(),
+            LinkFrom::Message { chat, message } => {
+                self.session()?.reply_target(chat, message)?;
+                (self.open_chat_id() == Some(chat)).then(|| ComposerReplyTo::new(chat, message))
+            }
+        }
+    }
+
+    fn link_way(&self, from: &LinkFrom) -> LinkWay {
+        let (Some(chat), Some(session), Some(_)) =
+            (self.open_chat_id(), self.session(), self.send_slot())
+        else {
+            return LinkWay::ToDownloads;
+        };
+        if !self.file_drop_enabled() {
+            return LinkWay::ToDownloads;
+        }
+        let reply = self.link_reply(from).map(|reply| reply.message_id);
+        if session.send_gate(chat).stars() > 0
+            || session.suggest_bar(chat).is_some()
+            || session.send_starts_bot_thread(chat, reply)
+        {
+            LinkWay::ToComposer
+        } else {
+            LinkWay::Send
+        }
+    }
+
+    /// The box's main button. True when the box is done.
+    fn agree_link_box(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(open) = self.message_ui.link_box.as_ref() else {
+            return true;
+        };
+        if self.link_way(&open.from) != LinkWay::Send {
+            self.start_link_download(window, cx);
+            return true;
+        }
+        let (link, media, height) = (open.link.clone(), open.media, open.height);
+        let reply = self.link_reply(&open.from);
+        let typed = match &open.from {
+            LinkFrom::Composer { text, once } => Some((text.clone(), *once)),
+            LinkFrom::Message { .. } => None,
+        };
+        let sent = self.send_link_media(&link, media, height, typed, reply, window, cx);
+        if sent {
+            self.close_media_link_box(cx);
+        }
+        sent
     }
 
     fn show_link_box(&mut self, link: String, from: LinkFrom, cx: &mut Context<Self>) {
@@ -160,7 +234,7 @@ impl QiroApp {
         };
         let typed = match asked.from {
             LinkFrom::Composer { text, .. } => Some(text),
-            LinkFrom::Message => None,
+            LinkFrom::Message { .. } => None,
         };
         let dir = qiro::scratch::temp_work_dir("qiro-links");
         let to_downloads = matches!(landing, Landing::Downloads);
@@ -259,6 +333,7 @@ impl QiroApp {
                 return dialog.on_close(on_close);
             };
             let (media, height, from) = (open.media, open.height, open.from.clone());
+            let sends = this.link_way(&from) == LinkWay::Send;
             let heading = |key| {
                 div()
                     .text_xs()
@@ -324,22 +399,21 @@ impl QiroApp {
                 })
                 .child(card_note(tr(keys::Q_EXTRAS_LINK_ABOUT), cx))
                 .into_any_element();
-            let other =
-                match from {
-                    LinkFrom::Message => Button::new("link-cancel")
-                        .label(tr(keys::CANCEL))
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.close_media_link_box(cx);
-                            this.close_kit_dialog_if_done(DialogKind::LinkDownload, window, cx);
-                        })),
-                    LinkFrom::Composer { text, once } => Button::new("link-send")
-                        .label(tr(keys::Q_EXTRAS_LINK_SEND))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.close_media_link_box(cx);
-                            this.close_kit_dialog_if_done(DialogKind::LinkDownload, window, cx);
-                            this.submit_composer_agreed(text.clone(), once, None, window, cx);
-                        })),
-                };
+            let other = match from {
+                LinkFrom::Message { .. } => Button::new("link-cancel")
+                    .label(tr(keys::CANCEL))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.close_media_link_box(cx);
+                        this.close_kit_dialog_if_done(DialogKind::LinkDownload, window, cx);
+                    })),
+                LinkFrom::Composer { text, once } => Button::new("link-send")
+                    .label(tr(keys::Q_EXTRAS_LINK_SEND))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.close_media_link_box(cx);
+                        this.close_kit_dialog_if_done(DialogKind::LinkDownload, window, cx);
+                        this.submit_composer_agreed(text.clone(), once, None, window, cx);
+                    })),
+            };
             let footer = div()
                 .flex()
                 .justify_end()
@@ -347,22 +421,31 @@ impl QiroApp {
                 .child(other.ghost().rounded_full())
                 .child(
                     Button::new("link-download")
-                        .label(tr(keys::MEDIA_DOWNLOAD))
+                        .label(tr(if sends {
+                            keys::SEND_BUTTON
+                        } else {
+                            keys::MEDIA_DOWNLOAD
+                        }))
                         .primary()
                         .rounded_full()
                         .on_click(cx.listener(|this, _, window, cx| {
-                            this.start_link_download(window, cx);
+                            this.agree_link_box(window, cx);
                             this.close_kit_dialog_if_done(DialogKind::LinkDownload, window, cx);
                         })),
                 );
             dialog
                 .overlay(true)
-                .title(dialog_title(tr(keys::Q_EXTRAS_LINK_TITLE)))
+                .title(dialog_title(tr(if sends {
+                    keys::Q_EXTRAS_LINK_SEND_TITLE
+                } else {
+                    keys::Q_EXTRAS_LINK_TITLE
+                })))
                 .content(one_shot_dialog_content(body))
                 .footer(footer)
                 .on_ok(move |_, window, cx| {
-                    let _ = entered.update(cx, |this, cx| this.start_link_download(window, cx));
-                    true
+                    entered
+                        .update(cx, |this, cx| this.agree_link_box(window, cx))
+                        .unwrap_or(true)
                 })
                 .on_close(on_close)
         })

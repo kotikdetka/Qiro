@@ -15,7 +15,7 @@ const isWide = () => !matchMedia("(max-width: 860px) and (max-aspect-ratio: 3/2)
 // one unit is a decimetre
 const W = 3.12, D = 2.2, T = .1;              // body
 const SW = 2.96, SH = SW / 1.6;               // display, 16:10
-const LH = SH + .07 + .15, LT = .045;         // lid with its bezels
+const LH = D - .012, LT = .045;               // lid: flush with the body when shut
 const TILT = -.3;                             // the open lid leans back
 const SHUT = Math.PI / 2;
 

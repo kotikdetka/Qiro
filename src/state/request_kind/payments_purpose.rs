@@ -27,6 +27,7 @@ impl PaymentsPurpose {
             | Self::GetCollectibleInfo
             | Self::GetGiftValueInfo
             | Self::GetWornGift
+            | Self::GetProfileLookGift
             | Self::GetTonExplorerUrl
             | Self::GetGiveawayInfo
             | Self::GetPremiumGiveawayOptions

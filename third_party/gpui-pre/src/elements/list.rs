@@ -584,7 +584,16 @@ impl ListState {
         let mut cursor = state.items.cursor::<ListItemSummary>(());
         cursor.seek(&Count(current_offset.item_ix), Bias::Right);
 
-        let start_pixel_offset = cursor.start().height + current_offset.offset_in_item;
+        let mut start_pixel_offset = cursor.start().height + current_offset.offset_in_item;
+        // Resting at the end names the place past the last item, a viewport
+        // below what is on top.
+        if current_offset.item_ix >= state.items.summary().count
+            && let Some(bounds) = state.last_layout_bounds
+        {
+            let padding = state.last_padding.unwrap_or_default();
+            let end = state.items.summary().height + padding.top + padding.bottom;
+            start_pixel_offset = start_pixel_offset.min((end - bounds.size.height).max(px(0.)));
+        }
         let new_pixel_offset = (start_pixel_offset + distance).max(px(0.));
         if new_pixel_offset > start_pixel_offset {
             cursor.seek_forward(&Height(new_pixel_offset), Bias::Right);
@@ -975,7 +984,9 @@ impl StateInner {
         let padding = self.last_padding.unwrap_or_default();
         let scroll_max =
             (self.items.summary().height + padding.top + padding.bottom - height).max(px(0.));
-        let new_scroll_top = (self.scroll_top(scroll_top) - delta.y)
+        // Resting at the end names the place past the last item, a viewport
+        // below what is on top: count from what is on top.
+        let new_scroll_top = (self.scroll_top(scroll_top).min(scroll_max) - delta.y)
             .max(px(0.))
             .min(scroll_max);
 

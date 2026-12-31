@@ -613,6 +613,7 @@ impl QiroApp {
     }
 
     fn open_file_now(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
+        qiro::internet_mark::mark_received(path);
         self.open_file(path, tr(keys::Q_PREFS_COULD_NOT_OPEN_THE_FILE), cx);
     }
 
@@ -785,13 +786,16 @@ impl QiroApp {
             };
             let copied = cx
                 .background_executor()
-                .spawn(async move { std::fs::copy(&src, &dest).map(|_| dest) })
+                .spawn(async move { qiro::internet_mark::save_copy(&src, dest) })
                 .await;
             let _ = this.update(cx, |this, cx| {
                 this.set_note(match copied {
-                    Ok(dest) => StatusNote::info(format!(
-                        "saved to {}",
-                        dest.file_name().and_then(|n| n.to_str()).unwrap_or("file")
+                    Ok(dest) => StatusNote::info(tr_with(
+                        keys::Q_MEDIA_SAVED_TO,
+                        &[(
+                            "display",
+                            dest.file_name().and_then(|n| n.to_str()).unwrap_or("file"),
+                        )],
                     )),
                     Err(err) => StatusNote::error(tr_with(
                         keys::Q_PREFS_COULDNT_SAVE,

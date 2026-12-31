@@ -72,15 +72,6 @@ pub(super) fn reply_bar(
         .gap_2()
         .h(px(BAR_HEIGHT))
         .mt_1()
-        .pt_1()
-        .border_t_1()
-        // The line is `msgDateFg`, not the link colour
-        // (`Message::paintCommentsButton`).
-        .border_color(if outgoing {
-            fg.opacity(0.28)
-        } else {
-            cx.theme().muted_foreground.opacity(0.28)
-        })
         .text_sm()
         .text_color(fg)
         .cursor_pointer()

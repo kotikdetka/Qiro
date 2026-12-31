@@ -131,6 +131,14 @@ impl Models {
         })
     }
 
+    /// Qiro: for singing, not speech. Over music the model is less sure and leaves out whole lines, so saying nothing
+    /// costs more; and English words of a Russian or Ukrainian song come out in English letters more often. Measured
+    /// on four Russian rap songs (1135 words): 62.6 % right before, 66.2 % after; higher values make words up.
+    pub fn for_songs(mut self) -> Models {
+        self.asr.favour(2.0, 3.0);
+        self
+    }
+
     /// Run the bigger steps on up to `threads` threads (1, the default: only the calling one). The extra threads
     /// start on first use, from the thread that calls in, and inherit its CPU affinity (Linux, Android): pin that
     /// thread to the cores you want them on. Results are the same for any number of threads.

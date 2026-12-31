@@ -331,7 +331,7 @@ pub(super) fn value_row(
 }
 
 /// One action of the manage section (`action_row` plus its handler).
-pub(super) fn management_row(
+pub(in crate::ui) fn management_row(
     id: &'static str,
     icon: I,
     label: impl Into<SharedString>,

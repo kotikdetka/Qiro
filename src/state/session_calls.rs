@@ -347,10 +347,7 @@ impl Session {
             self.calls.story_stream = None;
             return;
         }
-        let fresh = || ActiveGroupCall {
-            is_muted_self: true,
-            ..ActiveGroupCall::fresh(group_call.id)
-        };
+        let fresh = || ActiveGroupCall::fresh(group_call.id);
         let tracked = self.calls.story_stream.get_or_insert_with(fresh);
         if tracked.id != group_call.id {
             *tracked = fresh();

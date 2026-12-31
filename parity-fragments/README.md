@@ -32,4 +32,4 @@ parity:platform-spellcheck-languages
 
 Parity may lag a merge by a few minutes (the pipeline applies fragments
 serially after each merge). `scripts/parity_pct.sh` reads `STATUS.md`
-on `main`, and so does the progress dashboard.
+on `main`.

@@ -509,7 +509,7 @@ impl QiroApp {
             let dialog = dialog.overlay(true);
             let Some(state) = this.dialogs.block_bar_dialog.as_ref() else {
                 return dialog
-                    .title(crate::ui::shell::dialog_title(tr(keys::Q_CHAT_BLOCK_USER)))
+                    .title(crate::ui::shell::dialog_title(tr(keys::PROFILE_BLOCK_USER)))
                     .on_close(on_close);
             };
             let name = this.contact_display_name(state.user_id);

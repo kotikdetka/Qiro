@@ -29,7 +29,6 @@ qro_chat_add_to_group
 qro_chat_back
 qro_chat_block
 qro_chat_block_2
-qro_chat_block_user
 qro_chat_bottom_join_channel
 qro_chat_bottom_join_group
 qro_chat_call
@@ -79,7 +78,6 @@ qro_chat_statistics
 qro_chat_stickers
 qro_chat_stop_poll
 qro_chat_translate
-qro_chat_unblock_user
 qro_chat_unpin
 qro_chat_view_discussion
 qro_chatlist_community
@@ -98,7 +96,6 @@ qro_emoji_status_selector
 qro_language_link_status
 qro_leftovers_muted
 qro_leftovers_unmuted
-qro_media_about
 qro_media_add
 qro_media_add_to_favorites
 qro_media_administrators
@@ -120,10 +117,8 @@ qro_media_description_optional
 qro_media_discard
 qro_media_edit
 qro_media_emoji
-qro_media_loading
 qro_media_message
 qro_media_more
-qro_media_name
 qro_media_no_contacts_found
 qro_media_noun_bot
 qro_media_open

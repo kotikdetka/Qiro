@@ -1,13 +1,87 @@
 // Modified by the Qiro project (2026) from gpui-pre 0.3.10 (Apache-2.0):
 // `ShapedLine` keeps one decoration run inline. See third_party/gpui-pre/QIRO-CHANGES.md.
 use crate::{
-    App, Bounds, DevicePixels, Half, Hsla, LineLayout, Pixels, Point, RenderGlyphParams, Result,
-    SharedString, StrikethroughStyle, TextAlign, UnderlineStyle, Window, WrapBoundary,
+    App, Bounds, DevicePixels, Global, Half, Hsla, LineLayout, Pixels, Point, RenderGlyphParams,
+    RenderImage, Result, SharedString, StrikethroughStyle, TextAlign, UnderlineStyle, Window, WrapBoundary,
     WrappedLineLayout, black, fill, point, px, size, underline_y_offset,
 };
 use derive_more::{Deref, DerefMut};
 use smallvec::SmallVec;
 use std::{ops::Range, sync::Arc};
+
+/// QIRO: the emoji of a text that are painted as pictures instead of the system
+/// font's glyphs: their byte ranges, in order. Set as a global.
+pub struct EmojiPictures(pub fn(&str) -> Vec<(Range<usize>, Arc<RenderImage>)>);
+
+impl Global for EmojiPictures {}
+
+/// QIRO: the pictures of one line being painted.
+struct LinePictures {
+    found: Vec<(Range<usize>, Arc<RenderImage>)>,
+    /// The start of the emoji painted last: one emoji may have several glyphs.
+    painted: Option<usize>,
+}
+
+impl LinePictures {
+    fn new(text: &str, cx: &App) -> Self {
+        // Emoji start at U+203C: most alphabets end before, in shorter bytes.
+        let found = match cx.try_global::<EmojiPictures>() {
+            Some(pictures) if text.bytes().any(|byte| byte >= 0xe2) => (pictures.0)(text),
+            _ => Vec::new(),
+        };
+        Self {
+            found,
+            painted: None,
+        }
+    }
+
+    /// Paints the picture that stands for the glyph at `index`, centred in the
+    /// place of the emoji's glyphs. False: the glyph is painted as usual.
+    fn paint(
+        &mut self,
+        index: usize,
+        layout: &LineLayout,
+        row: Point<Pixels>,
+        line_height: Pixels,
+        window: &mut Window,
+    ) -> Result<bool> {
+        let Some((range, image)) = self.found.iter().find(|(range, _)| range.contains(&index))
+        else {
+            return Ok(false);
+        };
+        if self.painted.replace(range.start) == Some(range.start) {
+            return Ok(true);
+        }
+        let (left, right) = glyphs_span(layout, range);
+        let edge = (layout.font_size * 1.15).min(right - left);
+        let place = Bounds {
+            origin: point(
+                row.x + left + (right - left - edge) / 2.,
+                row.y + (line_height - edge) / 2.,
+            ),
+            size: size(edge, edge),
+        };
+        window.paint_image(place, place, Default::default(), image.clone(), 0, false)?;
+        Ok(true)
+    }
+}
+
+/// QIRO: from the left edge of the glyphs of `range` to the next glyph after
+/// them, or the line's end; glyphs may run right to left.
+fn glyphs_span(layout: &LineLayout, range: &Range<usize>) -> (Pixels, Pixels) {
+    let glyphs = || layout.runs.iter().flat_map(|run| &run.glyphs);
+    let left = glyphs()
+        .filter(|glyph| range.contains(&glyph.index))
+        .map(|glyph| glyph.position.x)
+        .reduce(Pixels::min)
+        .unwrap_or_default();
+    let right = glyphs()
+        .filter(|glyph| !range.contains(&glyph.index) && glyph.position.x > left)
+        .map(|glyph| glyph.position.x)
+        .reduce(Pixels::min)
+        .unwrap_or(layout.width);
+    (left, right)
+}
 
 /// Pre-computed glyph data for efficient painting without per-glyph cache lookups.
 ///
@@ -150,6 +224,7 @@ impl ShapedLine {
         paint_line(
             origin,
             &self.layout,
+            &self.text,
             line_height,
             align,
             align_width,
@@ -393,6 +468,9 @@ impl LineLayout {
     ///
     /// This is a lower-level alternative to [`ShapedLine::paint`] for callers that
     /// hold a bare layout and track decorations themselves.
+    ///
+    /// QIRO: a bare layout has no text, so its emoji keep the system font's
+    /// glyphs (no [`EmojiPictures`]).
     pub fn paint(
         &self,
         origin: Point<Pixels>,
@@ -406,6 +484,7 @@ impl LineLayout {
         paint_line(
             origin,
             self,
+            "",
             line_height,
             align,
             align_width,
@@ -484,6 +563,7 @@ impl WrappedLine {
         paint_line(
             origin,
             &self.layout.unwrapped_layout,
+            &self.text,
             line_height,
             align,
             align_width,
@@ -531,9 +611,11 @@ impl WrappedLine {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn paint_line(
     origin: Point<Pixels>,
     layout: &LineLayout,
+    text: &str,
     line_height: Pixels,
     align: TextAlign,
     align_width: Option<Pixels>,
@@ -549,6 +631,7 @@ fn paint_line(
         &mut Window,
     ),
 ) -> Result<()> {
+    let mut pictures = LinePictures::new(text, cx);
     // QIRO: right-to-left glyphs come in falling byte order, which the forward walk
     // below cannot follow (super::bidi_paint).
     if !super::glyphs_in_byte_order(layout) {
@@ -557,6 +640,7 @@ fn paint_line(
                 return paint_unordered_line(
                     origin,
                     layout,
+                    &mut pictures,
                     line_height,
                     align,
                     align_width,
@@ -574,6 +658,7 @@ fn paint_line(
                 paint_unordered_line(
                     point(origin.x, origin.y + line_height * row_ix as f32),
                     row,
+                    &mut pictures,
                     line_height,
                     align,
                     align_width,
@@ -773,7 +858,10 @@ fn paint_line(
                 let content_mask = window.content_mask();
                 if max_glyph_bounds.intersects(&content_mask.bounds) {
                     let vertical_offset = point(px(0.0), glyph.position.y);
-                    if glyph.is_emoji {
+                    let row = point(glyph_origin.x - glyph.position.x, glyph_origin.y);
+                    if pictures.paint(glyph.index, layout, row, line_height, window)? {
+                        // A picture stands for this glyph.
+                    } else if glyph.is_emoji {
                         window.paint_emoji(
                             glyph_origin + baseline_offset + vertical_offset,
                             run.font_id,
@@ -1021,6 +1109,7 @@ fn paint_line_background(
 fn paint_unordered_line(
     origin: Point<Pixels>,
     layout: &LineLayout,
+    pictures: &mut LinePictures,
     line_height: Pixels,
     align: TextAlign,
     align_width: Option<Pixels>,
@@ -1068,6 +1157,10 @@ fn paint_unordered_line(
             continue;
         }
         let vertical_offset = point(px(0.0), glyph.position.y);
+        let row = point(line_x, origin.y);
+        if pictures.paint(glyph.index, layout, row, line_height, window)? {
+            continue;
+        }
         if glyph.is_emoji {
             window.paint_emoji(
                 glyph_origin + baseline_offset + vertical_offset,

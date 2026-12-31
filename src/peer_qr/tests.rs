@@ -17,6 +17,7 @@ use crate::peer_qr::state::{
     CustomQr, MAX_EMOJI, PeerQrBox, QrAction, QrEffect, QrEnv, QrPanel, QrPeer, QrSubject, QrToast,
     ShownLink,
 };
+use crate::peer_qr::theme::ThemeEmoji;
 use crate::telegram::requests::PrivacyWho;
 
 fn own_box() -> PeerQrBox {
@@ -271,11 +272,17 @@ fn picking_a_color_changes_the_appearance() {
 fn emoji_toggle_and_keep_the_last_six() {
     let mut qr = own_box();
     for emoji in ["😀", "🐱", "🍕", "🎉", "🚀", "🌈", "⭐"] {
-        qr.apply(QrAction::ToggleEmoji(emoji.into()), env(0));
+        qr.apply(
+            QrAction::ToggleEmoji(ThemeEmoji::Plain(emoji.into())),
+            env(0),
+        );
     }
     assert_eq!(qr.emoji().len(), MAX_EMOJI);
     assert_eq!(qr.emoji().first().and_then(|e| e.plain()), Some("🐱"));
-    qr.apply(QrAction::ToggleEmoji("🍕".into()), env(0));
+    qr.apply(
+        QrAction::ToggleEmoji(ThemeEmoji::Plain("🍕".into())),
+        env(0),
+    );
     assert_eq!(qr.emoji(), vec!["🐱", "🎉", "🚀", "🌈", "⭐"]);
     assert_eq!(qr.appearance(&[]).emoji, qr.emoji());
 }
@@ -285,7 +292,10 @@ fn custom_links_have_no_colors_or_emoji() {
     let mut qr = custom_box();
     qr.apply(QrAction::OpenPanel(QrPanel::Emoji), env(0));
     qr.apply(QrAction::PickColor(SwatchKey::Backdrop(3)), env(0));
-    qr.apply(QrAction::ToggleEmoji("😀".into()), env(0));
+    qr.apply(
+        QrAction::ToggleEmoji(ThemeEmoji::Plain("😀".into())),
+        env(0),
+    );
     assert_eq!(qr, custom_box());
 }
 

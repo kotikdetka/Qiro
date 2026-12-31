@@ -603,6 +603,7 @@ pub struct InputBaseState<M: InputModeKind> {
     /// The widest measured unwrapped line width and what it was measured for.
     pub(super) longest_line_width: Cell<Option<(LongestLineKey, Pixels)>>,
     pub(super) editor_paddings: Edges<Pixels>,
+    pub(super) placeholder_color: Option<Hsla>,
     /// The style this state paints with: what was projected onto it, with
     /// every colour left unset resolved from the palette that is current. It
     /// is rebuilt at the top of every render, which is what keeps it current
@@ -1148,6 +1149,7 @@ impl<M: InputModeKind> InputBaseState<M> {
             gutter_order: GutterColumn::DEFAULT_ORDER,
             longest_line_width: Cell::new(None),
             editor_paddings: Edges::default(),
+            placeholder_color: None,
             deferred_scroll_offset: None,
             placeholder: SharedString::default(),
             search_field: false,
@@ -1312,6 +1314,12 @@ impl<M: InputModeKind> InputBaseState<M> {
     #[doc(hidden)]
     pub fn set_editor_paddings(&mut self, paddings: Edges<Pixels>) {
         self.editor_paddings = paddings;
+    }
+
+    /// Draw the placeholder in `color` instead of the theme's muted text.
+    /// Does not notify, so it can be called while rendering.
+    pub fn set_placeholder_color(&mut self, color: Option<Hsla>) {
+        self.placeholder_color = color;
     }
 
     /// Supply the element painted in place of the editor's scrollbar, or

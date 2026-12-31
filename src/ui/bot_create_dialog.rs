@@ -73,9 +73,9 @@ impl QiroApp {
             return true;
         }
         if !user.can_manage_bots {
-            self.set_note(StatusNote::silent(format!(
-                "@{} doesn't have Bot Management Mode enabled.",
-                user.username
+            self.set_note(StatusNote::silent(tr_with(
+                keys::CREATE_BOT_NO_MANAGE,
+                &[("bot", &format!("@{}", user.username))],
             )));
             cx.notify();
             return true;

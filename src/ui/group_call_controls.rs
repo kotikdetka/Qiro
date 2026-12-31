@@ -9,6 +9,7 @@ use super::app::QiroApp;
 use super::call_panel_backdrop::connecting_arc;
 use super::call_panel_button::ported_icon;
 use super::pressable::PressableDiv;
+use super::record_button::{LEVEL_MS, WAVE_ALPHA, Wave, paint_wave, toward};
 use crate::ui::app_theme::call_chrome;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::tooltip::Tooltip;
@@ -16,7 +17,7 @@ use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::lang::{keys, tr};
 use qiro::state::ActiveGroupCall;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const BUTTON_WIDTH: f32 = 68.;
 const BUTTON_HEIGHT: f32 = 79.;
@@ -26,7 +27,7 @@ pub(super) const CONTROLS_HEIGHT: f32 = 113.;
 const SHADE_HEIGHT: f32 = 160.;
 /// tdesktop `kOverrideActiveColorBgAlpha`: a side button that is on.
 const ON_ALPHA: f32 = 172. / 255.;
-/// tdesktop `kOverrideColorBgAlpha`: one that is off, and the blobs.
+/// tdesktop `kOverrideColorBgAlpha`: one that is off.
 const OFF_ALPHA: f32 = 76. / 255.;
 const MUTE_DISC: f32 = 42.;
 
@@ -121,26 +122,59 @@ pub(super) fn mute_state(call: &ActiveGroupCall, joining: bool) -> MuteButtonVie
     }
 }
 
-/// How far the mute button's blobs have breathed out at `now_ms`, 0 to 1;
-/// while connecting, how far round its arc has turned.
-pub(super) fn breath_at(now_ms: u64, state: MuteButtonView) -> f32 {
-    if state == MuteButtonView::Connecting {
-        return (now_ms % 1400) as f32 / 1400.;
-    }
-    let period = if state == MuteButtonView::Live {
-        1100
-    } else {
-        2600
-    };
-    pulsating_between(0.0, 1.0)((now_ms % period) as f32 / period as f32)
+/// How far round the connecting arc has turned at `now_ms`, 0 to 1.
+pub(super) fn connecting_turn(now_ms: u64) -> f32 {
+    (now_ms % 1400) as f32 / 1400.
 }
 
-/// The two blobs' radii (tdesktop's 64–74 and 67–77 at its 100 px disc,
-/// scaled to this one). `reach` is your voice or the idle breath, 0 to 1.
-fn blob_radii(reach: f32) -> [f32; 2] {
-    let scale = MUTE_DISC / 100.;
-    let grow = 10. * reach.clamp(0., 1.);
-    [(64. + grow) * scale, (67. + grow) * scale]
+/// `MuteBlobs`: the two waves around the disc, at tdesktop's 100 px disc.
+/// Quiet, they lie at its edge; a loud voice takes them to twice its size.
+const BLOBS: [Wave; 2] = [
+    Wave {
+        segments: 9,
+        min_scale: 0.926 / 1.53,
+        radius: (64. * 1.53 * 50. / 57., 74. * 1.53 * 50. / 57.),
+    },
+    Wave {
+        segments: 12,
+        min_scale: 0.878 / 1.585,
+        radius: (67. * 1.585 * 50. / 57., 77. * 1.585 * 50. / 57.),
+    },
+];
+
+/// The waves around the mute button. Only your voice moves them: in
+/// silence they stand still.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct MuteHalo {
+    at: Option<Instant>,
+    level: f32,
+    turns: f32,
+}
+
+impl MuteHalo {
+    /// The next frame, at `now`, heading for `level`.
+    pub(super) fn step(self, now: Instant, level: f32, animate: bool) -> Self {
+        if !animate {
+            return Self::default();
+        }
+        let dt = self
+            .at
+            .map_or(0., |at| now.saturating_duration_since(at).as_secs_f32())
+            .min(0.1)
+            * 1000.;
+        let level = toward(self.level, level.clamp(0., 1.), dt, LEVEL_MS);
+        Self {
+            at: Some(now),
+            level,
+            // `kMaxSpeed` · level.
+            turns: self.turns + 8.2 * level * dt / 16.67,
+        }
+    }
+
+    /// Whether the waves are still away from the disc.
+    pub(super) fn moving(&self) -> bool {
+        self.level > 0.
+    }
 }
 
 /// The gap between `count` buttons: they share what a 380 px window leaves,
@@ -204,14 +238,14 @@ fn side_button(
 
 impl QiroApp {
     /// The row over the window's bottom edge, with the list fading under it.
-    /// `level` is your own voice while live; `breath` is `None` when
+    /// `halo` follows your own voice; `turn` is `None` when
     /// animations are off.
     pub(super) fn group_call_controls(
         &self,
         call: &ActiveGroupCall,
         state: MuteButtonView,
-        level: Option<f32>,
-        breath: Option<f32>,
+        halo: MuteHalo,
+        turn: Option<f32>,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let joined = call.is_joined;
@@ -341,7 +375,7 @@ impl QiroApp {
                     .justify_center()
                     .gap(px(gap))
                     .children(before)
-                    .child(self.group_call_mute_button(call, state, level, breath, cx))
+                    .child(self.group_call_mute_button(call, state, halo, turn, cx))
                     .children(after),
             )
     }
@@ -350,8 +384,8 @@ impl QiroApp {
         &self,
         call: &ActiveGroupCall,
         state: MuteButtonView,
-        level: Option<f32>,
-        breath: Option<f32>,
+        halo: MuteHalo,
+        turn: Option<f32>,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let (from, to) = state.colors();
@@ -384,21 +418,32 @@ impl QiroApp {
                         },
                     )))
             });
-        // The voice moves the blobs further than the idle breath does.
-        let reach = level.unwrap_or(0.).max(0.3 * breath.unwrap_or(0.));
         let connecting = state == MuteButtonView::Connecting;
         let disc = div()
             .relative()
             .size(px(MUTE_DISC))
             .when(!connecting, |this| {
-                this.children(blob_radii(reach).map(|radius| {
-                    div()
-                        .absolute()
-                        .inset(px(MUTE_DISC / 2. - radius))
-                        .rounded_full()
-                        .bg(rgb(to))
-                        .opacity(OFF_ALPHA)
-                }))
+                this.child(
+                    canvas(
+                        |_, _, _| (),
+                        move |bounds, (), window, _| {
+                            let color = Hsla::from(rgb(to)).opacity(WAVE_ALPHA);
+                            for blob in &BLOBS {
+                                paint_wave(
+                                    blob,
+                                    bounds.center(),
+                                    halo.level,
+                                    MUTE_DISC / 100.,
+                                    halo.turns,
+                                    color,
+                                    window,
+                                );
+                            }
+                        },
+                    )
+                    .absolute()
+                    .inset_0(),
+                )
             })
             .child(
                 div()
@@ -429,7 +474,7 @@ impl QiroApp {
                     div()
                         .absolute()
                         .inset(px(-5.))
-                        .child(connecting_arc(breath.unwrap_or(0.))),
+                        .child(connecting_arc(turn.unwrap_or(0.))),
                 )
             });
         div()
@@ -469,7 +514,7 @@ impl QiroApp {
 
 #[cfg(test)]
 mod tests {
-    use super::{MuteButtonView, blob_radii, button_gap, mute_state};
+    use super::{BLOBS, Duration, Instant, MuteButtonView, MuteHalo, button_gap, mute_state};
     use crate::ui::group_call_members::me;
     use qiro::state::ActiveGroupCall;
 
@@ -485,6 +530,12 @@ mod tests {
         call.is_joined = true;
         assert_eq!(mute_state(&call, false), MuteButtonView::Connecting);
         call.participants = vec![me(false, true, false)].into();
+        assert_eq!(
+            mute_state(&call, false),
+            MuteButtonView::Muted,
+            "a voice chat is joined with the microphone closed"
+        );
+        call.is_muted_self = false;
         assert_eq!(mute_state(&call, false), MuteButtonView::Live);
         call.is_muted_self = true;
         assert_eq!(mute_state(&call, false), MuteButtonView::Muted);
@@ -506,10 +557,28 @@ mod tests {
     }
 
     #[test]
-    fn the_blobs_grow_with_the_voice_and_stop() {
-        let [idle, _] = blob_radii(0.);
-        let [loud, _] = blob_radii(1.);
-        assert!(idle > 21. && loud > idle);
-        assert_eq!(blob_radii(1.), blob_radii(5.));
+    fn only_the_voice_moves_the_halo() {
+        let start = Instant::now();
+        let run = |mut halo: MuteHalo, from: u64, level: f32| {
+            for frame in from..from + 20 {
+                halo = halo.step(start + Duration::from_millis(frame * 33), level, true);
+            }
+            halo
+        };
+        let quiet = run(MuteHalo::default(), 0, 0.);
+        assert_eq!((quiet.level, quiet.turns), (0., 0.));
+        let loud = run(quiet, 20, 5.);
+        assert!(loud.level == 1. && loud.turns > 0.);
+        let after = run(loud, 40, 0.);
+        assert!(!after.moving());
+        assert_eq!(
+            run(after, 60, 0.).turns,
+            after.turns,
+            "silence stands still"
+        );
+        // Quiet, the waves lie at the disc's edge (50 of 100).
+        for blob in &BLOBS {
+            assert!((50. ..54.).contains(&(blob.radius.0 * blob.min_scale)));
+        }
     }
 }

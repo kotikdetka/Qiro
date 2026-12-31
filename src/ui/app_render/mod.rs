@@ -108,7 +108,7 @@ impl Render for QiroApp {
             self.resume_qr_clock(cx);
         }
         self.sync_video_avatar(active, window.scale_factor(), cx);
-        self.sync_userpic_videos(active, window.scale_factor(), history_drawn);
+        self.sync_userpic_videos(active, window.scale_factor(), history_drawn, cx);
         self.viewer_follow_window_fullscreen(window);
         self.frame.media_roots_frame.set(None);
         let opening = self

@@ -362,57 +362,6 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// Phase C2f: open the invite picker; fetch contacts first when
-    /// the cache is empty.
-    pub(super) fn open_group_call_invite(&mut self, cx: &mut Context<Self>) {
-        if self.group_call_needs_unlock(cx) {
-            return;
-        }
-        // Without a tracked call there is nothing to invite to.
-        if !self.open_call_box(CallBox::Invite) {
-            return;
-        }
-        if let Some(live) = self.live.as_mut()
-            && live.driver.session.users_state.contacts.data().is_none()
-        {
-            let _ = live.driver.fetch_contacts();
-        }
-        cx.notify();
-    }
-
-    /// Retry on the invite picker's failed contacts line.
-    pub(super) fn retry_group_call_contacts(&mut self, cx: &mut Context<Self>) {
-        if let Some(live) = self.live.as_mut() {
-            let _ = live.driver.fetch_contacts();
-        }
-        cx.notify();
-    }
-
-    /// Phase C2f: `inviteGroupCallParticipant` for a picked contact.
-    /// The `InviteGroupCallParticipantResult` answer lands in
-    /// `group_call_error` (shown on the overlay) when it is not a
-    /// success.
-    pub(super) fn invite_group_call_participant(&mut self, user_id: i64, cx: &mut Context<Self>) {
-        if let Some(live) = self.live.as_mut() {
-            self.screen.connection.set_note_for(
-                &self.screen.windows,
-                match live.driver.invite_group_call_participant(user_id) {
-                    Ok(_) => StatusNote::silent(tr(keys::Q_AV_INVITATION_SENT)),
-                    Err(_) => StatusNote::error(tr(keys::Q_AV_COULDNT_INVITE_TO_THE_VOICE)),
-                },
-            );
-        } else if self.demo_session.is_some() {
-            self.set_note(StatusNote::silent(tr(
-                keys::Q_AV_SCREENSHOT_DEMO_INVITATION_SENT_INJECTED,
-            )));
-        } else {
-            self.set_note(StatusNote::info(tr(
-                keys::Q_AV_INVITES_NEED_A_LIVE_CONNECTION,
-            )));
-        }
-        cx.notify();
-    }
-
     /// Phase C2f: `banGroupCallParticipants` for one participant
     /// (owner-gated by the driver on `groupCall.is_owned`).
     pub(super) fn ban_group_call_participant(&mut self, user_id: i64, cx: &mut Context<Self>) {

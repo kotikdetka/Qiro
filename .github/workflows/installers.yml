@@ -40,7 +40,7 @@ jobs:
       run:
         shell: bash  # with pipefail, so `installer | tee` fails with the installer
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # Releases before the first arm64 build have no aarch64 package: skip
       # that leg instead of failing until one is published.
       - name: the release has a package for this CPU
@@ -132,7 +132,7 @@ jobs:
         run: |
           ${{ matrix.setup }}
           useradd -m tester
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: install without the desktop libraries
         run: |
           cp scripts/linux-web-install.sh /tmp/i.sh && chmod 644 /tmp/i.sh
@@ -154,7 +154,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: musl (Alpine) is refused before downloading
         run: |
           out="$(docker run --rm -v "$PWD/scripts:/s:ro" alpine:latest sh -c 'apk add -q bash curl && adduser -D t && su t -c "bash < /s/linux-web-install.sh"' 2>&1 || true)"
@@ -178,7 +178,7 @@ jobs:
       run:
         shell: ${{ matrix.shell }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: install (as piped from irm)
         env:
           QIRO_NO_OPEN: "1"

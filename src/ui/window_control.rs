@@ -561,7 +561,8 @@ pub(crate) fn pin_on_top_button<V: 'static>(
     div()
         .id(id)
         .absolute()
-        .top(px(8.))
+        // On one line with the window's title and its caption buttons.
+        .top(px(4.))
         .right(px(8.))
         .w(px(32.))
         .h(px(32.))

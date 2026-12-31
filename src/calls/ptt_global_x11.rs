@@ -195,7 +195,7 @@ fn hook_ended(
         return;
     }
     if let Ok(mut ended) = ended.lock() {
-        *ended = Some("Lost the connection for listening to keys.".into());
+        *ended = Some(crate::lang::tr(crate::lang::keys::Q_CORE_PTT_CONNECTION_LOST).into());
     }
     crate::wake::UPDATES.poke();
 }
@@ -204,9 +204,11 @@ pub fn static_limit() -> Option<String> {
     match session() {
         LinuxSession::X11 => None,
         LinuxSession::Wayland => {
-            Some("Wayland does not allow system-wide keyboard shortcuts for apps.".into())
+            Some(crate::lang::tr(crate::lang::keys::Q_CORE_PTT_WAYLAND).into())
         }
-        LinuxSession::None => Some("No display was found for system-wide shortcuts.".into()),
+        LinuxSession::None => {
+            Some(crate::lang::tr(crate::lang::keys::Q_CORE_PTT_NO_DISPLAY).into())
+        }
     }
 }
 

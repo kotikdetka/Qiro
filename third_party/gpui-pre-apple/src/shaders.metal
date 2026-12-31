@@ -842,6 +842,25 @@ fragment float4 polychrome_sprite_fragment(
   }
 
   PolychromeSprite sprite = sprites[input.sprite_id];
+  // QIRO: the top 16 bits of `flags` turn the picture around the middle of
+  // the sprite, which holds the turned square whole (`SpriteFlags::turned`).
+  if ((sprite.flags >> 16u) != 0u) {
+    float angle = float(sprite.flags >> 16u) * (6.283185307 / 65536.0);
+    float s = sin(angle);
+    float c = cos(angle);
+    float2 size = float2(sprite.bounds.size.width, sprite.bounds.size.height);
+    float2 from_middle = input.position.xy -
+        (float2(sprite.bounds.origin.x, sprite.bounds.origin.y) + size * 0.5);
+    float2 unit = float2(c * from_middle.x + s * from_middle.y,
+                         c * from_middle.y - s * from_middle.x) *
+                      (abs(s) + abs(c)) / size + 0.5;
+    if (any(unit < 0.0) || any(unit > 1.0)) {
+      return float4(0.0);
+    }
+    color = atlas_texture.sample(
+        atlas_texture_sampler,
+        mix(input.tile_range.xy, input.tile_range.zw, unit), level(0.0));
+  }
   // QIRO: a snapshot's texels are premultiplied; the blend wants them
   // straight.
   if ((sprite.flags & 2u) != 0u && color.a > 0.0) {

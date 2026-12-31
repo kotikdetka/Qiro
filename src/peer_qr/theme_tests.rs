@@ -22,6 +22,7 @@ fn plain(emoji: &str) -> ThemeEmoji {
 fn gift(id: i64, received: &str) -> ThemeGift {
     ThemeGift {
         id,
+        slug: format!("PlushPepe-{id}"),
         received_id: received.into(),
         name: format!("Plush Pepe #{id}"),
         center: Rgb::hex(0x5A_8CF0),
@@ -356,7 +357,10 @@ fn picks_preview_and_save_once_the_panel_closes() {
 fn closing_the_box_saves_an_open_panels_pick() {
     let mut qr = own_box();
     qr.apply(QrAction::OpenPanel(QrPanel::Emoji), env(true));
-    qr.apply(QrAction::ToggleEmoji("🐱".into()), env(true));
+    qr.apply(
+        QrAction::ToggleEmoji(ThemeEmoji::Plain("🐱".into())),
+        env(true),
+    );
     let effects = qr.apply(QrAction::Closing, env(true));
     assert_eq!(
         saves(&effects),
@@ -401,7 +405,10 @@ fn a_pick_is_not_overwritten_by_a_later_served_theme() {
 fn a_gift_replaces_the_emoji_and_an_emoji_replaces_the_gift() {
     let mut qr = own_box();
     qr.apply(QrAction::OpenPanel(QrPanel::Emoji), env(true));
-    qr.apply(QrAction::ToggleEmoji("🐱".into()), env(true));
+    qr.apply(
+        QrAction::ToggleEmoji(ThemeEmoji::Plain("🐱".into())),
+        env(true),
+    );
     qr.apply(QrAction::ClosePanel, env(true));
     let effects = qr.apply(QrAction::OpenPanel(QrPanel::Gifts), env(true));
     assert_eq!(effects, vec![QrEffect::LoadGifts { more: false }]);
@@ -424,7 +431,10 @@ fn a_gift_replaces_the_emoji_and_an_emoji_replaces_the_gift() {
         "panel closed"
     );
     qr.apply(QrAction::OpenPanel(QrPanel::Emoji), env(true));
-    qr.apply(QrAction::ToggleEmoji("🐶".into()), env(true));
+    qr.apply(
+        QrAction::ToggleEmoji(ThemeEmoji::Plain("🐶".into())),
+        env(true),
+    );
     assert!(qr.gift().is_none());
     assert_eq!(qr.color(), SwatchKey::Default);
 }

@@ -25,6 +25,16 @@ pub fn length_counter(count: usize, limit: usize) -> Option<String> {
     }
 }
 
+/// What of `typed` a tag keeps: no emoji and no more than the limit
+/// (`EditTagControl`'s field).
+pub fn allowed_tag(typed: &str, is_emoji: impl Fn(char) -> bool) -> String {
+    typed
+        .chars()
+        .filter(|c| !is_emoji(*c))
+        .take(CUSTOM_TITLE_LIMIT)
+        .collect()
+}
+
 /// Whether an admin title may be sent (empty removes it).
 pub fn custom_title_fits(title: &str) -> bool {
     title.chars().count() <= CUSTOM_TITLE_LIMIT

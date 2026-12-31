@@ -50,6 +50,7 @@ pub fn prepare_connect<S: SecretStore + ?Sized>(
         })?;
     std::fs::create_dir_all(&plan.paths.tdlib_database).map_err(|_| ConnectBlocker::DataFolder)?;
     std::fs::create_dir_all(&plan.paths.tdlib_files).map_err(|_| ConnectBlocker::DataFolder)?;
+    crate::history_vault::unlock(app_root, &plan.account, &key);
     Ok(PreparedConnect {
         account: plan.account,
         paths: plan.paths,

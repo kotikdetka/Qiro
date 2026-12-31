@@ -28,17 +28,18 @@ const MAX_PENDING_RECEIVE_EVENTS: usize = 64;
 ///
 /// WebKit registers `window.webkit.messageHandlers.ipc` on subframes as well
 /// as the main frame, so `bot_bridge` authenticates every message against this
-/// token (injected exclusively into the main frame by `init_script`).
-pub fn new_ipc_token() -> String {
+/// token (injected exclusively into the main frame by `init_script`). Without
+/// system randomness there is no token, and the mini app does not open.
+pub fn new_ipc_token() -> std::io::Result<String> {
     use std::fmt::Write as _;
 
     let mut bytes = [0u8; 16];
-    let _ = getrandom::fill(&mut bytes);
+    getrandom::fill(&mut bytes).map_err(std::io::Error::other)?;
     let mut out = String::with_capacity(bytes.len() * 2);
     for b in bytes {
         let _ = write!(out, "{b:02x}");
     }
-    out
+    Ok(out)
 }
 
 const INIT_SCRIPT_TEMPLATE: &str = r#"(function () {
@@ -417,7 +418,7 @@ mod tests {
 
     #[test]
     fn init_script_defines_frozen_main_frame_proxy() {
-        let token = new_ipc_token();
+        let token = new_ipc_token().expect("system randomness");
         assert_eq!(token.len(), 32);
         let js = init_script(&token);
         assert!(js.contains("window !== window.top"));

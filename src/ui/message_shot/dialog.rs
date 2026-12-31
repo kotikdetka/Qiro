@@ -17,9 +17,6 @@ use gpui_kit::*;
 use qiro::lang::{Key, keys, tr};
 use qiro::message_shot::{GRADIENTS, OWN, ShotCard, ShotLook};
 
-const PICTURE_MAX_H: f32 = 260.;
-const PICTURE_MIN_W: f32 = 240.;
-
 fn heading(key: Key, cx: &App) -> Div {
     div()
         .pt_1()
@@ -55,9 +52,6 @@ fn preview(open: &MessageShot, cx: &mut Context<QiroApp>) -> AnyElement {
         .id("shot-picture")
         .relative()
         .w_full()
-        // A long selection stays wide enough to draw over; the box scrolls.
-        .max_w(px((PICTURE_MAX_H * ratio).max(PICTURE_MIN_W)))
-        .mx_auto()
         .flex_none()
         .aspect_ratio(ratio)
         .cursor(CursorStyle::Crosshair)
@@ -216,37 +210,29 @@ fn switches(mut look: ShotLook, cx: &mut Context<QiroApp>) -> Div {
         }))
 }
 
-/// What dragging does, and the way back from it.
-fn hint(open: &MessageShot, cx: &mut Context<QiroApp>) -> Div {
+/// What dragging does.
+fn hint(cx: &App) -> Div {
+    div()
+        .w_full()
+        .text_xs()
+        .text_color(cx.theme().muted_foreground)
+        .child(tr(keys::Q_EXTRAS_SHOT_HINT))
+}
+
+fn buttons(open: &MessageShot, cx: &mut Context<QiroApp>) -> Div {
+    let ready = open.shot.is_some();
     h_flex()
         .w_full()
         .gap_2()
         .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .text_xs()
-                .text_color(cx.theme().muted_foreground)
-                .child(tr(keys::Q_EXTRAS_SHOT_HINT)),
-        )
-        .child(
             Button::new("shot-undo")
-                .icon(IconName::Undo2)
-                .tooltip(tr(keys::Q_EXTRAS_SHOT_UNDO))
+                .label(tr(keys::Q_EXTRAS_SHOT_UNDO))
                 .ghost()
-                .small()
                 .rounded_full()
                 .disabled(open.masks.is_empty())
                 .on_click(cx.listener(|this, _, _, cx| this.undo_message_shot_mask(cx))),
         )
-}
-
-fn buttons(open: &MessageShot, cx: &mut Context<QiroApp>) -> Div {
-    let ready = matches!(open.picture, Picture::Shown(_));
-    h_flex()
-        .w_full()
-        .gap_2()
-        .justify_end()
+        .child(div().flex_1())
         .child(
             Button::new("shot-save")
                 .label(tr(keys::SETTINGS_SAVE))
@@ -284,7 +270,7 @@ impl QiroApp {
             let body = v_flex()
                 .gap(px(8.))
                 .child(preview(open, cx))
-                .child(hint(open, cx))
+                .child(hint(cx))
                 .child(heading(keys::Q_EXTRAS_SHOT_BACKGROUND, cx))
                 .child(backgrounds(look, cx))
                 .child(heading(keys::Q_EXTRAS_SHOT_CARD, cx))
@@ -294,7 +280,7 @@ impl QiroApp {
                 .child(switches(look, cx))
                 .into_any_element();
             dialog
-                .width(px(420.))
+                .width(px(600.))
                 .overlay(true)
                 .title(dialog_title(tr(keys::Q_EXTRAS_SHOT)))
                 .content(one_shot_dialog_content(body))

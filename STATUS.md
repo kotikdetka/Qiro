@@ -1,6 +1,6 @@
 # Qiro feature status
 
-The feature-by-feature checklist of what Qiro does today, compared with the official Telegram apps. The [progress dashboard](https://kotikdetka.github.io/Qiro-dashboard) charts it over time.
+The feature-by-feature checklist of what Qiro does today, compared with the official Telegram apps.
 
 ## Status
 

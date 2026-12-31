@@ -34,6 +34,8 @@ register_demos![
         .setup(QiroApp::demo_group_exceptions),
     DemoSpec::chats("group-add-exception", "screenshot demo — add exception")
         .setup(QiroApp::demo_group_add_exception),
+    DemoSpec::chats("group-member-tag", "screenshot demo — a member's tag")
+        .setup(QiroApp::demo_group_member_tag),
 ];
 
 fn user(id: i64, first: &str, last: &str) -> String {
@@ -200,6 +202,11 @@ impl QiroApp {
     fn demo_group_add_exception(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.demo_group_exceptions(window, cx);
         self.open_add_special(ChatId(GROUP), SpecialRole::Restricted, window, cx);
+    }
+
+    fn demo_group_member_tag(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.demo_permissions_fixture(GROUP);
+        self.open_custom_title_dialog(ChatId(GROUP), ME, "designer", window, cx);
     }
 }
 

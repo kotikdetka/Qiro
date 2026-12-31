@@ -9,6 +9,9 @@ pub(super) struct ChromeInputs<'a> {
     pub(super) sender_name: &'a str,
     pub(super) media_roots: &'a [PathBuf],
     pub(super) wide: bool,
+    /// A screenshot of messages: a name and a photo for every author, one's
+    /// own and in any chat (tdesktop's `Context::AdminLog`).
+    pub(super) every_author: bool,
 }
 
 #[cfg(test)]
@@ -105,10 +108,11 @@ impl ChromeInputs<'_> {
         };
         let sender = (!on_its_own
             && ((channel && spot.sender_changed)
+                || (self.every_author && !service && spot.sender_changed)
                 || (!message.is_outgoing && (service || (is_group && spot.sender_changed)))))
             .then(|| SenderLabel {
                 name: name.clone(),
-                accent: accent.filter(|_| is_group || channel),
+                accent: accent.filter(|_| is_group || channel || self.every_author),
                 status: session.and_then(|s| s.sender_status(message)),
                 badge: session
                     .filter(|_| is_group && !service)
@@ -141,7 +145,12 @@ impl ChromeInputs<'_> {
         let sender_avatar = self
             .chat
             .is_some_and(|chat| {
-                qiro::chat_wide::shows_sender_photo(&chat.kind, message.is_outgoing, self.wide)
+                self.every_author
+                    || qiro::chat_wide::shows_sender_photo(
+                        &chat.kind,
+                        message.is_outgoing,
+                        self.wide,
+                    )
                     || ((self.wide || !message.is_outgoing)
                         && session.is_some_and(|s| s.channel_shows_authors(chat.id)))
             })

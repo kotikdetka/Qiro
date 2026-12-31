@@ -285,7 +285,9 @@ fn send_gate_covers_sold_out_premium_auction_limits_and_channels() {
 #[test]
 fn premium_options_parse_and_label() {
     let value = json!({"@type": "premiumGiftPaymentOptions", "options": [
-        {"currency": "USD", "amount": 999, "star_count": 1000, "discount_percentage": 0, "month_count": 3},
+        {"currency": "USD", "amount": 999, "star_count": 1000, "discount_percentage": 0, "month_count": 3,
+         "sticker": {"@type": "sticker", "id": "5", "width": 512, "height": 512, "emoji": "\u{1F381}",
+            "format": {"@type": "stickerFormatTgs"}, "sticker": {"@type": "file", "id": 41}}},
         {"currency": "USD", "amount": 2999, "star_count": 3000, "discount_percentage": 25, "month_count": 12}]});
     let Some(GiftManagePayload::PremiumOptions(options)) =
         parse_payload("premiumGiftPaymentOptions", &value)
@@ -296,6 +298,10 @@ fn premium_options_parse_and_label() {
     assert_eq!(options[1].title(), "1 year");
     assert_eq!(options[1].discount_percentage, 25);
     assert!(options[0].price_label().contains("9.99"));
+    let sticker = options[0].sticker.as_ref().map(|s| s.file_id);
+    assert_eq!(sticker, Some(crate::ids::FileId(41)));
+    assert_eq!(options[0].files.len(), 1);
+    assert_eq!(options[1].sticker, None);
 }
 
 #[test]

@@ -17,6 +17,7 @@ use crate::export::worker::{
     ChatOut, ExportError, Job, Progress, Stage, Tdlib, create_named_folder, export_chat, query,
 };
 use crate::json_access::JsonExt;
+use crate::lang::{keys, tr, tr_with, trn};
 use serde_json::{Value, json};
 use std::fs;
 use std::io::{self, BufWriter, Write};
@@ -89,20 +90,31 @@ impl AccountProgress {
     /// The main line of the progress box (tdesktop's state names).
     pub fn label(&self) -> String {
         match &self.stage {
-            None => "Initializing…".into(),
-            Some(AccountStage::ChatsList { found }) => format!("Processing chats… {found}"),
-            Some(AccountStage::PersonalInfo) => "Account information".into(),
-            Some(AccountStage::Userpics) => "Profile photos".into(),
-            Some(AccountStage::Stories) => "Story archive".into(),
-            Some(AccountStage::ProfileMusic) => "Music on Profiles".into(),
-            Some(AccountStage::Contacts) => "Contacts list".into(),
-            Some(AccountStage::Sessions) => "Active sessions".into(),
+            None => tr(keys::EXPORT_STATE_INITIALIZING).into(),
+            Some(AccountStage::ChatsList { found }) => {
+                format!("{} {found}", tr(keys::EXPORT_STATE_CHATS_LIST))
+            }
+            Some(AccountStage::PersonalInfo) => tr(keys::Q_OPS_EXPORT_ACCOUNT_INFORMATION).into(),
+            Some(AccountStage::Userpics) => tr(keys::Q_OPS_STORAGE_TYPE_AVATARS).into(),
+            Some(AccountStage::Stories) => tr(keys::Q_OPS_EXPORT_ACCOUNT_STORIES).into(),
+            Some(AccountStage::ProfileMusic) => tr(keys::Q_OPS_EXPORT_ACCOUNT_PROFILE_MUSIC).into(),
+            Some(AccountStage::Contacts) => tr(keys::Q_OPS_EXPORT_ACCOUNT_CONTACTS).into(),
+            Some(AccountStage::Sessions) => tr(keys::SETTINGS_SHOW_SESSIONS).into(),
             Some(AccountStage::Chats {
                 index, count, name, ..
-            }) => format!("Chats: {} of {} · {}", index + 1, count, name),
-            Some(AccountStage::Finished(_)) => "Your data was exported.".into(),
-            Some(AccountStage::Failed(reason)) => format!("Export failed: {reason}"),
-            Some(AccountStage::Cancelled) => "Export cancelled".into(),
+            }) => tr_with(
+                keys::Q_OPS_EXPORT_ACCOUNT_CHAT,
+                &[
+                    ("index", &(index + 1).to_string()),
+                    ("count", &count.to_string()),
+                    ("name", name),
+                ],
+            ),
+            Some(AccountStage::Finished(_)) => tr(keys::EXPORT_FINISHED).into(),
+            Some(AccountStage::Failed(reason)) => {
+                tr_with(keys::Q_OPS_EXPORT_FAILED, &[("reason", reason)])
+            }
+            Some(AccountStage::Cancelled) => tr(keys::Q_OPS_EXPORT_CANCELLED).into(),
         }
     }
 
@@ -110,9 +122,14 @@ impl AccountProgress {
     pub fn detail(&self) -> Option<String> {
         match &self.stage {
             Some(AccountStage::Chats { chat, .. }) => Some(chat.label()),
-            Some(AccountStage::Finished(summary)) => Some(format!(
-                "{} chats, {} messages and {} files saved. {} files left out.",
-                summary.chats, summary.messages, summary.files, summary.skipped
+            Some(AccountStage::Finished(summary)) => Some(tr_with(
+                keys::Q_OPS_EXPORT_ACCOUNT_DONE,
+                &[
+                    ("chats", &trn(keys::COMMUNITY_CHATS, summary.chats)),
+                    ("messages", &trn(keys::FORUM_MESSAGES, summary.messages)),
+                    ("files", &trn(keys::Q_MEDIA_COUNT_FILES, summary.files)),
+                    ("skipped", &trn(keys::Q_MEDIA_COUNT_FILES, summary.skipped)),
+                ],
             )),
             _ => None,
         }

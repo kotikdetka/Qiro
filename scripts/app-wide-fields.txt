@@ -152,7 +152,7 @@ group_call.window | the video chat window, opened and closed by the sync with th
 group_call.ptt | push-to-talk key settings
 group_call.ptt_clock | the push-to-talk clock
 group_call.global_ptt * | the OS-wide push-to-talk hook with its listener and permission re-check tasks
-group_call.level_anim | the own voice level animation
+group_call.mute_halo * | the halo of the own voice around the microphone button
 group_call.panel_scroll | the window's participant list scroll
 group_call.rows_place * | where the participant rows sit in the window
 group_call.players | tile players by `LiveKey`; the sync drops every one whose call is not the call shown
@@ -172,6 +172,7 @@ main_window.quit_gate | the Quit held behind the Stop and quit alert, which is t
 main_window._key_scope | the key-scope interceptor
 first_run.Welcome * | the first-run welcome's entrance, before any account
 composer_sends.prep * | prep jobs keyed by their SendSlot, whose account field names the account; a job whose screen or window is gone finishes through that account's client (send_prep.rs live_of)
+composer_sends.links * | links being downloaded and sent, each with its SendSlot, whose account field names the account; a job whose screen or window is gone finishes through that account's client, and a log-out drops its jobs (`LinkSends::cancel_account`)
 composer_sends.reads * | what was read about the files of every tray (sound track, thumbnail, size, media check), keyed by local file path: a file reads the same for every account and window, and a tray's files are forgotten only when no tray holds them (`forget_tray_checks`)
 pending_deep_link.link | a link waiting for the deep-link pump: one from outside Qiro (launch, OS) is taken by whichever account is on screen; one clicked in an account is followed only by that account (`QueuedLink::account`, `for_screen`) and dropped once another is on screen
 pending_deep_link.window | the chat window the link was clicked in; followed only with its account (`QueuedLink::for_screen`)

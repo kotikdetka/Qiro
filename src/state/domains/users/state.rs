@@ -133,6 +133,9 @@ pub struct UsersState {
     /// / `basicGroupFullInfo.photo`), by chat id; `None` = it has none.
     /// Dropped on `updateChatPhoto`.
     pub chat_current_photos: HashMap<i64, Option<ProfilePhoto>>,
+    /// The photo file each chat's full info was last asked for to play its
+    /// video userpic.
+    pub chat_userpic_asked: HashMap<i64, i32>,
     /// A group or channel's photo history, by chat id. Dropped on
     /// `updateChatPhoto`.
     pub chat_photo_history: HashMap<i64, ChatPhotosFetch>,
@@ -336,6 +339,7 @@ impl UsersState {
             similar_chat_totals: HashMap::new(),
             user_profile_photos: HashMap::new(),
             chat_current_photos: HashMap::new(),
+            chat_userpic_asked: HashMap::new(),
             chat_photo_history: HashMap::new(),
             contacts: crate::state::fetch::Fetch::Idle,
             contacts_notice: None,

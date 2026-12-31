@@ -141,6 +141,7 @@ impl QiroApp {
             sender_name,
             media_roots: &media_roots,
             wide: self.chat_wide(),
+            every_author: false,
         };
         let row_build = super::row_build::RowBuild {
             chrome: &chrome_inputs,

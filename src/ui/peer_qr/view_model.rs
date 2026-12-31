@@ -96,7 +96,9 @@ impl QiroApp {
             .open
             .as_ref()
             .is_some_and(|open| match &open.state.subject {
-                QrSubject::Peer(peer) => self.qr_can_style(*peer),
+                QrSubject::Peer(peer) => {
+                    open.face == super::QrFace::Profile || self.qr_can_style(*peer)
+                }
                 QrSubject::Custom(_) => false,
             });
         let Some(own) = own else {

@@ -18,6 +18,7 @@ use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext, Entity, TestAppContext, VisualTestContext, px, size};
 use qiro::ids::ChatId;
+use qiro::state::fetch::Fetch;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -166,6 +167,25 @@ fn userpics_play_muted_beside_messages_and_in_the_chat_list(cx: &mut TestAppCont
         "the group's decoders went: {before} -> {after}"
     );
     assert_eq!(playing(&app, vcx, Surface::ChatList), [FIRST_MEMBER]);
+
+    // Any other avatar plays too: a circle drawn by the shared `avatar`.
+    app.update_in(vcx, |app, _, cx| {
+        if let Some(session) = app.demo_session.as_mut() {
+            session.users_state.contacts = Fetch::Ready(vec![FIRST_MEMBER]);
+        }
+        app.open_contacts_tab(cx);
+    });
+    settle(vcx);
+    let shown = app.read_with(vcx, |app, _| {
+        app.players
+            .userpic_videos
+            .keys()
+            .into_iter()
+            .filter(|key| matches!(key.0, Surface::Anywhere(_)))
+            .map(|key| app.players.userpic_videos.is_playing(key))
+            .collect::<Vec<_>>()
+    });
+    assert!(shown.contains(&true), "the contact's avatar: {shown:?}");
 }
 
 #[gpui_kit::test]

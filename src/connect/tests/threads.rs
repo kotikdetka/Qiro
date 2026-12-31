@@ -105,8 +105,8 @@ fn comments_thread_open_load_send_and_close() {
     );
     let history = requests_of(&recorder, "getMessageThreadHistory");
     assert_eq!(history.len(), 1);
-    assert_eq!(history[0]["chat_id"], 13);
-    assert_eq!(history[0]["message_id"], 101);
+    assert_eq!(history[0]["chat_id"], 14);
+    assert_eq!(history[0]["message_id"], 501);
     assert_eq!(history[0]["from_message_id"], 502);
     assert_eq!(history[0]["offset"], -25);
     assert_eq!(history[0]["limit"], 50);
@@ -652,4 +652,55 @@ fn a_first_page_that_cannot_be_sent_fails_the_thread() {
         "the window's older end holds the request"
     );
     drop(dir);
+}
+
+/// Comments of an album hang on one of its messages, not always the one
+/// TDLib names as the thread: the pages are asked from that message.
+#[test]
+fn album_comments_load_from_the_message_that_has_them() {
+    let store = MemorySecretStore::new();
+    let (_dir, prepared) = prepared_tmp(&store);
+    let dyn_sink: Arc<dyn DiagnosticSink> = Arc::new(MemorySink::new());
+    let recorder = Arc::new(RecordingSender::new());
+    let seq = AtomicU64::new(0);
+    let mut driver = ready_driver(&recorder, prepared, &dyn_sink, &seq);
+    let ingest = |driver: &mut ConnectDriver<Arc<RecordingSender>>, json: &str| {
+        driver
+            .ingest(copy_and_parse(json, &seq, &dyn_sink).unwrap())
+            .unwrap();
+    };
+    for json in [
+        r#"{"@type":"updateNewChat","chat":{"id":13,"title":"News","type":{"@type":"chatTypeSupergroup","supergroup_id":13,"is_channel":true},"unread_count":0}}"#,
+        r#"{"@type":"updateNewChat","chat":{"id":14,"title":"News chat","type":{"@type":"chatTypeSupergroup","supergroup_id":14,"is_channel":false},"unread_count":0}}"#,
+    ] {
+        ingest(&mut driver, json);
+    }
+    driver.select_chat(ChatId(13)).unwrap();
+    let extra = driver
+        .open_thread(ChatId(13), MessageId(101))
+        .unwrap()
+        .expect("getMessageThread sent");
+    let reply_info = r#"{"@type":"messageReplyInfo","reply_count":3,"recent_replier_ids":[],"last_read_inbox_message_id":0,"last_read_outbox_message_id":0,"last_message_id":504}"#;
+    let with_replies = text_message(502, 14, 502, "photo two").replacen(
+        '{',
+        &format!(
+            r#"{{"interaction_info":{{"@type":"messageInteractionInfo","view_count":1,"forward_count":0,"reply_info":{reply_info}}},"#
+        ),
+        1,
+    );
+    ingest(
+        &mut driver,
+        &format!(
+            r#"{{"@type":"messageThreadInfo","@extra":"{}","chat_id":14,"message_thread_id":501,"reply_info":{reply_info},"unread_message_count":0,"messages":[{with_replies},{}]}}"#,
+            extra.0,
+            text_message(501, 14, 501, "photo one")
+        ),
+    );
+    driver
+        .switch_to_thread_chat()
+        .unwrap()
+        .expect("history page requested");
+    let history = requests_of(&recorder, "getMessageThreadHistory");
+    assert_eq!(history[0]["chat_id"], 14);
+    assert_eq!(history[0]["message_id"], 502);
 }

@@ -86,28 +86,21 @@ impl QiroApp {
         let in_window = self.windows.in_window();
         let info_target = info_target.filter(|_| thread_header.is_none() && !in_window);
         // Parity slice: channel/supergroup header extras — photo,
-        // description snippet, primary @username, subscriber/member count,
+        // description snippet, subscriber/member count,
         // and the linked discussion chat ("Discuss").
         let extras: Option<SupergroupHeaderExtras> = actions.and_then(|(chat_id, _, _, _)| {
             let session = self.session()?;
             let chat = session.chats.get(&chat_id.0)?;
             let (members, online) = session.group_member_counts(chat)?;
-            let (is_channel, username) = match chat.kind {
+            let is_channel = matches!(
+                chat.kind,
                 ChatKind::Supergroup {
-                    supergroup_id,
-                    is_channel,
-                } => (
-                    is_channel,
-                    session
-                        .supergroup_username(supergroup_id)
-                        .filter(|name| !name.is_empty())
-                        .map(|name| name.to_string()),
-                ),
-                _ => (false, None),
-            };
+                    is_channel: true,
+                    ..
+                }
+            );
             Some(SupergroupHeaderExtras {
                 is_channel,
-                username,
                 member_count: (members > 0).then_some(members),
                 online_count: online,
             })
@@ -176,16 +169,9 @@ impl QiroApp {
             }
         });
         let meta_line = extras.as_ref().and_then(|ex| {
-            let mut meta: Vec<String> = Vec::new();
-            if let Some(count) = ex.member_count.filter(|count| *count > 0) {
-                let line =
-                    qiro::inline_members::member_status_line(count, ex.is_channel, ex.online_count);
-                meta.push(line);
-            }
-            if let Some(username) = &ex.username {
-                meta.push(format!("@{username}"));
-            }
-            (!meta.is_empty()).then(|| meta.join(" · "))
+            ex.member_count.map(|count| {
+                qiro::inline_members::member_status_line(count, ex.is_channel, ex.online_count)
+            })
         });
         let secret_line = self.secret_pending_subtitle(chat_id);
         // A channel's direct messages read "Direct messages" under the

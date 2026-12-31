@@ -1427,3 +1427,8 @@
 "qro_core_your_bid" = "ваша ставка";
 "qro_core_your_channel_will_receive_of_the_selected" = "Ваш канал получит {per_mille} выбранной платы за каждое входящее сообщение.";
 "qro_core_answer_the_offer" = "ответить на предложение";
+"qro_core_enter_the_email_code_of_length" = "Введите код, отправленный на {email}. Символов в коде: {count}.";
+"qro_core_enter_the_email_code" = "Введите код, отправленный на {email}.";
+"qro_core_ptt_connection_lost" = "Потеряно соединение для отслеживания клавиш.";
+"qro_core_ptt_wayland" = "Wayland не разрешает приложениям общесистемные сочетания клавиш.";
+"qro_core_ptt_no_display" = "Не найден дисплей для общесистемных сочетаний клавиш.";

@@ -99,7 +99,7 @@ impl QiroApp {
                     let mut saved = 0usize;
                     for (path, name) in files {
                         let (dest, claimed) = unique_destination(&dir, &name, &mut used);
-                        if std::fs::copy(&path, &dest).is_ok() {
+                        if qiro::internet_mark::save_copy(&path, dest.clone()).is_ok() {
                             saved += 1;
                         } else if claimed {
                             // Drop the empty file `unique_destination` created,

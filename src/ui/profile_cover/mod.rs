@@ -151,10 +151,13 @@ impl QiroApp {
                         // Qiro `infoProfileStatus`: 13px.
                         .text_size(px(13.))
                         .line_height(px(18.))
-                        // Qiro: white on a gift's backdrop, the accent while
-                        // online, grey otherwise.
+                        // Qiro: white on a gift's backdrop, a bot's monthly
+                        // users in the text colour, the accent while online,
+                        // grey otherwise.
                         .text_color(if self.cover_tinted(ProfilePeer::User(user.id)) {
                             gpui_kit::white().opacity(0.75)
+                        } else if user.is_bot {
+                            cx.theme().foreground
                         } else if user.status.is_online() {
                             cx.theme().primary
                         } else {

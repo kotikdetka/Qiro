@@ -64,6 +64,17 @@ fn open_call(
     (app, main, call)
 }
 
+/// Your microphone goes on: a voice chat is entered without it.
+fn unmute(app: &Entity<QiroApp>, main: &mut VisualTestContext) {
+    app.update(main, |app, cx| {
+        let live = app.demo_session.as_deref_mut();
+        if let Some(call) = live.and_then(|s| s.calls.active_group_call.as_mut()) {
+            call.is_muted_self = false;
+        }
+        cx.notify();
+    });
+}
+
 /// You and the other participant.
 fn people(app: &Entity<QiroApp>, vcx: &mut VisualTestContext) -> (MessageSender, MessageSender) {
     app.read_with(vcx, |app, _| {
@@ -183,15 +194,16 @@ fn a_replaced_call_window_hiding_leaves_the_large_tile(cx: &mut TestAppContext) 
     assert_eq!(large, Some(tile), "the old window's hiding is not yours");
 }
 
-/// The mute button's halo breathes on the frame clock, not on every frame
-/// the display offers.
+/// The mute button's halo reads your voice on the frame clock, not on
+/// every frame the display offers.
 #[gpui_kit::test]
-fn the_breathing_halo_runs_on_the_frame_clock(cx: &mut TestAppContext) {
-    let (_app, _main, mut call) = open_call(cx, "ready-group-call-bar");
+fn the_halo_runs_on_the_frame_clock(cx: &mut TestAppContext) {
+    let (app, mut main, mut call) = open_call(cx, "ready-group-call-bar");
+    unmute(&app, &mut main);
     let _ = frames_over(&mut call, 1);
     let drawn = frames_over(&mut call, 2);
     let panel = drawn.get("group-call-panel").copied().unwrap_or(0);
-    assert!(panel > 5, "the halo breathes: {drawn:?}");
+    assert!(panel > 5, "the halo listens: {drawn:?}");
     assert_eq!(drawn.get("(next frame)"), None, "{drawn:?}");
 }
 
@@ -202,15 +214,7 @@ fn the_halo_redraws_the_call_window_alone(cx: &mut TestAppContext) {
     let (app, mut main, mut call) = open_share(cx);
     main.update(|window, _| window.activate_window());
     let _ = frames_over(&mut main, 3);
-    app.update(&mut main, |app, cx| {
-        let live = app.demo_session.as_deref_mut();
-        if let Some(call) = live.and_then(|s| s.calls.active_group_call.as_mut()) {
-            call.is_muted_self = false;
-        }
-        let now = app.group_call_now_ms();
-        app.group_call.level_anim.retarget(1.0, now);
-        cx.notify();
-    });
+    unmute(&app, &mut main);
     let _ = frames_over(&mut call, 1);
     let drawn = frames_over(&mut call, 2);
     let panel = drawn.get("group-call-panel").copied().unwrap_or(0);

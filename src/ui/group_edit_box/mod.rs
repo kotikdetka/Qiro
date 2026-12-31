@@ -12,6 +12,7 @@ mod extras;
 mod history_box;
 mod manage;
 pub(in crate::ui) mod photo;
+pub(in crate::ui) use manage::management_row;
 mod title_emoji;
 mod toggles;
 

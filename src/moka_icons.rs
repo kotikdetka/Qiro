@@ -187,6 +187,7 @@ pub(crate) fn get(path: &str) -> Option<&'static [u8]> {
         "icons/users.svg" => include_bytes!("../assets/icons/moka/users.svg"),
         "icons/users-round.svg" => include_bytes!("../assets/icons/moka/users-round.svg"),
         "icons/video.svg" => include_bytes!("../assets/icons/moka/video.svg"),
+        "icons/voice-to-text.svg" => include_bytes!("../assets/icons/moka/voice-to-text.svg"),
         "icons/volume-2.svg" => include_bytes!("../assets/icons/moka/volume-2.svg"),
         "icons/volume-x.svg" => include_bytes!("../assets/icons/moka/volume-x.svg"),
         "icons/media-stories.svg" => include_bytes!("../assets/icons/moka/media-stories.svg"),

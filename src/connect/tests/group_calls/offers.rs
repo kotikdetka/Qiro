@@ -133,13 +133,17 @@ fn a_failed_payload_sends_no_join_and_the_button_starts_over() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Push-to-talk joins muted: the join carries it, the tracked mark follows
-/// once it goes out, and a join whose offer failed leaves the call unmuted
-/// for the next Join (sweep 17-005).
+/// A call you unmuted, joined muted by push-to-talk: the join carries it,
+/// the tracked mark follows once it goes out, and a join whose offer failed
+/// leaves the call unmuted for the next Join (sweep 17-005).
 #[test]
 fn a_muted_join_marks_the_call_only_once_it_goes_out() {
     let (dir, mut driver, recorder, handle, _sink, _seq) = ready_group_call_driver();
-    assert!(!tracked(&driver).is_muted_self);
+    assert!(
+        tracked(&driver).is_muted_self,
+        "a voice chat is entered muted"
+    );
+    driver.set_group_call_self_mute(false).expect("unmute");
     handle.fail_group_offer();
     driver
         .join_video_chat_with(555, true)

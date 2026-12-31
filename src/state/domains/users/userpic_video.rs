@@ -1,18 +1,17 @@
-//! Video userpics beside messages and in the chat list: tdesktop's
-//! `validateVideoUserpic` (history_inner_widget.cpp,
-//! history_view_list_widget.cpp, dialogs_inner_widget.cpp) plays a
-//! Premium user's video photo wherever their small userpic is drawn.
+//! Video userpics: a peer's video photo plays wherever their userpic is
+//! drawn. tdesktop does it for Premium users beside messages and in the
+//! chat list only (`validateVideoUserpic`); here everyone's plays.
 #![deny(clippy::indexing_slicing)]
 
 use crate::ids::{FileId, RequestId};
-use crate::state::Session;
-use crate::telegram::envelope::ParsedProfilePhoto;
+use crate::state::{PhotoOwner, Session};
+use crate::telegram::envelope::{ChatKind, ParsedProfilePhoto};
 use std::time::{Duration, Instant};
 
 /// What a small userpic of a user shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UserpicVideo {
-    /// The still photo: no video photo, not Premium, or clips are off.
+    /// The still photo: no video photo, or clips are off.
     Still,
     /// A video photo whose clips are not known yet: they come with the
     /// user's full info (tdesktop `updateFullForced`).
@@ -22,19 +21,66 @@ pub enum UserpicVideo {
 }
 
 impl Session {
-    /// What `user_id`'s small userpic shows. tdesktop plays it when the
-    /// user is Premium and the current photo is a video
-    /// (`isPremium() && userpicHasVideo()`). Like the profile cover, the
+    /// What `owner`'s small userpic shows. Like the profile cover, the
     /// still stays while "Autoplay GIFs" is off or data saver is on.
-    pub fn userpic_video(&self, user_id: i64) -> UserpicVideo {
+    pub fn userpic_video(&self, owner: PhotoOwner) -> UserpicVideo {
         let prefs = &self.settings.media_prefs;
         if !prefs.autoplay_gifs || prefs.data_saver {
             return UserpicVideo::Still;
         }
+        match owner {
+            PhotoOwner::User(user_id) => self.user_userpic_video(user_id),
+            PhotoOwner::Chat(chat_id) => {
+                if !self
+                    .chats
+                    .get(&chat_id.0)
+                    .is_some_and(|chat| chat.photo_has_animation)
+                {
+                    return UserpicVideo::Still;
+                }
+                match self.users_state.chat_current_photos.get(&chat_id.0) {
+                    Some(photo) => photo
+                        .as_ref()
+                        .and_then(|photo| photo.animation)
+                        .map_or(UserpicVideo::Still, |clip| {
+                            UserpicVideo::Clip(clip.userpic_file_id())
+                        }),
+                    None => UserpicVideo::Unknown,
+                }
+            }
+        }
+    }
+
+    /// Whose video photo has its downloaded small file named `file_name`
+    /// (TDLib names a photo's file after the photo). `None` for a still
+    /// one's.
+    pub fn video_userpic_owner(&self, file_name: &std::ffi::OsStr) -> Option<PhotoOwner> {
+        let is_it = |file: Option<i32>| {
+            file.and_then(|id| self.media.files.get(&id))
+                .and_then(|file| file.usable_path())
+                .is_some_and(|path| std::path::Path::new(path).file_name() == Some(file_name))
+        };
+        let user = self
+            .users
+            .values()
+            .find(|user| user.photo_has_animation && is_it(Some(user.photo_small_file_id)))
+            .map(|user| PhotoOwner::User(user.id));
+        user.or_else(|| {
+            self.chats
+                .values()
+                .find(|chat| chat.photo_has_animation && is_it(chat.photo_file_id))
+                .map(|chat| match chat.kind {
+                    ChatKind::Private { user_id } => PhotoOwner::User(user_id.0),
+                    _ => PhotoOwner::Chat(chat.id),
+                })
+        })
+    }
+
+    fn user_userpic_video(&self, user_id: i64) -> UserpicVideo {
         let Some(user) = self.users.get(&user_id) else {
             return UserpicVideo::Still;
         };
-        if !user.is_premium || !user.photo_has_animation || user.photo_id == 0 {
+        if !user.photo_has_animation || user.photo_id == 0 {
             return UserpicVideo::Still;
         }
         match self.current_full_photo(user_id, user.photo_id) {
@@ -61,7 +107,7 @@ impl Session {
     /// again once a failed ask has waited out [`USERPIC_INFO_RETRY`] or an
     /// ask's request is gone with no answer.
     pub fn userpic_full_info_due(&self, user_id: i64, now: Instant) -> bool {
-        if self.userpic_video(user_id) != UserpicVideo::Unknown {
+        if self.userpic_video(PhotoOwner::User(user_id)) != UserpicVideo::Unknown {
             return false;
         }
         let photo_id = self.users.get(&user_id).map_or(0, |user| user.photo_id);

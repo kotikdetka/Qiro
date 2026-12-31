@@ -99,7 +99,18 @@ fn saving_sends_only_what_changed_and_keeps_the_texts_on_ok() {
             .iter()
             .all(|json| !json.contains("setBotInfoShortDescription"))
     );
-    assert_eq!(driver.session.bots.owned.edit.as_ref().unwrap().saving(), 1);
+    assert_eq!(
+        driver
+            .session
+            .bots
+            .owned
+            .edit
+            .as_ref()
+            .unwrap()
+            .saving()
+            .len(),
+        1
+    );
     feed(
         &mut driver,
         &seq,
@@ -108,7 +119,7 @@ fn saving_sends_only_what_changed_and_keeps_the_texts_on_ok() {
     );
     let edit = driver.session.bots.owned.edit.clone().unwrap();
     assert_eq!(edit.name.text(), Some("New"));
-    assert_eq!((edit.saving(), edit.has_saved()), (0, true));
+    assert_eq!((edit.saving().len(), edit.has_saved()), (0, true));
 }
 
 #[test]
@@ -128,7 +139,7 @@ fn a_refused_save_is_reported_and_not_kept() {
         ),
     );
     let edit = driver.session.bots.owned.edit.clone().unwrap();
-    assert_eq!(edit.saving(), 0);
+    assert_eq!(edit.saving().len(), 0);
     assert!(edit.about.text().is_none());
     assert!(edit.error().unwrap().contains("400"));
 }
@@ -168,7 +179,7 @@ fn a_reopened_editor_takes_only_its_own_answers() {
         &answer(&extra_of(&old_load), stale),
     );
     let edit = driver.session.bots.owned.edit.clone().unwrap();
-    assert_eq!((edit.saving(), edit.has_saved()), (1, false));
+    assert_eq!((edit.saving().len(), edit.has_saved()), (1, false));
     assert!(matches!(
         &edit.name_save,
         crate::state::BotSave::Saving { text, .. } if text == "Newer"
@@ -179,14 +190,18 @@ fn a_reopened_editor_takes_only_its_own_answers() {
     feed(&mut driver, &seq, &sink, &answer(&extra_of(&save), ok));
     let edit = driver.session.bots.owned.edit.clone().unwrap();
     assert_eq!(edit.name.text(), Some("Newer"));
-    assert_eq!((edit.saving(), edit.has_saved()), (0, true));
+    assert_eq!((edit.saving().len(), edit.has_saved()), (0, true));
+}
+
+fn still(path: &str) -> crate::profile_photo_sources::ChatPhotoInput {
+    crate::profile_photo_sources::ChatPhotoInput::Static { path: path.into() }
 }
 
 #[test]
 fn a_new_photo_goes_out_as_a_local_file() {
     let (mut driver, recorder, _sink, _seq) = driver_parts();
     driver.begin_bot_edit(21).unwrap();
-    driver.set_bot_photo(21, "/tmp/a.png").unwrap();
+    driver.set_bot_photo(21, &still("/tmp/a.png")).unwrap();
     let request = sent_request(&recorder, "setBotProfilePhoto");
     assert_eq!(request["photo"]["photo"]["path"], "/tmp/a.png");
 }
@@ -195,10 +210,10 @@ fn a_new_photo_goes_out_as_a_local_file() {
 fn a_confirmed_photo_only_save_reads_as_saved() {
     let (mut driver, recorder, sink, seq) = driver_parts();
     driver.begin_bot_edit(21).unwrap();
-    driver.set_bot_photo(21, "/tmp/a.png").unwrap();
+    driver.set_bot_photo(21, &still("/tmp/a.png")).unwrap();
     let request = sent_request(&recorder, "setBotProfilePhoto");
     let edit = driver.session.bots.owned.edit.clone().unwrap();
-    assert_eq!((edit.saving(), edit.has_saved()), (1, false));
+    assert_eq!((edit.saving().len(), edit.has_saved()), (1, false));
     feed(
         &mut driver,
         &seq,
@@ -206,12 +221,12 @@ fn a_confirmed_photo_only_save_reads_as_saved() {
         &answer(&extra_of(&request), r#"{"@type":"ok"}"#),
     );
     let edit = driver.session.bots.owned.edit.clone().unwrap();
-    assert_eq!((edit.saving(), edit.has_saved()), (0, true));
+    assert_eq!((edit.saving().len(), edit.has_saved()), (0, true));
 
     // A second save, started and then refused, does not undo the first.
-    driver.set_bot_photo(21, "/tmp/b.png").unwrap();
+    driver.set_bot_photo(21, &still("/tmp/b.png")).unwrap();
     let edit = driver.session.bots.owned.edit.clone().unwrap();
-    assert_eq!((edit.saving(), edit.has_saved()), (1, true));
+    assert_eq!((edit.saving().len(), edit.has_saved()), (1, true));
     let second = sent_request(&recorder, "setBotProfilePhoto");
     feed(
         &mut driver,

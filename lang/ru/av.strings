@@ -102,9 +102,7 @@
 "qro_av_in_call_chat_needs_a" = "Для чата во время звонка нужно активное подключение.";
 "qro_av_in_progress" = " · выполняется";
 "qro_av_invitation_declined" = "Приглашение отклонено.";
-"qro_av_invitation_sent" = "Приглашение отправлено…";
 "qro_av_invite_links_need_a_live" = "Для ссылок-приглашений нужно активное подключение.";
-"qro_av_invite_to_voice_chat" = "Пригласить в голосовой чат";
 "qro_av_invites_need_a_live_connection" = "Для приглашений нужно активное подключение.";
 "qro_av_join_as" = "Войти как";
 "qro_av_joining_voice_chat" = "Вход в голосовой чат…";
@@ -128,7 +126,6 @@
 "qro_av_next_track" = "Следующий трек";
 "qro_av_no_audio_output_device" = "Нет устройства вывода звука.";
 "qro_av_no_chats_loaded_yet" = "Чаты ещё не загружены.";
-"qro_av_no_contacts_to_invite" = "Некого приглашать.";
 "qro_av_no_live_connection" = "Нет активного подключения";
 "qro_av_no_screen_source_available" = "Нет доступного источника экрана.";
 "qro_av_no_voice_chat_to_join" = "Нет голосового чата, в который можно войти.";
@@ -206,7 +203,6 @@
 "qro_av_screen_sharing_needs_a_live" = "Для демонстрации экрана нужно активное подключение.";
 "qro_av_screenshot_demo_invitation_accepted_injected" = "Демо: скриншот — приглашение принято (внедрено, без подключения к Telegram)";
 "qro_av_screenshot_demo_invitation_declined_injected" = "Демо: скриншот — приглашение отклонено (внедрено, без подключения к Telegram)";
-"qro_av_screenshot_demo_invitation_sent_injected" = "Демо: скриншот — приглашение отправлено (внедрено, без подключения к Telegram)";
 "qro_av_screenshot_demo_left_the_voice" = "Демо: скриншот — выход из голосового чата";
 "qro_av_screenshot_demo_participant_banned_injected" = "Демо: скриншот — участник заблокирован (внедрено, без подключения к Telegram)";
 "qro_av_screenshot_demo_rejoined" = "Демо: скриншот — повторный вход в голосовой чат";

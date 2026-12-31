@@ -673,3 +673,24 @@ fn sections_keep_the_card_and_boxes_stand_inside_it(cx: &mut TestAppContext) {
     let off = editor.center().y - (window.height + bar) / 2.;
     assert!(off.abs() <= px(1.), "off by {off:?}");
 }
+
+#[gpui_kit::test]
+fn the_camera_strip_rises_across_the_whole_photo(cx: &mut TestAppContext) {
+    let (app, _, mut vcx) = new_app(cx, 1100.);
+    let vcx = &mut vcx;
+    app.update(vcx, |app, cx| {
+        app.open_settings(None, cx);
+        cx.notify();
+    });
+    frames(vcx);
+    let bounds =
+        |vcx: &mut VisualTestContext, selector| vcx.debug_bounds(selector).expect(selector);
+    let photo = bounds(vcx, "settings-profile-avatar");
+    let camera = bounds(vcx, "settings-profile-avatar-camera");
+    assert_eq!(camera.top(), photo.bottom(), "hidden below the photo");
+    vcx.simulate_mouse_move(photo.center(), None, Default::default());
+    frames(vcx);
+    let camera = bounds(vcx, "settings-profile-avatar-camera");
+    assert_eq!(camera.size.width, photo.size.width);
+    assert_eq!(camera.bottom(), photo.bottom());
+}

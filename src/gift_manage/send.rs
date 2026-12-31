@@ -176,6 +176,9 @@ pub struct PremiumGiftOption {
     pub amount: i64,
     pub star_count: i64,
     pub discount_percentage: i32,
+    /// Telegram's own picture of a gift this long.
+    pub sticker: Option<StickerContent>,
+    pub files: Vec<ParsedFile>,
 }
 
 impl PremiumGiftOption {
@@ -197,12 +200,17 @@ pub fn parse_premium_gift_options(value: &Value) -> Vec<PremiumGiftOption> {
         .and_then(Value::as_array)
         .map(|rows| {
             rows.iter()
-                .map(|o| PremiumGiftOption {
-                    month_count: int(o.get("month_count")) as i32,
-                    currency: text(o, "currency"),
-                    amount: int(o.get("amount")),
-                    star_count: int(o.get("star_count")),
-                    discount_percentage: int(o.get("discount_percentage")) as i32,
+                .map(|o| {
+                    let (sticker, files) = crate::premium_hub::parse_gift_sticker(o.get("sticker"));
+                    PremiumGiftOption {
+                        month_count: int(o.get("month_count")) as i32,
+                        currency: text(o, "currency"),
+                        amount: int(o.get("amount")),
+                        star_count: int(o.get("star_count")),
+                        discount_percentage: int(o.get("discount_percentage")) as i32,
+                        sticker,
+                        files,
+                    }
                 })
                 .filter(|o| o.month_count > 0)
                 .collect()

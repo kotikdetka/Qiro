@@ -59,11 +59,12 @@ fn parse_embedded(api_id: Option<&str>, api_hash: Option<&str>) -> Option<Telegr
     finish(api_id, api_hash)
 }
 
-/// Prefer process env; fill missing values from `.env` / `qiro.local.env` under
-/// `CARGO_MANIFEST_DIR` and the process current directory. When that yields no
-/// complete pair, use the credentials embedded at build time (release builds only).
+/// Prefer process env, then the credentials embedded at build time (release
+/// builds only). A build without them fills missing values from `.env` /
+/// `qiro.local.env` under `CARGO_MANIFEST_DIR` and the process current
+/// directory; a release never reads those, so a planted file changes nothing.
 pub fn load() -> Option<TelegramCredentials> {
-    load_runtime().or_else(embedded)
+    load_from_env().or_else(embedded).or_else(load_runtime)
 }
 
 fn load_runtime() -> Option<TelegramCredentials> {

@@ -80,7 +80,7 @@ jobs:
     # deploys from main only (docs/decisions/release-secrets.md).
     environment: ${{ github.ref == 'refs/heads/main' && 'build-credentials' || '' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
       - id: v
@@ -192,10 +192,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: archive LGPL sources
         run: bash scripts/release-lgpl-sources.sh dist/sources
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: qiro-lgpl-sources
           path: dist/sources/*
@@ -230,27 +230,27 @@ jobs:
       PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
       SKIP_MACOS: ${{ inputs.skip_macos && 'true' || 'false' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: ${{ !inputs.skip_macos }}
         with:
           name: qiro-macos-aarch64
           path: in/macos
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: qiro-linux-x86_64-bundle
           path: in/linux-x86_64
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: qiro-linux-aarch64-bundle
           path: in/linux-aarch64
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: qiro-windows-x86_64
           path: in/windows
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: qiro-lgpl-sources
           path: in/sources
@@ -362,7 +362,7 @@ jobs:
           [ "$sources" -ge 1 ] || { echo "::error::no LGPL source archives"; exit 1; }
           [ "${#extra[@]}" -eq 0 ] || { echo "::error::unexpected entries in release-out: ${extra[*]}"; exit 1; }
           echo "release files OK: ${#expected[@]} + $sources source archives"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: qiro-release-${{ needs.prepare.outputs.tag }}
           path: |
@@ -373,7 +373,7 @@ jobs:
       # commit; anyone checks it with `gh attestation verify` (SECURITY.md).
       - name: attest the release files
         if: needs.prepare.outputs.publish == 'true'
-        uses: actions/attest-build-provenance@v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: |
             release-out/*

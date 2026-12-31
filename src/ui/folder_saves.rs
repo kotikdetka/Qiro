@@ -95,7 +95,7 @@ fn run_copy_with_default(
             }
             qiro::media_viewer::save_file_in_dir_as(source, &dir, &name)
         }
-        SaveTarget::Exact(dest) => std::fs::copy(source, &dest).map(|_| dest),
+        SaveTarget::Exact(dest) => qiro::internet_mark::save_copy(source, dest),
     };
     match copied {
         Ok(dest) => CopyOutcome::Saved {

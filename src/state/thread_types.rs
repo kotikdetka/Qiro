@@ -168,6 +168,14 @@ impl ThreadView {
         self.chat_id != self.origin_chat_id
     }
 
+    /// The chat and message `getMessageThreadHistory` is asked for: the
+    /// thread's own root, never the channel post. Asked through a post whose
+    /// thread TDLib did not keep (album comments), it looks the thread up
+    /// again until its tries run out and answers 500.
+    pub(crate) fn history_source(&self) -> (ChatId, MessageId) {
+        (self.chat_id, MessageId(self.thread_id))
+    }
+
     /// The rows in chronological order. The root post joins the rows once
     /// the replies are loaded down to it; until then it stays in the
     /// pinned bar, so older pages prepend to the list cleanly.

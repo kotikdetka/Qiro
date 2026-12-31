@@ -208,19 +208,21 @@ pub(in crate::ui) fn thumbed_document_chip(
                 )
                 .child(div().text_xs().opacity(0.7).child(status))
                 .child(
-                    div()
-                        .id(("doc-action", row_id))
-                        .role(gpui_kit::Role::Button)
-                        .aria_label(link_label)
-                        .tab_index(0)
-                        .cursor_pointer()
-                        .mt_1()
-                        .text_sm()
-                        .font_semibold()
-                        .text_color(link_color)
-                        .hover(|style| style.underline())
-                        .child(link_label)
-                        .on_click(cx.listener(move |this, _, _, cx| link_action(this, cx))),
+                    div().pr(room.time()).child(
+                        div()
+                            .id(("doc-action", row_id))
+                            .role(gpui_kit::Role::Button)
+                            .aria_label(link_label)
+                            .tab_index(0)
+                            .cursor_pointer()
+                            .mt_1()
+                            .text_sm()
+                            .font_semibold()
+                            .text_color(link_color)
+                            .hover(|style| style.underline())
+                            .child(link_label)
+                            .on_click(cx.listener(move |this, _, _, cx| link_action(this, cx))),
+                    ),
                 ),
         )
         .into_any_element()

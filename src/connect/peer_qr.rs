@@ -5,6 +5,7 @@ use super::*;
 use crate::ids::{FileId, RequestId};
 use crate::peer_qr::free::FreeRequest;
 use crate::peer_qr::link::{OwnLinkView, UserLinkFetch};
+use crate::peer_qr::looks::LookGift;
 use crate::peer_qr::requests::{GiftsOwner, get_share_theme_gifts, set_profile_share_theme};
 use crate::peer_qr::state::QrPeer;
 use crate::peer_qr::theme::{ThemeChoice, ThemeOwner, can_save};
@@ -38,6 +39,29 @@ impl<S: JsonSender> ConnectDriver<S> {
             return Err(err);
         }
         Ok(())
+    }
+
+    /// The stickers of a gift kept as a profile screenshot background.
+    pub fn fetch_look_gift(&mut self, slug: &str) -> Result<(), ConnectSendError> {
+        if slug.is_empty() || !self.chats_path_active() {
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        let extra = self
+            .session
+            .request(RequestPurpose::GetProfileLookGift, None);
+        self.session.users_state.peer_qr.looks.gift = LookGift::Loading(extra);
+        let request = crate::telegram::requests_payments::get_marketplace_gift(extra, slug);
+        if let Err(err) = self.send_json_request(extra, &request) {
+            self.session.users_state.peer_qr.looks.gift = LookGift::Idle;
+            return Err(err);
+        }
+        Ok(())
+    }
+
+    /// The premium emoji of the background, looked up by id.
+    pub fn resolve_theme_emoji(&mut self, ids: Vec<i64>) {
+        let ids = self.session.unresolved_custom_emoji_ids(ids);
+        let _ = self.lookup_custom_emoji(&ids);
     }
 
     /// `peer`'s full info, which carries its saved theme. Asked for each

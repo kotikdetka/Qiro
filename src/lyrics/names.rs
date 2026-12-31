@@ -60,6 +60,18 @@ const TAILS: [&str; 8] = [
     "nightcore",
     "ремастер",
 ];
+/// Another recording of the song, with other words or times.
+#[cfg(feature = "ui")]
+const VERSIONS: [&str; 8] = [
+    "remix",
+    "ремикс",
+    "live",
+    "cover",
+    "кавер",
+    "mix",
+    "edit",
+    "translation",
+];
 const SITES: [&str; 7] = [".ru", ".net", ".com", ".org", ".me", ".fm", "www."];
 const FILES: [&str; 8] = [
     ".mp3", ".flac", ".m4a", ".ogg", ".wav", ".opus", ".aac", ".wma",
@@ -98,6 +110,39 @@ pub(super) fn known(ours: &[Name], title: &str, artist: &str) -> bool {
         (plain(&name.title) == plain(&title) && alike(&name.artist, &artist))
             || (plain(&name.artist) == plain(&title) && alike(&name.title, &artist))
     })
+}
+
+/// Whether the answer is `ours`, with a translation after its names:
+/// «Вокруг шум (Noise Around)» by «Каста (Kasta)».
+#[cfg(feature = "ui")]
+pub(super) fn same_song(ours: &Name, title: &str, artist: &str) -> bool {
+    same_title(ours, title) && alike(&ours.artist, artist)
+}
+
+/// Whether the title is ours, but for what is in brackets after it.
+#[cfg(feature = "ui")]
+pub(super) fn same_title(ours: &Name, title: &str) -> bool {
+    let title = clean(title);
+    let bare = title.split(" (").next().unwrap_or(&title);
+    let version = says(&title, &VERSIONS);
+    plain(&title) == plain(&ours.title) || (!version && plain(bare) == plain(&ours.title))
+}
+
+/// LRCLIB's `answer` without the other songs its search brings along: the
+/// text of one would be sung over ours.
+pub(super) fn only_ours(name: &Name, mut answer: serde_json::Value) -> serde_json::Value {
+    if let Some(songs) = answer.as_array_mut() {
+        songs.retain(|song| {
+            let text = |key| song.get(key).and_then(|v| v.as_str()).unwrap_or("");
+            let title = text("trackName");
+            if name.artist.is_empty() {
+                plain(&clean(title)) == plain(&name.title)
+            } else {
+                known(std::slice::from_ref(name), title, text("artistName"))
+            }
+        });
+    }
+    answer
 }
 
 /// The first of several artists; the services search by one name.
@@ -285,6 +330,24 @@ mod tests {
         }
         assert_eq!(lead("A, B"), "A");
         assert_eq!(lead("Кино"), "Кино");
+    }
+
+    #[test]
+    fn a_search_leaves_the_other_songs_out() {
+        let answer = serde_json::json!([
+            { "trackName": "Captain Hook", "artistName": "Miyagi" },
+            { "trackName": "CAPTAIN (Lyrics)", "artistName": "Miyagi, Someone" },
+            { "trackName": "Captain", "artistName": "Other" },
+        ]);
+        let left = |title: &str, artist: &str| {
+            let name = candidates(title, artist).remove(0);
+            only_ours(&name, answer.clone())
+                .as_array()
+                .map_or(0, Vec::len)
+        };
+        assert_eq!(left("Captain", "Miyagi"), 1);
+        assert_eq!(left("Captain", ""), 2, "no artist to tell them apart");
+        assert_eq!(left("Another", "Miyagi"), 0);
     }
 
     #[test]

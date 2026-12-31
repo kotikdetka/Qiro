@@ -26,6 +26,9 @@ pub(in crate::ui) enum PanelMode {
     QuickReply,
     /// Stickers only, rising from the business start page's sticker row.
     StartPageSticker,
+    /// Inside a profile screenshot's box, picking the emoji of its
+    /// background: every emoji and pack, on the box's own colors.
+    ProfileBackground,
     /// Picking a reaction for a message (tdesktop's expanded reaction
     /// selector), anchored where the message menu was.
     Reaction(ReactionTarget),
@@ -40,6 +43,7 @@ pub(super) enum PanelUse {
     Compose,
     Reaction,
     Status,
+    Background,
 }
 
 impl PanelMode {
@@ -66,6 +70,11 @@ impl MediaPanel {
     /// The panel is open for the business start page's sticker.
     pub(in crate::ui) fn for_start_page_sticker(&self) -> bool {
         self.panel_mode == PanelMode::StartPageSticker
+    }
+
+    /// The panel is open in a profile screenshot's box.
+    pub(in crate::ui) fn for_profile_background(&self) -> bool {
+        self.panel_mode == PanelMode::ProfileBackground
     }
 
     /// Composing, on the emoji tab: all the send box shows of the panel.
@@ -99,6 +108,7 @@ impl MediaPanel {
             | PanelMode::GroupTitle
             | PanelMode::QuickReply
             | PanelMode::StartPageSticker => PanelUse::Compose,
+            PanelMode::ProfileBackground => PanelUse::Background,
         }
     }
 
@@ -111,7 +121,8 @@ impl MediaPanel {
             | PanelMode::Compose
             | PanelMode::GroupTitle
             | PanelMode::QuickReply
-            | PanelMode::StartPageSticker => None,
+            | PanelMode::StartPageSticker
+            | PanelMode::ProfileBackground => None,
         }
     }
 }

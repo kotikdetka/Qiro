@@ -99,26 +99,44 @@ impl Session {
         promoted: &[i64],
         query: &str,
     ) -> AddPeopleView {
+        let leading: Vec<i64> = std::iter::once(peer)
+            .chain(promoted.iter().copied())
+            .collect();
+        self.people_view(&leading, &[peer], &[], picked, query)
+    }
+
+    /// Your contacts and the people the server found for `query`, without
+    /// the `hidden` ones. `leading` stand on top even when they are not
+    /// contacts; those `already` in the call are checked and disabled.
+    pub(super) fn people_view(
+        &self,
+        leading: &[i64],
+        already: &[i64],
+        hidden: &[i64],
+        picked: &[i64],
+        query: &str,
+    ) -> AddPeopleView {
         let query = query.trim();
         let row = |user_id: i64, name: String, status: String| AddPeopleRow {
             user_id,
             name,
             status,
-            already_in: user_id == peer,
-            checked: user_id == peer || picked.contains(&user_id),
+            already_in: already.contains(&user_id),
+            checked: already.contains(&user_id) || picked.contains(&user_id),
         };
+        let offered = |user_id: i64| !hidden.contains(&user_id) && self.can_add_to_call(user_id);
         let contacts: Vec<ContactRow> = self
             .contact_rows()
             .into_iter()
-            .filter(|contact| self.can_add_to_call(contact.user_id))
+            .filter(|contact| offered(contact.user_id))
             .collect();
         // Outside your contacts but in the list: the other side, already
         // in the call, then the people picked from a search.
         let mut extra: Vec<i64> = Vec::new();
-        for user_id in std::iter::once(&peer).chain(promoted) {
+        for user_id in leading {
             if !contacts.iter().any(|c| c.user_id == *user_id)
                 && !extra.contains(user_id)
-                && self.can_add_to_call(*user_id)
+                && offered(*user_id)
             {
                 extra.push(*user_id);
             }
@@ -159,7 +177,7 @@ impl Session {
                 else {
                     continue;
                 };
-                if self.can_add_to_call(user.id)
+                if offered(user.id)
                     && !listed(user.id)
                     && !global.iter().any(|r| r.user_id == user.id)
                 {
@@ -199,7 +217,7 @@ impl Session {
 
     /// The peer list's search (tdesktop `PeerData::fillNames`): every
     /// word of the query starts a word of the name or the username.
-    fn person_matches(&self, user_id: i64, name: &str, query: &str) -> bool {
+    pub(super) fn person_matches(&self, user_id: i64, name: &str, query: &str) -> bool {
         let username = self
             .users
             .get(&user_id)
@@ -210,7 +228,7 @@ impl Session {
 
     /// tdesktop `ConfInviteController::createRow`: not you, a bot,
     /// Telegram's service account or a deleted account.
-    fn can_add_to_call(&self, user_id: i64) -> bool {
+    pub(super) fn can_add_to_call(&self, user_id: i64) -> bool {
         Some(user_id) != self.my_user_id
             && user_id != SERVICE_USER
             && self

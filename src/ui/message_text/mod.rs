@@ -6,7 +6,6 @@ use super::message_media::{file_is_downloading, photo_display_path};
 use super::pressable::PressableDiv;
 use super::sticker_player::StickerView;
 use super::*;
-use gpui_kit::component::avatar::Avatar;
 use gpui_kit::component::button::*;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
@@ -277,26 +276,33 @@ pub(super) fn message_footer_meta(meta: &FooterMeta) -> Option<AnyElement> {
     )
 }
 
-/// kit Phase 4: kit `Avatar` — photo when available, otherwise the kit's
-/// initials + theme fallback colors. Shared by the message avatar slot
+/// kit Phase 4: kit `Avatar` — photo when available (its clip plays when
+/// it is a video, `playing_avatar`), otherwise the kit's initials + theme fallback colors. Shared by the message avatar slot
 /// and the `initials_avatar` / `chat_avatar` helpers below.
 pub(super) fn kit_avatar_element(
     name: &str,
     photo: Option<&std::path::Path>,
     size: Pixels,
 ) -> AnyElement {
-    if let Some(path) = photo {
-        return Avatar::new()
-            .name(name)
-            .with_size(size)
-            // Decoded at the drawn size, not the file's (`image_budget`).
-            .src(super::image_budget::sized_image(
-                super::image_budget::SizedSource::Path(std::sync::Arc::from(path)),
-                size,
-            ))
-            .into_any_element();
+    match photo {
+        Some(path) => super::playing_avatar::avatar(name, path, size),
+        None => initials_circle(name, size),
     }
-    initials_circle(name, size)
+}
+
+/// [`kit_avatar_element`] that never plays a video photo: for the places
+/// that draw the clip over it themselves.
+pub(super) fn kit_still_avatar(
+    name: &str,
+    photo: Option<&std::path::Path>,
+    size: Pixels,
+) -> AnyElement {
+    match photo {
+        Some(path) => {
+            super::playing_avatar::still_avatar(name, path.into(), size).into_any_element()
+        }
+        None => initials_circle(name, size),
+    }
 }
 
 /// Initials fallback avatar (tdesktop `EmptyUserpic`): a top-to-bottom
@@ -356,7 +362,7 @@ pub(super) fn message_chrome(
             } else {
                 super::userpic_videos::UserpicFrame::over(
                     avatar.video.as_ref(),
-                    kit_avatar_element(&avatar.name, avatar.photo.as_deref(), px(32.)),
+                    kit_still_avatar(&avatar.name, avatar.photo.as_deref(), px(32.)),
                     32.,
                 )
             }

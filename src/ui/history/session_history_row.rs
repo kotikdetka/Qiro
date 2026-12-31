@@ -158,6 +158,32 @@ pub(in crate::ui) fn session_history_row(
     // Telegram Desktop widens a picture to its caption's longest line (the
     // time's skip block included when the caption ends the bubble).
     let info_width = footer_meta.reserve(footer_reserve(message.is_outgoing));
+    // A file, song or voice message with nothing under its status line has
+    // the time on that line (`Document::countOptimalSize`).
+    let time_on_status = message.ephemeral.is_none()
+        && match &message.content {
+            MessageContent::VoiceNote(note) => {
+                note.caption.is_empty()
+                    && !transcription_shown(&note.transcription)
+                    && seek_bar.as_ref().is_some_and(|bar| bar.error.is_none())
+            }
+            // The playing song's line is under its status.
+            MessageContent::Audio(audio) => {
+                audio.caption.is_empty()
+                    && seek_bar
+                        .as_ref()
+                        .is_some_and(|bar| bar.error.is_none() && bar.slider.is_none())
+            }
+            MessageContent::Document(doc) => {
+                doc.caption.is_empty() && !qiro::media_viewer::shows_as_photo(doc)
+            }
+            _ => false,
+        };
+    let file_room = if time_on_status {
+        room.with_time(f32::from(info_width).ceil() as i32)
+    } else {
+        room
+    };
     let mut reply_bar_el = (!is_round)
         .then(|| row_reply_bar(message, session, media_roots, cx))
         .flatten();
@@ -312,7 +338,7 @@ pub(in crate::ui) fn session_history_row(
                 .filter(|s| s.media.downloads.is_user(doc.file_id.0))
                 .map(|s| s.media.downloads.is_paused(doc.file_id.0)),
             DocOrigin::Message(message.chat_id, message.id),
-            room,
+            file_room,
             cx,
         )),
         MessageContent::Sticker(sticker) => Some(crate::ui::send_fly::wrap(
@@ -363,7 +389,7 @@ pub(in crate::ui) fn session_history_row(
                 downloading,
                 media_roots,
                 seek_bar,
-                room,
+                file_room,
                 cx,
             )
         }),
@@ -961,7 +987,7 @@ pub(in crate::ui) fn session_history_row(
     session_bubble_quoted(
         message.chat_id,
         message.id.0 as u64,
-        chrome(caption_reserved),
+        chrome(caption_reserved || (time_on_status && reserve_footer)),
         String::new(),
         message.is_outgoing,
         extra,

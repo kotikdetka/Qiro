@@ -94,6 +94,51 @@ fn switching_sets_draws_emoji_from_sprites(cx: &mut TestAppContext) {
     assert!(emoji_sprites::pieces("hi 😀").is_none());
 }
 
+struct PlainName;
+
+impl gpui_kit::Render for PlainName {
+    fn render(
+        &mut self,
+        _: &mut gpui_kit::Window,
+        _: &mut gpui_kit::Context<Self>,
+    ) -> impl gpui_kit::IntoElement {
+        use gpui_kit::ParentElement;
+        gpui_kit::div().child("hi 😀")
+    }
+}
+
+/// A name is plain text, not split into pieces: its emoji still come from the
+/// chosen set, and from the system font when that is the choice.
+#[gpui_kit::test]
+fn an_emoji_in_plain_text_is_a_picture_of_the_set(cx: &mut TestAppContext) {
+    use gpui_kit::test::TestWindowExt;
+    let (app, mut vcx) = new_app(cx);
+    vcx.update(|_, cx| emoji_sprites::install_in_text(cx));
+    app.update(&mut vcx, |app, cx| {
+        app.choose_emoji_set(EmojiSetId::Noto, cx)
+    });
+    vcx.run_until_parked();
+    // The first ask decodes the sheet.
+    let _ = emoji_sprites::pieces("hi 😀");
+    vcx.run_until_parked();
+    let handle = vcx.open_window(size(px(200.), px(100.)), |_, _| PlainName);
+    let mut name = VisualTestContext::from_window(handle.into(), &vcx);
+    let mut pictures = || {
+        name.update(|window, cx| {
+            window.refresh();
+            window.render_frame(cx);
+            window.rendered_scene().polychrome_sprites.len()
+        })
+    };
+    assert_eq!(pictures(), 1);
+
+    app.update(&mut vcx, |app, cx| {
+        app.choose_emoji_set(EmojiSetId::System, cx)
+    });
+    vcx.run_until_parked();
+    assert_eq!(pictures(), 0, "the test font has no emoji of its own");
+}
+
 /// Sweep 09-X043: any new choice replaces the stage, which stops a download
 /// in flight, so a download that lands later cannot switch away from the
 /// set the user picked last.

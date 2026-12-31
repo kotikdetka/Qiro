@@ -556,7 +556,7 @@ impl Refusal {
         match self {
             Self::SignedDifferently => crate::lang::tr(keys::Q_OPS_UPDATE_SIGNED_DIFFERENTLY),
             Self::Invalid => crate::lang::tr(keys::Q_OPS_UPDATE_FAILED_VERIFICATION),
-            Self::Probe => "The downloaded binary failed its version check. Nothing was installed.",
+            Self::Probe => crate::lang::tr(keys::Q_OPS_UPDATE_FAILED_VERSION_CHECK),
         }
     }
 }

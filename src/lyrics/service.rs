@@ -1,5 +1,6 @@
 //! Asking the services for a song's lyrics, and keeping their answers.
 
+use super::more;
 use super::names::{self, Name};
 use super::{Lyrics, parse_words, pick, verses, written_in_verses};
 use std::path::Path;
@@ -11,16 +12,17 @@ const WORDS: &str = "https://api.lrcmux.dev/get";
 /// Songs whose lyrics are kept on disk.
 const KEEP: usize = 500;
 /// Two files of one song differ in length by no more.
-const SAME_SECS: f64 = 3.;
+pub(super) const SAME_SECS: f64 = 3.;
 
 /// A song's lyrics on disk, for a recording this long.
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Kept {
     seconds: f64,
     lyrics: Lyrics,
-    /// Its verses were looked for; not so in files of earlier versions.
+    /// Another song's text was kept out; not so in files of earlier
+    /// versions, which are asked for again.
     #[serde(default)]
-    verses: bool,
+    ours: bool,
 }
 
 /// The best answer so far, told as soon as it comes.
@@ -99,7 +101,8 @@ fn rank(lyrics: &Lyrics) -> u8 {
 }
 
 /// The lyrics of `title` by `artist`: kept under `root` from before, or
-/// from the services, all asked at once. `early` hears each answer better
+/// from the services, LRCLIB and lrcmux at once and then, for a song they do
+/// not know, the two of `more`. `early` hears each answer better
 /// than the last as it comes, the final one too. Blocking: run it off the
 /// UI thread. `Ok(None)`: the song has no lyrics there.
 pub fn fetch(
@@ -118,19 +121,13 @@ pub fn fetch(
     let kept = path
         .as_deref()
         .and_then(read_kept)
-        .filter(|kept| (kept.seconds - seconds).abs() <= SAME_SECS);
-    if let Some(kept) = &kept {
-        if kept.verses {
-            return Ok(Some(kept.lyrics.clone()));
-        }
-        early(&kept.lyrics);
+        .filter(|kept| kept.ours && (kept.seconds - seconds).abs() <= SAME_SECS);
+    if let Some(kept) = kept {
+        return Ok(Some(kept.lyrics));
     }
     let names = names::candidates(title, artist);
     let best = Best {
-        found: Mutex::new(Found {
-            lyrics: kept.map(|kept| kept.lyrics),
-            verses: Vec::new(),
-        }),
+        found: Mutex::default(),
         tell: early,
     };
     let (words, lines) = std::thread::scope(|scope| {
@@ -141,31 +138,33 @@ pub fn fetch(
             .collect();
         let gone = |_| Err("lyrics: a request panicked".to_string());
         let words = words.join().unwrap_or_else(gone);
-        let lines: Result<Vec<()>, String> = lines
+        let lines: Result<(), String> = lines
             .into_iter()
             .map(|asked| asked.join().unwrap_or_else(gone))
             .collect();
         (words, lines)
     });
+    let more = ask_more(&names, seconds, &best);
     let found = best
         .found
         .into_inner()
         .unwrap_or_else(PoisonError::into_inner);
     let Some(mut lyrics) = found.divided() else {
-        return lines.map(|_| None);
+        return lines.and(more).map(|()| None);
     };
     let texts = lyrics.lines.iter().map(|line| line.text.as_str());
     if lyrics.synced && !verses::has_verses(texts) {
         lyrics.lines = verses::by_pauses(lyrics.lines);
     }
     // Kept only when no service may have something better.
-    if ((rank(&lyrics) == 2 && !found.verses.is_empty()) || (words.is_ok() && lines.is_ok()))
+    if ((rank(&lyrics) == 2 && !found.verses.is_empty())
+        || (words.is_ok() && lines.is_ok() && more.is_ok()))
         && let Some(path) = path
     {
         let kept = Kept {
             seconds,
             lyrics,
-            verses: true,
+            ours: true,
         };
         crate::speech::keep_json(&path, &kept, KEEP);
         return Ok(Some(kept.lyrics));
@@ -199,6 +198,28 @@ fn ask_words(names: &[Name], seconds: f64, best: &Best) -> Result<(), String> {
     Ok(())
 }
 
+/// Timed lines when there are none yet, and a text when there is none at all.
+fn ask_more(names: &[Name], seconds: f64, best: &Best) -> Result<(), String> {
+    let known = best.found().lyrics.is_some();
+    std::thread::scope(|scope| {
+        let text = (!known).then(|| scope.spawn(|| more::genius(names)));
+        let timed = if best.timed() {
+            Ok(None)
+        } else {
+            more::netease(names, seconds)
+        };
+        let gone = |_| Err("lyrics: a request panicked".to_string());
+        let text = text.map_or(Ok(None), |asked| asked.join().unwrap_or_else(gone));
+        for lyrics in [&timed, &text]
+            .into_iter()
+            .filter_map(|got| got.as_ref().ok()?.clone())
+        {
+            best.offer(lyrics);
+        }
+        timed.and(text).map(|_| ())
+    })
+}
+
 /// The exact song first: that answer is a tenth of a search's.
 fn ask_lines(name: &Name, seconds: f64, best: &Best) -> Result<(), String> {
     let wait = Duration::from_secs(8);
@@ -226,6 +247,7 @@ fn ask_lines(name: &Name, seconds: f64, best: &Best) -> Result<(), String> {
         query.push(("artist_name", names::lead(&name.artist)));
     }
     if let Some(answer) = ask(&format!("{LINES}/search"), &query, wait)? {
+        let answer = names::only_ours(name, answer);
         best.offer_verses(&answer);
         if let Some(lyrics) = pick(&answer, seconds) {
             best.offer(lyrics);
@@ -234,13 +256,27 @@ fn ask_lines(name: &Name, seconds: f64, best: &Best) -> Result<(), String> {
     Ok(())
 }
 
-/// One request; `None` when the service does not know the song. The
-/// connections are kept: a new one takes longer than the answer.
-fn ask(
+/// One request; `None` when the service does not know the song.
+pub(super) fn ask(
     url: &str,
     query: &[(&str, &str)],
     wait: Duration,
 ) -> Result<Option<serde_json::Value>, String> {
+    let Some(body) = ask_text(url, query, wait)? else {
+        return Ok(None);
+    };
+    serde_json::from_slice(&body)
+        .map(Some)
+        .map_err(|e| e.to_string())
+}
+
+/// The answer as it came. The connections are kept: a new one takes longer
+/// than the answer.
+pub(super) fn ask_text(
+    url: &str,
+    query: &[(&str, &str)],
+    wait: Duration,
+) -> Result<Option<Vec<u8>>, String> {
     use std::io::Read;
 
     /// The answers are a few kilobytes a song; more is not lyrics.
@@ -278,9 +314,7 @@ fn ask(
         .take(MAX_BYTES)
         .read_to_end(&mut body)
         .map_err(|e| e.to_string())?;
-    serde_json::from_slice(&body)
-        .map(Some)
-        .map_err(|e| e.to_string())
+    Ok(Some(body))
 }
 
 #[cfg(test)]
@@ -340,7 +374,7 @@ mod tests {
         let kept = Kept {
             seconds: 180.,
             lyrics: lyrics(true, true),
-            verses: true,
+            ours: true,
         };
         crate::speech::keep_json(&path, &kept, KEEP);
         let got = fetch(Some(&root), "Song", "Someone", 181.4, &|_| {});
@@ -358,6 +392,9 @@ mod tests {
             ("Кино - Группа крови (slowed + reverb)", "x", 340.),
             ("01. Queen - Bohemian Rhapsody [HD]", "", 354.),
             ("Blinding Lights", "The Weeknd", 200.),
+            ("Cadillac", "Моргенштерн", 177.),
+            ("Вокруг шум", "Каста", 225.),
+            ("Групи", "OG Buda", 174.),
         ] {
             let at = std::time::Instant::now();
             let got = fetch(None, title, artist, seconds, &|lyrics| {

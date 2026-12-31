@@ -238,8 +238,9 @@ impl<S: JsonSender> ConnectDriver<S> {
         // from a previous attempt must not linger into this one.
         self.session.groups.begin_member_add(chat_id.0);
         // Basic groups need one `addChatMember` per user; supergroups and
-        // channels take a single bulk `addChatMembers`.
-        let mut first_extra = None;
+        // channels take a single bulk `addChatMembers`. The last request
+        // is handed back: its answer is the last to come.
+        let mut last_extra = None;
         if is_basic_group {
             for (index, user_id) in user_ids.iter().enumerate() {
                 let req_extra = self.session.request(purpose, Some(chat_id));
@@ -248,7 +249,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                     req_extra,
                     &add_chat_member(req_extra, chat_id.0, *user_id),
                 ) {
-                    if first_extra.is_none() {
+                    if last_extra.is_none() {
                         return Err(err);
                     }
                     // The users not sent count as failed to add, so the
@@ -258,9 +259,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                     self.session.groups.add_members_unsent(chat_id.0, unsent);
                     break;
                 }
-                if first_extra.is_none() {
-                    first_extra = Some(req_extra);
-                }
+                last_extra = Some(req_extra);
             }
         } else {
             let extra = self.session.request(purpose, Some(chat_id));
@@ -269,9 +268,9 @@ impl<S: JsonSender> ConnectDriver<S> {
                 extra,
                 &add_chat_members(extra, chat_id.0, user_ids),
             )?;
-            first_extra = Some(extra);
+            last_extra = Some(extra);
         }
-        Ok(first_extra)
+        Ok(last_extra)
     }
 
     /// Slice G1: restrict a member (`chatMemberStatusRestricted`, schema

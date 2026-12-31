@@ -57,9 +57,7 @@ impl QiroApp {
             return true;
         }
         if self.invite_open() {
-            self.close_call_box();
-            self.close_conference_link();
-            cx.notify();
+            self.close_group_call_invite(cx);
             return true;
         }
         false

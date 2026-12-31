@@ -308,6 +308,11 @@ impl QiroApp {
                     dialog.photo_note = Some(text.into());
                 }
             }
+            PhotoTarget::Bot(_) => {
+                if let Some(edit) = self.dialogs.bot_edit_dialog.as_mut() {
+                    edit.photo_note = Some(text.into());
+                }
+            }
             PhotoTarget::Profile => self.set_note(StatusNote::error(text)),
         }
         cx.notify();

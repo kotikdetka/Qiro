@@ -1,6 +1,6 @@
-//! Video userpics beside messages and in the chat list, after tdesktop's
-//! `Dialogs::Ui::VideoUserpic` (dialogs_video_userpic.cpp): a Premium
-//! user's video photo plays its small clip, muted and looping from the
+//! The players of video userpics, after tdesktop's
+//! `Dialogs::Ui::VideoUserpic` (dialogs_video_userpic.cpp): a video photo
+//! plays its small clip, muted and looping from the
 //! start, in place of the still userpic, which shows until the first
 //! picture is decoded.
 //!
@@ -28,6 +28,10 @@
 //!   sound is over its chat (tdesktop passes
 //!   `isGifPausedAtLeastFor(GifPauseReason::Any)`, per window, as
 //!   `paused`).
+//! - An avatar outside those lists ([`Surface::Anywhere`],
+//!   `playing_avatar`) has no passes: it plays once painted, and the timer's
+//!   sweep drops it when it is no longer drawn. Dialogs and menus have
+//!   avatars of their own, so nothing over the chat holds these.
 //!
 //! The state sits in one `RefCell`; every borrow is one short scope, and
 //! no player call (each reaches the backend) is made while it is held.
@@ -51,6 +55,8 @@ pub(super) enum Surface {
     History(Option<ChatId>),
     /// Chat list rows.
     ChatList,
+    /// An avatar of this many points in any other place.
+    Anywhere(u32),
 }
 
 impl Surface {
@@ -58,12 +64,12 @@ impl Surface {
     fn window(self) -> Option<ChatId> {
         match self {
             Surface::History(window) => window,
-            Surface::ChatList => None,
+            Surface::ChatList | Surface::Anywhere(_) => None,
         }
     }
 }
 
-/// `(surface, user id)`.
+/// `(surface, user or chat id)`.
 pub(super) type Key = (Surface, i64);
 
 /// Players holding a decoder at most, every surface together: a tall
@@ -209,7 +215,11 @@ struct State {
 impl State {
     /// Whether the players of `surface` hold still.
     fn held(&self, surface: Surface) -> bool {
-        self.inactive || self.covered.contains(&surface.window())
+        let covered = match surface {
+            Surface::Anywhere(_) => false,
+            _ => self.covered.contains(&surface.window()),
+        };
+        self.inactive || covered
     }
 
     fn pass(&self, surface: Surface) -> u64 {
@@ -517,6 +527,52 @@ impl UserpicVideos {
         Some(player)
     }
 
+    /// [`Self::frame`] for a [`Surface::Anywhere`] avatar being drawn: it
+    /// plays once this frame painted it in view.
+    pub(super) fn frame_anywhere(
+        self: &Rc<Self>,
+        key: Key,
+        clip: FileId,
+        size: f32,
+        path: PathBuf,
+        cx: &mut App,
+    ) -> Option<VideoPlayer> {
+        // One another player put to sleep opens afresh.
+        let asleep = self.with(|state| {
+            let asleep = state.slots.get(&key)?.stage.is_asleep();
+            asleep.then(|| state.slots.remove(&key)).flatten()
+        });
+        drop(asleep);
+        let player = self.frame(key, clip, size, || Some(path), cx)?;
+        let waits = self
+            .with(|state| Some(state.slots.get(&key)?.stage != SlotStage::InView))
+            .flatten()
+            .unwrap_or(false);
+        if waits {
+            let videos = self.clone();
+            cx.defer(move |cx| videos.play_painted(key, cx));
+        }
+        Some(player)
+    }
+
+    /// Play `key`'s clip if the frame just drawn painted it in view. The
+    /// sweep's mark stays, so the timer counts that paint too.
+    fn play_painted(self: &Rc<Self>, key: Key, cx: &mut App) {
+        let play = self
+            .with(|state| {
+                let held = state.held(key.0);
+                let slot = state.slots.get_mut(&key)?;
+                if slot.stage.is_asleep() || slot.player.shown_count() <= slot.shown_mark {
+                    return None;
+                }
+                slot.stage = SlotStage::InView;
+                Some((slot.player.clone(), !held))
+            })
+            .flatten();
+        settle(play.into_iter().collect());
+        self.arm_timer(cx);
+    }
+
     /// The current player of a playing userpic, for its layer.
     pub(super) fn current(&self, key: Key) -> Option<VideoPlayer> {
         self.with(|state| state.slots.get(&key).map(|slot| slot.player.clone()))?
@@ -602,10 +658,11 @@ impl UserpicVideos {
             .into_iter()
             .map(|(key, player, mark)| (key, player.shown_count(), mark))
             .collect();
-        let Some((commands, sleepers, revive)) = self.with(|state| {
+        let Some((commands, sleepers, revive, gone)) = self.with(|state| {
             let mut commands = Vec::new();
             let mut sleepers = Vec::new();
             let mut revive = Vec::new();
+            let mut gone = Vec::new();
             for (key, count, mark) in counts {
                 let held = state.held(key.0);
                 let Some(slot) = state.slots.get_mut(&key) else {
@@ -626,6 +683,10 @@ impl UserpicVideos {
                     OffScreenStep::Release => {
                         slot.stage = SlotStage::Asleep;
                         sleepers.push(slot.player.clone());
+                        // Drawn again, it opens again.
+                        if matches!(key.0, Surface::Anywhere(_)) {
+                            gone.extend(state.slots.remove(&key));
+                        }
                         continue;
                     }
                 }
@@ -634,10 +695,11 @@ impl UserpicVideos {
                     !held && slot.stage == SlotStage::InView,
                 ));
             }
-            (commands, sleepers, revive)
+            (commands, sleepers, revive, gone)
         }) else {
             return;
         };
+        drop(gone);
         settle(commands);
         for player in sleepers {
             player.hibernate();
@@ -671,7 +733,7 @@ impl UserpicVideos {
 
     /// Sweep again in [`RELEASE_AFTER`] while a player is awake, so one
     /// whose surface stopped drawing pauses and sleeps.
-    fn arm_timer(self: &Rc<Self>, cx: &mut App) {
+    pub(super) fn arm_timer(self: &Rc<Self>, cx: &mut App) {
         let now = cx.background_executor().now();
         let wanted = self
             .with(|state| {
@@ -748,7 +810,7 @@ impl UserpicFrame {
         }
     }
 
-    fn picture(player: &VideoPlayer, size: f32) -> AnyElement {
+    pub(super) fn picture(player: &VideoPlayer, size: f32) -> AnyElement {
         div()
             .size(px(size))
             .child(

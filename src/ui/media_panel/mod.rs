@@ -391,7 +391,7 @@ impl QiroApp {
 
     /// Rebuild the rows when what they're made of changed; keeps the
     /// scroll position across rebuilds of the same tab and query.
-    fn sync_media_panel_rows(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn sync_media_panel_rows(&mut self, cx: &mut Context<Self>) {
         let query = self.panel_query(cx);
         // Typing leaves the chosen category (tdesktop hides the strip
         // while the field has text).
@@ -485,7 +485,7 @@ impl QiroApp {
         let mut sections = Vec::new();
         if !query.is_empty() {
             rows.push(PanelRow::Header {
-                label: tr(keys::Q_MISC_SEARCH_RESULTS).into(),
+                label: tr(keys::GROUP_CALL_INVITE_SEARCH_RESULTS).into(),
                 set_id: None,
             });
             // Catalog matches first, then `getKeywordEmojis` matches the
@@ -505,7 +505,19 @@ impl QiroApp {
                     }
                 }
             }
+            let background = self.pickers.media_panel.for_profile_background();
+            let meant: std::collections::HashSet<String> = cells
+                .iter()
+                .filter(|_| background)
+                .filter_map(|cell| match cell {
+                    PanelCell::Emoji(emoji) => Some(emoji.replace('\u{fe0f}', "")),
+                    _ => None,
+                })
+                .collect();
             push_grid(&mut rows, cells, EMOJI_COLS, false);
+            if let Some(session) = self.session().filter(|_| background) {
+                push_custom_packs(&mut rows, &mut sections, session, Some(&meant));
+            }
             return (rows, sections);
         }
         // A chat title takes standard emoji only (tdesktop `PeerTitle`).
@@ -587,7 +599,8 @@ impl QiroApp {
         let category = self.chosen_category_name();
         if !query.is_empty() || category.is_some() {
             rows.push(PanelRow::Header {
-                label: category.unwrap_or_else(|| tr(keys::Q_MISC_SEARCH_RESULTS).into()),
+                label: category
+                    .unwrap_or_else(|| tr(keys::GROUP_CALL_INVITE_SEARCH_RESULTS).into()),
                 set_id: None,
             });
             // The session's results only while they are for this query or
@@ -707,6 +720,7 @@ impl QiroApp {
         let mut need_sets: Vec<i64> = Vec::new();
         let mut need_files: Vec<FileId> = Vec::new();
         let mut need_outlines: Vec<StickerItem> = Vec::new();
+        let inks = self.panel_inks(cx);
         let element = match row {
             PanelRow::Header { label, set_id } => {
                 need_sets.extend(set_id);
@@ -724,7 +738,7 @@ impl QiroApp {
                     .gap_2()
                     .text_xs()
                     .font_semibold()
-                    .text_color(cx.theme().muted_foreground)
+                    .text_color(inks.weak)
                     .when(locked.is_some(), |row| {
                         row.child(Icon::new(gpui_kit::assets::IconName::Lock).xsmall())
                     })
@@ -740,11 +754,11 @@ impl QiroApp {
                     .into_any_element()
             }
             PanelRow::Cells { cells, sticker } => {
-                let mut line = div().flex().px_2();
+                let mut line = div().flex().px(inks.row_inset);
                 for (col, cell) in cells.into_iter().enumerate() {
                     let id = (ix * 16 + col) as u64;
                     line = line.child(match cell {
-                        PanelCell::Emoji(emoji) => self.emoji_cell(id, emoji, cx),
+                        PanelCell::Emoji(emoji) => self.emoji_cell(id, emoji, &inks, cx),
                         PanelCell::Custom {
                             source,
                             ix: item_ix,
@@ -754,7 +768,7 @@ impl QiroApp {
                                     need_files.push(file);
                                 }
                                 let on_screen = self.pickers.media_panel.on_screen.contains(ix);
-                                self.custom_emoji_cell(id, item, on_screen, cx)
+                                self.custom_emoji_cell(id, item, on_screen, &inks, cx)
                             }
                             None => placeholder_cell(EMOJI_CELL, cx),
                         },
@@ -796,72 +810,6 @@ impl QiroApp {
             });
         }
         element
-    }
-
-    fn emoji_cell(&self, id: u64, emoji: SharedString, cx: &mut Context<Self>) -> AnyElement {
-        // A recently used emoji offers "Reset recent emoji" (the list is
-        // local; tdesktop clears it from the same section).
-        let in_recent = self.pickers.media_panel.reaction().is_none()
-            && self.session().is_some_and(|s| {
-                s.settings
-                    .media_prefs
-                    .recent_emoji
-                    .iter()
-                    .any(|e| *e == *emoji)
-            });
-        let owner = cx.entity().downgrade();
-        let this_emoji = emoji.to_string();
-        let cell = div()
-            .id(("panel-emoji", id))
-            .size(px(EMOJI_CELL))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(16.))
-            .cursor_pointer()
-            .text_size(px(26.))
-            .hover(|style| style.bg(cx.theme().accent))
-            .role(gpui_kit::Role::Button)
-            .aria_label(emoji.clone())
-            .on_click(cx.listener({
-                let emoji = emoji.clone();
-                move |this, _, window, cx| this.insert_panel_emoji(emoji.clone(), window, cx)
-            }))
-            .child(
-                super::emoji_sprites::glyph(&emoji, super::emoji_sprites::edge_for(px(26.)))
-                    .unwrap_or_else(|| emoji.clone().into_any_element()),
-            );
-        if !in_recent {
-            return cell.into_any_element();
-        }
-        cell.context_menu(move |menu, _, _| {
-            let reset_owner = owner.clone();
-            let remove_owner = owner.clone();
-            let emoji = this_emoji.clone();
-            menu.item(
-                PopupMenuItem::new(tr(keys::Q_MISC_REMOVE_FROM_RECENT)).on_click(
-                    move |_, _, cx| {
-                        let emoji = emoji.clone();
-                        let _ = remove_owner.update(cx, |this, cx| {
-                            this.set_media_pref(
-                                move |prefs| prefs.recent_emoji.retain(|e| *e != emoji),
-                                cx,
-                            );
-                            this.pickers.media_panel.key = None;
-                            cx.notify();
-                        });
-                    },
-                ),
-            )
-            .item(
-                PopupMenuItem::new(tr(keys::Q_MISC_RESET_RECENT_EMOJI)).on_click(
-                    move |_, _, cx| {
-                        let _ = reset_owner.update(cx, |this, cx| this.reset_recent_emoji(cx));
-                    },
-                ),
-            )
-        })
-        .into_any_element()
     }
 }
 
@@ -971,6 +919,8 @@ fn placeholder_cell(size: f32, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
+mod background;
+use background::PanelInks;
 mod categories;
 mod custom_emoji_cell;
 mod gif_gate;

@@ -283,8 +283,10 @@ pub(in crate::ui) fn apply_ready_video_note(
     let waiting = format!(
         r#"{{"@type":"updateNewMessage","message":{{"id":612,"chat_id":11,"is_outgoing":true,"content":{{"@type":"messageVideoNote","video_note":{{"@type":"videoNote","duration":3,"waveform":"","length":240,"minithumbnail":null,"thumbnail":null,"speech_recognition_result":null,"video":{pending}}},"is_viewed":true,"is_secret":false}}}}}}"#
     );
+    // An answer to the round video: its small picture is a circle.
+    let answer = r#"{"@type":"updateNewMessage","message":{"id":613,"chat_id":11,"is_outgoing":false,"content":{"@type":"messageText","text":{"@type":"formattedText","text":"Nice view","entities":[]}},"reply_to":{"@type":"messageReplyToMessage","chat_id":11,"message_id":611,"quote":null,"checklist_task_id":0,"poll_option_id":""}}}"#;
     let drop_seed = r#"{"@type":"updateDeleteMessages","chat_id":11,"message_ids":[101,102,103],"is_permanent":true,"from_cache":false}"#;
-    for json in [playing, waiting, drop_seed.to_string()] {
+    for json in [playing, waiting, answer.to_string(), drop_seed.to_string()] {
         if let Some(owned) = copy_and_parse(&json, seq, &dyn_sink) {
             session.apply(owned);
         }

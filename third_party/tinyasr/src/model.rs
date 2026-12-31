@@ -1441,6 +1441,26 @@ fn file_langs(w: &Tensors, n: usize) -> R<Vec<LangInfo>> {
 }
 
 impl Model {
+    /// Qiro: see `Models::for_songs`.
+    pub fn favour(&mut self, blank: f32, latin: f32) {
+        let pieces = &self.pieces;
+        let word = |id: u32| {
+            pieces
+                .get(id as usize)
+                .is_some_and(|p| !p.starts_with('<') && p.chars().any(|c| c.is_ascii_alphabetic()))
+        };
+        // The first language is English itself.
+        for (k, (linear, ids)) in self.joiner.out.iter_mut().enumerate() {
+            for (b, &id) in linear.b.iter_mut().flatten().zip(ids.iter()) {
+                if id == 0 {
+                    *b -= blank;
+                } else if k != 0 && word(id) {
+                    *b += latin;
+                }
+            }
+        }
+    }
+
     /// The place of the language with this code among the model's (None: the model has no such language).
     pub fn lang_index(&self, code: &str) -> Option<usize> {
         self.langs.iter().position(|l| l.code == code)

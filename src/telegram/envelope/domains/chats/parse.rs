@@ -140,6 +140,9 @@ pub(crate) fn parse_chats_payload(
         "updateChatPhoto" => Ok(EnvelopePayload::Chats(ChatsPayload::UpdateChatPhoto {
             chat_id: ChatId(int53(value.get("chat_id"))?),
             photo: parse_chat_photo_small(value.get("photo")),
+            photo_has_animation: crate::telegram::envelope::message_media::chat_photo_has_animation(
+                value.get("photo"),
+            ),
         })),
         // Slice A12: `updateProfileAccentColors` (schema:10964).
         // Malformed palette entries are skipped; a missing

@@ -340,13 +340,10 @@ impl Session {
     /// The clip `owner`'s profile cover plays (tdesktop
     /// `TopBar::updateVideoUserpic`): the shown photo's, when it is a video
     /// photo. A user's shown photo is the one you set for them, else their
-    /// own. Saved Messages shows its icon, never a clip.
+    /// own.
     pub fn cover_animation(&self, owner: PhotoOwner) -> Option<ChatPhotoAnimation> {
         match owner {
             PhotoOwner::User(user_id) => {
-                if self.my_user_id == Some(user_id) {
-                    return None;
-                }
                 let extras = &self.user_full_info(user_id)?.extras;
                 extras
                     .personal_photo

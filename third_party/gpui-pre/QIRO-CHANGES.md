@@ -899,8 +899,33 @@ otherwise tint the fade and flash lighter than the end colour. Test:
 its viewport against the bottom edge; a long one is unchanged. Test:
 `src/ui/history_preload_tests.rs`.
 
+## Emoji as pictures in any text
+
+`text_system/line.rs`: with the global `EmojiPictures` set, a painted line
+(`ShapedLine`, `WrappedLine`) draws the emoji it names as pictures, centred in
+the place of the font's glyphs; the layout does not change. `LineLayout::paint`
+has no text and keeps the glyphs. Qiro sets it in `src/ui/emoji_sprites.rs`;
+test: `src/ui/emoji_style_tests.rs`.
+
+## A strip keeps the wheel
+
+`elements/div.rs`: an area that scrolls only sideways and has room to scroll
+takes the mouse wheel and stops the event (`keep_strip_wheel`), so the page
+under it stands still, also with the strip at its end; the element's own scroll
+listeners still run. A mostly vertical trackpad swipe is left to the page, as in
+tdesktop `TopPeersStrip::stripWheelEvent`. `restrict_scroll_to_axis` opts out.
+Test: `src/ui/wheel_glide_tests.rs`.
+
 ## Line breaks in a truncated line
 
 `elements/text.rs`: text that is both `nowrap` and has a text overflow
 (`truncate()`) reads `\n` and `\r` as spaces, as CSS does; it used to stay
 several lines tall. Test: `src/ui/chat_list/forward_drop_tests.rs`.
+`Window::paint_turned_image`: an image frame turned about its center
+(`SpriteFlags::turned` in `scene.rs`, fitted by the polychrome sprite shaders).
+
+## A list resting at its end scrolls up
+
+`elements/list.rs`: `scroll` and `scroll_by` count from what is on top, not from
+the place past the last item, so a short first step up is no longer clamped back
+to the end. Test: `src/ui/wheel_glide_tests.rs`.

@@ -21,6 +21,7 @@ use std::collections::BTreeSet;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::lang::{keys, tr, tr_with};
 use crate::spell_dict::parse_dictionary;
 
 /// The `wooorm/dictionaries` commit the catalog sizes were read from. A
@@ -597,11 +598,17 @@ impl ManagerRow {
     /// The grey line under the name (tdesktop `StateDescription`).
     pub fn status(&self) -> String {
         match self.state {
-            RowView::Enabled => "Enabled".to_string(),
-            RowView::Installed => "Installed".to_string(),
-            RowView::Available { bytes } => format!("Download size {}", format_size(bytes)),
-            RowView::Downloading { percent } => format!("Downloading {percent}%"),
-            RowView::Failed => "Download failed. Click to retry.".to_string(),
+            RowView::Enabled => tr(keys::Q_OPS_DICTIONARY_ENABLED).to_string(),
+            RowView::Installed => tr(keys::Q_MEDIA_INSTALLED).to_string(),
+            RowView::Available { bytes } => tr_with(
+                keys::Q_OPS_DICTIONARY_DOWNLOAD_SIZE,
+                &[("size", &format_size(bytes))],
+            ),
+            RowView::Downloading { percent } => tr_with(
+                keys::Q_OPS_DICTIONARY_DOWNLOADING,
+                &[("percent", &percent.to_string())],
+            ),
+            RowView::Failed => tr(keys::Q_OPS_DICTIONARY_FAILED).to_string(),
         }
     }
 }

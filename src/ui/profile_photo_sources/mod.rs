@@ -40,6 +40,8 @@ pub(crate) enum PhotoTarget {
     Chat(ChatId),
     /// The photo of a group or channel being created, set once it exists.
     NewChat,
+    /// The photo of a bot the viewer owns, kept in its Edit box until Save.
+    Bot(i64),
 }
 
 /// How a chosen photo looks before it is sent.
@@ -232,6 +234,9 @@ impl QiroApp {
         if self.new_chat_photo_open() {
             return Some(PhotoTarget::NewChat);
         }
+        if let Some(edit) = self.dialogs.bot_edit_dialog.as_ref() {
+            return Some(PhotoTarget::Bot(edit.bot_id));
+        }
         Some(PhotoTarget::Profile)
     }
 
@@ -239,6 +244,11 @@ impl QiroApp {
         match self.photo_target()? {
             PhotoTarget::Chat(_) => self.group_edit_box_mut().map(|edit| &mut edit.sources),
             PhotoTarget::NewChat => self.new_chat_dialog_mut().map(|dialog| &mut dialog.sources),
+            PhotoTarget::Bot(_) => self
+                .dialogs
+                .bot_edit_dialog
+                .as_mut()
+                .map(|edit| &mut edit.sources),
             PhotoTarget::Profile => Some(&mut self.dialogs.profile_photo_sources),
         }
     }
@@ -262,6 +272,11 @@ impl QiroApp {
         match self.photo_target()? {
             PhotoTarget::Chat(_) => self.group_edit_box().map(|edit| &edit.sources),
             PhotoTarget::NewChat => self.new_chat_dialog().map(|dialog| &dialog.sources),
+            PhotoTarget::Bot(_) => self
+                .dialogs
+                .bot_edit_dialog
+                .as_ref()
+                .map(|edit| &edit.sources),
             PhotoTarget::Profile => Some(&self.dialogs.profile_photo_sources),
         }
     }
@@ -344,6 +359,9 @@ impl QiroApp {
         if let Some(dialog) = self.new_chat_dialog_mut() {
             close(&mut dialog.sources);
         }
+        if let Some(edit) = self.dialogs.bot_edit_dialog.as_mut() {
+            close(&mut edit.sources);
+        }
         close(&mut self.dialogs.profile_photo_sources);
         cx.notify();
     }
@@ -399,6 +417,14 @@ impl QiroApp {
                     Ok(())
                 }
                 None => Err(tr(keys::Q_NOTES_FAILED_SET_PHOTO).to_string()),
+            },
+            PhotoTarget::Bot(bot_id) => match self.dialogs.bot_edit_dialog.as_mut() {
+                Some(edit) if edit.bot_id == bot_id => {
+                    edit.photo = Some(photo);
+                    edit.photo_note = None;
+                    Ok(())
+                }
+                _ => Err(tr(keys::Q_NOTES_FAILED_SET_PHOTO).to_string()),
             },
             PhotoTarget::Profile => {
                 self.send_profile_photo(&photo.input)?;

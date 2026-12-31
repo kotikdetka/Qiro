@@ -17,8 +17,7 @@ const MAX_THEME_EMOJI: usize = 6;
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum ThemeEmoji {
     Plain(String),
-    /// A custom emoji, by id. Kept so a save sends it back; the pattern
-    /// draws only plain emoji.
+    /// A custom emoji, by id.
     Custom(i64),
 }
 
@@ -69,6 +68,8 @@ impl PartialEq<&str> for ThemeEmoji {
 pub struct ThemeGift {
     /// `upgradedGift.id`: two looks of the same gift are the same theme.
     pub id: i64,
+    /// The slug in `t.me/nft/<slug>`.
+    pub slug: String,
     /// `receivedGift.received_gift_id`, what a save sends. Empty for a
     /// theme read from full info, which names only the gift.
     pub received_id: String,
@@ -88,6 +89,7 @@ impl ThemeGift {
     pub fn from_collectible(gift: &Collectible, received_id: String) -> Self {
         Self {
             id: gift.id,
+            slug: gift.name.clone(),
             received_id,
             name: gift.full_name(),
             center: Rgb::hex(gift.backdrop.center),

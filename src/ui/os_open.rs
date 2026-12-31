@@ -149,6 +149,7 @@ impl QiroApp {
             self.wait_for_unlock(move |this, cx| this.reveal_in_folder_or(&path, failure, cx));
             return;
         }
+        qiro::internet_mark::mark_received(path);
         let open = qiro::platform::reveal_in_file_manager(path);
         self.report_failed_open(open, failure, cx);
     }
