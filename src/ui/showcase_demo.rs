@@ -800,10 +800,10 @@ pub(super) fn apply_ready_showcase(
         jsons.extend(super::showcase_polls_demo::poll_gallery(now));
     }
 
-    let russian = super::showcase_ru::wanted();
+    let russian = super::showcase_ru_demo::wanted();
     for json in jsons {
         let json = if russian {
-            super::showcase_ru::translate(json)
+            super::showcase_ru_demo::translate(json)
         } else {
             json
         };

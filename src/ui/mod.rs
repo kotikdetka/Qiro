@@ -631,7 +631,7 @@ mod shortcuts;
 mod showcase_demo;
 mod showcase_lists_demo;
 mod showcase_polls_demo;
-mod showcase_ru;
+mod showcase_ru_demo;
 mod sidebar_hide_tests;
 mod sidebar_reveal;
 mod signin_motion;

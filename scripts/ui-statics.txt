@@ -50,6 +50,7 @@ src/ui/wallpaper.rs ROTATIONS | keyed by wallpaper
 src/ui/wallpaper_cache.rs CACHE,FADES,INLINE_SOURCES | keyed by wallpaper
 src/ui/profile_cover/look.rs CACHE | glow pictures keyed by their two colours; the same picture in every window
 src/ui/emoji_sprites.rs ACTIVE | the emoji atlas
+src/ui/playing_avatar.rs AVATARS | the video avatars of the account on screen, by photo file; the same in every window
 src/ui/emoji_style_ui.rs PREVIEWS | an image cache
 src/ui/app_theme/mod.rs ACTIVE,COLORS | the app theme, the same in every window
 src/ui/touch_bar/mac/draw.rs FILES | an image cache

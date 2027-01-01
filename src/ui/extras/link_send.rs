@@ -105,7 +105,7 @@ fn snapshots(files: &[PathBuf], target: &LinkGoal) -> Result<Vec<ComposerSnapsho
                 ComposerSnapshot::capture_with_attachment(target.chat_id, view, "", only)
             };
             snap.with_reply(reply.take())
-                .with_send_options(target.options.clone())
+                .with_send_options(target.options)
                 .with_media_options(MediaSendOptions {
                     hd_photos: true,
                     paid_stars: 0,

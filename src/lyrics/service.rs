@@ -140,8 +140,7 @@ pub fn fetch(
         let words = words.join().unwrap_or_else(gone);
         let lines: Result<(), String> = lines
             .into_iter()
-            .map(|asked| asked.join().unwrap_or_else(gone))
-            .collect();
+            .try_for_each(|asked| asked.join().unwrap_or_else(gone));
         (words, lines)
     });
     let more = ask_more(&names, seconds, &best);
