@@ -240,7 +240,8 @@ pub(super) fn backup_for(install: &Path) -> Option<PathBuf> {
     Some(install.with_file_name(format!(".{name}.update-backup")))
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
+#[cfg(windows)]
 mod tests {
     use super::*;
 
