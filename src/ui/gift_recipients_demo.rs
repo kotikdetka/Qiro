@@ -13,7 +13,7 @@ use super::screenshot_demo::{DemoSpec, register_demos};
 use gpui_kit::{Context, Window};
 use qiro::diagnostics::{DiagnosticSink, MemorySink};
 use qiro::gift_manage::{
-    GiftListFetch, GiftTab, SendPick, parse_available_gifts, parse_premium_gift_options,
+    GiftListFetch, SendPick, parse_available_gifts, parse_premium_gift_options,
 };
 use qiro::local_time::{civil_local, now_unix};
 use qiro::premium_hub::StarAmount;
@@ -95,6 +95,7 @@ impl QiroApp {
         let send = &mut session.payments.gifts_manage.send;
         send.set_premium_fetch(GiftListFetch::Answered(premium));
         send.set_gifts_fetch(GiftListFetch::Answered(gifts));
+        #[cfg(feature = "demo-capture")]
         if std::env::var("QIRO_DEMO_GIFT_TAB").is_ok_and(|tab| tab == "my") {
             let gifts = super::gift_collections_demo::collectibles(ME);
             let files = gifts.iter().flat_map(|gift| &gift.gift.files);
@@ -104,7 +105,7 @@ impl QiroApp {
             if let Some(mine) = send.mine_mut() {
                 mine.items = gifts;
             }
-            send.set_tab(GiftTab::My);
+            send.set_tab(qiro::gift_manage::GiftTab::My);
         }
         session.payments.gift_text_length_max = Some(255);
         let pick = match std::env::var("QIRO_DEMO_GIFT").as_deref() {

@@ -2,7 +2,9 @@
 //! interface and the same invented account in Russian, for the captures on
 //! qirogram.com.
 
+#[cfg(feature = "demo-capture")]
 use super::app::QiroApp;
+#[cfg(feature = "demo-capture")]
 use gpui_kit::Context;
 
 /// English texts of `showcase_demo.rs` and what stands in their place.
@@ -99,6 +101,7 @@ pub(super) fn translate(json: String) -> String {
 }
 
 /// The interface in the Russian this build ships.
+#[cfg(feature = "demo-capture")]
 pub(super) fn install(cx: &mut Context<QiroApp>) {
     let choice = qiro::lang::prefs::LanguageChoice {
         pack_id: "ru".into(),

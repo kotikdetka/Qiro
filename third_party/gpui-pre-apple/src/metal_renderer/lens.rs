@@ -418,7 +418,7 @@ impl MetalRenderer {
             let canvas = self
                 .lens
                 .canvas(&self.device, canvases.len(), format, width, height)?;
-            let clear = self.frame_clear();
+            let clear = self.frame_clear(scene);
             let command_buffer =
                 self.draw_scene_into(&sharp.scene, writer, &canvas, clear, surfaces)?;
             renders.push(command_buffer);

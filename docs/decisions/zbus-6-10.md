@@ -20,4 +20,7 @@ with a stub C compiler; nothing was linked or run on Linux).
 
 RUSTSEC-2026-0752: a deadlock can stop a D-Bus service from answering calls
 (Linux only). `zbus` 5 moves from 5.19.2 to 5.19.3, the oldest fixed version,
-taken on purpose 32 hours after it came out. Nothing else in the lock moves.
+taken on purpose 32 hours after it came out. `zbus` 6 (`ashpd`, `notify-rust`)
+moves from 6.10.0 to 6.12.0, its oldest fixed version, 35 hours old, with the
+`zbus_macros`, `zbus_utils`, `zocket` and `zruntime` it asks for. Nothing else in
+the lock moves.

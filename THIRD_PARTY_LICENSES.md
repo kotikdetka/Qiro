@@ -10034,11 +10034,11 @@ SOFTWARE.
 
 Used by:
 - [zbus 5.19.3](https://github.com/z-galaxy/zbus/)
-- [zbus 6.10.0](https://github.com/z-galaxy/zbus/)
+- [zbus 6.12.0](https://github.com/z-galaxy/zbus/)
 - [zbus_macros 5.19.3](https://github.com/z-galaxy/zbus/)
-- [zbus_macros 6.10.0](https://github.com/z-galaxy/zbus/)
+- [zbus_macros 6.12.0](https://github.com/z-galaxy/zbus/)
 - [zbus_names 4.3.5](https://github.com/z-galaxy/zbus/)
-- [zbus_utils 6.2.1](https://github.com/z-galaxy/zbus/)
+- [zbus_utils 6.3.0](https://github.com/z-galaxy/zbus/)
 - [zbus_xml 5.2.1](https://github.com/z-galaxy/zbus/)
 - [zvariant 5.15.2](https://github.com/z-galaxy/zbus/)
 - [zvariant_derive 5.15.1](https://github.com/z-galaxy/zbus/)
@@ -10246,7 +10246,7 @@ DEALINGS IN THE SOFTWARE.
 ### MIT License
 
 Used by:
-- [zocket 0.2.1](https://github.com/z-galaxy/zocket)
+- [zocket 0.3.0](https://github.com/z-galaxy/zocket)
 
 ````text
 Copyright (c) 2026 Zeeshan Ali Khan & zocket contributors
@@ -10280,7 +10280,7 @@ DEALINGS IN THE SOFTWARE.
 ### MIT License
 
 Used by:
-- [zruntime 0.3.0](https://github.com/z-galaxy/zruntime)
+- [zruntime 0.3.1](https://github.com/z-galaxy/zruntime)
 
 ````text
 Copyright (c) 2026 Zeeshan Ali Khan & zruntime contributors
