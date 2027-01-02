@@ -216,6 +216,24 @@ pub struct ExportSettings {
     pub only_mine: bool,
 }
 
+/// Start `from..till` on a local day, dropping an end that now falls before
+/// it.
+pub fn start_range(from: &mut i64, till: &mut i64, day: i64) {
+    *from = crate::search_filters::local_midnight(day);
+    if *till > 0 && *till <= *from {
+        *till = 0;
+    }
+}
+
+/// End `from..till` with a local day, inclusive, dropping a start that now
+/// falls after it.
+pub fn end_range(from: &mut i64, till: &mut i64, day: i64) {
+    *till = crate::search_filters::local_midnight(day + 1);
+    if *from >= *till {
+        *from = 0;
+    }
+}
+
 impl ExportSettings {
     pub fn new(chat_id: i64, title: String, dir: PathBuf) -> Self {
         Self {
@@ -240,24 +258,6 @@ impl ExportSettings {
     /// Whether paging newest to oldest has gone past the start of the range.
     pub fn before_range(&self, date: i32) -> bool {
         self.from > 0 && i64::from(date) < self.from
-    }
-
-    /// Choose the first day of the range (a local day number, days since
-    /// 1970-01-01). An end that now falls before it is cleared.
-    pub fn set_from_day(&mut self, day: i64) {
-        self.from = crate::search_filters::local_midnight(day);
-        if self.till > 0 && self.till <= self.from {
-            self.till = 0;
-        }
-    }
-
-    /// Choose the last day of the range, inclusive. A start that now falls
-    /// after it is cleared.
-    pub fn set_till_day(&mut self, day: i64) {
-        self.till = crate::search_filters::local_midnight(day + 1);
-        if self.from >= self.till {
-            self.from = 0;
-        }
     }
 
     /// The reason a file of `kind` and `size` bytes is not copied, if any.
@@ -332,17 +332,17 @@ mod tests {
     #[test]
     fn picking_days_keeps_the_range_ordered() {
         let mut s = settings();
-        s.set_from_day(19_700);
-        s.set_till_day(19_710);
+        start_range(&mut s.from, &mut s.till, 19_700);
+        end_range(&mut s.from, &mut s.till, 19_710);
         assert!(s.from > 0 && s.from < s.till);
         // The end day itself is included: the range ends after that day.
         assert!(s.skips_date(i32::try_from(s.till).unwrap()));
         assert!(!s.skips_date(i32::try_from(s.till - 1).unwrap()));
         // A start after the end clears the end.
-        s.set_from_day(19_720);
+        start_range(&mut s.from, &mut s.till, 19_720);
         assert_eq!(s.till, 0);
         // An end before the start clears the start.
-        s.set_till_day(19_700);
+        end_range(&mut s.from, &mut s.till, 19_700);
         assert_eq!(s.from, 0);
         assert!(s.till > 0);
     }

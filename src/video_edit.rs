@@ -409,6 +409,10 @@ pub fn encode_args(
             format!("scale=-2:{}", edits.quality & !1)
         });
     }
+    // H.264 takes even sides only.
+    if width % 2 == 1 || height % 2 == 1 {
+        filters.push("crop=trunc(iw/2)*2:trunc(ih/2)*2".into());
+    }
     filters.push("format=yuv420p".into());
     args.push("-vf".into());
     args.push(filters.join(","));

@@ -95,6 +95,18 @@ pub fn shortcut_rows() -> Vec<ShortcutRow> {
             tr(keys::Q_PREFS_GENERAL),
             ToggleSidebar,
         ),
+        row(
+            primary!("shift-i"),
+            tr(keys::SHORTCUTS_CALL_MICROPHONE),
+            tr(keys::Q_PREFS_GENERAL),
+            ToggleCallMicrophone,
+        ),
+        row(
+            primary!("shift-o"),
+            tr(keys::SHORTCUTS_CALL_CAMERA),
+            tr(keys::Q_PREFS_GENERAL),
+            ToggleCallCamera,
+        ),
         // Navigation.
         row(
             primary!("alt-1"),

@@ -505,8 +505,8 @@ fn export_chats<T: Tdlib>(
             format: settings.format,
             media: settings.media,
             size_limit: settings.size_limit,
-            from: 0,
-            till: 0,
+            from: settings.from,
+            till: settings.till,
             only_mine: dialog.only_my,
         };
         let report = |p: Progress| (job.report)(chat_stage(p));

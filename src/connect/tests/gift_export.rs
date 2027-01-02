@@ -5,9 +5,7 @@
 use super::super::*;
 use super::*;
 use crate::diagnostics::{DiagnosticSink, MemorySink};
-use crate::gift_manage::{
-    ExportError, ExportSend, GiftFlow, GiftTransferred, TransferPicker, TransferStage,
-};
+use crate::gift_manage::{ExportError, ExportSend, GiftTransferred, TransferPicker, TransferStage};
 use crate::platform::MemorySecretStore;
 use crate::telegram::client::copy_and_parse;
 use crate::telegram::envelope::MessageSender;
@@ -90,7 +88,7 @@ fn open_my_gifts(p: &mut Parts) {
 fn set_stage(p: &mut Parts, id: &str, stage: TransferStage) {
     let mut picker = TransferPicker::new(id, "Plush Pepe #4", "PlushPepe-4");
     picker.stage = stage;
-    p.0.session.payments.gifts_manage.flow = Some(GiftFlow::Transfer(picker));
+    p.0.session.payments.gifts_manage.flow = Some(picker);
 }
 
 fn password_stage() -> TransferStage {
@@ -574,10 +572,10 @@ fn a_transfer_ok_leaves_a_different_open_flow_alone() {
         },
     );
     let extra = p.0.transfer_picked_gift().unwrap();
-    // The picker is replaced by a collection form before the ok lands.
-    p.0.session.payments.gifts_manage.flow = Some(GiftFlow::NewCollection(Default::default()));
+    // Another gift's picker replaces it before the ok lands.
+    p.0.session.payments.gifts_manage.flow = Some(TransferPicker::new("other", "Cake", "cake"));
     feed(&mut p, json!({"@type": "ok", "@extra": extra.as_extra()}));
     let manage = &p.0.session.payments.gifts_manage;
-    assert!(matches!(manage.flow, Some(GiftFlow::NewCollection(_))));
+    assert_eq!(manage.transfer().map(|p| p.id.as_str()), Some("other"));
     assert_eq!(manage.transferred(), None);
 }

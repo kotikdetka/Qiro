@@ -1,6 +1,6 @@
 //! Smaller things on received gifts: "Gifted by …" kept on a collectible and
-//! its removal, paying for the upgrade of someone else's gift, "Notify
-//! About New Gifts" of a channel, and dragging the collection tabs (tdesktop
+//! its removal, paying for the upgrade of someone else's gift and "Notify
+//! About New Gifts" of a channel (tdesktop
 //! `settings_credits_graphics.cpp`, `boxes/star_gift_box.cpp` and
 //! `info_peer_gifts_widget.cpp`).
 #![deny(clippy::indexing_slicing)]
@@ -86,7 +86,7 @@ pub(super) fn original_details_card(
     )
 }
 
-/// "Upgrade for ⭐" under someone else's gift.
+/// "Gift an Upgrade" under someone else's gift.
 pub(super) fn gifted_upgrade_button(
     gift: &ReceivedGift,
     owner: Option<MessageSender>,
@@ -97,10 +97,7 @@ pub(super) fn gifted_upgrade_button(
     let hash = gift.manage.prepaid_upgrade_hash.clone();
     Some(
         Button::new("gift-gifted-upgrade")
-            .label(tr_with(
-                keys::GIFT_UPGRADE_BUTTON,
-                &[("price", &stars(cost))],
-            ))
+            .label(tr(keys::GIFT_UNIQUE_GIFT_UPGRADE))
             .primary()
             .w_full()
             .h(px(42.))
@@ -138,73 +135,27 @@ pub(super) fn gift_notifications_row(
     )
 }
 
-/// A collection tab being dragged to another place.
-#[derive(Debug, Clone)]
-struct CollectionDrag {
-    id: i32,
-    name: SharedString,
-}
-
-impl Render for CollectionDrag {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        super::profile_stories::drag_chip(self.name.clone(), cx)
-    }
-}
-
-/// `tab` of your own collection `id`, dragged onto another tab to take its
-/// place.
-pub(super) fn draggable_collection(
-    id: i32,
-    name: String,
-    tab: Button,
-    cx: &mut Context<QiroApp>,
-) -> AnyElement {
-    let over = super::pressable::hover_fill(cx.theme());
-    div()
-        .id(("gift-collection-drag", id as u64))
-        .rounded_full()
-        .on_drag(
-            CollectionDrag {
-                id,
-                name: name.into(),
-            },
-            |drag, _, _, cx| cx.new(|_| drag.clone()),
-        )
-        .drag_over::<CollectionDrag>(move |style, _, _, _| style.rounded_full().bg(over))
-        .on_drop(cx.listener(move |this, drag: &CollectionDrag, _, cx| {
-            this.drop_gift_collection(drag.id, id, cx);
-        }))
-        .child(tab)
-        .into_any_element()
-}
-
 impl QiroApp {
-    /// Who the gift in the profile's gift box belongs to: the profile it
-    /// was opened from.
+    /// Who the gift in the gift box belongs to: the profile or the list it
+    /// was opened from, or whom the message names.
     pub(super) fn profile_gift_owner(&self) -> Option<MessageSender> {
         let session = self.session()?;
-        let chat = session.media.shared_media.chat_id()?;
-        let owner = match session.private_chat_user_id(chat) {
-            Some(user_id) => MessageSender::User { user_id },
-            None => MessageSender::Chat { chat_id: chat.0 },
+        let hub = &session.payments.hub;
+        let owner = if self.payments.profile_gift.is_some() {
+            let chat = session.media.shared_media.chat_id()?;
+            match session.private_chat_user_id(chat) {
+                Some(user_id) => MessageSender::User { user_id },
+                None => MessageSender::Chat { chat_id: chat.0 },
+            }
+        } else {
+            match hub.worn_gift.gift() {
+                Some(gift) => gift.receiver?,
+                None => hub.received.owner?,
+            }
         };
         let mine = matches!(owner, MessageSender::User { user_id }
             if session.my_user_id == Some(user_id));
         (!mine).then_some(owner)
-    }
-
-    fn drop_gift_collection(&mut self, moved: i32, over: i32, cx: &mut Context<Self>) {
-        let ids: Vec<i32> = self
-            .session()
-            .map(|session| {
-                let collections = session.payments.gifts_manage.collections();
-                collections.iter().map(|c| c.id).collect()
-            })
-            .unwrap_or_default();
-        let Some(order) = super::profile_stories::moved_to(&ids, moved, over) else {
-            return;
-        };
-        self.quick_edit(|driver| driver.reorder_gift_collections(&order), cx);
     }
 
     fn ask_drop_gift_details(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {

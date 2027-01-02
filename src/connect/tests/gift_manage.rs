@@ -3,6 +3,7 @@
 use super::super::*;
 use super::*;
 use crate::diagnostics::{DiagnosticSink, MemorySink};
+use crate::gift_manage::GiftTab;
 use crate::ids::ChatId;
 use crate::platform::MemorySecretStore;
 use crate::premium_hub::StarAmount;
@@ -357,6 +358,22 @@ fn collections_are_created_renamed_filled_and_deleted() {
             .is_stale()
     );
     assert_eq!(count(&p.1, "getGiftCollections"), before + 1);
+    // The new one opens, empty; back to all the gifts.
+    assert_eq!(p.0.session.payments.gifts_manage.active_collection, 5);
+    open_my_gifts(
+        &mut p,
+        vec![
+            received("a", json!({"collection_ids": [4]})),
+            received("b", json!({})),
+        ],
+    );
+    let list = sent_request(&p.1, "getGiftCollections");
+    feed(
+        &mut p,
+        json!({"@type": "giftCollections", "@extra": list["@extra"], "collections": [
+            {"@type": "giftCollection", "id": 4, "name": "Cats", "gift_count": 1},
+            {"@type": "giftCollection", "id": 5, "name": "Dogs", "gift_count": 0}]}),
+    );
 
     // Add only when absent, remove only when present.
     assert!(p.0.change_gift_collection(4, "a", true).is_err());
@@ -387,50 +404,79 @@ fn collections_are_created_renamed_filled_and_deleted() {
     assert_eq!(p.0.session.payments.gifts_manage.active_collection, 0);
 }
 
-#[test]
-fn a_list_collection_change_is_not_the_open_forms_request() {
-    use crate::gift_manage::{FlowAsk, GiftFlow};
-    let mut p = parts();
+/// A list of your gifts "a" and "b" with the collection 4, "a" in it.
+fn open_with_a_collection(p: &mut Parts) {
     open_my_gifts(
-        &mut p,
-        vec![received("a", json!({})), received("b", json!({}))],
+        p,
+        vec![
+            received("a", json!({"collection_ids": [4]})),
+            received("b", json!({})),
+        ],
     );
     let list = sent_request(&p.1, "getGiftCollections");
     feed(
-        &mut p,
+        p,
         json!({"@type": "giftCollections", "@extra": list["@extra"], "collections": [
-            {"@type": "giftCollection", "id": 4, "name": "Cats", "gift_count": 0}]}),
+            {"@type": "giftCollection", "id": 4, "name": "Cats", "gift_count": 1}]}),
     );
-    // The New form is being filled in while a gift is added from the list.
-    p.0.session.payments.gifts_manage.flow = Some(GiftFlow::NewCollection(FlowAsk::Editing));
-    let other = p.0.change_gift_collection(4, "b", true).unwrap();
-    assert_eq!(
-        p.0.session.payments.gifts_manage.flow,
-        Some(GiftFlow::NewCollection(FlowAsk::Editing)),
-        "the list's request is not the form's"
-    );
+}
+
+#[test]
+fn a_created_collection_is_the_one_shown() {
+    let mut p = parts();
+    open_with_a_collection(&mut p);
+    let extra = p.0.create_gift_collection("Dogs").unwrap();
     feed(
         &mut p,
-        json!({"@type": "giftCollection", "@extra": other.as_extra(), "id": 4, "name": "Cats", "gift_count": 1}),
+        json!({"@type": "giftCollection", "@extra": extra.as_extra(), "id": 9, "name": "Dogs", "gift_count": 0}),
     );
-    assert!(
-        p.0.session.payments.gifts_manage.flow.is_some(),
-        "its answer does not close the form"
-    );
-    // The form's own submit is what it waits for.
-    let own = p.0.create_gift_collection("Dogs").unwrap();
-    assert_eq!(
-        p.0.session.payments.gifts_manage.flow,
-        Some(GiftFlow::NewCollection(FlowAsk::Sent(own)))
-    );
-    // A Rename form for another collection is not marked by it either.
-    p.0.session.payments.gifts_manage.flow = Some(GiftFlow::RenameCollection(4, FlowAsk::Editing));
-    p.0.session.payments.hub.received.op = crate::state::fetch::ListOp::Idle;
-    p.0.create_gift_collection("Birds").unwrap();
-    assert_eq!(
-        p.0.session.payments.gifts_manage.flow,
-        Some(GiftFlow::RenameCollection(4, FlowAsk::Editing))
-    );
+    let payments = &p.0.session.payments;
+    assert_eq!(payments.gifts_manage.active_collection, 9);
+    assert!(payments.gifts_manage.collection(9).is_some());
+    assert!(payments.hub.received.rows.is_empty());
+    assert!(payments.hub.received.op.is_stale(), "it is asked for next");
+}
+
+#[test]
+fn deleting_another_collection_keeps_the_open_one() {
+    let mut p = parts();
+    open_with_a_collection(&mut p);
+    let extra = p.0.delete_gift_collection(4).unwrap();
+    p.0.session.payments.gifts_manage.active_collection = 7;
+    feed(&mut p, json!({"@type": "ok", "@extra": extra.as_extra()}));
+    assert_eq!(p.0.session.payments.gifts_manage.active_collection, 7);
+}
+
+#[test]
+fn picked_gifts_go_in_and_unpicked_ones_out() {
+    let mut p = parts();
+    open_with_a_collection(&mut p);
+    let rows = p.0.session.payments.hub.received.rows.clone();
+    p.0.begin_gift_pick(4).unwrap();
+    let all = sent_request(&p.1, "getReceivedGifts");
+    assert_eq!(all["collection_id"], 0, "picked from every gift");
+    let pick = p.0.session.payments.hub.received.pick.as_mut().unwrap();
+    rows.iter().for_each(|gift| pick.toggle(gift));
+    p.0.save_gift_pick().unwrap();
+    let added = sent_request(&p.1, "addGiftCollectionGifts");
+    assert_eq!(added["received_gift_ids"], json!(["b"]));
+    let removed = sent_request(&p.1, "removeGiftCollectionGifts");
+    assert_eq!(removed["received_gift_ids"], json!(["a"]));
+    assert!(p.0.session.payments.hub.received.pick.is_none());
+}
+
+#[test]
+fn a_dragged_gift_takes_the_place_of_the_one_it_is_dropped_on() {
+    let mut p = parts();
+    open_with_a_collection(&mut p);
+    assert!(p.0.move_gift("b", "a").is_err(), "nothing is pinned");
+    p.0.session.payments.gifts_manage.active_collection = 4;
+    p.0.move_gift("b", "a").unwrap();
+    let sent = sent_request(&p.1, "reorderGiftCollectionGifts");
+    assert_eq!(sent["received_gift_ids"], json!(["b", "a"]));
+    let rows = &p.0.session.payments.hub.received.rows;
+    let ids: Vec<_> = rows.iter().map(|gift| gift.id.as_str()).collect();
+    assert_eq!(ids, ["b", "a"]);
 }
 
 #[test]
@@ -552,6 +598,62 @@ fn open_send_dialog(p: &mut Parts) {
 }
 
 #[test]
+fn an_own_collectible_is_given_from_the_send_dialog_and_leaves_the_profile() {
+    let mut p = parts();
+    let gift = || {
+        received(
+            "u",
+            json!({"can_be_transferred": true, "transfer_star_count": 25}),
+        )
+    };
+    open_my_gifts(&mut p, vec![gift(), received("other", json!({}))]);
+    open_send_dialog(&mut p);
+    let asked = |p: &Parts| -> Value {
+        let sent = p.1.snapshot();
+        let last = sent
+            .iter()
+            .rev()
+            .find(|json| json.contains("getReceivedGifts"));
+        serde_json::from_str(last.unwrap()).unwrap()
+    };
+    let first = asked(&p);
+    assert_eq!(first["exclude_upgraded"], false);
+    assert_eq!(first["exclude_unlimited"], true);
+    feed(
+        &mut p,
+        json!({"@type": "receivedGifts", "@extra": first["@extra"], "total_count": 2,
+            "next_offset": "more", "gifts": [gift()]}),
+    );
+    // The next page is asked only while the tab is shown, and once.
+    let before = count(&p.1, "getReceivedGifts");
+    p.0.load_my_collectibles();
+    assert_eq!(count(&p.1, "getReceivedGifts"), before);
+    p.0.session.payments.gifts_manage.send.set_tab(GiftTab::My);
+    p.0.load_my_collectibles();
+    p.0.load_my_collectibles();
+    assert_eq!(count(&p.1, "getReceivedGifts"), before + 1);
+    assert_eq!(asked(&p)["offset"], "more");
+
+    p.0.session.payments.hub.balance = Some(StarAmount { stars: 5, nanos: 0 });
+    assert!(p.0.give_my_collectible("u").is_err());
+    p.0.session.payments.hub.balance = Some(StarAmount {
+        stars: 25,
+        nanos: 0,
+    });
+    assert!(p.0.give_my_collectible("missing").is_err());
+    let extra = p.0.give_my_collectible("u").unwrap();
+    assert!(p.0.give_my_collectible("u").is_err(), "one at a time");
+    let sent = sent_request(&p.1, "transferGift");
+    assert_eq!(sent["new_owner_id"]["user_id"], 21);
+    assert_eq!(sent["star_count"], 25);
+    feed(&mut p, json!({"@type": "ok", "@extra": extra.as_extra()}));
+    let payments = &p.0.session.payments;
+    assert!(!payments.gifts_manage.send.is_open());
+    let left: Vec<_> = payments.hub.received.rows.iter().map(|g| &g.id).collect();
+    assert_eq!(left, ["other"]);
+}
+
+#[test]
 fn sending_a_gift_needs_an_open_dialog_a_sendable_gift_and_enough_stars() {
     let mut p = parts();
     // Nothing is requested for a group or before the dialog is open.
@@ -599,8 +701,7 @@ fn sending_a_gift_needs_an_open_dialog_a_sendable_gift_and_enough_stars() {
     assert_eq!(count(&p.1, "sendGift"), 1);
     feed(&mut p, json!({"@type": "ok", "@extra": extra.as_extra()}));
     let send = &p.0.session.payments.gifts_manage.send;
-    assert!(!send.sending());
-    assert_eq!(send.done_line(), Some("Gift sent."));
+    assert!(!send.sending() && !send.is_open(), "the box closes");
 }
 
 /// A gift held back asks Telegram first: a refusal gives its reason and
@@ -608,7 +709,7 @@ fn sending_a_gift_needs_an_open_dialog_a_sendable_gift_and_enough_stars() {
 /// on is dropped.
 #[test]
 fn a_held_back_gift_is_checked_before_it_is_picked() {
-    use crate::gift_manage::{GiftEvent, GiftListFetch, SendGate};
+    use crate::gift_manage::{GiftEvent, GiftListFetch, SendGate, SendPick};
     let mut p = parts();
     open_send_dialog(&mut p);
     let send = &mut p.0.session.payments.gifts_manage.send;
@@ -625,19 +726,19 @@ fn a_held_back_gift_is_checked_before_it_is_picked() {
             "reason": {"@type": "formattedText", "text": "Wait a week", "entities": []}}),
     );
     let manage = &mut p.0.session.payments.gifts_manage;
-    assert_eq!(manage.send.selected(), None);
+    assert_eq!(manage.send.pick(), None);
     assert_eq!(
         manage.take_events(),
         vec![GiftEvent::Locked("Wait a week".into())]
     );
 
     let dropped = p.0.check_send_gift(55).unwrap();
-    p.0.select_send_gift(None);
+    p.0.pick_send_gift(None);
     feed(
         &mut p,
         json!({"@type": "canSendGiftResultOk", "@extra": dropped.as_extra()}),
     );
-    assert_eq!(p.0.session.payments.gifts_manage.send.selected(), None);
+    assert_eq!(p.0.session.payments.gifts_manage.send.pick(), None);
 
     let extra = p.0.check_send_gift(55).unwrap();
     feed(
@@ -645,7 +746,7 @@ fn a_held_back_gift_is_checked_before_it_is_picked() {
         json!({"@type": "canSendGiftResultOk", "@extra": extra.as_extra()}),
     );
     let send = &p.0.session.payments.gifts_manage.send;
-    assert_eq!(send.selected(), Some(55));
+    assert_eq!(send.pick(), Some(SendPick::Gift(55)));
     let gate = send
         .selected_gift()
         .zip(send.recipient())
@@ -663,7 +764,7 @@ fn a_failed_send_releases_the_dialog_and_says_so() {
         json!({"@type": "error", "@extra": extra.as_extra(), "code": 400, "message": "STARGIFT_USAGE_LIMITED"}),
     );
     let send = &p.0.session.payments.gifts_manage.send;
-    assert!(!send.sending() && send.done_line().is_none());
+    assert!(!send.sending() && send.is_open());
     assert!(
         send.error_line()
             .is_some_and(|e| e.starts_with("Couldn't send the gift"))
@@ -757,8 +858,7 @@ fn reopening_the_send_dialog_keeps_the_send_that_is_out() {
     );
     feed(&mut p, json!({"@type": "ok", "@extra": first.as_extra()}));
     let send = &p.0.session.payments.gifts_manage.send;
-    assert!(!send.sending());
-    assert_eq!(send.done_line(), Some("Gift sent."));
+    assert!(!send.sending() && !send.is_open(), "the box closes");
 }
 
 /// Round 17 outside item: a gift list or Premium options answer belongs to

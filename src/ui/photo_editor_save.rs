@@ -33,15 +33,13 @@ fn render_unless_cancelled(
 }
 
 impl QiroApp {
-    /// The editor's Masks strip is wanted while some window's editor is in
-    /// Stickers mode: whatever closes that editor (Done, Cancel, a window
+    /// The masks are wanted while some window's editor is in Paint, whose
+    /// sticker panel has a Masks tab: whatever closes that editor (Done, Cancel, a window
     /// or account leaving) releases it, not only the mode button.
     pub(super) fn sync_editor_masks(&mut self) {
         let wanted = self
-            .viewer
-            .photo_editor
-            .as_ref()
-            .is_some_and(|editor| editor.mode == super::photo_editor::EditorMode::Stickers)
+            .scene_editor()
+            .is_some_and(|editor| editor.mode.is_paint())
             || self.windows.slot_edits_stickers();
         let Some(live) = self.live.as_mut() else {
             return;

@@ -17,6 +17,11 @@ use gpui_kit::*;
 use qiro::lang::{Key, keys, tr};
 use qiro::message_shot::{GRADIENTS, OWN, ShotCard, ShotLook};
 
+/// Wide enough to draw over a name; the picture is never taller than
+/// [`PICTURE_MAX`], so the whole box shows with no scrolling to its buttons.
+const BOX_WIDTH: f32 = 440.;
+const PICTURE_MAX: f32 = 320.;
+
 fn heading(key: Key, cx: &App) -> Div {
     div()
         .pt_1()
@@ -52,6 +57,8 @@ fn preview(open: &MessageShot, cx: &mut Context<QiroApp>) -> AnyElement {
         .id("shot-picture")
         .relative()
         .w_full()
+        .max_w(px(PICTURE_MAX * ratio))
+        .mx_auto()
         .flex_none()
         .aspect_ratio(ratio)
         .cursor(CursorStyle::Crosshair)
@@ -280,7 +287,7 @@ impl QiroApp {
                 .child(switches(look, cx))
                 .into_any_element();
             dialog
-                .width(px(600.))
+                .width(px(BOX_WIDTH))
                 .overlay(true)
                 .title(dialog_title(tr(keys::Q_EXTRAS_SHOT)))
                 .content(one_shot_dialog_content(body))

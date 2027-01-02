@@ -138,7 +138,9 @@ impl QiroApp {
                             // The chooser is the asking window's own: a
                             // chat window's profile shares in that window.
                             this.in_asking_window(cx, |this, cx| {
-                                this.share.link_text = Some(share_link.clone());
+                                this.share.choosing = Some(
+                                    crate::ui::share_state::ShareChoice::Text(share_link.clone()),
+                                );
                                 cx.notify();
                             });
                             cx.notify();

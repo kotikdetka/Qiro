@@ -4,9 +4,14 @@
 #![deny(clippy::indexing_slicing)]
 
 use crate::ui::app::QiroApp;
-use crate::ui::pressable::{action_row, action_row_with};
+use crate::ui::dialogs::ProfileDialog;
+use crate::ui::pressable::action_row_with;
+use crate::ui::profile_photo_sources::{PhotoTarget, photo_sources_menu};
 use crate::ui::shell::DialogKind;
 use gpui_kit::assets::IconName;
+use gpui_kit::component::button::*;
+use gpui_kit::component::menu::DropdownMenu as _;
+use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::lang::{keys, tr};
 use qiro::profile_forms::PersonalPhotoMode;
@@ -75,17 +80,38 @@ impl QiroApp {
             if !shown {
                 continue;
             }
-            column = column.child(
-                action_row(id, Some(icon), mode.title(), false, cx)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        if host == PhotoRowsHost::AddContact {
-                            this.close_add_contact_dialog(cx);
-                            this.close_kit_dialog_if_done(DialogKind::AddContact, window, cx);
-                        }
-                        this.start_personal_photo(user_id, mode, cx);
-                    }))
-                    .test_support(),
-            );
+            let row = Button::new(id)
+                .ghost()
+                .w_full()
+                .h(px(36.))
+                .px_2()
+                .rounded(ButtonRounded::Size(px(16.)))
+                .debug_selector(move || id.to_string())
+                .child(
+                    div()
+                        .flex()
+                        .w_full()
+                        .items_center()
+                        .gap_3()
+                        .child(Icon::new(icon))
+                        .child(mode.title()),
+                );
+            column = column.child(if mode == PersonalPhotoMode::Reset {
+                row.on_click(cx.listener(move |this, _, window, cx| {
+                    if host == PhotoRowsHost::AddContact {
+                        this.close_add_contact_dialog(cx);
+                        this.close_kit_dialog_if_done(DialogKind::AddContact, window, cx);
+                    }
+                    this.open_profile_dialog(ProfileDialog::ResetPhoto { user_id });
+                    cx.notify();
+                }))
+                .into_any_element()
+            } else {
+                let owner = cx.entity().downgrade();
+                let target = PhotoTarget::Contact { user_id, mode };
+                row.dropdown_menu(move |menu, _, cx| photo_sources_menu(menu, &owner, target, cx))
+                    .into_any_element()
+            });
         }
         Some(column.into_any_element())
     }

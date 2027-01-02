@@ -43,7 +43,7 @@ impl QiroApp {
         let Some(page) = self.stories.page.as_ref() else {
             return;
         };
-        if page.view != AlbumView::Archive
+        if page.picker.is_some()
             || !load_due(
                 scrolled_near_end(&page.archive_scroll),
                 self.picker_has_more(),

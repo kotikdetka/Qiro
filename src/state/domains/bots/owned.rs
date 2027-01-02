@@ -169,9 +169,49 @@ impl CreateBotState {
     }
 }
 
+/// The last change of an owned bot's usernames, one at a time.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum BotUsernamesChange {
+    #[default]
+    Idle,
+    /// Out as `request`. `order` is the active usernames as a drag left
+    /// them, shown until the answer; empty for a show or hide.
+    Sending {
+        request: RequestId,
+        bot_id: i64,
+        order: Vec<String>,
+    },
+    Refused {
+        bot_id: i64,
+        error: UsernameToggleError,
+    },
+}
+
+impl BotUsernamesChange {
+    fn waits_for(&self, pending: Option<&PendingRequest>) -> bool {
+        matches!(self, Self::Sending { request, .. } if pending.is_some_and(|p| p.id == *request))
+    }
+
+    /// The order to show for `bot` while a drag is being saved.
+    pub fn order_of(&self, bot: i64) -> &[String] {
+        match self {
+            Self::Sending { bot_id, order, .. } if *bot_id == bot => order,
+            _ => &[],
+        }
+    }
+
+    pub fn error_of(&self, bot: i64) -> Option<UsernameToggleError> {
+        match self {
+            Self::Refused { bot_id, error } if *bot_id == bot => Some(*error),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct OwnedBotsState {
     pub edit: Option<BotEditTexts>,
+    pub usernames: BotUsernamesChange,
     pub create: CreateBotState,
 }
 
@@ -288,6 +328,10 @@ impl Session {
         let Some(RequestPurpose::Bots(purpose)) = pending.map(|p| p.purpose) else {
             return;
         };
+        if self.bots.owned.usernames.waits_for(pending) {
+            self.bots.owned.usernames = BotUsernamesChange::Idle;
+            return;
+        }
         let Some(edit) = self.bots.owned.edit.as_mut() else {
             return;
         };
@@ -392,6 +436,17 @@ impl Session {
                         keys::Q_CORE_COULD_NOT_SAVE_ERROR,
                         &[("what", what), ("code", &err.code.to_string())],
                     ));
+                }
+            }
+            BotsPurpose::ChangeBotUsernames => {
+                let change = &mut self.bots.owned.usernames;
+                if change.waits_for(pending)
+                    && let BotUsernamesChange::Sending { bot_id, .. } = *change
+                {
+                    *change = BotUsernamesChange::Refused {
+                        bot_id,
+                        error: UsernameToggleError::of(err),
+                    };
                 }
             }
             BotsPurpose::CheckBotUsername => {

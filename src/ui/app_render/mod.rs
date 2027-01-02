@@ -125,7 +125,10 @@ impl Render for QiroApp {
             self.request_animation_tick(30, cx);
         }
         let status_toast = self.status_toast_in(None, cx);
-        let story_editor = self.story_editor_layer(window, cx);
+        // A profile photo is painted in the dialog of its crop.
+        let story_editor = (!self.paints_profile_photo())
+            .then(|| self.story_editor_layer(window, cx))
+            .flatten();
         // The menus' and layers' focus hand-off runs first in
         // `per_window_upkeep`, so a chat window's frame runs its own.
         // The rest is the app's: no window asked for what it opens.
@@ -487,10 +490,10 @@ impl Render for QiroApp {
                 self.stories.composer.is_open() && !self.story_editor_in_front(),
                 |this| this.child(self.story_composer_overlay(cx)),
             )
-            // Phase 9.7: chat story page overlay (albums / chat page /
-            // archive) above the story composer.
+            // Phase 9.7: chat story page (the archive, an album's
+            // stories) above the story composer.
             .when(self.stories.page.is_some(), |this| {
-                this.child(self.story_page_overlay(cx))
+                this.child(self.story_page_overlay(window, cx))
             })
             // kit Phase 2 (redo): add-contact now hosted in a kit Dialog
             // via the shell sync — render wiring deleted.

@@ -457,20 +457,17 @@ fn animated_emoji_suggestion_requests_once_per_emoji_and_clears() {
             .ingest(copy_and_parse(&payload.to_string(), &seq, &sink).unwrap())
             .unwrap();
     };
-    // A trailing emoji sends getAnimatedEmoji once …
+    // A lone emoji sends getAnimatedEmoji once …
     let first = driver
-        .update_animated_emoji_suggestion("nice 😀")
+        .update_animated_emoji_suggestion("😀")
         .unwrap()
         .unwrap();
     assert_eq!(sent_request(&recorder, "getAnimatedEmoji")["emoji"], "😀");
     // … the unchanged emoji is not re-requested …
-    assert_eq!(
-        driver.update_animated_emoji_suggestion("nice 😀").unwrap(),
-        None
-    );
+    assert_eq!(driver.update_animated_emoji_suggestion("😀").unwrap(), None);
     // … a new emoji replaces the stale in-flight request …
     let second = driver
-        .update_animated_emoji_suggestion("wow 🔥")
+        .update_animated_emoji_suggestion("🔥")
         .unwrap()
         .unwrap();
     assert_ne!(second, first);
@@ -481,7 +478,7 @@ fn animated_emoji_suggestion_requests_once_per_emoji_and_clears() {
         json!({"@type":"animatedEmoji","@extra":first.as_extra(),"sticker":null,"sticker_width":0,"sticker_height":0,"fitzpatrick_type":0,"sound":null}),
     );
     assert!(driver.session.stickers.emoji.animated.sticker().is_none());
-    // No trailing emoji clears the suggestion and the dedupe marker.
+    // Plain text clears the suggestion and the dedupe marker.
     assert_eq!(
         driver.update_animated_emoji_suggestion("hello").unwrap(),
         None

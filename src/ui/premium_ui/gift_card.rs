@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 /// The width of a card with a collectible's backdrop.
 const COLLECTIBLE_WIDTH: f32 = 250.;
-const CARD_RADIUS: f32 = 20.;
+pub(in crate::ui) const CARD_RADIUS: f32 = 20.;
 /// The rim of the service colour around a collectible's backdrop.
 const RIM: f32 = 3.;
 /// The gift's sender, beside their comment (`chatUniqueMessageBubble`).
@@ -27,15 +27,15 @@ const SYMBOLS: [(f32, f32, f32, f32); 5] = [
 
 /// A card's sizes, by what it shows.
 pub(in crate::ui) struct CardLook {
-    width: f32,
+    pub(in crate::ui) width: f32,
     pub(in crate::ui) sticker: f32,
     /// Above the sticker; below zero where the picture has its own margin.
-    top: f32,
-    title: f32,
-    title_gap: f32,
-    subtitle_gap: f32,
-    button_gap: f32,
-    bottom: f32,
+    pub(in crate::ui) top: f32,
+    pub(in crate::ui) title: f32,
+    pub(in crate::ui) title_gap: f32,
+    pub(in crate::ui) subtitle_gap: f32,
+    pub(in crate::ui) button_gap: f32,
+    pub(in crate::ui) bottom: f32,
 }
 
 /// Telegram Desktop's `msgServiceStarGift*`, `chatUnique*` and
@@ -343,6 +343,7 @@ pub(in crate::ui) fn gift_card_element(
     row_id: u64,
     inner: &ServiceAction,
     outgoing: bool,
+    date: i32,
     card: &GiftCard,
     playing: Option<crate::ui::sticker_player::StickerView>,
     symbol: Option<Arc<RenderImage>>,
@@ -480,7 +481,16 @@ pub(in crate::ui) fn gift_card_element(
                 .child(div().text_color(sub_fg).child(label.clone()))
                 .child(div().font_medium().child(value.clone()))
         }))
-        .when(to_me && !card.received_gift_id.is_empty(), |t| {
+        .when_some(card.gift.clone(), |t, mut gift| {
+            // The message knows when; its gift does not.
+            gift.date = date;
+            let unpack =
+                !gift.gift.upgraded && !gift.was_refunded && gift.upgrade_cost(true) == Some(0);
+            let label = if to_me && unpack {
+                tr(keys::GIFT_VIEW_UNPACK)
+            } else {
+                tr(keys::SCHEDULED_VIDEO_VIEW)
+            };
             t.child(
                 Button::new(("gift-card-view", row_id))
                     .ghost()
@@ -492,9 +502,11 @@ pub(in crate::ui) fn gift_card_element(
                             .text_size(px(13.))
                             .font_semibold()
                             .text_color(fg)
-                            .child(tr(keys::SCHEDULED_VIDEO_VIEW)),
+                            .child(label),
                     )
-                    .on_click(cx.listener(|this, _, _, cx| this.open_my_gifts(cx))),
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.open_message_gift(gift.clone(), cx);
+                    })),
             )
         });
     div()
@@ -533,9 +545,10 @@ crate::ui::shell::register_dialogs! {
     )
     .close(|app, _, cx| app.close_gifts(cx)),
 
-    /// Read-only Premium features explainer.
+    /// Read-only Premium features explainer. It shows over the send-gift
+    /// box, whose text links here.
     PremiumFeatures => DialogSpec::new(
-        4000,
+        3945,
         // The emoji set opened from a status page shows over it.
         |app| {
             app.session().is_some_and(|s| {

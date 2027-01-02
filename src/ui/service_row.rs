@@ -350,6 +350,7 @@ pub(super) fn service_message_row(
             row_id,
             inner,
             message.is_outgoing,
+            message.date,
             card,
             gift_sticker,
             gift_symbol,

@@ -89,6 +89,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.dialogs.photo_delete.is_some(),
         QiroApp::build_photo_delete_dialog,
     )
+    .narrow()
     .close(|app, _, cx| {
             app.dialogs.photo_delete = None;
             cx.notify();

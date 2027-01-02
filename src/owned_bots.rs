@@ -49,9 +49,9 @@ impl ManagerScreen {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Intro => tr(keys::Q_MONEY_BOT_EDIT_INTRO),
-            Self::Commands => tr(keys::Q_MONEY_BOT_EDIT_COMMANDS),
-            Self::Settings => tr(keys::Q_MONEY_BOT_EDIT_SETTINGS),
+            Self::Intro => tr(keys::MANAGE_PEER_BOT_EDIT_INFO),
+            Self::Commands => tr(keys::MANAGE_PEER_BOT_EDIT_COMMANDS),
+            Self::Settings => tr(keys::MANAGE_PEER_BOT_EDIT_SETTINGS),
         }
     }
 

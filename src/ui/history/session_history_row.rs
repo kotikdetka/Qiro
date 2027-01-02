@@ -226,8 +226,7 @@ pub(in crate::ui) fn session_history_row(
             comments_bar: reply_bar_el.is_some(),
             keyboard: keyboard.is_some(),
             fact_check: message.extras.fact_check.is_some(),
-            countdown: message.self_destruct_badge(unix_ms_now()).is_some()
-                || message.auto_delete_chip(unix_ms_now()).is_some(),
+            countdown: message.self_destruct_badge(unix_ms_now()).is_some(),
         }
         .needs_bubble();
     let chip_row = message_reactions_row(
@@ -272,8 +271,7 @@ pub(in crate::ui) fn session_history_row(
             ));
         let caption_above = has_caption && caption_above_media(&message.content);
         let caption_below = has_caption && !caption_above;
-        let badges = message.self_destruct_badge(unix_ms_now()).is_some()
-            || message.auto_delete_chip(unix_ms_now()).is_some();
+        let badges = message.self_destruct_badge(unix_ms_now()).is_some();
         MediaCorners::in_bubble(
             look.plain,
             media_led,
@@ -554,25 +552,6 @@ pub(in crate::ui) fn session_history_row(
             })
             .child(label)
     });
-    // Phase B4: auto-delete countdown chip (`message.auto_delete_in`,
-    // schema 1.8.67 line 3148) — "🗑 59m left", decaying on the same
-    // 1-second tick as the self-destruct badge.
-    let auto_delete_chip = message.auto_delete_chip(unix_ms_now()).map(|label| {
-        div()
-            .id(("auto-delete-chip", message.id.0 as u64))
-            .mt_1()
-            .text_xs()
-            // Outgoing bubbles are accent-filled: inherit their text
-            // color like the time footer instead of warning orange.
-            .map(|this| {
-                if outgoing {
-                    this.opacity(0.8)
-                } else {
-                    this.text_color(warning_text())
-                }
-            })
-            .child(label)
-    });
     // A time footer exists and nothing renders after the body/caption: the
     // footer can share its last line instead of taking a row of its own.
     let fact_check = super::fact_check_block::fact_check_block(
@@ -585,7 +564,6 @@ pub(in crate::ui) fn session_history_row(
     );
     let tail_empty = fact_check.is_none()
         && self_destruct_badge.is_none()
-        && auto_delete_chip.is_none()
         && signature.is_none()
         && chip_row.is_none();
     // A message ending in a right-to-left line takes its time on a line of
@@ -750,7 +728,6 @@ pub(in crate::ui) fn session_history_row(
     let ends_with_media = caption_below_el.is_none()
         && fact_check.is_none()
         && self_destruct_badge.is_none()
-        && auto_delete_chip.is_none()
         && !has_chips
         && message.date > 0;
     let footer_overlay = media_led
@@ -841,9 +818,6 @@ pub(in crate::ui) fn session_history_row(
             .when_some(fact_check, |this, block| this.child(block))
             .when_some(self_destruct_badge, |this, badge| {
                 this.child(badge.when(media_led, |badge| badge.px_3()))
-            })
-            .when_some(auto_delete_chip, |this, chip| {
-                this.child(chip.when(media_led, |chip| chip.px_3()))
             })
             .when_some(chip_row, |this, chips| this.child(chips))
             .into_any_element(),

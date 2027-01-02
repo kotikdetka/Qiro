@@ -422,7 +422,7 @@ impl QiroApp {
                 .gap_1()
                 .text_xs()
                 .text_color(muted)
-                .child(tr(keys::Q_OPS_YOU_CAN_ALSO_USE_A));
+                .child(div().max_w_full().child(tr(keys::Q_OPS_YOU_CAN_ALSO_USE_A)));
             for (index, link) in plain.into_iter().enumerate() {
                 if index > 0 {
                     footer = footer.child(tr(keys::CONFCALL_LINK_OR));

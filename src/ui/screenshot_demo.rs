@@ -209,7 +209,6 @@ impl ScreenshotDemo {
 
     pub(super) fn setup(self, app: &mut QiroApp, window: &mut Window, cx: &mut Context<QiroApp>) {
         if super::showcase_ru_demo::wanted() {
-            super::showcase_ru_demo::install(cx);
             app.connection.clear_note();
         }
         if let Some(setup) = self.0.setup {

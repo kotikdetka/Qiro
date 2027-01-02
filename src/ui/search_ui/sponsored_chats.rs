@@ -334,7 +334,6 @@ impl QiroApp {
                     .flex_col()
                     .gap_3()
                     .w_full()
-                    .min_w(px(360.))
                     .child(group)
                     .children(learn)
                     .child(footer),

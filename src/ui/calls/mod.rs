@@ -901,6 +901,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.call_boxes.confirm.is_some(),
         QiroApp::build_call_confirm_dialog,
     )
+    .narrow()
     .close(|app, _, cx| app.cancel_pending_call(cx)),
 
     /// Swap prompt: incoming call while another call is active.

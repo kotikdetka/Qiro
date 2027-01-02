@@ -32,6 +32,7 @@ HistoryUi.live_location_tick | the running tick task and the chat it ticks for; 
 
 ShareUi.forward.Bar.dest | the chat the forward bar waits in; kept across chats on purpose (dismiss_forward_for_view)
 ShareUi.forward.Picking.bar | the forward bar the share box was opened over, which leaving the box returns to; it goes with the bar (dismiss_forward_for_view)
+ShareUi.choosing.Story.poster | the story's owner the forward chooser was opened for; it lives as long as the chooser
 ViewerUi.clip.Playing.item | the media viewer's clip, which outlives a chat change (the viewer is the screen's)
 ViewerUi.clip.Gif.item | the media viewer's GIF clip, as ViewerUi.clip.Playing.item
 ViewerUi.extra.video_ad.card.Shown.unique_id | the ad over the viewer's video, as ViewerUi.clip.Playing.item

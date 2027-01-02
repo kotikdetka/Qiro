@@ -23,7 +23,7 @@ use qiro::lang::{keys, tr, tr_with};
 use qiro::telegram::requests::ContactShare;
 
 /// tdesktop `boxWidth`.
-const BOX_WIDTH: f32 = 380.;
+const BOX_WIDTH: f32 = 364.;
 
 /// Most contacts listed in the chooser at once; the search narrows them.
 const CONTACT_LIST_MAX: usize = 8;

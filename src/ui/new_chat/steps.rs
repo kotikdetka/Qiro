@@ -345,7 +345,6 @@ impl QiroApp {
             fallback,
             PhotoTarget::NewChat,
             dialog.photo_note.clone(),
-            dialog.photo.is_some(),
             cx,
         );
         let name_label = tr(dialog.kind.name_label());

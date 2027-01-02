@@ -25,7 +25,7 @@ use tiny_skia::{
 /// Pixels the scene's items draw from: pictures and strokes by file,
 /// stickers by document. Strokes and emoji made in this editor are kept
 /// here until a draft or the post writes them out.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(super) struct Assets {
     pub(super) files: HashMap<SceneFile, Arc<RgbaImage>>,
     pub(super) stickers: HashMap<i64, Arc<RgbaImage>>,

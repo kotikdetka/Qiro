@@ -191,6 +191,13 @@ pub(super) fn block_while_saving(body: AnyElement) -> AnyElement {
     div()
         .relative()
         .child(body)
-        .child(div().absolute().top_0().left_0().size_full().occlude())
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .block_mouse_except_scroll(),
+        )
         .into_any_element()
 }

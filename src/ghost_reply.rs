@@ -51,7 +51,7 @@ impl GhostQuote {
     /// The quote for `reply` when it answers a kept deleted message.
     pub fn of(session: &Session, reply: &ComposerReplyTo) -> Option<Self> {
         let (chat_id, message_id) = (reply.chat_id.0, reply.message_id.0);
-        if !kept_history::is_ghost(chat_id, message_id) {
+        if !kept_history::is_ghost_reply(chat_id, message_id) {
             return None;
         }
         let copy = session.ghost_copy(reply.chat_id, reply.message_id)?;

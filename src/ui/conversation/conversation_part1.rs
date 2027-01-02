@@ -343,6 +343,7 @@ impl QiroApp {
         let bars = self.composer_bars(split, show_attach || ai_button.is_some(), cx);
         div()
             .id("composer-file-drop")
+            .debug_selector(|| "composer-frame".into())
             .relative()
             // The emoji / sticker / GIF popover floats above the
             // composer, anchored to its right edge over the emoji button.
@@ -373,7 +374,8 @@ impl QiroApp {
                         .child(super::anim_layer::occluder(circle)),
                 )
             })
-            // The `/`, `@` and `#` lists pop up over the history; the
+            // The `/`, `@` and `#` lists and the stickers for a lone
+            // emoji pop up over the history; the
             // composer keeps its height (tdesktop `FieldAutocomplete`).
             .when_some(
                 (!boxed)
@@ -381,6 +383,7 @@ impl QiroApp {
                         self.command_menu_dropdown(cx)
                             .or_else(|| self.mention_menu_dropdown(cx))
                             .or_else(|| self.suggest_menu_dropdown(cx))
+                            .or_else(|| self.sticker_suggestions_dropdown(cx))
                     })
                     .flatten(),
                 |this, panel| {
@@ -422,16 +425,6 @@ impl QiroApp {
                     .when_some(
                         (!boxed).then(|| self.inline_results_dropdown(cx)).flatten(),
                         |this, panel| this.child(panel),
-                    )
-                    .when_some(
-                        (!boxed).then(|| self.sticker_suggestions_row(cx)).flatten(),
-                        |this, row| this.child(row),
-                    )
-                    .when_some(
-                        (!boxed)
-                            .then(|| self.animated_emoji_suggestion(cx))
-                            .flatten(),
-                        |this, row| this.child(row),
                     )
                     // Phase A1: slow-mode countdown. The composer stays
                     // usable (typing is fine) but sends are blocked
@@ -589,8 +582,12 @@ impl QiroApp {
             session.and_then(|s| s.chats.get(&id.0).and_then(|c| c.kind.gate_reason()))
         });
         let main_history = open.and_then(|id| session.and_then(|s| s.histories.get(&id.0)));
-        let main_empty = (main_history.is_none_or(|h| h.messages.is_empty())
-            || open.is_some_and(|id| session.is_some_and(|s| s.history_loading(id))))
+        let main_empty = (main_history.is_none_or(|h| {
+            !h.messages.values().any(|m| {
+                !session.is_some_and(|s| s.withheld.hides_message(m.chat_id, m.id, m.date))
+            })
+        }) || open
+            .is_some_and(|id| session.is_some_and(|s| s.history_loading(id))))
             && !open.is_some_and(|id| self.vanishing_in_emptied(id));
         // kit Phase 3: owned — `history_message_list` takes `&mut self`,
         // so the chat summary can't borrow the session here.

@@ -1,53 +1,31 @@
 //! The photo editor for a picked photo (Telegram Desktop's photo editor):
-//! crop with handles, quarter turns, flip, and freehand drawing with a
-//! color palette, brush sizes and undo, plus stickers and emoji placed on
-//! the photo, moved and resized with the pointer. The pixels live in
-//! `photo_edit`; this is the overlay, its canvas and the mouse handling.
+//! a crop with handles, quarter turns and a flip here, and Paint over the
+//! same picture, which is the story editor's scene
+//! (`story_editor/photo.rs`): brushes, text, shapes, stickers and masks.
+//! The pixels live in `photo_edit`; this is the crop's canvas and the
+//! mouse handling, the bar under it is in `photo_editor_bar.rs`.
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
 use super::composer_sends::TrayItem;
 use super::owned_image::OwnedImage;
-use super::photo_edit::{CropRect, Orientation, Placed, RenderJob, Stroke, flip, rotate_ccw};
+use super::photo_edit::{CropRect, Orientation, Placed, RenderJob, flip, overlay_item, rotate_ccw};
 use super::photo_editor_items::ItemDrag;
+use super::story_editor::{Backdrop, MARGIN, MARGIN_BOTTOM, StoryEditor, TITLE_ROOM};
 use crate::ui::status_note::StatusNote;
-use gpui_kit::component::button::*;
-use gpui_kit::component::*;
-use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use image::RgbaImage;
 use qiro::lang::{keys, tr};
 use qiro::sticker_image::Corners as StickerCorners;
 use qiro::sticker_set_box::SetKind;
+use qiro::story_scene::turn::SceneTurn;
 use smallvec::SmallVec;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-/// Telegram Desktop's brush palette.
-const COLORS: [[u8; 4]; 8] = [
-    [255, 255, 255, 255],
-    [0, 0, 0, 255],
-    [255, 59, 48, 255],
-    [255, 149, 0, 255],
-    [255, 214, 10, 255],
-    [52, 199, 89, 255],
-    [10, 132, 255, 255],
-    [175, 82, 222, 255],
-];
-
-/// Brush widths as a fraction of the image's shorter side.
-const SIZES: [f32; 3] = [0.006, 0.014, 0.03];
-
 /// Grab distance around a crop corner, in screen pixels.
 pub(super) const HANDLE_GRAB: f32 = 14.0;
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum EditorMode {
-    Crop,
-    Draw,
-    Stickers,
-}
 
 /// What the edited picture is for.
 #[derive(Clone, PartialEq)]
@@ -74,13 +52,6 @@ pub(super) enum EditorPurpose {
     Profile(super::profile_photo_sources::PhotoTarget),
 }
 
-/// The two ways the picture turns.
-#[derive(Clone, Copy)]
-enum Turn {
-    Quarter,
-    Flip,
-}
-
 #[derive(Clone, Copy)]
 pub(super) enum CropDrag {
     /// Corner 0..4: top-left, top-right, bottom-right, bottom-left.
@@ -92,41 +63,18 @@ pub(super) enum CropDrag {
 }
 
 /// What the pointer is doing on the editor, from press to release: one
-/// gesture at a time, so a stroke, a crop handle and a sticker drag never
-/// run together.
+/// gesture at a time, so a crop handle and the picked image never move
+/// together.
+#[derive(Clone, Copy)]
 pub(super) enum Gesture {
     None,
-    /// Drawing the stroke that is not on `strokes` yet.
-    Stroke(Stroke),
     Crop(CropDrag),
-    /// Dragging `placed[index]`: the gesture names its item, so a delete or
-    /// a turn that changes the list ends it (`delete_selected`, `turn`).
-    Item {
-        index: usize,
-        drag: ItemDrag,
-    },
-}
-
-impl Gesture {
-    fn stroke(&self) -> Option<&Stroke> {
-        match self {
-            Self::Stroke(stroke) => Some(stroke),
-            Self::None | Self::Crop(_) | Self::Item { .. } => None,
-        }
-    }
-
-    pub(super) fn item(&self) -> Option<(usize, ItemDrag)> {
-        match self {
-            Self::Item { index, drag } => Some((*index, *drag)),
-            Self::None | Self::Stroke(_) | Self::Crop(_) => None,
-        }
-    }
+    /// Dragging the Set mode's picked image.
+    Base(ItemDrag),
 }
 
 /// Set mode's choices, part of its purpose: how round the sticker's
-/// corners come out and whether the picked image's ratio is kept. In Set
-/// mode `placed[0]` is the picked image on the transparent canvas, movable
-/// and zoomable, never deleted.
+/// corners come out and whether the picked image's ratio is kept.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) struct SetEdit {
     pub(super) corners: StickerCorners,
@@ -151,17 +99,22 @@ pub(super) struct PhotoEditor {
     pub(super) orientation: Orientation,
     preview: OwnedImage,
     pub(super) crop: CropRect,
-    pub(super) strokes: Vec<Stroke>,
-    pub(super) mode: EditorMode,
-    color: usize,
-    size: usize,
+    /// The crop keeps this width over height; `None` is a free crop.
+    pub(super) ratio: Option<f32>,
+    /// Set mode's picked image on the transparent canvas, movable and
+    /// zoomable, with its display copy.
+    pub(super) base: Option<(Placed, OwnedImage)>,
+    pub(super) base_selected: bool,
     /// The pointer gesture in progress (`Gesture`).
     pub(super) gesture: Gesture,
-    /// Stickers and emoji on the photo, each with its display copy.
-    pub(super) placed: Vec<(Placed, OwnedImage)>,
-    pub(super) selected: Option<usize>,
+    /// What was painted on the photo; kept after Paint closes, so it can
+    /// be opened and changed again.
+    scene: Option<Box<StoryEditor>>,
+    /// The painting over a transparent screen copy, shown under the crop.
+    painted: Option<OwnedImage>,
     /// Where the image was painted last frame, for mapping the pointer.
     pub(super) image_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
+    backdrop: Backdrop,
 }
 
 /// A display copy of `image` (at most 1600 px), in GPUI's BGRA order.
@@ -205,19 +158,19 @@ fn turned_preview(
 impl PhotoEditor {
     pub(super) fn new(purpose: EditorPurpose, working: RgbaImage) -> Self {
         Self {
+            ratio: matches!(purpose, EditorPurpose::Profile(_)).then_some(1.),
             purpose,
             preview: preview_of(&working).into(),
             working,
             orientation: Orientation::default(),
             crop: CropRect::FULL,
-            strokes: Vec::new(),
-            mode: EditorMode::Crop,
-            color: 2,
-            size: 1,
-            placed: Vec::new(),
-            selected: None,
+            base: None,
+            base_selected: false,
             gesture: Gesture::None,
+            scene: None,
+            painted: None,
             image_bounds: Rc::new(Cell::new(None)),
+            backdrop: Backdrop::default(),
         }
     }
 
@@ -250,52 +203,124 @@ impl PhotoEditor {
     /// thread.
     pub(super) fn into_render_job(self) -> RenderJob {
         RenderJob {
-            placed: self.placed.into_iter().map(|(item, _)| item).collect(),
             working: self.working,
             orientation: self.orientation,
             crop: self.crop,
-            strokes: self.strokes,
+            paint: self.scene.map(|scene| scene.paint_layer()),
         }
     }
 
+    /// Paint is open over the photo: the story editor's layer draws it
+    /// (`scene_editor`), not this overlay.
+    pub(super) fn is_painting(&self) -> bool {
+        self.scene
+            .as_ref()
+            .is_some_and(|scene| scene.mode.is_paint())
+    }
+
+    pub(super) fn scene(&self) -> Option<&StoryEditor> {
+        self.scene.as_deref()
+    }
+
+    pub(super) fn scene_mut(&mut self) -> Option<&mut StoryEditor> {
+        self.scene.as_deref_mut()
+    }
+
+    pub(super) fn take_paint(&mut self) -> Option<super::story_editor::PaintLayer> {
+        self.scene.take().map(|scene| scene.paint_layer())
+    }
+
+    fn preview_size(&self) -> Option<(u32, u32)> {
+        let size = self.preview.size(0);
+        Some((
+            u32::try_from(size.width.0).ok()?,
+            u32::try_from(size.height.0).ok()?,
+        ))
+    }
+
+    /// The screen copy of what Paint goes over.
+    fn shown_picture(&self) -> Option<RgbaImage> {
+        let (width, height) = self.preview_size()?;
+        let mut picture = RgbaImage::from_raw(width, height, self.preview.as_bytes(0)?.to_vec())?;
+        for pixel in picture.as_chunks_mut::<4>().0 {
+            pixel.swap(0, 2);
+        }
+        if let Some((base, _)) = &self.base {
+            overlay_item(&mut picture, base);
+        }
+        Some(picture)
+    }
+
+    pub(super) fn open_paint(&mut self) {
+        let Some(picture) = self.shown_picture() else {
+            return;
+        };
+        let scene = match self.scene.take() {
+            Some(mut scene) => {
+                scene.show_picture(picture);
+                scene
+            }
+            None => Box::new(StoryEditor::for_photo(picture, self.dimensions())),
+        };
+        self.scene.insert(scene).enter_paint();
+        self.gesture = Gesture::None;
+        self.base_selected = false;
+    }
+
+    /// Paint closed: show what it left under the crop.
+    pub(super) fn paint_ended(&mut self) {
+        let Some((width, height)) = self.preview_size() else {
+            return;
+        };
+        let layer = self.scene.as_ref().map(|scene| scene.paint_layer());
+        self.painted = layer
+            .filter(|layer| !layer.is_empty())
+            .map(|layer| preview_of(&layer.draw_over(RgbaImage::new(width, height))).into());
+    }
+
     pub(super) fn rotate(&mut self) {
-        self.turn(Turn::Quarter);
+        self.turn(SceneTurn::Quarter);
     }
 
     pub(super) fn flip(&mut self) {
-        self.turn(Turn::Flip);
+        self.turn(SceneTurn::Flip);
     }
 
-    /// Turn the whole edit one way: the items, the orientation, the preview,
-    /// the crop and the strokes are rebuilt from the same turn in one place,
-    /// and a gesture in progress (made on the old picture) ends.
-    fn turn(&mut self, turn: Turn) {
+    /// Turn the whole edit one way: the picked image, the orientation, the
+    /// preview, the crop and the painting turn together in one place, and a
+    /// gesture in progress (made on the old picture) ends.
+    fn turn(&mut self, turn: SceneTurn) {
         let (width, height) = self.dimensions();
-        self.placed = self
-            .placed
-            .iter()
-            .map(|(item, _)| {
-                let item = match turn {
-                    Turn::Quarter => item.rotated_ccw(width, height),
-                    Turn::Flip => item.flipped(),
-                };
-                let preview = preview_of(&item.image).into();
-                (item, preview)
-            })
-            .collect();
+        let pixels: fn(&RgbaImage) -> RgbaImage = match turn {
+            SceneTurn::Quarter => rotate_ccw,
+            SceneTurn::Flip => flip,
+        };
+        self.base = self.base.take().map(|(item, _)| {
+            let item = match turn {
+                SceneTurn::Quarter => item.rotated_ccw(width, height),
+                SceneTurn::Flip => item.flipped(),
+            };
+            let preview = preview_of(&item.image).into();
+            (item, preview)
+        });
         match turn {
-            Turn::Quarter => {
+            SceneTurn::Quarter => {
                 self.orientation = self.orientation.rotated_ccw();
-                self.turn_preview(rotate_ccw);
                 self.crop = self.crop.rotated_ccw();
-                self.strokes = self.strokes.iter().map(Stroke::rotated_ccw).collect();
+                self.ratio = self.ratio.map(|ratio| 1. / ratio);
             }
-            Turn::Flip => {
+            SceneTurn::Flip => {
                 self.orientation = self.orientation.flipped();
-                self.turn_preview(flip);
                 self.crop = self.crop.flipped();
-                self.strokes = self.strokes.iter().map(Stroke::flipped).collect();
             }
+        }
+        self.turn_preview(pixels);
+        let painted = self.painted.take();
+        self.painted = painted
+            .and_then(|painted| turned_preview(&painted, pixels))
+            .map(Into::into);
+        if let Some(scene) = self.scene.as_mut() {
+            scene.turn_photo(turn);
         }
         self.gesture = Gesture::None;
     }
@@ -313,70 +338,51 @@ impl PhotoEditor {
         let Some((x, y)) = self.normalized(position) else {
             return;
         };
-        match self.mode {
-            EditorMode::Stickers => self.press_item((x, y)),
-            EditorMode::Draw => {
-                if let (Some(&color), Some(&width)) = (COLORS.get(self.color), SIZES.get(self.size))
-                {
-                    self.gesture = Gesture::Stroke(Stroke {
-                        color,
-                        width,
-                        points: vec![(x, y)],
-                    });
-                }
-            }
-            EditorMode::Crop if self.fixed_crop() => self.press_base((x, y)),
-            EditorMode::Crop => {
-                let Some(bounds) = self.image_bounds.get() else {
-                    return;
-                };
-                let crop = self.crop;
-                let corners = [
-                    (crop.x, crop.y),
-                    (crop.x + crop.w, crop.y),
-                    (crop.x + crop.w, crop.y + crop.h),
-                    (crop.x, crop.y + crop.h),
-                ];
-                let near = corners.iter().position(|&(cx, cy)| {
-                    let dx = (cx - x) * (bounds.size.width / px(1.));
-                    let dy = (cy - y) * (bounds.size.height / px(1.));
-                    dx.abs() <= HANDLE_GRAB && dy.abs() <= HANDLE_GRAB
-                });
-                self.gesture = match near {
-                    Some(corner) => Gesture::Crop(CropDrag::Corner(corner)),
-                    None if (crop.x..crop.x + crop.w).contains(&x)
-                        && (crop.y..crop.y + crop.h).contains(&y) =>
-                    {
-                        Gesture::Crop(CropDrag::Move {
-                            from: (x, y),
-                            start: crop,
-                        })
-                    }
-                    None => Gesture::None,
-                };
-            }
+        if self.fixed_crop() {
+            self.press_base((x, y));
+            return;
         }
+        let Some(bounds) = self.image_bounds.get() else {
+            return;
+        };
+        let crop = self.crop;
+        let corners = [
+            (crop.x, crop.y),
+            (crop.x + crop.w, crop.y),
+            (crop.x + crop.w, crop.y + crop.h),
+            (crop.x, crop.y + crop.h),
+        ];
+        let near = corners.iter().position(|&(cx, cy)| {
+            let dx = (cx - x) * (bounds.size.width / px(1.));
+            let dy = (cy - y) * (bounds.size.height / px(1.));
+            dx.abs() <= HANDLE_GRAB && dy.abs() <= HANDLE_GRAB
+        });
+        self.gesture = match near {
+            Some(corner) => Gesture::Crop(CropDrag::Corner(corner)),
+            None if (crop.x..crop.x + crop.w).contains(&x)
+                && (crop.y..crop.y + crop.h).contains(&y) =>
+            {
+                Gesture::Crop(CropDrag::Move {
+                    from: (x, y),
+                    start: crop,
+                })
+            }
+            None => Gesture::None,
+        };
     }
 
     fn drag_to(&mut self, position: Point<Pixels>) {
         let Some((x, y)) = self.normalized(position) else {
             return;
         };
-        if let Gesture::Stroke(stroke) = &mut self.gesture {
-            stroke.points.push((x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)));
-            return;
-        }
-        if self.gesture.item().is_some() {
-            self.drag_item((x, y));
-            return;
-        }
-        let (x, y) = (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0));
         let drag = match self.gesture {
-            Gesture::Crop(drag) => Some(drag),
-            Gesture::None | Gesture::Stroke(_) | Gesture::Item { .. } => None,
+            Gesture::None => return,
+            Gesture::Base(drag) => return self.drag_base((x, y), drag),
+            Gesture::Crop(drag) => drag,
         };
+        let (x, y) = (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0));
         match drag {
-            Some(CropDrag::Move { from, start }) => {
+            CropDrag::Move { from, start } => {
                 self.crop = CropRect {
                     x: start.x + x - from.0,
                     y: start.y + y - from.1,
@@ -384,10 +390,11 @@ impl PhotoEditor {
                 }
                 .clamped();
             }
-            Some(CropDrag::Corner(corner)) if self.square_crop() => {
-                self.crop = self.square_corner_drag(corner, (x, y));
-            }
-            Some(CropDrag::Corner(corner)) => {
+            CropDrag::Corner(corner) => {
+                if let Some(crop) = self.ratio_corner_drag(corner, (x, y)) {
+                    self.crop = crop;
+                    return;
+                }
                 let crop = self.crop;
                 let (mut left, mut top) = (crop.x, crop.y);
                 let (mut right, mut bottom) = (crop.x + crop.w, crop.y + crop.h);
@@ -406,14 +413,11 @@ impl PhotoEditor {
                 }
                 .clamped();
             }
-            None => {}
         }
     }
 
     fn release(&mut self) {
-        if let Gesture::Stroke(stroke) = std::mem::replace(&mut self.gesture, Gesture::None) {
-            self.strokes.push(stroke);
-        }
+        self.gesture = Gesture::None;
     }
 }
 
@@ -505,7 +509,8 @@ impl QiroApp {
         }
     }
 
-    /// The editor overlay: canvas in the middle, tools below.
+    /// The crop's overlay: the picture in the middle, the bar below. Paint
+    /// has the story editor's layer instead.
     pub(super) fn photo_editor_overlay(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         // A profile photo crop opens over the dialog it came from, in a
         // dialog of its own (`photo_editor_profile.rs`).
@@ -521,30 +526,24 @@ impl QiroApp {
     /// The outer function repeats this body's first check; keep the two in step.
     #[inline(never)]
     pub(super) fn photo_editor_overlay_body(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let editor = self.viewer.photo_editor.as_ref()?;
+        let editor = self
+            .viewer
+            .photo_editor
+            .as_ref()
+            .filter(|editor| !editor.is_painting())?;
         let app = cx.entity().downgrade();
         let preview = editor.preview.clone();
         let preview_size = preview.size(0);
         let (preview_w, preview_h) = (preview_size.width.0 as f32, preview_size.height.0 as f32);
         let crop = editor.crop;
-        let mode = editor.mode;
-        let strokes: Vec<Stroke> = editor
-            .strokes
-            .iter()
-            .chain(editor.gesture.stroke())
-            .cloned()
-            .collect();
         let image_bounds = editor.image_bounds.clone();
-        let items: Vec<((f32, f32, f32, f32), Arc<RenderImage>)> = editor
-            .placed
-            .iter()
-            .map(|(item, preview)| (editor.item_rect(item), Arc::clone(preview)))
-            .collect();
-        // Set mode: the picked image shows its handle while cropping too.
-        let selected_item = editor.selected.filter(|_| {
-            mode == EditorMode::Stickers || (mode == EditorMode::Crop && editor.is_set())
-        });
-        let base_item = editor.is_set();
+        let base = editor
+            .base
+            .as_ref()
+            .map(|(item, preview)| (editor.item_rect(item), Arc::clone(preview)));
+        let base_selected = editor.base_selected;
+        let painted = editor.painted.as_ref().map(|painted| Arc::clone(painted));
+        let is_set = editor.is_set();
         let round_crop = editor.is_profile();
         let corner_multiplier = editor.corners().multiplier();
         let surface = canvas(
@@ -571,65 +570,21 @@ impl QiroApp {
                         origin.y + fit_size.height * y,
                     )
                 };
-                let side = fit_size.width.min(fit_size.height) / px(1.);
-                // Items and strokes may reach past the picture; they are
-                // cut at its edge, as the render cuts them.
+                // The picked image may reach past the canvas; it is cut at
+                // the edge, as the render cuts it.
                 window.with_content_mask(Some(ContentMask::rect(fit)), |window| {
-                    // Set mode: the picked image is the ground the drawing and
-                    // the other items go on.
-                    if base_item && let Some(((left, top, w, h), picture)) = items.first() {
+                    if let Some(((left, top, w, h), picture)) = base {
                         let item_bounds =
-                            Bounds::from_corners(at((*left, *top)), at((left + w, top + h)));
-                        paint_editor_item(
-                            window,
-                            item_bounds,
-                            picture.clone(),
-                            selected_item == Some(0),
-                        );
+                            Bounds::from_corners(at((left, top)), at((left + w, top + h)));
+                        paint_editor_item(window, item_bounds, picture, base_selected);
                     }
-                    for stroke in &strokes {
-                        let color = Rgba {
-                            r: f32::from(stroke.color[0]) / 255.,
-                            g: f32::from(stroke.color[1]) / 255.,
-                            b: f32::from(stroke.color[2]) / 255.,
-                            a: 1.,
-                        };
-                        let mut path = PathBuilder::stroke(px((stroke.width * side).max(1.)));
-                        let mut points = stroke.points.iter().copied().map(at);
-                        if let Some(first) = points.next() {
-                            path.move_to(first);
-                            path.line_to(point(first.x + px(0.1), first.y));
-                            for point in points {
-                                path.line_to(point);
-                            }
-                        }
-                        if let Ok(path) = path.build() {
-                            window.paint_path(path, color);
-                        }
-                    }
-                    // Stickers and emoji over the drawing; the selected one gets
-                    // a frame and a resize handle.
-                    for (index, ((left, top, w, h), picture)) in
-                        items.iter().enumerate().skip(usize::from(base_item))
-                    {
-                        let item_bounds =
-                            Bounds::from_corners(at((*left, *top)), at((left + w, top + h)));
-                        paint_editor_item(
-                            window,
-                            item_bounds,
-                            picture.clone(),
-                            selected_item == Some(index),
-                        );
+                    if let Some(painted) = painted {
+                        let _ = window.paint_image(fit, fit, Corners::default(), painted, 0, false);
                     }
                 });
-                // Outside the crop is shaded in all modes, so editing
-                // shows what will be sent; handles only while cropping.
+                // Outside the crop is shaded: what shows is what will be sent.
                 {
-                    let shade = gpui_kit::black().opacity(if mode == EditorMode::Crop {
-                        0.55
-                    } else {
-                        0.75
-                    });
+                    let shade = gpui_kit::black().opacity(0.55);
                     let crop_bounds = Bounds::from_corners(
                         at((crop.x, crop.y)),
                         at((crop.x + crop.w, crop.y + crop.h)),
@@ -662,7 +617,7 @@ impl QiroApp {
                             BorderStyle::Solid,
                         ));
                     }
-                    if base_item {
+                    if is_set {
                         // The fixed sticker frame, rounded like the corners
                         // choice; no handles, as it can't be dragged.
                         let radius =
@@ -675,7 +630,7 @@ impl QiroApp {
                             gpui_kit::white().opacity(0.8),
                             BorderStyle::Solid,
                         ));
-                    } else if mode == EditorMode::Crop {
+                    } else {
                         window.paint_quad(outline(
                             crop_bounds,
                             gpui_kit::white(),
@@ -694,12 +649,7 @@ impl QiroApp {
                         }
                     }
                 }
-                let cursor = if mode == EditorMode::Draw {
-                    CursorStyle::Crosshair
-                } else {
-                    CursorStyle::PointingHand
-                };
-                window.set_cursor_style(cursor, &hitbox);
+                window.set_cursor_style(CursorStyle::PointingHand, &hitbox);
                 let down_app = app.clone();
                 let down_hitbox = hitbox.clone();
                 window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
@@ -732,7 +682,7 @@ impl QiroApp {
                         });
                     }
                 });
-                if base_item {
+                if is_set {
                     // The wheel zooms the picked image (tdesktop's scene
                     // zoom in the sticker editor).
                     let wheel_hitbox = hitbox.clone();
@@ -749,224 +699,50 @@ impl QiroApp {
         )
         .size_full();
 
-        let stickers_tools =
-            (mode == EditorMode::Stickers).then(|| self.photo_editor_sticker_tools(cx));
-        let set_tools = (mode == EditorMode::Crop && base_item)
-            .then(|| self.photo_editor_set_tools(editor, cx));
-        let mode_button = |id: &'static str,
-                           label: &'static str,
-                           icon: gpui_kit::assets::IconName,
-                           target: EditorMode| {
-            Button::new(id)
-                .icon(icon)
-                .label(label)
-                .small()
-                .custom(on_layer(cx))
-                .selected(mode == target)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if target == EditorMode::Stickers
-                        && let Some(live) = this.live.as_mut()
-                    {
-                        let _ = live.driver.fetch_editor_stickers();
-                        let _ = live.driver.load_editor_masks();
-                    }
-                    this.photo_editor_mut(|editor| editor.mode = target, cx);
-                    this.sync_editor_masks();
-                }))
-        };
-        let tools = match mode {
-            EditorMode::Stickers => div()
-                .flex()
-                .flex_col()
-                .items_center()
-                .gap_2()
-                .children(stickers_tools),
-            EditorMode::Crop if base_item => div().flex().items_center().children(set_tools),
-            EditorMode::Crop => div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .child(
-                    Button::new("photo-editor-rotate")
-                        .icon(gpui_kit::assets::IconName::RotateCcw)
-                        .label(tr(keys::Q_MISC_ROTATE))
-                        .small()
-                        .custom(on_layer(cx))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.photo_editor_mut(PhotoEditor::rotate, cx);
-                        })),
-                )
-                .child(
-                    Button::new("photo-editor-flip")
-                        .label(tr(keys::PHOTO_EDITOR_MENU_FLIP))
-                        .small()
-                        .custom(on_layer(cx))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.photo_editor_mut(PhotoEditor::flip, cx);
-                        })),
-                )
-                .child(
-                    Button::new("photo-editor-reset-crop")
-                        .label(tr(keys::PROFILE_PHOTO_RESET_BUTTON))
-                        .small()
-                        .custom(on_layer(cx))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.photo_editor_mut(|editor| editor.crop = editor.initial_crop(), cx);
-                        })),
-                ),
-            EditorMode::Draw => {
-                let (current_color, current_size) = (editor.color, editor.size);
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .children(COLORS.iter().enumerate().map(|(index, rgba)| {
-                        let color = Rgba {
-                            r: f32::from(rgba[0]) / 255.,
-                            g: f32::from(rgba[1]) / 255.,
-                            b: f32::from(rgba[2]) / 255.,
-                            a: 1.,
-                        };
-                        div()
-                            .id(("photo-editor-color", index as u64))
-                            .size(px(22.))
-                            .rounded_full()
-                            .bg(color)
-                            .border_2()
-                            .border_color(if index == current_color {
-                                gpui_kit::white()
-                            } else {
-                                gpui_kit::white().opacity(0.25)
-                            })
-                            .cursor_pointer()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.photo_editor_mut(|editor| editor.color = index, cx);
-                            }))
-                    }))
-                    .child(div().w(px(8.)))
-                    .children(SIZES.iter().enumerate().map(|(index, _)| {
-                        let dot = 4. + index as f32 * 5.;
-                        div()
-                            .id(("photo-editor-size", index as u64))
-                            .size(px(26.))
-                            .rounded_full()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .when(index == current_size, |this| {
-                                this.bg(gpui_kit::white().opacity(0.15))
-                            })
-                            .cursor_pointer()
-                            .child(div().size(px(dot)).rounded_full().bg(gpui_kit::white()))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.photo_editor_mut(|editor| editor.size = index, cx);
-                            }))
-                    }))
-                    .child(
-                        Button::new("photo-editor-undo")
-                            .icon(gpui_kit::assets::IconName::Undo2)
-                            .label(tr(keys::Q_MISC_UNDO))
-                            .small()
-                            .custom(on_layer(cx))
-                            .disabled(editor.strokes.is_empty())
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.photo_editor_mut(
-                                    |editor| {
-                                        editor.strokes.pop();
-                                    },
-                                    cx,
-                                );
-                            })),
-                    )
-            }
-        };
         Some(
             div()
                 .id("photo-editor")
                 .absolute()
                 .inset_0()
                 .occlude()
-                .bg(gpui_kit::black().opacity(0.97))
-                // Clear of the window's title-bar buttons.
-                .pt_6()
                 .text_color(gpui_kit::white())
-                .flex()
-                .flex_col()
+                .child(editor.backdrop.element())
                 .child(
                     div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .px_4()
-                        .py_2()
-                        .child(
-                            Button::new("photo-editor-cancel")
-                                .label(tr(keys::CANCEL))
-                                .custom(on_layer(cx))
-                                .on_click(
-                                    cx.listener(|this, _, _, cx| this.close_photo_editor(cx)),
-                                ),
-                        )
-                        .child(div().font_semibold().child(tr(keys::Q_MISC_EDIT_PHOTO)))
-                        .child(
-                            Button::new("photo-editor-done")
-                                .label(if round_crop {
-                                    tr(keys::PROFILE_SET_PHOTO_BUTTON)
-                                } else {
-                                    tr(keys::BOX_DONE)
-                                })
-                                .primary()
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.save_photo_editor(window, cx)
-                                })),
-                        ),
+                        .absolute()
+                        .left(px(MARGIN))
+                        .right(px(MARGIN))
+                        .top(px(MARGIN + TITLE_ROOM))
+                        .bottom(px(MARGIN_BOTTOM))
+                        .child(surface),
                 )
-                .child(div().flex_1().min_h_0().p_6().child(surface))
+                // tdesktop `photoEditorAbout`: what happens with the photo.
+                .children(editor.contact_photo().and_then(|(user_id, mode)| {
+                    let name = self.session()?.user(user_id)?.display_name();
+                    Some(
+                        div()
+                            .absolute()
+                            .left(px(10.))
+                            .right(px(10.))
+                            .top(px(12.))
+                            .text_center()
+                            .text_sm()
+                            .child(mode.confirm_text(&name)),
+                    )
+                }))
                 .child(
                     div()
+                        .absolute()
+                        .left(px(MARGIN))
+                        .right(px(MARGIN))
+                        .bottom(px(MARGIN))
                         .flex()
-                        .flex_col()
-                        .items_center()
-                        .gap_2()
-                        .pb_4()
-                        .child(tools)
-                        .child(
-                            div()
-                                .flex()
-                                .gap_2()
-                                .child(mode_button(
-                                    "photo-editor-mode-crop",
-                                    tr(keys::Q_MISC_CROP),
-                                    gpui_kit::assets::IconName::Crop,
-                                    EditorMode::Crop,
-                                ))
-                                .child(mode_button(
-                                    "photo-editor-mode-draw",
-                                    tr(keys::Q_MISC_DRAW),
-                                    gpui_kit::assets::IconName::Pencil,
-                                    EditorMode::Draw,
-                                ))
-                                .child(mode_button(
-                                    "photo-editor-mode-stickers",
-                                    tr(keys::Q_MISC_STICKERS),
-                                    gpui_kit::assets::IconName::FaceSlightlySmiling,
-                                    EditorMode::Stickers,
-                                )),
-                        ),
+                        .justify_center()
+                        .child(self.photo_editor_crop_bar(editor, cx)),
                 )
                 .into_any_element(),
         )
     }
-}
-
-/// A quiet button on the editor's black layer: white in both themes (a
-/// ghost button takes the theme's dark text in light mode).
-fn on_layer(cx: &App) -> ButtonCustomVariant {
-    ButtonCustomVariant::new(cx)
-        .foreground(gpui_kit::white())
-        .hover(gpui_kit::white().opacity(0.12))
-        .active(gpui_kit::white().opacity(0.2))
-        .shadow(false)
 }
 
 /// A placed picture, with a dashed frame and a resize handle when selected.

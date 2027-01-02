@@ -1,9 +1,10 @@
-//! Voice messages recognized on this device (`crate::speech`): their text
+//! Voice and round video messages recognized on this device (`crate::speech`): their text
 //! shows where the server's transcript would. Kept in memory only.
 #![deny(clippy::indexing_slicing)]
 
 use super::{HistoryMessage, Session};
 use crate::ids::{ChatId, ChatMessage, FileId};
+use crate::lang::{keys, tr};
 use crate::telegram::envelope::{MessageContent, SpeechRecognition};
 
 /// Longer messages are left to the server.
@@ -11,25 +12,28 @@ pub const MAX_VOICE_SECS: f64 = 15. * 60.;
 /// Texts kept at a time.
 const KEEP: usize = 512;
 
-/// The file and length in seconds of a voice message without a transcript
-/// that this device may listen to: sent, and not one that destroys itself.
-fn untold(message: &HistoryMessage) -> Option<(FileId, i32)> {
-    let MessageContent::VoiceNote(note) = &message.content else {
-        return None;
+/// The file of a voice or round video message without a transcript that
+/// this device may listen to: sent, and not one that destroys itself. One
+/// the server failed on counts.
+fn untold(message: &HistoryMessage) -> Option<FileId> {
+    let (file, duration, transcription) = match &message.content {
+        MessageContent::VoiceNote(note) => (note.file_id, note.duration, &note.transcription),
+        MessageContent::VideoNote(note) => (note.file_id, note.duration, &note.transcription),
+        _ => return None,
     };
-    let ours = f64::from(note.duration) <= MAX_VOICE_SECS
-        && note.file_id.0 != 0
-        && note.transcription.is_none()
+    let ours = f64::from(duration) <= MAX_VOICE_SECS
+        && file.0 != 0
+        && matches!(transcription, None | Some(SpeechRecognition::Error { .. }))
         && message.self_destruct.is_none()
         && message.ephemeral.is_none()
         && !message.pending();
-    ours.then_some((note.file_id, note.duration))
+    ours.then_some(file)
 }
 
 impl Session {
     /// The file of a voice message this device may recognize.
     pub fn voice_to_hear(&self, key: ChatMessage) -> Option<FileId> {
-        Some(untold(self.loaded_message(key.chat, key.message)?)?.0)
+        untold(self.loaded_message(key.chat, key.message)?)
     }
 
     /// The voice messages of `chat` sent since `since` (unix time) that
@@ -52,7 +56,7 @@ impl Session {
             .filter_map(|message| {
                 Some((
                     ChatMessage::new(message.chat_id, message.id),
-                    untold(message)?.0,
+                    untold(message)?,
                 ))
             })
             .collect()
@@ -81,6 +85,22 @@ impl Session {
         self.set_transcription(key, text.map(|text| SpeechRecognition::Text { text }));
     }
 
+    /// Neither the server nor this device made it out: the message says so
+    /// and offers to try again.
+    pub fn device_gave_up(&mut self, key: ChatMessage) {
+        let message = tr(keys::Q_CORE_TRANSCRIPTION_FAILED).to_string();
+        self.set_transcription(key, Some(SpeechRecognition::Error { message }));
+    }
+
+    /// The transcript a voice or round video message shows.
+    pub fn transcription(&self, key: ChatMessage) -> Option<&SpeechRecognition> {
+        match &self.loaded_message(key.chat, key.message)?.content {
+            MessageContent::VoiceNote(note) => note.transcription.as_ref(),
+            MessageContent::VideoNote(note) => note.transcription.as_ref(),
+            _ => None,
+        }
+    }
+
     /// Messages of `chat` loaded again come without the device's text: it
     /// is put back.
     pub fn restore_device_texts(&mut self, chat: ChatId) {
@@ -106,14 +126,20 @@ impl Session {
 
     fn set_transcription(&mut self, key: ChatMessage, to: Option<SpeechRecognition>) {
         self.edit_loaded_message(key.chat, key.message, |message| {
-            if let MessageContent::VoiceNote(note) = &mut message.content
-                // A transcript the server sent meanwhile stays.
-                && !matches!(
-                    note.transcription,
-                    Some(SpeechRecognition::Text { .. } | SpeechRecognition::Error { .. })
-                )
-            {
-                note.transcription = to.clone();
+            let shown = match &mut message.content {
+                MessageContent::VoiceNote(note) => &mut note.transcription,
+                MessageContent::VideoNote(note) => &mut note.transcription,
+                _ => return,
+            };
+            // What the server answered meanwhile stays: its text always, its
+            // error until this device has something better.
+            let stays = match shown {
+                Some(SpeechRecognition::Text { .. }) => true,
+                Some(SpeechRecognition::Error { .. }) => to.is_none(),
+                _ => false,
+            };
+            if !stays {
+                *shown = to.clone();
             }
         });
     }
@@ -164,5 +190,48 @@ mod tests {
         assert!(session.voice_to_hear(key).is_some());
         session.restore_device_texts(ChatId(5));
         assert!(session.voice_to_hear(key).is_none());
+    }
+
+    #[test]
+    fn the_device_takes_over_what_the_server_failed_on() {
+        let mut session = Session::new(
+            AccountKey::primary(),
+            std::sync::Arc::new(crate::diagnostics::MemorySink::default()),
+        );
+        let failed = serde_json::json!({"@type": "speechRecognitionResultError",
+            "error": {"@type": "error", "code": 400, "message": "TRANSCRIPTION_FAILED"}});
+        let message = crate::telegram::envelope::parse_message(&serde_json::json!({
+            "@type": "message", "id": 7, "chat_id": 5, "date": 100, "is_outgoing": false,
+            "content": {"@type": "messageVideoNote", "is_viewed": true, "is_secret": false,
+                "video_note": {"@type": "videoNote", "duration": 4, "waveform": "", "length": 240,
+                    "speech_recognition_result": failed,
+                    "video": {"@type": "file", "id": 31, "size": 10, "expected_size": 10}}}
+        }))
+        .unwrap();
+        let message = crate::state::session_chat_search::history_message(message, false);
+        session
+            .histories
+            .entry(5)
+            .or_default()
+            .messages
+            .insert(7, message);
+        let key = ChatMessage::new(ChatId(5), MessageId(7));
+        let error = |session: &Session| {
+            matches!(
+                session.transcription(key),
+                Some(SpeechRecognition::Error { .. })
+            )
+        };
+        assert!(error(&session) && session.voice_to_hear(key) == Some(FileId(31)));
+
+        session.device_heard(key, None);
+        assert!(error(&session), "the server's error stays");
+        session.device_listens(key);
+        assert!(!error(&session) && session.voice_to_hear(key).is_none());
+        session.device_gave_up(key);
+        assert!(error(&session));
+        session.device_heard(key, Some("hello".into()));
+        session.device_gave_up(key);
+        assert!(!error(&session), "a text stays");
     }
 }

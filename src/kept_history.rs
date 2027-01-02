@@ -44,6 +44,11 @@ impl Default for HistoryPrefs {
 /// One kept copy: a deleted message, or a message's text before an edit.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeptCopy {
+    /// The account whose chat it is, where each account numbers a chat's
+    /// messages itself (private chats and basic groups); 0 where the numbers
+    /// are shared, and in copies kept before this was noted.
+    #[serde(default)]
+    pub account: i64,
     pub chat_id: i64,
     pub message_id: i64,
     /// Who wrote it (absent in copies kept before rows came back).
@@ -60,6 +65,29 @@ pub struct KeptCopy {
     pub text: String,
     /// When it was deleted or edited away.
     pub at: i32,
+}
+
+/// Which message a copy is of: the chat, the message and when it was sent.
+/// Two accounts can have different messages under one number in the same
+/// private chat; the time tells them apart.
+type CopyKey = (i64, i64, i32);
+
+impl KeptCopy {
+    fn key(&self) -> CopyKey {
+        (self.chat_id, self.message_id, self.date)
+    }
+
+    /// Whether this is a copy of the message `account` sees in this chat.
+    /// One kept before accounts were noted passes.
+    pub fn is_of(&self, account: i64) -> bool {
+        self.account == 0 || self.account == account
+    }
+}
+
+/// Whether the messages of `chat_id` carry the same numbers for everyone in
+/// it: supergroups and channels do.
+pub(crate) fn shares_numbers(chat_id: i64) -> bool {
+    chat_id < -1_000_000_000_000 && !is_secret(chat_id)
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -85,7 +113,7 @@ static PERSIST: AtomicBool = AtomicBool::new(true);
 static REVISION: AtomicU64 = AtomicU64::new(0);
 static STORE: RwLock<Option<Stored>> = RwLock::new(None);
 /// Deleted messages still shown in this run's chats.
-static GHOSTS: RwLock<BTreeSet<(i64, i64)>> = RwLock::new(BTreeSet::new());
+static GHOSTS: RwLock<BTreeSet<CopyKey>> = RwLock::new(BTreeSet::new());
 /// Messages Qiro itself was asked to delete: they go for real.
 static OWN: RwLock<BTreeSet<(i64, i64)>> = RwLock::new(BTreeSet::new());
 
@@ -237,6 +265,8 @@ pub fn note_own_delete(chat_id: i64, message_ids: &[i64]) {
 
 /// The user clears or deletes the whole chat: what it holds now leaves for
 /// real, and its kept copies stay only on the Deleted page.
+/// shortcut: it counts for every account with this chat, note the account if
+/// one person clears a chat they also have elsewhere.
 pub fn note_own_clear(chat_id: i64) {
     if !saves_deleted() {
         return;
@@ -268,11 +298,10 @@ pub fn should_keep(copy: &KeptCopy, is_outgoing: bool) -> bool {
 impl Stored {
     /// Add what `old` kept and this does not have.
     fn take_in(&mut self, old: Stored) {
-        let id = |copy: &KeptCopy| (copy.chat_id, copy.message_id);
-        let known: HashSet<_> = self.deleted.iter().map(id).collect();
+        let known: HashSet<_> = self.deleted.iter().map(KeptCopy::key).collect();
         let new = old.deleted.into_iter();
         self.deleted
-            .extend(new.filter(|copy| !known.contains(&id(copy))));
+            .extend(new.filter(|copy| !known.contains(&copy.key())));
         self.deleted.sort_by_key(|copy| copy.at);
         for (message, versions) in old.edits {
             let kept = self.edits.entry(message).or_default();
@@ -331,9 +360,9 @@ fn not_own(chat_id: i64, message_id: i64, is_outgoing: bool) -> bool {
 }
 
 /// Show this row as a deleted message from now on.
-pub(crate) fn mark_ghost(chat_id: i64, message_id: i64) {
+pub(crate) fn mark_ghost(copy: &KeptCopy) {
     if let Ok(mut ghosts) = GHOSTS.write() {
-        ghosts.insert((chat_id, message_id));
+        ghosts.insert(copy.key());
     }
 }
 
@@ -342,14 +371,9 @@ pub fn keep_deleted(copies: Vec<KeptCopy>) {
     let Some(now) = copies.iter().map(|copy| copy.at).max() else {
         return;
     };
-    let ids: BTreeSet<(i64, i64)> = copies
-        .iter()
-        .map(|copy| (copy.chat_id, copy.message_id))
-        .collect();
+    let ids: BTreeSet<CopyKey> = copies.iter().map(KeptCopy::key).collect();
     change(now, |stored| {
-        stored
-            .deleted
-            .retain(|c| !ids.contains(&(c.chat_id, c.message_id)));
+        stored.deleted.retain(|copy| !ids.contains(&copy.key()));
         stored.deleted.extend(copies);
     });
     if let Ok(mut ghosts) = GHOSTS.write() {
@@ -358,10 +382,21 @@ pub fn keep_deleted(copies: Vec<KeptCopy>) {
 }
 
 /// Whether this row is a deleted message kept in the chat.
-pub fn is_ghost(chat_id: i64, message_id: i64) -> bool {
+pub fn is_ghost(chat_id: i64, message_id: i64, date: i32) -> bool {
     GHOSTS
         .read()
-        .map(|ghosts| ghosts.contains(&(chat_id, message_id)))
+        .map(|ghosts| ghosts.contains(&(chat_id, message_id, date)))
+        .unwrap_or(false)
+}
+
+/// [`is_ghost`] for a reply, which does not know when its message was sent.
+/// shortcut: another account's deleted message under the same number also
+/// counts, put the time into the reply if that ever shows.
+pub(crate) fn is_ghost_reply(chat_id: i64, message_id: i64) -> bool {
+    let all = (chat_id, message_id, i32::MIN)..=(chat_id, message_id, i32::MAX);
+    GHOSTS
+        .read()
+        .map(|ghosts| ghosts.range(all).next().is_some())
         .unwrap_or(false)
 }
 
@@ -377,20 +412,23 @@ pub fn keep_edit(before: KeptCopy) {
             .edits
             .entry(edit_key(before.chat_id, before.message_id))
             .or_default();
-        if versions.last().map(|v| &v.text) != Some(&before.text) {
+        let last = versions.iter().rev().find(|v| v.date == before.date);
+        if last.map(|v| &v.text) != Some(&before.text) {
             versions.push(before);
         }
     });
 }
 
-/// The earlier versions of a message, oldest first.
-pub fn edits_of(chat_id: i64, message_id: i64) -> Vec<KeptCopy> {
+/// The earlier versions of the message sent at `date`, oldest first.
+pub fn edits_of(chat_id: i64, message_id: i64, date: i32) -> Vec<KeptCopy> {
     read(|stored| {
-        stored
-            .edits
-            .get(&edit_key(chat_id, message_id))
+        let versions = stored.edits.get(&edit_key(chat_id, message_id));
+        versions
+            .into_iter()
+            .flatten()
+            .filter(|copy| copy.date == date)
             .cloned()
-            .unwrap_or_default()
+            .collect()
     })
     .unwrap_or_default()
 }
@@ -423,14 +461,11 @@ pub fn counts() -> (usize, usize) {
 }
 
 /// Forget one kept deleted message.
-pub fn remove_deleted(chat_id: i64, message_id: i64, now: i32) {
-    change(now, |stored| {
-        stored
-            .deleted
-            .retain(|copy| (copy.chat_id, copy.message_id) != (chat_id, message_id));
-    });
+pub fn remove_deleted(copy: &KeptCopy, now: i32) {
+    let key = copy.key();
+    change(now, |stored| stored.deleted.retain(|c| c.key() != key));
     if let Ok(mut ghosts) = GHOSTS.write() {
-        ghosts.remove(&(chat_id, message_id));
+        ghosts.remove(&key);
     }
 }
 
@@ -478,11 +513,14 @@ mod tests {
 
         let day = 86_400;
         keep_deleted(vec![copy(1, 3, "gone", 10 * day)]);
-        assert!(is_ghost(1, 3));
+        assert!(is_ghost(1, 3, 10 * day - 10) && is_ghost_reply(1, 3));
+        // Another account's message under the same number is not it.
+        assert!(!is_ghost(1, 3, 9 * day));
         keep_edit(copy(1, 4, "first", 10 * day));
         keep_edit(copy(1, 4, "first", 10 * day));
         keep_edit(copy(1, 4, "second", 10 * day));
-        assert_eq!(edits_of(1, 4).len(), 2);
+        assert_eq!(edits_of(1, 4, 10 * day - 10).len(), 2);
+        assert!(edits_of(1, 4, 9 * day).is_empty());
         keep_edit(copy(1, 7, "later", 10 * day + 1));
         let texts: Vec<_> = edits_in(1).into_iter().map(|c| c.text).collect();
         assert_eq!(texts, ["later", "first", "second"]);
@@ -496,8 +534,8 @@ mod tests {
 
         // One forgotten leaves the rest.
         keep_deleted(vec![copy(2, 6, "other", 12 * day)]);
-        remove_deleted(2, 6, 12 * day);
-        assert!(!is_ghost(2, 6) && is_ghost(2, 5));
+        remove_deleted(&copy(2, 6, "other", 12 * day), 12 * day);
+        assert!(!is_ghost_reply(2, 6) && is_ghost_reply(2, 5));
         assert_eq!(counts(), (1, 0));
 
         // Days the user deleted take their kept copies along.
@@ -520,6 +558,8 @@ mod tests {
         assert!(deleted_in(2).is_empty());
         assert_eq!(counts(), (1, 0));
         assert!(is_secret(-2_000_000_000_005) && !is_secret(-1_001_234_567_890));
+        assert!(shares_numbers(-1_001_234_567_890));
+        assert!(![5, -5, -2_000_000_000_005].into_iter().any(shares_numbers));
 
         clear(12 * day);
         assert_eq!(counts(), (0, 0));

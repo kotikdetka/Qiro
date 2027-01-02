@@ -52,7 +52,9 @@ impl Session {
             .ids(folder_id, || self.compute_folder_order(folder_id));
         ids.iter()
             .filter_map(|id| self.chats.get(&id.0))
-            .filter(|chat| chat.folder_positions.contains_key(&folder_id))
+            .filter(|chat| {
+                chat.folder_positions.contains_key(&folder_id) && !self.withheld.hides_chat(chat.id)
+            })
             .collect()
     }
 

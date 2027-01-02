@@ -346,7 +346,6 @@
 "qro_ops_brazil" = "Brazil";
 "qro_ops_business_hours" = "Business Hours";
 "qro_ops_business_hours_2" = "business hours";
-"qro_ops_buy_for_and_send_to" = "Buy for {label} and send to {recipient_name}";
 "qro_ops_call" = "Call";
 "qro_ops_call_again" = "Call again";
 "qro_ops_call_device_camera" = "call-device-Camera";
@@ -393,7 +392,6 @@
 "qro_ops_checking_the_video" = "Checking the video…";
 "qro_ops_choose_a_chat_to_forward" = "Choose a chat to forward to";
 "qro_ops_choose_a_folder_every_time" = "Choose a folder every time you save a photo, video or file.";
-"qro_ops_choose_a_private_chat_or" = "Choose a private chat or channel and enter a valid collectible gift name. Wait for pending gift requests before reloading.";
 "qro_ops_choose_folder" = "Choose folder…";
 "qro_ops_choose_sticker" = "Choose Sticker";
 "qro_ops_choose_the_date" = "Choose the {to_lowercase} date";
@@ -411,10 +409,7 @@
 "qro_ops_close_shared_media" = "Close shared media";
 "qro_ops_close_this_secret_chat" = "Close this secret chat?";
 "qro_ops_closing_secret_chat" = "Closing secret chat…";
-"qro_ops_collectible_gift_name" = "Collectible gift name";
 "qro_ops_comment" = "Comment";
-"qro_ops_comment_and_sender_receiver_only" = "Comment and sender: receiver only";
-"qro_ops_comment_limit_unavailable_reload_the" = "Comment limit unavailable. Reload the gift before sending a comment.";
 "qro_ops_communities" = "Communities";
 "qro_ops_community_not_found" = "Community not found";
 "qro_ops_confirm_call" = "Confirm call";
@@ -667,18 +662,14 @@
 "qro_ops_links_by" = "Links by {name}";
 "qro_ops_live_location_sharing" = "Live location sharing";
 "qro_ops_live_stream" = "Live stream";
-"qro_ops_load_a_collectible_by_its" = "Load a collectible by its Telegram gift name, then review the recipient and price before buying.";
-"qro_ops_load_gift" = "Load gift";
 "qro_ops_load_more" = "Load more";
 "qro_ops_load_more_shared_media" = "Load more shared media";
 "qro_ops_load_more_tracks" = "Load more tracks";
-"qro_ops_load_the_newly_entered_gift" = "Load the newly entered gift before buying.";
 "qro_ops_loading" = "Loading…";
 "qro_ops_location" = "location";
 "qro_ops_loading_secret_chat" = "Opening the secret chat…";
 "qro_ops_log_out" = "Log out";
 "qro_ops_make_paid" = "Make paid";
-"qro_ops_marketplace_collectible_gift" = "Marketplace collectible gift";
 "qro_ops_media" = "Media";
 "qro_ops_media_size_limit" = "Media size limit";
 "qro_ops_members" = "Members";
@@ -755,12 +746,10 @@
 "qro_ops_people_will_have_to_transfer" = "People will have to transfer this amount of Stars to your channel to view this media.";
 "qro_ops_performed_an_action" = "performed an action";
 "qro_ops_period" = "Period";
-"qro_ops_personal_comment" = "Personal comment";
 "qro_ops_phone_number" = "Phone number";
 "qro_ops_please_enter_your_two_step" = "Please enter your Two-Step Verification password to complete the transfer.";
 "qro_ops_poll_results_dark_mode_wins" = "Poll results: dark mode wins by a mile.";
 "qro_ops_preset_message" = "Preset message";
-"qro_ops_purchase_refused_review_the_quote" = "Purchase refused. Review the quote and comment length, then retry.";
 "qro_ops_quick_replies_are_a_telegram" = "Quick replies are a Telegram Premium feature.";
 "qro_ops_quick_replies_need_a_live" = "Quick replies need a connection to Telegram.";
 "qro_ops_quick_reply_message" = "Quick reply message";
@@ -777,7 +766,6 @@
 "qro_ops_recent" = "Recent";
 "qro_ops_recent_actions_need_a_live" = "Recent actions need a live connection (demo)";
 "qro_ops_recent_calls" = "Recent calls";
-"qro_ops_recipient" = "Recipient: {recipient_name}";
 "qro_ops_reconnecting_audio" = "Reconnecting audio…";
 "qro_ops_refresh" = "Refresh";
 "qro_ops_release_notes" = "Release notes";
@@ -939,7 +927,6 @@
 "qro_ops_unknown_error" = "unknown error";
 "qro_ops_unlock_for_stars" = "Unlock for {stars} Stars";
 "qro_ops_unrestrict" = "Unrestrict";
-"qro_ops_up_to_characters_paid_message" = "Up to {l} characters. Paid-message recipients may require an empty comment.";
 "qro_ops_upload_call_log" = "Upload call log";
 "qro_ops_upload_diagnostics" = "Upload diagnostics";
 "qro_ops_use_as_download_folder" = "Use as download folder";

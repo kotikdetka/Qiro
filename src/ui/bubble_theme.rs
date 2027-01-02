@@ -154,6 +154,7 @@ pub(crate) fn gradient_layer(
     fill: OutgoingFill,
     joined_above: bool,
     joined_below: bool,
+    selected: f32,
 ) -> Option<AnyElement> {
     if !fill.is_gradient() {
         return None;
@@ -166,6 +167,12 @@ pub(crate) fn gradient_layer(
                 let (top, bottom) = slice_of(area, bounds.top(), bounds.bottom());
                 let big = px(BUBBLE_RADIUS);
                 let small = px(super::synthetic::JOINED_RADIUS);
+                // Selecting deepens the gradient as it does a solid fill.
+                let shade = |at| {
+                    let color = rgb(fill.color_at(at));
+                    let picked = super::chat_theme::bg_bubble_outgoing_selected(color);
+                    super::synthetic::mix_rgba(color, picked, selected)
+                };
                 let radii = Corners {
                     top_left: big,
                     top_right: if joined_above { small } else { big },
@@ -177,8 +184,8 @@ pub(crate) fn gradient_layer(
                         bounds,
                         linear_gradient(
                             180.,
-                            linear_color_stop(rgb(fill.color_at(top)), 0.),
-                            linear_color_stop(rgb(fill.color_at(bottom)), 1.),
+                            linear_color_stop(shade(top), 0.),
+                            linear_color_stop(shade(bottom), 1.),
                         ),
                     )
                     .corner_radii(radii),

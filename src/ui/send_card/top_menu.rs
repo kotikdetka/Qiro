@@ -190,7 +190,7 @@ impl QiroApp {
                 .when_some(state.price, |menu, set| {
                     menu.item(
                         PopupMenuItem::new(if set {
-                            tr(keys::Q_MONEY_CHANGE_PRICE)
+                            tr(keys::GIFT_TRANSFER_UPDATE)
                         } else {
                             tr(keys::Q_OPS_MAKE_PAID)
                         })

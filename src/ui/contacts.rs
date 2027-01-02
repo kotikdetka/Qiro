@@ -602,6 +602,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.dialogs.add_contact_dialog.is_some(),
         QiroApp::build_add_contact_dialog,
     )
+    .narrow()
     .close(|app, _, cx| app.close_add_contact_dialog(cx)),
 }
 

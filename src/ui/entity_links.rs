@@ -815,6 +815,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.message_ui.open_link_confirm.is_some(),
         QiroApp::build_open_link_dialog,
     )
+    .narrow()
     .per_window()
     .close(|app, _, cx| {
             app.message_ui.open_link_confirm = None;

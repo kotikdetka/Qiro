@@ -179,6 +179,12 @@ impl Session {
                 {
                     self.settings.storage_stats = Default::default();
                 }
+                if pending.map(|p| p.purpose) == Some(RequestPurpose::TrimStorage)
+                    && total_size > 0
+                    && self.settings.storage_stats.data().is_some()
+                {
+                    self.settings.storage_stats = Default::default();
+                }
             }
             SettingsPayload::AutoDownloadSettingsPresets { low, medium, high } => {
                 // Slice S4: `getAutoDownloadSettingsPresets` answer —

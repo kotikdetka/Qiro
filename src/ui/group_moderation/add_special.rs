@@ -164,6 +164,7 @@ impl QiroApp {
 
     /// tdesktop `kickUser`: banned with `KickedRestrictedRights`, forever.
     fn kick_from_add_special(&mut self, chat_id: ChatId, user_id: i64, cx: &mut Context<Self>) {
+        let previous = self.restricted_member_entry(chat_id, user_id);
         let note = match self.live.as_mut() {
             // The picker closes and the note says "banned" when the answer
             // arrives (`settle_member_changes`).
@@ -171,7 +172,11 @@ impl QiroApp {
                 Ok(Some(request)) => {
                     self.admin.member_changes.push(super::MemberChange {
                         request,
-                        kind: super::MemberChangeKind::Kick,
+                        kind: super::MemberChangeKind::Kick {
+                            chat: chat_id,
+                            user: user_id,
+                            previous,
+                        },
                     });
                     if let Some(dialog) = self.admin.add_special.as_mut() {
                         dialog.stage = SpecialStage::Kicking { request };

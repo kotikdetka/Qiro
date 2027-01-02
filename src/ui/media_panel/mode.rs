@@ -29,6 +29,9 @@ pub(in crate::ui) enum PanelMode {
     /// Inside a profile screenshot's box, picking the emoji of its
     /// background: every emoji and pack, on the box's own colors.
     ProfileBackground,
+    /// Over the photo or story editor: stickers and masks (only emoji while
+    /// a text is typed), dark in both themes as the editor is.
+    Editor,
     /// Picking a reaction for a message (tdesktop's expanded reaction
     /// selector), anchored where the message menu was.
     Reaction(ReactionTarget),
@@ -44,6 +47,7 @@ pub(super) enum PanelUse {
     Reaction,
     Status,
     Background,
+    Editor,
 }
 
 impl PanelMode {
@@ -75,6 +79,11 @@ impl MediaPanel {
     /// The panel is open in a profile screenshot's box.
     pub(in crate::ui) fn for_profile_background(&self) -> bool {
         self.panel_mode == PanelMode::ProfileBackground
+    }
+
+    /// The panel is open over the photo or story editor.
+    pub(in crate::ui) fn for_editor(&self) -> bool {
+        self.panel_mode == PanelMode::Editor
     }
 
     /// Composing, on the emoji tab: all the send box shows of the panel.
@@ -109,6 +118,7 @@ impl MediaPanel {
             | PanelMode::QuickReply
             | PanelMode::StartPageSticker => PanelUse::Compose,
             PanelMode::ProfileBackground => PanelUse::Background,
+            PanelMode::Editor => PanelUse::Editor,
         }
     }
 
@@ -122,7 +132,8 @@ impl MediaPanel {
             | PanelMode::GroupTitle
             | PanelMode::QuickReply
             | PanelMode::StartPageSticker
-            | PanelMode::ProfileBackground => None,
+            | PanelMode::ProfileBackground
+            | PanelMode::Editor => None,
         }
     }
 }

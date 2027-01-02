@@ -14,7 +14,7 @@ use qiro::ids::ChatId;
 use qiro::psa_about::{plain_text, rich_runs};
 
 /// The box's width (`historyInfoToast.maxWidth`).
-const BOX_WIDTH: f32 = 380.;
+const BOX_WIDTH: f32 = 320.;
 /// Gap between the bars above the conversation and the box
 /// (`st::defaultToast.margin.top`).
 const BOX_MARGIN_TOP: f32 = 13.;

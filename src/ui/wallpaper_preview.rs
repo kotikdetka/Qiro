@@ -566,7 +566,7 @@ impl QiroApp {
             let body = Rc::new(Cell::new(Some(body.into_any_element())));
             dialog
                 .overlay(true)
-                .width(px(440.))
+                .width(px(364.))
                 .title(super::shell::dialog_title(tr(keys::Q_MISC_WALLPAPER)))
                 .content(super::shell::scrollable_dialog_content(
                     move |content, _, _| {

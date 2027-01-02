@@ -74,7 +74,7 @@ mod tests {
     use super::super::screenshot_demo::ScreenshotDemo;
 
     /// The kinds `--screenshot-demo` still accepts from before demos
-    /// registered themselves (docs/decisions/codex-refactor-1.md): the 59 that
+    /// registered themselves (docs/decisions/codex-refactor-1.md): the 58 left of those that
     /// scripts, tests or the README use. The other 233 were deleted
     /// (docs/decisions/codex-refactor-demo-prune.md). New kinds need no entry
     /// here.
@@ -83,7 +83,7 @@ mod tests {
     #[test]
     fn every_earlier_kind_is_still_registered() {
         let kinds: Vec<&str> = KINDS_BEFORE_REGISTRY.lines().collect();
-        assert_eq!(kinds.len(), 59);
+        assert_eq!(kinds.len(), 58);
         for kind in kinds {
             assert_eq!(ScreenshotDemo::named(kind).kind(), kind);
         }

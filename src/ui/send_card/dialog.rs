@@ -600,7 +600,7 @@ fn send_box_emoji_cover(viewport: gpui_kit::Size<Pixels>, app: WeakEntity<QiroAp
 
 crate::ui::shell::register_dialogs! {
     // Lower wins, and this is the last of all: every box opened from the
-    // send box (the video editor 5442, the price 5441, a link, a schedule
+    // send box (the video editor 5402, the price 5441, a link, a schedule
     // confirmation) shows over it, and it comes back when that one closes.
     //
     // No `close`: that runs when a chat window closes, and the files wait

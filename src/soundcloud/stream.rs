@@ -9,6 +9,9 @@ use std::path::{Path, PathBuf};
 const MAX_FILE: u64 = 200 * 1024 * 1024;
 const MAX_CACHE: u64 = 1024 * 1024 * 1024;
 const MAX_CACHED_FILES: usize = 400;
+/// A track nobody played for this long goes, as Telegram's files do.
+const KEEP_FOR: std::time::Duration =
+    std::time::Duration::from_secs(crate::storage_limits::DEFAULT_KEEP as u64);
 const MAX_SEGMENTS: usize = 512;
 /// Segments asked at once.
 const AT_ONCE: usize = 6;
@@ -114,7 +117,7 @@ impl Client {
         let path = dir.join(format!("{id}.{}", if stream.aac { "m4a" } else { "mp3" }));
         crate::settings::write_bytes_atomic(&path, bytes)
             .map_err(|e| Error::Failed(e.to_string()))?;
-        trim(&dir, &path);
+        trim(&dir, Some(&path));
         Ok(path)
     }
 }
@@ -155,7 +158,18 @@ fn join(base: &str, address: &str) -> String {
 }
 
 /// Drops the longest unused files over the cache's limits, never `keep`.
-fn trim(dir: &Path, keep: &Path) {
+/// Once per run: songs over the limits go even if the music page is never
+/// opened again. Off the calling thread.
+pub fn sweep_audio() {
+    let Some(root) = crate::settings::safe_app_root() else {
+        return;
+    };
+    let _ = crate::thread_guard::spawn_guarded("qiro-music-sweep", move || {
+        trim(&root.join("soundcloud").join("audio"), None);
+    });
+}
+
+pub(super) fn trim(dir: &Path, keep: Option<&Path>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
@@ -167,10 +181,13 @@ fn trim(dir: &Path, keep: &Path) {
         })
         .collect();
     files.sort_by_key(|(used, ..)| std::cmp::Reverse(*used));
+    let now = std::time::SystemTime::now();
     let mut size = 0;
-    for (index, (_, len, path)) in files.iter().enumerate() {
+    for (index, (used, len, path)) in files.iter().enumerate() {
         size += len;
-        if (size > MAX_CACHE || index >= MAX_CACHED_FILES) && path != keep {
+        // A clock set back makes a file look new, never old.
+        let old = now.duration_since(*used).is_ok_and(|age| age > KEEP_FOR);
+        if (old || size > MAX_CACHE || index >= MAX_CACHED_FILES) && Some(path.as_path()) != keep {
             // In use on Windows: goes with the next trim.
             let _ = std::fs::remove_file(path);
         }

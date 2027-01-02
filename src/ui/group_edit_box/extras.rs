@@ -4,10 +4,11 @@
 //! Delete, which close tdesktop's list.
 #![deny(clippy::indexing_slicing)]
 
-use super::manage::{management_row, management_toggle_row};
+use super::manage::{divider_text, management_row, management_toggle_row};
 use crate::ui::GroupConfirmAction;
 use crate::ui::app::QiroApp;
 use crate::ui::dialogs::{GroupSettingsAction, GroupSettingsView};
+use crate::ui::edit_peer_parts::EditItem;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName as I;
 use gpui_kit::component::button::*;
@@ -83,14 +84,14 @@ impl QiroApp {
         is_channel: bool,
         is_basic_group: bool,
         cx: &mut Context<Self>,
-    ) -> AnyElement {
+    ) -> Vec<EditItem> {
         let session = self.session();
         let controls = session
             .map(|s| s.group_admin_controls(chat_id))
             .unwrap_or_default();
         let is_owner = session.is_some_and(|s| s.chat_is_owner(chat_id));
         let supergroup = !is_channel && !is_basic_group;
-        let mut section = div().flex().flex_col().w_full().gap_1();
+        let mut items = Vec::new();
         if controls.hide_members {
             let on = session
                 .and_then(|s| {
@@ -100,21 +101,21 @@ impl QiroApp {
                 })
                 .unwrap_or(false);
             let busy = session.is_some_and(|s| s.group_admin_busy(chat_id));
-            section = section.child(self.settings_switch(
+            items.push(self.settings_toggle(
                 chat_id,
                 "b7-hide-members",
                 I::EyeOff,
                 tr(keys::Q_PEOPLE_HIDE_MEMBERS),
                 on,
                 !busy,
-                tr(keys::PROFILE_HIDE_PARTICIPANTS_ABOUT).into(),
                 GroupSettingsAction::HiddenMembers(!on),
                 cx,
             ));
+            items.push(divider_text(tr(keys::PROFILE_HIDE_PARTICIPANTS_ABOUT), cx));
         }
         if supergroup && session.is_some_and(|s| s.chat_can_toggle_anti_spam(chat_id)) {
             let enabled = self.anti_spam_enabled(chat_id);
-            section = section.child(management_toggle_row(
+            items.push(management_toggle_row(
                 "g2-toggle-anti-spam",
                 I::ShieldCheck,
                 tr(keys::Q_PEOPLE_AGGRESSIVE_ANTI_SPAM),
@@ -135,7 +136,7 @@ impl QiroApp {
                     && s.chat_can_manage_topics(chat_id)
             })
         {
-            section = section.child(management_row(
+            items.push(management_row(
                 "g2-open-forum-manage",
                 I::MessagesSquare,
                 tr(keys::RIGHTS_GROUP_TOPICS),
@@ -147,7 +148,7 @@ impl QiroApp {
             ));
         }
         if controls.upgrade {
-            section = section.child(management_row(
+            items.push(management_row(
                 "b7-upgrade",
                 I::ArrowUp,
                 tr(keys::Q_PEOPLE_UPGRADE_TO_SUPERGROUP),
@@ -163,24 +164,20 @@ impl QiroApp {
             ));
         }
         if supergroup && is_owner && !self.chat_is_broadcast(chat_id) {
-            section = section
-                .child(management_row(
-                    "g1-broadcast-upgrade",
-                    I::Megaphone,
-                    tr(keys::RIGHTS_GIGAGROUP_CONVERT),
-                    false,
-                    cx.listener(move |this, _, _, cx| {
-                        this.open_group_confirm(GroupConfirmAction::BroadcastIntro { chat_id }, cx);
-                    }),
-                    cx,
-                ))
-                .child(super::manage::divider_text(
-                    qiro::admin_extras::broadcast_about(),
-                    cx,
-                ));
+            items.push(management_row(
+                "g1-broadcast-upgrade",
+                I::Megaphone,
+                tr(keys::RIGHTS_GIGAGROUP_CONVERT),
+                false,
+                cx.listener(move |this, _, _, cx| {
+                    this.open_group_confirm(GroupConfirmAction::BroadcastIntro { chat_id }, cx);
+                }),
+                cx,
+            ));
+            items.push(divider_text(qiro::admin_extras::broadcast_about(), cx));
         }
         if self.group_flavor(chat_id).is_some() && is_owner {
-            section = section.child(management_row(
+            items.push(management_row(
                 "g1-transfer-ownership",
                 I::Crown,
                 if is_channel {
@@ -195,17 +192,22 @@ impl QiroApp {
                 cx,
             ));
         }
-        if let Some(community) = self.community_manage_section(chat_id.0, cx) {
-            section = section.child(community);
-        }
+        items.extend(self.community_manage_items(chat_id.0, cx));
         if supergroup && session.is_some_and(|s| s.chat_can_set_sticker_set(chat_id)) {
-            section = section.child(self.group_sticker_choices(chat_id, cx));
+            items.push(EditItem::Gap);
+            items.push(EditItem::row(
+                div()
+                    .px_4()
+                    .py_2()
+                    .child(self.group_sticker_choices(chat_id, cx)),
+            ));
         }
         let can_delete = session
             .and_then(|s| s.chats.get(&chat_id.0))
             .is_some_and(|chat| chat.can_be_deleted_for_all_users);
         if can_delete {
-            section = section.child(management_row(
+            items.push(EditItem::Gap);
+            items.push(management_row(
                 "g1-delete-chat",
                 I::Trash,
                 if is_channel {
@@ -220,7 +222,7 @@ impl QiroApp {
                 cx,
             ));
         }
-        section.into_any_element()
+        items
     }
 
     fn anti_spam_enabled(&self, chat_id: ChatId) -> bool {

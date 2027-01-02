@@ -4,5 +4,7 @@
 "qro_story_editor_eraser" = "Ластик";
 "qro_story_editor_brush_size" = "Размер кисти";
 "qro_story_editor_color" = "Цвет {number}";
+"qro_story_editor_color_pick" = "Цвет";
+"qro_photo_editor_crop_ratio" = "Соотношение сторон";
 "qro_story_editor_story_period" = "Срок истории";
 "qro_story_editor_photo_failed" = "Не удалось открыть это фото.";

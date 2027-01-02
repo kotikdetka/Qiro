@@ -5,6 +5,7 @@ use crate::ui::pressable::action_row;
 use crate::ui::settings_window::rows;
 use crate::ui::settings_window::rows::ROW_CAPTION_SIZE;
 use gpui_kit::assets::IconName;
+use qiro::lang::trn;
 
 /// A radio column in a card starts where the switch titles start.
 fn radio_block(radios: RadioGroup) -> AnyElement {
@@ -174,7 +175,8 @@ impl QiroApp {
                 RadioGroup::horizontal("proxy-auto-switch-timeout")
                     .selected_index(AUTO_SWITCH_TIMEOUTS.iter().position(|t| *t == current))
                     .children(AUTO_SWITCH_TIMEOUTS.iter().map(|secs| {
-                        Radio::new(format!("proxy-auto-switch-{secs}")).label(format!("{secs} s"))
+                        Radio::new(format!("proxy-auto-switch-{secs}"))
+                            .label(trn(keys::PROXY_AUTO_SWITCH_TIMEOUT, *secs))
                     }))
                     .on_click(cx.listener(|this, &ix, _, cx| {
                         if let Some(&timeout) = AUTO_SWITCH_TIMEOUTS.get(ix) {

@@ -182,6 +182,10 @@ impl<P: MaskUnit> RoundedMask<P> {
             .any(|corner| corner.square.overlaps(area))
     }
 
+    fn widest_radius(&self) -> f32 {
+        self.radii_f32().into_iter().fold(0.0, f32::max)
+    }
+
     /// The signed distance from `p` to the shape's edge: negative inside.
     /// The same function as the shaders' `quad_sdf`.
     fn signed_distance(&self, p: (f32, f32)) -> f32 {
@@ -302,7 +306,10 @@ impl<P: MaskUnit> ContentMask<P> {
     /// 3. the inner shape has none: the outer's;
     /// 4. the inner shape lies inside the outer at every corner that
     ///    matters: the inner's;
-    /// 5. otherwise the inner's, and the result is [`Nesting::Inexact`].
+    /// 5. otherwise the outer's when the inner one's corners are less than
+    ///    half as round (a small tile under a window's corner: poking out of
+    ///    the window shows far more than a tile's square corner), else the
+    ///    inner's, and the result is [`Nesting::Inexact`].
     pub fn nest_in(&self, outer: &Self) -> (Self, Nesting) {
         let bounds = self.bounds.intersect(&outer.bounds);
         let area = Rect::of(&bounds);
@@ -318,6 +325,8 @@ impl<P: MaskUnit> ContentMask<P> {
             } else {
                 (*outer_shape, Nesting::Exact)
             }
+        } else if inner_shape.widest_radius() * 2.0 < outer_shape.widest_radius() {
+            (*outer_shape, Nesting::Inexact)
         } else {
             (*inner_shape, Nesting::Inexact)
         };

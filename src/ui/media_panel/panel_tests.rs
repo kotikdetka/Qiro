@@ -110,7 +110,7 @@ fn found_cells(app: &QiroApp) -> usize {
                     )
                 })
                 .count(),
-            PanelRow::Header { .. } => 0,
+            PanelRow::Header { .. } | PanelRow::AddPhoto => 0,
         })
         .sum()
 }
@@ -122,7 +122,7 @@ fn header(app: &QiroApp) -> Option<String> {
         .iter()
         .find_map(|row| match row {
             PanelRow::Header { label, .. } => Some(label.to_string()),
-            PanelRow::Cells { .. } => None,
+            PanelRow::Cells { .. } | PanelRow::AddPhoto => None,
         })
 }
 

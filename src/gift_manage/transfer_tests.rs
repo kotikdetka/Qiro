@@ -306,14 +306,14 @@ fn a_transfer_settles_only_on_its_own_request() {
 /// request queues none.
 #[test]
 fn the_idle_password_box_queues_its_focus_and_a_waiting_one_does_not() {
-    use crate::gift_manage::{GiftEvent, GiftFlow, GiftManageState};
+    use crate::gift_manage::{GiftEvent, GiftManageState};
     let mut manage = GiftManageState::default();
     let mut picker = TransferPicker::new("g", "Gift", "slug");
     picker.stage = TransferStage::Password {
         send: ExportSend::Out(RequestId(4)),
         error: None,
     };
-    manage.flow = Some(GiftFlow::Transfer(picker));
+    manage.flow = Some(picker);
     manage.password_ready();
     assert!(manage.take_events().is_empty(), "still waiting on its try");
     if let Some(picker) = manage.transfer_mut() {

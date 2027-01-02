@@ -198,7 +198,11 @@ fn a_kick_answer_closes_only_its_own_picker(cx: &mut TestAppContext) {
     let vcx = &mut vcx;
     let kick = |request: u64| MemberChange {
         request: RequestId(request),
-        kind: MemberChangeKind::Kick,
+        kind: MemberChangeKind::Kick {
+            chat: qiro::ids::ChatId(-100),
+            user: 1,
+            previous: None,
+        },
     };
     app.update(vcx, |app, cx| {
         assert!(app.admin.add_special.is_some(), "the picker is open");

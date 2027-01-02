@@ -17,14 +17,15 @@ mod title_emoji;
 mod toggles;
 
 use super::app::QiroApp;
+use super::edit_peer_parts::{
+    description_card, edit_box, edit_button, edit_error, edit_footer, identity_row,
+};
 use super::profile_photo_sources::{ChosenPhoto, PhotoSources};
 use super::shell::{DialogKind, QiroShell};
 use crate::ui::status_note::StatusNote;
 use crate::ui::user_error::user_error_for;
-use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
-use gpui_kit::component::form::{field, v_form};
-use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::group_info_edit::{
@@ -37,8 +38,8 @@ use qiro::lang::{keys, tr, tr_with};
 use qiro::state::{GroupInfoField, Session};
 use qiro::telegram::envelope::ChatKind;
 
-/// The description shows three lines and grows to eight.
-const DESCRIPTION_ROWS: (usize, usize) = (3, 8);
+/// The description shows two lines and grows to eight.
+const DESCRIPTION_ROWS: (usize, usize) = (2, 8);
 
 pub(crate) struct GroupEditBox {
     pub(crate) chat_id: ChatId,
@@ -328,6 +329,9 @@ impl QiroApp {
             packs: extras::PackChanges::default(),
         });
         self.open_box(DialogKind::GroupEditBox);
+        if let Some(name) = self.group_edit_box().map(|edit| edit.title_input.clone()) {
+            name.update(cx, |name, cx| name.focus(window, cx));
+        }
         cx.notify();
     }
 
@@ -516,85 +520,54 @@ impl QiroApp {
         let emoji_toggle = self.group_title_emoji_toggle(window, cx);
         let edit = self.group_edit_box()?;
         if let Some(panel) = self.photo_sources_panel(cx) {
-            return Some(panel);
+            return Some(div().px_4().child(panel).into_any_element());
         }
         let session = self.session();
         let chat = session.and_then(|s| s.chats.get(&edit.chat_id.0))?;
         let is_channel = chat.is_channel();
         let state = edit.state(session);
-        let theme = cx.theme();
-        let danger = theme.danger;
-        let muted = theme.muted_foreground;
-        let error_line = |text: String| {
-            div()
-                .text_size(px(13.))
-                .text_color(danger)
-                .child(text)
-                .into_any_element()
-        };
+        let photo = self.group_edit_photo(edit, cx);
+        let rows = self.group_edit_box_manage_rows(edit.chat_id, cx);
         let failed = |wanted: GroupInfoField| match &state {
-            EditBoxView::Failed { field, reason } if *field == wanted => Some(error_line(tr_with(
-                keys::Q_PEOPLE_COULDNT_SAVE_REASON,
-                &[("reason", reason)],
-            ))),
+            EditBoxView::Failed { field, reason } if *field == wanted => Some(edit_error(
+                tr_with(keys::Q_PEOPLE_COULDNT_SAVE_REASON, &[("reason", reason)]),
+                cx,
+            )),
             _ => None,
         };
         let title_error = (edit.saving == SaveStage::TitleInvalid)
-            .then(|| error_line(tr(keys::Q_PEOPLE_TITLE_MUST_BE_1_128).to_string()))
+            .then(|| edit_error(tr(keys::Q_PEOPLE_TITLE_MUST_BE_1_128), cx))
             .or_else(|| failed(GroupInfoField::Title));
         let used = edit.description_input.read(cx).value().chars().count();
         let left = DESCRIPTION_MAX as i64 - used as i64;
-        let counter = div()
-            .id("group-edit-description-counter")
-            .flex()
-            .justify_end()
-            .text_size(px(13.))
-            .text_color(if left < 0 { danger } else { muted })
-            .child(left.to_string());
         let name_label = if is_channel {
             tr(keys::DLG_NEW_CHANNEL_NAME)
         } else {
             tr(keys::DLG_NEW_GROUP_NAME)
         };
-        let form = v_form()
-            .child(
-                field().label(name_label).child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .child(
-                            Input::new(&edit.title_input)
-                                .aria_label(name_label)
-                                .suffix(emoji_toggle),
-                        )
-                        .children(title_error),
-                ),
-            )
-            .child(
-                field().label(tr(keys::CREATE_GROUP_DESCRIPTION)).child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .child(
-                            Textarea::new(&edit.description_input)
-                                .aria_label(tr(keys::CREATE_GROUP_DESCRIPTION)),
-                        )
-                        .child(counter)
-                        .children(failed(GroupInfoField::Description)),
-                ),
-            );
+        let title_left =
+            TITLE_MAX as i64 - edit.title_input.read(cx).value().chars().count() as i64;
         Some(
             div()
                 .id("group-edit-box")
                 .flex()
                 .flex_col()
-                .gap_4()
-                .child(self.group_edit_photo(edit, cx))
-                .child(form)
+                .gap(px(10.))
+                .child(identity_row(
+                    photo,
+                    name_label,
+                    &edit.title_input,
+                    emoji_toggle,
+                    title_left,
+                    window,
+                    cx,
+                ))
+                .children(edit.photo_note.clone().map(|note| edit_error(note, cx)))
+                .children(title_error)
+                .child(description_card(&edit.description_input, left, cx).pt(px(10.)))
+                .children(failed(GroupInfoField::Description))
                 .children(failed(GroupInfoField::Settings))
-                .child(self.group_edit_box_manage_rows(edit.chat_id, cx))
+                .child(rows)
                 .into_any_element(),
         )
     }
@@ -623,14 +596,14 @@ impl QiroApp {
                 .group_edit_box()
                 .and_then(|edit| this.session()?.chats.get(&edit.chat_id.0))
                 .is_some_and(|chat| chat.is_channel());
-            let dialog =
-                dialog
-                    .overlay(true)
-                    .title(crate::ui::shell::dialog_title(if is_channel {
-                        tr(keys::EDIT_CHANNEL_TITLE)
-                    } else {
-                        tr(keys::EDIT_GROUP)
-                    }));
+            let dialog = edit_box(
+                dialog,
+                if is_channel {
+                    tr(keys::EDIT_CHANNEL_TITLE)
+                } else {
+                    tr(keys::EDIT_GROUP)
+                },
+            );
             if this.group_edit_box().is_none() {
                 return dialog.on_close(on_close);
             }
@@ -640,24 +613,17 @@ impl QiroApp {
             let panel_open = this
                 .group_edit_box()
                 .is_some_and(|edit| edit.sources.is_open());
-            let footer = div()
-                .flex()
-                .justify_end()
-                .gap_2()
-                .flex_wrap_reverse()
+            let footer = edit_footer()
                 .child(
-                    Button::new("group-edit-cancel")
-                        .label(tr(keys::CANCEL))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
+                    edit_button("group-edit-cancel", tr(keys::CANCEL), cx).on_click(cx.listener(
+                        |this, _, window, cx| {
                             this.close_group_edit_box(cx);
                             this.close_kit_dialog_if_done(DialogKind::GroupEditBox, window, cx);
-                        })),
+                        },
+                    )),
                 )
                 .child(
-                    Button::new("group-edit-save")
-                        .label(tr(keys::SETTINGS_SAVE))
-                        .primary()
+                    edit_button("group-edit-save", tr(keys::SETTINGS_SAVE), cx)
                         .loading(saving)
                         .disabled(saving || panel_open)
                         .on_click(cx.listener(|this, _, window, cx| {

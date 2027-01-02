@@ -5,6 +5,7 @@ use super::app::QiroApp;
 use super::demo::demo_file_json;
 use super::recording_state::CaptureFor;
 use crate::ui::status_note::StatusNote;
+use crate::ui::voice_text::AskedBy;
 use gpui_kit::*;
 use qiro::composer::ComposerReplyTo;
 use qiro::diagnostics::DiagnosticSink;
@@ -330,15 +331,18 @@ impl QiroApp {
 
     /// MED2: ask TDLib to recognize speech in a voice/video note
     /// (`recognizeSpeech`, 1.8.67). The transcript arrives later via
-    /// `updateMessageContent`; a refusal is surfaced, never faked. A voice
-    /// message is listened to on this device first (`voice_text.rs`).
+    /// `updateMessageContent`; a refusal is surfaced, never faked. Without
+    /// Premium the server takes few messages, so this device listens first;
+    /// with it, only to what the server failed on (`voice_text.rs`).
     pub(super) fn request_transcription(
         &mut self,
         chat_id: ChatId,
         message_id: MessageId,
         cx: &mut Context<Self>,
     ) {
-        if self.hear_voice(qiro::ids::ChatMessage::new(chat_id, message_id), cx) {
+        let key = qiro::ids::ChatMessage::new(chat_id, message_id);
+        let premium = self.session().is_some_and(|s| s.my_is_premium());
+        if !premium && self.hear_voice(key, AskedBy::Press, cx) {
             return;
         }
         let locked = self.session().is_some_and(|s| {
@@ -355,9 +359,13 @@ impl QiroApp {
         }
         if let Some(live) = self.live.as_mut() {
             match live.driver.recognize_speech(chat_id, message_id) {
-                Ok(_) => {
+                Ok(request) => {
+                    if let Some(request) = request {
+                        self.voice_at_server(key, request);
+                    }
                     self.set_note(StatusNote::silent(tr(keys::Q_MISC_TRANSCRIPTION_REQUESTED)))
                 }
+                Err(_) if self.hear_voice(key, AskedBy::AfterServer, cx) => {}
                 Err(_) => self.set_note(StatusNote::error(tr(
                     keys::Q_MISC_COULDNT_REQUEST_TRANSCRIPTION,
                 ))),

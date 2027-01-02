@@ -4,7 +4,9 @@ Owner, 2026-10-23: the in-app update was annoying. A found update showed a banne
 
 ## What Qiro does now
 
-- It checks GitHub for the latest stable release at launch and every four hours while it runs.
+- It checks GitHub for the latest stable release at launch and every hour while it runs; 5 minutes after a check that failed and 30 minutes after a download that failed.
+- The same card is in About Qiro, where people look for it, and in Advanced, System.
+- "View release on GitHub" is offered only to a copy that cannot install the release itself.
 - A newer release that this copy can install downloads right away, without a click (tdesktop's default, `cAutoUpdate` on).
 - One button follows the update. It is derived from `UpdateState` on every render (`updater::UpdateControl::of`):
   Check for updates, then Update Qiro (only when the download has not started, for example after it failed), then the download with progress ("Downloading update 19.0 / 48.0 MB…"), then Restart to update.

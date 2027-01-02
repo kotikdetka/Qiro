@@ -10,10 +10,10 @@ use super::actions::{
     PrevFolder, QuitApp, RecordRoundMessage, ReopenClosedWindow, ReplyToNext, ReplyToPrevious,
     ScheduleSend, SelectionExtendNewer, SelectionExtendOlder, SelectionFocusNewer,
     SelectionFocusOlder, SendSilently, ShowAccount, ShowAdminLog, ShowChatMenu, ShowChatPreview,
-    ShowScheduledMessages, StoryTogglePause, ToggleFullscreen, ToggleLinkPreview,
-    ToggleMessageSelection, ToggleSidebar, ToggleTheme, ViewerCopy, ViewerFlipHorizontal,
-    ViewerFlipVertical, ViewerNext, ViewerPrev, ViewerSave, ViewerZoomIn, ViewerZoomOut,
-    ViewerZoomReset,
+    ShowScheduledMessages, StoryTogglePause, ToggleCallCamera, ToggleCallMicrophone,
+    ToggleFullscreen, ToggleLinkPreview, ToggleMessageSelection, ToggleSidebar, ToggleTheme,
+    ViewerCopy, ViewerFlipHorizontal, ViewerFlipVertical, ViewerNext, ViewerPrev, ViewerSave,
+    ViewerZoomIn, ViewerZoomOut, ViewerZoomReset,
 };
 use super::actions::{HideApp, HideOtherApps};
 use super::host_os::HOST_OS;
@@ -253,6 +253,16 @@ pub const REBINDABLE_ACTIONS: &[RebindableAction] = &[
         defaults: &[primary!("shift-t")],
     },
     RebindableAction {
+        id: "toggle-call-microphone",
+        label: keys::SHORTCUTS_CALL_MICROPHONE,
+        defaults: &[primary!("shift-i")],
+    },
+    RebindableAction {
+        id: "toggle-call-camera",
+        label: keys::SHORTCUTS_CALL_CAMERA,
+        defaults: &[primary!("shift-o")],
+    },
+    RebindableAction {
         id: "archive-chat",
         label: keys::Q_PREFS_ARCHIVE_CHAT,
         defaults: &[],
@@ -347,6 +357,8 @@ pub fn keybinding_for(id: &str, keystroke: &str, cx: &App) -> Option<KeyBinding>
         "viewer-save" => Box::new(ViewerSave),
         "story-pause" => Box::new(StoryTogglePause),
         "reopen-closed-window" => Box::new(ReopenClosedWindow),
+        "toggle-call-microphone" => Box::new(ToggleCallMicrophone),
+        "toggle-call-camera" => Box::new(ToggleCallCamera),
         "archive-chat" => Box::new(ArchiveOpenChat),
         "show-scheduled" => Box::new(ShowScheduledMessages),
         "just-send" => Box::new(JustSend),
@@ -392,6 +404,8 @@ fn composer_bindings() -> Vec<KeyBinding> {
 fn fixed_bindings() -> Vec<KeyBinding> {
     vec![
         KeyBinding::new(primary!("q"), QuitApp, None),
+        // The "Undo" toast's; a focused field has its own binding.
+        KeyBinding::new(primary!("z"), gpui_kit::component::input::Undo, None),
         // kit Phase 7: window-chrome shortcuts (HIG: Cmd+W close, Cmd+M
         // minimize; Cmd+Ctrl+F / F11 fullscreen).
         KeyBinding::new(primary!(","), OpenSettings, None),

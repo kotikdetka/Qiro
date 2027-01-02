@@ -1,5 +1,5 @@
-//! Streamer mode (mokaGram «Режим стримера»): your own phone, username
-//! and name show as dots, notifications say nothing, and
+//! Streamer mode (mokaGram «Режим стримера»): your own phone, username,
+//! ID and name show as dots, notifications say nothing, and
 //! the window can be left out of screen capture.
 
 use serde::{Deserialize, Serialize};
@@ -11,12 +11,13 @@ pub struct StreamerPrefs {
     pub enabled: bool,
     pub phone: bool,
     pub username: bool,
+    pub id: bool,
     pub name: bool,
     pub notify: bool,
     pub capture: bool,
 }
 
-/// Off, and once on the phone, username, notification text and window are
+/// Off, and once on the phone, username, ID, notification text and window are
 /// hidden; names stay.
 impl Default for StreamerPrefs {
     fn default() -> Self {
@@ -24,6 +25,7 @@ impl Default for StreamerPrefs {
             enabled: false,
             phone: true,
             username: true,
+            id: true,
             name: false,
             notify: true,
             capture: true,
@@ -38,6 +40,7 @@ pub enum Field {
     Name,
     Notify,
     Capture,
+    Id,
 }
 
 impl Field {
@@ -53,6 +56,7 @@ pub fn apply(prefs: StreamerPrefs) {
     let on = [
         (Field::Phone, prefs.phone),
         (Field::Username, prefs.username),
+        (Field::Id, prefs.id),
         (Field::Name, prefs.name),
         (Field::Notify, prefs.notify),
         (Field::Capture, prefs.capture),
@@ -102,6 +106,7 @@ fn mask(field: Field, real: &str) -> String {
             .take(1)
             .chain(std::iter::repeat_n(DOT, 3))
             .collect(),
+        Field::Id => std::iter::repeat_n(DOT, 9).collect(),
         Field::Notify | Field::Capture => real.to_string(),
     }
 }

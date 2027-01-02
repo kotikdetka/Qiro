@@ -158,6 +158,9 @@ pub enum BotsPurpose {
     SetBotPhoto {
         bot_user_id: i64,
     },
+    /// `toggleBotUsernameIsActive` and `reorderBotActiveUsernames` for an
+    /// owned bot; `bots.owned.usernames` holds the request. Response is `ok`.
+    ChangeBotUsernames,
     /// `checkBotUsername` for the create dialog (the dialog's check stage
     /// holds the request). Answers `checkChatUsernameResult*`.
     CheckBotUsername,

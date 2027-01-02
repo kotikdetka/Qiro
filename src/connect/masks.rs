@@ -1,5 +1,5 @@
 //! Connect driver: mask sticker sets (the manage dialog and the photo
-//! editor's Masks strip). Kept apart from the regular sticker panel, like
+//! editor's Masks tab). Kept apart from the regular sticker panel, like
 //! tdesktop's separate `StickersType::Masks` lists.
 
 use super::settings::NoteSlot;
@@ -12,10 +12,9 @@ use crate::telegram::requests::{
     reorder_installed_mask_sets,
 };
 
-/// Mask sets whose stickers the editor strip loads, in installed order.
-const STRIP_SETS: usize = 4;
-/// Mask stickers whose pictures the editor strip downloads.
-const STRIP_STICKERS: usize = 24;
+/// Mask stickers whose pictures are fetched before the editor's Masks tab
+/// shows; the rest come as they scroll into view.
+const FIRST_STICKERS: usize = 24;
 /// The line of a mask change that never left.
 fn mask_change_not_sent() -> &'static str {
     tr(keys::Q_CORE_MASK_CHANGE_NOT_SENT)
@@ -205,8 +204,8 @@ impl<S: JsonSender> ConnectDriver<S> {
         .map(Some)
     }
 
-    /// The editor's Masks strip came on screen: load the installed mask
-    /// sets, then the stickers of the first few.
+    /// The editor's Masks tab came on screen: load the installed mask
+    /// sets, then their stickers.
     pub fn load_editor_masks(&mut self) -> Result<(), ConnectSendError> {
         if !self.chats_path_active() {
             return Err(ConnectSendError::InvalidRequest);
@@ -215,7 +214,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         self.pump_masks()
     }
 
-    /// The editor's Masks strip is gone.
+    /// The editor's Masks tab is gone.
     pub fn release_editor_masks(&mut self) {
         self.session.stickers.masks.set_strip_wanted(false);
     }
@@ -257,7 +256,6 @@ impl<S: JsonSender> ConnectDriver<S> {
             .installed
             .items()
             .iter()
-            .take(STRIP_SETS)
             .map(|set| set.id)
             .filter(|id| self.session.stickers.masks.set_wanted(*id))
             .collect();
@@ -281,9 +279,8 @@ impl<S: JsonSender> ConnectDriver<S> {
             .installed
             .items()
             .iter()
-            .take(STRIP_SETS)
             .flat_map(|set| self.session.stickers.masks.set_stickers(set.id))
-            .take(STRIP_STICKERS)
+            .take(FIRST_STICKERS)
             .filter_map(|item| item.display_file_id())
             .filter(|id| self.session.should_download(*id))
             .collect();

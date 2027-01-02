@@ -291,6 +291,7 @@ impl QiroApp {
                 {
                     let _ = live.driver.select_chat(new);
                     app.enter_chat_ui(new, cx);
+                    app.chat_list.back_chats.retain(|chat| *chat != old);
                 }
             });
             self.move_upgraded_chat_window(old, new, cx);

@@ -33,9 +33,6 @@ use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-/// Width of the wide boxes (resale grid, bid box).
-const WIDE: f32 = 560.;
-
 /// What the top box shows.
 pub(super) struct BoxView {
     pub(super) title: SharedString,
@@ -43,7 +40,6 @@ pub(super) struct BoxView {
     pub(super) footer: Option<AnyElement>,
     /// A control at the right of the title row (tdesktop's top "⋯").
     pub(super) title_action: Option<AnyElement>,
-    pub(super) wide: bool,
     /// The body draws its own header and footer (the resale box).
     pub(super) bare: bool,
 }
@@ -55,7 +51,6 @@ impl BoxView {
             body: body.into_any_element(),
             footer: None,
             title_action: None,
-            wide: false,
             bare: false,
         }
     }
@@ -72,11 +67,6 @@ impl BoxView {
 
     pub(super) fn bare(mut self) -> Self {
         self.bare = true;
-        self
-    }
-
-    pub(super) fn wide(mut self) -> Self {
-        self.wide = true;
         self
     }
 }
@@ -489,9 +479,6 @@ impl QiroApp {
                     }))
                 })
                 .on_close(on_close);
-            if view.wide {
-                dialog = dialog.w(px(WIDE));
-            }
             if let Some(footer) = view.footer {
                 dialog = dialog.footer(footer);
             }

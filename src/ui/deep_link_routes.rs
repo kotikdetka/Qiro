@@ -6,6 +6,7 @@
 use super::app::QiroApp;
 use super::links_state::PendingOpen;
 use super::navigation::NavigationAction;
+use super::share_state::ShareChoice;
 use super::shell::{DialogKind, QiroShell};
 use crate::ui::chrome::pills::{light_pill, pill_row};
 use crate::ui::forward_box::{RowPick, chooser_dialog, chooser_empty, chooser_row, list_height};
@@ -89,7 +90,9 @@ impl QiroApp {
                 self.in_asking_window(cx, |app, cx| app.view_message_sticker_set(set_id, cx));
             }
             DeepLinkUi::Share { text } => {
-                self.in_asking_window(cx, |app, _| app.share.link_text = Some(text));
+                self.in_asking_window(cx, |app, _| {
+                    app.share.choosing = Some(ShareChoice::Text(text))
+                });
                 self.set_note(StatusNote::silent(tr(
                     keys::Q_MISC_CHOOSE_A_CHAT_TO_SHARE_2,
                 )));
@@ -183,23 +186,29 @@ impl QiroApp {
     /// It opens as a link clicked in the window of the chooser: a chat
     /// with no window comes up in the main window, which comes forward.
     pub(super) fn choose_share_chat(&mut self, chat_id: ChatId, cx: &mut Context<Self>) {
-        if let Some(text) = self.share.link_text.take() {
-            let asker = self.asking_window().flatten();
-            self.hold_resolved_link(
-                super::links_state::ResolvedStep::Open(PendingOpen::user(
-                    chat_id,
-                    DeepLinkAction::ShareDraft { text },
-                )),
-                asker,
-                cx,
-            );
+        match self.share.choosing.take() {
+            Some(ShareChoice::Text(text)) => {
+                let asker = self.asking_window().flatten();
+                self.hold_resolved_link(
+                    super::links_state::ResolvedStep::Open(PendingOpen::user(
+                        chat_id,
+                        DeepLinkAction::ShareDraft { text },
+                    )),
+                    asker,
+                    cx,
+                );
+            }
+            Some(ShareChoice::Story { poster, story }) => {
+                self.forward_profile_story(chat_id, poster, story);
+            }
+            None => {}
         }
         self.qr_share_chosen(chat_id, cx);
         cx.notify();
     }
 
     fn cancel_share_link(&mut self, cx: &mut Context<Self>) {
-        self.share.link_text = None;
+        self.share.choosing = None;
         self.qr_share_cancelled(cx);
         cx.notify();
     }
@@ -397,7 +406,7 @@ crate::ui::shell::register_dialogs! {
     /// `msg` / `msg_url` share link: the chat chooser.
     DeepLinkShare => DialogSpec::new(
         2900,
-        |app| app.share.link_text.is_some(),
+        |app| app.share.choosing.is_some(),
         QiroApp::build_deep_link_share_dialog,
     )
     .per_window()

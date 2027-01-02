@@ -463,7 +463,14 @@ impl<S: JsonSender> ConnectDriver<S> {
             &owned.envelope.payload,
             EnvelopePayload::Settings(SettingsPayload::StorageStatistics { .. })
         ) && owned.envelope.extra.is_some_and(|id| {
-            self.session.requests.purpose(id) == Some(RequestPurpose::OptimizeStorage)
+            match self.session.requests.purpose(id) {
+                Some(RequestPurpose::OptimizeStorage) => true,
+                // The automatic clean-up: only numbers someone looked at.
+                Some(RequestPurpose::TrimStorage) => {
+                    self.session.settings.storage_stats.data().is_some()
+                }
+                _ => false,
+            }
         });
         let used_emoji: Vec<_> = match &owned.envelope.payload {
             EnvelopePayload::Messages(MessagesPayload::UpdateMessageSendSucceeded {
@@ -767,6 +774,9 @@ impl<S: JsonSender> ConnectDriver<S> {
             // (tdesktop preloads them with the dialogs).
             let _ = self.ensure_quick_reply_shortcuts();
             let _ = self.maybe_seed_storage_limits();
+            if self.session.settings.storage_limits.optimizer_on {
+                let _ = self.trim_storage();
+            }
         }
         // Parity slice: `updateSavedNotificationSounds` may have marked the
         // list stale between ingests.

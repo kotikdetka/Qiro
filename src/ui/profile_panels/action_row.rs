@@ -9,6 +9,7 @@ use super::TileLook;
 use super::more_menu::fill_profile_menu;
 use super::mute_bell::mute_bell;
 use crate::ui::app::QiroApp;
+use crate::ui::profile_photo_sources::{PhotoTarget, photo_sources_menu};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenu, PopupMenuItem};
@@ -211,17 +212,7 @@ impl QiroApp {
                 |this, _, cx| this.open_account_page(cx),
             );
             // mokaGram: New story beside Edit on your own profile.
-            let story = click_tile(
-                "info-panel-add-story",
-                "icons/profile-add-story.svg",
-                tr(keys::STORY_ADD_BUTTON),
-                look,
-                cx,
-                move |this, window, cx| {
-                    this.dismiss_profile_modal();
-                    this.start_new_story(ChatId(user_id), None, window, cx);
-                },
-            );
+            let story = add_story_tile(ChatId(user_id), look, cx);
             // Qiro: and "More" when your own profile has a menu; mokaGram
             // `addMore` leaves it out of the side column (`isSide`), where
             // the chat header's ⋮ holds the menu.
@@ -233,21 +224,17 @@ impl QiroApp {
                 .filter(|menu| !menu.entries.is_empty())
                 .map(|menu| self.profile_more_tile(&menu, look, cx));
             // mokaGram: Set Photo first on your own profile.
-            let photo = click_tile(
+            let owner = cx.entity().downgrade();
+            let photo = tile(
                 "info-panel-set-photo",
-                "icons/profile-set-photo.svg",
+                tile_icon("icons/profile-set-photo.svg", look),
                 tr(keys::PROFILE_SET_PHOTO_BUTTON),
                 look,
-                cx,
-                |this, window, cx| {
-                    this.dismiss_profile_modal();
-                    this.choose_photo_or_video(
-                        crate::ui::profile_photo_sources::PhotoTarget::Profile,
-                        window,
-                        cx,
-                    );
-                },
-            );
+            )
+            .dropdown_menu(move |menu, _, cx| {
+                photo_sources_menu(menu, &owner, PhotoTarget::Profile, cx)
+            })
+            .into_any_element();
             let count = 3 + usize::from(more.is_some());
             return Some(
                 tile_row(count)
@@ -314,30 +301,7 @@ impl QiroApp {
                 let Some(chat_id) = chat else {
                     return div().into_any_element();
                 };
-                // tdesktop `setupStoryDrop`: a photo or video dropped on
-                // it opens the new story with it.
-                div()
-                    .id("info-panel-add-story-drop")
-                    .w_full()
-                    .rounded_lg()
-                    .drag_over::<ExternalPaths>(|style, _, _, _| style.opacity(0.7))
-                    .on_drop(cx.listener(move |this, paths: &ExternalPaths, window, cx| {
-                        this.dismiss_profile_modal();
-                        let paths = paths.paths().to_vec();
-                        this.start_new_story(chat_id, Some(paths), window, cx);
-                    }))
-                    .child(click_tile(
-                        "info-panel-add-story",
-                        "icons/profile-add-story.svg",
-                        tr(keys::STORY_ADD_BUTTON),
-                        look,
-                        cx,
-                        move |this, window, cx| {
-                            this.dismiss_profile_modal();
-                            this.start_new_story(chat_id, None, window, cx);
-                        },
-                    ))
-                    .into_any_element()
+                add_story_tile(chat_id, look, cx)
             }
             ProfileTile::Call => self.profile_call_tile(user, look, cx),
             ProfileTile::Discuss => click_tile(
@@ -589,6 +553,32 @@ fn tile_row(count: usize) -> Div {
         .w_full()
 }
 
+/// "New story". tdesktop `setupStoryDrop`: a photo or video dropped on it
+/// opens the new story with it.
+fn add_story_tile(poster: ChatId, look: TileLook, cx: &mut Context<QiroApp>) -> AnyElement {
+    div()
+        .id("info-panel-add-story-drop")
+        .w_full()
+        .rounded_lg()
+        .drag_over::<ExternalPaths>(|style, _, _, _| style.opacity(0.7))
+        .on_drop(cx.listener(move |this, paths: &ExternalPaths, window, cx| {
+            this.dismiss_profile_modal();
+            this.start_new_story(poster, Some(paths.paths().to_vec()), window, cx);
+        }))
+        .child(click_tile(
+            "info-panel-add-story",
+            "icons/profile-add-story.svg",
+            tr(keys::STORY_ADD_BUTTON),
+            look,
+            cx,
+            move |this, window, cx| {
+                this.dismiss_profile_modal();
+                this.start_new_story(poster, None, window, cx);
+            },
+        ))
+        .into_any_element()
+}
+
 /// A tile whose click runs `run` on the app.
 pub(in crate::ui) fn click_tile(
     id: &'static str,
@@ -635,7 +625,8 @@ fn tile(id: &'static str, icon: impl IntoElement, label: &'static str, look: Til
                 // A label wider than the tile ends in "…" instead of losing both ends.
                 .child(
                     div()
-                        .w_full()
+                        .self_stretch()
+                        .mx(px(-3.))
                         .min_w_0()
                         .text_center()
                         .truncate()

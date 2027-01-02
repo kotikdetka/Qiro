@@ -113,6 +113,8 @@ fn driver_loads_chats_after_ready_then_send_text() {
                 "loadQuickReplyShortcuts"
             } else if json.contains(r#""@type":"setOption""#) {
                 "setOption"
+            } else if json.contains(r#""@type":"optimizeStorage""#) {
+                "optimizeStorage"
             } else {
                 "other"
             }
@@ -135,6 +137,8 @@ fn driver_loads_chats_after_ready_then_send_text() {
             "setOption",
             "setOption",
             "setOption",
+            // The automatic clean-up of the cache.
+            "optimizeStorage",
         ]
     );
     let load = &sent[1];

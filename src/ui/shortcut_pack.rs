@@ -539,6 +539,7 @@ impl QiroApp {
             return false;
         };
         self.select_listed_chat(chat_id, window, cx);
+        self.chat_chosen_in_list(chat_id);
         true
     }
 
@@ -603,6 +604,7 @@ impl QiroApp {
             return false;
         };
         self.select_listed_chat(id, window, cx);
+        self.chat_chosen_in_list(id);
         true
     }
 

@@ -45,7 +45,6 @@ mod join_requests;
 mod language_beta;
 mod lost_requests;
 mod main_profile_tab;
-mod marketplace_notice;
 mod masks;
 mod matched_answers;
 mod message_story;

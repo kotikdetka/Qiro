@@ -7,17 +7,11 @@ use crate::ui::screenshot_demo::{DemoSpec, register_demos};
 use crate::ui::status_note::StatusNote;
 use crate::ui::*;
 use gpui_kit::*;
-use qiro::ids::ChatId;
 use qiro::settings::ThemeChoice;
 use qiro::state::fetch::Fetch;
 use std::sync::atomic::Ordering;
 
 register_demos![
-    DemoSpec::chats(
-        "ready-marketplace-gift",
-        "screenshot demo — collectible gift quote (no purchase)"
-    )
-    .setup(QiroApp::demo_ready_marketplace_gift),
     // Slice A3: Active Sessions overlay (injected, no live Telegram) —
     // fixture `getActiveSessions` sessions (current device + two other
     // sessions + one incomplete login attempt), dialog open.
@@ -111,38 +105,6 @@ impl QiroApp {
             });
             session.auth_state.twofa_flow = flow;
         }
-    }
-
-    fn demo_ready_marketplace_gift(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(session) = self.demo_session.as_mut()
-            && let Some(quote) = qiro::marketplace::GiftQuote::parse(
-                &serde_json::json!({"name":"PlushPepe-123","title":"Plush Pepe","resale_parameters":{"star_count":25,"gram_cent_count":0,"gram_only":false}}),
-            )
-        {
-            session.payments.gift_text_length_max = Some(128);
-            session.payments.marketplace_gift = Some(qiro::marketplace::GiftPurchase {
-                chat_id: ChatId(11),
-                recipient: qiro::telegram::envelope::MessageSender::User { user_id: 11 },
-                recipient_name: "Demo chat A".into(),
-                requested_name: quote.name.clone(),
-                asked: qiro::ids::RequestId(1),
-                stage: qiro::marketplace::GiftPurchaseStage::Quoted {
-                    price: quote.stars,
-                    quote,
-                    note: Some("Injected quote — no purchase is sent in this demo.".into()),
-                },
-            });
-        }
-        self.payments
-            .marketplace_name_input
-            .update(cx, |input, cx| input.set_value("PlushPepe-123", window, cx));
-        self.payments
-            .marketplace_comment_input
-            .update(cx, |input, cx| {
-                input.set_value("A little gift for you 🎁", window, cx)
-            });
-        self.payments.marketplace.open_for(ChatId(11), false);
-        self.payments.marketplace.asked(qiro::ids::RequestId(1));
     }
 
     pub(crate) fn demo_ready_sessions(&mut self, _window: &mut Window, cx: &mut Context<Self>) {

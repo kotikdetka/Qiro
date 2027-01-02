@@ -143,6 +143,8 @@ pub struct ParsedUser {
     /// shows without a `downloadFile` round trip. The reducer moves it
     /// into the file store; the stored user keeps `None`.
     pub photo_small: Option<ParsedFile>,
+    /// The data centre that photo lives in (`dc_ping::of_remote_file`).
+    pub photo_dc: Option<u8>,
     /// `profile_photo.id`: the photo whose full `chatPhoto` (from
     /// `userFullInfo`) holds its clips; 0 = no photo.
     pub photo_id: i64,
@@ -399,6 +401,10 @@ pub(crate) fn parse_user(value: &Value) -> Option<ParsedUser> {
     let profile_photo = value.get("profile_photo").filter(|p| !p.is_null());
     let photo_small = parse_chat_photo_small(profile_photo);
     let photo_small_file_id = photo_small.as_ref().map_or(0, |file| file.id.0);
+    let photo_dc = profile_photo
+        .and_then(|photo| photo.pointer("/small/remote/id"))
+        .and_then(Value::as_str)
+        .and_then(crate::dc_ping::of_remote_file);
     let photo_id = int64(profile_photo.and_then(|p| p.get("id"))).unwrap_or(0);
     let photo_has_animation = profile_photo
         .and_then(|p| p.get("has_animation"))
@@ -487,6 +493,7 @@ pub(crate) fn parse_user(value: &Value) -> Option<ParsedUser> {
         bot_active_users,
         photo_small_file_id,
         photo_small,
+        photo_dc,
         photo_id,
         photo_has_animation,
         accent_color_id,

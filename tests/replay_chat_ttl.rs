@@ -112,7 +112,13 @@ fn replay_chat_ttl_auto_delete_in_and_delete() {
     let row = history.messages.get(&702).expect("message in history");
     let auto_delete = row.auto_delete.expect("auto_delete_in parsed");
     assert_eq!(auto_delete.expires_in_ms, 3_595_500);
-    assert!(row.has_live_auto_delete(qiro::state::unix_ms_now()));
+    let label = |ms| row.auto_delete_label(auto_delete.fetched_at_ms + ms);
+    assert_eq!(label(0).as_deref(), Some("Auto-deletes in 1 hour"));
+    assert_eq!(
+        label(3_565_500).as_deref(),
+        Some("Auto-deletes in 30 seconds")
+    );
+    assert_eq!(label(3_595_500), None);
 
     // TDLib deletes the row when the timer fires — normal path.
     apply_all_seq(

@@ -784,7 +784,7 @@ impl QiroApp {
                 }
             }
             self.set_note(if failed == 0 {
-                StatusNote::silent(tr(keys::Q_AV_UNPINNING_ALBUM))
+                crate::ui::undo::unpinned_note(chat_id, pinned)
             } else {
                 StatusNote::error(tr_with(
                     keys::Q_AV_COULDNT_UNPIN_ALBUM_ITEM_S,

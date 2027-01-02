@@ -146,7 +146,9 @@ impl QiroApp {
             })
             .unwrap_or_default()
         {
-            self.set_note(StatusNote::error(err));
+            if !self.device_follows_server() {
+                self.set_note(StatusNote::error(err));
+            }
             progressed = true;
         }
         // Slice msg-richtext-ai-tools: a failed AI request surfaces in

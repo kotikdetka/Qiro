@@ -46,7 +46,7 @@ impl QiroApp {
                 this.flush_and_close_community_box(cx)
             });
         app.update(cx, |this, cx| {
-            let dialog = dialog.overlay(true).w(px(420.));
+            let dialog = dialog.overlay(true).w(px(320.));
             let Some(CommunityBox::MuteFor { community_id }) = this.admin.community.flow.open
             else {
                 return dialog.on_close(on_close);

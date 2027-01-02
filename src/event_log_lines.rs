@@ -7,6 +7,7 @@ mod changes;
 mod message;
 
 use self::changes::{permission_changes, with_changes};
+pub(crate) use self::message::caption;
 use self::message::{edited_message, message_text};
 use crate::lang::format::Piece;
 use crate::lang::{Key, keys, tr, tr_pieces, trn};

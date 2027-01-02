@@ -165,7 +165,7 @@ impl QiroApp {
                     (
                         "prize",
                         (if draft.kind == GiveawayKind::Stars {
-                            tr(keys::Q_MONEY_STARS)
+                            tr(keys::MANAGE_PEER_BOT_BALANCE_CREDITS)
                         } else {
                             tr(keys::Q_MONEY_PREMIUM_SUBSCRIPTIONS)
                         }),

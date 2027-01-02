@@ -398,7 +398,12 @@ impl QiroApp {
                 .flex_wrap()
                 .items_center()
                 .gap_1()
-                .child(div().text_sm().child(send_about(state.per_round())))
+                .child(
+                    div()
+                        .max_w_full()
+                        .text_sm()
+                        .child(send_about(state.per_round())),
+                )
                 .child(
                     Button::new("auction-send-learn")
                         .label(tr(keys::Q_MONEY_LEARN_MORE))
@@ -611,7 +616,7 @@ impl QiroApp {
                     .flex_col()
                     .gap_2()
                     .p_3()
-                    .rounded_lg()
+                    .rounded(px(22.))
                     .bg(cx.theme().secondary)
                     .child(
                         div()

@@ -339,6 +339,10 @@ fn wait_with_timeout(child: &mut Child, limit: Duration) -> std::io::Result<Exit
     })
 }
 
+/// How long a new executable may take to say its version: the first start of
+/// a file this big waits for the antivirus to read it.
+const PROBE_LIMIT: Duration = Duration::from_secs(30);
+
 fn probe_binary(path: &Path, version: &str) -> std::io::Result<()> {
     for (arg, expected) in [
         ("--version", format!("Qiro {version}")),
@@ -350,7 +354,7 @@ fn probe_binary(path: &Path, version: &str) -> std::io::Result<()> {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()?;
-        let status = wait_with_timeout(&mut probe, Duration::from_secs(5))
+        let status = wait_with_timeout(&mut probe, PROBE_LIMIT)
             .map_err(|_| std::io::Error::other("Updated binary did not answer version probe"))?;
         let mut output = String::new();
         let Some(stdout) = probe.stdout.take() else {

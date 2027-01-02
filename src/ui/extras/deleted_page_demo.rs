@@ -29,6 +29,7 @@ impl QiroApp {
     /// disk.
     fn demo_deleted_page(&mut self, cx: &mut Context<Self>) {
         let kept = |chat_id, message_id, who: &str, chat: &str, text: &str, ago: i32| KeptCopy {
+            account: 0,
             chat_id,
             message_id,
             sender: None,

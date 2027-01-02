@@ -140,9 +140,10 @@ fn escape_closes_the_suggestions_until_the_text_changes(cx: &mut TestAppContext)
     hold_suggestions(&app, vcx);
     assert_eq!(shown(&app, vcx), (false, false));
 
-    // A new emoji is new text.
-    vcx.simulate_input(" ");
+    // The emoji typed anew is new text.
+    vcx.simulate_keystrokes("backspace");
     vcx.simulate_input(EMOJI);
+    hold_suggestions(&app, vcx);
     frames(vcx);
     assert_eq!(shown(&app, vcx), (true, true));
 }
@@ -207,14 +208,41 @@ fn sending_the_animated_emoji_clears_its_emoji(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_suggested_sticker_leaves_the_text_before_its_emoji(cx: &mut TestAppContext) {
+fn an_emoji_after_text_suggests_nothing(cx: &mut TestAppContext) {
     let (app, mut vcx) = new_app(cx);
     let vcx = &mut vcx;
     type_in_composer(&app, vcx, &format!("so tired {EMOJI}"));
     hold_suggestions(&app, vcx);
+    assert_eq!(shown(&app, vcx), (false, false));
 
     send_suggested(&app, vcx);
-    assert_eq!(composer_text(&app, vcx), "so tired ");
+    assert_eq!(composer_text(&app, vcx), format!("so tired {EMOJI}"));
+}
+
+/// The suggestions float over the history: the composer, and the emoji
+/// panel that stands on it, keep their place as they come and go.
+#[gpui_kit::test]
+fn suggestions_do_not_move_the_composer(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx);
+    let vcx = &mut vcx;
+    type_in_composer(&app, vcx, EMOJI);
+    frames(vcx);
+    let height = |vcx: &mut VisualTestContext| {
+        vcx.debug_bounds("composer-frame")
+            .map(|bounds| bounds.size.height)
+    };
+    let before = height(vcx);
+    assert!(before.is_some());
+    hold_suggestions(&app, vcx);
+    assert!(vcx.debug_bounds("sticker-suggestions-panel").is_some());
+    assert_eq!(height(vcx), before);
+
+    // With the emoji panel open there, the panel keeps the place.
+    app.update(vcx, |app, cx| {
+        app.open_media_panel(crate::ui::media_panel::PanelTab::Emoji, cx);
+    });
+    frames(vcx);
+    assert_eq!(shown(&app, vcx), (false, false));
 }
 
 #[gpui_kit::test]

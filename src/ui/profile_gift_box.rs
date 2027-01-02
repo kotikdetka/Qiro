@@ -2,15 +2,15 @@
 //! `AddUniqueGiftCover` and `AddUniqueGiftPropertyRows`): the cover with
 //! the backdrop, its pattern and the playing sticker, the name with its
 //! number, then a table of owner, model, symbol, backdrop, quantity and
-//! value, and OK. A plain gift shows who sent it, when and what it is
-//! worth. The box shows and reads; managing your own gifts stays in the
-//! received-gifts list.
+//! value, and OK. A plain gift has its own cover and rows
+//! (`gift_box_plain`). Everything that can be done with the gift is under
+//! ⋮ (`gift_box_menu`); what has to be asked first is the box's next page
+//! (`gift_box_pages`).
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::earn::stars_label;
 use super::gift_backdrop::Place;
-use super::message_text::format_unix_date_time;
+use super::gift_box_menu::{MenuOf, gift_menu};
 use super::premium_ui::sticker_tile;
 use super::shell::{DialogKind, QiroShell};
 use super::status_emoji::{STATUS_SIZE, StatusGlyph, StatusSurface, status_element};
@@ -19,9 +19,8 @@ use super::sticker_player::{ViewAsk, panel_sticker_head};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
-use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
+use gpui_kit::component::menu::DropdownMenu;
 use gpui_kit::component::*;
-use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::gift_market::AttributeKind;
 use qiro::ids::ChatId;
@@ -106,8 +105,40 @@ impl QiroApp {
             }
         });
         if let Some(gift) = gift {
-            self.open_received_gift(*gift, cx);
+            self.open_profile_tile(*gift, cx);
         }
+    }
+
+    /// A gift of the profile on screen in its box; one's own with what can
+    /// be done with it.
+    pub(super) fn open_profile_tile(&mut self, gift: ReceivedGift, cx: &mut Context<Self>) {
+        let own = self.session().and_then(|session| {
+            let chat = session.media.shared_media.chat_id()?;
+            let mine = session.my_user_id.is_some()
+                && session.private_chat_user_id(chat) == session.my_user_id;
+            (mine && !gift.id.is_empty()).then(|| {
+                let tab = session.media.shared_media.tab_at(SharedMediaTab::Gifts);
+                let tiles = tab.into_iter().flat_map(|tab| &tab.items);
+                tiles
+                    .filter_map(|item| match &item.visual {
+                        SharedMediaVisual::Gift(gift) => Some((**gift).clone()),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>()
+            })
+        });
+        if let (Some(mut rows), Some(live)) = (own, self.live.as_mut()) {
+            if !rows.iter().any(|row| row.id == gift.id) {
+                rows = vec![gift.clone()];
+            }
+            if live.driver.open_own_gift(rows, gift.id.clone()) {
+                self.forget_clicked_gift();
+                self.open_box(DialogKind::ProfileGift);
+                cx.notify();
+                return;
+            }
+        }
+        self.open_received_gift(gift, cx);
     }
 
     /// `gift` in its box.
@@ -117,19 +148,59 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// The gift its box shows: a clicked one, else the one behind a
-    /// clicked emoji status.
-    pub(super) fn shown_profile_gift(&self) -> Option<&ReceivedGift> {
-        self.payments
-            .profile_gift
-            .as_deref()
-            .or_else(|| self.session()?.payments.hub.worn_gift.gift())
+    /// "View" on a gift message: that gift in its box, as the server knows
+    /// it now.
+    pub(super) fn open_message_gift(&mut self, gift: Box<ReceivedGift>, cx: &mut Context<Self>) {
+        let burned = gift.gift.collectible.as_deref();
+        if burned.is_some_and(|gift| gift.is_burned) {
+            self.set_note(StatusNote::info(tr(keys::GIFT_BURNED_MESSAGE)));
+            cx.notify();
+            return;
+        }
+        self.forget_clicked_gift();
+        match self.live.as_mut() {
+            Some(live) => live.driver.request_message_gift(gift),
+            None => {
+                if let Some(session) = self.demo_session.as_mut() {
+                    session.show_message_gift(gift);
+                }
+            }
+        }
+        self.open_box(DialogKind::ProfileGift);
+        cx.notify();
     }
 
-    pub(super) fn close_profile_gift(&mut self, cx: &mut Context<Self>) {
+    /// The gift its box shows: a clicked one, else the one behind a
+    /// message or an emoji status, else the one picked in the account's
+    /// gifts.
+    pub(super) fn shown_profile_gift(&self) -> Option<&ReceivedGift> {
+        self.payments.profile_gift.as_deref().or_else(|| {
+            let hub = &self.session()?.payments.hub;
+            hub.worn_gift.gift().or_else(|| hub.selected_gift())
+        })
+    }
+
+    /// The box shows a gift of the list the account manages.
+    pub(super) fn hub_gift_shown(&self) -> bool {
+        self.payments.profile_gift.is_none()
+            && self.session().is_some_and(|session| {
+                let hub = &session.payments.hub;
+                hub.worn_gift.gift().is_none() && hub.selected_gift().is_some()
+            })
+    }
+
+    /// Nothing but the gift picked in the list is in the box.
+    pub(super) fn forget_clicked_gift(&mut self) {
         self.payments.profile_gift = None;
         if let Some(hub) = self.hub_mut() {
             hub.worn_gift = Default::default();
+        }
+    }
+
+    pub(super) fn close_profile_gift(&mut self, cx: &mut Context<Self>) {
+        self.forget_clicked_gift();
+        if let Some(hub) = self.hub_mut() {
+            hub.received.close_gift();
         }
         cx.notify();
     }
@@ -150,115 +221,150 @@ impl QiroApp {
             let Some(gift) = this.shown_profile_gift().cloned() else {
                 return dialog.on_close(on_close);
             };
-            let roots = this.media_display_roots();
+            let dialog = dialog
+                .overlay(true)
+                .centered()
+                .w(px(BOX_WIDTH))
+                .on_close(on_close);
+            let mine = this.hub_gift_shown()
+                && this
+                    .session()
+                    .is_some_and(|s| s.payments.hub.gifts_are_mine(s.my_user_id));
+            let dialog = if mine {
+                match this.gift_box_page(&gift, dialog, cx) {
+                    Ok(page) => return page,
+                    Err(dialog) => *dialog,
+                }
+            } else {
+                dialog
+            };
             let close = move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                 close_app.update(cx, |this, cx| {
                     this.close_profile_gift(cx);
                     this.close_kit_dialog_if_done(DialogKind::ProfileGift, window, cx);
                 });
             };
-            let cover = this.gift_cover(
-                gift.gift.collectible.as_deref(),
-                gift.gift.sticker.as_ref(),
-                gift.headline(),
-                &roots,
-                close,
-                cx,
-            );
-            let table = this.profile_gift_table(&gift, cx);
+            let unique = gift.gift.collectible.as_deref();
+            let cover = match unique {
+                Some(collectible) => this.gift_cover(
+                    collectible,
+                    gift.gift.sticker.as_ref(),
+                    MenuOf::Box,
+                    close,
+                    cx,
+                ),
+                None => {
+                    let ink = cx.theme().muted_foreground;
+                    let menu = this.has_gift_menu(&MenuOf::Box).then_some(MenuOf::Box);
+                    this.plain_gift_cover(&gift, mine, cx)
+                        .child(cover_corner(menu, ink, close, cx))
+                }
+            };
+            let table = this.profile_gift_table(&gift, mine, cx);
             let details = this
                 .session()
-                .and_then(|s| super::gift_extras::original_details_card(s, &gift, false, cx));
-            let upgrade =
-                super::gift_extras::gifted_upgrade_button(&gift, this.profile_gift_owner(), cx);
-            let unique = gift.gift.collectible.is_some();
-            let markets = unique.then(|| market_buttons(cx));
-            let ok = Button::new("profile-gift-ok")
-                .label(tr(keys::BOX_OK))
-                // One accent button per box: "Upgrade" when it is there.
-                .map(|ok| {
-                    if upgrade.is_some() {
-                        ok.secondary()
-                    } else {
-                        ok.primary()
-                    }
+                .and_then(|s| super::gift_extras::original_details_card(s, &gift, mine, cx));
+            let words = (!gift.text.is_empty()).then(|| {
+                super::settings_window::rows::card(cx)
+                    .px(px(14.))
+                    .py(px(10.))
+                    .text_sm()
+                    .child(gift.text.clone())
+            });
+            let hint = mine.then(|| this.gift_shown_hint(&gift, cx)).flatten();
+            let refused = this
+                .session()
+                .and_then(|s| s.payments.hub.received.notice.clone())
+                .filter(|_| mine);
+            let markets = unique.is_some().then(|| market_buttons(cx));
+            let busy = mine
+                && this
+                    .session()
+                    .is_some_and(|s| s.payments.hub.received.op.is_mutating());
+            let main = if mine {
+                this.own_gift_button(&gift, cx).map(|button| {
+                    button
+                        .primary()
+                        .w_full()
+                        .h(px(42.))
+                        .rounded(px(21.))
+                        .disabled(busy)
+                        .into_any_element()
                 })
-                .w_full()
-                .h(px(42.))
-                .rounded(px(21.))
-                .on_click(move |_, window, cx| {
-                    ok_app.update(cx, |this, cx| {
-                        this.close_profile_gift(cx);
-                        this.close_kit_dialog_if_done(DialogKind::ProfileGift, window, cx);
-                    });
-                });
-            let body = std::cell::Cell::new(Some(
-                div()
-                    .debug_selector(|| "profile-gift-box".to_string())
-                    .flex()
-                    .flex_col()
-                    .child(cover)
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .px(px(24.))
-                            .pt(px(26.))
-                            .pb(px(22.))
-                            .children(table)
-                            .children(details.map(|card| div().pt(px(12.)).child(card)))
-                            .child(div().h(px(16.)).flex_none())
-                            .children(markets)
-                            .children(upgrade.map(|b| div().mx(px(-2.)).pb(px(8.)).child(b)))
-                            .child(div().mx(px(-2.)).child(ok)),
-                    )
-                    .into_any_element(),
-            ));
+            } else {
+                super::gift_extras::gifted_upgrade_button(&gift, this.profile_gift_owner(), cx)
+            };
+            let main = main.unwrap_or_else(|| {
+                Button::new("profile-gift-ok")
+                    .label(tr(keys::BOX_OK))
+                    .primary()
+                    .w_full()
+                    .h(px(42.))
+                    .rounded(px(21.))
+                    .on_click(move |_, window, cx| {
+                        ok_app.update(cx, |this, cx| {
+                            this.close_profile_gift(cx);
+                            this.close_kit_dialog_if_done(DialogKind::ProfileGift, window, cx);
+                        });
+                    })
+                    .into_any_element()
+            });
+            let body = div()
+                .debug_selector(|| "profile-gift-box".to_string())
+                .flex()
+                .flex_col()
+                .child(cover)
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .px(px(24.))
+                        .pt(px(if unique.is_some() { 26. } else { 18. }))
+                        .pb(px(22.))
+                        .children(table)
+                        .children(details.map(|card| div().pt(px(12.)).child(card)))
+                        .children(words.map(|card| div().pt(px(12.)).child(card)))
+                        .child(div().h(px(16.)).flex_none())
+                        .children(hint)
+                        .children(refused.map(|text| {
+                            div()
+                                .pb(px(12.))
+                                .text_center()
+                                .text_size(px(13.))
+                                .text_color(cx.theme().danger)
+                                .child(text)
+                        }))
+                        .children(markets)
+                        .child(div().mx(px(-2.)).child(main)),
+                );
             dialog
-                .overlay(true)
-                .centered()
                 .close_button(false)
-                .w(px(BOX_WIDTH))
                 .p_0()
-                .content(move |content, _, _| {
-                    let body = body.take().unwrap_or_else(|| div().into_any_element());
-                    content.child(body)
-                })
-                .on_close(on_close)
+                .content(super::shell::one_shot_dialog_content(
+                    body.into_any_element(),
+                ))
         })
     }
 
-    /// The cover: the backdrop with its pattern (a quiet fill for a plain
-    /// gift), the playing sticker, the title with the number, the line
-    /// under it, ✕ in the corner.
+    /// The cover: the backdrop with its pattern, the playing sticker, the
+    /// title with the number, the line under it, ⋮ and ✕ in the corner.
     pub(super) fn gift_cover(
         &self,
-        collectible: Option<&Collectible>,
+        gift: &Collectible,
         sticker: Option<&StickerContent>,
-        headline: String,
-        roots: &[PathBuf],
+        menu: MenuOf,
         on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         cx: &mut Context<Self>,
     ) -> Div {
-        let look = collectible.and_then(|c| self.gift_look(&c.symbol, &c.backdrop, cx));
+        let roots = self.media_display_roots();
+        let look = self.gift_look(&gift.symbol, &gift.backdrop, cx);
         let fg = match look {
             Some(_) => gpui_kit::white(),
             None => cx.theme().foreground,
         };
-        let title = collectible
-            .map(|c| c.title.clone())
-            .filter(|title| !title.is_empty())
-            .unwrap_or(headline);
-        let number = collectible.filter(|c| c.number > 0 && !c.title.is_empty());
-        let subtitle = collectible.map(|c| self.gift_cover_subtitle(c, cx));
-        let close = cover_button(
-            "profile-gift-close",
-            Icon::new(IconName::Close),
-            tr(keys::CLOSE),
-            fg,
-        )
-        .on_click(on_close);
-        let menu = collectible.map(|c| self.gift_link_menu(c, fg, cx));
+        let number = Some(gift.number).filter(|number| *number > 0);
+        let subtitle = self.gift_cover_subtitle(gift, cx);
+        let corner = cover_corner(Some(menu), fg, on_close, cx);
         let cover = div().relative().rounded_t(px(BOX_RADIUS));
         let cover = match look {
             Some(look) => cover.child(look.layer(
@@ -283,7 +389,7 @@ impl QiroApp {
                 ("profile-gift-sticker", 0),
                 sticker,
                 COVER_STICKER,
-                roots,
+                &roots,
                 cx,
             ))
             .child(
@@ -296,28 +402,26 @@ impl QiroApp {
                     .mt(px(-2.))
                     .line_height(px(24.))
                     .font_semibold()
-                    .child(div().min_w_0().truncate().text_size(px(17.)).child(title))
-                    .children(number.map(|c| {
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(px(17.))
+                            .child(gift.title.clone()),
+                    )
+                    .children(number.map(|number| {
                         div()
                             .flex_none()
                             // On the title's baseline.
                             .relative()
                             .top(px(1.5))
                             .text_size(px(13.))
-                            .text_color(rgb(c.backdrop.text))
-                            .child(format!("#{}", group_digits(i64::from(c.number))))
+                            .text_color(rgb(gift.backdrop.text))
+                            .child(format!("#{}", group_digits(i64::from(number))))
                     })),
             )
-            .children(subtitle)
-            .child(
-                div()
-                    .absolute()
-                    .top(px(8.))
-                    .right(px(8.))
-                    .flex()
-                    .children(menu)
-                    .child(close),
-            )
+            .child(subtitle)
+            .child(corner)
     }
 
     /// The line under a collectible's name: its price while it is on
@@ -340,21 +444,8 @@ impl QiroApp {
                 ))
                 .into_any_element();
         }
-        let publisher = self
-            .session()
-            .filter(|_| gift.publisher_chat_id != 0)
-            .and_then(|session| publisher_name(session, ChatId(gift.publisher_chat_id)));
-        if let Some(name) = publisher {
-            let chat = gift.publisher_chat_id;
-            return pill
-                .id("profile-gift-publisher")
-                .cursor_pointer()
-                .hover(|s| s.opacity(0.85))
-                .child(tr_with(keys::GIFT_RELEASED_BY, &[("name", &name)]))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.open_gift_peer(MessageSender::Chat { chat_id: chat }, window, cx);
-                }))
-                .into_any_element();
+        if let Some(link) = self.publisher_link(gift.publisher_chat_id, cx) {
+            return pill.child(link).into_any_element();
         }
         div()
             .mt(px(6.))
@@ -362,6 +453,26 @@ impl QiroApp {
             .text_color(ink)
             .child(gift.model.name.clone())
             .into_any_element()
+    }
+
+    /// "released by @name", a link to the chat that released a gift.
+    pub(super) fn publisher_link(
+        &self,
+        chat: i64,
+        cx: &mut Context<Self>,
+    ) -> Option<Stateful<Div>> {
+        let session = self.session().filter(|_| chat != 0)?;
+        let name = publisher_name(session, ChatId(chat))?;
+        Some(
+            div()
+                .id("profile-gift-publisher")
+                .cursor_pointer()
+                .hover(|s| s.opacity(0.85))
+                .child(tr_with(keys::GIFT_RELEASED_BY, &[("name", &name)]))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.open_gift_peer(MessageSender::Chat { chat_id: chat }, window, cx);
+                })),
+        )
     }
 
     /// The box gives way to the profile of someone it names.
@@ -384,31 +495,14 @@ impl QiroApp {
     fn profile_gift_table(
         &self,
         gift: &ReceivedGift,
+        mine: bool,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let session = self.session()?;
-        let mut rows: Vec<(String, AnyElement)> = Vec::new();
-        match gift.gift.collectible.as_deref() {
-            Some(c) => rows = self.collectible_rows(session, c, cx),
-            None => {
-                if let Some(sender) = gift.sender.filter(|_| !gift.is_private) {
-                    rows.push((
-                        tr(keys::Q_MONEY_FROM).to_string(),
-                        self.peer_cell(session, sender, cx),
-                    ));
-                }
-                rows.push((
-                    tr(keys::GIFT_RESALE_DATE).to_string(),
-                    text_cell(format_unix_date_time(i64::from(gift.date))),
-                ));
-                if gift.gift.star_count > 0 {
-                    rows.push((
-                        tr(keys::Q_MONEY_VALUE).to_string(),
-                        stars_label(13., group_digits(gift.gift.star_count)).into_any_element(),
-                    ));
-                }
-            }
-        }
+        let rows = match gift.gift.collectible.as_deref() {
+            Some(c) => self.collectible_rows(session, c, cx),
+            None => self.plain_gift_rows(session, gift, mine, cx),
+        };
         Some(gift_table(rows).into_any_element())
     }
 }
@@ -428,7 +522,7 @@ impl QiroApp {
         rows.extend(trait_rows(c, cx));
         if c.total_upgraded > 0 && c.max_upgraded > 0 {
             rows.push((
-                tr(keys::Q_MONEY_AUCTION_QUANTITY).to_string(),
+                tr(keys::GIFT_UNIQUE_AVAILABILITY_LABEL).to_string(),
                 text_cell(tr_with(
                     keys::GIFT_UNIQUE_AVAILABILITY,
                     &[
@@ -484,7 +578,7 @@ impl QiroApp {
     }
 
     /// An avatar, the name and the emoji status; a click opens the profile.
-    fn peer_cell(
+    pub(super) fn peer_cell(
         &self,
         session: &Session,
         who: MessageSender,
@@ -609,15 +703,22 @@ pub(super) fn cover_button(
         .child(icon.size(px(18.)).text_color(ink))
 }
 
-impl QiroApp {
-    /// ⋮ on the cover: the gift's link, copied or shared, and an offer to
-    /// its owner.
-    fn gift_link_menu(&self, gift: &Collectible, ink: Hsla, cx: &mut Context<Self>) -> AnyElement {
-        let offered = self
-            .offer_owner(gift)
-            .map(|_| std::rc::Rc::new(gift.clone()));
-        let link = format!("https://t.me/nft/{}", gift.name);
-        let app = cx.entity();
+/// ⋮ and ✕ in the corner of a gift's cover.
+fn cover_corner(
+    menu: Option<MenuOf>,
+    ink: Hsla,
+    on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &mut Context<QiroApp>,
+) -> Div {
+    let app = cx.entity().downgrade();
+    let close = cover_button(
+        "profile-gift-close",
+        Icon::new(IconName::Close),
+        tr(keys::CLOSE),
+        ink,
+    )
+    .on_click(on_close);
+    let menu = menu.map(|of| {
         Button::new("profile-gift-menu")
             .custom(
                 ButtonCustomVariant::new(cx)
@@ -629,45 +730,15 @@ impl QiroApp {
             .size(px(36.))
             .rounded(px(18.))
             .accessibility_label(tr(keys::Q_CHAT_MORE))
-            .dropdown_menu(move |menu, _, _| {
-                let (copy, share) = (link.clone(), link.clone());
-                let (copy_app, share_app) = (app.clone(), app.clone());
-                let menu = menu
-                    .item(
-                        PopupMenuItem::new(tr(keys::CONTEXT_COPY_LINK))
-                            .icon(Icon::empty().path("icons/link.svg"))
-                            .on_click(move |_, _, cx| {
-                                cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()));
-                                copy_app.update(cx, |this, cx| {
-                                    this.set_note(StatusNote::info(tr(
-                                        keys::CHANNEL_PUBLIC_LINK_COPIED,
-                                    )));
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .item(
-                        PopupMenuItem::new(tr(keys::PROXY_EDIT_SHARE))
-                            .icon(Icon::empty().path("icons/share-2.svg"))
-                            .on_click(move |_, _, cx| {
-                                let url = format!("https://t.me/share/url?url={share}");
-                                share_app.update(cx, |this, cx| this.open_link(&url, cx));
-                            }),
-                    );
-                let Some(gift) = offered.clone() else {
-                    return menu;
-                };
-                let app = app.clone();
-                menu.item(
-                    PopupMenuItem::new(tr(keys::GIFT_OFFER_BUTTON))
-                        .icon(Icon::empty().path("icons/earn.svg"))
-                        .on_click(move |_, window, cx| {
-                            app.update(cx, |this, cx| this.open_gift_offer(&gift, window, cx));
-                        }),
-                )
-            })
-            .into_any_element()
-    }
+            .dropdown_menu(move |menu, window, cx| gift_menu(menu, &app, &of, window, cx))
+    });
+    div()
+        .absolute()
+        .top(px(8.))
+        .right(px(8.))
+        .flex()
+        .children(menu)
+        .child(close)
 }
 
 /// "Portals" and "MRKT": the two gift markets.
@@ -709,9 +780,10 @@ fn market_buttons(cx: &mut Context<QiroApp>) -> Div {
 }
 
 crate::ui::shell::register_dialogs! {
-    /// One gift of a profile's Gifts grid.
+    /// One gift: of a profile, a message, an emoji status or the list
+    /// of received gifts, which it covers.
     ProfileGift => DialogSpec::new(
-        3859,
+        3880,
         |app| app.shown_profile_gift().is_some(),
         QiroApp::build_profile_gift_dialog,
     )

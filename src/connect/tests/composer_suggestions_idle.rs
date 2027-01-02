@@ -14,8 +14,9 @@ fn plain_typing_leaves_nothing_for_the_suggestions_to_do() {
     let driver = ready_driver(&recorder, prepared, &sink, &seq);
     assert!(driver.composer_suggestions_idle("hello wor"));
     assert!(driver.composer_suggestions_idle(""));
-    // A trailing emoji is work.
-    assert!(!driver.composer_suggestions_idle("hello \u{1f600}"));
+    assert!(driver.composer_suggestions_idle("hello \u{1f600}"));
+    // A lone emoji is work.
+    assert!(!driver.composer_suggestions_idle("\u{1f600}"));
     let _ = std::fs::remove_dir_all(dir);
 }
 

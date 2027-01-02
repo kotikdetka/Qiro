@@ -12,6 +12,7 @@ mod http;
 pub mod library;
 mod parse;
 mod stream;
+pub use stream::sweep_audio;
 
 pub use account::{AccountInfo, RemotePlaylist, looks_like_token};
 pub use api::SearchPage;

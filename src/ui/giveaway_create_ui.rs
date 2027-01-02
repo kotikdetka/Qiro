@@ -337,7 +337,7 @@ impl QiroApp {
                     .child(
                         choice(
                             "giveaway-kind-stars",
-                            tr(keys::Q_MONEY_STARS).into(),
+                            tr(keys::MANAGE_PEER_BOT_BALANCE_CREDITS).into(),
                             draft.kind == GiveawayKind::Stars,
                         )
                         .on_click(cx.listener(|this, _, _, cx| {

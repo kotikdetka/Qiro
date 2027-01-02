@@ -58,6 +58,8 @@ pub struct GiftCard {
     /// The code of a Premium gift code card; the card opens its box.
     pub gift_code: SecretCode,
     pub offer: Option<Box<GiftOffer>>,
+    /// The gift itself, for its box (View).
+    pub gift: Option<Box<crate::premium_hub::ReceivedGift>>,
 }
 
 fn str_of(value: &Value, key: &str) -> String {
@@ -156,6 +158,10 @@ pub(crate) fn build_gift_card(
         giveaway: None,
         gift_code: SecretCode::default(),
         offer: None,
+        gift: matches!(kind, "messageGift" | "messageUpgradedGift")
+            .then(|| crate::premium_hub::parse_message_gift(value))
+            .flatten()
+            .map(Box::new),
     };
     match kind {
         "messageGift" => {

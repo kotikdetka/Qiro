@@ -45,6 +45,9 @@ pub(crate) struct PickerUi {
     /// Where the panel's next sticker or emoji goes when a poll option
     /// asked for it (`polls/option_attach.rs`).
     pub(super) poll_pick: super::dialogs::PollPick,
+    /// The language this window's fields show their hints in, as the address
+    /// of one of its strings (0: none yet).
+    pub(super) placeholder_lang: usize,
     /// The emoji status selector's search (cleared on each open).
     pub(super) status_search_input: Entity<TextareaState>,
     /// The emoji packs box's search: typing searches once it pauses
@@ -126,6 +129,7 @@ impl PickerUi {
         Self {
             media_panel: super::media_panel::MediaPanel::default(),
             poll_pick: Default::default(),
+            placeholder_lang: 0,
             status_search_input,
             emoji_set_search_input,
             emoji_sets_view: super::emoji_sets::SetsView::default(),

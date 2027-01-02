@@ -35,9 +35,15 @@ impl Session {
                     self.stories.uploads.made(posted.id, story.id);
                 }
                 self.stories.story_arrived((story.poster_chat_id, story.id));
-                self.stories
-                    .stories
-                    .insert((story.poster_chat_id, story.id), story);
+                // Your profile's Recent Stories row draws its thumbnail.
+                if self.my_user_id == Some(story.poster_chat_id) {
+                    let thumb = crate::state::story_thumbs(&story.content)
+                        .0
+                        .first()
+                        .copied();
+                    self.want_profile_thumbs(thumb);
+                }
+                self.stories.store_story(story);
             }
             StoriesPayload::StoryAlbums { albums } => {
                 // Phase 9.7: `getChatStoryAlbums` — honored only for the
@@ -79,7 +85,7 @@ impl Session {
                 self.stories
                     .uploads
                     .deleted(ChatId(poster_chat_id), story_id);
-                self.stories.stories.remove(&(poster_chat_id, story_id));
+                self.stories.story_deleted(poster_chat_id, story_id);
                 let empty = if let Some(tray) = self.stories.tray.get_mut(&poster_chat_id) {
                     tray.stories.retain(|info| info.story_id != story_id);
                     tray.stories.is_empty()
@@ -105,9 +111,7 @@ impl Session {
                 self.stories
                     .uploads
                     .succeeded(ChatId(poster_chat_id), old_story_id, story.id);
-                self.stories
-                    .stories
-                    .insert((story.poster_chat_id, story.id), story);
+                self.stories.story_posted(story);
                 self.stories.tray_refresh.insert(poster_chat_id);
             }
             StoriesPayload::UpdateStoryPostFailed { story, error } => {

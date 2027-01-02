@@ -9,9 +9,7 @@ pub enum PaymentsPurpose {
     /// Slice P1: `getPaymentForm` after a Buy button press. Response is
     /// `paymentForm` (schema 1.8.67, line 15262).
     GetPaymentForm,
-    GetMarketplaceGift,
     GetGiftTextLimit,
-    SendMarketplaceGift,
     /// Slice P1: `validateOrderInfo` after the order-info form validates.
     /// Response is `validatedOrderInfo` (schema 1.8.67, line 15268).
     ValidateOrderInfo,
@@ -83,6 +81,9 @@ pub enum PaymentsPurpose {
     /// `getUpgradedGift` for the gift worn as a clicked emoji status.
     /// Response is `upgradedGift`.
     GetWornGift,
+    /// `getReceivedGift` for the View button of a gift message. Response is
+    /// `receivedGift`.
+    GetMessageGift,
     /// `getUpgradedGift` for a kept profile screenshot background
     /// (`crate::peer_qr::looks`).
     GetProfileLookGift,
@@ -159,11 +160,20 @@ pub enum PaymentsPurpose {
     GetGiftCollections {
         owner: MessageSender,
     },
-    /// `createGiftCollection`, `setGiftCollectionName`,
-    /// `addGiftCollectionGifts` and `removeGiftCollectionGifts` answer with
-    /// `giftCollection`; `deleteGiftCollection` with `ok`.
+    /// `createGiftCollection` of `owner`. Response is `giftCollection`,
+    /// which the list still open for them goes to.
+    CreateGiftCollection {
+        owner: MessageSender,
+    },
+    /// `setGiftCollectionName`, `addGiftCollectionGifts` and
+    /// `removeGiftCollectionGifts`. Response is `giftCollection`.
     ChangeGiftCollection,
-    DeleteGiftCollection,
+    /// `deleteGiftCollection`. Response is `ok`.
+    DeleteGiftCollection {
+        id: i32,
+    },
+    /// `reorderGiftCollectionGifts`. Response is `giftCollection`.
+    ReorderGiftCollectionGifts,
     /// `reorderGiftCollections`. Response is `ok`.
     ReorderGiftCollections,
     /// `dropGiftOriginalDetails` of the subject gift: spends Stars.
@@ -180,7 +190,11 @@ pub enum PaymentsPurpose {
     /// `canSendGift` for a gift whose sending is held back. Response is
     /// `CanSendGiftResult`.
     CanSendGift,
-    /// `sendGift`: spends Stars, sent only on the send button.
+    /// `getReceivedGifts`: the viewer's own collectibles on the "My" tab of
+    /// the send-gift dialog.
+    GetMyCollectibles,
+    /// `sendGift`, or `transferGift` from the "My" tab: spends Stars, sent
+    /// only on the send button.
     SendStarGift,
     /// `getSupergroupMembers` for a page of the "Choose members" list; the
     /// list's stage holds the request that is current.
@@ -209,8 +223,10 @@ impl PaymentsPurpose {
                 | Self::GiftExportProbe
                 | Self::SetGiftResalePrice
                 | Self::GetGiftCollections { .. }
+                | Self::CreateGiftCollection { .. }
                 | Self::ChangeGiftCollection
-                | Self::DeleteGiftCollection
+                | Self::DeleteGiftCollection { .. }
+                | Self::ReorderGiftCollectionGifts
                 | Self::ReorderGiftCollections
                 | Self::DropGiftDetails
                 | Self::BuyGiftUpgrade
@@ -218,6 +234,7 @@ impl PaymentsPurpose {
                 | Self::GetAvailableGifts
                 | Self::GetPremiumGiftOptions
                 | Self::CanSendGift
+                | Self::GetMyCollectibles
                 | Self::SendStarGift
         )
     }
@@ -225,9 +242,7 @@ impl PaymentsPurpose {
 
 flat_purposes!(Payments(PaymentsPurpose) {
     GetPaymentForm,
-    GetMarketplaceGift,
     GetGiftTextLimit,
-    SendMarketplaceGift,
     ValidateOrderInfo,
     SendPaymentForm,
     GetPaymentReceipt,
@@ -245,6 +260,7 @@ flat_purposes!(Payments(PaymentsPurpose) {
     GetGiftValueInfo,
     GetProfileLookGift,
     GetWornGift,
+    GetMessageGift,
     GetTonExplorerUrl,
     CheckPremiumGiftCode,
     ApplyPremiumGiftCode,
@@ -263,7 +279,7 @@ flat_purposes!(Payments(PaymentsPurpose) {
     GiftExportProbe,
     SetGiftResalePrice,
     ChangeGiftCollection,
-    DeleteGiftCollection,
+    ReorderGiftCollectionGifts,
     ReorderGiftCollections,
     DropGiftDetails,
     BuyGiftUpgrade,
@@ -271,5 +287,6 @@ flat_purposes!(Payments(PaymentsPurpose) {
     GetAvailableGifts,
     GetPremiumGiftOptions,
     CanSendGift,
+    GetMyCollectibles,
     SendStarGift,
 });

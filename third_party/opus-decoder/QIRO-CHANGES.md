@@ -45,6 +45,11 @@ counters bumped per packet or frame are the constant `usize::MAX`
 (upstream master does the same); their values only fed disabled traces,
 some keyed to particular packet numbers, and `usize::MAX` matches none.
 
+`src/celt/vq.rs`, `src/celt/bands.rs`: the collapse mask of one band is
+`u32`, as in libopus, not `u8`. Time splitting doubles the blocks to 16, and
+the ninth bit overflowed the shift: a panic in a debug build, a wrong bit in
+a release one.
+
 `src/celt/kiss_fft.rs`: the module doc said the forward transform applies
 `1/N`; both directions are unscaled.
 

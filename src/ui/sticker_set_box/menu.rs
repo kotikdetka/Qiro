@@ -56,7 +56,7 @@ impl QiroApp {
                                 });
                             },
                         ))
-                        .item(PopupMenuItem::new(tr(keys::Q_MEDIA_REORDER))
+                        .item(PopupMenuItem::new(tr(keys::GIFT_COLLECTION_REORDER))
                                 .disabled(!idle)
                                 .on_click(move |_, _, cx| {
                                     let _ = reorder.update(cx, |this, cx| {
@@ -131,7 +131,7 @@ impl QiroApp {
         let owner = cx.entity().downgrade();
         div()
             .id("sticker-set-add-cell")
-            .size(px(72.))
+            .size(px(super::SET_CELL))
             .p_1()
             .flex()
             .items_center()

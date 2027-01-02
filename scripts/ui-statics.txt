@@ -89,6 +89,7 @@ src/ui/media_viewer/screen_cover.rs X11_LAST | one cached X11 work-area answer; 
 src/ui/notifications/linux_dbus.rs PROBE | the process's one notification-daemon capability probe, asked on demand; not a window's
 src/ui/vanish/painted.rs PAINTED | keyed by chat and message; a chat shows in one window
 src/ui/story_editor/flow.rs NEXT | a process-wide counter that only makes rendered story file names unique; no window state
+src/ui/story_editor/photo.rs NEXT_SCENE | a process-wide counter that only keeps scene ids apart; no window state
 src/ui/story_editor/paint.rs NEXT | a process-wide counter that only makes editor file names unique; no window state
 src/ui/premium_ui/stars_cover.rs COVERS | keyed by the cover's own id; it holds only the animation clock
 src/ui/settings_window/rows.rs ROW_FILTER | set and cleared around the drawing of one page

@@ -591,8 +591,8 @@ impl<S: JsonSender> ConnectDriver<S> {
     }
 
     /// Whether the composer's sticker and animated-emoji suggestions have
-    /// nothing to do for `text`: the path is live, the text does not end in
-    /// an emoji, and neither suggestion nor its request is held. Then
+    /// nothing to do for `text`: the path is live, the text is not one
+    /// emoji, and neither suggestion nor its request is held. Then
     /// `update_sticker_suggestions` and `update_animated_emoji_suggestion`
     /// would only clear what is already clear.
     pub fn composer_suggestions_idle(&self, text: &str) -> bool {
@@ -606,7 +606,7 @@ impl<S: JsonSender> ConnectDriver<S> {
     }
 
     /// Slice S12: refresh the composer sticker suggestions for the
-    /// current composer text. `None` mode or no trailing emoji clears
+    /// current composer text. `None` mode or no lone emoji clears
     /// the row; an unchanged emoji is not re-requested; a stale
     /// in-flight suggest is dropped before the new one goes out, so a
     /// late answer can never land under a newer emoji. Returns the

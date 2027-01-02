@@ -569,6 +569,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.paid_confirm_view().is_some(),
         QiroApp::build_paid_confirm_dialog,
     )
+    .narrow()
     .close(|app, _, cx| app.cancel_paid_confirm(cx)),
     /// Allow a user to write for free, optionally refunding what they paid.
     RemoveFee => DialogSpec::new(
@@ -576,5 +577,6 @@ crate::ui::shell::register_dialogs! {
         |app| app.paid_messages.remove_fee.is_some(),
         QiroApp::build_remove_fee_dialog,
     )
+    .narrow()
     .close(|app, _, cx| app.close_remove_fee(cx)),
 }

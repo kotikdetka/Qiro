@@ -22,7 +22,6 @@
 "qro_media_adding_tasks" = "Добавление задач…";
 "qro_media_adding_the_bot_to" = "Добавление бота в «{title}»";
 "qro_media_administrators" = "Администраторы";
-"qro_media_album_name_1_12_characters" = "Название альбома (от 1 до 12 символов)";
 "qro_media_allow" = "Разрешить";
 "qro_media_allow_messaging" = "Разрешить сообщения";
 "qro_media_allow_to_send_you_messages" = "Разрешить {name} отправлять вам сообщения?";
@@ -71,7 +70,6 @@
 "qro_media_close_the_mini_app" = "Закрыть мини-приложение?";
 "qro_media_collapse_fact_check" = "Свернуть проверку фактов";
 "qro_media_confirm" = "Подтвердить";
-"qro_media_confirm_delete" = "Подтвердить удаление";
 "qro_media_correct_answer" = "{option_label} · правильный ответ";
 "qro_media_could_not_add_the_tasks" = "Не удалось добавить задачи";
 "qro_media_could_not_archive_the_sticker" = "Не удалось архивировать набор стикеров";
@@ -160,7 +158,6 @@
 "qro_media_couldnt_update_stickers_try_again" = "Не удалось обновить стикеры. Повторите попытку.";
 "qro_media_cover" = "Обложка";
 "qro_media_create" = "Создать";
-"qro_media_create_album" = "Создать альбом";
 "qro_media_create_story_album" = "создать альбом историй";
 "qro_media_created_will_manage_this_bot" = "{name} создан! {manager} будет управлять этим ботом для вас.";
 "qro_media_creating" = "Создание…";
@@ -173,7 +170,6 @@
 "qro_media_delete_sticker" = "Удалить стикер";
 "qro_media_delete_story_album" = "удалить альбом историй";
 "qro_media_deleting_story" = "Удаление истории…";
-"qro_media_demo_album_stories_load_with" = "Демо — истории альбома загружаются при подключении к TDLib";
 "qro_media_demo_deletestory_runs_with_live" = "Демо — deleteStory выполняется при подключении к TDLib";
 "qro_media_demo_editing_runs_with_live" = "Демо — редактирование работает при подключении к TDLib";
 "qro_media_demo_getstory_runs_with_live" = "Демо — getStory выполняется при подключении к TDLib";
@@ -273,7 +269,6 @@
 "qro_media_new_poll_option" = "Новый вариант опроса";
 "qro_media_new_quiz" = "Новая викторина";
 "qro_media_new_sticker" = "Новый стикер";
-"qro_media_new_story_album_name" = "Название нового альбома историй";
 "qro_media_next" = "Следующая история";
 "qro_media_no_apps_match" = "Нет приложений по запросу «{trim}».";
 "qro_media_no_apps_to_show_right" = "Сейчас нет приложений для показа.";
@@ -370,14 +365,11 @@
 "qro_media_remove_option" = "Удалить вариант";
 "qro_media_remove_emoji" = "Убрать эмодзи";
 "qro_media_remove_stickers" = "Убрать стикеры";
-"qro_media_remove_story_from_album" = "убрать историю из альбома";
 "qro_media_remove_task" = "Удалить задачу";
 "qro_media_remove_the_verification_of_given" = "Убрать подтверждение {name} от {org}?";
 "qro_media_removing_from_profile" = "Удаление из профиля…";
 "qro_media_removing_the_verification_from" = "Снятие подтверждения с {name}…";
-"qro_media_rename" = "Переименовать";
 "qro_media_rename_story_album" = "переименовать альбом историй";
-"qro_media_reorder" = "Изменить порядок";
 "qro_media_reorder_album_stories" = "изменить порядок историй в альбоме";
 "qro_media_reorder_story_albums" = "изменить порядок альбомов историй";
 "qro_media_replace" = "Заменить";
@@ -460,7 +452,6 @@
 "qro_media_stories" = "Истории";
 "qro_media_stories_for" = "Истории для {label}";
 "qro_media_stories_here" = "Истории здесь";
-"qro_media_story_album_name" = "Название альбома историй";
 "qro_media_story_area_isnt_supported" = "Область истории {type_name} не поддерживается";
 "qro_media_story_caption" = "Подпись истории";
 "qro_media_story_keeps_current_media" = "История сохранит текущее фото или видео, если вы их не замените";
@@ -497,12 +488,10 @@
 "qro_media_this_reply_is_no_longer" = "Этот ответ уже нельзя остановить";
 "qro_media_this_story_has_no_public" = "У этой истории нет публичной ссылки";
 "qro_media_title" = "Название";
-"qro_media_top" = "↑ Наверх";
 "qro_media_two_step_verification_password" = "Пароль двухэтапной проверки";
 "qro_media_unblock_bot" = "Разблокировать бота";
 "qro_media_unblocked_demo" = "Разблокировано (демо)";
 "qro_media_unblocking_user" = "Разблокировка пользователя…";
-"qro_media_unpin" = "Открепить";
 "qro_media_updating_checklist" = "Обновление чек-листа…";
 "qro_media_user" = "Пользователь {user_id}";
 "qro_media_verification_description" = "Описание подтверждения";
@@ -537,21 +526,6 @@
 "qro_media_you_can_add_more_tasks" = "Можно добавить ещё задач: {left}.";
 "qro_media_you_cant_add_the_bot" = "Вы не можете добавить бота в этот чат.";
 "qro_media_your_organization" = "вашей организации";
-"qro_media_album_add_stories_title" = "Добавить истории";
-"qro_media_album_add_stories_count#one" = "Добавить {count} историю";
-"qro_media_album_add_stories_count#few" = "Добавить {count} истории";
-"qro_media_album_add_stories_count#many" = "Добавить {count} историй";
-"qro_media_album_add_stories_count#other" = "Добавить {count} истории";
-"qro_media_album_save_stories_count#one" = "Сохранить ({count} историю)";
-"qro_media_album_save_stories_count#few" = "Сохранить ({count} истории)";
-"qro_media_album_save_stories_count#many" = "Сохранить ({count} историй)";
-"qro_media_album_save_stories_count#other" = "Сохранить ({count} истории)";
-"qro_media_album_create_stories_count#one" = "Создать альбом с {count} историей";
-"qro_media_album_create_stories_count#few" = "Создать альбом с {count} историями";
-"qro_media_album_create_stories_count#many" = "Создать альбом с {count} историями";
-"qro_media_album_create_stories_count#other" = "Создать альбом с {count} историями";
-"qro_media_album_choose_stories" = "Выбрать истории";
-"qro_media_album_add_stories" = "Добавить истории";
 "qro_media_album_no_stories_to_add" = "У вас пока нет историй, которые можно добавить в альбом.";
 "qro_media_album_story_tile" = "История {story_id}";
 "qro_media_cover_choose" = "Выберите обложку видео";

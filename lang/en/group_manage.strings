@@ -34,7 +34,9 @@
 "qro_people_secret_passcode_about" = "When you set up an additional passcode, you'll need to enter it each time you access {name}. Message preview will be hidden on the chats page.\n\nNote: if you forget it, contents of this chat will be lost.\n\nIf you need a global passcode, use Settings > Privacy and Security > Passcode Lock.";
 "lng_profile_unofficial_warning" = "{icon} {name} uses an unofficial Telegram client — messages to this user may be less secure.";
 "lng_profile_set_photo_for" = "Set Profile Photo";
+"lng_profile_set_photo_for_from_clipboard" = "Set From Clipboard";
 "lng_profile_suggest_photo" = "Suggest Profile Photo";
+"lng_profile_suggest_photo_from_clipboard" = "Suggest From Clipboard";
 "lng_profile_photo_reset" = "Reset to Original";
 "lng_profile_set_personal_sure" = "Only you will see this photo and it will replace any photo {user} sets for themselves.";
 "lng_profile_suggest_sure" = "You can suggest {user} to set this photo for their Telegram profile.";

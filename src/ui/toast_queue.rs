@@ -257,6 +257,10 @@ impl ToastQueue {
             {
                 self.showing = None;
             }
+            // Its time already runs: it does not wait behind another note.
+            if let Some(showing) = self.showing.take() {
+                self.waiting.push_front(showing.toast);
+            }
         }
         let toast = Toast { note, host };
         let Some(showing) = self.showing.as_mut() else {
@@ -352,6 +356,10 @@ impl ToastQueue {
         let Some(showing) = self.showing.as_mut() else {
             return;
         };
+        // What it undoes leaves on time, hovered or not.
+        if showing.toast.note.click().is_held() {
+            return;
+        }
         let left = showing.left(now);
         match (hovered, showing.timer) {
             (true, Timer::Running { .. }) => showing.timer = Timer::Paused { left },
@@ -374,6 +382,17 @@ impl ToastQueue {
     /// The note on screen.
     pub(crate) fn visible(&self) -> Option<&StatusNote> {
         self.showing.as_ref().map(|showing| &showing.toast.note)
+    }
+
+    /// The share of its time the Undo on screen has left, and its seconds.
+    pub(crate) fn undo_left(&self, now: Instant) -> Option<(f32, u64)> {
+        let showing = self.showing.as_ref()?;
+        let note = &showing.toast.note;
+        note.click().is_undo().then(|| {
+            let left = showing.left(now).as_secs_f32();
+            let share = left / note.toast_duration().as_secs_f32();
+            (share, left.ceil() as u64)
+        })
     }
 
     /// The window the note on screen toasts in (`None`: the main window).
@@ -408,7 +427,7 @@ impl ToastQueue {
     fn show(&mut self, toast: Toast, hovered: bool, now: Instant) {
         let left = toast.note.toast_duration();
         self.showing = Some(Showing {
-            timer: if hovered {
+            timer: if hovered && !toast.note.click().is_held() {
                 Timer::Paused { left }
             } else {
                 Timer::Running { left, since: now }

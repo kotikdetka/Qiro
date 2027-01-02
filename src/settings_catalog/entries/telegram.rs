@@ -1,14 +1,14 @@
 //! Telegram page entries.
 
 use crate::lang::keys;
-use crate::settings_catalog::{Entry, Page};
+use crate::settings_catalog::{Entry, Page, Screen};
 
 const P: Page = Page::Telegram;
 
 pub(super) const ENTRIES: &[Entry] = &[
     Entry::new("telegram.premium", P, keys::PREMIUM_SUMMARY_TITLE)
         .keywords(&["subscription", "upgrade"]),
-    Entry::new("telegram.stars", P, keys::Q_MONEY_STARS)
+    Entry::new("telegram.stars", P, keys::MANAGE_PEER_BOT_BALANCE_CREDITS)
         .keywords(&["balance", "top up", "credits"]),
     Entry::new("telegram.my_gifts", P, keys::GIFT_STARS_TABS_MY)
         .keywords(&["presents", "received gifts"]),
@@ -32,4 +32,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         keys::Q_NAVIGATION_STAR_SUBSCRIPTIONS,
     )
     .keywords(&["recurring", "cancel"]),
+    Entry::new("telegram.own_right", P, keys::Q_EXTRAS_OWN_RIGHT)
+        .section(keys::Q_EXTRAS_CHATS)
+        .keywords(&["left", "bubbles", "outgoing", "side"])
+        .screen(Screen::QiroChats),
+    Entry::new("telegram.hide_ads", P, keys::Q_EXTRAS_HIDE_SPONSORED)
+        .section(keys::Q_EXTRAS_CHATS)
+        .keywords(&["ads", "sponsored", "advertising", "block ads"])
+        .screen(Screen::QiroChats),
 ];

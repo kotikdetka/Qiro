@@ -8,12 +8,11 @@ use crate::ui::app::QiroApp;
 use crate::ui::demo::{demo_file_json, demo_media_allowlist};
 use crate::ui::groups::apply_ready_channels;
 use crate::ui::screenshot_demo::{DemoSpec, register_demos};
-use crate::ui::story_page::{AlbumView, StoryPage};
+use crate::ui::story_page::StoryPage;
 use gpui_kit::*;
 use qiro::diagnostics::DiagnosticSink;
 use qiro::ids::ChatId;
 use qiro::state::unix_ms_now;
-use qiro::story_album_picker::AlbumPickerTarget;
 use qiro::story_page::{ArchivedStories, ChatPageStories};
 use qiro::telegram::client::copy_and_parse;
 use qiro::telegram::envelope_story::ParsedStoryAlbum;
@@ -42,7 +41,7 @@ register_demos![
 
 fn story_json(chat: i64, id: i32, posted: i32, content: String) -> String {
     format!(
-        r#"{{"@type":"story","id":{id},"poster_chat_id":{chat},"date":{posted},"is_edited":false,"can_be_added_to_album":true,"can_be_deleted":true,"can_be_edited":true,"can_be_forwarded":true,"can_be_replied":false,"can_set_privacy_settings":true,"content":{content},"caption":{{"@type":"formattedText","text":"","entities":[]}}}}"#
+        r#"{{"@type":"story","id":{id},"poster_chat_id":{chat},"date":{posted},"is_edited":false,"can_be_added_to_album":true,"can_be_deleted":true,"can_be_edited":true,"can_be_forwarded":true,"can_be_replied":false,"can_set_privacy_settings":true,"is_posted_to_chat_page":true,"can_toggle_is_posted_to_chat_page":true,"content":{content},"caption":{{"@type":"formattedText","text":"","entities":[]}}}}"#
     )
 }
 
@@ -176,10 +175,8 @@ impl QiroApp {
                 page: Default::default(),
             },
         );
-        let mut page = StoryPage::new(ChatId(CHANNEL), window, cx);
-        page.view = AlbumView::album(ALBUM);
-        self.stories.page = Some(page);
-        self.open_album_picker(AlbumPickerTarget::Album(ALBUM), cx);
+        self.stories.page = Some(StoryPage::new(ChatId(CHANNEL), window, cx));
+        self.open_album_picker(ALBUM, cx);
         if let Some(picker) = self
             .stories
             .page

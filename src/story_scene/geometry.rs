@@ -5,8 +5,8 @@
 //! size, the snap trigger) with the current zoom.
 #![deny(clippy::indexing_slicing)]
 
+use super::Canvas;
 use super::item::Placement;
-use super::{CANVAS_HEIGHT, CANVAS_WIDTH};
 
 /// Smallest item side, as a share of the canvas's long side.
 pub const MIN_SIZE_RATIO: f64 = 0.05;
@@ -19,14 +19,14 @@ pub const SNAP_ANGLE: f64 = 45.0;
 /// Guide lines per axis: the edges, the quarters and the middle.
 const STICKY_LINES: usize = 5;
 
-fn long_side() -> f64 {
-    CANVAS_WIDTH.max(CANVAS_HEIGHT)
+fn long_side(canvas: Canvas) -> f64 {
+    canvas.w.max(canvas.h)
 }
 
 /// Item widths a resize may reach, before `scale`.
-pub fn width_limits(max_ratio: f64) -> (f64, f64) {
-    let min = (long_side() * MIN_SIZE_RATIO).trunc().max(1.0);
-    let max = (long_side() * max_ratio).trunc().max(1.0);
+pub fn width_limits(canvas: Canvas, max_ratio: f64) -> (f64, f64) {
+    let min = (long_side(canvas) * MIN_SIZE_RATIO).trunc().max(1.0);
+    let max = (long_side(canvas) * max_ratio).trunc().max(1.0);
     (min, max)
 }
 
@@ -117,6 +117,7 @@ pub enum HandleDrag {
 
 /// The item after dragging `handle` to the pointer.
 pub fn drag_handle(
+    canvas: Canvas,
     start: &Placement,
     handle: Handle,
     x: f64,
@@ -133,7 +134,7 @@ pub fn drag_handle(
     let mut next = *start;
     match drag {
         HandleDrag::ResizeRotate => {
-            let (min, max) = width_limits(max_ratio);
+            let (min, max) = width_limits(canvas, max_ratio);
             let scale = if start.scale > 0.0 { start.scale } else { 1.0 };
             next.width = (2.0 * dx.hypot(dy) / scale).clamp(min, max);
             next.rotation = angle;
@@ -186,15 +187,15 @@ fn snap_axis(start: f64, size: f64, length: f64, trigger: f64) -> Option<(f64, f
 
 /// Shift-drag: move the item so its box's centre or an edge rests on a
 /// guide within `trigger` pixels, per axis.
-pub fn snap(p: &Placement, trigger: f64) -> (Placement, Vec<Guide>) {
+pub fn snap(canvas: Canvas, p: &Placement, trigger: f64) -> (Placement, Vec<Guide>) {
     let bounds = bounding_box(p);
     let mut next = *p;
     let mut guides = Vec::new();
-    if let Some((shift, line)) = snap_axis(bounds.x, bounds.w, CANVAS_WIDTH, trigger) {
+    if let Some((shift, line)) = snap_axis(bounds.x, bounds.w, canvas.w, trigger) {
         next.x += shift;
         guides.push(Guide::Vertical(line));
     }
-    if let Some((shift, line)) = snap_axis(bounds.y, bounds.h, CANVAS_HEIGHT, trigger) {
+    if let Some((shift, line)) = snap_axis(bounds.y, bounds.h, canvas.h, trigger) {
         next.y += shift;
         guides.push(Guide::Horizontal(line));
     }
@@ -202,46 +203,44 @@ pub fn snap(p: &Placement, trigger: f64) -> (Placement, Vec<Guide>) {
 }
 
 /// Keep a moved item reachable: its centre stays on the canvas.
-pub fn clamp_center(p: &mut Placement) {
-    p.x = p.x.clamp(0.0, CANVAS_WIDTH);
-    p.y = p.y.clamp(0.0, CANVAS_HEIGHT);
+pub fn clamp_center(canvas: Canvas, p: &mut Placement) {
+    p.x = p.x.clamp(0.0, canvas.w);
+    p.y = p.y.clamp(0.0, canvas.h);
 }
 
 /// A new sticker's or picture's width: half the canvas's short side
 /// (`itemBaseData`).
-pub fn default_item_width() -> f64 {
-    CANVAS_WIDTH.min(CANVAS_HEIGHT) / 2.0
+pub fn default_item_width(canvas: Canvas) -> f64 {
+    canvas.w.min(canvas.h) / 2.0
 }
 
 /// A picture's starting width for its `aspect` (height over width):
 /// half the canvas, fitted inside it (`mediaItemData`).
-pub fn media_item_width(aspect: f64) -> f64 {
+pub fn media_item_width(canvas: Canvas, aspect: f64) -> f64 {
     let width = if aspect < 1.0 {
-        (CANVAS_WIDTH / 2.0).floor()
+        (canvas.w / 2.0).floor()
     } else {
-        (CANVAS_HEIGHT / 2.0).floor() / aspect.max(f64::EPSILON)
+        (canvas.h / 2.0).floor() / aspect.max(f64::EPSILON)
     };
-    width
-        .min(CANVAS_WIDTH)
-        .min(CANVAS_HEIGHT / aspect.max(f64::EPSILON))
+    width.min(canvas.w).min(canvas.h / aspect.max(f64::EPSILON))
 }
 
 /// The photo fitted on the canvas (`CanvasPlacement`): as large as fits,
 /// centred.
-pub fn fitted_media_rect(width: f64, height: f64) -> super::Rect {
+pub fn fitted_media_rect(canvas: Canvas, width: f64, height: f64) -> super::Rect {
     if width <= 0.0 || height <= 0.0 {
         return super::Rect {
             x: 0.0,
             y: 0.0,
-            w: CANVAS_WIDTH,
-            h: CANVAS_HEIGHT,
+            w: canvas.w,
+            h: canvas.h,
         };
     }
-    let scale = (CANVAS_WIDTH / width).min(CANVAS_HEIGHT / height);
+    let scale = (canvas.w / width).min(canvas.h / height);
     let (w, h) = (width * scale, height * scale);
     super::Rect {
-        x: (CANVAS_WIDTH - w) / 2.0,
-        y: (CANVAS_HEIGHT - h) / 2.0,
+        x: (canvas.w - w) / 2.0,
+        y: (canvas.h - h) / 2.0,
         w,
         h,
     }
@@ -252,9 +251,9 @@ pub const MEDIA_ZOOM_MIN: f64 = 0.5;
 pub const MEDIA_ZOOM_MAX: f64 = 4.0;
 
 /// Pan the photo: its centre stays on the canvas.
-pub fn pan_media(rect: super::Rect, dx: f64, dy: f64) -> super::Rect {
-    let cx = (rect.x + rect.w / 2.0 + dx).clamp(0.0, CANVAS_WIDTH);
-    let cy = (rect.y + rect.h / 2.0 + dy).clamp(0.0, CANVAS_HEIGHT);
+pub fn pan_media(canvas: Canvas, rect: super::Rect, dx: f64, dy: f64) -> super::Rect {
+    let cx = (rect.x + rect.w / 2.0 + dx).clamp(0.0, canvas.w);
+    let cy = (rect.y + rect.h / 2.0 + dy).clamp(0.0, canvas.h);
     super::Rect {
         x: cx - rect.w / 2.0,
         y: cy - rect.h / 2.0,
@@ -265,6 +264,7 @@ pub fn pan_media(rect: super::Rect, dx: f64, dy: f64) -> super::Rect {
 /// Zoom the photo by `factor` around the canvas point `(ax, ay)`, within
 /// 0.5..4 of `fitted`'s width.
 pub fn zoom_media(
+    canvas: Canvas,
     rect: super::Rect,
     fitted: super::Rect,
     factor: f64,
@@ -278,5 +278,5 @@ pub fn zoom_media(
     let h = rect.h * applied;
     let x = ax - (ax - rect.x) * applied;
     let y = ay - (ay - rect.y) * applied;
-    pan_media(super::Rect { x, y, w, h }, 0.0, 0.0)
+    pan_media(canvas, super::Rect { x, y, w, h }, 0.0, 0.0)
 }

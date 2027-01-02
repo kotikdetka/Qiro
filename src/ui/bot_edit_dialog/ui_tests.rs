@@ -7,7 +7,7 @@ use crate::ui::screenshot_demo::ScreenshotDemo;
 use crate::ui::shell::{DialogKind, QiroShell};
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{AppContext, Entity, TestAppContext, VisualTestContext, px, size};
+use gpui_kit::{AppContext, Entity, Focusable as _, TestAppContext, VisualTestContext, px, size};
 
 fn frames(vcx: &mut VisualTestContext) {
     vcx.run_until_parked();
@@ -53,6 +53,15 @@ fn the_box_opens_filled_and_an_unchanged_save_closes_it(cx: &mut TestAppContext)
     let (name, about) = texts(&app, vcx).expect("open box");
     assert_eq!(name, "Palette Bot");
     assert!(about.starts_with("Send a photo"));
+    // The name holds the focus, though the photo button comes first.
+    let name = app.read_with(vcx, |app, _| {
+        app.dialogs
+            .bot_edit_dialog
+            .as_ref()
+            .map(|edit| edit.name.clone())
+    });
+    let name = name.expect("open box");
+    assert!(vcx.update(|window, cx| name.focus_handle(cx).is_focused(window)));
     for id in ["bot-edit-photo", "bot-edit-save", "bot-edit-cancel"] {
         assert!(
             vcx.update(|window, _| window.try_find(id).is_some()),

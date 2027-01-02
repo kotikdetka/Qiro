@@ -128,6 +128,12 @@ pub(super) static ESC_LAYERS: &[EscLayer] = &[
         |app| app.stories.viewer.is_open(),
         |app, _, cx| app.close_story_viewer(cx)
     ),
+    // In a chat window, where "story-editor" is not a layer.
+    layer!(
+        "photo-paint",
+        |app| app.photo_is_painting(),
+        |app, window, cx| app.story_editor_escape(window, cx)
+    ),
     layer!(
         "photo-editor",
         |app| app.viewer.photo_editor.is_some(),
@@ -338,7 +344,7 @@ pub(super) static ESC_LAYERS: &[EscLayer] = &[
             && app
                 .session()
                 .is_some_and(|session| session.users_state.open_info_panel.is_some()),
-        |app, _, cx| app.close_info_panel(cx)
+        |app, window, cx| app.info_panel_back(window, cx)
     ),
     // The sign-in screen's step back, under everything that covers it.
     layer!(
@@ -432,6 +438,7 @@ pub(super) static WINDOW_LAYERS: &[&str] = &[
     "instant-view",
     "context-menus",
     "link-popup",
+    "photo-paint",
     "photo-editor",
     "media-viewer",
     "record-discard-confirm",
@@ -773,15 +780,7 @@ mod dispatch_tests {
             Root::new(shell, window, cx)
         });
         let app: Entity<QiroApp> = slot.borrow().clone().unwrap();
-        let flags: [(&str, fn(&mut QiroApp), fn(&QiroApp) -> bool); 3] = [
-            (
-                "marketplace",
-                // box-host: a test sets the flag directly
-                |a| {
-                    a.payments.marketplace.open_for(qiro::ids::ChatId(1), false);
-                },
-                |a| a.payments.marketplace.is_open(),
-            ),
+        let flags: [(&str, fn(&mut QiroApp), fn(&QiroApp) -> bool); 2] = [
             (
                 "passcode settings",
                 // box-host: a test sets the flag directly

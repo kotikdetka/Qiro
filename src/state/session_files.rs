@@ -615,7 +615,7 @@ impl Session {
             ids.extend(self.rich_files_to_download(&page.rich.blocks));
         }
         // The received-gifts dialog shows each gift's sticker.
-        if self.payments.hub.received.is_open() {
+        if self.payments.hub.received.view.is_open() {
             for gift in &self.payments.hub.received.rows {
                 if let Some(file_id) = gift
                     .gift

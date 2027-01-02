@@ -13,7 +13,9 @@ use crate::lang::{Key, keys, tr, trn_decimal};
 use crate::state::fetch::Fetch;
 use crate::telegram::envelope::{MessageSender, StickerContent, parse_sticker_value};
 pub use feature::{BusinessFeature, PremiumFeature};
-pub use lists::{PacksView, ReceivedGifts, StarsHistory, StarsView};
+pub use lists::{
+    GiftFilter, GiftKind, GiftPick, PacksView, ReceivedGifts, StarsHistory, StarsView,
+};
 use serde_json::Value;
 
 pub(super) fn int(value: Option<&Value>) -> i64 {
@@ -235,6 +237,10 @@ pub struct GiftInfo {
     pub collectible: Option<Box<upgraded::Collectible>>,
     /// A limited-supply or auction gift (tdesktop `limitedCount` / `auction()`).
     pub limited: bool,
+    /// How many of a limited plain gift there are, and how many are left.
+    pub supply: Option<(i64, i64)>,
+    /// The chat that released a plain gift; 0 = Telegram.
+    pub publisher_chat_id: i64,
 }
 
 fn sticker_content(
@@ -310,6 +316,8 @@ pub fn parse_gift_info(gift: &Value) -> GiftInfo {
                 .and_then(crate::gift_colors::parse_upgraded_gift_colors),
             collectible,
             limited: false,
+            supply: None,
+            publisher_chat_id: 0,
         };
     }
     let (sticker, files) = sticker_content(gift.get("sticker"));
@@ -328,6 +336,11 @@ pub fn parse_gift_info(gift: &Value) -> GiftInfo {
             .and_then(|l| l.get("total_count")))
             > 0
             || gift.get("auction_info").is_some_and(|a| !a.is_null()),
+        supply: gift
+            .get("overall_limits")
+            .map(|l| (int(l.get("total_count")), int(l.get("remaining_count"))))
+            .filter(|(total, _)| *total > 0),
+        publisher_chat_id: int(gift.get("publisher_chat_id")),
     }
 }
 
@@ -342,6 +355,10 @@ pub struct ReceivedGift {
     pub is_pinned: bool,
     pub can_be_upgraded: bool,
     pub was_refunded: bool,
+    /// The receiver turned it into Stars. Only a chat message says so.
+    pub was_converted: bool,
+    /// Who got it, when a chat message named them (`None` in gift lists).
+    pub receiver: Option<MessageSender>,
     pub date: i32,
     pub gift: GiftInfo,
     /// Stars the gift converts to (`sellGift`); 0 = not convertible.
@@ -354,7 +371,12 @@ impl ReceivedGift {
     /// "Convert to Stars" is offered for a regular gift with a conversion
     /// price that has not been refunded.
     pub fn can_convert(&self) -> bool {
-        !self.gift.upgraded && self.sell_star_count > 0 && !self.was_refunded
+        !self.gift.upgraded && self.sell_star_count > 0 && !self.was_refunded && !self.was_converted
+    }
+
+    /// Its owner can show it on their profile or hide it there.
+    pub fn can_toggle(&self) -> bool {
+        !self.id.is_empty() && !self.was_refunded && !self.was_converted
     }
 
     /// Row/card heading: collectible name, or the star price.
@@ -370,7 +392,18 @@ impl ReceivedGift {
 /// `received_gift_id` is empty on another user's gifts (only the receiver
 /// gets one), so such a gift is kept, shown but not managed.
 pub fn parse_received_gift(value: &Value) -> Option<ReceivedGift> {
-    Some(ReceivedGift {
+    Some(received_gift(value, value.get("gift")?.get("gift")?))
+}
+
+/// The gift a `messageGift` or `messageUpgradedGift` tells about: nearly
+/// the same fields, with the gift itself one level higher. The message's
+/// date is not in there.
+pub fn parse_message_gift(value: &Value) -> Option<ReceivedGift> {
+    Some(received_gift(value, value.get("gift")?))
+}
+
+fn received_gift(value: &Value, gift: &Value) -> ReceivedGift {
+    ReceivedGift {
         id: text_of(value, "received_gift_id"),
         sender: sender_of(value.get("sender_id")),
         text: formatted(value, "text"),
@@ -379,11 +412,13 @@ pub fn parse_received_gift(value: &Value) -> Option<ReceivedGift> {
         is_pinned: flag(value, "is_pinned"),
         can_be_upgraded: flag(value, "can_be_upgraded"),
         was_refunded: flag(value, "was_refunded"),
+        was_converted: flag(value, "was_converted"),
+        receiver: sender_of(value.get("receiver_id")),
         date: int(value.get("date")) as i32,
-        gift: parse_gift_info(value.get("gift")?.get("gift")?),
+        gift: parse_gift_info(gift),
         sell_star_count: int(value.get("sell_star_count")),
-        manage: crate::gift_manage::GiftManageInfo::parse(value),
-    })
+        manage: crate::gift_manage::GiftManageInfo::parse(value, gift),
+    }
 }
 
 /// `receivedGifts` — one page.
@@ -423,7 +458,7 @@ fn limit_title(constructor: &str) -> Option<Key> {
     Some(match constructor {
         "premiumLimitTypeSupergroupCount" => keys::Q_MONEY_PREMIUM_LIMIT_CHANNELS,
         "premiumLimitTypePinnedChatCount" => keys::Q_MONEY_PREMIUM_LIMIT_PINS,
-        "premiumLimitTypeCreatedPublicChatCount" => keys::Q_MONEY_PREMIUM_LIMIT_PUBLIC_LINKS,
+        "premiumLimitTypeCreatedPublicChatCount" => keys::MANAGE_PEER_BOT_PUBLIC_LINKS,
         "premiumLimitTypeSavedAnimationCount" => keys::Q_MONEY_PREMIUM_LIMIT_SAVED_GIFS,
         "premiumLimitTypeFavoriteStickerCount" => keys::Q_MONEY_PREMIUM_LIMIT_FAVORITE_STICKERS,
         "premiumLimitTypeChatFolderCount" => keys::Q_MONEY_PREMIUM_LIMIT_FOLDERS,
@@ -596,7 +631,8 @@ pub struct PremiumHub {
     pub grams: ton::GramsHub,
     /// The upgraded gift whose value is asked for or shown (`gift_value`).
     pub gift_value: Option<gift_value::GiftValueLookup>,
-    /// The gift behind a clicked emoji status (`worn_gift`).
+    /// The gift behind a clicked emoji status or a chat message
+    /// (`worn_gift`).
     pub worn_gift: worn_gift::WornGiftLookup,
 }
 

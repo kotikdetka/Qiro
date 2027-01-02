@@ -15,6 +15,8 @@ pub struct AvailableGift {
     pub sticker: Option<StickerContent>,
     pub files: Vec<ParsedFile>,
     pub star_count: i64,
+    /// Stars the receiver may turn it into.
+    pub sell_star_count: i64,
     /// Extra Stars to let the receiver upgrade the gift to a collectible.
     pub upgrade_star_count: i64,
     pub is_premium: bool,
@@ -61,6 +63,12 @@ impl AvailableGift {
     pub fn sold_out(&self) -> bool {
         self.supply
             .is_some_and(|(left, total)| total > 0 && left <= 0)
+    }
+
+    /// It belongs on the "Collectibles" tab: on resale, or limited and
+    /// upgradable.
+    pub fn for_collectors(&self) -> bool {
+        self.resale_count > 0 || (self.is_limited() && self.upgrade_star_count > 0)
     }
 
     /// Whether the gift can be sent to `recipient` now. `premium` is whether
@@ -148,6 +156,7 @@ pub fn parse_available_gift(value: &Value) -> Option<AvailableGift> {
         sticker,
         files,
         star_count: int(gift.get("star_count")),
+        sell_star_count: int(gift.get("default_sell_star_count")),
         upgrade_star_count: int(gift.get("upgrade_star_count")),
         is_premium: flag(gift, "is_premium"),
         auction: crate::gift_market::GiftAuctionInfo::parse(gift.get("auction_info")),
@@ -228,6 +237,20 @@ pub struct GiftRecipient {
 }
 
 impl crate::state::Session {
+    /// A person's first name, or a channel's title, as the gift texts say
+    /// it.
+    pub fn sender_short_name(&self, sender: MessageSender) -> String {
+        match sender {
+            MessageSender::User { user_id } => self
+                .users
+                .get(&user_id)
+                .map(|user| user.first_name.trim())
+                .filter(|name| !name.is_empty())
+                .map_or_else(|| self.sender_label(sender), str::to_string),
+            MessageSender::Chat { .. } => self.sender_label(sender),
+        }
+    }
+
     /// The user or channel behind `chat_id`, if gifts can go there: not a
     /// bot, not a group, not a secret chat.
     pub fn gift_recipient(&self, chat_id: crate::ids::ChatId) -> Option<GiftRecipient> {

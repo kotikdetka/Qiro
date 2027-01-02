@@ -232,8 +232,7 @@ pub(in crate::ui) fn caption_tail(
         rows_after: bottom_bar
             || !message.reaction_chips().is_empty()
             || message.paid_reaction().is_some()
-            || message.self_destruct_badge(now_ms).is_some()
-            || message.auto_delete_chip(now_ms).is_some(),
+            || message.self_destruct_badge(now_ms).is_some(),
         footer_own_line: signature,
         ends_rtl: qiro::text::last_line_is_rtl(caption),
         dated: message.date > 0,

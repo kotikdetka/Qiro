@@ -19,6 +19,7 @@ fn text(body: &str) -> Item {
     Item {
         placement: Placement::centered(540.0, 960.0, 300.0, 0.4, 0.0),
         kind: ItemKind::Text(TextItem {
+            wrap: CANVAS_WIDTH,
             text: body.into(),
             color: Rgba::rgb(234, 39, 57),
             font_size: 72.0,
@@ -214,6 +215,7 @@ fn handle_drag_resizes_and_turns() {
         Some(Handle::Right)
     );
     let turned = geometry::drag_handle(
+        Canvas::default(),
         &p,
         Handle::Right,
         500.0,
@@ -224,6 +226,7 @@ fn handle_drag_resizes_and_turns() {
     assert!((turned.rotation - 90.0).abs() < 1e-9);
     assert!((turned.width - 400.0).abs() < 1e-9);
     let snapped = geometry::drag_handle(
+        Canvas::default(),
         &p,
         Handle::Left,
         410.0,
@@ -234,6 +237,7 @@ fn handle_drag_resizes_and_turns() {
     assert!((snapped.rotation - 0.0).abs() < 1e-9 || (snapped.rotation - 45.0).abs() < 1e-9);
     assert_eq!(snapped.width, 200.0);
     let tiny = geometry::drag_handle(
+        Canvas::default(),
         &p,
         Handle::Right,
         501.0,
@@ -247,20 +251,24 @@ fn handle_drag_resizes_and_turns() {
 #[test]
 fn snap_prefers_the_centre_line() {
     let p = Placement::centered(545.0, 300.0, 200.0, 1.0, 0.0);
-    let (snapped, guides) = geometry::snap(&p, 12.0);
+    let (snapped, guides) = geometry::snap(Canvas::default(), &p, 12.0);
     assert_eq!(snapped.x, 540.0);
     assert_eq!(guides, vec![Guide::Vertical(540.0)]);
-    let (left, _) = geometry::snap(&Placement::centered(105.0, 300.0, 200.0, 1.0, 0.0), 12.0);
+    let (left, _) = geometry::snap(
+        Canvas::default(),
+        &Placement::centered(105.0, 300.0, 200.0, 1.0, 0.0),
+        12.0,
+    );
     assert_eq!(left.x, 100.0);
 }
 
 #[test]
 fn media_pan_keeps_the_centre_on_the_canvas() {
-    let fitted = geometry::fitted_media_rect(4000.0, 3000.0);
+    let fitted = geometry::fitted_media_rect(Canvas::default(), 4000.0, 3000.0);
     assert_eq!(fitted.w, 1080.0);
-    let far = geometry::pan_media(fitted, 5000.0, 0.0);
+    let far = geometry::pan_media(Canvas::default(), fitted, 5000.0, 0.0);
     assert_eq!(far.x + far.w / 2.0, CANVAS_WIDTH);
-    let zoomed = geometry::zoom_media(fitted, fitted, 100.0, 540.0, 960.0);
+    let zoomed = geometry::zoom_media(Canvas::default(), fitted, fitted, 100.0, 540.0, 960.0);
     assert_eq!(zoomed.w, fitted.w * geometry::MEDIA_ZOOM_MAX);
 }
 

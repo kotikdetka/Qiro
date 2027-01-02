@@ -273,6 +273,11 @@ impl QiroApp {
             cx.notify();
             return;
         }
+        if let Some((removal, text)) = self.undoable_exit(&dialog.action, revoke, block_bot) {
+            self.chat_list.selected.clear();
+            self.hold_removal(removal, text, cx);
+            return;
+        }
         let mut exit_request = None;
         let note = match self.live.as_mut() {
             Some(live) => {

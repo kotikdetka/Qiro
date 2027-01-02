@@ -190,6 +190,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.session().is_some_and(|s| s.calls.call_link_stage.confirm().is_some()),
         QiroApp::build_call_link_leave_dialog,
     )
+    .narrow()
     .close(|app, _, cx| app.cancel_call_link_leave(cx)),
 }
 

@@ -1,5 +1,5 @@
 use super::*;
-use crate::lang::{keys, tr, tr_with};
+use crate::lang::{keys, tr, tr_with, trn};
 use serde_json::Value;
 
 /// `location` (TDLib 1.8.67, `schema/td_api.tl:646`): `latitude` /
@@ -172,11 +172,17 @@ fn minutes_left(seconds: i64) -> i64 {
 pub(crate) fn duration_label(seconds: i32) -> String {
     let seconds = i64::from(seconds.max(0));
     if seconds < 60 {
-        return format!("{seconds} s");
+        return trn(keys::PROXY_AUTO_SWITCH_TIMEOUT, seconds);
     }
     let minutes = minutes_left(seconds);
     if minutes >= 60 {
-        format!("{}h {:02}m", minutes / 60, minutes % 60)
+        tr_with(
+            keys::Q_CORE_HOURS_MINUTES,
+            &[
+                ("hours", &(minutes / 60).to_string()),
+                ("minutes", &format!("{:02}", minutes % 60)),
+            ],
+        )
     } else {
         tr_with(keys::Q_CORE_MIN_2, &[("minutes", &minutes.to_string())])
     }
@@ -189,7 +195,7 @@ pub(crate) fn meters_label(meters: i32) -> String {
             &[("meters", &format!("{:.1}", meters as f64 / 1000.0))],
         )
     } else {
-        format!("{meters} m")
+        tr_with(keys::Q_CORE_METERS, &[("meters", &meters.to_string())])
     }
 }
 

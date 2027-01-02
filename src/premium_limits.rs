@@ -211,7 +211,7 @@ impl PremiumLimitKind {
             Self::Caption => tr(keys::Q_MONEY_PREMIUM_LIMIT_CAPTION),
             Self::SavedGifs => tr(keys::Q_MONEY_PREMIUM_LIMIT_SAVED_GIFS),
             Self::Channels => tr(keys::Q_MONEY_PREMIUM_LIMIT_CHANNELS),
-            Self::PublicLinks => tr(keys::Q_MONEY_PREMIUM_LIMIT_PUBLIC_LINKS),
+            Self::PublicLinks => tr(keys::MANAGE_PEER_BOT_PUBLIC_LINKS),
             Self::FileSize => tr(keys::Q_MONEY_PREMIUM_LIMIT_FILE_SIZE),
             Self::FavoriteStickers => tr(keys::Q_MONEY_PREMIUM_LIMIT_FAVORITE_STICKERS),
             Self::SavedPins => tr(keys::Q_MONEY_PREMIUM_LIMIT_SAVED_PINS),

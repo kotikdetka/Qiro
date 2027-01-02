@@ -4,6 +4,7 @@
 //! builds them from an explicit confirmation in the UI.
 
 use crate::ids::RequestId;
+use crate::premium_hub::{GiftFilter, GiftKind};
 use crate::telegram::envelope::MessageSender;
 use serde_json::{Value, json};
 
@@ -14,30 +15,42 @@ fn sender(owner: MessageSender) -> Value {
     }
 }
 
+/// One gift of the account by its id.
+pub fn get_received_gift(extra: RequestId, received_gift_id: &str) -> String {
+    json!({
+        "@type": "getReceivedGift",
+        "@extra": extra.as_extra(),
+        "received_gift_id": received_gift_id,
+    })
+    .to_string()
+}
+
 /// `getReceivedGifts` restricted to a collection (`collection_id` 0 = every
 /// gift). Same flags as the plain list.
 pub fn get_received_gifts_in(
     extra: RequestId,
     owner: MessageSender,
     collection_id: i32,
+    filter: GiftFilter,
     offset: &str,
     limit: i32,
 ) -> String {
+    let skips = |kind| !filter.shows(kind);
     json!({
         "@type": "getReceivedGifts",
         "@extra": extra.as_extra(),
         "business_connection_id": "",
         "owner_id": sender(owner),
         "collection_id": collection_id,
-        "exclude_unsaved": false,
-        "exclude_saved": false,
-        "exclude_unlimited": false,
-        "exclude_upgradable": false,
-        "exclude_non_upgradable": false,
-        "exclude_upgraded": false,
+        "exclude_unsaved": skips(GiftKind::Unsaved),
+        "exclude_saved": skips(GiftKind::Saved),
+        "exclude_unlimited": skips(GiftKind::Unlimited),
+        "exclude_upgradable": skips(GiftKind::Upgradable),
+        "exclude_non_upgradable": skips(GiftKind::Limited),
+        "exclude_upgraded": skips(GiftKind::Unique),
         "exclude_without_colors": false,
         "exclude_hosted": false,
-        "sort_by_price": false,
+        "sort_by_price": filter.by_price,
         "offset": offset,
         "limit": limit,
     })
@@ -193,6 +206,23 @@ pub fn reorder_gift_collections(extra: RequestId, owner: MessageSender, ids: &[i
     .to_string()
 }
 
+/// `reorderGiftCollectionGifts`: `ids` move to the start in this order.
+pub fn reorder_gift_collection_gifts(
+    extra: RequestId,
+    owner: MessageSender,
+    collection_id: i32,
+    ids: &[String],
+) -> String {
+    json!({
+        "@type": "reorderGiftCollectionGifts",
+        "@extra": extra.as_extra(),
+        "owner_id": sender(owner),
+        "collection_id": collection_id,
+        "received_gift_ids": ids,
+    })
+    .to_string()
+}
+
 /// `dropGiftOriginalDetails`: spends Stars.
 pub fn drop_gift_original_details(
     extra: RequestId,
@@ -332,7 +362,14 @@ mod tests {
 
     #[test]
     fn collection_filter_sets_the_collection_id() {
-        let req = v(&get_received_gifts_in(RequestId(1), ME, 12, "o", 24));
+        let req = v(&get_received_gifts_in(
+            RequestId(1),
+            ME,
+            12,
+            GiftFilter::default().toggled(GiftKind::Limited),
+            "o",
+            24,
+        ));
         assert_eq!(req["@type"], "getReceivedGifts");
         assert_eq!(req["collection_id"], 12);
         assert_eq!(req["offset"], "o");

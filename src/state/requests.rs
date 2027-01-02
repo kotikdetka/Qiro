@@ -352,19 +352,19 @@ pub fn active_custom_keyboard(
     messages: &std::collections::BTreeMap<i64, HistoryMessage>,
     dismissed: &std::collections::HashSet<crate::ids::ChatMessage>,
 ) -> Option<(ChatId, MessageId, ReplyKeyboard)> {
-    let mut active: Option<(ChatId, MessageId, ReplyKeyboard)> = None;
-    for message in messages.values() {
-        match &message.reply_markup {
-            Some(ReplyMarkup::ShowKeyboard(keyboard)) => {
-                active = Some((message.chat_id, message.id, keyboard.clone()));
-            }
-            Some(ReplyMarkup::RemoveKeyboard) => active = None,
-            _ => {}
-        }
-    }
-    active.filter(|(chat_id, message_id, _)| {
-        !dismissed.contains(&crate::ids::ChatMessage::new(*chat_id, *message_id))
-    })
+    // The newest message that shows or removes a keyboard decides; this runs
+    // every frame, so older messages are not read.
+    let (message, keyboard) =
+        messages
+            .values()
+            .rev()
+            .find_map(|message| match &message.reply_markup {
+                Some(ReplyMarkup::ShowKeyboard(keyboard)) => Some(Some((message, keyboard))),
+                Some(ReplyMarkup::RemoveKeyboard) => Some(None),
+                _ => None,
+            })??;
+    let key = crate::ids::ChatMessage::new(message.chat_id, message.id);
+    (!dismissed.contains(&key)).then(|| (message.chat_id, message.id, keyboard.clone()))
 }
 
 impl ForwardResult {

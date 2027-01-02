@@ -4,7 +4,8 @@
 //! (`settings_credits` `BuildCreditsButtons`).
 
 use super::*;
-use crate::ui::pressable::{action_row, panel_card, profile_row};
+use crate::ui::edit_peer_parts::{EditItem, edit_row, edit_value};
+use crate::ui::pressable::{panel_card, profile_row};
 use crate::ui::settings_window::rows::card_note;
 use gpui_kit::assets::IconName;
 use qiro::earn::*;
@@ -64,19 +65,6 @@ impl QiroApp {
         cx: &App,
     ) -> gpui_kit::Stateful<Div> {
         profile_row(id, icon, label, false, cx)
-            .child(div().flex_1())
-            .child(value)
-    }
-
-    /// The same in an edit box, whose rows stand on one line.
-    fn edit_value_row(
-        id: &'static str,
-        icon: IconName,
-        label: &'static str,
-        value: Div,
-        cx: &App,
-    ) -> gpui_kit::Stateful<Div> {
-        action_row(id, Some(icon), label, false, cx)
             .child(div().flex_1())
             .child(value)
     }
@@ -150,7 +138,7 @@ impl QiroApp {
                         Self::earn_value_row(
                             "info-panel-affiliate",
                             IconName::Share2,
-                            tr(keys::Q_MONEY_AFFILIATE_PROGRAM),
+                            tr(keys::MANAGE_PEER_BOT_STAR_REF),
                             div()
                                 .text_sm()
                                 .text_color(text_muted())
@@ -192,7 +180,7 @@ impl QiroApp {
                     Self::earn_value_row(
                         "info-panel-balance-ton",
                         IconName::Gem,
-                        tr(keys::Q_MONEY_TONCOIN),
+                        tr(keys::MANAGE_PEER_BOT_BALANCE_CURRENCY),
                         balance_label(ton, None, cx),
                         cx,
                     )
@@ -213,7 +201,7 @@ impl QiroApp {
                     Self::earn_value_row(
                         "info-panel-balance-stars",
                         IconName::Star,
-                        tr(keys::Q_MONEY_STARS),
+                        tr(keys::MANAGE_PEER_BOT_BALANCE_CREDITS),
                         balance_label(None, stars, cx),
                         cx,
                     )
@@ -241,23 +229,25 @@ impl QiroApp {
         &self,
         bot_id: i64,
         cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        let session = self.session()?;
+    ) -> Vec<EditItem> {
+        let Some(session) = self.session() else {
+            return Vec::new();
+        };
+        let accent = cx.theme().primary;
         let peer = EarnPeer::User(bot_id);
         let earn = &session.payments.earn;
         let (ton, stars) = (earn.ton_balance(peer), earn.star_balance(peer));
-        let mut column = div().flex().flex_col().gap_0p5();
-        let mut any = false;
+        let mut items = Vec::new();
         if positive_ton(ton) {
-            any = true;
-            column = column.child(
-                Self::edit_value_row(
+            items.push(EditItem::row(
+                edit_row(
                     "bot-edit-ton",
                     IconName::Gem,
-                    tr(keys::Q_MONEY_TONCOIN),
-                    balance_label(ton, None, cx),
+                    tr(keys::MANAGE_PEER_BOT_BALANCE_CURRENCY),
+                    false,
                     cx,
                 )
+                .child(balance_label(ton, None, cx).text_color(accent))
                 .on_click(Self::leave_bot_edit_for(
                     EarnPanel::Revenue {
                         peer,
@@ -265,18 +255,18 @@ impl QiroApp {
                     },
                     cx,
                 )),
-            );
+            ));
         }
         if positive_stars(stars) {
-            any = true;
-            column = column.child(
-                Self::edit_value_row(
+            items.push(EditItem::row(
+                edit_row(
                     "bot-edit-stars",
                     IconName::Star,
-                    tr(keys::Q_MONEY_STARS),
-                    balance_label(None, stars, cx),
+                    tr(keys::MANAGE_PEER_BOT_BALANCE_CREDITS),
+                    false,
                     cx,
                 )
+                .child(balance_label(None, stars, cx).text_color(accent))
                 .on_click(Self::leave_bot_edit_for(
                     EarnPanel::Revenue {
                         peer,
@@ -284,10 +274,9 @@ impl QiroApp {
                     },
                     cx,
                 )),
-            );
+            ));
         }
         if session.earn_setup_allowed(bot_id) {
-            any = true;
             let commission = session
                 .bots
                 .bot_info
@@ -297,25 +286,26 @@ impl QiroApp {
             let value = if commission > 0 {
                 format_commission(commission)
             } else {
-                tr(keys::Q_MONEY_OFF).into()
+                tr(keys::MANAGE_PEER_BOT_STAR_REF_OFF).into()
             };
-            column = column.child(
-                Self::edit_value_row(
+            items.push(EditItem::row(
+                edit_row(
                     "bot-edit-affiliate",
                     IconName::Share2,
-                    tr(keys::Q_MONEY_AFFILIATE_PROGRAM),
-                    div().text_sm().text_color(text_muted()).child(value),
+                    tr(keys::MANAGE_PEER_BOT_STAR_REF),
+                    false,
                     cx,
                 )
+                .child(edit_value(value, cx))
                 .on_click(Self::leave_bot_edit_for(
                     EarnPanel::Setup {
                         bot_user_id: bot_id,
                     },
                     cx,
                 )),
-            );
+            ));
         }
-        any.then(|| column.into_any_element())
+        items
     }
 
     /// The channel edit box's "Affiliate programs" (tdesktop
@@ -324,7 +314,7 @@ impl QiroApp {
         &self,
         chat_id: ChatId,
         cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
+    ) -> Option<EditItem> {
         let session = self.session()?;
         let broadcast = session.chats.get(&chat_id.0).is_some_and(|chat| {
             matches!(
@@ -338,10 +328,10 @@ impl QiroApp {
         if !broadcast || !session.earn_join_allowed(EarnPeer::Chat(chat_id.0)) {
             return None;
         }
-        Some(
-            action_row(
+        Some(EditItem::row(
+            edit_row(
                 "gl-affiliate-programs",
-                Some(IconName::Share2),
+                IconName::Share2,
                 tr(keys::Q_MONEY_AFFILIATE_PROGRAMS_2),
                 false,
                 cx,
@@ -360,9 +350,8 @@ impl QiroApp {
                     window,
                     cx,
                 );
-            }))
-            .into_any_element(),
-        )
+            })),
+        ))
     }
 
     /// The Stars dialog's "View Statistics": shown once the user's own

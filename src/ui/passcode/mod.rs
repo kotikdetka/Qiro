@@ -963,6 +963,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.account.passcode.is_open(),
         QiroApp::build_passcode_dialog,
     )
+    .narrow()
     .close(|app, window, cx| app.close_passcode(window, cx)),
 }
 

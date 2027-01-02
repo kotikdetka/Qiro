@@ -72,7 +72,7 @@ pub use media_options::{
 };
 pub use media_prep::{
     AnimationSize, PREP_BUDGET, PrepareError, PreparedFile, PreparedMedia, PreparedNote,
-    send_path_for,
+    prepare_animation, send_path_for,
 };
 pub use placeholder::{
     ComposerPlaceholder, PlaceholderFacts, TopicPlaceholder, edit_text_changed, inline_bot_hint,

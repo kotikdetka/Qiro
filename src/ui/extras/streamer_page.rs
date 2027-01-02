@@ -10,6 +10,7 @@ use qiro::lang::{keys, tr};
 const HIDDEN: &[PrefSet] = &[
     |c, on| c.streamer.phone = on,
     |c, on| c.streamer.username = on,
+    |c, on| c.streamer.id = on,
     |c, on| c.streamer.name = on,
     |c, on| c.streamer.notify = on,
     |c, on| c.streamer.capture = on,
@@ -44,6 +45,7 @@ impl QiroApp {
                     keys::SETTINGS_USERNAME_LABEL,
                     prefs.username,
                 ),
+                ("extras-streamer-id", keys::Q_EXTRAS_ID, prefs.id),
                 (
                     "extras-streamer-name",
                     keys::SETTINGS_NAME_LABEL,

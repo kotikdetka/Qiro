@@ -187,6 +187,15 @@ impl QiroApp {
             .is_some_and(|drafts| !drafts.list().is_empty())
     }
 
+    /// Drafts of your own stories, not a channel's (your More menu).
+    pub(super) fn any_own_story_drafts(&self) -> bool {
+        self.stories
+            .posting
+            .drafts
+            .as_ref()
+            .is_some_and(|drafts| drafts.for_poster(None).next().is_some())
+    }
+
     /// tdesktop `CanPostStory` for a chat other than the user's own: a
     /// channel the user owns or administers (the `canPostStory` check
     /// before the post has the final word).

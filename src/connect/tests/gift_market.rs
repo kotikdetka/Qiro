@@ -114,7 +114,7 @@ fn resale_search_sends_filters_and_pages() {
     let mut f = Fixture::new();
     f.driver.open_gift_resale(500, "Plush Pepe").unwrap();
     let first = f.last("searchGiftsForResale");
-    assert_eq!(first["gift_id"], "500");
+    assert_eq!(first["gift_ids"][0], "500");
     assert_eq!(first["order"]["@type"], "giftForResaleOrderPrice");
     assert_eq!(first["for_crafting"], false);
     assert_eq!(first["offset"], "");

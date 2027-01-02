@@ -581,7 +581,7 @@ impl QiroApp {
                 ));
             dialog
                 .overlay(true)
-                .title(dialog_title(tr(keys::Q_MONEY_AFFILIATE_PROGRAM)))
+                .title(dialog_title(tr(keys::MANAGE_PEER_BOT_STAR_REF)))
                 .content(one_shot(body.into_any_element()))
                 .footer(footer)
                 .on_close(on_close)

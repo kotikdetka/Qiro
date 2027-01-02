@@ -724,6 +724,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.admin.username_dialog.is_some(),
         QiroApp::build_username_dialog,
     )
+    .narrow()
     .close(|app, _, cx| app.close_username_dialog(cx)),
 
     GroupConfirm => DialogSpec::new(
@@ -731,6 +732,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.admin.group_confirm_dialog.is_some(),
         QiroApp::build_group_confirm_dialog,
     )
+    .narrow()
     .close(|app, _, cx| app.close_group_confirm(cx)),
 }
 

@@ -106,10 +106,7 @@ impl QiroApp {
         let draft = &self.composer_ui.rich_draft;
         let preview = &draft.preview;
         let blocks = preview.blocks(revision, &text, &draft.parsed);
-        let shows = |block: &Rc<RichBlock>| {
-            !matches!(**block, RichBlock::Empty | RichBlock::Unsupported { .. })
-        };
-        if !blocks.iter().any(shows) {
+        if !blocks.iter().any(|block| super::toolbar::formatted(block)) {
             return None;
         }
         let font = self.msg_font();

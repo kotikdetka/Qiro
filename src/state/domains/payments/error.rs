@@ -70,20 +70,6 @@ impl Session {
                     ));
                 }
             }
-            Some(RequestPurpose::GetMarketplaceGift | RequestPurpose::SendMarketplaceGift) => {
-                if let Some(gift) = self.payments.marketplace_gift.as_mut()
-                    && let Some(p) = pending
-                    && let Some(answer) = gift.fail(
-                        p.id,
-                        tr_with(
-                            keys::Q_CORE_GIFT_REQUEST_FAILED,
-                            &[("err", &error_reason(err))],
-                        ),
-                    )
-                {
-                    self.payments.notices.push(boxless_notice(answer));
-                }
-            }
             // No card info: the menu keeps only "Copy Card Number".
             Some(RequestPurpose::GetBankCardInfo) => {
                 if let Some(lookup) = self.payments.bank_card.as_mut()
@@ -115,6 +101,13 @@ impl Session {
                 if extra.is_some_and(|id| self.payments.hub.worn_gift.waits_for(id)) {
                     self.payments.hub.worn_gift = Default::default();
                     self.payments.notify(NoticeKind::Error, error_reason(err));
+                }
+            }
+            // The gift is gone from the server (converted, sent on): the
+            // message still knows it.
+            Some(RequestPurpose::GetMessageGift) => {
+                if let Some(id) = extra {
+                    self.message_gift_answered(id, None);
                 }
             }
             Some(RequestPurpose::CheckPremiumGiftCode | RequestPurpose::ApplyPremiumGiftCode) => {

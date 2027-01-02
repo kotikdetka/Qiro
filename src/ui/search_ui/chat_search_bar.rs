@@ -394,8 +394,10 @@ impl QiroApp {
         });
         if let Some(chat_id) = chat {
             self.select_search_chat(chat_id, window, cx);
+            self.chat_chosen_in_list(chat_id);
         } else if let Some((chat_id, message_id)) = message {
             self.select_search_message(chat_id, message_id, window, cx);
+            self.chat_chosen_in_list(chat_id);
         }
     }
 

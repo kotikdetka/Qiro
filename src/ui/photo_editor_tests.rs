@@ -3,7 +3,7 @@
 use super::{EditorPurpose, PhotoEditor};
 use crate::ui::app::QiroApp;
 use crate::ui::keybindings::bind_keys;
-use crate::ui::photo_edit::{CropRect, Placed, Stroke, flip, render, rotate_ccw};
+use crate::ui::photo_edit::{CropRect, flip, render, rotate_ccw};
 use crate::ui::screenshot_demo::ScreenshotDemo;
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt;
@@ -158,14 +158,8 @@ fn pending_turns_render_the_same_pixels_and_preview() {
         w: 0.7,
         h: 0.6,
     };
-    editor.strokes.push(Stroke {
-        color: [255, 0, 0, 255],
-        width: 0.1,
-        points: vec![(0.2, 0.3), (0.8, 0.7)],
-    });
     let turned = stepped(&picture, &steps);
-    let placed: Vec<Placed> = editor.placed.iter().map(|(item, _)| item.clone()).collect();
-    let expected = render(&turned, editor.crop, &editor.strokes, &placed);
+    let expected = render(&turned, editor.crop);
     // A picture under 1600 px previews at full size, so the turned
     // preview is the turned picture in GPUI's BGRA order.
     let mut shown = turned;

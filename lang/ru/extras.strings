@@ -71,8 +71,10 @@
 "qro_extras_short_edited_about" = "Вместо «изменено» у изменённых сообщений.";
 "qro_extras_reveal_spoilers" = "Раскрывать спойлеры сразу";
 "qro_extras_reveal_spoilers_about" = "Скрытый текст и медиа видны без нажатия.";
-"qro_extras_hide_sponsored" = "Скрывать спонсорские сообщения";
-"qro_extras_hide_sponsored_about" = "Реклама в каналах не показывается.";
+"qro_extras_own_right" = "Свои сообщения справа";
+"qro_extras_own_right_about" = "Чужие слева, как на телефоне.";
+"qro_extras_hide_sponsored" = "Отключить рекламу Telegram";
+"qro_extras_hide_sponsored_about" = "В каналах, поверх видео и в поиске.";
 "qro_extras_edited_short" = "изм.";
 "qro_extras_profile_screenshot" = "Скриншот профиля";
 "qro_extras_picture_copied" = "Картинка скопирована";
@@ -117,7 +119,6 @@
 "qro_extras_chats_profile" = "Профиль";
 "qro_extras_show_reg_date" = "Дата регистрации";
 "qro_extras_show_reg_date_about" = "Примерная дата, по номеру аккаунта.";
-"qro_extras_reg_date" = "Регистрация";
 "qro_extras_reg_about" = "примерно {month} {year}";
 "qro_extras_reg_not_before" = "не раньше {month} {year}";
 "qro_extras_reg_not_after" = "не позднее {month} {year}";
@@ -200,3 +201,9 @@
 "qro_extras_shot_saved" = "Сохранено: {path}";
 "qro_extras_shot_not_saved" = "Не получилось сохранить";
 "qro_extras_shot_failed" = "Не получилось сделать скриншот";
+"qro_extras_id_copied" = "ID скопирован";
+"qro_extras_id" = "ID";
+"qro_extras_id_copy" = "Скопировать ID";
+"qro_extras_dc" = "DC{dc}, {city}";
+"qro_extras_dc_unknown" = "DC неизвестен (у аккаунта нет фото)";
+"qro_extras_reg_line" = "Регистрация: {date}";

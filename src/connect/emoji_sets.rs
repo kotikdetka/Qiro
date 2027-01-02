@@ -130,6 +130,29 @@ impl<S: JsonSender> ConnectDriver<S> {
         })
     }
 
+    /// Wear a collectible of the account as its emoji status (`Wear` in the
+    /// gift's menu); taking it off is [`Self::change_emoji_status`] `(None, 0)`.
+    pub fn wear_collectible(
+        &mut self,
+        gift: &crate::premium_hub::upgraded::Collectible,
+    ) -> Result<Option<RequestId>, ConnectSendError> {
+        let status = crate::telegram::UpgradedGiftEmojiStatus {
+            upgraded_gift_id: gift.id,
+            gift_title: gift.title.clone(),
+            gift_name: gift.name.clone(),
+            // The server picks the gift by its id.
+            model_custom_emoji_id: 0,
+            symbol_custom_emoji_id: 0,
+            backdrop_center_color: gift.backdrop.center as i32,
+            backdrop_edge_color: gift.backdrop.edge as i32,
+            backdrop_symbol_color: gift.backdrop.symbol as i32,
+            backdrop_text_color: gift.backdrop.text as i32,
+        };
+        self.send_status_change(None, |extra| {
+            crate::telegram::requests_emoji::set_collectible_emoji_status(extra, &status, 0)
+        })
+    }
+
     pub fn clear_recent_emoji_statuses(&mut self) -> Result<Option<RequestId>, ConnectSendError> {
         if self.session.stickers.emoji.status_change.is_busy() {
             return Ok(None);

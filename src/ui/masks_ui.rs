@@ -1,23 +1,12 @@
-//! Mask sticker sets: the Masks strip in the photo editor and the entry to
-//! its manage box (`ui/stickers_manager`, Masks and Archived tabs).
-//!
-//! tdesktop only offers masks where an image is edited: the story editor's
-//! sticker panel has a Masks tab, and its gear opens the same box as the
-//! sticker manager with just Masks and Archived tabs. Qiro mirrors that in
-//! the photo editor's Stickers mode. A mask sticker is placed as a plain
+//! Mask sticker sets: the manage box (`ui/stickers_manager`, Masks and
+//! Archived tabs) of the sets the editor's sticker panel offers in its
+//! Masks tab, as tdesktop does. A mask sticker is placed as a plain
 //! picture; neither app fits it to a face.
 #![deny(clippy::indexing_slicing)]
 use super::app::QiroApp;
 use crate::ui::status_note::StatusNote;
-use gpui_kit::component::button::*;
-use gpui_kit::component::*;
-use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::lang::{keys, tr};
-use qiro::local_path::sandboxed_display_path;
-
-/// Mask thumbnails shown in the editor strip.
-const STRIP_LIMIT: usize = 24;
 
 impl QiroApp {
     pub(super) fn masks_panel_mut(&mut self) -> Option<&mut qiro::state::MasksPanel> {
@@ -73,82 +62,5 @@ impl QiroApp {
             );
         }
         cx.notify();
-    }
-
-    /// The Masks row of the photo editor's Stickers mode: pictures from
-    /// your installed mask sets, and a button for the manage dialog.
-    pub(super) fn photo_editor_mask_strip(&self, cx: &mut Context<Self>) -> AnyElement {
-        let roots = self.media_display_roots();
-        let session = self.session();
-        let panel = session
-            .map(|s| s.stickers.masks.clone())
-            .unwrap_or_default();
-        let thumbs: Vec<_> = panel
-            .installed
-            .items()
-            .iter()
-            .flat_map(|set| panel.set_stickers(set.id))
-            .filter_map(|item| {
-                let session = session?;
-                let path = item
-                    .display_file_id()
-                    .into_iter()
-                    .chain(item.thumb_file_id)
-                    .find_map(|id| session.media.files.get(&id.0)?.usable_path())
-                    .and_then(|path| sandboxed_display_path(path, &roots))?;
-                Some((item.file_id, item.format, path))
-            })
-            .take(STRIP_LIMIT)
-            .collect();
-        let empty_note = if panel.installed.error().is_some() {
-            Some(tr(keys::Q_MISC_COULD_NOT_LOAD_MASKS))
-        } else if matches!(&panel.installed, qiro::state::fetch::Fetch::Ready(sets) if sets.is_empty())
-        {
-            Some(tr(keys::Q_MISC_NO_MASKS_INSTALLED))
-        } else {
-            None
-        };
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap_1()
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(
-                        div()
-                            .text_xs()
-                            .font_semibold()
-                            .child(tr(keys::SWITCH_MASKS)),
-                    )
-                    .child(
-                        Button::new("photo-editor-manage-masks")
-                            .label(tr(keys::Q_MISC_MANAGE_MASKS))
-                            .small()
-                            .ghost()
-                            .on_click(cx.listener(|this, _, _, cx| this.open_mask_sets(cx))),
-                    ),
-            )
-            .children(empty_note.map(|text| div().text_xs().child(text)))
-            .when(!thumbs.is_empty(), |this| {
-                this.child(div().flex().flex_wrap().justify_center().gap_1().children(
-                    thumbs.into_iter().map(|(file_id, format, thumb)| {
-                        div()
-                            .id(("photo-editor-mask", file_id.0 as u64))
-                            .size(px(44.))
-                            .rounded_md()
-                            .cursor_pointer()
-                            .hover(|style| style.bg(gpui_kit::white().opacity(0.12)))
-                            .child(img(thumb).size_full().object_fit(ObjectFit::Contain))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.place_editor_sticker(file_id, format, cx);
-                            }))
-                    }),
-                ))
-            })
-            .into_any_element()
     }
 }

@@ -129,7 +129,6 @@
 "qro_av_chat_2" = "Chat";
 "qro_av_chat_is_turned_off_in" = "Chat is turned off in this voice chat.";
 "qro_av_check_again" = "Check again";
-"qro_av_choose_video" = "Choose Video";
 "qro_av_close_media_viewer" = "Close media viewer";
 "qro_av_close_player" = "Close player";
 "qro_av_connection_lost_click_to_rejoin" = "Connection lost. Click to rejoin.";
@@ -360,7 +359,6 @@
 "qro_av_unmuting_participant" = "Unmuting participant…";
 "qro_av_unpin" = "Unpin";
 "qro_av_unpin_album" = "Unpin album";
-"qro_av_unpinning_album" = "Unpinning album…";
 "qro_av_updating_your_start_notification" = "Updating your start notification…";
 "qro_av_user" = "User {user_id}";
 "qro_av_video_controls" = "Video controls";

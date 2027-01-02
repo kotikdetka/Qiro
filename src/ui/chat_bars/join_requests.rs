@@ -382,31 +382,55 @@ impl QiroApp {
                             div()
                                 .id(("join-request-row", uid as u64))
                                 .flex()
-                                .items_center()
-                                .gap(px(16.))
+                                .items_start()
+                                .gap(px(12.))
                                 .child(chat_avatar(&name, photo.as_deref(), 42.))
-                                .child(crate::ui::chrome::person_row::person_lines(
-                                    name,
-                                    requested_status(request.date),
-                                    false,
-                                    cx,
-                                ))
                                 .child(
-                                    Button::new(format!("join-request-add-{uid}"))
-                                        .label(add_label)
-                                        .small()
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.process_join_request(chat_id, uid, true, cx);
-                                        })),
-                                )
-                                .child(
-                                    Button::new(format!("join-request-dismiss-{uid}"))
-                                        .label(tr(keys::Q_CHAT_DISMISS))
-                                        .secondary()
-                                        .small()
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.process_join_request(chat_id, uid, false, cx);
-                                        })),
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .flex()
+                                        .flex_col()
+                                        .gap_2()
+                                        .child(div().flex().child(
+                                            crate::ui::chrome::person_row::person_lines(
+                                                name,
+                                                requested_status(request.date),
+                                                false,
+                                                cx,
+                                            ),
+                                        ))
+                                        .child(
+                                            div()
+                                                .flex()
+                                                .flex_wrap()
+                                                .gap_2()
+                                                .child(
+                                                    Button::new(format!("join-request-add-{uid}"))
+                                                        .label(add_label)
+                                                        .small()
+                                                        .on_click(cx.listener(
+                                                            move |this, _, _, cx| {
+                                                                this.process_join_request(
+                                                                    chat_id, uid, true, cx,
+                                                                );
+                                                            },
+                                                        )),
+                                                )
+                                                .child(
+                                                    Button::new(format!(
+                                                        "join-request-dismiss-{uid}"
+                                                    ))
+                                                    .label(tr(keys::Q_CHAT_DISMISS))
+                                                    .secondary()
+                                                    .small()
+                                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                                        this.process_join_request(
+                                                            chat_id, uid, false, cx,
+                                                        );
+                                                    })),
+                                                ),
+                                        ),
                                 ),
                         );
                     }
@@ -426,7 +450,7 @@ impl QiroApp {
             }
             let body = body.into_any_element();
             dialog
-                .width(px(540.))
+                .width(px(364.))
                 .title(crate::ui::shell::dialog_title(title))
                 .content(crate::ui::shell::one_shot_dialog_content(body))
                 .on_close(on_close)

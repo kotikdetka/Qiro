@@ -7,6 +7,7 @@ use super::input::{KeyOutcome, Pointer, PressOutcome};
 use super::{Panel, Stage, StoryEditor, TextEdit};
 use crate::ui::app::QiroApp;
 use crate::ui::status_note::StatusNote;
+use gpui_kit::component::input::InputEvent;
 use gpui_kit::*;
 use qiro::lang::{keys, tr};
 use std::path::PathBuf;
@@ -28,6 +29,51 @@ fn next_render_number() -> u64 {
 impl QiroApp {
     fn story_editor_mut(&mut self) -> Option<&mut StoryEditor> {
         self.stories.editor.as_deref_mut()
+    }
+
+    /// Paint is open over a photo in the photo editor.
+    pub(in crate::ui) fn photo_is_painting(&self) -> bool {
+        self.viewer
+            .photo_editor
+            .as_ref()
+            .is_some_and(|editor| editor.is_painting())
+    }
+
+    /// Paint is open in a profile photo's own dialog.
+    pub(in crate::ui) fn paints_profile_photo(&self) -> bool {
+        self.viewer
+            .photo_editor
+            .as_ref()
+            .is_some_and(|editor| editor.is_painting() && editor.is_profile())
+    }
+
+    /// The scene on screen: Paint over a photo, or else the story editor.
+    pub(in crate::ui) fn scene_editor(&self) -> Option<&StoryEditor> {
+        if self.photo_is_painting() {
+            return self.viewer.photo_editor.as_ref()?.scene();
+        }
+        self.stories.editor.as_deref()
+    }
+
+    pub(in crate::ui) fn scene_editor_mut(&mut self) -> Option<&mut StoryEditor> {
+        if self.photo_is_painting() {
+            return self.viewer.photo_editor.as_mut()?.scene_mut();
+        }
+        self.stories.editor.as_deref_mut()
+    }
+
+    /// After a step that may have closed Paint over a photo (`was` says it
+    /// was open): the crop shows what it left.
+    pub(in crate::ui) fn photo_paint_left(&mut self, was: bool, cx: &mut Context<Self>) {
+        if !was || self.photo_is_painting() {
+            return;
+        }
+        if let Some(editor) = self.viewer.photo_editor.as_mut() {
+            editor.paint_ended();
+        }
+        self.close_media_panel(cx);
+        self.sync_editor_masks();
+        cx.notify();
     }
 
     /// A photo picked for a new story opens the editor on it. `false` when
@@ -65,10 +111,12 @@ impl QiroApp {
 
     /// The editor is up and not hidden behind the send box.
     pub(in crate::ui) fn story_editor_in_front(&self) -> bool {
-        self.stories
-            .editor
-            .as_ref()
-            .is_some_and(|editor| !matches!(editor.stage, Stage::Sending))
+        self.photo_is_painting()
+            || self
+                .stories
+                .editor
+                .as_ref()
+                .is_some_and(|editor| !matches!(editor.stage, Stage::Sending))
     }
 
     /// Close the editor and the composer it belongs to.
@@ -78,8 +126,9 @@ impl QiroApp {
     }
 
     fn canvas_pointer(&self, position: Point<Pixels>, shift: bool) -> Option<Pointer> {
-        let editor = self.stories.editor.as_ref()?;
+        let editor = self.scene_editor()?;
         let view = super::canvas::CanvasView {
+            canvas: editor.scene.canvas,
             bounds: editor.canvas_bounds.get()?,
         };
         Some(Pointer {
@@ -100,10 +149,14 @@ impl QiroApp {
         let Some(pointer) = self.canvas_pointer(position, shift) else {
             return;
         };
-        let Some(editor) = self.story_editor_mut() else {
+        let Some(editor) = self.scene_editor_mut() else {
             return;
         };
-        let typing = !matches!(editor.text, TextEdit::None);
+        if editor.panel == Panel::Media {
+            self.close_editor_panel(cx);
+            return;
+        }
+        let typing = editor.is_typing();
         let outcome = editor.press(pointer);
         match outcome {
             PressOutcome::EditText => self.focus_story_text(window, cx),
@@ -125,7 +178,7 @@ impl QiroApp {
         let Some(pointer) = self.canvas_pointer(position, shift) else {
             return;
         };
-        if let Some(editor) = self.story_editor_mut()
+        if let Some(editor) = self.scene_editor_mut()
             && !matches!(editor.gesture, super::Gesture::Idle)
         {
             editor.drag(pointer);
@@ -142,7 +195,7 @@ impl QiroApp {
         let Some(pointer) = self.canvas_pointer(position, shift) else {
             return;
         };
-        if let Some(editor) = self.story_editor_mut()
+        if let Some(editor) = self.scene_editor_mut()
             && !matches!(editor.gesture, super::Gesture::Idle)
         {
             editor.release(pointer);
@@ -156,12 +209,18 @@ impl QiroApp {
         position: Point<Pixels>,
         delta: f64,
         zoom_key: bool,
+        slow: bool,
         cx: &mut Context<Self>,
     ) {
-        let Some(pointer) = self.canvas_pointer(position, false) else {
+        let Some(pointer) = self.canvas_pointer(position, slow) else {
             return;
         };
-        if let Some(editor) = self.story_editor_mut() {
+        if let Some(editor) = self.scene_editor_mut() {
+            if let (Some(view), Some(bounds)) = (editor.view.as_mut(), editor.canvas_bounds.get()) {
+                view.zoom_at(position, bounds, delta, slow);
+                cx.notify();
+                return;
+            }
             editor.wheel(pointer.at, delta, zoom_key, pointer.now);
             cx.notify();
         }
@@ -182,18 +241,22 @@ impl QiroApp {
             .filter(|_| !command)
             .unwrap_or(keystroke.key.as_str())
             .to_lowercase();
-        let Some(editor) = self.story_editor_mut() else {
+        let painting_photo = self.photo_is_painting();
+        let Some(editor) = self.scene_editor_mut() else {
             return false;
         };
         let outcome = editor.key(&key, command, keystroke.modifiers.shift);
         match outcome {
             KeyOutcome::Ignored => return false,
             KeyOutcome::Handled => {}
+            // A painted photo is kept or dropped by the crop's own bar.
+            KeyOutcome::Next | KeyOutcome::Cancel | KeyOutcome::Save if painting_photo => {}
             KeyOutcome::Next => self.story_editor_next(cx),
             KeyOutcome::Cancel => self.story_editor_cancel(cx),
             KeyOutcome::Save => self.story_editor_save(cx),
             KeyOutcome::StartText => self.focus_story_text(window, cx),
         }
+        self.photo_paint_left(painting_photo, cx);
         cx.notify();
         true
     }
@@ -204,7 +267,7 @@ impl QiroApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(editor) = self.story_editor_mut() {
+        if let Some(editor) = self.scene_editor_mut() {
             editor.start_new_text();
             self.focus_story_text(window, cx);
             cx.notify();
@@ -213,7 +276,8 @@ impl QiroApp {
 
     /// Give the hidden text field the text being typed and focus it.
     fn focus_story_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let value = match self.stories.editor.as_ref().map(|editor| &editor.text) {
+        self.close_editor_panel(cx);
+        let value = match self.scene_editor().map(|editor| &editor.text) {
             Some(TextEdit::Typing { item, .. }) => item.text.clone(),
             _ => return,
         };
@@ -221,7 +285,22 @@ impl QiroApp {
             input.set_value(&value, window, cx);
             input.focus(window, cx);
         });
-        if let Some(editor) = self.story_editor_mut() {
+        let app = self.scoped_app(cx);
+        // window-scope: `ScopedApp::update` puts the typing window in place.
+        self.stories.editor_typing = Some(cx.subscribe(
+            &self.stories.editor_text,
+            move |_, _, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    let app = app.clone();
+                    // window-scope: the same.
+                    // screen-scope: it checks the screen too.
+                    cx.defer(move |cx| {
+                        let _ = app.update(cx, |this, cx| this.story_editor_typed(cx));
+                    });
+                }
+            },
+        ));
+        if let Some(editor) = self.scene_editor_mut() {
             editor.text_cursor = value.chars().count();
         }
     }
@@ -237,13 +316,13 @@ impl QiroApp {
         let cursor = value
             .get(..input.cursor().min(value.len()))
             .map_or(0, |before| before.chars().count());
-        if let Some(editor) = self.story_editor_mut()
+        if let Some(editor) = self.scene_editor_mut()
             && !matches!(editor.text, TextEdit::None)
         {
             editor.type_text(&value);
             editor.text_cursor = cursor;
-            cx.notify();
         }
+        cx.notify();
     }
 
     /// Paint's Done, or Esc / a click outside while typing: the text field
@@ -254,7 +333,8 @@ impl QiroApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(editor) = self.story_editor_mut() {
+        self.close_editor_panel(cx);
+        if let Some(editor) = self.scene_editor_mut() {
             editor.finish_text(keep);
         }
         self.focus_story_editor(window, cx);

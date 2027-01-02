@@ -858,6 +858,9 @@ impl QiroApp {
         self.flush_leaving_draft(cx);
         self.close_ttl_picker_of_left_chat(None);
         self.leave_chat_ui();
+        if self.windows.scope.is_none() {
+            self.chat_list.back_chats.clear();
+        }
         self.cancel_recording_here(cx);
         self.leave_gifs_here(self.open_chat_id());
         self.leave_sticker_chat(

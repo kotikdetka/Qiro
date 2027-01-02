@@ -7,7 +7,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
-use super::export_box::default_folder;
+use super::export_box::{DateField, ExportPage, date_row, default_folder, export_calendar};
 use super::export_state::ExportBox;
 use super::folder_share::finish_dialog;
 use super::settings_window::rows;
@@ -31,10 +31,21 @@ use qiro::lang::{keys, tr, tr_with};
 pub(super) struct AccountExportDraft {
     pub settings: AccountSettings,
     size_slider: Entity<SliderState>,
+    page: ExportPage,
     error: Option<String>,
 }
 
 impl AccountExportDraft {
+    /// The page and the chats' date range of the draft on screen.
+    fn range(app: &mut QiroApp) -> Option<(&mut ExportPage, &mut i64, &mut i64)> {
+        let draft = app.dialogs.account_export.draft_mut()?;
+        Some((
+            &mut draft.page,
+            &mut draft.settings.from,
+            &mut draft.settings.till,
+        ))
+    }
+
     /// Names this draft among the ones the box has held: the slider entity
     /// is created with the draft and dies with it.
     pub(super) fn key(&self) -> EntityId {
@@ -91,6 +102,7 @@ impl QiroApp {
         self.dialogs.account_export = ExportBox::Options(AccountExportDraft {
             settings,
             size_slider: slider,
+            page: ExportPage::Options,
             error: None,
         });
         self.open_box(DialogKind::AccountExport);
@@ -190,14 +202,21 @@ impl QiroApp {
                     )
                 }
                 Some(draft) => {
-                    let (body, footer) = this.account_export_options(&draft, cx);
-                    finish_dialog(
-                        dialog,
-                        tr(keys::EXPORT_TITLE).into(),
-                        body,
-                        Some(footer),
-                        on_close,
-                    )
+                    let (title, body, footer) = match draft.page {
+                        ExportPage::Calendar { field, month } => export_calendar(
+                            "account-export",
+                            field,
+                            month,
+                            (draft.settings.from, draft.settings.till),
+                            AccountExportDraft::range,
+                            cx,
+                        ),
+                        ExportPage::Options => {
+                            let (body, footer) = this.account_export_options(&draft, cx);
+                            (tr(keys::EXPORT_TITLE).into(), body, footer)
+                        }
+                    };
+                    finish_dialog(dialog, title, body, Some(footer), on_close)
                 }
             }
         })
@@ -259,6 +278,22 @@ impl QiroApp {
             }
         }
         body = body.child(rows::group(Some(tr(keys::EXPORT_HEADER_CHATS)), chats));
+        // The range narrows the chats only, as in Telegram Desktop.
+        if settings.sections.any_chats() {
+            let dates = [DateField::From, DateField::Till].map(|field| {
+                date_row(
+                    "account-export",
+                    field,
+                    (settings.from, settings.till),
+                    AccountExportDraft::range,
+                    cx,
+                )
+                .px(px(22.))
+                .py_2()
+                .into_any_element()
+            });
+            body = body.child(rows::group(Some(tr(keys::Q_OPS_PERIOD)), dates));
+        }
         if settings.shows_media() {
             // Media kinds are pills: the picked ones filled with the accent.
             let mut media = div().flex().flex_wrap().gap_2().px(px(18.)).py_3();
@@ -395,6 +430,11 @@ crate::ui::shell::register_dialogs! {
         cx.notify();
     }),
 }
+
+crate::ui::screenshot_demo::register_demos![
+    crate::ui::screenshot_demo::DemoSpec::chat_list("ready-account-export")
+        .setup(|app, _, cx| app.open_account_export(cx)),
+];
 
 #[cfg(test)]
 #[cfg(feature = "demo-capture")]

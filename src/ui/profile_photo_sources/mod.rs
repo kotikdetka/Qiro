@@ -12,6 +12,7 @@
 mod camera;
 mod emoji;
 mod gradient_editor;
+mod menu;
 mod video;
 
 use super::app::QiroApp;
@@ -27,7 +28,9 @@ use std::sync::Arc;
 use crate::ui::status_note::StatusNote;
 pub(crate) use camera::CameraDraft;
 pub(crate) use emoji::EmojiBuilder;
+pub(in crate::ui) use menu::{cover_photo_menu, photo_sources_menu};
 use qiro::ids::ChatId;
+use qiro::profile_forms::PersonalPhotoMode;
 use qiro::profile_photo_sources::ChatPhotoInput;
 use qiro::telegram::envelope::StickerItem;
 
@@ -42,6 +45,32 @@ pub(crate) enum PhotoTarget {
     NewChat,
     /// The photo of a bot the viewer owns, kept in its Edit box until Save.
     Bot(i64),
+    /// A group's, channel's or own bot's photo changed from its profile, set
+    /// at once.
+    ChatNow(ChatId),
+    BotNow(i64),
+    /// A person's photo only the viewer sees, or one suggested to them.
+    Contact {
+        user_id: i64,
+        mode: PersonalPhotoMode,
+    },
+    /// The community being created in the box whose name field this is.
+    NewCommunity(EntityId),
+}
+
+impl PhotoTarget {
+    /// A clip may be the photo; the others take a still picture only.
+    pub(in crate::ui) fn takes_video(self) -> bool {
+        !matches!(self, Self::Contact { .. } | Self::NewCommunity(_))
+    }
+
+    /// Its box shows the camera and emoji panels.
+    pub(in crate::ui) fn has_panels(self) -> bool {
+        matches!(
+            self,
+            Self::Profile | Self::Chat(_) | Self::NewChat | Self::Bot(_)
+        )
+    }
 }
 
 /// How a chosen photo looks before it is sent.
@@ -241,31 +270,46 @@ impl QiroApp {
     }
 
     fn sources_mut(&mut self) -> Option<&mut PhotoSources> {
-        match self.photo_target()? {
-            PhotoTarget::Chat(_) => self.group_edit_box_mut().map(|edit| &mut edit.sources),
+        self.sources_mut_of(self.photo_target()?)
+    }
+
+    /// The sources that hold `target`'s pick: its own box's, if that box is
+    /// still open on it, else the app's.
+    fn sources_mut_of(&mut self, target: PhotoTarget) -> Option<&mut PhotoSources> {
+        match target {
+            PhotoTarget::Chat(chat_id) => self
+                .group_edit_box_mut()
+                .filter(|edit| edit.chat_id == chat_id)
+                .map(|edit| &mut edit.sources),
             PhotoTarget::NewChat => self.new_chat_dialog_mut().map(|dialog| &mut dialog.sources),
-            PhotoTarget::Bot(_) => self
+            PhotoTarget::Bot(bot_id) => self
                 .dialogs
                 .bot_edit_dialog
                 .as_mut()
+                .filter(|edit| edit.bot_id == bot_id)
                 .map(|edit| &mut edit.sources),
-            PhotoTarget::Profile => Some(&mut self.dialogs.profile_photo_sources),
+            PhotoTarget::NewCommunity(name) => self
+                .new_community_open(name)
+                .then_some(&mut self.dialogs.profile_photo_sources),
+            PhotoTarget::Profile
+            | PhotoTarget::ChatNow(_)
+            | PhotoTarget::BotNow(_)
+            | PhotoTarget::Contact { .. } => Some(&mut self.dialogs.profile_photo_sources),
         }
     }
 
     /// The pick of `target` is out as `task`, held by that box's sources.
     pub(super) fn hold_photo_pick(&mut self, target: PhotoTarget, task: Task<()>) {
-        if self.photo_target() == Some(target)
-            && let Some(sources) = self.sources_mut()
-        {
+        if let Some(sources) = self.sources_mut_of(target) {
             sources.begin_pick(task);
         }
     }
 
-    /// The pick landed: the sources stop waiting for it. False when they
-    /// were not waiting.
-    pub(super) fn end_photo_pick(&mut self) -> bool {
-        self.sources_mut().is_some_and(PhotoSources::end_pick)
+    /// The pick of `target` landed: its sources stop waiting for it. False
+    /// when they were not waiting.
+    pub(super) fn end_photo_pick(&mut self, target: PhotoTarget) -> bool {
+        self.sources_mut_of(target)
+            .is_some_and(PhotoSources::end_pick)
     }
 
     fn sources(&self) -> Option<&PhotoSources> {
@@ -277,7 +321,7 @@ impl QiroApp {
                 .bot_edit_dialog
                 .as_ref()
                 .map(|edit| &edit.sources),
-            PhotoTarget::Profile => Some(&self.dialogs.profile_photo_sources),
+            _ => Some(&self.dialogs.profile_photo_sources),
         }
     }
 
@@ -426,6 +470,23 @@ impl QiroApp {
                 }
                 _ => Err(tr(keys::Q_NOTES_FAILED_SET_PHOTO).to_string()),
             },
+            PhotoTarget::ChatNow(_) | PhotoTarget::BotNow(_) => {
+                self.send_photo_now(target, &photo.input)?;
+                self.set_note(StatusNote::silent(tr(
+                    keys::Q_PEOPLE_PHOTO_UPDATE_REQUESTED,
+                )));
+                Ok(())
+            }
+            PhotoTarget::Contact { user_id, mode } => match &photo.input {
+                ChatPhotoInput::Static { path } => self.send_personal_photo(user_id, mode, path),
+                _ => Err(tr(keys::BAD_PHOTO).to_string()),
+            },
+            PhotoTarget::NewCommunity(name) => match &photo.input {
+                ChatPhotoInput::Static { path } if self.take_new_community_photo(name, path) => {
+                    Ok(())
+                }
+                _ => Err(tr(keys::Q_NOTES_FAILED_SET_PHOTO).to_string()),
+            },
             PhotoTarget::Profile => {
                 self.send_profile_photo(&photo.input)?;
                 self.set_note(StatusNote::silent(tr(
@@ -434,6 +495,25 @@ impl QiroApp {
                 Ok(())
             }
         }
+    }
+
+    /// A group's, channel's or own bot's photo from its profile.
+    fn send_photo_now(
+        &mut self,
+        target: PhotoTarget,
+        input: &ChatPhotoInput,
+    ) -> Result<(), String> {
+        let Some(live) = self.live.as_mut() else {
+            return Err(tr(keys::Q_PEOPLE_PROFILE_EDITS_NEED_A_SIGNED).to_string());
+        };
+        match target {
+            PhotoTarget::ChatNow(chat_id) => {
+                live.driver.set_chat_photo(chat_id, Some(input)).map(|_| ())
+            }
+            PhotoTarget::BotNow(bot_id) => live.driver.set_bot_photo(bot_id, input),
+            _ => Ok(()),
+        }
+        .map_err(|err| user_error_for(keys::Q_NOTES_FAILED_SET_PHOTO, &err))
     }
 
     /// `setProfilePhoto` with the source's photo.
@@ -527,45 +607,6 @@ impl QiroApp {
             ),
             None => base,
         }
-    }
-
-    /// The buttons under the Photo section.
-    pub(super) fn photo_source_buttons(&self, cx: &mut Context<Self>) -> AnyElement {
-        let button = |id: &'static str,
-                      label: &'static str,
-                      mode: SourceMode,
-                      cx: &mut Context<Self>| {
-            Button::new(id).label(label).secondary().on_click(
-                cx.listener(move |this, _, window, cx| this.open_photo_source(mode, window, cx)),
-            )
-        };
-        div()
-            .flex()
-            .flex_wrap()
-            .gap_2()
-            .child(button(
-                "edit-profile-camera",
-                tr(keys::Q_PEOPLE_CAMERA),
-                SourceMode::Camera,
-                cx,
-            ))
-            .child(button(
-                "edit-profile-emoji",
-                tr(keys::Q_PEOPLE_USE_AN_EMOJI),
-                SourceMode::Emoji,
-                cx,
-            ))
-            // Straight to the file picker, then the video editor (tdesktop
-            // `PrepareProfileVideo`).
-            .child(
-                Button::new("edit-profile-video")
-                    .label(tr(keys::Q_PEOPLE_VIDEO_2))
-                    .secondary()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.choose_avatar_video(window, cx);
-                    })),
-            )
-            .into_any_element()
     }
 }
 

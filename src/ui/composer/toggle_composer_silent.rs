@@ -366,7 +366,7 @@ impl QiroApp {
     /// chat's composer draft. `send` issues the driver request; the
     /// answer (or a TDLib error) lands through the session drain —
     /// never silent, never fake success.
-    pub(super) fn run_ai_composer_action(
+    pub(in crate::ui) fn run_ai_composer_action(
         &mut self,
         cx: &mut Context<Self>,
         working_note: &str,
@@ -402,135 +402,6 @@ impl QiroApp {
             self.set_note(StatusNote::info(tr(keys::Q_CHAT_AI_TOOLS_UNAVAILABLE_HERE)));
         }
         cx.notify();
-    }
-
-    /// M2: rich editor bar — block buttons append markup templates to the
-    /// composer text; below them a live preview renders the parsed blocks
-    /// with the same block renderer as history. The ✕ button closes the
-    /// editor (the text stays, so nothing is lost).
-    pub(in crate::ui) fn rich_editor_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let mut buttons = div()
-            .id("rich-editor-blocks")
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .gap_1();
-        for (id, label, template) in [
-            ("rich-block-h1", "H1", "# "),
-            ("rich-block-h2", "H2", "## "),
-            ("rich-block-list", tr(keys::Q_CHAT_LIST), "- "),
-            ("rich-block-check", tr(keys::Q_CHAT_CHECK), "[] "),
-            ("rich-block-details", tr(keys::Q_CHAT_DETAILS), ">> "),
-            ("rich-block-divider", tr(keys::Q_CHAT_DIVIDER), "---\n"),
-        ] {
-            buttons = buttons.child(Button::new(id).label(label).ghost().on_click(cx.listener(
-                move |this, _, window, cx| {
-                    this.composer.update(cx, |input, cx| {
-                        let mut value = input.value().to_string();
-                        if !value.is_empty() && !value.ends_with('\n') {
-                            value.push('\n');
-                        }
-                        value.push_str(template);
-                        input.set_value(&value, window, cx);
-                    });
-                    cx.notify();
-                },
-            )));
-        }
-        // Slice msg-richtext-ai-tools: AI actions on the draft. "Fix"
-        // runs `fixTextWithAi` (replaces the draft with the fixed text);
-        // "Rewrite" runs `composeTextWithAi` with the honest defaults
-        // (no translation, current style, no emoji); "Fix rich" and
-        // "Rewrite rich" parse the draft to blocks with the same markup
-        // parser as the preview and run `fixRichMessageWithAi` /
-        // `composeRichMessageWithAi` on them; "Create" treats the
-        // draft as the prompt for `createRichMessageWithAi` and the
-        // created blocks replace the draft.
-        buttons = buttons.child(
-            Button::new("rich-ai-fix")
-                .label(tr(keys::Q_CHAT_FIX))
-                .ghost()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.run_ai_composer_action(
-                        cx,
-                        tr(keys::Q_CHAT_AI_FIXING_THE_TEXT),
-                        |live, chat_id, text| live.driver.fix_text_with_ai(chat_id, text),
-                    );
-                })),
-        );
-        buttons = buttons.child(
-            Button::new("rich-ai-rewrite")
-                .label(tr(keys::Q_CHAT_REWRITE))
-                .ghost()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.run_ai_composer_action(
-                        cx,
-                        tr(keys::Q_CHAT_AI_REWRITING),
-                        |live, chat_id, text| live.driver.compose_text_with_ai(chat_id, text),
-                    );
-                })),
-        );
-        buttons = buttons.child(
-            Button::new("rich-ai-create")
-                .label(tr(keys::Q_CHAT_CREATE))
-                .ghost()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.run_ai_composer_action(
-                        cx,
-                        tr(keys::Q_CHAT_AI_CREATING_FROM_THE_PROMPT),
-                        |live, chat_id, text| {
-                            live.driver.create_rich_message_with_ai(chat_id, text)
-                        },
-                    );
-                })),
-        );
-        buttons = buttons.child(
-            Button::new("rich-ai-fix-rich")
-                .label(tr(keys::Q_CHAT_FIX_RICH))
-                .ghost()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.run_ai_composer_action(
-                        cx,
-                        tr(keys::Q_CHAT_AI_FIXING_THE_BLOCKS),
-                        |live, chat_id, text| {
-                            let blocks = qiro::rich::preview_blocks(text);
-                            live.driver.fix_rich_message_with_ai(chat_id, &blocks)
-                        },
-                    );
-                })),
-        );
-        buttons = buttons.child(
-            Button::new("rich-ai-rewrite-rich")
-                .label(tr(keys::Q_CHAT_REWRITE_RICH))
-                .ghost()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.run_ai_composer_action(
-                        cx,
-                        tr(keys::Q_CHAT_AI_REWRITING_THE_BLOCKS),
-                        |live, chat_id, text| {
-                            let blocks = qiro::rich::preview_blocks(text);
-                            live.driver.compose_rich_message_with_ai(chat_id, &blocks)
-                        },
-                    );
-                })),
-        );
-        buttons = buttons.child(
-            Button::new("rich-editor-close")
-                .label("\u{2715}")
-                .ghost()
-                .on_click(cx.listener(|this, _, window, cx| {
-                    this.close_rich_editor(window, cx);
-                })),
-        );
-        let bar = div()
-            .id("rich-editor-bar")
-            .flex()
-            .flex_col()
-            .gap_1()
-            .px_1()
-            .py_1()
-            .child(buttons);
-        bar.children(self.rich_editor_preview(cx))
     }
 
     /// M1: start a reply to a message from the context menu — the reply
@@ -573,10 +444,22 @@ impl QiroApp {
     /// TDLib 1.8.67, `schema/td_api.tl:13565`) — the pinned-bar "Unpin
     /// all" action.
     pub(in crate::ui) fn unpin_all_messages(&mut self, chat_id: ChatId, cx: &mut Context<Self>) {
+        // Only a list that was loaded says what to pin again, and a topic's
+        // pins are not the chat's.
+        let pinned: Vec<MessageId> = self
+            .session()
+            .filter(|session| {
+                session.messages.pinned_data(chat_id.0).is_some()
+                    && session.open_forum_topic().is_none()
+                    && session.open_direct_topic(chat_id).is_none()
+            })
+            .map(|session| session.pinned_list(chat_id).iter().map(|m| m.id).collect())
+            .unwrap_or_default();
         if let Some(live) = self.live.as_mut() {
             self.screen.connection.set_note_for(
                 &self.screen.windows,
                 match live.driver.unpin_all_shown_messages(chat_id) {
+                    Ok(_) if !pinned.is_empty() => crate::ui::undo::unpinned_note(chat_id, pinned),
                     Ok(_) => StatusNote::silent(tr(keys::Q_CHAT_UNPINNING_ALL)),
                     Err(_) => StatusNote::error(tr(keys::Q_CHAT_COULD_NOT_UNPIN_ALL)),
                 },

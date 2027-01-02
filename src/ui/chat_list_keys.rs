@@ -494,6 +494,7 @@ impl QiroApp {
             }
             ListRow::Chat(id) => {
                 self.select_listed_chat(id, window, cx);
+                self.chat_chosen_in_list(id);
                 self.focus_opened_chat(window, cx);
             }
         }
@@ -521,6 +522,7 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) {
         if self.open_chat_id() == Some(chat) {
+            self.chat_chosen_in_list(chat);
             self.focus_opened_chat(window, cx);
         }
     }
@@ -593,13 +595,49 @@ impl QiroApp {
         self.chat_list.keys.search.clear();
         match row {
             SearchRow::Chat(id) | SearchRow::PublicChat(id) | SearchRow::Top(id) => {
-                self.select_search_chat(id, window, cx)
+                self.select_search_chat(id, window, cx);
+                self.chat_chosen_in_list(id);
             }
             SearchRow::Message(chat_id, message_id) => {
                 self.select_search_message(chat_id, message_id, window, cx);
+                self.chat_chosen_in_list(chat_id);
             }
         }
         self.focus_opened_chat(window, cx);
+    }
+
+    /// A chat chosen in the list or its search has nothing to go back to
+    /// but the list. One that showed in its own window leaves the way back.
+    pub(super) fn chat_chosen_in_list(&mut self, chat: ChatId) {
+        if self.windows.scope.is_none() && self.open_chat_id() == Some(chat) {
+            self.chat_list.back_chats.clear();
+        }
+    }
+
+    /// Back to the chat the open one was opened from, if there is one.
+    pub(super) fn back_to_last_chat(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        while let Some(chat) = self.chat_list.back_chats.last().copied() {
+            if self
+                .session()
+                .is_some_and(|session| session.chats.contains_key(&chat.0))
+            {
+                // Opening it takes it off the way back (`enter_chat_ui`);
+                // one shown in a window of its own is taken off here.
+                let open = super::chat_window::ChatOpen::new(chat);
+                if self.select_chat_request(open, window, cx) {
+                    self.focus_opened_chat(window, cx);
+                } else {
+                    self.chat_list.back_chats.pop();
+                }
+                return true;
+            }
+            self.chat_list.back_chats.pop();
+        }
+        false
     }
 
     /// Close the open chat and give the list the keyboard (Escape in the
@@ -626,7 +664,10 @@ impl QiroApp {
             return;
         }
         let open = self.session().and_then(|s| s.open_chat_id());
-        if !self.focus_sidebar.contains_focused(window, cx) {
+        // A chat with no composer (a channel, a closed topic) cannot hold the
+        // keys, so the list has them while the chat is read.
+        let reading = open.is_some() && !self.composer_available(self.pane_mode());
+        if reading || !self.focus_sidebar.contains_focused(window, cx) {
             // `HistoryWidget::escape` → `handleHistoryBack`: close the chat
             // (`clearSectionStack`) and give the list the keyboard; in a
             // one-column forum the topic list comes first.

@@ -4,7 +4,7 @@
 use super::super::settings_window::rows::{CARD_GAP, group, link_row};
 use crate::ui::QiroApp;
 use gpui_kit::*;
-use qiro::dc_ping::{City, DATACENTERS};
+use qiro::dc_ping::DATACENTERS;
 use qiro::lang::{keys, tr};
 
 /// One DC's row: the connect under way holds its task, so starting over
@@ -46,11 +46,7 @@ impl QiroApp {
             .iter()
             .zip(self.settings.dc_ping.iter())
             .map(|((dc, city, _), row)| {
-                let city = tr(match city {
-                    City::Miami => keys::Q_EXTRAS_DC_MIAMI,
-                    City::Amsterdam => keys::Q_EXTRAS_DC_AMSTERDAM,
-                    City::Singapore => keys::Q_EXTRAS_DC_SINGAPORE,
-                });
+                let city = tr(city.key());
                 let value: SharedString = match row {
                     DcPing::NotRun | DcPing::Measuring { .. } => "…".into(),
                     DcPing::Answered(ms) => format!("{ms} {}", tr(keys::Q_EXTRAS_PING_MS)).into(),

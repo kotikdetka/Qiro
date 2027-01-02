@@ -1,17 +1,11 @@
 //! Telegram's delete animation (tdesktop `Ui::ThanosEffect`, from
 //! Telegram iOS): a deleted message crumbles into dust from left to right.
-//! The dust drifts up and away and fades; the gap it leaves closes with
-//! a half-sine ease.
+//! The dust drifts up and away and fades, while the rows around close the
+//! gap with a half-sine ease.
 //!
-//! tdesktop snapshots the message and turns every pixel into a particle.
-//! GPUI can't read back what it drew, so the dust takes its colors from
-//! what the message is made of:
-//! - the bubble's fill, with a share of grains in its text color;
-//! - for a photo, the colors of its preview.
-//!
-//! The real message stays on screen until the crumbling front passes it,
-//! cut away at that front (`CutLeft`), so the text is there until its dust
-//! takes over.
+//! The dust is the message itself: the first frame after the message is
+//! gone still paints its whole row, reads it back and cuts it into specks
+//! (`dust`). From the next frame on the row is an empty, closing gap.
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
@@ -23,30 +17,27 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-/// The crumbling front crosses the message in this long (tdesktop's
-/// particles start over the first 0.8 of their phase, ~0.5 s).
-const WIPE: f32 = 0.45;
 /// tdesktop `kBaseDuration` / `kPerPixelDuration` / `kMaxDuration`: the gap
 /// closes in 400 ms plus 0.15 ms per pixel of height, at most 600 ms.
 const COLLAPSE_BASE: f32 = 0.4;
 const COLLAPSE_PER_PX: f32 = 0.000_15;
 const COLLAPSE_MAX: f32 = 0.6;
-/// The last grain is gone by then.
-const DUST_LIFE: f32 = 2.0;
+/// The last speck is gone by then.
+const DUST_LIFE: f32 = 2.35;
 
 /// Rows key part when the dissolves cannot be read (their cell is borrowed).
 const VANISH_BUSY: u64 = u64::MAX;
-/// About this many grains per message at most (they get coarser beyond).
-const MAX_GRAINS: f32 = 7000.;
 /// The bubble's corner radius, in points.
 const BUBBLE_RADIUS: f32 = super::bubble_theme::BUBBLE_RADIUS;
 /// A delete that never lands (failed, offline) stops waiting after this.
 const VANISH_WAIT: Duration = Duration::from_secs(10);
 
 mod black_hole;
+mod dust;
 mod painted;
 mod settle;
 use black_hole::Leaving;
+use dust::{Dust, Flying, Palette, Recorded};
 use settle::held_request;
 
 #[cfg(test)]
@@ -54,164 +45,21 @@ use settle::held_request;
 pub(super) use painted::painted;
 use painted::painted_now;
 pub(super) use painted::{beside_bubble, bubble_tracker, row_tracker, window_closed};
-/// One grain of dust.
-#[derive(Clone, Copy)]
-struct Grain {
-    /// Where it starts (window points) and its size.
-    x: f32,
-    y: f32,
-    size: f32,
-    /// Seconds after the start that the front reaches it.
-    release: f32,
-    /// Its drift (points per second) and how long it stays opaque.
-    vx: f32,
-    vy: f32,
-    hold: f32,
-    color: Hsla,
-}
-
-/// Grains rise like smoke: tdesktop adds 80 px/s² against gravity.
-const LIFT: f32 = 90.;
-/// Seconds over which a released grain picks up speed.
-const EASE_IN: f32 = 0.35;
-/// How long a grain takes to fade once it lets go.
-const FADE: f32 = 0.5;
-
-impl Grain {
-    /// Where the grain is and how opaque, `t` seconds into the effect.
-    fn at(&self, t: f32) -> Option<(f32, f32, f32)> {
-        let age = t - self.release;
-        if age < 0. {
-            return None;
-        }
-        // Integral of a smoothstep ramp: it eases into its motion.
-        let moving = if age < EASE_IN {
-            age.powi(3) / EASE_IN.powi(2) - age.powi(4) / (2. * EASE_IN.powi(3))
-        } else {
-            EASE_IN / 2. + (age - EASE_IN)
-        };
-        let alpha = if age < self.hold {
-            1.
-        } else {
-            1. - (age - self.hold) / FADE
-        };
-        (alpha > 0.).then_some((
-            self.x + self.vx * moving,
-            self.y + self.vy * moving - 0.5 * LIFT * moving * moving,
-            alpha,
-        ))
-    }
-}
 
 /// A small, deterministic generator per message.
 struct Random(u64);
 
 impl Random {
+    fn new(seed: u64) -> Self {
+        Self(seed | 1)
+    }
+
     fn next(&mut self) -> f32 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         (self.0 >> 40) as f32 / (1u64 << 24) as f32
     }
-}
-
-/// What the dust is colored like.
-pub(super) struct Palette {
-    fill: Hsla,
-    text: Hsla,
-    /// A photo's preview: its colors over the top of the bubble.
-    picture: Option<image::RgbaImage>,
-}
-
-/// Lay grains over `area`: a grid of square cells, each released when
-/// the front reaches it.
-fn grains(seed: u64, area: Bounds<Pixels>, palette: &Palette) -> Vec<Grain> {
-    let (left, top) = (area.left() / px(1.), area.top() / px(1.));
-    let (width, height) = (area.size.width / px(1.), area.size.height / px(1.));
-    if width <= 0. || height <= 0. {
-        return Vec::new();
-    }
-    // Fine grains (tdesktop goes down to a device pixel), coarser only
-    // where a big message would need too many.
-    let cell = (width * height / MAX_GRAINS).sqrt().max(1.5);
-    // Nothing comes off the bubble's rounded corners.
-    let radius = BUBBLE_RADIUS.min(height / 2.).min(width / 2.);
-    let outside_corner = |x: f32, y: f32| {
-        let dx = (radius - x).max(x - (width - radius)).max(0.);
-        let dy = (radius - y).max(y - (height - radius)).max(0.);
-        dx * dx + dy * dy > radius * radius
-    };
-    let (cols, rows) = (
-        (width / cell).ceil() as usize,
-        (height / cell).ceil() as usize,
-    );
-    let mut random = Random(seed | 1);
-    // A photo fills the bubble's width from the top.
-    let picture_height = palette.picture.as_ref().map_or(0., |picture| {
-        (width * picture.height() as f32 / picture.width().max(1) as f32).min(height)
-    });
-    let mut grains = Vec::with_capacity(cols * rows);
-    for row in 0..rows {
-        for col in 0..cols {
-            let (gx, gy) = (col as f32 * cell, row as f32 * cell);
-            if outside_corner(gx + cell / 2., gy + cell / 2.) {
-                continue;
-            }
-            // A zero-sized picture has no pixel to sample: fall through to
-            // the fill.
-            let pixel = palette
-                .picture
-                .as_ref()
-                .filter(|_| gy < picture_height)
-                .and_then(|picture| {
-                    let px_x = ((gx / width) * picture.width() as f32) as u32;
-                    let px_y = ((gy / picture_height) * picture.height() as f32) as u32;
-                    picture.get_pixel_checked(
-                        px_x.min(picture.width().saturating_sub(1)),
-                        px_y.min(picture.height().saturating_sub(1)),
-                    )
-                });
-            let color = match pixel {
-                Some(pixel) => Hsla::from(rgba(
-                    (u32::from(pixel[0]) << 24)
-                        | (u32::from(pixel[1]) << 16)
-                        | (u32::from(pixel[2]) << 8)
-                        | 0xff,
-                )),
-                // Text sits inside the padding; about one grain in six there
-                // takes its color, so words leave lighter specks.
-                _ if gx > 8.
-                    && gx < width - 8.
-                    && gy > 6.
-                    && gy < height - 6.
-                    && random.next() < 0.16 =>
-                {
-                    palette.text
-                }
-                _ => {
-                    let shade = (random.next() - 0.5) * 0.06;
-                    Hsla {
-                        l: (palette.fill.l + shade).clamp(0., 1.),
-                        ..palette.fill
-                    }
-                }
-            };
-            let direction = random.next() * std::f32::consts::TAU;
-            // tdesktop: 32–64 px/s (16–32 pt at 2×), sped up 1.65×.
-            let speed = 26. + random.next() * 26.;
-            grains.push(Grain {
-                x: left + gx,
-                y: top + gy,
-                size: cell,
-                release: (gx / width) * WIPE + random.next() * 0.06,
-                vx: direction.cos() * speed,
-                vy: direction.sin() * speed,
-                hold: 0.35 + random.next() * 0.9,
-                color,
-            });
-        }
-    }
-    grains
 }
 
 /// Consecutive frames a borrow conflict may keep the tick going: about two
@@ -309,7 +157,7 @@ enum GhostStage {
     /// of a delete that landed first is not left behind.
     Crumbling {
         started: Instant,
-        grains: Rc<Vec<Grain>>,
+        dust: Rc<Dust>,
         deletion: Deletion,
     },
 }
@@ -318,10 +166,9 @@ pub(super) struct Vanishing {
     message: HistoryMessage,
     stage: GhostStage,
     leaving: Leaving,
-    /// The row's height and the bubble (window points) when deleted.
+    /// The row (window points) when deleted.
     row: Option<Bounds<Pixels>>,
-    bubble: Option<Bounds<Pixels>>,
-    palette: Palette,
+    palette: Rc<Palette>,
 }
 
 /// Whether any ghost is on screen and moving: a waiting one shows nothing
@@ -338,7 +185,7 @@ fn animating(ghosts: &[Vanishing], now: Instant) -> bool {
 enum Phase {
     /// Deletion requested, not landed yet: the message is still whole.
     Intact,
-    /// The message (cut away, then its gap closing) is among the rows.
+    /// The message's closing gap is among the rows.
     InRows,
     /// Only dust is left, painted over the history.
     Dust,
@@ -349,6 +196,18 @@ enum Phase {
 impl Vanishing {
     fn is(&self, chat_id: ChatId, id: MessageId) -> bool {
         self.message.chat_id == chat_id && self.message.id == id
+    }
+
+    /// The message left the history, or is out of sight until its delete is
+    /// sent (`state::Withheld`).
+    fn is_gone(&self, session: Option<&qiro::state::Session>) -> bool {
+        let message = &self.message;
+        session.is_some_and(|session| {
+            session.message_deleted(message.chat_id, message.id)
+                || session
+                    .withheld
+                    .hides_message(message.chat_id, message.id, message.date)
+        })
     }
 
     fn is_waiting(&self) -> bool {
@@ -370,7 +229,7 @@ impl Vanishing {
         let t = self.elapsed(now).unwrap_or(0.);
         if t >= DUST_LIFE {
             Phase::Done
-        } else if self.row.is_some() && t < WIPE + self.collapse() {
+        } else if self.row.is_some() && t < self.collapse() {
             Phase::InRows
         } else {
             Phase::Dust
@@ -451,6 +310,9 @@ impl QiroApp {
             let Some(message) = history.messages.get(&id.0) else {
                 continue;
             };
+            if self.withholds(message) {
+                continue;
+            }
             // A second request for a message already waiting or crumbling
             // would draw a second ghost over the first.
             if vanishing.iter().any(|ghost| {
@@ -462,7 +324,7 @@ impl QiroApp {
                 .map_or((None, None), |(row, bubble)| {
                     ((row.size.height > px(0.)).then_some(row), bubble)
                 });
-            let palette = Palette {
+            let palette = Rc::new(Palette {
                 fill: Hsla::from(if message.is_outgoing {
                     super::chat_theme::accent_strong()
                 } else {
@@ -473,8 +335,11 @@ impl QiroApp {
                 } else {
                     super::chat_theme::text_bright()
                 }),
-                picture: picture_of(message),
-            };
+                photo: picture_of(message),
+                bubble: row
+                    .zip(bubble)
+                    .map(|(row, bubble)| Bounds::new(bubble.origin - row.origin, bubble.size)),
+            });
             held = true;
             vanishing.push(Vanishing {
                 message: message.clone(),
@@ -484,32 +349,48 @@ impl QiroApp {
                 },
                 leaving,
                 row,
-                bubble,
                 palette,
             });
         }
         held
     }
 
+    /// `message` is deleted and waits for its undo or its send.
+    fn withholds(&self, message: &HistoryMessage) -> bool {
+        self.session().is_some_and(|session| {
+            session
+                .withheld
+                .hides_message(message.chat_id, message.id, message.date)
+        })
+    }
+
+    /// The dissolves of the messages an undo brings back end at once.
+    /// Called while they are still withheld.
+    pub(super) fn end_withheld_vanish(&self) {
+        if let Ok(mut vanishing) = self.history.vanishing.try_borrow_mut() {
+            vanishing.retain(|ghost| !self.withholds(&ghost.message));
+        }
+    }
+
     /// Put the crumbling messages back among `messages` (oldest first)
-    /// while their gap closes; drop the finished ones.
+    /// while their gap closes; drop the finished ones and the messages a
+    /// delete that can still be undone hides.
     pub(super) fn merge_vanishing(&self, messages: &mut Vec<HistoryMessage>) {
+        // An emptied chat has no first message: it is the chat shown.
+        let chat = messages
+            .first()
+            .map(|m| m.chat_id)
+            .or_else(|| self.vanish_chat_shown());
+        if self.session().is_some_and(|s| !s.withheld.is_empty()) {
+            messages.retain(|message| !self.withholds(message));
+        }
         let now = self.vanish_now();
         self.prune_vanishing(now);
         // A borrow conflict leaves the rows as they are for this frame.
         let Ok(mut vanishing) = self.history.vanishing.try_borrow_mut() else {
             return;
         };
-        // An emptied chat has no first message: it is the chat shown.
-        let chat = messages
-            .first()
-            .map(|m| m.chat_id)
-            .or_else(|| self.vanish_chat_shown());
         let mut added = false;
-        let pulled = vanishing
-            .iter()
-            .filter(|ghost| ghost.leaving == Leaving::Pulled)
-            .count();
         for ghost in vanishing.iter_mut() {
             if Some(ghost.message.chat_id) != chat
                 || messages.iter().any(|m| m.id == ghost.message.id)
@@ -518,35 +399,20 @@ impl QiroApp {
             }
             // Missing from the rows is not deleted: a switch of topic, a
             // search or a jump leaves the message out of them too.
-            if ghost.is_waiting()
-                && !self
-                    .session()
-                    .is_some_and(|s| s.message_deleted(ghost.message.chat_id, ghost.message.id))
-            {
+            if ghost.is_waiting() && !ghost.is_gone(self.session()) {
                 continue;
             }
             if ghost.is_waiting() {
-                // A date or a service line has no bubble to be dust of.
-                let area = match ghost.leaving {
-                    Leaving::Drift => ghost.bubble.or(ghost.row),
-                    Leaving::Pulled => ghost.bubble,
-                };
-                let mut dust = area.map_or_else(Vec::new, |area| {
-                    grains(ghost.message.id.0 as u64, area, &ghost.palette)
-                });
-                if ghost.leaving == Leaving::Pulled {
-                    dust = black_hole::thin(dust, pulled);
-                }
                 let GhostStage::Waiting { deletion, .. } = ghost.stage else {
                     continue;
                 };
                 ghost.stage = GhostStage::Crumbling {
                     deletion,
                     started: now,
-                    grains: Rc::new(dust),
+                    dust: Rc::default(),
                 };
             }
-            // The row stays (cut away, then closing) until its gap is gone.
+            // The row stays, closing, until its gap is gone.
             if ghost.phase(now) == Phase::InRows {
                 messages.push(ghost.message.clone());
                 added = true;
@@ -568,10 +434,7 @@ impl QiroApp {
         vanishing.iter().any(|ghost| {
             ghost.message.chat_id == chat
                 && ghost.phase(now) != Phase::Done
-                && (!ghost.is_waiting()
-                    || self
-                        .session()
-                        .is_some_and(|s| s.message_deleted(chat, ghost.message.id)))
+                && (!ghost.is_waiting() || ghost.is_gone(self.session()))
         })
     }
 
@@ -623,7 +486,7 @@ impl QiroApp {
             .elapsed(now)
     }
 
-    /// For the history rows key: which messages crumble and how far each
+    /// For the history rows key: what is withheld, which messages crumble and how far each
     /// has got (`Phase`), not the animation's progress. The rows read that
     /// at render (`vanish_progress`), so the key only changes when a
     /// dissolve starts, moves on to dust or ends.
@@ -636,19 +499,21 @@ impl QiroApp {
         let Ok(vanishing) = self.history.vanishing.try_borrow() else {
             return Some(VANISH_BUSY);
         };
-        if vanishing.is_empty() {
+        let withheld = self.session().and_then(|s| s.withheld.rows_hash());
+        if vanishing.is_empty() && withheld.is_none() {
             return None;
         }
         let now = self.vanish_now();
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        withheld.hash(&mut hasher);
         for ghost in vanishing.iter() {
             (ghost.message.id.0, ghost.phase(now)).hash(&mut hasher);
         }
         Some(hasher.finish())
     }
 
-    /// A crumbling message's row, `t` seconds in: the message cut away
-    /// behind the front, then an empty gap closing with a half-sine ease.
+    /// A crumbling message's row, `t` seconds in: whole in the frame its
+    /// dust is made from, then an empty gap closing with a half-sine ease.
     pub(super) fn ghost_row(
         &self,
         chat_id: ChatId,
@@ -665,12 +530,18 @@ impl QiroApp {
         let Some(bounds) = ghost.row else {
             return div().into_any_element();
         };
-        if t < WIPE {
-            let area = ghost.bubble.unwrap_or(bounds);
-            let front = area.left() + area.size.width * (t / WIPE).clamp(0., 1.);
-            return CutLeft { child: row, front }.into_any_element();
+        // A date or a service line leaves no dust.
+        if let GhostStage::Crumbling { dust, .. } = &ghost.stage
+            && !dust.is_made()
+            && !super::service_row::is_service_row(&ghost.message.content)
+        {
+            return Recorded {
+                child: row,
+                dust: dust.clone(),
+            }
+            .into_any_element();
         }
-        let closing = ((t - WIPE) / ghost.collapse()).clamp(0., 1.);
+        let closing = (t / ghost.collapse()).clamp(0., 1.);
         // `anim::halfSine`.
         let eased = (closing * std::f32::consts::FRAC_PI_2).sin();
         div()
@@ -694,11 +565,7 @@ impl QiroApp {
             .iter()
             .filter(|ghost| Some(ghost.message.chat_id) == shown)
             .filter(|ghost| ghost.row.is_some())
-            .filter(|ghost| {
-                ghost
-                    .elapsed(now)
-                    .is_some_and(|t| t >= WIPE && t < WIPE + ghost.collapse())
-            })
+            .filter(|ghost| ghost.elapsed(now).is_some_and(|t| t < ghost.collapse()))
             .filter_map(|ghost| {
                 let id = ghost.message.id;
                 self.history
@@ -752,43 +619,39 @@ impl QiroApp {
         };
         // Only the shown chat's dust: another chat's would paint over rows
         // that are not its own.
-        let clouds_of = |leaving: Leaving| -> Vec<(f32, Rc<Vec<Grain>>)> {
-            vanishing
-                .iter()
-                .filter(|ghost| Some(ghost.message.chat_id) == shown && ghost.leaving == leaving)
-                .filter_map(|ghost| match &ghost.stage {
-                    GhostStage::Crumbling { grains, .. } => {
-                        Some((ghost.elapsed(now)?, grains.clone()))
-                    }
-                    GhostStage::Waiting { .. } => None,
-                })
-                .filter(|(_, grains)| !grains.is_empty())
-                .collect()
-        };
-        let clouds = clouds_of(Leaving::Drift);
-        let pulled = clouds_of(Leaving::Pulled);
-        if clouds.is_empty() && pulled.is_empty() {
+        let flying: Vec<Flying> = vanishing
+            .iter()
+            .filter(|ghost| Some(ghost.message.chat_id) == shown)
+            .filter_map(|ghost| match &ghost.stage {
+                GhostStage::Crumbling { dust, .. } => Some(Flying {
+                    t: ghost.elapsed(now)?,
+                    seed: ghost.message.id.0 as u64,
+                    leaving: ghost.leaving,
+                    palette: ghost.palette.clone(),
+                    dust: dust.clone(),
+                }),
+                GhostStage::Waiting { .. } => None,
+            })
+            .collect();
+        if flying.is_empty() {
             return None;
         }
         Some(
             canvas(
                 |_, _, _| {},
+                // Painted after the rows, in the same frame.
                 move |area, _, window, _| {
+                    dust::make(&flying, window);
+                    let pulled: Vec<_> = flying
+                        .iter()
+                        .filter_map(|ghost| Some((ghost.t, ghost.dust.grains()?)))
+                        .collect();
                     black_hole::paint(area, &pulled, window);
-                    for (t, grains) in &clouds {
-                        for grain in grains.iter() {
-                            let Some((x, y, alpha)) = grain.at(*t) else {
-                                continue;
-                            };
-                            window.paint_quad(fill(
-                                Bounds::new(
-                                    point(px(x), px(y)),
-                                    size(px(grain.size), px(grain.size)),
-                                ),
-                                grain.color.opacity(grain.color.a * alpha),
-                            ));
-                        }
-                    }
+                    let clouds: Vec<_> = flying
+                        .iter()
+                        .filter_map(|ghost| Some((ghost.t, ghost.dust.cloud()?)))
+                        .collect();
+                    dust::paint(area, &clouds, window);
                 },
             )
             .absolute()
@@ -803,12 +666,11 @@ impl QiroApp {
 #[cfg(feature = "demo-capture")]
 impl QiroApp {
     /// Give every dissolve a painted row (nothing is painted in a test) so
-    /// its row phase lasts about a second.
+    /// its row phase lasts as long as one can.
     pub(super) fn paint_vanishing_for_test(&self) {
         let area = Bounds::new(point(px(0.), px(0.)), size(px(300.), px(2000.)));
         for ghost in self.history.vanishing.borrow_mut().iter_mut() {
             ghost.row = Some(area);
-            ghost.bubble = Some(area);
         }
     }
 
@@ -883,97 +745,9 @@ impl QiroApp {
     }
 }
 
-/// Paints its child only to the right of `front` (window x): the part
-/// the crumbling front has passed is gone.
-struct CutLeft {
-    child: AnyElement,
-    front: Pixels,
-}
-
-impl Element for CutLeft {
-    type RequestLayoutState = ();
-    type PrepaintState = ();
-
-    fn id(&self) -> Option<ElementId> {
-        None
-    }
-
-    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
-        None
-    }
-
-    fn request_layout(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> (LayoutId, Self::RequestLayoutState) {
-        let child = self.child.request_layout(window, cx);
-        let style = Style {
-            size: size(relative(1.).into(), auto()),
-            ..Style::default()
-        };
-        (window.request_layout(style, [child], cx), ())
-    }
-
-    fn prepaint(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        bounds: Bounds<Pixels>,
-        _: &mut Self::RequestLayoutState,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> Self::PrepaintState {
-        // Also while prepainting: animated content reports its clip to the
-        // conversation's animation layer then (`anim_layer`).
-        window.with_content_mask(Some(self.kept(bounds)), |window| {
-            self.child.prepaint(window, cx);
-        });
-    }
-
-    fn paint(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        bounds: Bounds<Pixels>,
-        _: &mut Self::RequestLayoutState,
-        _: &mut Self::PrepaintState,
-        window: &mut Window,
-        cx: &mut App,
-    ) {
-        window.with_content_mask(Some(self.kept(bounds)), |window| {
-            self.child.paint(window, cx);
-        });
-    }
-}
-
-impl CutLeft {
-    /// What still shows: everything right of the front.
-    fn kept(&self, bounds: Bounds<Pixels>) -> ContentMask<Pixels> {
-        let right = bounds.right().max(self.front);
-        ContentMask::rect(Bounds::from_corners(
-            point(self.front, bounds.top() - px(1000.)),
-            point(right + px(1000.), bounds.bottom() + px(1000.)),
-        ))
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{
-        FADE, Grain, MAX_CONFLICT_FRAMES, MAX_GRAINS, Palette, WIPE, conflict_keeps_running, grains,
-    };
-    use gpui_kit::{Bounds, hsla, point, px, size, white};
-
-    fn palette() -> Palette {
-        Palette {
-            fill: hsla(0.6, 0.8, 0.5, 1.),
-            text: white(),
-            picture: None,
-        }
-    }
+    use super::{MAX_CONFLICT_FRAMES, conflict_keeps_running};
 
     #[test]
     fn a_leaked_borrow_stops_the_tick_after_the_bound() {
@@ -983,65 +757,5 @@ mod tests {
         }
         assert!(!conflict_keeps_running(&conflicts));
         assert!(!conflict_keeps_running(&conflicts));
-    }
-
-    #[test]
-    fn grains_cover_the_bubble_and_leave_left_to_right() {
-        let area = Bounds::new(point(px(100.), px(50.)), size(px(200.), px(40.)));
-        let grains = grains(7, area, &palette());
-        // A 1.5 pt grid, less the rounded corners.
-        let full = (200f32 / 1.5).ceil() * (40f32 / 1.5).ceil();
-        assert!(grains.len() < full as usize && grains.len() as f32 > full * 0.95);
-        assert!(
-            !grains.iter().any(|g| g.x < 101. && g.y < 51.),
-            "corner grains"
-        );
-        let first = grains.iter().find(|g| g.x < 102. && g.y > 70.).unwrap();
-        let last = grains.iter().find(|g| g.x > 297.).unwrap();
-        assert!(first.release < 0.07 && last.release > WIPE * 0.9);
-        assert!(grains.iter().any(|g| g.color == white()));
-    }
-
-    /// A zero-width or zero-height photo preview used to underflow
-    /// `width() - 1` and panic in `get_pixel`.
-    #[test]
-    fn a_zero_sized_picture_falls_back_to_the_fill() {
-        let area = Bounds::new(point(px(0.), px(0.)), size(px(60.), px(40.)));
-        for (w, h) in [(0, 0), (0, 5), (5, 0)] {
-            let palette = Palette {
-                picture: Some(image::RgbaImage::new(w, h)),
-                ..palette()
-            };
-            assert!(!grains(3, area, &palette).is_empty());
-        }
-    }
-
-    #[test]
-    fn big_bubbles_get_coarser_grains_not_more() {
-        let area = Bounds::new(point(px(0.), px(0.)), size(px(420.), px(600.)));
-        assert!(grains(1, area, &palette()).len() as f32 <= MAX_GRAINS * 1.05);
-    }
-
-    #[test]
-    fn a_grain_waits_then_eases_off_rising_and_fades() {
-        let grain = Grain {
-            x: 10.,
-            y: 10.,
-            size: 2.,
-            release: 0.2,
-            vx: 0.,
-            vy: 0.,
-            hold: 0.5,
-            color: white(),
-        };
-        assert!(grain.at(0.1).is_none());
-        let (_, y0, a0) = grain.at(0.2).unwrap();
-        assert_eq!((y0, a0), (10., 1.));
-        let (_, y1, _) = grain.at(0.4).unwrap();
-        let (_, y2, _) = grain.at(0.7).unwrap();
-        assert!(y1 < 10. && y2 < y1, "rises: {y1} {y2}");
-        let (_, _, fading) = grain.at(0.2 + 0.5 + FADE / 2.).unwrap();
-        assert!((fading - 0.5).abs() < 1e-3);
-        assert!(grain.at(0.2 + 0.5 + FADE + 0.01).is_none());
     }
 }

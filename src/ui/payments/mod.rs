@@ -15,7 +15,7 @@ use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::ids::{ChatId, MessageId};
-use qiro::lang::{keys, tr, tr_with};
+use qiro::lang::{keys, tr, tr_with, trn};
 use qiro::state::{LoginUrlRequest, Session};
 use qiro::telegram::envelope::{
     LoginUrlInfo, PaymentFormData, PaymentFormTypeData, StarSubscriptionData,
@@ -796,13 +796,12 @@ fn subscription_row(
 /// Slice `parity:bots-payment-recurring`: "100 / month" (after the star) from a
 /// `starSubscriptionPricing` (period is seconds; a month is 2_592_000).
 fn subscription_price_label(pricing: &StarSubscriptionPricing) -> String {
-    let period = match pricing.period {
-        2_592_000 => "month".to_string(),
-        604_800 => "week".to_string(),
-        p if p > 0 => format!("{}d", p / 86_400),
-        _ => "period".to_string(),
-    };
-    format!("{} / {}", pricing.star_count, period)
+    let cost = pricing.star_count.to_string();
+    match pricing.period {
+        2_592_000 => tr_with(keys::PREMIUM_GIFT_PER, &[("cost", &cost)]),
+        p if p >= 86_400 => format!("{cost} / {}", trn(keys::DAYS_TINY, p / 86_400)),
+        _ => cost,
+    }
 }
 
 crate::ui::shell::register_dialogs! {

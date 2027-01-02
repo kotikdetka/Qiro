@@ -168,11 +168,20 @@ pub enum ProfileMenuEntry {
     },
     Monetization,
     StoryArchive,
+    /// Your own profile: a new story, then the drafts once there are any.
+    PostStory,
+    StoryDrafts,
     Manage(ManageLabel),
     SetPersonalChannel,
     ViewDiscussion,
     DirectMessages,
     Export,
+    /// Qiro: the deleted messages and earlier versions kept of the chat.
+    KeptHistory,
+    /// Qiro: whether Ghost hides reading in this chat (`excepted`: not here).
+    GhostRead {
+        excepted: bool,
+    },
     /// "Disable Sharing" while sharing is on, "Enable Sharing" after.
     ToggleSharing {
         disabled: bool,
@@ -206,11 +215,17 @@ pub struct MenuFacts {
     pub is_owner: bool,
     pub can_view_revenue: bool,
     pub can_edit_stories: bool,
+    /// You have story drafts of your own (`HasDraftsForPeer`).
+    pub has_story_drafts: bool,
     pub can_manage: bool,
     pub can_set_personal_channel: bool,
     pub has_discussion: bool,
     pub direct_messages_admin: bool,
     pub exportable: bool,
+    /// Deleted messages or earlier versions are kept (`HistoryPrefs`).
+    pub keeps_history: bool,
+    /// `Some(excepted)` while Ghost may hide reading in the chat.
+    pub ghost_read: Option<bool>,
     /// `Some(protected)` for a private chat whose sharing can be toggled.
     pub sharing_disabled: Option<bool>,
     /// The chat is in the chat list and the account has folders.
@@ -257,11 +272,10 @@ pub fn profile_menu_entries(facts: &MenuFacts) -> Vec<ProfileMenuEntry> {
         BoostChat { group: !channel },
     );
     push(channel_like && facts.can_view_revenue, Monetization);
-    // mokaGram: your own profile's More opens your story archive too.
-    push(
-        (channel_like || (kind.is_user() && facts.is_self)) && facts.can_edit_stories,
-        StoryArchive,
-    );
+    // Your own archive is a row of the page itself.
+    push(channel_like && facts.can_edit_stories, StoryArchive);
+    push(facts.is_self, PostStory);
+    push(facts.is_self && facts.has_story_drafts, StoryDrafts);
     push(
         facts.can_manage,
         Manage(match kind {
@@ -277,6 +291,10 @@ pub fn profile_menu_entries(facts: &MenuFacts) -> Vec<ProfileMenuEntry> {
     push(channel && facts.has_discussion, ViewDiscussion);
     push(channel && facts.direct_messages_admin, DirectMessages);
     push(facts.exportable, Export);
+    push(facts.keeps_history, KeptHistory);
+    if let Some(excepted) = facts.ghost_read {
+        push(true, GhostRead { excepted });
+    }
     if let Some(disabled) = facts.sharing_disabled.filter(|_| user && !kind.is_bot()) {
         push(true, ToggleSharing { disabled });
     }

@@ -18,5 +18,6 @@ impl QiroApp {
         self.settle_profile_op(cx);
         self.settle_group_edit_box(cx);
         self.settle_group_upgrade(cx);
+        self.settle_removals(cx);
     }
 }

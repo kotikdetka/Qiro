@@ -8,27 +8,15 @@
 use super::app::QiroApp;
 use crate::ui::status_note::StatusNote;
 use gpui_kit::component::button::*;
-use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::*;
 use gpui_kit::*;
-use qiro::gift_manage::{GiftFlow, GiftManageState};
+use qiro::gift_manage::GiftManageState;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::premium_hub::gift_view::GiftForm;
 use qiro::premium_hub::group_digits;
-use qiro::state::Session;
 
 pub(super) fn stars(n: i64) -> String {
     tr_with(keys::Q_MONEY_STARS_4, &[("group_digits", &group_digits(n))])
-}
-
-pub(super) fn panel(cx: &App) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap_2()
-        .p_2()
-        .rounded(px(16.))
-        .bg(cx.theme().secondary)
 }
 
 pub(super) fn hint(text: impl Into<SharedString>, cx: &App) -> Div {
@@ -47,30 +35,6 @@ impl QiroApp {
                 .as_mut()
                 .map(|s| &mut s.payments.gifts_manage)
         }
-    }
-
-    /// Show `flow` (or close the open one) and prefill its input.
-    pub(super) fn set_gift_flow(
-        &mut self,
-        flow: Option<GiftFlow>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let name = match (&flow, self.session()) {
-            (Some(GiftFlow::RenameCollection(id, _)), Some(s)) => s
-                .payments
-                .gifts_manage
-                .collection(*id)
-                .map(|c| c.name.clone()),
-            _ => None,
-        };
-        self.payments.gift_collection_input.update(cx, |input, cx| {
-            input.set_value(name.unwrap_or_default(), window, cx)
-        });
-        if let Some(manage) = self.gift_manage_mut() {
-            manage.flow = flow;
-        }
-        cx.notify();
     }
 
     /// Show `form` in the open gift's panel (or close the open one) and
@@ -106,28 +70,6 @@ impl QiroApp {
         self.set_note(StatusNote::error(text));
     }
 
-    fn retry_gift_collections(&mut self, cx: &mut Context<Self>) {
-        let sent = self
-            .live
-            .as_mut()
-            .map(|live| live.driver.retry_gift_collections());
-        if let Some(Err(_)) = sent {
-            self.note_gift_refused(tr(keys::Q_MONEY_COULD_NOT_LOAD_THE_COLLECTIONS));
-        }
-        cx.notify();
-    }
-
-    fn pick_gift_collection(&mut self, id: i32, cx: &mut Context<Self>) {
-        let sent = self
-            .live
-            .as_mut()
-            .map(|live| live.driver.select_gift_collection(id));
-        if let Some(Err(_)) = sent {
-            self.note_gift_refused(tr(keys::Q_MONEY_COULD_NOT_OPEN_THE_COLLECTION));
-        }
-        cx.notify();
-    }
-
     pub(super) fn pin_received_gift(&mut self, id: &str, pinned: bool, cx: &mut Context<Self>) {
         let sent = self
             .live
@@ -135,6 +77,8 @@ impl QiroApp {
             .map(|live| live.driver.set_gift_pinned(id, pinned));
         if let Some(Err(_)) = sent {
             self.note_gift_refused(tr(keys::Q_MONEY_COULD_NOT_CHANGE_THE_PINNED));
+        } else if pinned {
+            self.set_note(StatusNote::info(tr(keys::GIFT_PINNED_DONE)));
         }
         cx.notify();
     }
@@ -187,23 +131,6 @@ impl QiroApp {
         cx.notify();
     }
 
-    fn submit_collection_name(&mut self, rename: Option<i32>, cx: &mut Context<Self>) {
-        let name = self
-            .payments
-            .gift_collection_input
-            .read(cx)
-            .value()
-            .to_string();
-        let sent = self.live.as_mut().map(|live| match rename {
-            Some(id) => live.driver.rename_gift_collection(id, &name),
-            None => live.driver.create_gift_collection(&name),
-        });
-        if let Some(Err(_)) = sent {
-            self.note_gift_refused(tr(keys::Q_MONEY_COULD_NOT_SAVE_THE_COLLECTION));
-        }
-        cx.notify();
-    }
-
     /// "Delete Gift": tdesktop's confirm box (`AddDeleteGiftMenuButton`).
     pub(super) fn ask_delete_gift(
         &mut self,
@@ -250,214 +177,4 @@ impl QiroApp {
         }
         cx.notify();
     }
-
-    fn confirm_delete_collection(&mut self, id: i32, cx: &mut Context<Self>) {
-        let sent = self
-            .live
-            .as_mut()
-            .map(|live| live.driver.delete_gift_collection(id));
-        if let Some(Err(_)) = sent {
-            self.note_gift_refused(tr(keys::Q_MONEY_COULD_NOT_DELETE_THE_COLLECTION));
-        }
-        cx.notify();
-    }
-}
-
-/// The tabs above the gifts grid: All gifts and one per collection, plus the
-/// owner's "New" button and the open collection's rename and delete.
-pub(super) fn gift_collection_tabs(
-    session: &Session,
-    mine: bool,
-    name_input: &Entity<InputState>,
-    cx: &mut Context<QiroApp>,
-) -> AnyElement {
-    let manage = &session.payments.gifts_manage;
-    let busy = session.payments.hub.received.op.is_mutating();
-    if !manage.shows_collection_tabs(mine) {
-        return div().into_any_element();
-    }
-    let active = manage.active_collection;
-    let mut tabs = div().flex().flex_wrap().gap_1();
-    tabs = tabs.child(
-        Button::new("gift-collection-all")
-            .label(tr(keys::GIFT_COLLECTION_ALL))
-            .small()
-            .selected(active == 0)
-            .on_click(cx.listener(|this, _, _, cx| this.pick_gift_collection(0, cx))),
-    );
-    for collection in manage.collections() {
-        let id = collection.id;
-        let tab = Button::new(format!("gift-collection-{id}"))
-            .label(format!("{} ({})", collection.name, collection.gift_count))
-            .small()
-            .selected(active == id)
-            .on_click(cx.listener(move |this, _, _, cx| this.pick_gift_collection(id, cx)));
-        tabs = tabs.child(if mine && !busy {
-            super::gift_extras::draggable_collection(id, collection.name.clone(), tab, cx)
-        } else {
-            tab.into_any_element()
-        });
-    }
-    if manage.collections_fetch.is_failed() {
-        tabs = tabs.child(
-            Button::new("gift-collection-retry")
-                .label(format!(
-                    "{} {}",
-                    tr(keys::Q_MONEY_COULD_NOT_LOAD_THE_COLLECTIONS),
-                    tr(keys::BOT_DOWNLOAD_RETRY)
-                ))
-                .small()
-                .ghost()
-                .on_click(cx.listener(|this, _, _, cx| this.retry_gift_collections(cx))),
-        );
-    }
-    let can_add = (manage.collections().len() as i64) < manage.limits.collections();
-    if mine && can_add {
-        tabs = tabs.child(
-            Button::new("gift-collection-new")
-                .label(tr(keys::Q_MONEY_NEW_COLLECTION))
-                .small()
-                .ghost()
-                .disabled(busy)
-                .on_click(cx.listener(|this, _, window, cx| {
-                    this.set_gift_flow(
-                        Some(GiftFlow::NewCollection(Default::default())),
-                        window,
-                        cx,
-                    )
-                })),
-        );
-    }
-    let mut col = div().flex().flex_col().gap_2().child(tabs);
-    if mine && active != 0 && manage.flow.is_none() {
-        col = col.child(
-            div()
-                .flex()
-                .gap_1()
-                .child(
-                    Button::new("gift-collection-rename")
-                        .label(tr(keys::Q_MONEY_RENAME))
-                        .small()
-                        .ghost()
-                        .disabled(busy)
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.set_gift_flow(
-                                Some(GiftFlow::RenameCollection(active, Default::default())),
-                                window,
-                                cx,
-                            )
-                        })),
-                )
-                .child(
-                    Button::new("gift-collection-delete")
-                        .label(tr(keys::GIFT_COLLECTION_DELETE))
-                        .small()
-                        .ghost()
-                        .disabled(busy)
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.set_gift_flow(
-                                Some(GiftFlow::DeleteCollection(active, Default::default())),
-                                window,
-                                cx,
-                            )
-                        })),
-                ),
-        );
-    }
-    match &manage.flow {
-        Some(GiftFlow::NewCollection(_)) => {
-            col = col.child(collection_name_form(None, busy, name_input, cx));
-        }
-        Some(GiftFlow::RenameCollection(id, _)) => {
-            col = col.child(collection_name_form(Some(*id), busy, name_input, cx));
-        }
-        Some(GiftFlow::DeleteCollection(id, _)) => {
-            let id = *id;
-            let name = manage
-                .collection(id)
-                .map(|c| c.name.clone())
-                .unwrap_or_default();
-            col = col.child(
-                panel(cx)
-                    .child(div().text_sm().child(tr_with(
-                        keys::Q_LEFTOVERS_DELETE_COLLECTION_SURE,
-                        &[("name", &name.to_string())],
-                    )))
-                    .child(
-                        div()
-                            .flex()
-                            .gap_2()
-                            .child(
-                                Button::new("gift-collection-delete-yes")
-                                    .label(tr(keys::GIFT_COLLECTION_DELETE_BUTTON))
-                                    .danger()
-                                    .disabled(busy)
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.confirm_delete_collection(id, cx)
-                                    })),
-                            )
-                            .child(
-                                Button::new("gift-collection-delete-no")
-                                    .label(tr(keys::Q_MONEY_KEEP))
-                                    .ghost()
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.set_gift_flow(None, window, cx)
-                                    })),
-                            ),
-                    ),
-            );
-        }
-        _ => {}
-    }
-    if mine && !can_add {
-        col = col.child(hint(
-            tr_with(
-                keys::Q_MONEY_YOU_CAN_HAVE_UP_TO,
-                &[("collections", &(manage.limits.collections()).to_string())],
-            ),
-            cx,
-        ));
-    }
-    col.into_any_element()
-}
-
-fn collection_name_form(
-    rename: Option<i32>,
-    busy: bool,
-    name_input: &Entity<InputState>,
-    cx: &mut Context<QiroApp>,
-) -> impl IntoElement {
-    panel(cx)
-        .child(div().text_sm().child(if rename.is_some() {
-            tr(keys::Q_MONEY_RENAME_THE_COLLECTION)
-        } else {
-            tr(keys::Q_MONEY_NAME_THE_NEW_COLLECTION)
-        }))
-        .child(Input::new(name_input).aria_label(tr(keys::Q_MONEY_COLLECTION_NAME)))
-        .child(hint(tr(keys::Q_MONEY_UP_TO_12_CHARACTERS_ADD), cx))
-        .child(
-            div()
-                .flex()
-                .gap_2()
-                .child(
-                    Button::new("gift-collection-save")
-                        .label(if rename.is_some() {
-                            tr(keys::SETTINGS_SAVE)
-                        } else {
-                            tr(keys::GIFT_COLLECTION_NEW_CREATE)
-                        })
-                        .disabled(busy)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.submit_collection_name(rename, cx)
-                        })),
-                )
-                .child(
-                    Button::new("gift-collection-cancel")
-                        .label(tr(keys::CANCEL))
-                        .ghost()
-                        .on_click(
-                            cx.listener(|this, _, window, cx| this.set_gift_flow(None, window, cx)),
-                        ),
-                ),
-        )
 }

@@ -10,7 +10,6 @@
 "lng_manage_messages_ttl_after_custom" = "Custom";
 "lng_weeks#one" = "{count} week";
 "lng_weeks#other" = "{count} weeks";
-"qro_emoji_status_collectibles" = "Collectibles";
 "qro_emoji_status_search" = "Search emoji statuses";
 "qro_emoji_status_selector" = "Emoji status";
 "qro_emoji_status_time_picker" = "Status duration";

@@ -5,17 +5,18 @@
 use super::GroupEditBox;
 use crate::ui::app::QiroApp;
 use crate::ui::message_text::kit_avatar_element;
-use crate::ui::profile_photo_sources::{ChosenPhoto, PhotoPreview, PhotoTarget, SourceMode};
+use crate::ui::profile_photo_sources::{
+    ChosenPhoto, PhotoPreview, PhotoTarget, photo_sources_menu,
+};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
-use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
+use gpui_kit::component::menu::DropdownMenu;
 use gpui_kit::component::*;
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use qiro::lang::{keys, tr};
 use qiro::local_path::sandboxed_display_path;
 
-pub(in crate::ui) const PHOTO_PX: f32 = 76.0;
+pub(in crate::ui) const PHOTO_PX: f32 = 72.0;
 
 impl QiroApp {
     pub(super) fn group_edit_photo(
@@ -40,15 +41,14 @@ impl QiroApp {
             edit.photo.as_ref(),
             fallback,
             PhotoTarget::Chat(chat_id),
-            edit.photo_note.clone(),
-            true,
+            None,
             cx,
         )
     }
 
-    /// The round photo button with its change badge and sources menu, for
+    /// The round photo button with its sources menu, for
     /// the Edit box and the New Group / New Channel box. `fallback` shows
-    /// until a source made a photo; `badge` adds the camera mark.
+    /// until a source made a photo; the pointer brings up the camera.
     pub(in crate::ui) fn chat_photo_button(
         &self,
         id: &'static str,
@@ -56,7 +56,6 @@ impl QiroApp {
         fallback: AnyElement,
         target: PhotoTarget,
         note: Option<String>,
-        badge: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let picture = match chosen.and_then(|photo| photo.preview.clone()) {
@@ -101,81 +100,31 @@ impl QiroApp {
             .accessibility_label(tr(keys::PROFILE_SET_PHOTO_BUTTON))
             .child(
                 div()
+                    .group("edit-photo")
                     .relative()
                     .size(px(PHOTO_PX))
                     .child(picture)
-                    // tdesktop's change-photo badge: the photo is a button.
-                    .when(badge, |picture| {
-                        picture.child(
-                            div()
-                                .absolute()
-                                .right_0()
-                                .bottom_0()
-                                .size(px(26.))
-                                .rounded_full()
-                                .bg(cx.theme().primary)
-                                .border_2()
-                                .border_color(cx.theme().background)
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .child(
-                                    Icon::new(IconName::Camera)
-                                        .size(px(14.))
-                                        .text_color(cx.theme().primary_foreground),
-                                ),
-                        )
-                    }),
+                    // tdesktop `UserpicButton::paintEvent`: the pointer
+                    // dims the photo under a camera.
+                    .child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .rounded_full()
+                            .bg(gpui_kit::black().opacity(0.4))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .opacity(0.)
+                            .group_hover("edit-photo", |cover| cover.opacity(1.))
+                            .child(
+                                Icon::new(IconName::Camera)
+                                    .size(px(28.))
+                                    .text_color(gpui_kit::white()),
+                            ),
+                    ),
             )
-            .dropdown_menu(move |menu, _, cx| {
-                // Built when the menu opens, like tdesktop's: "From
-                // clipboard" shows only while the clipboard holds an image.
-                let pasteable = crate::ui::photo_editor_profile::clipboard_image(cx).is_some();
-                let item = |label: &str,
-                            icon: IconName,
-                            action: fn(
-                    &mut QiroApp,
-                    PhotoTarget,
-                    &mut Window,
-                    &mut Context<QiroApp>,
-                )| {
-                    let owner = owner.clone();
-                    PopupMenuItem::new(label.to_string()).icon(icon).on_click(
-                        move |_, window, cx| {
-                            let _ = owner.update(cx, |this, cx| action(this, target, window, cx));
-                        },
-                    )
-                };
-                let menu = menu
-                    .item(item(
-                        tr(keys::ATTACH_PHOTO_OR_VIDEO),
-                        IconName::Image,
-                        |this, target, window, cx| this.choose_photo_or_video(target, window, cx),
-                    ))
-                    .item(item(
-                        tr(keys::Q_PEOPLE_CAMERA),
-                        IconName::Camera,
-                        |this, _, window, cx| {
-                            this.open_photo_source(SourceMode::Camera, window, cx)
-                        },
-                    ));
-                let menu = if pasteable {
-                    menu.item(item(
-                        tr(keys::PROFILE_PHOTO_FROM_CLIPBOARD),
-                        IconName::Copy,
-                        |this, target, window, cx| {
-                            this.paste_photo_from_clipboard(target, window, cx)
-                        },
-                    ))
-                } else {
-                    menu
-                };
-                menu.item(item(
-                    tr(keys::Q_PEOPLE_USE_AN_EMOJI),
-                    IconName::FaceSlightlySmiling,
-                    |this, _, window, cx| this.open_photo_source(SourceMode::Emoji, window, cx),
-                ))
-            });
+            .dropdown_menu(move |menu, _, cx| photo_sources_menu(menu, &owner, target, cx));
         let note = note.map(|text| {
             div()
                 .text_size(px(13.))

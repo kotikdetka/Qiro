@@ -284,8 +284,7 @@ impl QiroApp {
                             );
                         }
                         if let [_, _, ..] = ids.as_slice() {
-                            this.delete_messages(confirm.chat_id, &ids, confirm.revoke);
-                            cx.notify();
+                            this.delete_selection(confirm.chat_id, &ids, confirm.revoke, cx);
                         } else {
                             this.confirm_delete(confirm, cx);
                         }

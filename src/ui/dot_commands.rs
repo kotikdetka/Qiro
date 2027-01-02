@@ -147,6 +147,15 @@ impl QiroApp {
         let Some(live) = self.live.as_mut() else {
             return Done::Failed;
         };
+        let undo = match (&command, sender, peer, reply) {
+            (DotCommand::Ban, Some(user), None, _) => {
+                Some(super::undo::restricted_note(chat_id, user, true, None))
+            }
+            (DotCommand::Unpin, _, _, Some(id)) => {
+                Some(super::undo::unpinned_note(chat_id, vec![id]))
+            }
+            _ => None,
+        };
         let driver = &mut live.driver;
         let ok = match command {
             DotCommand::Mute(secs) => driver
@@ -199,6 +208,13 @@ impl QiroApp {
             }
             DotCommand::Calc(_) | DotCommand::Del(_) | DotCommand::Id => false,
         };
-        if ok { Done::Ran } else { Done::Failed }
+        match (ok, undo) {
+            (true, Some(note)) => {
+                self.set_note(note);
+                Done::Quiet
+            }
+            (true, None) => Done::Ran,
+            (false, _) => Done::Failed,
+        }
     }
 }

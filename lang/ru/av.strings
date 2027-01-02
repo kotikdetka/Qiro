@@ -15,7 +15,6 @@
 "qro_av_chat_2" = "Чат";
 "qro_av_chat_is_turned_off_in" = "Чат в этом голосовом чате отключён.";
 "qro_av_check_again" = "Проверить снова";
-"qro_av_choose_video" = "Выбрать видео";
 "qro_av_close_media_viewer" = "Закрыть просмотр медиа";
 "qro_av_close_player" = "Закрыть плеер";
 "qro_av_connection_lost_click_to_rejoin" = "Связь потеряна. Нажмите, чтобы вернуться.";
@@ -248,7 +247,6 @@
 "qro_av_unmuting_participant" = "Включение микрофона участника…";
 "qro_av_unpin" = "Открепить";
 "qro_av_unpin_album" = "Открепить альбом";
-"qro_av_unpinning_album" = "Открепление альбома…";
 "qro_av_updating_your_start_notification" = "Обновление уведомления о начале…";
 "qro_av_user" = "Пользователь {user_id}";
 "qro_av_video_controls" = "Управление видео";

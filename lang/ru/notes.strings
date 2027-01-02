@@ -96,7 +96,6 @@
 "qro_notes_failed_story_albums" = "Не удалось загрузить альбомы историй.";
 "qro_notes_failed_chat_page_stories" = "Не удалось загрузить истории.";
 "qro_notes_failed_archived_stories" = "Не удалось загрузить архивные истории.";
-"qro_notes_failed_album_stories" = "Не удалось загрузить истории альбома.";
 "qro_notes_failed_translate" = "Не удалось перевести текст.";
 "qro_notes_failed_set_wallpaper" = "Не удалось установить обои.";
 "qro_notes_failed_save_folder" = "Не удалось сохранить папку.";

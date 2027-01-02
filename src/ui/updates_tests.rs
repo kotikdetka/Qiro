@@ -31,7 +31,7 @@ fn release() -> ReleaseInfo {
     }
 }
 
-/// Neither the 4-hour timer nor the Check button may replace "Updated to
+/// Neither the timer nor the Check button may replace "Updated to
 /// Qiro X": the changelog is acknowledged by the user, not by a check.
 #[gpui_kit::test]
 fn a_check_leaves_the_updated_notice_for_the_user(cx: &mut TestAppContext) {
@@ -46,7 +46,7 @@ fn a_check_leaves_the_updated_notice_for_the_user(cx: &mut TestAppContext) {
     });
 }
 
-/// The 4-hour timer must not replace a failed install: the button owns it.
+/// The timer must not replace a failed install: the button owns it.
 #[gpui_kit::test]
 fn the_timer_leaves_a_failed_install_for_the_button(cx: &mut TestAppContext) {
     let (app, mut vcx) = new_app(cx);
@@ -96,7 +96,7 @@ fn a_quit_that_never_lands_ends_in_install_failed(cx: &mut TestAppContext) {
 }
 
 /// Sweep r4-12 round 4: a release whose download fails for good (a bad
-/// checksum) is not stuck: on the 4-hour timer a fresh check runs and finds
+/// checksum) is not stuck: on the timer a fresh check runs and finds
 /// the release that fixes it.
 #[gpui_kit::test]
 fn the_timer_finds_a_newer_release_after_a_failed_download(cx: &mut TestAppContext) {
@@ -154,5 +154,30 @@ fn a_failed_recheck_keeps_the_release_of_a_failed_download(cx: &mut TestAppConte
             matches!(&app.preferences.update_state, UpdateState::DownloadFailed(r, _) if r.version == release().version),
             "the kept release stays"
         );
+    });
+}
+
+/// A failed check is not left alone until the next hourly look.
+#[gpui_kit::test]
+fn a_failed_check_is_tried_again_in_minutes(cx: &mut TestAppContext) {
+    let _forced = qiro::update_install::force_answers();
+    let (app, mut vcx) = new_app(cx);
+    qiro::update_install::force_self_update_available(Some(Err(
+        qiro::update_install::Unavailable::PackageManager,
+    )));
+    qiro::updater::force_check_failure(Some("offline"));
+    app.update(&mut vcx, |app, cx| {
+        app.preferences.update_state = UpdateState::Idle;
+        app.start_update_checks(cx);
+    });
+    vcx.run_until_parked();
+    qiro::updater::force_latest_release(Some(release()));
+    vcx.executor().advance_clock(super::RECHECK_FAILED);
+    vcx.run_until_parked();
+    app.update(&mut vcx, |app, _| {
+        assert!(matches!(
+            app.preferences.update_state,
+            UpdateState::Available(_)
+        ));
     });
 }

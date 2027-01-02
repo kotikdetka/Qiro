@@ -4,6 +4,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::QiroApp;
+use crate::ui::profile_photo_sources::{PhotoTarget, photo_sources_menu};
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{Transition, transition};
 use gpui_kit::component::button::*;
@@ -53,7 +54,7 @@ impl RenderOnce for AvatarCamera {
             .tooltip(tr(keys::PROFILE_SET_PHOTO_BUTTON))
             .accessibility_label(tr(keys::PROFILE_SET_PHOTO_BUTTON))
             .dropdown_menu(move |menu, _, cx| {
-                super::account::photo_sources_menu(menu, owner.clone(), cx)
+                photo_sources_menu(menu, &owner, PhotoTarget::Profile, cx)
             });
         div()
             .id("settings-profile-avatar")

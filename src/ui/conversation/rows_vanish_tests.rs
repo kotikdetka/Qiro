@@ -33,7 +33,7 @@ fn a_dissolve_runs_and_ends_in_a_pane_without_rows(cx: &mut TestAppContext) {
     });
     frames(vcx);
     let (_, first) = app.read_with(vcx, |app, _| app.vanishing_state_for_test());
-    // 1.2 s on: the row phase (1.05 s) is over, the dust (2 s) still flies.
+    // 1.2 s on: the row phase (0.6 s) is over, the dust (2.35 s) still flies.
     app.update(vcx, |app, cx| {
         app.advance_vanish_clock(1.2);
         cx.notify();

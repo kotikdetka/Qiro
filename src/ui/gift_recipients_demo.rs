@@ -3,7 +3,8 @@
 //! yesterday and one has it tomorrow. `ready-birthday-gift-one`: only one
 //! celebrates today, so the card opens the gift picker for them
 //! (injected, no live Telegram). `ready-gift-send`: the gift picker with
-//! Premium lengths and gifts for sale (`QIRO_DEMO_GIFT=1` opens the first).
+//! Premium lengths and gifts for sale (`QIRO_DEMO_GIFT=<id>|premium` opens one,
+//! `QIRO_DEMO_GIFT_TO=self` gives to oneself).
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
@@ -11,7 +12,9 @@ use super::demo::{demo_file_json, demo_media_allowlist, seed_ready_chats_session
 use super::screenshot_demo::{DemoSpec, register_demos};
 use gpui_kit::{Context, Window};
 use qiro::diagnostics::{DiagnosticSink, MemorySink};
-use qiro::gift_manage::{GiftListFetch, parse_available_gifts, parse_premium_gift_options};
+use qiro::gift_manage::{
+    GiftListFetch, GiftTab, SendPick, parse_available_gifts, parse_premium_gift_options,
+};
 use qiro::local_time::{civil_local, now_unix};
 use qiro::premium_hub::StarAmount;
 use qiro::state::Session;
@@ -40,7 +43,8 @@ register_demos![
 
 impl QiroApp {
     fn demo_gift_send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_send_gift_to_user(ADA, window, cx);
+        let to = std::env::var("QIRO_DEMO_GIFT_TO").unwrap_or_default();
+        self.open_send_gift_to_user(if to == "self" { ME } else { ADA }, window, cx);
         let sticker = |id: i32, name: &str| {
             let path = demo_media_allowlist().join(name);
             let file = demo_file_json(id, &path.to_string_lossy(), true);
@@ -61,8 +65,17 @@ impl QiroApp {
             .map(|id| {
                 let sticker = sticker(881, "demo-sticker.tgs");
                 let stars = 25 * id;
+                // The third is limited, the fourth sold out, the fifth for
+                // Premium; the fourth and the sixth have resale tiles.
+                let supply = match id {
+                    3 | 5 => r#","overall_limits":{"total_count":5000,"remaining_count":1800}"#,
+                    4 => r#","overall_limits":{"total_count":5000,"remaining_count":0}"#,
+                    _ => "",
+                };
+                let premium = id == 5;
+                let resale = if id == 4 || id == 6 { 12 } else { 0 };
                 format!(
-                    r#"{{"gift":{{"id":"{id}","star_count":{stars},"upgrade_star_count":25,"sticker":{sticker}}}}}"#
+                    r#"{{"gift":{{"id":"{id}","star_count":{stars},"default_sell_star_count":{stars},"upgrade_star_count":25,"is_premium":{premium},"sticker":{sticker}{supply}}},"resale_count":{resale},"min_resale_star_count":700}}"#
                 )
             })
             .collect();
@@ -82,8 +95,25 @@ impl QiroApp {
         let send = &mut session.payments.gifts_manage.send;
         send.set_premium_fetch(GiftListFetch::Answered(premium));
         send.set_gifts_fetch(GiftListFetch::Answered(gifts));
-        if std::env::var_os("QIRO_DEMO_GIFT").is_some() {
-            send.select(Some(1));
+        if std::env::var("QIRO_DEMO_GIFT_TAB").is_ok_and(|tab| tab == "my") {
+            let gifts = super::gift_collections_demo::collectibles(ME);
+            let files = gifts.iter().flat_map(|gift| &gift.gift.files);
+            for file in files {
+                session.media.files.insert(file.clone());
+            }
+            if let Some(mine) = send.mine_mut() {
+                mine.items = gifts;
+            }
+            send.set_tab(GiftTab::My);
+        }
+        session.payments.gift_text_length_max = Some(255);
+        let pick = match std::env::var("QIRO_DEMO_GIFT").as_deref() {
+            Ok("premium") => Some(SendPick::Premium(6)),
+            Ok(gift) => gift.parse().ok().map(SendPick::Gift),
+            Err(_) => None,
+        };
+        if let Some(pick) = pick {
+            send.set_pick(Some(pick));
             session.payments.hub.balance = Some(StarAmount {
                 stars: 750,
                 nanos: 0,

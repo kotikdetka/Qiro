@@ -201,3 +201,69 @@ fn schedule_step(glider: WheelGlider, since: Instant, apply: ApplyStep, window: 
         }
     });
 }
+
+/// A strip under a still pointer waits this long after the page's last notch.
+const PAGE_WHEEL_REST: Duration = Duration::from_millis(1000);
+/// A strip the pointer was moved onto waits only this long.
+const PAGE_WHEEL_GRACE: Duration = Duration::from_millis(250);
+
+/// Whose the mouse wheel is over a strip that scrolls sideways. A page that
+/// is being scrolled slides strips under the pointer: the wheel stays the
+/// page's until it rests, so the page does not stop at the strip.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct PageWheel {
+    /// The last notch no strip took.
+    paged_at: Option<Instant>,
+    pointer: Point<Pixels>,
+    aim: Aim,
+    by_strip: bool,
+}
+
+/// What the pointer's last move ended on.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Aim {
+    /// Moved since the last notch.
+    #[default]
+    Moved,
+    Strip,
+    Page,
+}
+
+impl PageWheel {
+    /// A notch arrives with the pointer at `pointer`.
+    pub(crate) fn turned(&mut self, pointer: Point<Pixels>) {
+        if pointer != self.pointer {
+            self.pointer = pointer;
+            self.aim = Aim::Moved;
+        }
+        self.by_strip = false;
+    }
+
+    /// Whether the notch over a strip is still the page's.
+    pub(crate) fn is_pages(&mut self, now: Instant) -> bool {
+        if self.aim == Aim::Moved {
+            self.aim = Aim::Strip;
+        }
+        let rest = if self.aim == Aim::Strip {
+            PAGE_WHEEL_GRACE
+        } else {
+            PAGE_WHEEL_REST
+        };
+        self.paged_at
+            .is_some_and(|at| now.saturating_duration_since(at) < rest)
+    }
+
+    pub(crate) fn strip_took(&mut self) {
+        self.by_strip = true;
+    }
+
+    /// The notch went through every listener.
+    pub(crate) fn settle(&mut self, now: Instant) {
+        if self.aim == Aim::Moved {
+            self.aim = Aim::Page;
+        }
+        if !self.by_strip {
+            self.paged_at = Some(now);
+        }
+    }
+}

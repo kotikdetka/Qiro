@@ -319,7 +319,7 @@ impl QiroApp {
                     .occlude()
                     .absolute()
                     .inset_0()
-                    .bg(gpui_kit::black())
+                    .bg(self.viewer_backdrop())
                     .on_mouse_move(cx.listener(|this, _: &MouseMoveEvent, _, cx| {
                         this.viewer_note_pointer(false, cx);
                     }))
@@ -344,6 +344,16 @@ impl QiroApp {
             .children(layer)
             .child(chrome)
             .into_any_element()
+    }
+
+    /// Telegram Desktop's `mediaviewBg`, more see-through so the chat shows
+    /// behind; plain black (`mediaviewVideoBg`) only on the full screen.
+    pub(super) fn viewer_backdrop(&self) -> Hsla {
+        if self.viewer.extra.video_fullscreen.is_on() {
+            gpui_kit::black()
+        } else {
+            gpui_kit::rgba(0x222222c7).into()
+        }
     }
 
     /// Point the video layer at the current clip and geometry (created on

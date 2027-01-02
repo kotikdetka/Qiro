@@ -5,7 +5,7 @@ use super::app::QiroApp;
 use super::*;
 use crate::ui::status_note::StatusNote;
 use crate::ui::stories_state::{ManageCall, ManageKind, PanelKind, ViewerPanel};
-use crate::ui::story_page::{AlbumDelete, AlbumView, PageWait};
+use crate::ui::story_page::PageWait;
 use crate::ui::user_error::{user_error_doing, user_error_for};
 use gpui_kit::component::button::*;
 use gpui_kit::component::input::Textarea;
@@ -16,7 +16,6 @@ use gpui_kit::*;
 use qiro::connect::LiveConnect;
 use qiro::ids::ChatId;
 use qiro::lang::{keys, tr, tr_with, trn_with};
-use qiro::story_album_picker::AlbumPickerTarget;
 use qiro::story_composer::StoryPrivacy;
 use qiro::story_page::StoryPageOpState;
 use qiro::telegram::envelope::StoryAreaKind;
@@ -105,80 +104,13 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// Phase 9.7: open one album — the story grid loads via
-    /// `getStoryAlbumStories` (offset = already-cached ids so reopening
-    /// after a mutation refetches).
-    pub(in crate::ui) fn open_story_album(
-        &mut self,
-        album_id: i32,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let chat_id = match self.stories.page.as_mut() {
-            Some(page) => {
-                page.view = AlbumView::album(album_id);
-                page.chat_id
-            }
-            None => return,
-        };
-        let name = self
-            .session()
-            .and_then(|s| s.stories.albums.get(&chat_id.0))
-            .and_then(|albums| albums.iter().find(|a| a.id == album_id))
-            .map(|a| a.name.clone())
-            .unwrap_or_default();
-        if let Some(page) = self.stories.page.as_mut() {
-            page.rename_input.update(cx, |input, cx| {
-                input.set_value(&name, window, cx);
-            });
-        }
-        let offset = self
-            .session()
-            .and_then(|s| s.stories.album_stories.get(&(chat_id.0, album_id)))
-            .map(|ids| ids.len() as i32)
-            .unwrap_or(0);
-        if let Some(live) = self.live.as_mut() {
-            if let Err(err) = live
-                .driver
-                .get_story_album_stories(chat_id, album_id, offset, 50)
-            {
-                self.set_note(StatusNote::error(user_error_for(
-                    keys::Q_NOTES_FAILED_ALBUM_STORIES,
-                    &err,
-                )));
-            }
-        } else {
-            self.set_note(StatusNote::silent(tr(
-                keys::Q_MEDIA_DEMO_ALBUM_STORIES_LOAD_WITH,
-            )));
-        }
-        cx.notify();
-    }
-
     /// Phase 9.7: run a story-page mutation against the driver; demo mode
     /// shows the live-TDLib-required notice, driver rejections surface in
     /// `status_note`. The honest Sending/Succeeded/Failed states ride on
     /// `Session::story_page_ops`. `f` pushes the id of each call it sends.
-    /// Returns the sent ids once every call went out; nothing goes while
-    /// another mutation of the page is still in flight (a second Create
-    /// would make a second album, a second pin would overwrite the first).
-    pub(super) fn story_page_mutate(
-        &mut self,
-        what: &str,
-        f: impl FnOnce(
-            &mut LiveConnect,
-            &mut Vec<qiro::ids::RequestId>,
-        ) -> Result<(), qiro::connect::ConnectSendError>,
-        cx: &mut Context<Self>,
-    ) -> Option<Vec<qiro::ids::RequestId>> {
-        match self.story_page_send(what, f, cx) {
-            PageSend::Whole(sent) => Some(sent),
-            PageSend::Partly(_) | PageSend::Nothing => None,
-        }
-    }
-
-    /// [`Self::story_page_mutate`], saying also when only some of the calls
-    /// went out (the later one failed to send): those are in flight.
+    /// Nothing goes while another mutation of the page is still in flight;
+    /// the answer says also when only some of the calls went out (the later
+    /// one failed to send): those are in flight.
     pub(super) fn story_page_send(
         &mut self,
         what: &str,
@@ -256,108 +188,6 @@ impl QiroApp {
         cx.notify();
     }
 
-    /// Phase 9.7: create an album from the page's name input and the
-    /// stories ticked in the picker (`createStoryAlbum`). Ids the server
-    /// marks as not addable to albums (`story.can_be_added_to_album`,
-    /// `schema/td_api.tl:6724`) are skipped up front instead of being sent
-    /// to fail.
-    pub(super) fn create_story_album(&mut self, cx: &mut Context<Self>) {
-        let (chat_id, name, story_ids) = match self.stories.page.as_ref() {
-            Some(page) => {
-                let name = page.new_album_name.read(cx).value().trim().to_string();
-                let story_ids = match page.picker.as_ref() {
-                    Some(picker) if picker.target == AlbumPickerTarget::NewAlbum => {
-                        picker.selected_ids()
-                    }
-                    _ => Vec::new(),
-                };
-                (page.chat_id, name, story_ids)
-            }
-            None => return,
-        };
-        let (story_ids, skipped) = self.partition_addable_stories(chat_id, &story_ids);
-        let sent = self.story_page_mutate(
-            tr(keys::Q_MEDIA_CREATE_STORY_ALBUM),
-            |live, sent| {
-                sent.push(live.driver.create_story_album(chat_id, &name, &story_ids)?);
-                Ok(())
-            },
-            cx,
-        );
-        // The picker and the typed name stay until the album is made, so a
-        // refused or failed create loses neither (`page_wait.rs`).
-        let Some(request) = sent.and_then(|ids| ids.first().copied()) else {
-            return;
-        };
-        if let Some(page) = self.stories.page.as_mut() {
-            page.wait = PageWait::Creating(request);
-        }
-        if !skipped.is_empty() {
-            self.set_note(StatusNote::info(trn_with(
-                keys::Q_NOTES_STORIES_SKIPPED,
-                skipped.len(),
-                &[("count", &skipped.len().to_string())],
-            )));
-        }
-    }
-
-    /// Phase 9.7: rename the opened album (`setStoryAlbumName`).
-    pub(super) fn rename_story_album(&mut self, cx: &mut Context<Self>) {
-        let (chat_id, album_id, name) = match self.stories.page.as_ref() {
-            Some(page) => match page.view.open_album() {
-                Some(album_id) => (
-                    page.chat_id,
-                    album_id,
-                    page.rename_input.read(cx).value().trim().to_string(),
-                ),
-                None => return,
-            },
-            None => return,
-        };
-        self.story_page_mutate(
-            tr(keys::Q_MEDIA_RENAME_STORY_ALBUM),
-            |live, sent| {
-                sent.push(live.driver.set_story_album_name(chat_id, album_id, &name)?);
-                Ok(())
-            },
-            cx,
-        );
-    }
-
-    /// Phase 9.7: two-click album delete — first click arms the confirm,
-    /// second click sends `deleteStoryAlbum`.
-    pub(super) fn delete_story_album(&mut self, album_id: i32, cx: &mut Context<Self>) {
-        let chat_id = match self.stories.page.as_mut() {
-            Some(page) if page.view.deleting().is_some() => return,
-            Some(page) if page.view.delete_armed(album_id) => page.chat_id,
-            Some(page) => {
-                if let AlbumView::Album { id, delete } = &mut page.view
-                    && *id == album_id
-                {
-                    *delete = AlbumDelete::Armed;
-                }
-                cx.notify();
-                return;
-            }
-            None => return,
-        };
-        let sent = self.story_page_mutate(
-            tr(keys::Q_MEDIA_DELETE_STORY_ALBUM),
-            |live, sent| {
-                sent.push(live.driver.delete_story_album(chat_id, album_id)?);
-                Ok(())
-            },
-            cx,
-        );
-        // The album view stays until the server says it is deleted.
-        if let Some(page) = self.stories.page.as_mut() {
-            page.view.disarm();
-            if let Some(request) = sent.and_then(|ids| ids.first().copied()) {
-                page.view.delete_sent(request);
-            }
-        }
-    }
-
     /// Phase 9.7: split story ids into (addable, skipped) using the parsed
     /// `story.can_be_added_to_album` (`schema/td_api.tl:6724`). Ids not in
     /// the local story cache are treated as addable — the server still
@@ -384,20 +214,18 @@ impl QiroApp {
     /// `removeStoryAlbumStories`). Ids the server marks as not addable to
     /// albums are skipped up front (see `partition_addable_stories`).
     pub(super) fn save_album_picker(&mut self, cx: &mut Context<Self>) {
-        let (chat_id, album_id, added, removed) = match self.stories.page.as_ref() {
-            Some(page) => match page.picker.as_ref() {
-                Some(picker) => match picker.target {
-                    AlbumPickerTarget::Album(album_id) => {
-                        (page.chat_id, album_id, picker.added(), picker.removed())
-                    }
-                    AlbumPickerTarget::NewAlbum => return,
-                },
-                None => return,
-            },
-            None => return,
+        let Some((page, picker)) = self
+            .stories
+            .page
+            .as_ref()
+            .and_then(|page| Some((page, page.picker.as_ref()?)))
+        else {
+            return;
         };
+        let (chat_id, album_id) = (page.chat_id, picker.album);
+        let (added, removed) = (picker.added(), picker.removed());
         if added.is_empty() && removed.is_empty() {
-            self.close_album_picker(cx);
+            self.close_story_page(cx);
             return;
         }
         let (added, skipped) = self.partition_addable_stories(chat_id, &added);
@@ -449,58 +277,6 @@ impl QiroApp {
             }
             PageSend::Nothing => {}
         }
-    }
-
-    /// Phase 9.7: remove one story from the opened album
-    /// (`removeStoryAlbumStories`).
-    pub(super) fn remove_story_from_album(
-        &mut self,
-        album_id: i32,
-        story_id: i32,
-        cx: &mut Context<Self>,
-    ) {
-        let chat_id = match self.stories.page.as_ref() {
-            Some(page) => page.chat_id,
-            None => return,
-        };
-        self.story_page_mutate(
-            tr(keys::Q_MEDIA_REMOVE_STORY_FROM_ALBUM),
-            |live, sent| {
-                sent.push(live.driver.remove_story_album_stories(
-                    chat_id,
-                    album_id,
-                    &[story_id],
-                )?);
-                Ok(())
-            },
-            cx,
-        );
-    }
-
-    /// Phase 9.7: move one story to the beginning of the opened album
-    /// (`reorderStoryAlbumStories` — the listed ids move to the front).
-    pub(super) fn move_story_to_album_top(
-        &mut self,
-        album_id: i32,
-        story_id: i32,
-        cx: &mut Context<Self>,
-    ) {
-        let chat_id = match self.stories.page.as_ref() {
-            Some(page) => page.chat_id,
-            None => return,
-        };
-        self.story_page_mutate(
-            tr(keys::Q_MEDIA_REORDER_ALBUM_STORIES),
-            |live, sent| {
-                sent.push(live.driver.reorder_story_album_stories(
-                    chat_id,
-                    album_id,
-                    &[story_id],
-                )?);
-                Ok(())
-            },
-            cx,
-        );
     }
 
     /// Phase 9.7: next archive page (`getChatArchivedStories` from the

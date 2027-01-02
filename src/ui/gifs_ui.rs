@@ -783,6 +783,7 @@ impl QiroApp {
                             label,
                             tooltip,
                             selected,
+                            cx.theme().accent,
                             cx.listener(move |this, _, window, cx| {
                                 this.clear_gif_search_field(window, cx);
                                 this.choose_gif_section(section.clone(), cx);

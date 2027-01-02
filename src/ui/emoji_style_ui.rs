@@ -761,6 +761,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.preferences.emoji_style.open,
         QiroApp::build_emoji_set_style_dialog,
     )
+    .narrow()
     .close(|app, _, cx| app.close_emoji_set_style(cx)),
 }
 

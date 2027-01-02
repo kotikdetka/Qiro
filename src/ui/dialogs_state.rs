@@ -12,6 +12,9 @@ pub(crate) struct DialogUi {
     /// Profile layer opened from a sender avatar (tdesktop's
     /// `Info::LayerWidget`); presents `session.users_state.open_info_panel`.
     pub(super) profile_modal: Option<super::profile_modal::ProfileModal>,
+    /// The pages the info column was led through, oldest first: Escape
+    /// goes back through them.
+    pub(super) info_back: Vec<qiro::state::InfoPanelTarget>,
     /// B10: edit-contact / birthday / personal-channel / share-contact
     /// dialog behind the profile panels.
     pub(super) profile_dialog: Option<ProfileDialog>,
@@ -19,6 +22,8 @@ pub(crate) struct DialogUi {
     pub(super) bot_verify_dialog: Option<super::bot_verify_dialog::BotVerifyDialog>,
     /// Edit screen of a bot the viewer owns.
     pub(super) bot_edit_dialog: Option<super::bot_edit_dialog::BotEditDialog>,
+    /// The bot whose usernames box is open, over its edit screen.
+    pub(super) bot_usernames_box: Option<i64>,
     /// "Create Bot" from a managed-bot link.
     pub(super) bot_create_dialog: Option<super::bot_create_dialog::BotCreateDialog>,
     /// Settings -> Quick Replies (Telegram Business shortcuts).
@@ -136,9 +141,11 @@ impl DialogUi {
         Self {
             statistics_export: Default::default(),
             profile_modal: None,
+            info_back: Vec::new(),
             profile_dialog: None,
             bot_verify_dialog: None,
             bot_edit_dialog: None,
+            bot_usernames_box: None,
             bot_create_dialog: None,
             box_send: Default::default(),
             quick_replies_dialog: None,

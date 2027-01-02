@@ -29,3 +29,12 @@ Stickers and emoji on the photo are the next slice.
 
 Verified live in Saved Messages: cropped and drew on a picture, then sent
 it.
+
+## 2027-01: the painting page of Telegram Desktop
+
+Draw mode is now the story editor's canvas over the photo
+(`story_editor/photo.rs`): five brushes, any color, stickers, masks, text and
+shapes, with undo and redo. The bars are `photo_editor_bar.rs` and
+`story_editor/bars.rs`. `photo_edit.rs` keeps the crop, the turns and the
+flips; the painting turns with the photo (`story_scene/turn.rs`). A click on
+the photo in the send box opens the editor.

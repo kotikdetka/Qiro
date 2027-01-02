@@ -10,7 +10,7 @@
 #![deny(clippy::indexing_slicing)]
 
 mod sections;
-mod usernames;
+pub(in crate::ui) mod usernames;
 
 use super::app::QiroApp;
 use super::shell::{DialogKind, QiroShell};

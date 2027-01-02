@@ -15,6 +15,7 @@ impl Session {
             main_order: Vec::new(),
             archive_order: Vec::new(),
             chat_order_sync: Default::default(),
+            withheld: Default::default(),
             chat_list: Box::new(ChatListState::new()),
             chats_state: Box::new(ChatsState::new()),
             private_reads: PrivateReads::default(),

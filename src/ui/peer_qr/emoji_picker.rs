@@ -1,16 +1,20 @@
 //! The profile screenshot's emoji panel: the shared emoji panel's contents
 //! inside the box, with the picks in a strip at the bottom (Telegram
-//! Desktop `PeerQrEmojiPicker`, `PicksStrip`).
+//! Desktop `PeerQrEmojiPicker`, `PicksStrip`): a click on one takes it off.
 #![deny(clippy::indexing_slicing)]
 
 use super::super::app::QiroApp;
 use super::super::media_panel::{PanelMode, PanelTab};
 use super::card::hsla;
 use super::view_model::QrView;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::Icon;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::*;
+use qiro::lang::{keys, tr};
 use qiro::peer_qr::appearance::{PeerQrColors, swatches};
 use qiro::peer_qr::motion::ease_out_cubic;
-use qiro::peer_qr::state::QrPanel;
+use qiro::peer_qr::state::{QrAction, QrPanel};
 use qiro::peer_qr::theme::ThemeEmoji;
 use std::time::Instant;
 
@@ -20,6 +24,9 @@ const STRIP_SKIP: f32 = 34.;
 const STRIP_SIZE: f32 = 26.;
 const STRIP_PADDING: f32 = 9.;
 const STRIP_BOTTOM: f32 = 18.;
+/// The cross that says a click takes the pick off.
+const CROSS: f32 = 13.;
+const CROSS_MARK: f32 = 9.;
 /// tdesktop `kPickDuration`.
 const PICK_MS: f64 = 110.;
 
@@ -111,7 +118,7 @@ impl QiroApp {
     }
 
     /// The picks in their order, on a capsule over the list.
-    fn qr_picks_strip(&self, view: &QrView, cx: &App) -> Option<AnyElement> {
+    fn qr_picks_strip(&self, view: &QrView, cx: &mut Context<Self>) -> Option<AnyElement> {
         let animate = !cx.reduce_motion();
         let open = self.peer_qr.open.as_ref()?;
         let picks = open.state.emoji();
@@ -125,7 +132,9 @@ impl QiroApp {
             .as_ref()
             .map_or(count, |swap| swap.previous.len() as f32);
         let width = strip_width(before + (count - before) * progress);
-        let cells = picks.iter().map(|pick| {
+        let ink = hsla(view.colors.foreground);
+        let center = hsla(view.appearance.center);
+        let cells = picks.iter().enumerate().map(|(index, pick)| {
             let side = px(STRIP_SIZE * self.qr_pick(pick, animate).map_or(1., |pick| pick.shown));
             let glyph = match pick {
                 ThemeEmoji::Plain(emoji) => crate::ui::emoji_sprites::glyph(emoji, side)
@@ -136,23 +145,57 @@ impl QiroApp {
                         .into_any_element()
                 }),
             };
-            div()
-                .w(px(STRIP_SKIP))
-                .h_full()
-                .flex_none()
+            let cross = div()
+                .absolute()
+                .top(px(5.))
+                .right_0()
+                .size(px(CROSS))
+                .rounded_full()
                 .flex()
                 .items_center()
                 .justify_center()
-                .children(glyph)
+                .bg(ink)
+                .text_color(center)
+                .child(Icon::new(IconName::X).size(px(CROSS_MARK)));
+            let emoji = pick.clone();
+            div()
+                .debug_selector(move || format!("peer-qr-pick-{index}"))
+                .w(px(STRIP_SKIP))
+                .h_full()
+                .flex_none()
+                .child(
+                    Button::new(("peer-qr-pick", index))
+                        .ghost()
+                        .p_0()
+                        .size_full()
+                        .rounded_full()
+                        .tooltip(tr(keys::BOX_REMOVE))
+                        .accessibility_label(tr(keys::BOX_REMOVE))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.qr_act(QrAction::ToggleEmoji(emoji.clone()), cx);
+                        }))
+                        .child(
+                            div()
+                                .relative()
+                                .size_full()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .children(glyph)
+                                .child(cross),
+                        ),
+                )
         });
-        let ink = hsla(view.colors.foreground);
         let capsule = div()
             .debug_selector(|| "peer-qr-picks".into())
+            // The emoji under the strip do not take its clicks; the wheel
+            // still scrolls them.
+            .block_mouse_except_scroll()
             .w(px(width))
             .h(px(STRIP_HEIGHT))
             .rounded_full()
             .overflow_hidden()
-            .bg(hsla(view.appearance.center))
+            .bg(center)
             .child(
                 div()
                     .size_full()

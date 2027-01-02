@@ -34,7 +34,7 @@ impl QiroApp {
     }
 
     /// A keystroke's sticker and animated-emoji suggestions: the driver is
-    /// asked only when the text ends in an emoji or something is still held
+    /// asked only when the text is one emoji or something is still held
     /// to clear, and the composer is notified once.
     pub(super) fn sync_composer_suggestions(&mut self, text: &str, cx: &mut Context<Self>) {
         if !self.stickers_dismissed_for(text) {
@@ -64,10 +64,14 @@ impl QiroApp {
     /// Whether suggestions held for `emoji` belong to the composer's text
     /// now. Suggestions follow the field (tdesktop `updateStickersByEmoji`
     /// runs on every field change, a clear included), and a clear such as
-    /// the one after Send sets the field without a change event.
+    /// the one after Send sets the field without a change event. The emoji
+    /// panel over the composer stands where they would.
     fn composer_suggests(&self, emoji: Option<&str>, cx: &Context<Self>) -> bool {
         let text = self.composer.read(cx).value();
-        emoji.is_some() && suggest_emoji_for(&text) == emoji && !self.stickers_dismissed_for(&text)
+        emoji.is_some()
+            && suggest_emoji_for(&text) == emoji
+            && !self.stickers_dismissed_for(&text)
+            && !self.media_panel_over_composer()
     }
 
     /// Whether the user closed the sticker suggestions of `text` in the
@@ -158,20 +162,35 @@ impl QiroApp {
     }
 
     /// Drop the emoji the sticker suggestions were for: tdesktop
-    /// `sendExistingDocument` clears the field when `stickersShown()`. Its
-    /// field suggests only for a lone emoji; ours also suggests for a
-    /// trailing one, so only that emoji goes.
+    /// `sendExistingDocument` clears the field when `stickersShown()`.
     fn clear_suggested_emoji(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.composer.read(cx).value().to_string();
-        let Some(emoji) = suggest_emoji_for(&text) else {
-            return;
-        };
-        let start = if text.trim() == emoji {
-            0
-        } else {
-            text.rfind(emoji).unwrap_or(text.len())
-        };
-        self.replace_composer_text(start..text.len(), "", window, cx);
+        if suggest_emoji_for(&text).is_some() {
+            self.replace_composer_text(0..text.len(), "", window, cx);
+        }
+    }
+
+    /// The suggestions for the emoji in the field, in the panel the `@` and
+    /// `/` lists stand in.
+    pub(super) fn sticker_suggestions_dropdown(
+        &self,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let animated = self.animated_emoji_suggestion(cx);
+        let stickers = self.sticker_suggestions_row(cx);
+        if animated.is_none() && stickers.is_none() {
+            return None;
+        }
+        Some(super::composer_ui::suggest_surface(
+            "sticker-suggestions-panel",
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .children(animated)
+                .children(stickers),
+            cx,
+        ))
     }
 
     pub(super) fn sticker_suggestions_row(&self, cx: &mut Context<Self>) -> Option<AnyElement> {

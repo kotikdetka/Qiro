@@ -8,6 +8,7 @@
 use super::feature_icons::feature_icon;
 use super::limit_box::value_text;
 use super::*;
+use crate::ui::settings_window::rows;
 use gpui_kit::assets::IconName;
 use qiro::ids::FileId;
 use qiro::lang::{keys, tr, tr_with};

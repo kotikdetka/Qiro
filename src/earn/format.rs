@@ -124,9 +124,9 @@ pub fn format_for_program_duration(months: i32) -> String {
 /// The duration slider's tick labels: `1m`, `2y`, `∞` (999 is forever).
 pub fn duration_tick(months: i32) -> String {
     if months < 12 {
-        format!("{months}m")
+        trn(keys::MONTHS_TINY, months)
     } else if months < DURATION_FOREVER {
-        format!("{}y", months / 12)
+        trn(keys::YEARS_TINY, months / 12)
     } else {
         "\u{221E}".into()
     }

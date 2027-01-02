@@ -650,6 +650,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.suggested_posts.accept().is_some(),
         QiroApp::build_suggest_accept_dialog,
     )
+    .narrow()
     .close(|app, _, cx| app.close_suggest_accept(cx)),
     /// "Decline" of a suggested post, with the reason.
     SuggestDecline => DialogSpec::new(
@@ -657,5 +658,6 @@ crate::ui::shell::register_dialogs! {
         |app| app.suggested_posts.decline().is_some(),
         QiroApp::build_suggest_decline_dialog,
     )
+    .narrow()
     .close(|app, _, cx| app.close_suggest_decline(cx)),
 }

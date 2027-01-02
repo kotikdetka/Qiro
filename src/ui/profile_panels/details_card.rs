@@ -1,19 +1,17 @@
-//! The details card of a user profile: bio, phone, username, link,
-//! birthday, personal channel and the private note.
+//! The details card of a user profile: phone, ID, bio, the private note,
+//! username and birthday, and the personal channel's own card.
 #![deny(clippy::indexing_slicing)]
 
 use super::*;
+use qiro::lang::tr_with;
 
 /// What a tap on a detail row does.
 #[derive(Clone)]
 enum RowAction {
     /// Only copy the value (the row's copy action).
     None,
-    /// Open the birthday form (your own profile).
-    EditBirthday,
-    /// Open the personal channel picker (your own profile).
-    PickPersonalChannel,
-    /// Open the main tab chooser (your own profile).
+    /// Open the gift box for this user (the birthday row).
+    Gift,
     /// Open the edit-contact box focused on the note.
     EditNote(i64),
     /// A collectible username or phone number: the box with where and for
@@ -28,8 +26,6 @@ struct DetailRow {
     label: String,
     copy: Option<CopyAction>,
     action: RowAction,
-    /// Muted value (an "Add …" call to action on your own profile).
-    hint: bool,
     /// A second right-click item (the username row also copies its link).
     extra_copy: Option<CopyAction>,
 }
@@ -54,11 +50,44 @@ fn own_masked(is_self: bool, field: qiro::streamer::Field, real: String) -> Stri
     }
 }
 
+/// When the account was made (unless the setting hides it), then its data
+/// centre, each on its own line.
+fn account_age_and_dc(user_id: i64, dc: Option<u8>) -> String {
+    let dc = qiro::dc_ping::label(dc);
+    let made = qiro::extras::shows_reg_date()
+        .then(|| u64::try_from(user_id).ok())
+        .flatten()
+        .and_then(qiro::reg_date::estimate);
+    let Some((date, bound)) = made else {
+        return dc;
+    };
+    let when = qiro::local_time::civil_local(date);
+    let (key, month) = match bound {
+        qiro::reg_date::Bound::About => (
+            keys::Q_EXTRAS_REG_ABOUT,
+            qiro::local_time::month_name_nominative(when.month),
+        ),
+        qiro::reg_date::Bound::NotBefore => (
+            keys::Q_EXTRAS_REG_NOT_BEFORE,
+            qiro::local_time::month_name(when.month),
+        ),
+        qiro::reg_date::Bound::NotAfter => (
+            keys::Q_EXTRAS_REG_NOT_AFTER,
+            qiro::local_time::month_name(when.month),
+        ),
+    };
+    let date = tr_with(key, &[("month", month), ("year", &when.year.to_string())]);
+    format!(
+        "{}\n{dc}",
+        tr_with(keys::Q_EXTRAS_REG_LINE, &[("date", &date)])
+    )
+}
+
 impl QiroApp {
-    /// The details card of a user profile: bio, phone, username, link,
-    /// birthday, personal channel and the private note. Rows copy their
-    /// value on tap and in the right-click menu; the birthday and personal
-    /// channel rows of your own profile open their editors instead.
+    /// The details card of a user profile, in Telegram Desktop's order:
+    /// phone, ID, bio, note, username, birthday, then the business rows.
+    /// Rows copy their value on tap and in the right-click menu; the
+    /// birthday opens the gift box.
     pub(in crate::ui) fn profile_details_card(
         &self,
         user_id: i64,
@@ -69,6 +98,50 @@ impl QiroApp {
         let info = session.user_full_info(user_id);
         let is_self = session.my_user_id == Some(user_id);
         let mut rows: Vec<DetailRow> = Vec::new();
+        // tdesktop `PhoneOrHiddenValue`: a collectible number is a link to
+        // its box; so is a username that cannot be edited.
+        let collectible_phone = session
+            .payments
+            .hub
+            .fragment
+            .is_collectible_phone(&user.phone_number);
+        if !user.phone_number.is_empty() {
+            rows.push(DetailRow {
+                id: "info-phone",
+                value: own_masked(
+                    is_self,
+                    qiro::streamer::Field::Phone,
+                    format_phone(&user.phone_number),
+                ),
+                label: tr(keys::INFO_MOBILE_LABEL).into(),
+                copy: Some(CopyAction {
+                    text: copyable_phone(&user.phone_number),
+                    menu: tr(keys::PROFILE_COPY_PHONE),
+                    toast: tr(keys::Q_PEOPLE_PHONE_NUMBER_COPIED_TO_CLIPBOARD),
+                }),
+                action: if collectible_phone {
+                    RowAction::Collectible {
+                        entity: copyable_phone(&user.phone_number),
+                        copy_text: String::new(),
+                    }
+                } else {
+                    RowAction::None
+                },
+                extra_copy: None,
+            });
+        }
+        rows.push(DetailRow {
+            id: "info-id",
+            value: own_masked(is_self, qiro::streamer::Field::Id, user_id.to_string()),
+            label: tr(keys::Q_EXTRAS_ID).into(),
+            copy: Some(CopyAction {
+                text: user_id.to_string(),
+                menu: tr(keys::Q_EXTRAS_ID_COPY),
+                toast: tr(keys::Q_EXTRAS_ID_COPIED),
+            }),
+            action: RowAction::None,
+            extra_copy: None,
+        });
         if let Some(bio) = info.map(|i| i.bio.clone()).filter(|b| !b.is_empty()) {
             rows.push(DetailRow {
                 id: "info-bio",
@@ -80,46 +153,29 @@ impl QiroApp {
                 value: bio,
                 label: tr(keys::INFO_BIO_LABEL).into(),
                 action: RowAction::None,
-                hint: false,
                 extra_copy: None,
             });
         }
-        // tdesktop `PhoneOrHiddenValue`: a collectible number is a link to
-        // its box; so is a username that cannot be edited.
-        let collectible_phone = session
-            .payments
-            .hub
-            .fragment
-            .is_collectible_phone(&user.phone_number);
-        if !user.phone_number.is_empty() {
-            // Qiro order: phone, then bio (`info_profile_actions.cpp`).
-            rows.insert(
-                0,
-                DetailRow {
-                    id: "info-phone",
-                    value: own_masked(
-                        is_self,
-                        qiro::streamer::Field::Phone,
-                        format_phone(&user.phone_number),
-                    ),
-                    label: tr(keys::INFO_MOBILE_LABEL).into(),
-                    copy: Some(CopyAction {
-                        text: copyable_phone(&user.phone_number),
-                        menu: tr(keys::PROFILE_COPY_PHONE),
-                        toast: tr(keys::Q_PEOPLE_PHONE_NUMBER_COPIED_TO_CLIPBOARD),
-                    }),
-                    action: if collectible_phone {
-                        RowAction::Collectible {
-                            entity: copyable_phone(&user.phone_number),
-                            copy_text: String::new(),
-                        }
-                    } else {
-                        RowAction::None
-                    },
-                    hint: false,
-                    extra_copy: None,
+        if let Some(note) = info
+            .map(|i| i.extras.note.clone())
+            .filter(|n| !n.is_empty())
+        {
+            rows.push(DetailRow {
+                id: "info-note",
+                copy: Some(CopyAction {
+                    text: note.clone(),
+                    menu: tr(keys::Q_PEOPLE_COPY_NOTE),
+                    toast: tr(keys::Q_PEOPLE_NOTE_COPIED_TO_CLIPBOARD),
+                }),
+                value: note,
+                label: tr(keys::Q_PEOPLE_NOTE_ONLY_VISIBLE_TO_YOU).into(),
+                action: if user.is_contact {
+                    RowAction::EditNote(user_id)
+                } else {
+                    RowAction::None
                 },
-            );
+                extra_copy: None,
+            });
         }
         let other_usernames: Vec<String> = user
             .active_usernames
@@ -158,7 +214,6 @@ impl QiroApp {
                 } else {
                     RowAction::None
                 },
-                hint: false,
                 extra_copy: Some(CopyAction {
                     text: profile_link(&user.username),
                     menu: tr(keys::CONTEXT_COPY_LINK),
@@ -166,102 +221,18 @@ impl QiroApp {
                 }),
             });
         }
-        match info.and_then(|i| i.extras.birthdate) {
-            Some(birthday) => rows.push(DetailRow {
+        if let Some(birthday) = info.and_then(|i| i.extras.birthdate) {
+            rows.push(DetailRow {
                 id: "info-birthday",
                 value: crate::ui::group_panels::format_birthday(birthday),
                 label: tr(keys::Q_PEOPLE_BIRTHDAY).into(),
                 copy: None,
-                action: if is_self {
-                    RowAction::EditBirthday
-                } else {
-                    RowAction::None
-                },
-                hint: false,
-                extra_copy: None,
-            }),
-            None if is_self => rows.push(DetailRow {
-                id: "info-birthday",
-                value: tr(keys::Q_PEOPLE_ADD_YOUR_BIRTHDAY).into(),
-                label: tr(keys::Q_PEOPLE_BIRTHDAY).into(),
-                copy: None,
-                action: RowAction::EditBirthday,
-                hint: true,
-                extra_copy: None,
-            }),
-            None => {}
-        }
-        if qiro::extras::shows_reg_date()
-            && let Some((date, bound)) = u64::try_from(user_id)
-                .ok()
-                .and_then(qiro::reg_date::estimate)
-        {
-            let when = qiro::local_time::civil_local(date);
-            let year = when.year.to_string();
-            let (key, month) = match bound {
-                qiro::reg_date::Bound::About => (
-                    keys::Q_EXTRAS_REG_ABOUT,
-                    qiro::local_time::month_name_nominative(when.month),
-                ),
-                qiro::reg_date::Bound::NotBefore => (
-                    keys::Q_EXTRAS_REG_NOT_BEFORE,
-                    qiro::local_time::month_name(when.month),
-                ),
-                qiro::reg_date::Bound::NotAfter => (
-                    keys::Q_EXTRAS_REG_NOT_AFTER,
-                    qiro::local_time::month_name(when.month),
-                ),
-            };
-            rows.push(DetailRow {
-                id: "info-reg-date",
-                value: qiro::lang::tr_with(key, &[("month", month), ("year", &year)]),
-                label: tr(keys::Q_EXTRAS_REG_DATE).into(),
-                copy: None,
-                action: RowAction::None,
-                hint: false,
-                extra_copy: None,
-            });
-        }
-        // A set channel is its own card (`profile_personal_channel_card`).
-        let personal = info.map_or(0, |i| i.extras.personal_chat_id);
-        if is_self && !session.chats.contains_key(&personal) {
-            rows.push(DetailRow {
-                id: "info-personal-channel",
-                value: tr(keys::Q_PEOPLE_ADD_A_PERSONAL_CHANNEL).into(),
-                label: tr(keys::Q_PEOPLE_PERSONAL_CHANNEL).into(),
-                copy: None,
-                action: RowAction::PickPersonalChannel,
-                hint: true,
-                extra_copy: None,
-            });
-        }
-        if let Some(note) = info
-            .map(|i| i.extras.note.clone())
-            .filter(|n| !n.is_empty())
-        {
-            rows.push(DetailRow {
-                id: "info-note",
-                copy: Some(CopyAction {
-                    text: note.clone(),
-                    menu: tr(keys::Q_PEOPLE_COPY_NOTE),
-                    toast: tr(keys::Q_PEOPLE_NOTE_COPIED_TO_CLIPBOARD),
-                }),
-                value: note,
-                label: tr(keys::Q_PEOPLE_NOTE_ONLY_VISIBLE_TO_YOU).into(),
-                action: if user.is_contact {
-                    RowAction::EditNote(user_id)
-                } else {
-                    RowAction::None
-                },
-                hint: false,
+                action: RowAction::Gift,
                 extra_copy: None,
             });
         }
         let mut business_rows = self.business_rows(user_id, cx);
         business_rows.extend(self.ton_wallet_profile_row(user_id, cx));
-        if rows.is_empty() && business_rows.is_empty() {
-            return None;
-        }
         // tdesktop `AddPhoneMenu`: the note needs the Fragment address from
         // the app config.
         let fragment = &session.payments.hub.fragment;
@@ -286,6 +257,9 @@ impl QiroApp {
             .p_1()
             .bg(Into::<Hsla>::into(cx.theme().tokens.group_box));
         let muted = cx.theme().muted_foreground;
+        // Telegram Desktop puts a calendar at the end of the ID row: when the
+        // account was made and its data centre. Bots have none.
+        let about_account = (!user.is_bot).then(|| account_age_and_dc(user_id, user.photo_dc));
         for row in rows {
             let interactive = row.copy.is_some() || !matches!(row.action, RowAction::None);
             // With "also @b, @c" each name is a link of its own.
@@ -320,7 +294,6 @@ impl QiroApp {
                         .into_any_element()
                 } else {
                     let value = crate::ui::bidi_line::aligned_block(row.value.clone())
-                        .when(row.hint, |this| this.text_color(muted))
                         // Qiro: the username reads as a link.
                         .when(row.id == "info-username", |this| {
                             this.text_color(cx.theme().link)
@@ -347,6 +320,27 @@ impl QiroApp {
                             .text_color(muted)
                             .child(row.label.clone())
                             .into_any_element()
+                    },
+                )
+                .when_some(
+                    about_account.clone().filter(|_| row.id == "info-id"),
+                    |this, about| {
+                        this.pr(px(44.)).relative().child(
+                            div()
+                                .id("info-id-about")
+                                .debug_selector(|| "info-id-about".into())
+                                .absolute()
+                                .right(px(10.))
+                                .top_0()
+                                .bottom_0()
+                                .flex()
+                                .items_center()
+                                .child(Icon::empty().path("icons/calendar.svg").size(px(24.)))
+                                .tooltip(move |window, cx| {
+                                    gpui_kit::component::tooltip::Tooltip::new(about.clone())
+                                        .build(window, cx)
+                                }),
+                        )
                     },
                 )
                 .when(qr_row == Some(row.id), |this| {
@@ -379,8 +373,7 @@ impl QiroApp {
                         this.copy_profile_text(&copy.text, copy.toast, cx);
                     }
                 }
-                RowAction::EditBirthday => this.open_birthday_dialog(window, cx),
-                RowAction::PickPersonalChannel => this.open_personal_channel_dialog(cx),
+                RowAction::Gift => this.open_send_gift_for(ChatId(user_id), window, cx),
                 RowAction::EditNote(user_id) => this.open_edit_contact_dialog(*user_id, window, cx),
                 RowAction::Collectible { entity, copy_text } => this.open_collectible_info(
                     entity,
@@ -534,97 +527,114 @@ impl QiroApp {
             crate::ui::pressable::hover_fill(theme),
         );
         let chat_id = chat.id;
-        Some(
-            div()
-                .id("info-personal-channel")
-                .flex()
-                .flex_col()
-                .gap(px(6.))
-                .w_full()
-                .py(px(10.))
-                .px(px(28.))
-                .rounded(px(22.))
-                .bg(Into::<Hsla>::into(theme.tokens.group_box))
-                .cursor_pointer()
-                .role(gpui_kit::Role::Button)
-                .aria_label(chat.title.clone())
-                .tab_index(0)
-                .hover(move |s| s.bg(hover))
-                // Opens the channel, your own too (Qiro); choosing
-                // another one is in Settings → My account.
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.dismiss_profile_modal();
-                    this.select_listed_chat(chat_id, window, cx);
-                }))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .h(px(20.))
-                        .child(
+        let is_self = session.my_user_id == Some(user_id);
+        let card = div()
+            .id("info-personal-channel")
+            .flex()
+            .flex_col()
+            .gap(px(6.))
+            .w_full()
+            .py(px(10.))
+            .px(px(28.))
+            .rounded(px(22.))
+            .bg(Into::<Hsla>::into(theme.tokens.group_box))
+            .cursor_pointer()
+            .role(gpui_kit::Role::Button)
+            .aria_label(chat.title.clone())
+            .tab_index(0)
+            .hover(move |s| s.bg(hover))
+            // Opens the channel, your own too (Qiro); choosing
+            // another one is in Settings → My account.
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.dismiss_profile_modal();
+                this.select_listed_chat(chat_id, window, cx);
+            }))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .h(px(20.))
+                    .child(
+                        div()
+                            .text_size(px(14.))
+                            .font_bold()
+                            .text_color(accent)
+                            .child(tr(keys::INFO_PERSONAL_CHANNEL_LABEL)),
+                    )
+                    .when_some(chip, |this, chip| {
+                        this.child(
                             div()
-                                .text_size(px(14.))
-                                .font_bold()
+                                .h(px(18.))
+                                .px(px(8.))
+                                .flex()
+                                .items_center()
+                                .rounded(px(9.))
+                                .bg(accent.opacity(36. / 255.))
+                                .text_size(px(11.))
                                 .text_color(accent)
-                                .child(tr(keys::INFO_PERSONAL_CHANNEL_LABEL)),
+                                .child(chip),
                         )
-                        .when_some(chip, |this, chip| {
-                            this.child(
+                    }),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(12.))
+                    .child(
+                        div()
+                            .flex_none()
+                            .child(chat_avatar(&chat.title, photo.as_deref(), 48.)),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(3.))
+                            .min_w_0()
+                            .flex_1()
+                            .text_size(px(13.))
+                            .child(
                                 div()
-                                    .h(px(18.))
-                                    .px(px(8.))
                                     .flex()
                                     .items_center()
-                                    .rounded(px(9.))
-                                    .bg(accent.opacity(36. / 255.))
-                                    .text_size(px(11.))
-                                    .text_color(accent)
-                                    .child(chip),
+                                    .gap(px(8.))
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .truncate()
+                                            .font_semibold()
+                                            .child(chat.title.clone()),
+                                    )
+                                    .children(date.map(|date| {
+                                        div().flex_none().text_color(muted).child(date)
+                                    })),
                             )
-                        }),
+                            .when(!preview.is_empty(), |this| {
+                                this.child(div().text_color(muted).line_clamp(2).child(preview))
+                            }),
+                    ),
+            );
+        if !is_self {
+            return Some(card.into_any_element());
+        }
+        // Your own: the card's menu takes the channel off the profile.
+        let owner = cx.entity().downgrade();
+        Some(
+            card.context_menu(move |menu, _, _| {
+                let owner = owner.clone();
+                menu.item(
+                    PopupMenuItem::new(tr(keys::SETTINGS_CHANNEL_MENU_REMOVE)).on_click(
+                        move |_, _, cx| {
+                            let _ =
+                                owner.update(cx, |this, cx| this.choose_personal_channel(0, cx));
+                        },
+                    ),
                 )
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(12.))
-                        .child(div().flex_none().child(chat_avatar(
-                            &chat.title,
-                            photo.as_deref(),
-                            48.,
-                        )))
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap(px(3.))
-                                .min_w_0()
-                                .flex_1()
-                                .text_size(px(13.))
-                                .child(
-                                    div()
-                                        .flex()
-                                        .items_center()
-                                        .gap(px(8.))
-                                        .child(
-                                            div()
-                                                .flex_1()
-                                                .min_w_0()
-                                                .truncate()
-                                                .font_semibold()
-                                                .child(chat.title.clone()),
-                                        )
-                                        .children(date.map(|date| {
-                                            div().flex_none().text_color(muted).child(date)
-                                        })),
-                                )
-                                .when(!preview.is_empty(), |this| {
-                                    this.child(div().text_color(muted).line_clamp(2).child(preview))
-                                }),
-                        ),
-                )
-                .into_any_element(),
+            })
+            .into_any_element(),
         )
     }
 }

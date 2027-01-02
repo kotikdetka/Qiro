@@ -506,6 +506,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.session().is_some_and(|s| s.settings.language_link.is_some()),
         QiroApp::build_language_link_dialog,
     )
+    .narrow()
     .close(|app, _, cx| app.close_language_box(cx)),
 }
 

@@ -59,8 +59,8 @@ fn the_box_edits_its_draft_and_shows_both_views(cx: &mut TestAppContext) {
     app.update_in(vcx, |app, _, cx| {
         let draft = app.dialogs.chat_export.draft_mut().unwrap();
         draft.page = super::ExportPage::Options;
-        draft.settings.set_from_day(19_700);
-        draft.settings.set_till_day(19_710);
+        draft.settings.from = 19_700 * 86_400;
+        draft.settings.till = 19_711 * 86_400;
         draft.settings.media = draft.settings.media.with(MediaKind::File, true);
         cx.notify();
     });

@@ -80,7 +80,7 @@ impl<S: JsonSender> ConnectDriver<S> {
             let path = rep
                 .send_path_str()
                 .ok_or(ConnectSendError::InvalidRequest)?;
-            let video = if rep.kind == EditMediaKind::Video {
+            let video = if matches!(rep.kind, EditMediaKind::Video | EditMediaKind::Animation) {
                 // Probed in the background when the file was staged; a
                 // file that is not probed yet is not sent.
                 let crate::composer::ReplacementProbe::Ready(probe) = rep.probe else {

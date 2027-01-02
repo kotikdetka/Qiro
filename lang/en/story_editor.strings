@@ -40,6 +40,10 @@
 "lng_photo_editor_keys_objects_lower" = "Lower selection one step";
 "lng_photo_editor_keys_objects_delete" = "Delete selection";
 "lng_photo_editor_keys_objects_text" = "Edit text";
+"lng_photo_editor_crop_original" = "Original";
+"lng_photo_editor_crop_square" = "Square";
+"lng_photo_editor_crop_free" = "Free";
+"qro_photo_editor_crop_ratio" = "Aspect ratio";
 "lng_keys_legend_title" = "Shortcuts and gestures";
 "lng_story_caption_ph" = "Add a caption...";
 "lng_story_period_about" = "Choose how long the story will be visible.";
@@ -55,6 +59,7 @@
 "qro_story_editor_eraser" = "Eraser";
 "qro_story_editor_brush_size" = "Brush size";
 "qro_story_editor_color" = "Color {number}";
+"qro_story_editor_color_pick" = "Color";
 "qro_story_editor_story_period" = "Story period";
 "qro_story_editor_photo_failed" = "This photo could not be opened.";
 "lng_story_period_premium#one" = "Subscribe to {link} to make your stories disappear after {count} hour.";

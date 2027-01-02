@@ -4,7 +4,7 @@
 use crate::earn::EarnErrorHint;
 use crate::gift_manage::{
     ExportError, ExportSend, GiftEvent, GiftListFetch, GiftManagePayload, GiftManageState,
-    ProbeOutcome, SendStage, SendStep, TransferStage,
+    OwnCollectiblesPage, ProbeOutcome, SendStage, SendStep, TransferStage,
 };
 use crate::lang::{keys, tr, tr_with};
 use crate::state::*;
@@ -60,11 +60,25 @@ impl Session {
                     self.payments.hub.received.op.mark_stale();
                 }
             }
-            (GiftManagePayload::Collection(_), PaymentsPurpose::ChangeGiftCollection) => {
+            (
+                GiftManagePayload::Collection(created),
+                PaymentsPurpose::CreateGiftCollection { owner },
+            ) => {
+                let received = &mut self.payments.hub.received;
+                if let Some(created) = created.filter(|_| received.owner == Some(owner)) {
+                    let manage = &mut self.payments.gifts_manage;
+                    manage.active_collection = created.id;
+                    manage.collections_fetch.add(created);
+                    manage.collections_fetch.mark_stale();
+                    received.restart();
+                }
+                received.op.changed(pending.map(|p| p.id));
+            }
+            (
+                GiftManagePayload::Collection(_),
+                PaymentsPurpose::ChangeGiftCollection | PaymentsPurpose::ReorderGiftCollectionGifts,
+            ) => {
                 self.payments.gifts_manage.collections_fetch.mark_stale();
-                self.payments
-                    .gifts_manage
-                    .close_flow_answered_by(pending.map(|p| p.id));
                 self.payments.hub.received.op.changed(pending.map(|p| p.id));
                 self.payments.hub.received.notice = None;
             }
@@ -171,11 +185,13 @@ impl Session {
                     .close_form_answered_by(pending.map(|p| p.id));
                 manage.note = Some(tr(keys::Q_CORE_RESALE_PRICE_UPDATED).into());
             }
-            PaymentsPurpose::DeleteGiftCollection => {
+            PaymentsPurpose::DeleteGiftCollection { id } => {
+                if manage.active_collection == id {
+                    manage.active_collection = 0;
+                    hub.received.restart();
+                }
                 hub.received.op.changed(pending.map(|p| p.id));
                 hub.received.notice = None;
-                manage.close_flow_answered_by(pending.map(|p| p.id));
-                manage.active_collection = 0;
                 manage.collections_fetch.mark_stale();
                 manage.note = Some(tr(keys::Q_CORE_COLLECTION_DELETED).into());
             }
@@ -213,31 +229,61 @@ impl Session {
             PaymentsPurpose::SendStarGift => {
                 // Stars were spent whichever dialog asked.
                 hub.stars.page.invalidate();
-                let ours = manage.send.waits_for(pending);
-                let shown = ours && matches!(manage.send.step(), Some(SendStep::Sending(_)));
-                if ours {
-                    if shown {
-                        manage.send.set_step(SendStep::Idle);
-                    } else {
-                        manage.send.stage = SendStage::Closed;
+                // An own collectible was given away: it left the profile.
+                if let Some(given) = pending.and_then(|p| p.subject_id()) {
+                    let before = hub.received.rows.len();
+                    hub.received.rows.retain(|gift| gift.id != given);
+                    if hub.received.rows.len() < before {
+                        hub.received.total = hub.received.total.saturating_sub(1);
                     }
+                    manage.collections_fetch.mark_stale();
                 }
-                // A box closed or rebuilt for another recipient while it was
-                // out has nobody to show it: Stars moved, so say so.
-                if !shown {
-                    self.payments.notices.push(PaymentNotice::new(
-                        NoticeKind::Info,
-                        crate::lang::tr(crate::lang::keys::Q_MONEY_GIFT_SENT),
-                    ));
-                    return;
+                let ours = manage.send.waits_for(pending);
+                if ours {
+                    if let (Some(SendStep::Sending(_)), Some(recipient)) =
+                        (manage.send.step(), manage.send.recipient().cloned())
+                    {
+                        manage.events.push(GiftEvent::Sent(recipient));
+                    }
+                    manage.send.stage = SendStage::Closed;
                 }
-                manage.send.select(None);
-                manage.send.set_step(SendStep::Done(
-                    crate::lang::tr(crate::lang::keys::Q_MONEY_GIFT_SENT).into(),
+                self.payments.notices.push(PaymentNotice::new(
+                    NoticeKind::Info,
+                    crate::lang::tr(crate::lang::keys::Q_MONEY_GIFT_SENT),
                 ));
             }
             _ => {}
         }
+    }
+
+    /// A page of the "My" tab's collectibles, for the box that asked.
+    pub(crate) fn apply_my_collectibles(
+        &mut self,
+        page: crate::premium_hub::GiftsPage,
+        request: RequestId,
+    ) {
+        let Some(mine) = self.payments.gifts_manage.send.mine_mut() else {
+            return;
+        };
+        if mine.next != OwnCollectiblesPage::Asking(request) {
+            return;
+        }
+        mine.next = if page.next_offset.is_empty() {
+            OwnCollectiblesPage::End
+        } else {
+            OwnCollectiblesPage::At(page.next_offset)
+        };
+        let files: Vec<_> = page
+            .gifts
+            .iter()
+            .flat_map(|gift| gift.gift.files.iter().cloned())
+            .collect();
+        mine.items.extend(
+            page.gifts
+                .into_iter()
+                .filter(|gift| gift.gift.collectible.is_some() && !gift.id.is_empty()),
+        );
+        self.remember_files(&files);
     }
 
     /// Whether the open gifts list is one the viewer may delete from:
@@ -253,6 +299,52 @@ impl Session {
                 })
             }
             _ => hub.gifts_are_mine(self.my_user_id),
+        }
+    }
+
+    /// `getReceivedGift` answered (or failed) for the View button of a gift
+    /// message: its box opens with the gift, or with what the message says.
+    pub(crate) fn message_gift_answered(
+        &mut self,
+        request: RequestId,
+        found: Option<Box<crate::premium_hub::ReceivedGift>>,
+    ) {
+        let Some(mut told) = self.payments.hub.worn_gift.take_message(request) else {
+            return;
+        };
+        match found {
+            Some(mut gift) => {
+                gift.receiver = told.receiver;
+                self.show_message_gift(gift);
+            }
+            None => {
+                // Nothing the server does not know can be managed.
+                told.id.clear();
+                self.show_message_gift(told);
+            }
+        }
+    }
+
+    /// The box of a message's gift: with the owner's actions for a gift of
+    /// the account's own, as it is for any other.
+    pub fn show_message_gift(&mut self, gift: Box<crate::premium_hub::ReceivedGift>) {
+        self.remember_files(&gift.gift.files);
+        let me = self
+            .my_user_id
+            .map(|user_id| MessageSender::User { user_id });
+        let hub = &mut self.payments.hub;
+        match me.filter(|_| gift.receiver == me && !gift.id.is_empty()) {
+            Some(me) => {
+                let id = gift.id.clone();
+                hub.received = crate::premium_hub::ReceivedGifts::one_gift(
+                    crate::premium_hub::lists::GiftsFrom::Message,
+                    me,
+                    vec![*gift],
+                    id,
+                    hub.received.op,
+                );
+            }
+            None => hub.worn_gift = crate::premium_hub::worn_gift::WornGiftLookup::Open(gift),
         }
     }
 
@@ -451,7 +543,6 @@ impl Session {
     ) {
         let reason = error_reason(err);
         let manage = &mut self.payments.gifts_manage;
-        manage.flow_refused(pending.map(|p| p.id));
         self.payments
             .hub
             .received
@@ -521,6 +612,13 @@ impl Session {
                     )));
                 }
             }
+            PaymentsPurpose::GetMyCollectibles => {
+                if let Some(mine) = manage.send.mine_mut()
+                    && pending.is_some_and(|p| mine.next == OwnCollectiblesPage::Asking(p.id))
+                {
+                    mine.next = OwnCollectiblesPage::End;
+                }
+            }
             PaymentsPurpose::SendStarGift => {
                 let ours = manage.send.waits_for(pending);
                 let shown = ours && matches!(manage.send.step(), Some(SendStep::Sending(_)));
@@ -544,6 +642,13 @@ impl Session {
                     manage.collections_fetch.mark_stale();
                 }
                 self.payments.hub.received.op.failed(pending.map(|p| p.id));
+                // The gifts were already shown where they were dropped.
+                if matches!(
+                    purpose,
+                    PaymentsPurpose::ReorderGiftCollectionGifts | PaymentsPurpose::SetPinnedGifts
+                ) {
+                    self.payments.hub.received.op.mark_stale();
+                }
                 self.payments.hub.received.notice = Some(tr_with(
                     keys::Q_CORE_COULDNT_UPDATE_THE_GIFT_2,
                     &[("reason", &reason.to_string())],

@@ -13,7 +13,7 @@ use super::gift_market_demo::{ME, listing, seed_gift_market_session};
 use super::screenshot_demo::{DemoSpec, register_demos};
 use gpui_kit::*;
 use qiro::diagnostics::MemorySink;
-use qiro::gift_manage::{ExportState, GiftFlow, ProbeOutcome, TransferPicker};
+use qiro::gift_manage::{ExportState, ProbeOutcome, TransferPicker};
 use qiro::local_time::now_unix;
 use qiro::premium_hub::parse_received_gift;
 use qiro::state::Session;
@@ -125,9 +125,7 @@ impl QiroApp {
             "peer" => picker.choose(502, "Maya Chen"),
             _ => {}
         };
-        if let Some(Some(GiftFlow::Transfer(picker))) =
-            self.gift_manage_mut().map(|m| m.flow.as_mut())
-        {
+        if let Some(Some(picker)) = self.gift_manage_mut().map(|m| m.flow.as_mut()) {
             edit(picker);
         }
         cx.notify();

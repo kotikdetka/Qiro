@@ -155,6 +155,14 @@ impl QiroApp {
             return div().into_any_element();
         };
         let round = attachment.kind == AttachmentKind::VideoNote;
+        let edit = self
+            .send_card_tile_actions(attachment)
+            .into_iter()
+            .find_map(|action| match action {
+                TileAction::Edit(kind) => Some(kind),
+                _ => None,
+            })
+            .zip(self.tray_item(index));
         let reads = &self.composer_sends.reads;
         let preview = reads.previews.done(&attachment.path);
         let reading = reads.media.is_reading(&attachment.path)
@@ -205,6 +213,16 @@ impl QiroApp {
         };
         div()
             .id(("send-card-tile", index as u64))
+            .debug_selector(move || format!("send-card-tile-{index}"))
+            // A click on the picture edits it (tdesktop `SingleMediaPreview`).
+            .when_some(edit, |this, (kind, item)| {
+                this.cursor_pointer()
+                    .role(gpui_kit::Role::Button)
+                    .aria_label(kind.label())
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.edit_send_card_item(&item, kind, window, cx)
+                    }))
+            })
             .absolute()
             .left(px(tile.x as f32))
             .top(px(tile.y as f32))

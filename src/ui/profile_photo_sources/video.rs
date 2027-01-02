@@ -1,53 +1,28 @@
-//! The video avatar (tdesktop `PrepareProfileVideo`): "Video…" picks a
-//! clip and opens the full video editor on it with a square crop and 1 to
+//! The video avatar (tdesktop `PrepareProfileVideo`): a picked clip
+//! opens the full video editor on it with a square crop and 1 to
 //! 9.6 s; its "Done" encodes the 800 x 800 clip and sets it (or, for a
 //! group, keeps it for the Edit box's Save) with the cover as the main
 //! frame (`inputChatPhotoAnimation`). The editor is
 //! `ui::video_editor`, the limits and the ffmpeg line
 //! `qiro::profile_photo_video`.
 
-use super::{ChosenPhoto, PhotoPreview, QiroApp, run_ffmpeg, work_dir};
+use super::{ChosenPhoto, PhotoPreview, PhotoTarget, QiroApp, run_ffmpeg, work_dir};
 use crate::ui::shell::DialogKind;
-use crate::ui::video_editor::EditorTarget;
 use gpui_kit::*;
-use qiro::lang::{keys, tr};
 use qiro::profile_photo_sources::ChatPhotoInput;
 use qiro::profile_photo_video::{encode_args, main_frame_secs};
 
 impl QiroApp {
-    pub(super) fn choose_avatar_video(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let picker = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: Some(tr(keys::Q_AV_CHOOSE_VIDEO).into()),
-        });
-        self.spawn_scoped_in(window, cx, async move |this, cx| {
-            if let Ok(Ok(Some(paths))) = picker.await
-                && let Some(path) = paths.into_iter().next()
-            {
-                let _ = this.update_in(cx, |this, window, cx| {
-                    if this.photo_target().is_some() {
-                        this.open_video_editor(EditorTarget::Avatar, path, None, window, cx);
-                    }
-                });
-            }
-        })
-        .detach();
-    }
-
     /// "Done" on an avatar: encode the clip, then ask for it as the
     /// profile photo. The editor stays, busy, until the encode ends; a
     /// failure is its note. Returns whether the dialog closes now (never:
     /// it closes itself when the request is sent).
     pub(in crate::ui) fn finish_avatar_video_editor(
         &mut self,
+        target: PhotoTarget,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some(target) = self.photo_target() else {
-            return true;
-        };
         let Some(editor) = self.composer_ui.send_box.video_editor.as_mut() else {
             return true;
         };

@@ -20,7 +20,7 @@ pub struct MediaSurroundings {
     pub keyboard: bool,
     /// A fact-check block.
     pub fact_check: bool,
-    /// A self-destruct or auto-delete countdown line.
+    /// A self-destruct countdown line.
     pub countdown: bool,
 }
 

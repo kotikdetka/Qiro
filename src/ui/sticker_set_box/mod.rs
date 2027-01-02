@@ -35,6 +35,9 @@ mod dialogs;
 mod menu;
 pub(crate) mod state;
 use state::SetBoxHost;
+
+/// Five to a row in the 364 box (tdesktop `StickerSetBox`).
+const SET_CELL: f32 = 62.;
 #[cfg(test)]
 #[cfg(feature = "demo-capture")]
 mod tests;
@@ -168,7 +171,7 @@ impl QiroApp {
     ) {
         self.close_sticker_set_dialog(cx);
         self.close_kit_dialog_if_done(DialogKind::StickerSet, window, cx);
-        self.share.link_text = Some(link);
+        self.share.choosing = Some(crate::ui::share_state::ShareChoice::Text(link));
         self.set_note(StatusNote::silent(tr(keys::Q_MEDIA_CHOOSE_A_CHAT_TO_SHARE)));
         cx.notify();
     }
@@ -266,7 +269,7 @@ impl QiroApp {
         let cell = div()
             .id(("sticker-set-cell", index as u64))
             .test_support()
-            .size(px(72.))
+            .size(px(SET_CELL))
             .p_1()
             .flex()
             .items_center()
@@ -440,7 +443,7 @@ impl QiroApp {
                     // Add / Remove / Archive asked, answer not here yet:
                     // the button waits instead of asking twice.
                     let change_working = matches!(view.change, SetChangeStage::Working { .. });
-                    let mut grid = div().flex().flex_wrap().gap_1().w(px(380.)).max_w_full();
+                    let mut grid = div().flex().flex_wrap().gap_1().w_full();
                     for (index, item) in stickers.iter().enumerate() {
                         grid = grid
                             .child(this.sticker_set_cell(set_id, kind, is_owned, index, item, cx));

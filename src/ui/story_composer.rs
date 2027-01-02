@@ -735,7 +735,7 @@ impl QiroApp {
             div()
                 .id("story-composer-panel")
                 .test_support()
-                .w(px(400.))
+                .w(px(420.))
                 .max_h_full()
                 .flex()
                 .flex_col()

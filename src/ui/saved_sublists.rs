@@ -411,7 +411,8 @@ impl QiroApp {
         let Some(session) = self.session() else {
             return div().into_any_element();
         };
-        let topics = session.threads.saved.ordered_topics();
+        let mut topics = session.threads.saved.ordered_topics();
+        topics.retain(|topic| !session.withheld.hides_sublist(topic.id));
         if topics.is_empty() {
             let loading = !session.threads.saved.topics_exhausted();
             if loading {
@@ -980,6 +981,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.message_ui.saved_tag_dialog.is_some(),
         QiroApp::build_saved_tag_dialog,
     )
+    .narrow()
     .per_window()
     .close(|app, _, cx| app.close_saved_tag_dialog(cx)),
 }

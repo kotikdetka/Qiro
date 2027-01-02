@@ -230,6 +230,10 @@ Added in 2026 for Agent access's UI driver, step 3 (screenshots,
   paint (`Scene::filtered`), since that paint was never filtered.
   `Window::capture_frame` hands the last drawn scene to
   `PlatformWindow::capture_image`.
+  `Window::{paint_mark, capture_painted}` read back only what chosen
+  elements painted in the frame being painted (the dust of a deleted
+  message): their operations are replayed into a scene with
+  `Scene::cutout`, which the renderers clear to transparent.
 - `src/scene.rs`: `insert_primitive` drops primitives while `suppressed`;
   `replay` does nothing while `filtered`. Both reset in `clear`.
 - `src/elements/div.rs`: an element's tag is pushed around its own
@@ -913,7 +917,10 @@ test: `src/ui/emoji_style_tests.rs`.
 takes the mouse wheel and stops the event (`keep_strip_wheel`), so the page
 under it stands still, also with the strip at its end; the element's own scroll
 listeners still run. A mostly vertical trackpad swipe is left to the page, as in
-tdesktop `TopPeersStrip::stripWheelEvent`. `restrict_scroll_to_axis` opts out.
+tdesktop `TopPeersStrip::stripWheelEvent`. A wheel that was scrolling the page
+stays the page's when a strip slides under the pointer, until it rests for 1 s
+(250 ms when the pointer was moved onto the strip): `PageWheel` in
+`wheel_glide.rs`, as the profile tabs of Telegram Desktop do. `restrict_scroll_to_axis` opts out.
 Test: `src/ui/wheel_glide_tests.rs`.
 
 ## Line breaks in a truncated line
@@ -929,3 +936,16 @@ several lines tall. Test: `src/ui/chat_list/forward_drop_tests.rs`.
 `elements/list.rs`: `scroll` and `scroll_by` count from what is on top, not from
 the place past the last item, so a short first step up is no longer clamped back
 to the end. Test: `src/ui/wheel_glide_tests.rs`.
+
+## A focus moved to an element that is gone is lost too
+
+`window.rs`: focus-lost listeners also run when nothing was focused and the
+focus then moves to an element that is not drawn (a dialog closed over the menu
+that opened it gives the focus back to that menu). Test:
+`src/ui/app_shortcuts_tests.rs`.
+
+## A small tile does not poke out of a round window
+
+`scene/rounded_mask.rs`, rule 5: when one rounded mask is inside another and both
+cut the same primitive, the outer shape is kept if the inner corners are less than
+half as round. Test: `src/ui/rounded_mask_tests.rs`.

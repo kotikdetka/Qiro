@@ -151,7 +151,7 @@ pub fn info_rows(
     match &state.phase {
         AuctionPhase::Active(active) if preview => {
             rows.push((
-                tr(keys::Q_MONEY_AUCTION_QUANTITY).into(),
+                tr(keys::GIFT_UNIQUE_AVAILABILITY_LABEL).into(),
                 group_digits(i64::from(state.total())),
             ));
             rows.push((
@@ -178,7 +178,7 @@ pub fn info_rows(
                 ),
             ));
             rows.push((
-                tr(keys::Q_MONEY_AUCTION_AVAILABILITY).into(),
+                tr(keys::GIFT_AVAILABILITY).into(),
                 tr_with(
                     keys::Q_MONEY_AUCTION_OF_LEFT,
                     &[

@@ -1298,8 +1298,7 @@ fn quant_partition_mono(
             );
             // #endregion
         }
-        return vq::alg_unquant(x, k, spread, blocks, band_idx, false, dec, gain).collapse_mask
-            as u32;
+        return vq::alg_unquant(x, k, spread, blocks, band_idx, false, dec, gain).collapse_mask;
     }
 
     let cm_mask = if blocks >= 32 {

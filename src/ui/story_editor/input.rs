@@ -119,7 +119,10 @@ impl StoryEditor {
         }
         let Some(hit) = self.item_at(x, y, pointer.canvas(HANDLE_RADIUS / 2.0)) else {
             self.selection.clear();
-            self.gesture = Gesture::Stroke(LiveStroke::start(&self.brushes, (x as f32, y as f32)));
+            let mut stroke = LiveStroke::start(&self.brushes, (x as f32, y as f32));
+            // The brush is as wide on screen however close the photo is.
+            stroke.width /= self.view.map_or(1.0, |view| view.factor());
+            self.gesture = Gesture::Stroke(stroke);
             return PressOutcome::Nothing;
         };
         let double = self.last_press.is_some_and(|(at, number)| {
@@ -157,7 +160,7 @@ impl StoryEditor {
         match &mut self.gesture {
             Gesture::Idle => {}
             Gesture::PanMedia { from, start } => {
-                let rect = pan_media(*start, x - from.0, y - from.1);
+                let rect = pan_media(self.scene.canvas, *start, x - from.0, y - from.1);
                 self.scene.edits.canvas_rect = Some(rect);
             }
             Gesture::Stroke(stroke) => stroke.push((x as f32, y as f32)),
@@ -168,6 +171,7 @@ impl StoryEditor {
                 moved,
             } => {
                 let (dx, dy) = (x - from.0, y - from.1);
+                let canvas = self.scene.canvas;
                 *moved = *moved || dx.abs() > f64::EPSILON || dy.abs() > f64::EPSILON;
                 let single = before.len() == 1;
                 let mut guides = Vec::new();
@@ -180,11 +184,12 @@ impl StoryEditor {
                             ..*start
                         };
                         if single && pointer.shift {
-                            let (snapped, found) = snap(&next, pointer.canvas(SNAP_TRIGGER));
+                            let (snapped, found) =
+                                snap(canvas, &next, pointer.canvas(SNAP_TRIGGER));
                             next = snapped;
                             guides = found;
                         }
-                        clamp_center(&mut next);
+                        clamp_center(canvas, &mut next);
                         (*number, next)
                     })
                     .collect();
@@ -214,7 +219,7 @@ impl StoryEditor {
                 } else {
                     HandleDrag::ResizeRotate
                 };
-                let next = drag_handle(before, *handle, x, y, drag, max_ratio);
+                let next = drag_handle(self.scene.canvas, before, *handle, x, y, drag, max_ratio);
                 let item = *item;
                 self.scene.set_placement(item, next);
             }
@@ -335,7 +340,13 @@ impl StoryEditor {
         let (dx, dy) = (to.0 - from.0, to.1 - from.1);
         let dragged = dx.hypot(dy) >= pointer.canvas(SHAPE_DRAG_THRESHOLD);
         let placement = if !dragged {
-            Placement::centered(from.0, from.1, default_item_width(), kind.aspect(), 0.0)
+            Placement::centered(
+                from.0,
+                from.1,
+                default_item_width(self.scene.canvas),
+                kind.aspect(),
+                0.0,
+            )
         } else if kind == ShapeKind::Arrow {
             let mut angle = dy.atan2(dx).to_degrees();
             if pointer.shift {
@@ -388,6 +399,7 @@ impl StoryEditor {
         }
         if zoom_key {
             let rect = zoom_media(
+                self.scene.canvas,
                 self.media_rect(),
                 self.fitted_rect(),
                 ZOOM_BASE.powf(delta),

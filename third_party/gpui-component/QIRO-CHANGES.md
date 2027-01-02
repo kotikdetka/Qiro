@@ -313,3 +313,5 @@ popover shape, the dialog surface draws no border. Re-apply when re-vendoring.
 - `input/input.rs`: `one_line_padding`: a `Textarea` with a fixed height that has room for one line holds the text in the middle of that height, not 8 px from the top.
 - `menu/dropdown_menu.rs`: a trigger sized as a share of its parent (`w_full`, `h_full`) sizes the popover's container too, so it fills a flex row instead of shrinking to its icon.
 - `star_text.rs`: a star that begins a wrapped row is drawn on that row, not at the end of the one above; an amount and the star after it stay together.
+- `dialog/dialog.rs`: `Dialog::own_width()` reads the width set with `.w()`, so a narrow box stays narrow inside a wider parent.
+- `dialog/dialog.rs`: the title area clips 8 px higher, so a round button taller than the title's line is not cut.

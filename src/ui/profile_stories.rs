@@ -7,44 +7,28 @@ use super::app::QiroApp;
 use super::scroll_load::{after_layout, load_due, loading_row, scrolled_near_end};
 use gpui_kit::TestSupportExt;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
-use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::ids::ChatId;
 use qiro::lang::{keys, tr, tr_with, trn};
-use qiro::profile_tab::ProfileTab;
 use qiro::state::{InfoPanelTarget, RequestPurpose, SharedMediaTab};
-use qiro::story_album_picker::AlbumPickerTarget;
-use qiro::story_page::{StoryPageOpKind, StoryPageOpState, story_page_op_label};
+use qiro::story_page::story_page_op_label;
 
 /// Telegram Desktop `infoMediaSkip` and its story tile's proportions.
 pub(super) const TILE_GAP: f32 = 2.;
-const PAGE: i32 = 50;
+pub(super) const PAGE: i32 = 50;
 
 /// What a right click on a story tile offers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum TileMenu {
     None,
-    /// A posted story of a profile you manage: pin or unpin.
-    Pin,
-    /// A story of the album opened on the story page.
+    /// A story of a profile you manage: post it to the profile or move it
+    /// to the archive, pin, delete.
+    Edit,
+    /// The same for a story of this album, which also takes another place by
+    /// dragging.
     Album(i32),
-}
-
-/// An album chip being dragged to another place.
-#[derive(Debug, Clone)]
-struct AlbumDrag {
-    chat: ChatId,
-    album: i32,
-    name: SharedString,
-}
-
-impl Render for AlbumDrag {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        drag_chip(self.name.clone(), cx)
-    }
 }
 
 /// The chip that follows the pointer while a tab is dragged.
@@ -119,19 +103,6 @@ impl QiroApp {
             || self.can_post_story_to(chat)
     }
 
-    /// The album chosen under `chat`'s profile, while it still exists.
-    fn profile_album(&self, chat: ChatId) -> Option<i32> {
-        let (of, album) = self.stories.profile_album?;
-        let known = self
-            .session()?
-            .stories
-            .albums
-            .get(&chat.0)?
-            .iter()
-            .any(|known| known.id == album);
-        (of == chat.0 && known).then_some(album)
-    }
-
     /// The stories block of your own profile; `None` when there is nothing
     /// of it.
     pub(super) fn profile_stories_section(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -172,8 +143,12 @@ impl QiroApp {
                     .collect()
             })
             .unwrap_or_default();
-        let archive = editable && archived > 0;
-        if posted.is_empty() && !archive && albums.is_empty() {
+        // Your own profile has the archive among its rows
+        // (`own_profile.rs`), and says nothing while there are no stories.
+        let own = self.profile_stories_chat() == Some(chat);
+        let addable = editable && archived > 0;
+        let archive = addable && !own;
+        if posted.is_empty() && !addable && albums.is_empty() {
             return None;
         }
         let chosen = self.profile_album(chat);
@@ -186,8 +161,8 @@ impl QiroApp {
         if archive {
             section = section.child(self.story_archive_row(chat, archived, cx));
         }
-        if !albums.is_empty() || archive {
-            section = section.child(self.album_chips(chat, &albums, chosen, editable, cx));
+        if !albums.is_empty() || addable {
+            section = section.child(self.album_chips(chat, &albums, chosen, addable, cx));
         } else {
             section = section.pt_1();
         }
@@ -209,13 +184,17 @@ impl QiroApp {
                     .get(&(chat.0, album))
                     .cloned()
                     .unwrap_or_default(),
-                TileMenu::None,
+                if editable {
+                    TileMenu::Album(album)
+                } else {
+                    TileMenu::None
+                },
                 RequestPurpose::GetStoryAlbumStories,
             ),
             None => (
                 posted,
                 if editable {
-                    TileMenu::Pin
+                    TileMenu::Edit
                 } else {
                     TileMenu::None
                 },
@@ -235,7 +214,7 @@ impl QiroApp {
             section = section.child(loading_row("profile-stories-loading", cx));
         } else if let Some(album) = chosen.filter(|_| empty) {
             section = section.child(self.empty_album(chat, album, editable, cx));
-        } else if empty {
+        } else if empty && !own {
             section = section.child(
                 div()
                     .py_6()
@@ -276,286 +255,6 @@ impl QiroApp {
             .into_any_element()
     }
 
-    /// The last failed change of an album or a pin on this profile.
-    fn failed_story_edit(&self, chat: ChatId) -> Option<String> {
-        let op = self
-            .session()?
-            .stories
-            .page_ops
-            .status_for(Some(chat))
-            .filter(|op| {
-                matches!(
-                    op.kind,
-                    StoryPageOpKind::ReorderAlbums
-                        | StoryPageOpKind::DeleteAlbum
-                        | StoryPageOpKind::PinStories
-                )
-            })?;
-        match &op.state {
-            StoryPageOpState::Failed { reason, .. } => Some(tr_with(
-                keys::Q_MEDIA_FAILED,
-                &[("label", op.kind.label()), ("reason", &reason.to_string())],
-            )),
-            _ => None,
-        }
-    }
-
-    fn album_chips(
-        &self,
-        chat: ChatId,
-        albums: &[(i32, SharedString)],
-        chosen: Option<i32>,
-        editable: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let mut row = div()
-            .id("profile-story-albums")
-            .flex()
-            .flex_none()
-            .min_w_full()
-            .justify_center()
-            .gap(px(2.))
-            .px(px(20.))
-            .py(px(16.))
-            .role(Role::TabList)
-            .child({
-                let all = chip(
-                    "profile-album-all",
-                    tr(keys::STORIES_ALBUM_ALL),
-                    chosen.is_none(),
-                    cx,
-                )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.stories.profile_album = None;
-                    cx.notify();
-                }));
-                // Your own posts again after another main tab.
-                let other_main = self
-                    .session()
-                    .and_then(|session| session.main_profile_tab(chat))
-                    .is_some_and(|main| main != ProfileTab::Posts);
-                if other_main && self.profile_stories_chat() == Some(chat) {
-                    self.with_main_tab_menu(all, chat, ProfileTab::Posts, cx)
-                } else {
-                    all.into_any_element()
-                }
-            });
-        for (album, name) in albums {
-            let album = *album;
-            let chip = chip(
-                ("profile-album", album as u64),
-                name.clone(),
-                chosen == Some(album),
-                cx,
-            )
-            .on_click(
-                cx.listener(move |this, _, _, cx| this.choose_profile_album(chat, album, cx)),
-            );
-            if !editable {
-                row = row.child(chip);
-                continue;
-            }
-            let drag = AlbumDrag {
-                chat,
-                album,
-                name: name.clone(),
-            };
-            let over = super::pressable::hover_fill(cx.theme());
-            let this = cx.weak_entity();
-            row = row.child(
-                chip.on_drag(drag, |drag, _, _, cx| cx.new(|_| drag.clone()))
-                    .drag_over::<AlbumDrag>(move |style, _, _, _| style.rounded_full().bg(over))
-                    .on_drop(cx.listener(move |this, drag: &AlbumDrag, _, cx| {
-                        this.drop_profile_album(chat, drag, album, cx);
-                    }))
-                    .context_menu(move |menu, _, _| {
-                        let (add, rename, delete) = (this.clone(), this.clone(), this.clone());
-                        menu.item(
-                            PopupMenuItem::new(tr(keys::Q_MEDIA_ALBUM_ADD_STORIES))
-                                .icon(IconName::Plus)
-                                .on_click(move |_, window, cx| {
-                                    let _ = add.update(cx, |this, cx| {
-                                        this.add_to_profile_album(chat, album, window, cx);
-                                    });
-                                }),
-                        )
-                        .item(
-                            PopupMenuItem::new(tr(keys::STORIES_ALBUM_EDIT))
-                                .icon(IconName::Pencil)
-                                .on_click(move |_, window, cx| {
-                                    let _ = rename.update(cx, |this, cx| {
-                                        this.open_story_page(chat, window, cx);
-                                        this.open_story_album(album, window, cx);
-                                    });
-                                }),
-                        )
-                        .item(
-                            PopupMenuItem::new(tr(keys::STORIES_ALBUM_DELETE))
-                                .icon(IconName::Trash)
-                                .on_click(move |_, window, cx| {
-                                    let _ = delete.update(cx, |this, cx| {
-                                        this.ask_delete_profile_album(chat, album, window, cx);
-                                    });
-                                }),
-                        )
-                    }),
-            );
-        }
-        if editable {
-            row = row.child(
-                chip(
-                    "profile-album-new",
-                    format!("+{}", tr(keys::STORIES_ALBUM_ADD)),
-                    false,
-                    cx,
-                )
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.open_story_page(chat, window, cx);
-                    if let Some(page) = this.stories.page.as_mut() {
-                        page.view = super::story_page::AlbumView::New;
-                    }
-                    cx.notify();
-                })),
-            );
-        }
-        // One line that scrolls sideways, centred while it fits.
-        div()
-            .id("profile-story-albums-scroll")
-            .flex()
-            .w_full()
-            .overflow_x_scroll()
-            .child(row)
-            .into_any_element()
-    }
-
-    fn choose_profile_album(&mut self, chat: ChatId, album: i32, cx: &mut Context<Self>) {
-        self.stories.profile_album = Some((chat.0, album));
-        let loaded = self
-            .session()
-            .and_then(|session| session.stories.album_stories.get(&(chat.0, album)))
-            .map_or(0, |ids| i32::try_from(ids.len()).unwrap_or(i32::MAX));
-        if let Some(live) = self.live.as_mut() {
-            let _ = live
-                .driver
-                .get_story_album_stories(chat, album, loaded, PAGE);
-        }
-        cx.notify();
-    }
-
-    fn add_to_profile_album(
-        &mut self,
-        chat: ChatId,
-        album: i32,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.open_story_page(chat, window, cx);
-        self.open_story_album(album, window, cx);
-        self.open_album_picker(AlbumPickerTarget::Album(album), cx);
-    }
-
-    fn drop_profile_album(
-        &mut self,
-        chat: ChatId,
-        drag: &AlbumDrag,
-        over: i32,
-        cx: &mut Context<Self>,
-    ) {
-        if drag.chat != chat {
-            return;
-        }
-        let ids: Vec<i32> = self
-            .session()
-            .and_then(|session| session.stories.albums.get(&chat.0))
-            .map(|albums| albums.iter().map(|album| album.id).collect())
-            .unwrap_or_default();
-        let Some(order) = moved_to(&ids, drag.album, over) else {
-            return;
-        };
-        self.story_chat_send(
-            Some(chat),
-            tr(keys::Q_MEDIA_REORDER_STORY_ALBUMS),
-            |live, sent| {
-                sent.push(live.driver.reorder_story_albums(chat, &order)?);
-                Ok(())
-            },
-            cx,
-        );
-    }
-
-    fn ask_delete_profile_album(
-        &mut self,
-        chat: ChatId,
-        album: i32,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let this = cx.weak_entity();
-        window.open_alert_dialog(cx, move |alert, _, _| {
-            let this = this.clone();
-            alert
-                .description(tr(keys::STORIES_ALBUM_DELETE_SURE))
-                .ok_text(tr(keys::BOX_DELETE))
-                .ok_variant(ButtonVariant::Danger)
-                .cancel_text(tr(keys::CANCEL))
-                .show_cancel(true)
-                .on_ok(move |_, _, cx| {
-                    let _ = this.update(cx, |this, cx| {
-                        this.story_chat_send(
-                            Some(chat),
-                            tr(keys::Q_MEDIA_DELETE_STORY_ALBUM),
-                            |live, sent| {
-                                sent.push(live.driver.delete_story_album(chat, album)?);
-                                Ok(())
-                            },
-                            cx,
-                        );
-                    });
-                    true
-                })
-        });
-    }
-
-    fn empty_album(
-        &self,
-        chat: ChatId,
-        album: i32,
-        editable: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap_2()
-            .py_6()
-            .px(px(22.))
-            .text_center()
-            .child(
-                div()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(tr(keys::STORIES_ALBUM_EMPTY_TITLE)),
-            )
-            .child(
-                div()
-                    .text_sm()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr(keys::STORIES_ALBUM_EMPTY_TEXT)),
-            )
-            .when(editable, |this| {
-                this.child(
-                    Button::new("profile-album-fill")
-                        .label(tr(keys::Q_MEDIA_ALBUM_ADD_STORIES))
-                        .primary()
-                        .rounded_full()
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.add_to_profile_album(chat, album, window, cx);
-                        })),
-                )
-            })
-            .into_any_element()
-    }
-
     /// Three columns of story tiles; a click opens the viewer over `ids`.
     pub(super) fn story_grid(
         &self,
@@ -578,11 +277,15 @@ impl QiroApp {
             .w_full()
             .flex_none();
         for &id in ids.iter() {
-            let is_pinned = menu == TileMenu::Pin && pinned.contains(&id);
+            let is_pinned = menu == TileMenu::Edit && pinned.contains(&id);
             let open = ids.clone();
-            let tile = self
+            let mut tile = self
                 .story_tile(chat, id, is_pinned, cx)
-                .id(("story-tile", id as u64))
+                .id(("story-tile", id as u64));
+            if let TileMenu::Album(album) = menu {
+                tile = self.dragged_in_album(tile, chat, album, id, cx);
+            }
+            let tile = tile
                 .test_support()
                 .cursor_pointer()
                 .role(Role::Button)
@@ -595,53 +298,9 @@ impl QiroApp {
                 .on_click(
                     cx.listener(move |this, _, _, cx| this.open_profile_story(chat, &open, id, cx)),
                 );
-            let this = cx.weak_entity();
             grid = grid.child(match menu {
                 TileMenu::None => tile.into_any_element(),
-                TileMenu::Pin => tile
-                    .context_menu(move |menu, _, _| {
-                        let this = this.clone();
-                        menu.item(
-                            PopupMenuItem::new(tr(if is_pinned {
-                                keys::Q_MEDIA_UNPIN
-                            } else {
-                                keys::CONTEXT_PIN_MSG
-                            }))
-                            .icon(if is_pinned {
-                                IconName::PinOff
-                            } else {
-                                IconName::Pin
-                            })
-                            .on_click(move |_, _, cx| {
-                                let _ = this
-                                    .update(cx, |this, cx| this.toggle_profile_pin(chat, id, cx));
-                            }),
-                        )
-                    })
-                    .into_any_element(),
-                TileMenu::Album(album) => tile
-                    .context_menu(move |menu, _, _| {
-                        let (top, remove) = (this.clone(), this.clone());
-                        menu.item(
-                            PopupMenuItem::new(tr(keys::Q_MEDIA_TOP))
-                                .icon(IconName::ArrowUp)
-                                .on_click(move |_, _, cx| {
-                                    let _ = top.update(cx, |this, cx| {
-                                        this.move_story_to_album_top(album, id, cx);
-                                    });
-                                }),
-                        )
-                        .item(
-                            PopupMenuItem::new(tr(keys::BOX_REMOVE))
-                                .icon(IconName::Trash)
-                                .on_click(move |_, _, cx| {
-                                    let _ = remove.update(cx, |this, cx| {
-                                        this.remove_story_from_album(album, id, cx);
-                                    });
-                                }),
-                        )
-                    })
-                    .into_any_element(),
+                TileMenu::Edit | TileMenu::Album(_) => self.story_tile_menu(tile, chat, id, cx),
             });
         }
         grid
@@ -697,30 +356,6 @@ impl QiroApp {
         }
     }
 
-    /// Pin or unpin a posted story: `setChatPinnedStories` takes the whole
-    /// new list.
-    fn toggle_profile_pin(&mut self, chat: ChatId, story_id: i32, cx: &mut Context<Self>) {
-        let mut pinned: Vec<i32> = self
-            .session()
-            .and_then(|session| session.stories.chat_page_stories.get(&chat.0))
-            .map(|posted| posted.pinned_story_ids.clone())
-            .unwrap_or_default();
-        if pinned.contains(&story_id) {
-            pinned.retain(|id| *id != story_id);
-        } else {
-            pinned.push(story_id);
-        }
-        self.story_chat_send(
-            Some(chat),
-            tr(keys::Q_MEDIA_PIN_STORIES),
-            |live, sent| {
-                sent.push(live.driver.set_chat_pinned_stories(chat, &pinned)?);
-                Ok(())
-            },
-            cx,
-        );
-    }
-
     /// The profile is scrolled near its end: ask for the next page of the
     /// posted stories.
     pub(super) fn profile_stories_more(&mut self, scrolled: bool, cx: &mut Context<Self>) {
@@ -730,6 +365,7 @@ impl QiroApp {
         let Some(chat) = self.profile_stories_chat() else {
             return;
         };
+        self.fetch_recent_stories(chat.0);
         if self.profile_album(chat).is_some() {
             return;
         }

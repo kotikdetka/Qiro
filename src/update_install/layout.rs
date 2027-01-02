@@ -209,10 +209,13 @@ pub(super) fn result_path() -> Option<PathBuf> {
     std::env::current_exe().ok().map(|p| receipt_for(&p))
 }
 
-/// The package executable at `exe` sits next to the package's TDLib.
+/// The package executable at `exe` sits next to the package's TDLib. Windows
+/// keeps an old file's case when a new one replaces it, so an install that
+/// began as `QIRO.exe` is the same package.
 #[cfg(not(target_os = "macos"))]
 pub(super) fn packaged(exe: &Path) -> bool {
-    exe.file_name().is_some_and(|n| n == PACKAGE_EXE)
+    exe.file_name()
+        .is_some_and(|n| n == PACKAGE_EXE || cfg!(windows) && n.eq_ignore_ascii_case(PACKAGE_EXE))
         && exe
             .parent()
             .is_some_and(|install| install.join(PACKAGE_SENTINEL).is_file())
@@ -235,4 +238,20 @@ pub(super) fn package_exe(staged: &Path) -> PathBuf {
 pub(super) fn backup_for(install: &Path) -> Option<PathBuf> {
     let name = install.file_name()?.to_string_lossy();
     Some(install.with_file_name(format!(".{name}.update-backup")))
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_package_is_known_by_its_name_in_any_case() {
+        let dir = std::env::temp_dir().join(format!("qiro-packaged-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(!packaged(&dir.join("qiro.exe")), "no TDLib beside it");
+        std::fs::write(dir.join(PACKAGE_SENTINEL), b"td").unwrap();
+        let known = ["qiro.exe", "QIRO.exe", "other.exe"].map(|name| packaged(&dir.join(name)));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(known, [true, true, false]);
+    }
 }

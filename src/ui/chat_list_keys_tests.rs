@@ -241,6 +241,51 @@ fn escape_from_the_composer_closes_the_chat_and_focuses_the_list(cx: &mut TestAp
 }
 
 #[gpui_kit::test]
+fn escape_goes_back_through_the_chats_that_led_here(cx: &mut TestAppContext) {
+    let (app, mut vcx) = open(cx, "ready-chats", 800.);
+    let vcx = &mut vcx;
+    let ids = listed(&app, vcx);
+    let [first, second, third, ..] = ids.as_slice() else {
+        panic!("the demo lists chats");
+    };
+    focus_list(&app, vcx);
+    press(vcx, "down");
+    press(vcx, "enter");
+    assert_eq!(open_chat(&app, vcx), Some(*first));
+    // A link leads from chat to chat.
+    for chat in [*second, *third] {
+        app.update_in(vcx, |app, window, cx| {
+            app.select_listed_chat(chat, window, cx);
+            app.focus_opened_chat(window, cx);
+        });
+        frames(vcx);
+    }
+    for chat in [Some(*second), Some(*first), None] {
+        press(vcx, "escape");
+        assert_eq!(open_chat(&app, vcx), chat);
+    }
+    assert!(list_focused(&app, vcx));
+}
+
+#[gpui_kit::test]
+fn a_chat_chosen_in_the_list_goes_back_to_the_list(cx: &mut TestAppContext) {
+    let (app, mut vcx) = open(cx, "ready-chats", 800.);
+    let vcx = &mut vcx;
+    let first = listed(&app, vcx).first().copied().expect("a chat");
+    app.update_in(vcx, |app, window, cx| {
+        app.select_listed_chat(first, window, cx);
+    });
+    frames(vcx);
+    focus_list(&app, vcx);
+    press(vcx, "down");
+    press(vcx, "down");
+    press(vcx, "enter");
+    assert!(open_chat(&app, vcx).is_some_and(|chat| chat != first));
+    press(vcx, "escape");
+    assert_eq!(open_chat(&app, vcx), None);
+}
+
+#[gpui_kit::test]
 fn escape_then_down_then_enter_from_a_mouse_opened_chat(cx: &mut TestAppContext) {
     let (app, mut vcx) = open(cx, "ready-chats-composer", 800.);
     let vcx = &mut vcx;

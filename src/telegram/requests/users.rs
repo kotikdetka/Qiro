@@ -69,6 +69,39 @@ pub fn toggle_username_is_active(extra: RequestId, username: &str, is_active: bo
     .to_string()
 }
 
+/// `reorderBotActiveUsernames`: every active username of an owned bot, in
+/// the new order.
+pub fn reorder_bot_active_usernames(
+    extra: RequestId,
+    bot_user_id: i64,
+    usernames: &[String],
+) -> String {
+    json!({
+        "@type": "reorderBotActiveUsernames",
+        "@extra": extra.as_extra(),
+        "bot_user_id": bot_user_id,
+        "usernames": usernames,
+    })
+    .to_string()
+}
+
+/// `toggleBotUsernameIsActive` for one username of an owned bot.
+pub fn toggle_bot_username_is_active(
+    extra: RequestId,
+    bot_user_id: i64,
+    username: &str,
+    is_active: bool,
+) -> String {
+    json!({
+        "@type": "toggleBotUsernameIsActive",
+        "@extra": extra.as_extra(),
+        "bot_user_id": bot_user_id,
+        "username": username,
+        "is_active": is_active,
+    })
+    .to_string()
+}
+
 /// A5: `setProfilePhoto` (TDLib 1.8.67, `schema/td_api.tl:14803`) with
 /// `inputChatPhotoStatic` / `inputFileLocal` (schema lines 1042, 1039).
 /// `is_public` true = the public photo, visible even when the main photo

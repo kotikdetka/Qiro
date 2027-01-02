@@ -10,13 +10,7 @@ use qiro::lang::{keys, tr, tr_with};
 
 impl QiroApp {
     /// Whether the box closes now (`false`: it waits for the answer).
-    pub(super) fn submit_personal_photo(
-        &mut self,
-        user_id: i64,
-        mode: PersonalPhotoMode,
-        path: Option<&str>,
-        cx: &mut Context<Self>,
-    ) -> bool {
+    pub(super) fn submit_photo_reset(&mut self, user_id: i64, cx: &mut Context<Self>) -> bool {
         let Some(live) = self.live.as_mut() else {
             self.set_note(StatusNote::info(tr(
                 keys::Q_PEOPLE_DEMO_MODE_PHOTO_CHANGES_NEED,
@@ -24,20 +18,12 @@ impl QiroApp {
             cx.notify();
             return true;
         };
-        let sent = match (mode, path) {
-            (PersonalPhotoMode::Set, Some(path)) => {
-                live.driver.set_user_personal_photo(user_id, Some(path))
-            }
-            (PersonalPhotoMode::Reset, _) => live.driver.set_user_personal_photo(user_id, None),
-            (PersonalPhotoMode::Suggest, Some(path)) => {
-                live.driver.suggest_user_photo(user_id, path)
-            }
-            _ => return true,
-        };
-        match sent {
-            Ok(request) => {
-                self.finish_profile_request(Some(request), StatusNote::info(mode.done_note()), cx)
-            }
+        match live.driver.set_user_personal_photo(user_id, None) {
+            Ok(request) => self.finish_profile_request(
+                Some(request),
+                StatusNote::info(PersonalPhotoMode::Reset.done_note()),
+                cx,
+            ),
             Err(_) => {
                 self.set_note(StatusNote::error(tr(
                     keys::Q_PEOPLE_COULDNT_REACH_TELEGRAM_TRY_AGAIN,
@@ -46,6 +32,26 @@ impl QiroApp {
                 true
             }
         }
+    }
+
+    /// The cropped photo of a contact: set for you, or suggested to them.
+    /// The box it was asked from stays. The error is the note to show.
+    pub(in crate::ui) fn send_personal_photo(
+        &mut self,
+        user_id: i64,
+        mode: PersonalPhotoMode,
+        path: &str,
+    ) -> Result<(), String> {
+        let Some(live) = self.live.as_mut() else {
+            return Err(tr(keys::Q_PEOPLE_DEMO_MODE_PHOTO_CHANGES_NEED).to_string());
+        };
+        match mode {
+            PersonalPhotoMode::Suggest => live.driver.suggest_user_photo(user_id, path),
+            _ => live.driver.set_user_personal_photo(user_id, Some(path)),
+        }
+        .map_err(|_| tr(keys::Q_PEOPLE_COULDNT_REACH_TELEGRAM_TRY_AGAIN).to_string())?;
+        self.set_note(StatusNote::info(mode.done_note()));
+        Ok(())
     }
 
     pub(in crate::ui) fn close_profile_dialog(&mut self, cx: &mut Context<Self>) {
@@ -691,7 +697,7 @@ impl QiroApp {
                 if current != 0 {
                     footer = footer.child(
                         Button::new("personal-channel-remove")
-                            .label(tr(keys::Q_PEOPLE_REMOVE_PERSONAL_CHANNEL))
+                            .label(tr(keys::SETTINGS_CHANNEL_MENU_REMOVE))
                             .danger()
                             .w_full()
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -809,12 +815,8 @@ impl QiroApp {
                     footer.into_any_element(),
                 ))
             }
-            ProfileDialog::PersonalPhoto {
-                user_id,
-                mode,
-                path,
-            } => {
-                let (user_id, mode, path) = (*user_id, *mode, path.clone());
+            ProfileDialog::ResetPhoto { user_id } => {
+                let (user_id, mode) = (*user_id, PersonalPhotoMode::Reset);
                 let name = self
                     .session()
                     .and_then(|s| s.user(user_id))
@@ -830,7 +832,7 @@ impl QiroApp {
                         Button::new("personal-photo-confirm")
                             .label(mode.button())
                             .on_click(cx.listener(move |this, _, window, cx| {
-                                if this.submit_personal_photo(user_id, mode, path.as_deref(), cx) {
+                                if this.submit_photo_reset(user_id, cx) {
                                     this.close_profile_dialog(cx);
                                 }
                                 this.close_kit_dialog_if_done(DialogKind::ProfilePanel, window, cx);

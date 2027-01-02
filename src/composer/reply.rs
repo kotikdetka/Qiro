@@ -188,7 +188,7 @@ impl ComposerReplyTo {
     }
 
     fn is_to_ghost(&self) -> bool {
-        crate::kept_history::is_ghost(self.chat_id.0, self.message_id.0)
+        crate::kept_history::is_ghost_reply(self.chat_id.0, self.message_id.0)
     }
 
     /// Replace the quote (`None` replies to the whole message).

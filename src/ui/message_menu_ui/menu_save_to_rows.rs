@@ -559,7 +559,7 @@ impl QiroApp {
                     .ghost()
                     .on_click(cx.listener(|this, _, _, cx| this.message_report_back(cx)))
             });
-            let mut body = div().flex().flex_col().gap_2().w_full().min_w(px(360.));
+            let mut body = div().flex().flex_col().gap_2().w_full();
             let mut footer = div().flex().justify_end().gap_2();
             match &flow.stage {
                 MessageReportStage::Checking(_) | MessageReportStage::Sending(_) => {

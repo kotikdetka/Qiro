@@ -880,11 +880,10 @@ impl Session {
             return false;
         };
         self.histories.get(&open.0).is_some_and(|history| {
-            history.messages.values().any(|message| {
-                // Phase B4: auto-delete countdowns share the 1-second
-                // render tick with self-destruct badges.
-                message.has_live_self_destruct(now_ms) || message.has_live_auto_delete(now_ms)
-            })
+            history
+                .messages
+                .values()
+                .any(|message| message.has_live_self_destruct(now_ms))
         })
     }
 

@@ -3546,8 +3546,9 @@ impl Interactivity {
         window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
             if phase == DispatchPhase::Bubble
                 && hitbox.should_handle_scroll(window)
-                && !vertical_swipe(event)
+                && !pages_wheel(event, window, cx)
             {
+                window.page_wheel.strip_took();
                 cx.stop_propagation();
             }
         });
@@ -3586,11 +3587,12 @@ impl Interactivity {
 
                     let mut delta_x = match overflow.x {
                         Overflow::Scroll if !delta.x.is_zero() => delta.x,
-                        // Qiro: a vertical swipe over a strip is the page's.
+                        // Qiro: a vertical swipe over a strip is the page's,
+                        // and so is the wheel that was scrolling the page.
                         Overflow::Scroll
                             if !restrict_scroll_to_axis
                                 && overflow.y != Overflow::Scroll
-                                && !vertical_swipe(event) =>
+                                && !pages_wheel(event, window, cx) =>
                         {
                             delta.y
                         }
@@ -3964,10 +3966,13 @@ pub fn set_hover_fade(enabled: bool) {
 }
 
 /// Qiro: a trackpad swipe that goes mostly up or down.
-fn vertical_swipe(event: &ScrollEvent) -> bool {
+fn pages_wheel(event: &ScrollEvent, window: &mut Window, cx: &App) -> bool {
     match event.delta {
         crate::ScrollDelta::Pixels(delta) => delta.y.abs() > delta.x.abs(),
-        crate::ScrollDelta::Lines(_) => false,
+        crate::ScrollDelta::Lines(delta) => {
+            delta.y.abs() > delta.x.abs()
+                && window.page_wheel.is_pages(cx.background_executor().now())
+        }
     }
 }
 

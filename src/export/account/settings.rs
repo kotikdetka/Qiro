@@ -118,6 +118,10 @@ pub struct AccountSettings {
     pub full_chats: Sections,
     pub media: MediaTypes,
     pub size_limit: i64,
+    /// The chats' date range as in `ExportSettings`: unix seconds, `from`
+    /// inclusive, `till` exclusive, 0 for no limit.
+    pub from: i64,
+    pub till: i64,
 }
 
 impl AccountSettings {
@@ -139,6 +143,8 @@ impl AccountSettings {
             full_chats: Sections::of(&[Section::PersonalChats, Section::BotChats]),
             media: MediaTypes::default(),
             size_limit: DEFAULT_SIZE_LIMIT,
+            from: 0,
+            till: 0,
         }
     }
 

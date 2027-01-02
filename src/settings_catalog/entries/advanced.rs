@@ -1,7 +1,7 @@
 //! Advanced page entries.
 
 use crate::lang::keys;
-use crate::settings_catalog::{Entry, Page};
+use crate::settings_catalog::{Entry, Page, Screen};
 
 const P: Page = Page::Advanced;
 
@@ -15,11 +15,11 @@ pub(super) const ENTRIES: &[Entry] = &[
     )
     .section(keys::SETTINGS_EXPERIMENTAL)
     .keywords(&["shared media"])
-    .experimental(),
+    .screen(Screen::Experimental),
     Entry::new("advanced.fast_buttons", P, keys::Q_MEDIA_FAST_BUTTONS_MODE)
         .section(keys::SETTINGS_EXPERIMENTAL)
         .keywords(&["inline keyboard", "1-9", "bots"])
-        .experimental(),
+        .screen(Screen::Experimental),
     Entry::new("advanced.welcome_intro", P, keys::Q_FIRST_RUN_REPLAY).keywords(&[
         "first run",
         "onboarding",
@@ -32,7 +32,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     )
     .section(keys::Q_SETTINGS_ADVANCED_SEC_SETTINGS_FILE)
     .keywords(&["reset settings", "factory"])
-    .experimental(),
+    .screen(Screen::Experimental),
     Entry::new(
         "advanced.export_settings",
         P,
@@ -40,7 +40,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     )
     .section(keys::Q_SETTINGS_ADVANCED_SEC_SETTINGS_FILE)
     .keywords(&["backup", "save"])
-    .experimental(),
+    .screen(Screen::Experimental),
     Entry::new(
         "advanced.import_settings",
         P,
@@ -48,7 +48,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     )
     .section(keys::Q_SETTINGS_ADVANCED_SEC_SETTINGS_FILE)
     .keywords(&["restore", "load"])
-    .experimental(),
+    .screen(Screen::Experimental),
     Entry::new(
         "advanced.hardware_decoding",
         P,

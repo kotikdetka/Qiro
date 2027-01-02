@@ -19,3 +19,4 @@ Step::started the one-shot answer of a wheel call (a pull began this call): retu
 Readings::saving_power a snapshot of what the OS reports (battery saver or heat) for qiro::glass::resolve, not a stage of anything
 Playing::loading the player bar's snapshot of what the engine reports while its track is fetched, built anew for each frame; not a stage kept anywhere
 ChatRowInput::saved the row's chat is Saved Messages (the chat with yourself): a fact about the chat read when the list builds the row, not a stage
+Target::busy a snapshot of the gift list's `op` read as the ⋮ menu is built (src/ui/gift_box_menu.rs) and dropped with it; not a stage kept anywhere

@@ -68,6 +68,13 @@ pub(in crate::ui) fn typed_name(sign: char, name: &str, typed: usize, cx: &App) 
         )
 }
 
+fn suggest_fill(cx: &App) -> Hsla {
+    crate::ui::chat_theme::header_bars_bg(
+        crate::ui::chat_theme::chat_header_bg().unwrap_or(cx.theme().popover.into()),
+    )
+    .into()
+}
+
 /// The panel round `rows`, scrolled by `scroll`.
 pub(in crate::ui) fn suggest_panel(
     id: &'static str,
@@ -76,11 +83,7 @@ pub(in crate::ui) fn suggest_panel(
     rows: Vec<AnyElement>,
     cx: &App,
 ) -> AnyElement {
-    let theme = cx.theme();
-    let fill = crate::ui::chat_theme::header_bars_bg(
-        crate::ui::chat_theme::chat_header_bg().unwrap_or(theme.popover.into()),
-    );
-    let fill: Hsla = fill.into();
+    let fill = suggest_fill(cx);
     let hidden = (rows.len() as f32 - ROWS_SHOWN) * ROW;
     let edges = fade_edges(scroll.offset().y.as_f32(), hidden);
     // Glass has no colour of its own to fade into.
@@ -97,7 +100,35 @@ pub(in crate::ui) fn suggest_panel(
                 linear_color_stop(fill.opacity(0.), 1.),
             ))
     };
+    let list = div()
+        .relative()
+        .child(
+            div()
+                .id(id)
+                .role(gpui_kit::Role::ListBox)
+                .aria_label(label)
+                .track_scroll(scroll)
+                .flex()
+                .flex_col()
+                .max_h(px(ROW * ROWS_SHOWN))
+                .overflow_y_scroll()
+                .children(rows),
+        )
+        .when(solid && edges.start, |this| this.child(fade(180.).top_0()))
+        .when(solid && edges.end, |this| this.child(fade(0.).bottom_0()));
+    suggest_surface(id, list, cx)
+}
+
+/// What every suggestion over the field stands on, fading in.
+pub(in crate::ui) fn suggest_surface(
+    id: &'static str,
+    content: impl IntoElement,
+    cx: &App,
+) -> AnyElement {
+    let theme = cx.theme();
+    let fill = suggest_fill(cx);
     let panel = div()
+        .debug_selector(move || id.into())
         // The history below would take the wheel first.
         .occlude()
         .w_full()
@@ -109,24 +140,7 @@ pub(in crate::ui) fn suggest_panel(
         .border_color(theme.foreground.opacity(0.10))
         .text_color(theme.popover_foreground)
         .glass_or(GlassRole::Menu, cx, |this| this.bg(fill))
-        .child(
-            div()
-                .relative()
-                .child(
-                    div()
-                        .id(id)
-                        .role(gpui_kit::Role::ListBox)
-                        .aria_label(label)
-                        .track_scroll(scroll)
-                        .flex()
-                        .flex_col()
-                        .max_h(px(ROW * ROWS_SHOWN))
-                        .overflow_y_scroll()
-                        .children(rows),
-                )
-                .when(solid && edges.start, |this| this.child(fade(180.).top_0()))
-                .when(solid && edges.end, |this| this.child(fade(0.).bottom_0())),
-        );
+        .child(content);
     if crate::ui::motion::interface_animations_off() {
         return panel.into_any_element();
     }

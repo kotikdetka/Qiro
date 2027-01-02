@@ -115,6 +115,7 @@ crate::ui::shell::register_dialogs! {
         QiroApp::archive_mute_suggested,
         QiroApp::build_archive_mute_suggestion_dialog,
     )
+    .narrow()
     .close(|app, _, cx| app.dismiss_archive_mute_suggestion(cx)),
 }
 

@@ -8,14 +8,13 @@
 use super::paint::Brush;
 use super::raster::pixmap_to_render;
 use super::text_draw::caret_at;
+use super::tools::hsla;
 use super::{Gesture, Mode, PaintTool, ShownKey, StoryEditor, TextEdit};
 use crate::ui::app::QiroApp;
 use crate::ui::owned_image::OwnedImage;
 use gpui_kit::*;
 use qiro::story_scene::geometry::{Guide, Handle, corners, handle_center, to_canvas};
-use qiro::story_scene::{
-    CANVAS_HEIGHT, CANVAS_WIDTH, EntryNumber, Item, ItemKind, Placement, Rect, ShapeItem,
-};
+use qiro::story_scene::{Canvas, EntryNumber, Item, ItemKind, Placement, Rect, ShapeItem};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -31,22 +30,22 @@ const CORNER_RADIUS: f32 = 12.0;
 /// one canvas pixel takes.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct CanvasView {
+    pub(super) canvas: Canvas,
     pub(super) bounds: Bounds<Pixels>,
 }
 
 impl CanvasView {
-    /// The 9:16 canvas fitted and centred in `area`.
-    pub(super) fn fit(area: Bounds<Pixels>) -> Self {
+    /// The canvas fitted and centred in `area`.
+    pub(super) fn fit(canvas: Canvas, area: Bounds<Pixels>) -> Self {
         let (aw, ah) = (f32::from(area.size.width), f32::from(area.size.height));
-        let zoom = (aw / CANVAS_WIDTH as f32)
-            .min(ah / CANVAS_HEIGHT as f32)
-            .max(0.01);
-        let (w, h) = (CANVAS_WIDTH as f32 * zoom, CANVAS_HEIGHT as f32 * zoom);
+        let zoom = (aw / canvas.w as f32).min(ah / canvas.h as f32).max(0.01);
+        let (w, h) = (canvas.w as f32 * zoom, canvas.h as f32 * zoom);
         let origin = point(
             area.origin.x + px((aw - w) / 2.0),
             area.origin.y + px((ah - h) / 2.0),
         );
         Self {
+            canvas,
             bounds: Bounds {
                 origin,
                 size: size(px(w), px(h)),
@@ -54,9 +53,18 @@ impl CanvasView {
         }
     }
 
+    fn zoomed(self, view: PhotoView) -> Self {
+        let Size { width, height } = self.bounds.size;
+        let middle = self.bounds.center() + point(px(view.pan.0), px(view.pan.1));
+        Self {
+            canvas: self.canvas,
+            bounds: Bounds::centered_at(middle, size(width * view.factor, height * view.factor)),
+        }
+    }
+
     /// Window pixels per canvas pixel.
     pub(super) fn zoom(&self) -> f64 {
-        f64::from(f32::from(self.bounds.size.width)) / CANVAS_WIDTH
+        f64::from(f32::from(self.bounds.size.width)) / self.canvas.w
     }
 
     pub(super) fn to_canvas(self, at: Point<Pixels>) -> (f64, f64) {
@@ -80,6 +88,59 @@ impl CanvasView {
             self.at((rect.x, rect.y)),
             self.at((rect.x + rect.w, rect.y + rect.h)),
         )
+    }
+}
+
+/// Zoom while painting a photo: the wheel takes it up to 8 times around
+/// the pointer (tdesktop `PhotoEditorContent::wheel`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(in crate::ui) struct PhotoView {
+    factor: f32,
+    /// The canvas's middle from the middle of its area.
+    pan: (f32, f32),
+}
+
+impl Default for PhotoView {
+    fn default() -> Self {
+        Self {
+            factor: 1.0,
+            pan: (0.0, 0.0),
+        }
+    }
+}
+
+impl PhotoView {
+    const MAX: f32 = 8.0;
+
+    pub(super) fn factor(&self) -> f32 {
+        self.factor
+    }
+
+    /// One wheel step at `at` over the canvas drawn in `bounds`; a slow one
+    /// (Shift) is a tenth.
+    pub(super) fn zoom_at(
+        &mut self,
+        at: Point<Pixels>,
+        bounds: Bounds<Pixels>,
+        delta: f64,
+        slow: bool,
+    ) {
+        let step: f64 = if slow { 1.015 } else { 1.15 };
+        let was = self.factor;
+        self.factor = (was * step.powf(delta / 120.0) as f32).clamp(1.0, Self::MAX);
+        let by = self.factor / was;
+        let moved = |at: Pixels, middle: Pixels, pan: f32, size: Pixels| {
+            // The point under the pointer stays; the photo never leaves
+            // its own place on screen.
+            let pan = pan + f32::from(at - middle) * (1.0 - by);
+            let spare = f32::from(size) / was * (self.factor - 1.0) / 2.0;
+            pan.clamp(-spare, spare)
+        };
+        let middle = bounds.center();
+        self.pan = (
+            moved(at.x, middle.x, self.pan.0, bounds.size.width),
+            moved(at.y, middle.y, self.pan.1, bounds.size.height),
+        );
     }
 }
 
@@ -114,6 +175,7 @@ struct StrokeLook {
 
 /// Everything one paint of the canvas needs, ready.
 pub(super) struct Frame {
+    canvas: Canvas,
     top: Hsla,
     bottom: Hsla,
     photo: Option<(Arc<RenderImage>, Rect)>,
@@ -123,16 +185,8 @@ pub(super) struct Frame {
     guides: Vec<Guide>,
     caret: Option<((f64, f64), (f64, f64))>,
     cursor: CursorStyle,
-}
-
-fn hsla(color: qiro::story_scene::Rgba) -> Hsla {
-    gpui_kit::Rgba {
-        r: f32::from(color.r) / 255.0,
-        g: f32::from(color.g) / 255.0,
-        b: f32::from(color.b) / 255.0,
-        a: f32::from(color.a) / 255.0,
-    }
-    .into()
+    view: PhotoView,
+    story: bool,
 }
 
 impl StoryEditor {
@@ -262,6 +316,7 @@ impl StoryEditor {
             },
         };
         Frame {
+            canvas: self.scene.canvas,
             top: hsla(self.scene.background.top),
             bottom: hsla(self.scene.background.bottom),
             photo,
@@ -271,6 +326,8 @@ impl StoryEditor {
             guides: self.guides.clone(),
             caret,
             cursor,
+            view: self.view.unwrap_or_default(),
+            story: self.view.is_none(),
         }
     }
 
@@ -324,21 +381,24 @@ pub(super) fn canvas_element(
     canvas(
         move |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
         move |area, hitbox, window, _| {
-            let view = CanvasView::fit(area);
+            let whole = CanvasView::fit(frame.canvas, area);
+            let view = whole.zoomed(frame.view);
             bounds_cell.set(Some(view.bounds));
             let corners = Corners::all(px(CORNER_RADIUS));
-            window.paint_quad(PaintQuad {
-                corner_radii: corners,
-                ..fill(
-                    view.bounds,
-                    linear_gradient(
-                        180.0,
-                        linear_color_stop(frame.top, 0.0),
-                        linear_color_stop(frame.bottom, 1.0),
-                    ),
-                )
-            });
-            window.with_content_mask(Some(ContentMask::rect(view.bounds)), |window| {
+            if frame.story {
+                window.paint_quad(PaintQuad {
+                    corner_radii: corners,
+                    ..fill(
+                        view.bounds,
+                        linear_gradient(
+                            180.0,
+                            linear_color_stop(frame.top, 0.0),
+                            linear_color_stop(frame.bottom, 1.0),
+                        ),
+                    )
+                });
+            }
+            window.with_content_mask(Some(ContentMask::rect(whole.bounds)), |window| {
                 if let Some((image, rect)) = &frame.photo {
                     let at = view.rect(*rect);
                     let _ = window.paint_image(at, at, Corners::default(), image.clone(), 0, false);
@@ -355,8 +415,8 @@ pub(super) fn canvas_element(
                 }
                 for guide in &frame.guides {
                     let (from, to) = match guide {
-                        Guide::Vertical(x) => ((*x, 0.0), (*x, CANVAS_HEIGHT)),
-                        Guide::Horizontal(y) => ((0.0, *y), (CANVAS_WIDTH, *y)),
+                        Guide::Vertical(x) => ((*x, 0.0), (*x, view.canvas.h)),
+                        Guide::Horizontal(y) => ((0.0, *y), (view.canvas.w, *y)),
                     };
                     if let Some(path) = polyline(&view, &[from, to], px(2.0), false) {
                         window.paint_path(path, gpui_kit::white().opacity(0.6));
@@ -426,9 +486,10 @@ pub(super) fn canvas_element(
                 if phase == DispatchPhase::Bubble && wheel_hitbox.is_hovered(window) {
                     let delta = f64::from(f32::from(event.delta.pixel_delta(px(40.0)).y));
                     let zoom_key = event.modifiers.secondary(cx);
+                    let slow = event.modifiers.shift;
                     let position = event.position;
                     let _ = app.update(cx, |this, cx| {
-                        this.story_editor_wheel(position, delta, zoom_key, cx);
+                        this.story_editor_wheel(position, delta, zoom_key, slow, cx);
                     });
                 }
             });

@@ -123,7 +123,10 @@ fn escape_on_the_sticker_panel_returns_focus_to_the_composer(cx: &mut TestAppCon
 fn a_forward_bar_takes_enter_and_the_drawer_takes_escape(cx: &mut TestAppContext) {
     let (app, mut vcx) = open_demo(cx);
     let vcx = &mut vcx;
-    focus_search(&app, vcx);
+    // Nothing holds the keyboard (a field that is not drawn would hand it
+    // straight to the composer).
+    vcx.update(|window, cx| window.blur(cx));
+    frames(vcx);
     assert!(!composer_focused(&app, vcx));
     let chat = app.update(vcx, |app, cx| {
         let session = app.session().expect("the demo's account");

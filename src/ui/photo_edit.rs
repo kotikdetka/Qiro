@@ -1,11 +1,12 @@
 //! Photo editing before sending (Telegram Desktop's photo editor): quarter
-//! turns, horizontal flip, a crop rectangle and freehand brush strokes.
-//! Geometry is kept in normalized coordinates (0..1) of the working image,
+//! turns, horizontal flip, a crop rectangle and what was painted on top.
+//! The crop is kept in normalized coordinates (0..1) of the working image,
 //! so the editor can show a downscaled preview while the result renders at
 //! full resolution.
 #![deny(clippy::indexing_slicing)]
 
-use image::{Rgba, RgbaImage};
+use super::story_editor::PaintLayer;
+use image::RgbaImage;
 
 /// A crop rectangle in normalized image coordinates.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -58,32 +59,7 @@ impl CropRect {
     }
 }
 
-/// A freehand brush stroke: color, width as a fraction of the image's
-/// shorter side, and points in normalized coordinates.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Stroke {
-    pub color: [u8; 4],
-    pub width: f32,
-    pub points: Vec<(f32, f32)>,
-}
-
-impl Stroke {
-    pub fn rotated_ccw(&self) -> Self {
-        Stroke {
-            points: self.points.iter().map(|&(x, y)| (y, 1.0 - x)).collect(),
-            ..self.clone()
-        }
-    }
-
-    pub fn flipped(&self) -> Self {
-        Stroke {
-            points: self.points.iter().map(|&(x, y)| (1.0 - x, y)).collect(),
-            ..self.clone()
-        }
-    }
-}
-
-/// A sticker or emoji placed on the photo: its picture, its center in
+/// The picked picture of a sticker, lying on the canvas: its picture, its center in
 /// normalized coordinates, and its width as a fraction of the photo's.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Placed {
@@ -148,6 +124,10 @@ impl Orientation {
         }
     }
 
+    pub fn is_flipped(self) -> bool {
+        self.flipped
+    }
+
     /// A quarter turn away from upright: width and height are swapped.
     pub fn is_sideways(self) -> bool {
         self.ccw_turns % 2 == 1
@@ -182,69 +162,37 @@ impl Orientation {
 }
 
 /// The edit at full size: the picture, its pending turns and what was
-/// drawn and placed on it, ready to render off the UI thread.
-pub struct RenderJob {
+/// painted on it, ready to render off the UI thread.
+pub(super) struct RenderJob {
     pub working: RgbaImage,
     pub orientation: Orientation,
     pub crop: CropRect,
-    pub strokes: Vec<Stroke>,
-    pub placed: Vec<Placed>,
+    pub paint: Option<PaintLayer>,
 }
 
 impl RenderJob {
-    pub fn render(self) -> RgbaImage {
+    pub(super) fn render(self) -> RgbaImage {
         let picture = self.orientation.apply(self.working);
-        render(&picture, self.crop, &self.strokes, &self.placed)
+        let picture = match self.paint {
+            Some(layer) => layer.draw_over(picture),
+            None => picture,
+        };
+        render(&picture, self.crop)
     }
 }
 
-/// The final picture: strokes painted at full resolution, stickers and
-/// emoji laid over them, then cropped.
-pub fn render(
-    image: &RgbaImage,
-    crop: CropRect,
-    strokes: &[Stroke],
-    placed: &[Placed],
-) -> RgbaImage {
-    let mut canvas = image.clone();
-    let (width, height) = canvas.dimensions();
+/// The part of the picture inside the crop.
+pub fn render(image: &RgbaImage, crop: CropRect) -> RgbaImage {
+    let (width, height) = image.dimensions();
     if width == 0 || height == 0 {
-        return canvas;
-    }
-    let side = width.min(height) as f32;
-    for stroke in strokes {
-        let radius = (stroke.width * side / 2.0).max(0.5);
-        let to_px = |(x, y): (f32, f32)| (x * width as f32, y * height as f32);
-        let mut points = stroke.points.iter().copied().map(to_px);
-        let Some(mut last) = points.next() else {
-            continue;
-        };
-        stamp(&mut canvas, last, radius, stroke.color);
-        for point in points {
-            // Stamp discs every half radius along the segment.
-            let (dx, dy) = (point.0 - last.0, point.1 - last.1);
-            let steps = ((dx * dx + dy * dy).sqrt() / (radius / 2.0).max(0.5)).ceil() as usize;
-            for step in 1..=steps.max(1) {
-                let t = step as f32 / steps.max(1) as f32;
-                stamp(
-                    &mut canvas,
-                    (last.0 + dx * t, last.1 + dy * t),
-                    radius,
-                    stroke.color,
-                );
-            }
-            last = point;
-        }
-    }
-    for item in placed {
-        overlay_item(&mut canvas, item);
+        return image.clone();
     }
     let crop = crop.clamped();
     let x = (crop.x * width as f32).round() as u32;
     let y = (crop.y * height as f32).round() as u32;
     let w = ((crop.w * width as f32).round() as u32).clamp(1, width - x.min(width - 1));
     let h = ((crop.h * height as f32).round() as u32).clamp(1, height - y.min(height - 1));
-    image::imageops::crop_imm(&canvas, x, y, w, h).to_image()
+    image::imageops::crop_imm(image, x, y, w, h).to_image()
 }
 
 /// Draw a placed item onto the canvas at its size and place. Only the
@@ -286,46 +234,16 @@ pub fn overlay_item(canvas: &mut RgbaImage, item: &Placed) {
     image::imageops::overlay(canvas, &picture, x0, y0);
 }
 
-/// A filled, anti-aliased disc blended over the image.
-fn stamp(image: &mut RgbaImage, (cx, cy): (f32, f32), radius: f32, color: [u8; 4]) {
-    let (width, height) = image.dimensions();
-    let x0 = (cx - radius - 1.0).floor().max(0.0) as u32;
-    let y0 = (cy - radius - 1.0).floor().max(0.0) as u32;
-    let x1 = ((cx + radius + 1.0).ceil() as u32).min(width);
-    let y1 = ((cy + radius + 1.0).ceil() as u32).min(height);
-    for y in y0..y1 {
-        for x in x0..x1 {
-            let dx = x as f32 + 0.5 - cx;
-            let dy = y as f32 + 0.5 - cy;
-            let cover = (radius + 0.5 - (dx * dx + dy * dy).sqrt()).clamp(0.0, 1.0);
-            if cover <= 0.0 {
-                continue;
-            }
-            let alpha = cover * f32::from(color[3]) / 255.0;
-            let pixel = image.get_pixel_mut(x, y);
-            let Rgba(old) = *pixel;
-            let mix = |new: u8, old: u8| {
-                (f32::from(new) * alpha + f32::from(old) * (1.0 - alpha)).round() as u8
-            };
-            *pixel = Rgba([
-                mix(color[0], old[0]),
-                mix(color[1], old[1]),
-                mix(color[2], old[2]),
-                old[3].max((alpha * 255.0) as u8),
-            ]);
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use image::Rgba;
 
     #[test]
     fn a_zero_size_picture_renders_unchanged() {
         for (w, h) in [(0, 0), (0, 5), (5, 0)] {
             let empty = RgbaImage::new(w, h);
-            let out = render(&empty, CropRect::FULL, &[], &[]);
+            let out = render(&empty, CropRect::FULL);
             assert_eq!(out.dimensions(), (w, h));
         }
     }
@@ -350,13 +268,10 @@ mod tests {
     }
 
     #[test]
-    fn render_paints_strokes_then_crops() {
-        let image = RgbaImage::from_pixel(100, 50, Rgba([0, 0, 0, 255]));
-        let stroke = Stroke {
-            color: [255, 0, 0, 255],
-            width: 0.2,
-            points: vec![(0.1, 0.5), (0.9, 0.5)],
-        };
+    fn render_keeps_what_the_crop_holds() {
+        let image = RgbaImage::from_fn(100, 50, |x, _| {
+            Rgba([if x < 50 { 0 } else { 255 }, 0, 0, 255])
+        });
         let out = render(
             &image,
             CropRect {
@@ -365,13 +280,9 @@ mod tests {
                 w: 0.5,
                 h: 1.0,
             },
-            &[stroke],
-            &[],
         );
         assert_eq!(out.dimensions(), (50, 50));
-        // The stroke crosses the middle row.
-        assert_eq!(out.get_pixel(10, 25)[0], 255);
-        assert_eq!(out.get_pixel(10, 2)[0], 0);
+        assert!(out.pixels().all(|pixel| pixel[0] == 255));
     }
 
     #[test]
@@ -388,7 +299,8 @@ mod tests {
             center: (0.5, 0.5),
             width: 0.2,
         };
-        let out = render(&photo, CropRect::FULL, &[], std::slice::from_ref(&dot));
+        let mut out = photo.clone();
+        overlay_item(&mut out, &dot);
         assert_eq!(out.get_pixel(50, 25)[1], 255);
         assert_eq!(out.get_pixel(5, 5)[1], 0);
         // A 20 px wide square on a 100×50 photo stays 20 px wide when the

@@ -325,6 +325,6 @@ impl QiroApp {
                     .on_click(cx.listener(|this, _, _, cx| this.more_craft_listings(cx))),
             );
         }
-        BoxView::new(tr(keys::GIFT_CRAFT_SELECT_TITLE), body).wide()
+        BoxView::new(tr(keys::GIFT_CRAFT_SELECT_TITLE), body)
     }
 }

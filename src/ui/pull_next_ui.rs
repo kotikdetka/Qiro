@@ -505,6 +505,7 @@ impl QiroApp {
                                 this.history.pull.abandon_jump(now);
                                 cx.notify();
                             }
+                            this.chat_chosen_in_list(next);
                         }
                         // Opened or not, the jump is over: a pull that
                         // did not end in a new chat starts over.

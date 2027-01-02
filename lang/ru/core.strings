@@ -322,7 +322,6 @@
 "qro_core_could_not_upload_diagnostics_tdlib_send_failed" = "Не удалось отправить диагностику: TDLib не принял запрос";
 "qro_core_could_not_upload_the_call_log" = "Не удалось отправить журнал звонка";
 "qro_core_could_not_verify_the_account_error" = "не удалось подтвердить аккаунт (ошибка {code})";
-"qro_core_could_not_verify_the_returned_gift_load" = "Не удалось проверить полученный подарок. Загрузите его ещё раз.";
 "qro_core_couldnt" = "Не удалось {what}: {reason}.";
 "qro_core_couldnt_access_the_theme_file" = "Не удалось открыть файл темы: {why}";
 "qro_core_couldnt_change_the_ads_setting" = "Не удалось изменить настройку рекламы: {reason}";
@@ -548,15 +547,9 @@
 "qro_core_gif_failed" = "не удалось запросить GIF";
 "qro_core_gift_code" = "Подарочный код";
 "qro_core_gift_refunded" = "Подарок возвращён";
-"qro_core_gift_request_failed" = "Не удалось отправить запрос подарка: {err}";
 "qro_core_gift_sent" = "Подарок отправлен!";
-"qro_core_gift_sent_successfully" = "Подарок отправлен.";
 "qro_core_gift_transferred" = "Подарок передан.";
 "qro_core_gift_upgraded" = "Подарок улучшен.";
-"qro_core_gifts_count#few" = "{count} подарка";
-"qro_core_gifts_count#many" = "{count} подарков";
-"qro_core_gifts_count#one" = "{count} подарок";
-"qro_core_gifts_count#other" = "{count} подарка";
 "qro_core_gifts_in_resale#few" = "{count} предложения";
 "qro_core_gifts_in_resale#many" = "{count} предложений";
 "qro_core_gifts_in_resale#one" = "{count} предложение";
@@ -609,6 +602,8 @@
 "qro_core_kb" = "{tenths},{tenths2} КБ";
 "qro_core_keep_ratio_label" = "Сохранять исходные пропорции";
 "qro_core_key_update" = "Смена ключа";
+"qro_core_hours_minutes" = "{hours}ч {minutes}м";
+"qro_core_meters" = "{meters} м";
 "qro_core_km" = "{meters} км";
 "qro_core_last_digits_of#few" = "последние {count} цифры";
 "qro_core_last_digits_of#many" = "последние {count} цифр";
@@ -616,7 +611,7 @@
 "qro_core_last_digits_of#other" = "последние {count} цифры";
 "qro_core_last_used" = "Последний вход: {last_usage_date}";
 "qro_core_launch" = "Запустить";
-"qro_core_left" = "🗑 осталось {now_ms}";
+"qro_core_left" = "Автоудаление через {time}";
 "qro_core_lemon" = "Лимон";
 "qro_core_limit_caption#few" = "В подписи к медиа можно использовать не больше {count} символов.";
 "qro_core_limit_caption#many" = "В подписи к медиа можно использовать не больше {count} символов.";
@@ -851,7 +846,6 @@
 "qro_core_play_recording" = "Прослушать запись";
 "qro_core_please_enter_a_title" = "Введите название.";
 "qro_core_please_enter_at_least_one_task" = "Введите хотя бы одну задачу.";
-"qro_core_post_to_profile" = "Опубликовать в профиле";
 "qro_core_posting_failed" = "Не удалось опубликовать: {error}";
 "qro_core_posting_failed_2" = "Не удалось опубликовать: {err}";
 "qro_core_premium_required_to_sign_in" = "Для входа нужен Premium";
@@ -990,7 +984,6 @@
 "qro_core_sending_messages_is_not_allowed_in_this" = "В этой группе нельзя отправлять сообщения.";
 "qro_core_sending_music_isnt_allowed_in_this_group" = "В этой группе нельзя отправлять музыку.";
 "qro_core_sending_photos_isnt_allowed_in_this_group" = "В этой группе нельзя отправлять фото.";
-"qro_core_sending_the_gift" = "Подарок отправляется…";
 "qro_core_sending_video_messages_isnt_allowed_in_this" = "В этой группе нельзя отправлять видеосообщения.";
 "qro_core_sending_videos_isnt_allowed_in_this_group" = "В этой группе нельзя отправлять видео.";
 "qro_core_sending_voice_messages_isnt_allowed_in_this" = "В этой группе нельзя отправлять голосовые сообщения.";
@@ -1208,7 +1201,6 @@
 "qro_core_the_phone_number_is_not_on_telegram" = "Номера +{phone} ещё нет в Telegram.";
 "qro_core_the_photo" = "фото";
 "qro_core_the_poll_stays_open_too_long" = "опрос открыт слишком долго";
-"qro_core_the_price_increased_review_the_new_amount" = "Цена выросла. Проверьте новую сумму и подтвердите ещё раз: ничего не куплено.";
 "qro_core_the_proxy_link_is_invalid" = "Ссылка на прокси недействительна.";
 "qro_core_the_purchase_includes" = " В покупку входит {400}.";
 "qro_core_the_question_is_too_long_255_max" = "вопрос слишком длинный (не более 255 символов)";

@@ -98,11 +98,6 @@ impl PersonalPhotoMode {
         })
     }
 
-    /// Whether a picked file is part of the flow.
-    pub fn needs_file(self) -> bool {
-        self != PersonalPhotoMode::Reset
-    }
-
     pub fn done_note(self) -> &'static str {
         tr(match self {
             PersonalPhotoMode::Set => keys::PROFILE_CHANGED_PHOTO_TITLE,
@@ -110,17 +105,6 @@ impl PersonalPhotoMode {
             PersonalPhotoMode::Reset => keys::Q_PEOPLE_PHOTO_RESET_DONE,
         })
     }
-}
-
-/// A file TDLib can take as a profile photo (`inputChatPhotoStatic`).
-pub fn is_profile_photo_file(path: &std::path::Path) -> bool {
-    path.extension()
-        .and_then(|ext| ext.to_str())
-        .is_some_and(|ext| {
-            ["jpg", "jpeg", "png", "webp"]
-                .iter()
-                .any(|known| ext.eq_ignore_ascii_case(known))
-        })
 }
 
 /// The unofficial-client notice on a profile (`lng_profile_unofficial_warning`).
@@ -196,10 +180,7 @@ pub fn profile_link(username: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        PersonalPhotoMode, PhotoReportReason, is_profile_photo_file, unofficial_warning_text,
-    };
-    use std::path::Path;
+    use super::{PersonalPhotoMode, PhotoReportReason, unofficial_warning_text};
 
     #[test]
     fn personal_photo_modes_say_what_will_happen() {
@@ -218,17 +199,6 @@ mod tests {
                 .confirm_text("Ada")
                 .contains("Ada's photo")
         );
-        assert!(PersonalPhotoMode::Set.needs_file());
-        assert!(PersonalPhotoMode::Suggest.needs_file());
-        assert!(!PersonalPhotoMode::Reset.needs_file());
-    }
-
-    #[test]
-    fn only_still_images_are_profile_photos() {
-        assert!(is_profile_photo_file(Path::new("/a/b.JPG")));
-        assert!(is_profile_photo_file(Path::new("c.webp")));
-        assert!(!is_profile_photo_file(Path::new("c.gif")));
-        assert!(!is_profile_photo_file(Path::new("noext")));
     }
 
     #[test]

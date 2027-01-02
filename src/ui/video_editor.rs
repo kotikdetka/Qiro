@@ -17,6 +17,7 @@
 
 use super::app::QiroApp;
 use super::composer_sends::TrayItem;
+use super::profile_photo_sources::PhotoTarget;
 use super::shell::{DialogKind, QiroShell};
 use super::video_editor_stage::EditorStage;
 use super::video_editor_timeline::EditorMotion;
@@ -48,18 +49,18 @@ pub(super) enum EditorTarget {
     /// The video avatar of the edit-profile dialog
     /// (`profile_photo_sources/video.rs`): 1 to 9.6 s, a square crop,
     /// encoded at 800 x 800 and set as the profile photo.
-    Avatar,
+    Avatar(PhotoTarget),
 }
 
 impl EditorTarget {
     /// The crop is always a square (`exactSize` in tdesktop).
     pub(super) fn square(&self) -> bool {
-        matches!(self, Self::Set { .. } | Self::Avatar)
+        matches!(self, Self::Set { .. } | Self::Avatar(_))
     }
 
     /// The crop is shown as a circle (`CropType::Ellipse`, an avatar).
     pub(super) fn round(&self) -> bool {
-        *self == Self::Avatar
+        matches!(self, Self::Avatar(_))
     }
 
     /// The longest and the shortest range in ms; 0 is no limit.
@@ -69,7 +70,7 @@ impl EditorTarget {
                 qiro::sticker_video::MAX_DURATION_MS,
                 qiro::sticker_video::MIN_DURATION_MS,
             ),
-            Self::Avatar => (
+            Self::Avatar(_) => (
                 qiro::profile_photo_video::AVATAR_MAX_MS,
                 qiro::profile_photo_video::AVATAR_MIN_MS,
             ),
@@ -318,7 +319,8 @@ impl QiroApp {
             return;
         }
         // An avatar's source too short or too thin says why and goes.
-        if target == EditorTarget::Avatar
+        let for_avatar = matches!(target, EditorTarget::Avatar(_));
+        if for_avatar
             && let Some(Err(error)) =
                 info.map(|info| qiro::profile_photo_video::check_source(&info))
         {
@@ -338,7 +340,7 @@ impl QiroApp {
         // An edit that only asked for a GIF has no range yet.
         let edits = if for_set {
             qiro::sticker_video::initial_edits(&info)
-        } else if target == EditorTarget::Avatar {
+        } else if for_avatar {
             qiro::profile_photo_video::initial_edits(&info)
         } else {
             initial
@@ -470,7 +472,9 @@ impl QiroApp {
             EditorTarget::Set { set_id, kind } => {
                 return self.finish_set_video_editor(set_id, kind, cx);
             }
-            EditorTarget::Avatar => return self.finish_avatar_video_editor(window, cx),
+            EditorTarget::Avatar(target) => {
+                return self.finish_avatar_video_editor(target, window, cx);
+            }
             EditorTarget::Tray(_) | EditorTarget::MessageEdit => {}
         }
         let Some(info) = editor.info().filter(|_| !editor.busy()) else {
@@ -616,7 +620,7 @@ impl QiroApp {
                 self.probe_edit_replacement(cx);
                 tr(keys::Q_AV_VIDEO_EDITS_SAVED)
             }
-            Some(EditorTarget::Set { .. } | EditorTarget::Avatar) | None => return,
+            Some(EditorTarget::Set { .. } | EditorTarget::Avatar(_)) | None => return,
         };
         self.set_note(StatusNote::silent(note));
         cx.notify();
@@ -668,7 +672,9 @@ fn mp4_name(name: &str) -> String {
 
 crate::ui::shell::register_dialogs! {
     VideoEditor => DialogSpec::new(
-        5442,
+        // Lower wins: the editors show over every box that asks for a
+        // photo (a bot's, a community's, a group's).
+        5402,
         |app| app.composer_ui.send_box.video_editor.is_some(),
         QiroApp::build_video_editor_dialog,
     )

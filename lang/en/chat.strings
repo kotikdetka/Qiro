@@ -141,10 +141,8 @@
 "qro_chat_add_to_group" = "Add to Group";
 "qro_chat_added_to_favorites" = "Added to favorites";
 "qro_chat_ai_creating_from_the_prompt" = "AI creating from the prompt…";
-"qro_chat_ai_fixing_the_blocks" = "AI fixing the blocks…";
 "qro_chat_ai_fixing_the_text" = "AI fixing the text…";
 "qro_chat_ai_rewriting" = "AI rewriting…";
-"qro_chat_ai_rewriting_the_blocks" = "AI rewriting the blocks…";
 "qro_chat_ai_tools_unavailable_here" = "AI tools unavailable here";
 "qro_chat_all" = "All {total}";
 "qro_chat_also_delete_for" = "Also delete for {first_name}";
@@ -237,7 +235,7 @@
 "qro_chat_couldnt_load_link_preview" = "Couldn't load link preview";
 "qro_chat_couldnt_save" = "couldn't save: {err}";
 "qro_chat_couldnt_stop_sharing_try_again" = "Couldn't stop sharing; try again.";
-"qro_chat_create" = "✨ Create";
+"qro_chat_create" = "Create";
 "qro_chat_create_link" = "Create link";
 "qro_chat_create_poll" = "Create poll";
 "qro_chat_ctrl" = "Ctrl+{shift_tr}{key}";
@@ -259,11 +257,11 @@
 "qro_chat_demo_saving_to_the_profile" = "Demo — saving to the profile needs live TDLib";
 "qro_chat_demo_send_applied_locally_no" = "Demo send applied locally (no live Telegram)";
 "qro_chat_demo_uploads_cancel_with_live" = "Demo — uploads cancel with live TDLib";
-"qro_chat_details" = "▾ Details";
+"qro_chat_details" = "Details";
 "qro_chat_discussion" = "Discussion";
 "qro_chat_dismiss" = "Dismiss";
 "qro_chat_dismiss_all" = "Dismiss all";
-"qro_chat_divider" = "— Divider";
+"qro_chat_divider" = "Divider";
 "qro_chat_do_not_preview" = "Do Not Preview";
 "qro_chat_do_you_want_to_add_channel" = "Do you want to add {count} requested people to the channel?";
 "qro_chat_do_you_want_to_add_group" = "Do you want to add {count} requested people to the group?";
@@ -295,8 +293,7 @@
 "qro_chat_failed_to_send" = "Not sent";
 "qro_chat_fetching_message_link" = "Fetching message link…";
 "qro_chat_filename_copied" = "Filename copied";
-"qro_chat_fix" = "✨ Fix";
-"qro_chat_fix_rich" = "✨ Fix rich";
+"qro_chat_fix" = "Fix";
 "qro_chat_formatting" = "Formatting";
 "qro_chat_forward" = "Forward";
 "qro_chat_frequent_contacts" = "Frequent contacts";
@@ -347,7 +344,7 @@
 "qro_chat_link_preview_settings" = "Link Preview Settings";
 "qro_chat_link_preview_will_appear_above" = "Link preview will appear above the text";
 "qro_chat_link_preview_will_appear_below" = "Link preview will appear below the text";
-"qro_chat_list" = "• List";
+"qro_chat_list" = "List";
 "qro_chat_loading" = "Loading…";
 "qro_chat_loading_instant_view" = "Loading Instant View…";
 "qro_chat_loading_join_requests" = "Loading join requests…";
@@ -470,8 +467,7 @@
 "qro_chat_results_for_2" = "Results for {subject} · {jump_note}";
 "qro_chat_retract_vote" = "Retract vote";
 "qro_chat_retrying_send" = "retrying send…";
-"qro_chat_rewrite" = "✨ Rewrite";
-"qro_chat_rewrite_rich" = "✨ Rewrite rich";
+"qro_chat_rewrite" = "Rewrite";
 "qro_chat_rich_editor" = "⛶ Rich editor";
 "qro_chat_rich_editor_markup_becomes_blocks" = "Rich editor — markup becomes blocks";
 "qro_chat_rich_message_too_long_max" = "rich message too long (max {qiro_rich_rich_text_max_chars} characters)";
@@ -582,7 +578,6 @@
 "qro_chat_unpin" = "Unpin";
 "qro_chat_unpin_message" = "Unpin message";
 "qro_chat_unpin_selected" = "Unpin Selected";
-"qro_chat_unpinning" = "Unpinning…";
 "qro_chat_unpinning_all" = "Unpinning all…";
 "qro_chat_unsupported_chat" = "Unsupported chat";
 "qro_chat_upload_canceled" = "Upload canceled";

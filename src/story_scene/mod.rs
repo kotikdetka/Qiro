@@ -13,6 +13,7 @@ pub mod areas;
 pub mod draft;
 pub mod geometry;
 pub mod item;
+pub mod turn;
 
 #[cfg(test)]
 mod tests;
@@ -22,6 +23,24 @@ pub use item::*;
 /// The story canvas, in pixels (`kStoryPhotoWidth/Height`).
 pub const CANVAS_WIDTH: f64 = 1080.0;
 pub const CANVAS_HEIGHT: f64 = 1920.0;
+
+/// The size of the picture the items lie on: the 9:16 story canvas, or a
+/// photo being edited.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Canvas {
+    pub w: f64,
+    pub h: f64,
+}
+
+impl Default for Canvas {
+    fn default() -> Self {
+        Self {
+            w: CANVAS_WIDTH,
+            h: CANVAS_HEIGHT,
+        }
+    }
+}
+
 /// The first item's z; the background video sits just under it.
 pub const ITEMS_BASE_Z: f64 = 9000.0;
 
@@ -131,6 +150,7 @@ impl Default for Background {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct StoryScene {
+    pub canvas: Canvas,
     pub edits: MediaEdits,
     pub background: Background,
     entries: Vec<Entry>,
@@ -141,6 +161,7 @@ pub struct StoryScene {
 impl Default for StoryScene {
     fn default() -> Self {
         Self {
+            canvas: Canvas::default(),
             edits: MediaEdits::default(),
             background: Background::default(),
             entries: Vec::new(),

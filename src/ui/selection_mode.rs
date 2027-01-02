@@ -606,7 +606,9 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) {
         // A refused send keeps the selection, so the delete can be retried.
-        if self.delete_messages(chat_id, ids, revoke) {
+        if self.hold_messages(chat_id, ids, revoke, cx)
+            || self.delete_messages(chat_id, ids, revoke)
+        {
             self.share.forward = super::forward_stage::ForwardStage::None;
         }
         cx.notify();

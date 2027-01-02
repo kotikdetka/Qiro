@@ -1,6 +1,7 @@
 //! OK routing: maps TDLib acknowledgements onto per-purpose handlers.
 use super::*;
-use crate::lang::{keys, tr, tr_with};
+use crate::lang::format::split_bold;
+use crate::lang::{keys, tr, tr_with, trn};
 
 impl Session {
     #[allow(clippy::too_many_arguments)]
@@ -343,9 +344,20 @@ impl Session {
         // the server (the connect driver does it on the same ingest) and,
         // after a conversion, the Stars balance.
         match pending.map(|p| p.purpose) {
-            Some(RequestPurpose::Payments(PaymentsPurpose::ToggleGiftSaved { .. })) => {
+            Some(RequestPurpose::Payments(PaymentsPurpose::ToggleGiftSaved { saved })) => {
                 self.payments.hub.received.op.changed(pending.map(|p| p.id));
                 self.payments.hub.received.notice = None;
+                // tdesktop closes the gift's box on every change of it.
+                let toggled = pending.and_then(|p| p.subject_id());
+                self.payments.hub.received.view.close_if_selected(toggled);
+                self.payments.notify(
+                    NoticeKind::Info,
+                    tr(if saved {
+                        keys::GIFT_DISPLAY_DONE
+                    } else {
+                        keys::GIFT_DISPLAY_DONE_HIDE
+                    }),
+                );
             }
             Some(RequestPurpose::SellGift) => {
                 self.payments.hub.received.op.changed(pending.map(|p| p.id));
@@ -353,7 +365,14 @@ impl Session {
                 // The panel and the box close only when they are still the
                 // sold gift's: the user may have opened another meanwhile.
                 let sold = pending.and_then(|p| p.subject_id());
+                let rows = &self.payments.hub.received.rows;
+                let stars = rows.iter().find(|row| Some(row.id.as_str()) == sold);
+                let stars = stars.map(|row| row.sell_star_count);
                 self.payments.hub.received.view.close_if_selected(sold);
+                if let Some(stars) = stars {
+                    let text = trn(keys::GIFT_GOT_STARS, stars);
+                    self.payments.notify(NoticeKind::Info, split_bold(&text).0);
+                }
                 self.payments.hub.stars.page.invalidate();
             }
             _ => {}

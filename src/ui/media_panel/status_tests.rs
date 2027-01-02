@@ -78,7 +78,7 @@ fn first_cells(app: &QiroApp) -> Vec<PanelCell> {
         .iter()
         .find_map(|row| match row {
             PanelRow::Cells { cells, .. } => Some(cells.clone()),
-            PanelRow::Header { .. } => None,
+            PanelRow::Header { .. } | PanelRow::AddPhoto => None,
         })
         .unwrap_or_default()
 }
@@ -90,7 +90,7 @@ fn headers(app: &QiroApp) -> Vec<String> {
         .iter()
         .filter_map(|row| match row {
             PanelRow::Header { label, .. } => Some(label.to_string()),
-            PanelRow::Cells { .. } => None,
+            PanelRow::Cells { .. } | PanelRow::AddPhoto => None,
         })
         .collect()
 }
@@ -280,7 +280,7 @@ fn the_search_narrows_to_matching_statuses(cx: &mut TestAppContext) {
             .iter()
             .filter_map(|row| match row {
                 PanelRow::Cells { cells, .. } => Some(cells.len()),
-                PanelRow::Header { .. } => None,
+                PanelRow::Header { .. } | PanelRow::AddPhoto => None,
             })
             .collect();
         assert!(

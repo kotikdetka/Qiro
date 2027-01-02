@@ -14,7 +14,7 @@ use gpui_kit::*;
 use qiro::lang::{keys, tr};
 
 /// tdesktop `boxWidth`.
-const BOX_WIDTH: f32 = 380.;
+const BOX_WIDTH: f32 = 440.;
 
 impl QiroApp {
     fn build_checklist_dialog(

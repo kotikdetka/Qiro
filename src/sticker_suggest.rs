@@ -1,12 +1,12 @@
 //! Sticker suggestions by emoji in the composer (Slice S12).
 //!
-//! Telegram Desktop / TGX suggest stickers when the composer text ends with
-//! an emoji. The suggestion mode is a client-side preference — TDLib 1.8.67
+//! Telegram Desktop suggests stickers while the composer holds one emoji and
+//! nothing else (`updateStickersByEmoji`). The suggestion mode is a client-side preference — TDLib 1.8.67
 //! has no such setting or option (concept-level check: "suggest" in
 //! `schema/td_api.tl` only hits staking/suggested-post constructors).
 //! Suggestions themselves ride the existing `searchStickers` constructor
 //! (`schema/td_api.tl:14648`, builder in `telegram/requests.rs`); this
-//! module owns the mode enum, the page size, and the trailing-emoji
+//! module owns the mode enum, the page size, and the lone-emoji
 //! detection. Rendering the suggestion row is the UI slice's job.
 #![deny(clippy::indexing_slicing)]
 
@@ -34,30 +34,26 @@ pub enum StickerSuggestMode {
     None,
 }
 
-/// The emoji to suggest stickers for: the last whitespace-delimited token
-/// of `text`, when every char in it is emoji-ish. The token (not a
-/// segmented grapheme) goes straight to `searchStickers`' `emojis`
-/// argument, so ZWJ sequences and variation selectors survive intact.
+/// The emoji to suggest stickers for: `text` itself when it is exactly one
+/// emoji (tdesktop `updateStickersByEmoji`: the emoji's length is the whole
+/// text's). ZWJ sequences and variation selectors survive intact.
 ///
 /// ponytail: hand-rolled emoji ranges, no new dependency. The ceiling is a
 /// false negative on an emoji outside the ranges below (harmless — just no
 /// suggestions); upgrade to a proper emoji-properties crate if misses
 /// become a real problem.
 pub fn suggest_emoji_for(text: &str) -> Option<&str> {
-    let token = text.split_whitespace().next_back()?;
-    if token.is_empty() {
-        return None;
-    }
-    if token.chars().all(is_emoji_char) || is_keycap_sequence(token) {
-        return Some(token);
-    }
-    None
+    use unicode_segmentation::UnicodeSegmentation as _;
+    let mut graphemes = text.graphemes(true);
+    let emoji = graphemes.next()?;
+    (graphemes.next().is_none() && (emoji.chars().all(is_emoji_char) || is_keycap_sequence(emoji)))
+        .then_some(emoji)
 }
 
 /// Keycap sequences (`1️⃣` = `1` + VS16 + U+20E3): the base char is a
 /// plain digit/`#`/`*`, so `is_emoji_char` alone rejects them. Checked
-/// structurally — a bare trailing digit must NOT suggest (no wasted
-/// `searchStickers` for "meet at 5").
+/// structurally — a bare digit must NOT suggest (no wasted
+/// `searchStickers` for "5").
 fn is_keycap_sequence(token: &str) -> bool {
     let mut chars = token.chars();
     if !matches!(chars.next(), Some('0'..='9' | '#' | '*')) {
@@ -124,22 +120,21 @@ mod tests {
     }
 
     #[test]
-    fn trailing_emoji_detected() {
-        assert_eq!(suggest_emoji_for("hello 😀"), Some("😀"));
-        // Trailing whitespace is ignored (split_whitespace).
-        assert_eq!(suggest_emoji_for("hello 😀  "), Some("😀"));
-        // Multi-codepoint tokens survive intact (ZWJ sequence + VS16).
-        assert_eq!(suggest_emoji_for("party 👨‍👩‍👧"), Some("👨‍👩‍👧"));
-        assert_eq!(suggest_emoji_for("love ❤️"), Some("❤️"));
-        assert_eq!(suggest_emoji_for("call me 1️⃣"), Some("1️⃣"));
-        assert_eq!(suggest_emoji_for("keycap #️⃣"), Some("#️⃣"));
-        // A bare trailing digit is NOT a keycap — no wasted request.
-        assert_eq!(suggest_emoji_for("meet at 5"), None);
-        // Non-emoji tail: no suggestions.
-        assert_eq!(suggest_emoji_for("hello"), None);
+    fn only_a_lone_emoji_suggests() {
+        assert_eq!(suggest_emoji_for("😀"), Some("😀"));
+        // Multi-codepoint emoji survive intact (ZWJ sequence, VS16, keycap).
+        assert_eq!(suggest_emoji_for("👨‍👩‍👧"), Some("👨‍👩‍👧"));
+        assert_eq!(suggest_emoji_for("❤️"), Some("❤️"));
+        assert_eq!(suggest_emoji_for("1️⃣"), Some("1️⃣"));
+        assert_eq!(suggest_emoji_for("#️⃣"), Some("#️⃣"));
+        // A bare digit is NOT a keycap: no wasted request.
+        assert_eq!(suggest_emoji_for("5"), None);
+        // Anything beside the emoji: no suggestions.
+        assert_eq!(suggest_emoji_for("hello 😀"), None);
+        assert_eq!(suggest_emoji_for("😀 "), None);
+        assert_eq!(suggest_emoji_for("😀😀"), None);
         assert_eq!(suggest_emoji_for(""), None);
         assert_eq!(suggest_emoji_for("   "), None);
-        assert_eq!(suggest_emoji_for("😀 hello"), None);
         assert_eq!(suggest_emoji_for("abc😀"), None);
     }
 

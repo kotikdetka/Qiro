@@ -15,7 +15,7 @@ use qiro::state::PrivacyControl;
 use qiro::telegram::envelope::SessionDevice;
 
 /// tdesktop `boxWidth`.
-const BOX_WIDTH: f32 = 400.;
+const BOX_WIDTH: f32 = 364.;
 
 fn device_icon(device: SessionDevice) -> IconName {
     match device {

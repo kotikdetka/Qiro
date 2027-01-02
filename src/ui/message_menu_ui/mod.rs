@@ -111,6 +111,13 @@ pub(super) fn menu_row(
     )
 }
 
+/// Under Delete, when the chat's timer deletes the message (tdesktop
+/// `DeleteMessageContextAction`).
+pub(super) fn auto_delete_row(message: &qiro::state::HistoryMessage) -> Option<MenuRow> {
+    let label = message.auto_delete_label(qiro::state::unix_ms_now())?;
+    Some(info_row(order::DELETE, "menu-auto-delete", None, label))
+}
+
 /// A muted, non-clickable line (the date row, the no-forwards note).
 pub(super) fn info_row(
     order: u8,

@@ -95,6 +95,7 @@ impl QiroApp {
             return None;
         }
         let chosen = self.pickers.media_panel.category.clone();
+        let inks = self.panel_inks(cx);
         let mut icon_files = Vec::new();
         let chips: Vec<AnyElement> = categories
             .iter()
@@ -139,9 +140,9 @@ impl QiroApp {
                     .rounded(px(16.))
                     .cursor_pointer()
                     .when(chosen.as_ref() == Some(&category.source), |this| {
-                        this.bg(cx.theme().accent)
+                        this.bg(inks.chosen)
                     })
-                    .hover(|style| style.bg(cx.theme().accent))
+                    .hover(|style| style.bg(inks.hover))
                     .role(gpui_kit::Role::Button)
                     .aria_label(name.clone())
                     .tooltip(move |window, cx| {

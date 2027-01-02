@@ -26,8 +26,7 @@ use qiro::ids::ChatId;
 use qiro::lang::{keys, tr, trn};
 use qiro::local_path::sandboxed_display_path;
 use qiro::profile_forms::{
-    PersonalPhotoMode, PhotoReportReason, is_profile_photo_file, parse_birthday, profile_link,
-    unofficial_warning_text,
+    PersonalPhotoMode, PhotoReportReason, parse_birthday, profile_link, unofficial_warning_text,
 };
 use qiro::state::{ProfileChatsFetch, ProfileChatsKind};
 
@@ -223,77 +222,6 @@ impl QiroApp {
             ))),
         }
         cx.notify();
-    }
-
-    /// "Set Profile Photo" and "Suggest Profile Photo": pick an image, then
-    /// confirm. "Reset to Original" goes straight to the confirmation.
-    pub(super) fn start_personal_photo(
-        &mut self,
-        user_id: i64,
-        mode: PersonalPhotoMode,
-        cx: &mut Context<Self>,
-    ) {
-        if !mode.needs_file() {
-            self.open_profile_dialog(ProfileDialog::PersonalPhoto {
-                user_id,
-                mode,
-                path: None,
-            });
-            cx.notify();
-            return;
-        }
-        // The box under the picker (Edit contact stays up; Add contact has
-        // closed): the answer opens the confirm step only over that same
-        // box (its kind and person, not another person's Edit contact), and
-        // only then names a box host, so a cancelled picker leaves none.
-        let under = self
-            .dialogs
-            .profile_dialog
-            .as_ref()
-            .map(ProfileDialog::owner);
-        let window = self.asking_window_or_last_press();
-        let picker = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: Some(mode.title().into()),
-        });
-        // The user id is the account's own: a picker answered after a
-        // switch opens nothing on the account switched to.
-        let asked_on = self.session().map(|session| session.account.clone());
-        self.spawn_screen(cx, async move |this, cx| {
-            if let Ok(Ok(Some(paths))) = picker.await
-                && let Some(path) = paths.into_iter().next()
-            {
-                let _ = this.update(cx, |this, cx| {
-                    if this.session().map(|session| &session.account) != asked_on.as_ref() {
-                        return;
-                    }
-                    if !is_profile_photo_file(&path) {
-                        this.set_note(StatusNote::silent(tr(keys::Q_PEOPLE_CHOOSE_A_JPEG_PNG_OR)));
-                        cx.notify();
-                        return;
-                    }
-                    let now = this
-                        .dialogs
-                        .profile_dialog
-                        .as_ref()
-                        .map(ProfileDialog::owner);
-                    if now != under {
-                        return;
-                    }
-                    this.as_asked_by(window, |this| {
-                        this.open_profile_dialog(ProfileDialog::PersonalPhoto {
-                            user_id,
-                            mode,
-                            path: Some(path.to_string_lossy().into_owned()),
-                        });
-                    });
-                    cx.notify();
-                });
-            }
-        })
-        .detach();
     }
 
     // ===================== dialogs =====================

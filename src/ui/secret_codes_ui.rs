@@ -301,5 +301,6 @@ crate::ui::shell::register_dialogs! {
         |app| app.preferences.advanced.debug_confirm != DebugConfirm::Closed,
         QiroApp::build_debug_mode_dialog,
     )
+    .narrow()
     .close(|app, _, cx| { app.preferences.advanced.debug_confirm.close(); cx.notify(); }),
 }

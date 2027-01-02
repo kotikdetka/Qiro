@@ -137,7 +137,7 @@ impl Session {
                     }
                 }
             }
-            PaymentsPayload::MarketplaceGift { gift, .. }
+            PaymentsPayload::CollectibleGift(gift)
                 if pending.is_some_and(|p| p.purpose == RequestPurpose::GetProfileLookGift) =>
             {
                 if let Some(p) = pending {
@@ -153,7 +153,7 @@ impl Session {
                     self.users_state.peer_qr.looks.gift_answered(p.id, gift);
                 }
             }
-            PaymentsPayload::MarketplaceGift { gift, .. }
+            PaymentsPayload::CollectibleGift(gift)
                 if pending.is_some_and(|p| p.purpose == RequestPurpose::GetWornGift) =>
             {
                 if let Some(gift) = gift
@@ -164,11 +164,11 @@ impl Session {
                         crate::premium_hub::worn_gift::WornGiftLookup::Open(gift);
                 }
             }
-            PaymentsPayload::MarketplaceGift { quote, .. } => {
-                if let Some(p) = pending.filter(|p| p.purpose == RequestPurpose::GetMarketplaceGift)
-                    && let Some(gift) = self.payments.marketplace_gift.as_mut()
-                {
-                    gift.accept_quote(p.id, quote);
+            // An answer nobody waits for any more.
+            PaymentsPayload::CollectibleGift(_) => {}
+            PaymentsPayload::ReceivedGift(gift) => {
+                if let Some(p) = pending.filter(|p| p.purpose == RequestPurpose::GetMessageGift) {
+                    self.message_gift_answered(p.id, Some(gift));
                 }
             }
             PaymentsPayload::GiftTextLimit(limit) => {
@@ -178,16 +178,9 @@ impl Session {
                     self.apply_gift_option(limit, pending);
                 }
             }
-            PaymentsPayload::GiftPurchaseResult(result) if self.is_gift_market_buy(pending) => {
-                self.apply_gift_market_purchase(result, pending.map(|p| p.id));
-            }
             PaymentsPayload::GiftPurchaseResult(result) => {
-                if let Some(p) =
-                    pending.filter(|p| p.purpose == RequestPurpose::SendMarketplaceGift)
-                    && let Some(gift) = self.payments.marketplace_gift.as_mut()
-                    && let Some(answer) = gift.accept_result(p.id, result)
-                {
-                    self.payments.notices.push(boxless_notice(answer));
+                if self.is_gift_market_buy(pending) {
+                    self.apply_gift_market_purchase(result, pending.map(|p| p.id));
                 }
             }
             PaymentsPayload::PaymentReceipt(receipt) => {
@@ -245,6 +238,10 @@ impl Session {
                     && p.purpose == RequestPurpose::Media(MediaPurpose::GetPinnedGifts)
                 {
                     self.apply_pinned_gifts(page, p);
+                } else if let Some(p) = pending
+                    && p.purpose == RequestPurpose::Payments(PaymentsPurpose::GetMyCollectibles)
+                {
+                    self.apply_my_collectibles(page, p.id);
                 } else if let Some(p) = pending
                     && p.purpose == RequestPurpose::Payments(PaymentsPurpose::GetWearableGifts)
                 {

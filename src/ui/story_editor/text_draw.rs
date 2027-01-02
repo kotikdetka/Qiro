@@ -9,7 +9,7 @@ use crate::ui::widget_runtime::fonts;
 use cosmic_text::{
     Attrs, Buffer, CacheKey, CacheKeyFlags, Family, Metrics, Shaping, Stretch, Style, Weight, Wrap,
 };
-use qiro::story_scene::{Alignment, CANVAS_WIDTH, Rgba, TextItem, TextStyle, Typeface};
+use qiro::story_scene::{Alignment, Rgba, TextItem, TextStyle, Typeface};
 use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, PixmapPaint, Transform};
 
 /// Background padding around the text block, of the font size
@@ -109,7 +109,7 @@ struct Laid {
 fn lay_out(text: &TextItem, scale: f32) -> Laid {
     let size = (text.font_size as f32 * scale).max(1.0);
     let pad = padding(text) as f32 * scale;
-    let max_width = ((CANVAS_WIDTH * MAX_WIDTH_FACTOR) as f32 * scale - 2.0 * pad)
+    let max_width = ((text.wrap * MAX_WIDTH_FACTOR) as f32 * scale - 2.0 * pad)
         .max(MIN_CONTENT_WIDTH as f32 * scale);
     let shown = if text.text.is_empty() {
         " "

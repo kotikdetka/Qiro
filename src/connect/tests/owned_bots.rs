@@ -410,3 +410,66 @@ fn the_bot_type_tells_who_may_edit_and_who_may_manage() {
     let maker = driver.session.user(22).unwrap();
     assert!(!maker.can_be_edited && maker.can_manage_bots);
 }
+
+/// An owned bot's usernames: a drag shows its order until the answer, one
+/// change is out at a time, a refusal says why, and the last shown link
+/// stays.
+#[test]
+fn an_owned_bots_usernames_are_dragged_and_toggled_one_change_at_a_time() {
+    let (mut driver, recorder, sink, seq) = driver_parts();
+    feed(
+        &mut driver,
+        &seq,
+        &sink,
+        r#"{"@type":"updateUser","user":{"id":21,"first_name":"Mine","usernames":{"@type":"usernames","active_usernames":["minebot","mine"],"disabled_usernames":["old"],"editable_username":"minebot","collectible_usernames":["mine","old"]},"type":{"@type":"userTypeBot","can_be_edited":true}}}"#,
+    );
+    let order = vec!["mine".to_string(), "minebot".to_string()];
+    driver.reorder_bot_usernames(21, order.clone()).unwrap();
+    let request = sent_request(&recorder, "reorderBotActiveUsernames");
+    assert_eq!(request["bot_user_id"], 21);
+    assert_eq!(request["usernames"], serde_json::json!(["mine", "minebot"]));
+    assert_eq!(driver.session.bots.owned.usernames.order_of(21), order);
+
+    let sent = recorder.snapshot().len();
+    driver.toggle_bot_username(21, "old", true).unwrap();
+    assert_eq!(recorder.snapshot().len(), sent);
+
+    feed(
+        &mut driver,
+        &seq,
+        &sink,
+        &answer(&extra_of(&request), r#"{"@type":"ok"}"#),
+    );
+    assert_eq!(
+        driver.session.bots.owned.usernames,
+        crate::state::BotUsernamesChange::Idle
+    );
+
+    driver.toggle_bot_username(21, "old", true).unwrap();
+    let request = sent_request(&recorder, "toggleBotUsernameIsActive");
+    assert_eq!(request["username"], "old");
+    assert_eq!(request["is_active"], true);
+    feed(
+        &mut driver,
+        &seq,
+        &sink,
+        &answer(
+            &extra_of(&request),
+            r#"{"@type":"error","code":400,"message":"USERNAMES_ACTIVE_TOO_MUCH"}"#,
+        ),
+    );
+    assert_eq!(
+        driver.session.bots.owned.usernames.error_of(21),
+        Some(crate::state::UsernameToggleError::TooMany)
+    );
+
+    feed(
+        &mut driver,
+        &seq,
+        &sink,
+        r#"{"@type":"updateUser","user":{"id":21,"first_name":"Mine","usernames":{"@type":"usernames","active_usernames":["minebot"],"disabled_usernames":[],"editable_username":"minebot","collectible_usernames":[]},"type":{"@type":"userTypeBot","can_be_edited":true}}}"#,
+    );
+    let sent = recorder.snapshot().len();
+    driver.toggle_bot_username(21, "minebot", false).unwrap();
+    assert_eq!(recorder.snapshot().len(), sent);
+}

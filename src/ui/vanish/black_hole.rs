@@ -1,6 +1,6 @@
 // The black hole follows mokaGram's `effects/mokagram_black_hole.cpp`
-// (GPLv3). mokaGram bends a snapshot of the chat;
-// GPUI can't read back what it drew, so here the messages' dust is pulled.
+// (GPLv3). mokaGram bends a snapshot of the chat; here the dust of the
+// messages is pulled.
 //! Clearing a history: a black hole opens out of the top bar, the messages
 //! on screen are drawn into it along an arc, and it folds back up.
 #![deny(clippy::indexing_slicing)]
@@ -16,9 +16,24 @@ const COLLAPSE_AT: f32 = 1.5;
 const COLLAPSE: f32 = 0.22;
 const SETTLE: f32 = 0.26;
 /// Every message's dust together: a full screen of them flies at once.
-const MAX_PULLED: usize = 24_000;
+const MAX_PULLED: f32 = 24_000.;
+/// About this many grains per message at most.
+const MAX_GRAINS: f32 = 7_000.;
+/// A message lets go of its grains from left to right in this long.
+pub(super) const SWEEP: f32 = 0.45;
 /// Specks of light circling the hole.
 const RING_SPECKS: u16 = 72;
+
+/// One grain of a pulled message.
+pub(super) struct Grain {
+    /// Where it starts (window points) and its size.
+    pub(super) x: f32,
+    pub(super) y: f32,
+    pub(super) size: f32,
+    /// Seconds after the start that the hole gets hold of it.
+    pub(super) release: f32,
+    pub(super) color: Hsla,
+}
 
 /// How a deleted message goes.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -97,24 +112,13 @@ impl Grain {
     }
 }
 
-/// Thin a message's dust so `messages` of them stay within the budget; the
-/// grains kept grow to cover the same bubble.
-pub(super) fn thin(grains: Vec<Grain>, messages: usize) -> Vec<Grain> {
-    let budget = (MAX_PULLED / messages.max(1)).max(1);
-    let every = grains.len().div_ceil(budget).max(1);
-    let grow = (every as f32).sqrt();
-    grains
-        .into_iter()
-        .step_by(every)
-        .map(|grain| Grain {
-            size: grain.size * grow,
-            ..grain
-        })
-        .collect()
+/// How many grains each of `messages` pulled together may have.
+pub(super) fn budget(messages: usize) -> f32 {
+    (MAX_PULLED / messages.max(1) as f32).clamp(1., MAX_GRAINS)
 }
 
 /// Paint the pulled dust and the hole over it.
-pub(super) fn paint(area: Bounds<Pixels>, clouds: &[(f32, Rc<Vec<Grain>>)], window: &mut Window) {
+pub(super) fn paint(area: Bounds<Pixels>, clouds: &[(f32, &[Grain])], window: &mut Window) {
     let times = || clouds.iter().map(|(t, _)| *t);
     let (Some(opened), Some(closing)) = (times().reduce(f32::max), times().reduce(f32::min)) else {
         return;
@@ -195,8 +199,8 @@ impl QiroApp {
 #[cfg(test)]
 mod tests {
     // Not `super::*`: it brings gpui's `test` macro over the plain one.
-    use super::super::{DUST_LIFE, Palette, grains};
-    use super::{COLLAPSE, COLLAPSE_AT, MAX_PULLED, hole, thin};
+    use super::super::DUST_LIFE;
+    use super::{COLLAPSE, COLLAPSE_AT, Grain, MAX_PULLED, SWEEP, budget, hole};
     use gpui_kit::{Bounds, Pixels, point, px, size, white};
 
     fn area() -> Bounds<Pixels> {
@@ -216,13 +220,15 @@ mod tests {
 
     #[test]
     fn pulled_dust_closes_in_and_is_swallowed_before_the_hole_folds() {
-        let palette = Palette {
-            fill: white(),
-            text: white(),
-            picture: None,
-        };
-        let bubble = Bounds::new(point(px(20.), px(540.)), size(px(300.), px(40.)));
-        let dust = grains(5, bubble, &palette);
+        let dust: Vec<Grain> = [(20., 0.), (170., SWEEP / 2.), (320., SWEEP + 0.06)]
+            .map(|(x, release)| Grain {
+                x,
+                y: 560.,
+                size: 2.,
+                release,
+                color: white(),
+            })
+            .into();
         let center = (400., 240.);
         for grain in &dust {
             assert!(grain.pulled_at(COLLAPSE_AT, center, 90.).is_none());
@@ -233,6 +239,6 @@ mod tests {
             (x - center.0).hypot(y - center.1)
         };
         assert!(far(0.) > far(0.2) && far(0.2) > far(0.4));
-        assert!(thin(dust, 40).len() <= MAX_PULLED / 40);
+        assert!(budget(40) * 40. <= MAX_PULLED && budget(0) >= 1.);
     }
 }

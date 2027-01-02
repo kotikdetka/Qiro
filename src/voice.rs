@@ -132,7 +132,7 @@ pub fn capture_root() -> PathBuf {
 /// `roots` plus the recordings folder, for display/playback sandboxing.
 pub fn with_capture_root(mut roots: Vec<PathBuf>) -> Vec<PathBuf> {
     let root = capture_root();
-    crate::local_path::ensure_private_dir(&root);
+    crate::local_path::ensure_private_dir_each_frame(&root);
     roots.push(root);
     roots
 }

@@ -28,7 +28,7 @@ use super::actions::{
 };
 use super::app::QiroApp;
 use super::shortcut_pack::HistoryKey;
-use gpui_kit::component::input::{Copy as CopyAction, Paste as PasteAction};
+use gpui_kit::component::input::{Copy as CopyAction, Paste as PasteAction, Undo as UndoAction};
 use gpui_kit::*;
 use qiro::composer::ComposerShortcut;
 use qiro::ids::{ChatId, MessageId};
@@ -135,6 +135,8 @@ pub(super) trait WindowActions: InteractiveElement + Sized {
             true
         });
         let el = paste_action(el, o, scope);
+        // While an "Undo" toast shows, ⌘Z is its click, typed text or not.
+        let el = capture::<_, UndoAction>(el, o, scope, |app, _, _, cx| app.undo_by_key(cx));
         let el = on::<_, FocusComposer>(el, o, scope, |app, _, window, cx| {
             app.composer.update(cx, |input, cx| input.focus(window, cx));
             true

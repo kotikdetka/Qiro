@@ -104,7 +104,7 @@ impl QiroApp {
                     this.close_kit_dialog_if_done(DialogKind::ShotBackground, window, cx);
                 }));
             dialog
-                .width(px(360.))
+                .width(px(364.))
                 .overlay(true)
                 .title(dialog_title(tr(keys::Q_EXTRAS_SHOT_OWN)))
                 .content(one_shot_dialog_content(body))

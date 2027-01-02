@@ -242,3 +242,34 @@ fn the_photo_viewer_opens_above_the_modal(cx: &mut TestAppContext) {
         assert!(app.dialogs.profile_modal.is_none(), "then the modal closed");
     });
 }
+
+#[gpui_kit::test]
+fn escape_in_the_column_goes_back_a_page(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx);
+    let vcx = &mut vcx;
+    let pages = [
+        InfoPanelTarget::User(11),
+        InfoPanelTarget::CommonGroups(11),
+        InfoPanelTarget::User(12),
+    ];
+    for page in pages {
+        app.update_in(vcx, |app, window, cx| {
+            app.open_info_panel_target(page, window, cx);
+        });
+    }
+    // A profile box over the column leaves the way back alone.
+    open_modal(&app, vcx);
+    app.update(vcx, |app, cx| {
+        app.frame.window_active.set(false);
+        app.close_profile_modal(cx);
+    });
+    vcx.run_until_parked();
+    let [user, groups, last] = pages;
+    assert_eq!(info_panel(&app, vcx), Some(last));
+    for page in [Some(groups), Some(user), None] {
+        app.update_in(vcx, |app, window, cx| {
+            app.dismiss_topmost_layer(window, cx);
+        });
+        assert_eq!(info_panel(&app, vcx), page);
+    }
+}

@@ -13,8 +13,30 @@ pub(crate) struct ShareUi {
     /// The share box's optional comment, sent before the forwards.
     pub(super) comment_input: Entity<TextareaState>,
     pub(super) search_input: Entity<TextareaState>,
-    /// Text of a share link while its chat chooser is open.
-    pub(super) link_text: Option<String>,
+    /// What the open chat chooser hands over.
+    pub(super) choosing: Option<ShareChoice>,
+}
+
+/// What a chat is being chosen for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum ShareChoice {
+    /// Goes to the chosen chat's composer, never sent by itself.
+    Text(String),
+    /// A story of the profile, sent to the chosen chat.
+    Story {
+        poster: qiro::ids::ChatId,
+        story: i32,
+    },
+}
+
+impl ShareChoice {
+    #[cfg(test)]
+    pub(super) fn text(&self) -> Option<&str> {
+        match self {
+            Self::Text(text) => Some(text),
+            Self::Story { .. } => None,
+        }
+    }
 }
 
 impl ShareUi {
@@ -56,7 +78,7 @@ impl ShareUi {
             forward: Default::default(),
             comment_input: share_comment_input,
             search_input: forward_search_input,
-            link_text: None,
+            choosing: None,
         }
     }
 }

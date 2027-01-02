@@ -128,19 +128,45 @@ fn editor_with_sticker_file(
     file
 }
 
+/// Paint open on the photo, its sticker panel open, and a pick in it.
+fn pick_sticker(app: &mut QiroApp, file: FileId, cx: &mut gpui_kit::Context<QiroApp>) {
+    let editor = app.viewer.photo_editor.as_mut().expect("editor open");
+    editor.open_paint();
+    app.toggle_story_editor_panel(crate::ui::media_panel::PanelTab::Stickers, cx);
+    let sticker = qiro::telegram::envelope::StickerItem {
+        custom_emoji_id: None,
+        id: 7,
+        set_id: 3,
+        emoji: String::new(),
+        width: 512,
+        height: 512,
+        format: StickerFormat::Tgs,
+        file_id: file,
+        thumb_file_id: None,
+        thumb_width: 0,
+        thumb_height: 0,
+        needs_repainting: false,
+        premium: None,
+    };
+    assert!(app.route_story_editor_sticker(&sticker, cx));
+}
+
+fn painted_items(app: &QiroApp) -> usize {
+    let editor = app.viewer.photo_editor.as_ref().expect("editor open");
+    editor.scene().map_or(0, |scene| scene.scene.items().len())
+}
+
 #[gpui_kit::test]
 fn a_sticker_lands_on_the_photo_when_its_decode_resolves(cx: &mut TestAppContext) {
     let (app, mut vcx) = new_app(cx);
     let file = editor_with_sticker_file(&app, &mut vcx, "demo-sticker.tgs");
     app.update_in(&mut vcx, |app, _, cx| {
-        app.place_editor_sticker(file, StickerFormat::Tgs, cx);
-        let editor = app.viewer.photo_editor.as_ref().expect("editor open");
-        assert!(editor.placed.is_empty());
+        pick_sticker(app, file, cx);
+        assert_eq!(painted_items(app), 0);
     });
     vcx.run_until_parked();
     app.update_in(&mut vcx, |app, _, _| {
-        let editor = app.viewer.photo_editor.as_ref().expect("editor open");
-        assert_eq!(editor.placed.len(), 1);
+        assert_eq!(painted_items(app), 1);
     });
 }
 
@@ -149,12 +175,11 @@ fn a_sticker_that_will_not_decode_shows_the_status_note(cx: &mut TestAppContext)
     let (app, mut vcx) = new_app(cx);
     let file = editor_with_sticker_file(&app, &mut vcx, "demo-notes.txt");
     app.update_in(&mut vcx, |app, _, cx| {
-        app.place_editor_sticker(file, StickerFormat::Tgs, cx);
+        pick_sticker(app, file, cx);
     });
     vcx.run_until_parked();
     app.update_in(&mut vcx, |app, _, _| {
-        let editor = app.viewer.photo_editor.as_ref().expect("editor open");
-        assert!(editor.placed.is_empty());
+        assert_eq!(painted_items(app), 0);
         assert_eq!(
             app.connection.status_note().to_string(),
             qiro::lang::tr(qiro::lang::keys::Q_MISC_COULDNT_USE_THAT_STICKER).to_string()

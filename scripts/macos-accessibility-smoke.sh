@@ -17,7 +17,7 @@ if [[ "$DEMO" == flows ]]; then
   done
   exit 0
 fi
-case " ready-text-entities ready-marketplace-gift ready-unsupported-message ready-emoji-packs $FLOWS " in *" $DEMO "*) ;; *) exit 2 ;; esac
+case " ready-text-entities ready-unsupported-message ready-emoji-packs $FLOWS " in *" $DEMO "*) ;; *) exit 2 ;; esac
 [[ "$(uname -s)" == Darwin ]]
 # Every accessibility read, action and screenshot targets the owned demo PID.
 mkdir -p "$OUT"
@@ -152,35 +152,6 @@ if " \(CommandLine.arguments[3]) ".contains(" \(flow) ") {
     default:
         break
     }
-} else if CommandLine.arguments[2] == "ready-marketplace-gift" {
-    precondition(before.contains { role($0) == "AXStaticText" && name($0) == "Plush Pepe — PlushPepe-123" }, "Gift quote absent")
-    let buy = before.first { role($0) == "AXButton" && name($0) == "Buy for 25 Stars and send to Demo chat A" }!
-    let comment = before.first { role($0) == "AXTextArea" && name($0).hasPrefix("Personal comment") }!
-    precondition(AXUIElementSetAttributeValue(comment, kAXValueAttribute as CFString, "Native comment" as CFString) == .success)
-    let visibility = before.first { role($0) == "AXButton" && name($0) == "Comment and sender: receiver only" }!
-    precondition(AXUIElementPerformAction(visibility, kAXPressAction as CFString) == .success)
-    Thread.sleep(forTimeInterval:0.3)
-    precondition(windows.flatMap { nodes($0) }.contains { role($0) == "AXButton" && name($0) == "Comment and sender: visible to everyone" }, "Visibility did not update")
-    precondition(attribute(comment, kAXValueAttribute) as? String == "Native comment")
-    let giftName = before.first { role($0) == "AXTextArea" && name($0).hasPrefix("Collectible gift name") }!
-    precondition(AXUIElementSetAttributeValue(giftName, kAXValueAttribute as CFString, "PlushPepe-124" as CFString) == .success)
-    precondition(AXUIElementPerformAction(buy, kAXPressAction as CFString) == .success)
-    Thread.sleep(forTimeInterval:0.3)
-    precondition(windows.flatMap { nodes($0) }.contains { name($0) == "Load the newly entered gift before buying." }, "Changed gift name did not refuse purchase")
-    let close = windows.flatMap { nodes($0) }.first { role($0) == "AXButton" && name($0) == "Close" }!
-    precondition(AXUIElementPerformAction(close, kAXPressAction as CFString) == .success)
-    Thread.sleep(forTimeInterval:0.3)
-    let menu = windows.flatMap { nodes($0) }.first { role($0) == "AXButton" && name($0) == "Chat actions" }!
-    precondition(AXUIElementPerformAction(menu, kAXPressAction as CFString) == .success)
-    Thread.sleep(forTimeInterval:0.3)
-    let open = windows.flatMap { nodes($0) }.first { role($0) == "AXMenuItem" && name($0) == "Send collectible gift" }!
-    precondition(AXUIElementPerformAction(open, kAXPressAction as CFString) == .success)
-    Thread.sleep(forTimeInterval:0.3)
-    let fresh = windows.flatMap { nodes($0) }
-    let freshName = fresh.first { role($0) == "AXTextArea" && name($0).hasPrefix("Collectible gift name") }!
-    precondition(attribute(freshName,kAXValueAttribute) as? String == "", "Gift draft not cleared on reopen")
-    precondition(!fresh.contains { name($0).hasPrefix("Buy for 25 Stars") }, "Old quote remained on reopen")
-    print("PASS: native quote/price, comment editing, visibility, stale-gift refusal and fresh-dialog clearing")
 } else if CommandLine.arguments[2] == "ready-unsupported-message" {
     precondition(before.contains { role($0) == "AXStaticText" && name($0) == "Qiro cannot display this message. A newer release may support it." }, "Unsupported message card absent")
     precondition(before.filter { role($0) == "AXButton" && name($0) == "Get latest Qiro" }.count == 1, "Expected one release action, with none on expired media")

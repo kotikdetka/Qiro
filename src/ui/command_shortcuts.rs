@@ -16,7 +16,7 @@
 use super::actions::{
     AiComposeApply, ArchiveOpenChat, CancelSearch, JustSend, RecordRoundMessage,
     ReopenClosedWindow, ScheduleSend, SendSilently, ShowAdminLog, ShowScheduledMessages,
-    ToggleLinkPreview,
+    ToggleCallCamera, ToggleCallMicrophone, ToggleLinkPreview,
 };
 use super::app::QiroApp;
 use super::composer_sends::SendOnce;
@@ -25,6 +25,12 @@ use qiro::ids::ChatId;
 use qiro::schedule::ScheduleKind;
 use qiro::state::InfoPanelTarget;
 use qiro::telegram::envelope::ChatKind;
+
+/// Which call the microphone and camera keys act on.
+enum CallUnderKeys {
+    Private,
+    Group,
+}
 
 impl QiroApp {
     /// Whether the composer holds something to send (the send button is in
@@ -36,6 +42,42 @@ impl QiroApp {
             && (!self.composer.read(cx).value().trim().is_empty()
                 || !self.pending_attachments().is_empty()
                 || self.forward_bar_here())
+    }
+
+    /// Mute or unmute yourself in the call, else in the voice chat.
+    pub(super) fn call_microphone_by_key(
+        &mut self,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        match self.call_under_keys() {
+            Some(CallUnderKeys::Private) => self.toggle_call_mute(cx),
+            Some(CallUnderKeys::Group) => self.toggle_group_call_self_mute(cx),
+            None => return false,
+        }
+        true
+    }
+
+    /// Turn your camera on or off in the call, else in the voice chat.
+    pub(super) fn call_camera_by_key(&mut self, _: &mut Window, cx: &mut Context<Self>) -> bool {
+        match self.call_under_keys() {
+            Some(CallUnderKeys::Private) => self.toggle_call_camera(cx),
+            Some(CallUnderKeys::Group) => self.toggle_group_call_video(cx),
+            None => return false,
+        }
+        true
+    }
+
+    fn call_under_keys(&self) -> Option<CallUnderKeys> {
+        let calls = &self.session()?.calls;
+        if calls.active_call.is_some() {
+            Some(CallUnderKeys::Private)
+        } else {
+            calls
+                .active_group_call
+                .is_some()
+                .then_some(CallUnderKeys::Group)
+        }
     }
 
     /// The open chat when the viewer may write there (`canWriteMessage()`).
@@ -265,6 +307,8 @@ pub(super) trait CommandActions: InteractiveElement + Sized {
         let el = command!(el, cx, ArchiveOpenChat, archive_chat_by_key);
         let el = command!(el, cx, ShowAdminLog, admin_log_by_key);
         let el = command!(el, cx, AiComposeApply, ai_compose_apply_by_key);
+        let el = command!(el, cx, ToggleCallMicrophone, call_microphone_by_key);
+        let el = command!(el, cx, ToggleCallCamera, call_camera_by_key);
         command!(el, cx, ReopenClosedWindow, reopen_closed_window_by_key)
     }
 
@@ -288,6 +332,14 @@ pub(super) trait CommandActions: InteractiveElement + Sized {
             toggle_link_preview_by_key
         );
         let el = window_command!(el, owner, chat_id, ShowAdminLog, admin_log_by_key);
+        let el = window_command!(
+            el,
+            owner,
+            chat_id,
+            ToggleCallMicrophone,
+            call_microphone_by_key
+        );
+        let el = window_command!(el, owner, chat_id, ToggleCallCamera, call_camera_by_key);
         // Escape closes the topmost of the window's own layers.
         let el = window_command!(el, owner, chat_id, CancelSearch, dismiss_window_layer);
         window_command!(

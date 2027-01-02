@@ -397,6 +397,18 @@ impl QiroApp {
                 |c, on| c.reveal_spoilers = on,
             ),
         ];
+        let own_right = switch_row_icon(
+            "extras-own-right",
+            Some(IconName::PanelRight),
+            tr(keys::Q_EXTRAS_OWN_RIGHT),
+            Some(tr(keys::Q_EXTRAS_OWN_RIGHT_ABOUT)),
+            !self.appearance.messages_left && !self.appearance.adaptive_for_wide,
+            Some(!qiro::settings::AppearancePrefs::default().messages_left),
+            cx.listener(|this, &on, _, cx| this.set_own_messages_right(on, cx)),
+            cx,
+        );
+        let own_right = self.setting_spot(&["telegram.own_right"], own_right, cx);
+        messages.insert(0, own_right);
         let time = vec![row(
             "extras-show-seconds",
             IconName::Clock,
@@ -405,14 +417,15 @@ impl QiroApp {
             chats.show_seconds,
             |c, on| c.show_seconds = on,
         )];
-        let ads = vec![row(
+        let ads = row(
             "extras-hide-sponsored",
             IconName::Megaphone,
             keys::Q_EXTRAS_HIDE_SPONSORED,
             keys::Q_EXTRAS_HIDE_SPONSORED_ABOUT,
             chats.hide_sponsored,
             |c, on| c.hide_sponsored = on,
-        )];
+        );
+        let ads = vec![self.setting_spot(&["telegram.hide_ads"], ads, cx)];
         let select = row(
             "extras-select-more",
             IconName::ListChecks,

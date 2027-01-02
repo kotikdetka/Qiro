@@ -25,38 +25,23 @@ struct Tile {
 }
 
 impl QiroApp {
-    /// Open the picker on an album (its stories start ticked) or for a new
-    /// album, and ask for the thumbnails not yet local.
-    pub(in crate::ui) fn open_album_picker(
-        &mut self,
-        target: AlbumPickerTarget,
-        cx: &mut Context<Self>,
-    ) {
+    /// Open the picker on `album` of the page's chat (its stories start
+    /// ticked), and ask for the thumbnails not yet local.
+    pub(in crate::ui) fn open_album_picker(&mut self, album: i32, cx: &mut Context<Self>) {
         let Some(chat_id) = self.stories.page.as_ref().map(|page| page.chat_id) else {
             return;
         };
-        let initial: Vec<i32> = match target {
-            AlbumPickerTarget::Album(album_id) => self
-                .session()
-                .and_then(|s| s.stories.album_stories.get(&(chat_id.0, album_id)))
-                .cloned()
-                .unwrap_or_default(),
-            AlbumPickerTarget::NewAlbum => Vec::new(),
-        };
+        let initial: Vec<i32> = self
+            .session()
+            .and_then(|s| s.stories.album_stories.get(&(chat_id.0, album)))
+            .cloned()
+            .unwrap_or_default();
         if let Some(page) = self.stories.page.as_mut() {
-            page.view.disarm();
-            page.picker = Some(AlbumPicker::new(target, initial));
+            page.picker = Some(AlbumPicker::new(album, initial));
             page.thumbs_asked.reset();
         }
         self.request_new_picker_thumbs(cx);
         self.picker_load_near_end(cx, false);
-        cx.notify();
-    }
-
-    pub(super) fn close_album_picker(&mut self, cx: &mut Context<Self>) {
-        if let Some(page) = self.stories.page.as_mut() {
-            page.picker = None;
-        }
         cx.notify();
     }
 
@@ -90,15 +75,12 @@ impl QiroApp {
             .get(&chat)
             .map(|state| state.story_ids.as_slice())
             .unwrap_or_default();
-        let album: &[i32] = match page.picker.as_ref().map(|picker| picker.target) {
-            Some(AlbumPickerTarget::Album(album_id)) => session
-                .stories
-                .album_stories
-                .get(&(chat, album_id))
-                .map(Vec::as_slice)
-                .unwrap_or_default(),
-            _ => &[],
-        };
+        let album: &[i32] = page
+            .picker
+            .as_ref()
+            .and_then(|picker| session.stories.album_stories.get(&(chat, picker.album)))
+            .map(Vec::as_slice)
+            .unwrap_or_default();
         candidate_ids(archived, chat_page, album, |id| {
             session
                 .stories
@@ -253,38 +235,13 @@ impl QiroApp {
         let Some(picker) = self.stories.page.as_ref().and_then(|p| p.picker.as_ref()) else {
             return div().into_any_element();
         };
-        let count = picker.count();
-        let target = picker.target;
         let unchanged = picker.unchanged();
-        let only_adds = picker.only_adds();
-        let name_empty = self
-            .stories
-            .page
-            .as_ref()
-            .is_some_and(|page| page.new_album_name.read(cx).value().trim().is_empty());
-        let label = match target {
-            AlbumPickerTarget::NewAlbum if count > 0 => trn_with(
-                keys::Q_MEDIA_ALBUM_CREATE_STORIES_COUNT,
-                count,
-                &[("count", &count.to_string())],
-            ),
-            AlbumPickerTarget::NewAlbum => tr(keys::Q_MEDIA_CREATE_ALBUM).to_string(),
-            AlbumPickerTarget::Album(_) if only_adds => trn_with(
-                keys::Q_MEDIA_ALBUM_ADD_STORIES_COUNT,
-                picker.added().len(),
-                &[("count", &picker.added().len().to_string())],
-            ),
-            AlbumPickerTarget::Album(_) if count > 0 => trn_with(
-                keys::Q_MEDIA_ALBUM_SAVE_STORIES_COUNT,
-                count,
-                &[("count", &count.to_string())],
-            ),
-            AlbumPickerTarget::Album(_) => tr(keys::SETTINGS_SAVE).to_string(),
-        };
-        let disabled = match target {
-            AlbumPickerTarget::Album(_) => unchanged,
-            AlbumPickerTarget::NewAlbum => name_empty,
-        };
+        // tdesktop: "Add Stories" until the edit also removes some.
+        let label = tr(if unchanged || picker.only_adds() {
+            keys::STORIES_ALBUM_ADD_BUTTON
+        } else {
+            keys::SETTINGS_SAVE
+        });
         let tiles = self.picker_tiles();
         let scroll = self
             .stories
@@ -298,7 +255,10 @@ impl QiroApp {
             .flex()
             .flex_wrap()
             .gap_2()
-            .max_h(px(380.))
+            .justify_center()
+            .flex_1()
+            .min_h_0()
+            .content_start()
             .overflow_y_scroll()
             .track_scroll(&scroll)
             .on_scroll(cx.listener(|this, _, _, cx| {
@@ -336,21 +296,20 @@ impl QiroApp {
         div()
             .flex()
             .flex_col()
-            .gap_2()
+            .flex_1()
+            .min_h_0()
+            .gap_3()
             .child(grid)
             .child(
-                div().flex().child(
+                div().flex().flex_none().px(px(16.)).pb(px(16.)).child(
                     Button::new("story-album-picker-confirm")
                         .primary()
                         .rounded_full()
                         .h(px(44.))
                         .flex_1()
                         .label(label)
-                        .disabled(disabled)
-                        .on_click(cx.listener(move |this, _, _, cx| match target {
-                            AlbumPickerTarget::Album(_) => this.save_album_picker(cx),
-                            AlbumPickerTarget::NewAlbum => this.create_story_album(cx),
-                        })),
+                        .disabled(unchanged)
+                        .on_click(cx.listener(|this, _, _, cx| this.save_album_picker(cx))),
                 ),
             )
             .into_any_element()
@@ -370,7 +329,6 @@ impl QiroApp {
             .w(px(TILE_WIDTH))
             .h(px(TILE_HEIGHT))
             .rounded(px(16.))
-            .clip_rounded()
             .bg(cx.theme().secondary)
             .cursor_pointer()
             .aria_label(name.clone())
@@ -379,7 +337,12 @@ impl QiroApp {
                 move |window, cx| Tooltip::new(tip.clone()).build(window, cx)
             })
             .when_some(tile.thumb, |this, path| {
-                this.child(img(path).size_full().object_fit(ObjectFit::Cover))
+                this.child(
+                    img(path)
+                        .size_full()
+                        .rounded(px(16.))
+                        .object_fit(ObjectFit::Cover),
+                )
             })
             .children(crate::ui::select_check::picked_tile(
                 mark,

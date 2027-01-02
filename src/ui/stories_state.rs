@@ -3,7 +3,7 @@
 
 use super::story_albums::StoryPrivacyEdit;
 use super::*;
-use gpui_kit::component::input::{InputEvent, TextareaState};
+use gpui_kit::component::input::TextareaState;
 use gpui_kit::*;
 use qiro::lang::{keys, tr};
 use qiro::story_composer::StoryComposer;
@@ -339,9 +339,10 @@ pub(crate) struct StoryUi {
     /// Phase 9.7: the chat story page overlay (albums / chat-page
     /// stories / archive); `None` when closed.
     pub(super) page: Option<StoryPage>,
-    /// The album chosen under a profile (its chat, the album); another
-    /// chat's profile shows all its stories.
-    pub(super) profile_album: Option<(i64, i32)>,
+    /// The album chosen under a profile.
+    pub(super) profile_album: super::profile_albums::ProfileAlbum,
+    /// The profile whose album chips are being reordered.
+    pub(super) album_reorder: Option<qiro::ids::ChatId>,
     pub(super) profile_asked: super::scroll_load::Asked,
     /// Phase 9.3: story posting composer state (pure) + its caption /
     /// user-search inputs.
@@ -361,6 +362,8 @@ pub(crate) struct StoryUi {
     pub(super) editor: Option<Box<super::story_editor::StoryEditor>>,
     pub(super) editor_focus: FocusHandle,
     pub(super) editor_text: Entity<TextareaState>,
+    /// What is typed there goes to the window whose text it is.
+    pub(super) editor_typing: Option<Subscription>,
     pub(super) privacy_user_search: Entity<TextareaState>,
     /// B14: the current video story's clip: waiting for it, its player
     /// (`Purpose::Story`, drawn by `video_frame` in the story frame), or
@@ -557,12 +560,6 @@ impl StoryUi {
                 .auto_grow(1, 8)
                 .submit_on_enter(false)
         });
-        cx.subscribe(&story_editor_text, |this, _, event: &InputEvent, cx| {
-            if matches!(event, InputEvent::Change) {
-                this.story_editor_typed(cx);
-            }
-        })
-        .detach();
         // Phase 9.5: the privacy editor's contact search.
         let story_more_search = cx.new(|cx| {
             // No placeholder: the viewer draws its own on the dark chrome
@@ -590,7 +587,8 @@ impl StoryUi {
             found_asked: Default::default(),
             report_text_input: story_report_text_input,
             page: None,
-            profile_album: None,
+            profile_album: Default::default(),
+            album_reorder: None,
             profile_asked: Default::default(),
             composer: Box::default(),
             composer_caption: story_composer_caption,
@@ -601,6 +599,7 @@ impl StoryUi {
             editor: None,
             editor_focus: cx.focus_handle(),
             editor_text: story_editor_text,
+            editor_typing: None,
             privacy_user_search: story_privacy_user_search,
             video: Default::default(),
             muted: false,

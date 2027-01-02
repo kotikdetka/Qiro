@@ -5,9 +5,10 @@ use crate::ids::RequestId;
 use crate::owned_bots::{self, EditChanges};
 use crate::profile_photo_sources::ChatPhotoInput;
 use crate::state::{
-    BotEditTexts, BotSave, BotUsernameCheck, BotsPurpose, CreateStage, CreateSubmission,
-    ManagedBotShare, RequestPurpose,
+    BotEditTexts, BotSave, BotUsernameCheck, BotUsernamesChange, BotsPurpose, CreateStage,
+    CreateSubmission, ManagedBotShare, RequestPurpose,
 };
+use crate::telegram::requests::{reorder_bot_active_usernames, toggle_bot_username_is_active};
 
 impl<S: JsonSender> ConnectDriver<S> {
     fn owned_bots_ready(&self, bot_user_id: i64) -> Result<(), ConnectSendError> {
@@ -143,6 +144,67 @@ impl<S: JsonSender> ConnectDriver<S> {
     /// Forget the edit dialog's state.
     pub fn end_bot_edit(&mut self) {
         self.session.bots.owned.edit = None;
+    }
+
+    /// `toggleBotUsernameIsActive`. Nothing goes while another change is
+    /// out, or for the editable username when it is the only active one
+    /// (tdesktop `UsernamesList`).
+    pub fn toggle_bot_username(
+        &mut self,
+        bot_user_id: i64,
+        username: &str,
+        is_active: bool,
+    ) -> Result<(), ConnectSendError> {
+        let only = self
+            .session
+            .user(bot_user_id)
+            .is_none_or(|bot| bot.active_usernames.iter().all(|name| name == username));
+        if !is_active && only {
+            return Ok(());
+        }
+        self.change_bot_usernames(bot_user_id, Vec::new(), |extra, _| {
+            toggle_bot_username_is_active(extra, bot_user_id, username, is_active)
+        })
+    }
+
+    /// `reorderBotActiveUsernames`, sent as soon as a name is dropped.
+    pub fn reorder_bot_usernames(
+        &mut self,
+        bot_user_id: i64,
+        order: Vec<String>,
+    ) -> Result<(), ConnectSendError> {
+        self.change_bot_usernames(bot_user_id, order, |extra, order| {
+            reorder_bot_active_usernames(extra, bot_user_id, order)
+        })
+    }
+
+    fn change_bot_usernames(
+        &mut self,
+        bot_user_id: i64,
+        order: Vec<String>,
+        json: impl FnOnce(RequestId, &[String]) -> String,
+    ) -> Result<(), ConnectSendError> {
+        self.owned_bots_ready(bot_user_id)?;
+        if matches!(
+            self.session.bots.owned.usernames,
+            BotUsernamesChange::Sending { .. }
+        ) {
+            return Ok(());
+        }
+        let extra = self
+            .session
+            .request(RequestPurpose::Bots(BotsPurpose::ChangeBotUsernames), None);
+        let json = json(extra, &order);
+        let sent = self.send_json_request(extra, &json);
+        self.session.bots.owned.usernames = match sent {
+            Ok(_) => BotUsernamesChange::Sending {
+                request: extra,
+                bot_id: bot_user_id,
+                order,
+            },
+            Err(_) => BotUsernamesChange::Idle,
+        };
+        sent.map(|_| ())
     }
 
     /// `checkBotUsername` for the full username; the verdict lands in

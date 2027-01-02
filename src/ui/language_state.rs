@@ -109,6 +109,10 @@ impl LanguageUi {
     /// before anything builds its strings: a field made earlier (a search
     /// placeholder) would keep English.
     pub(super) fn install_cached(demo: bool, cx: &mut Context<QiroApp>) {
+        #[cfg(feature = "demo-capture")]
+        if demo && super::showcase_ru_demo::wanted() {
+            super::showcase_ru_demo::install(cx);
+        }
         if let Some(root) = (!demo).then(qiro::settings::safe_app_root).flatten() {
             super::language_ui::install_pack(qiro::lang::prefs::load_cached_snapshot(&root), cx);
         }

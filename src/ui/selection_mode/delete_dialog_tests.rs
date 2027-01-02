@@ -72,6 +72,10 @@ fn an_album_delete_offers_moderation_and_deletes_every_item(cx: &mut TestAppCont
     frames(vcx);
     vcx.update(|window, cx| window.click("ok", cx));
     frames(vcx);
+    // The box's deletion waits for its Undo toast.
+    vcx.executor()
+        .advance_clock(crate::ui::status_note::UNDO_TIME);
+    frames(vcx);
     app.read_with(vcx, |app, _| {
         let session = app.session().expect("demo session");
         for id in &album {

@@ -71,14 +71,16 @@ rectangle:
    each active outer corner (the inner corner's disc inside the outer
    corner's disc, `|c − C| + r ≤ R`, or the inner rectangle does not reach
    that corner square): the inner's. Exact.
-5. Otherwise the inner's, and the outer one's rounding is lost where the two
-   cross.
+5. Otherwise one of them, and the other one's rounding is lost where the two
+   cross: the outer's when the inner radius is less than half of it (a tile
+   scrolled under a window's corner), else the inner's (a round picture).
 
 A result whose shape has no active corner is stored as no shape. Rule 5 is
 the only inexact case. The exact alternative is two shapes per mask, another
-32 bytes on every primitive and a second distance per fragment, for a case
-nothing in Qiro or the kit produces: a card holds rectangular scroll areas
-(rule 3) and a pill inside a card sits clear of the card's corners (rule 2).
+32 bytes on every primitive and a second distance per fragment, for the one
+case Qiro has: rounded tiles that scroll under a window's corner. A tile that
+holds only a picture rounds the picture itself (`img(..).rounded(..)`) and
+needs no mask, so there it is exact too.
 Rule 5 bumps `Scene::inexact_rounded_masks` and logs once in a debug build,
 so a design that hits it is noticed.
 

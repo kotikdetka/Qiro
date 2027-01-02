@@ -4,7 +4,6 @@
 "qro_leftovers_account_limit_about" = "До {limit} аккаунтов; Telegram Premium на аккаунте добавляет ещё один (до {premium_limit}).";
 "qro_leftovers_allow_camera" = "Разрешить Qiro использовать камеру.";
 "qro_leftovers_allow_microphone" = "Разрешить Qiro использовать микрофон.";
-"qro_leftovers_also_pay_for_upgrade" = "Также оплатить обновление ({price})";
 "qro_leftovers_audio_start_failed" = "Не удалось запустить звук: {error}. Звонок установлен, но звука нет.";
 "qro_leftovers_call_connected_for" = "Соединение: {duration}";
 "qro_leftovers_call_problem_distorted_speech" = "Искажённая речь";
@@ -17,10 +16,8 @@
 "qro_leftovers_call_problem_silent_local" = "Тишина — я не слышал собеседника";
 "qro_leftovers_call_problem_silent_remote" = "Тишина — собеседник не слышал меня";
 "qro_leftovers_clear_selected_sure" = "Очистить выбранное: {count} {kind} ({size})?";
-"qro_leftovers_convert_gift_sure" = "Обменять этот подарок на {count} ⭐? Подарок будет удалён из вашего профиля. Это нельзя отменить.";
 "qro_leftovers_could_not_load_history" = "Не удалось загрузить историю";
 "qro_leftovers_could_not_load_media" = "Не удалось загрузить {tab}.";
-"qro_leftovers_delete_collection_sure" = "Удалить коллекцию «{name}»? Подарки останутся в вашем профиле.";
 "qro_leftovers_delete_community_sure" = "Удалить {name} для всех участников? Чаты останутся, но выйдут из сообщества. Это нельзя отменить.";
 "qro_leftovers_delete_saved_from_sure" = "Удалить все сообщения, сохранённые из {name}? Это нельзя отменить.";
 "qro_leftovers_device_link_copy_first" = "Сначала скопируйте ссылку tg://login из QR-кода на другом устройстве, затем повторите попытку.";

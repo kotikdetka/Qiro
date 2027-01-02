@@ -5,7 +5,7 @@ use crate::ui::wall_clock::WallClock;
 use gpui_kit::*;
 use qiro::ids::ChatId;
 use qiro::moderation::RestrictUntil;
-use qiro::telegram::envelope::ChatPermissions;
+use qiro::telegram::envelope::{ChatPermissions, MemberRestriction};
 
 /// Slice G1: restrict/ban dialog (`setChatMemberStatus`, schema
 /// 1.8.67, line 13592). `until` is how long it lasts: a preset or a date
@@ -16,6 +16,8 @@ pub struct RestrictDialog {
     pub(crate) user_id: i64,
     pub(crate) ban: bool,
     pub(crate) until: RestrictUntil,
+    /// The restriction the member had when the box opened.
+    pub(crate) previous: Option<MemberRestriction>,
     /// The custom date and time; shown while `until` is `Custom`.
     pub(crate) custom: TimePicker,
     /// The custom time Submit refused; drawn only while the picker still
@@ -56,6 +58,7 @@ impl RestrictDialog {
             user_id,
             ban,
             until,
+            previous: None,
             custom: new_date_time_picker(window, cx, tomorrow, 366 * 86_400),
             error: None,
             permissions: current,

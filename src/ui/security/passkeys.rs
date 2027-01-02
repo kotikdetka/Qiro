@@ -518,7 +518,7 @@ impl QiroApp {
                     .gap_1()
                     .text_size(ROW_CAPTION_SIZE)
                     .text_color(muted)
-                    .child(tr(BUTTON_ABOUT))
+                    .child(div().max_w_full().child(tr(BUTTON_ABOUT)))
                     .child(
                         Button::new("passkeys-learn-more")
                             .label(tr(keys::Q_PREFS_LEARN_MORE))
@@ -530,7 +530,7 @@ impl QiroApp {
             let body = body.into_any_element();
             dialog
                 .title(crate::ui::shell::dialog_title(tr(TITLE)))
-                .width(px(440.))
+                .width(px(364.))
                 .content(crate::ui::shell::scrollable_dialog_content(once(body)))
                 .on_close(on_close)
         })
@@ -717,7 +717,7 @@ impl QiroApp {
                     this.start_passkey_creation(window, cx);
                 }));
             dialog
-                .width(px(440.))
+                .width(px(364.))
                 .content(crate::ui::shell::scrollable_dialog_content(once(
                     body.into_any_element(),
                 )))

@@ -7,11 +7,11 @@ use super::QiroApp;
 use super::rows::{ROW_TITLE_SIZE, danger_row, group, info_row, link_row, switch_row};
 use crate::ui::dialogs::edit_profile::ProfileField;
 use crate::ui::navigation::NavigationAction as Nav;
-use crate::ui::profile_photo_sources::{PhotoTarget, SourceMode};
+use crate::ui::profile_photo_sources::{PhotoTarget, photo_sources_menu};
 use crate::ui::settings_window::rows::ROW_CAPTION_SIZE;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
-use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
+use gpui_kit::component::menu::DropdownMenu;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -528,7 +528,9 @@ impl QiroApp {
             .icon(Icon::new(IconName::Camera).size(px(16.)))
             .tooltip(tr(keys::PROFILE_SET_PHOTO_BUTTON))
             .accessibility_label(tr(keys::PROFILE_SET_PHOTO_BUTTON))
-            .dropdown_menu(move |menu, _, cx| photo_sources_menu(menu, owner.clone(), cx));
+            .dropdown_menu(move |menu, _, cx| {
+                photo_sources_menu(menu, &owner, PhotoTarget::Profile, cx)
+            });
         div()
             .relative()
             .size(px(SIZE))
@@ -553,56 +555,4 @@ impl QiroApp {
             .child(div().absolute().right(px(-2.)).bottom(px(-2.)).child(badge))
             .into_any_element()
     }
-}
-
-/// Qiro's photo sources menu (photo or video, camera, clipboard,
-/// emoji) for your own photo: the Account page badge and the avatar on
-/// the Settings list share it.
-pub(super) fn photo_sources_menu(
-    menu: gpui_kit::component::menu::PopupMenu,
-    owner: WeakEntity<QiroApp>,
-    cx: &App,
-) -> gpui_kit::component::menu::PopupMenu {
-    let pasteable = crate::ui::photo_editor_profile::clipboard_image(cx).is_some();
-    let item = |label: &str,
-                icon: IconName,
-                action: fn(&mut QiroApp, &mut Window, &mut Context<QiroApp>)| {
-        let owner = owner.clone();
-        PopupMenuItem::new(label.to_string())
-            .icon(icon)
-            .on_click(move |_, window, cx| {
-                let _ = owner.update(cx, |this, cx| action(this, window, cx));
-            })
-    };
-    let menu = menu
-        .item(item(
-            tr(keys::ATTACH_PHOTO_OR_VIDEO),
-            IconName::Image,
-            |this, window, cx| this.choose_photo_or_video(PhotoTarget::Profile, window, cx),
-        ))
-        .item(item(
-            tr(keys::Q_PEOPLE_CAMERA),
-            IconName::Camera,
-            |this, window, cx| {
-                this.open_profile_field(ProfileField::Photo, window, cx);
-                this.open_photo_source(SourceMode::Camera, window, cx)
-            },
-        ));
-    let menu = if pasteable {
-        menu.item(item(
-            tr(keys::PROFILE_PHOTO_FROM_CLIPBOARD),
-            IconName::Copy,
-            |this, window, cx| this.paste_photo_from_clipboard(PhotoTarget::Profile, window, cx),
-        ))
-    } else {
-        menu
-    };
-    menu.item(item(
-        tr(keys::Q_PEOPLE_USE_AN_EMOJI),
-        IconName::FaceSlightlySmiling,
-        |this, window, cx| {
-            this.open_profile_field(ProfileField::Photo, window, cx);
-            this.open_photo_source(SourceMode::Emoji, window, cx)
-        },
-    ))
 }

@@ -237,6 +237,7 @@ impl QiroApp {
     /// background one, together, at most until `deadline`. Folders waiting
     /// for a close stay recorded and are deleted on the next start.
     pub(in crate::ui) fn close_all_for_quit(&mut self, deadline: Instant) {
+        self.commit_held_removal();
         self.stop_exports_and_wait(deadline_after(EXPORT_STOP_HOLD).min(deadline));
         if let Some(live) = self.live.take() {
             let key = live.driver.session.account.clone();

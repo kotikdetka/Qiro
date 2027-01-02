@@ -210,9 +210,25 @@ fn own_profile_has_no_contact_entries() {
         has_phone: true,
         sharing_disabled: Some(false),
         blocked: Some(false),
+        can_edit_stories: true,
+        has_story_drafts: true,
+        exportable: true,
+        keeps_history: true,
+        ghost_read: Some(false),
         ..menu(USER)
     });
-    assert_eq!(entries, [M::ProfileScreenshot, M::ShareContact]);
+    assert_eq!(
+        entries,
+        [
+            M::ProfileScreenshot,
+            M::ShareContact,
+            M::PostStory,
+            M::StoryDrafts,
+            M::Export,
+            M::KeptHistory,
+            M::GhostRead { excepted: false },
+        ]
+    );
 }
 
 #[test]

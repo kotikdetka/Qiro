@@ -772,11 +772,15 @@ impl QiroApp {
         let hover = &self.history.row_hover;
         let corner = hover.corner_actions(first_id, self.a11y_tree_wanted(window));
         let palette = self.history.palette.get();
-        let outgoing = super::chat_palette::row_is_outgoing(row);
+        // In the plain style there is no fill to set the colours against.
+        let bubbles = self.appearance.bubbles;
+        let outgoing = bubbles && super::chat_palette::row_is_outgoing(row);
         // A selected incoming bubble turns the outgoing blue on the dark
         // theme, so its links, names and time take the ink of that fill.
-        let on_blue =
-            !outgoing && super::chat_theme::is_dark_palette() && self.row_shown_selected(row);
+        let on_blue = bubbles
+            && !outgoing
+            && super::chat_theme::is_dark_palette()
+            && self.row_shown_selected(row);
         let palette = if on_blue { None } else { palette };
         let outgoing = outgoing || on_blue;
         let element = super::chat_palette::with_palette(palette, outgoing, || {
@@ -789,7 +793,7 @@ impl QiroApp {
         // Qiro's Deleted: a message deleted by someone else stays, faded.
         let ghost = row
             .first_message()
-            .is_some_and(|m| qiro::kept_history::is_ghost(m.chat_id.0, m.id.0));
+            .is_some_and(|m| qiro::kept_history::is_ghost(m.chat_id.0, m.id.0, m.date));
         let element = if ghost && qiro::kept_history::dims_deleted() {
             div().opacity(0.55).child(element).into_any_element()
         } else {

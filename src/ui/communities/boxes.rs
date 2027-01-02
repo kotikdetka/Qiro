@@ -15,7 +15,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 /// tdesktop `boxWidth`.
-const BOX_WIDTH: f32 = 380.;
+const BOX_WIDTH: f32 = 364.;
 
 /// Hands a body built once per render to the dialog's `Fn` content.
 pub(super) fn once(
@@ -552,5 +552,6 @@ crate::ui::shell::register_dialogs! {
             .is_some_and(|open| open.kind() == DialogKind::CommunityConfirm),
         QiroApp::build_community_confirm_dialog,
     )
+    .narrow()
     .close(|app, _, cx| app.flush_and_close_community_box(cx)),
 }

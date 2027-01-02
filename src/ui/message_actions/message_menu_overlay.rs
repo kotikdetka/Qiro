@@ -642,7 +642,7 @@ impl QiroApp {
                 }
             );
         }
-        if !qiro::kept_history::edits_of(chat_id.0, message_id.0).is_empty() {
+        if (self.session()).is_some_and(|s| !s.earlier_versions(chat_id, message_id).is_empty()) {
             item!(
                 order::WHAT_CHANGED,
                 gpui_kit::assets::IconName::Pencil,
@@ -828,6 +828,7 @@ impl QiroApp {
                 }
             );
         }
+        rows.extend(auto_delete_row(&message));
         // Cancel Upload takes Delete's place on a message still being sent.
         if message.pending()
             && qiro::message_menu::media_target(effective_content(

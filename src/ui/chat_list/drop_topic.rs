@@ -449,6 +449,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.drop_topic_alive(),
         QiroApp::build_drop_topic_dialog,
     )
+    .narrow()
     .close(|app, _, cx| app.close_drop_topic(cx)),
 }
 

@@ -30,12 +30,14 @@ mod ffi;
 mod nv12;
 mod present;
 mod reattach;
+mod soundtrack;
 #[cfg(test)]
 mod test_clock;
 
 pub use bgra::{BGRA_KEPT, BgraPool, rotate_bgra};
 pub use clock::Clock;
 pub use nv12::{PixelOutput, Pixels, YuvColor, YuvMatrix, nv12_len, nv12_to_bgra, pack_nv12};
+pub use soundtrack::Soundtrack;
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};

@@ -63,6 +63,12 @@ impl QiroApp {
     }
 
     pub(super) fn panel_inks(&self, cx: &App) -> PanelInks {
+        if self.pickers.media_panel.for_editor() {
+            return PanelInks {
+                row_inset: px(8.),
+                ..PanelInks::on_backdrop(gpui_kit::white())
+            };
+        }
         self.panel_on_backdrop()
             .then(|| self.qr_backdrop_ink())
             .flatten()

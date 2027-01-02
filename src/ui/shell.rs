@@ -81,7 +81,14 @@ pub(crate) struct DialogSpec {
     /// Without it the flag is the account's and the box shows in the one
     /// window that asked for it (`QiroApp::open_box`).
     per_window: bool,
+    /// 320 wide, not 364 ([`Self::narrow`]).
+    narrow: bool,
 }
+
+/// tdesktop `boxWideWidth`: how wide a box is unless it says otherwise.
+pub(in crate::ui) const WIDE_BOX: f32 = 364.;
+/// tdesktop `boxWidth`: a short question or one field.
+pub(in crate::ui) const NARROW_BOX: f32 = 320.;
 
 impl DialogSpec {
     pub(crate) const fn new(
@@ -97,6 +104,7 @@ impl DialogSpec {
             build,
             close: None,
             per_window: false,
+            narrow: false,
         }
     }
 
@@ -107,6 +115,14 @@ impl DialogSpec {
     pub(crate) const fn per_window(self) -> Self {
         Self {
             per_window: true,
+            ..self
+        }
+    }
+
+    /// A short question or one field: [`NARROW_BOX`] wide.
+    pub(crate) const fn narrow(self) -> Self {
+        Self {
+            narrow: true,
             ..self
         }
     }
@@ -405,6 +421,7 @@ impl QiroShell {
                 .set(first_open.map_or(Shown::None, Shown::Open));
             if let Some(spec) = winner {
                 let build = spec.build;
+                let width = px(if spec.narrow { NARROW_BOX } else { WIDE_BOX });
                 let app_c = app.clone();
                 let shell_c = shell.clone();
                 window.open_dialog(cx, move |dialog, window, cx| {
@@ -421,12 +438,11 @@ impl QiroShell {
                     // so keep it disabled. A builder that wants Enter-to-confirm
                     // can set its own `on_ok`, which overrides this default.
                     let pressed = app_c.clone();
-                    let dialog =
-                        dialog
-                            .on_ok(|_, _, _| false)
-                            .on_backdrop_press(move |window, cx| {
-                                Self::close_all_after(&pressed, spec.kind, host, window, cx);
-                            });
+                    let dialog = dialog.w(width).on_ok(|_, _, _| false).on_backdrop_press(
+                        move |window, cx| {
+                            Self::close_all_after(&pressed, spec.kind, host, window, cx);
+                        },
+                    );
                     let dialog = build(&app_c, &shell_c, dialog, cx)
                         .max_w((window.viewport_size().width - px(48.)).max(px(240.)))
                         .max_h((window.viewport_size().height - px(48.)).max(px(120.)));
@@ -769,7 +785,6 @@ mod tests {
         DialogKind::Stars,
         DialogKind::ReceivedGifts,
         DialogKind::PremiumFeatures,
-        DialogKind::Marketplace,
         DialogKind::Restrict,
         DialogKind::Member,
         DialogKind::Permissions,
@@ -830,6 +845,10 @@ mod tests {
             DialogKind::CreateChat,
             DialogKind::GroupEditBox,
             DialogKind::EditProfile,
+            DialogKind::BotEdit,
+            DialogKind::CommunityIdentity,
+            DialogKind::ProfilePanel,
+            DialogKind::AddContact,
             // The send box: its tiles open the video editor.
             DialogKind::SendBox,
         ] {

@@ -113,7 +113,6 @@
 "qro_chatlist_archive" = "Archive";
 "qro_chatlist_archive_chat" = "Archive chat";
 "qro_chatlist_archive_moved_to_the_main" = "Archive moved to the main menu. Open Menu > Move archive to chat list to return it.";
-"qro_chatlist_archiving" = "Archiving…";
 "qro_chatlist_authorization" = "Authorization";
 "qro_chatlist_chat" = "Chat {id}";
 "qro_chatlist_chat_2" = "Chat";

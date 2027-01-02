@@ -54,6 +54,7 @@ impl QiroApp {
             return;
         };
         self.select_listed_chat(id, window, cx);
+        self.chat_chosen_in_list(id);
         self.chat_list
             .scroll
             .scroll_to_item(item, ScrollStrategy::Nearest);

@@ -389,7 +389,7 @@ fn a_collection_change_while_the_list_loads_asks_again_after_it() {
 }
 
 /// Sweep r4-04 fix 3: a failed fetch is not a loaded list: it keeps the tabs
-/// it had and says it failed, so the UI offers Retry.
+/// it had and says it failed.
 #[test]
 fn a_failed_collections_fetch_is_failed_not_loaded() {
     use crate::gift_manage::CollectionsFetch;
@@ -417,13 +417,36 @@ fn only_the_send_the_dialog_waits_for_leaves_sending() {
     use crate::ids::RequestId;
     let mut send = SendGiftState::opened_for(recipient());
     send.set_step(SendStep::Sending(RequestId(5)));
-    assert!(send.sending() && send.done_line().is_none());
-    send.set_step(SendStep::Done("Gift sent.".into()));
-    assert!(!send.sending());
-    assert_eq!(send.done_line(), Some("Gift sent."));
-    assert_eq!(send.error_line(), None);
+    assert!(send.sending() && send.error_line().is_none());
     send.set_step(SendStep::Failed("no".into()));
     assert_eq!(send.error_line(), Some("no"));
+}
+
+/// Each tab has its own tiles; a gift with listings has a second one, which
+/// takes the place of a sold-out original.
+#[test]
+fn resale_tiles_stand_beside_the_gifts() {
+    use crate::gift_manage::{GiftListFetch, GiftTab, SendGiftState, parse_available_gifts};
+    let gifts = parse_available_gifts(&json!({"gifts": [
+        {"gift": {"id": "1", "star_count": 15}},
+        {"gift": {"id": "2", "star_count": 25, "upgrade_star_count": 5,
+            "overall_limits": {"remaining_count": 3, "total_count": 9}}},
+        {"gift": {"id": "3", "star_count": 50,
+            "overall_limits": {"remaining_count": 0, "total_count": 9}}, "resale_count": 4},
+    ]}));
+    let mut send = SendGiftState::opened_for(recipient());
+    assert!(send.tabs().is_empty());
+    send.set_gifts_fetch(GiftListFetch::Answered(gifts));
+    let ids = |tab| -> Vec<(i64, bool)> {
+        let tiles = send.tiles(tab).into_iter();
+        tiles.map(|(gift, resale)| (gift.id, resale)).collect()
+    };
+    assert_eq!(ids(GiftTab::All), [(1, false), (2, false), (3, true)]);
+    assert_eq!(ids(GiftTab::Collectibles), [(2, false), (3, true)]);
+    assert_eq!(send.tabs(), [GiftTab::All, GiftTab::Collectibles]);
+    // No own collectibles: the tab is not there to stand on.
+    send.set_tab(GiftTab::My);
+    assert_eq!(send.tab(), GiftTab::All);
 }
 
 fn recipient() -> crate::gift_manage::GiftRecipient {
@@ -462,10 +485,10 @@ fn a_mutation_answer_without_a_request_frees_the_lock() {
     assert!(lock.is_stale(), "an answer naming no request frees it too");
 }
 
-/// Sweep r4-04: someone else's gifts whose first collections fetch failed
-/// still show the tabs row, which holds the Retry.
+/// Someone else's gifts whose first collections fetch failed show no tabs row
+/// and no error, like Telegram Desktop.
 #[test]
-fn a_failed_first_fetch_of_someone_elses_gifts_keeps_the_retry_row() {
+fn a_failed_first_fetch_of_someone_elses_gifts_shows_no_tabs() {
     use crate::gift_manage::CollectionsFetch;
     use crate::ids::RequestId;
     let mut manage = crate::gift_manage::GiftManageState::default();
@@ -474,7 +497,7 @@ fn a_failed_first_fetch_of_someone_elses_gifts_keeps_the_retry_row() {
     manage.collections_fetch.begin(RequestId(4));
     manage.collections_fetch.failed(Some(RequestId(4)));
     assert!(manage.collections_fetch.is_failed());
-    assert!(manage.shows_collection_tabs(false), "the Retry must show");
+    assert!(!manage.shows_collection_tabs(false), "nothing to pick");
     manage.collections_fetch = CollectionsFetch::Ready(vec![collection(1)]);
     assert!(manage.shows_collection_tabs(false));
 }

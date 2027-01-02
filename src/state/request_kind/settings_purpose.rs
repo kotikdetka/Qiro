@@ -22,6 +22,7 @@ impl SettingsPurpose {
             | Self::GetBlockedSenders { .. }
             | Self::GetDefaultAutoDelete
             | Self::GetStorageStatistics
+            | Self::TrimStorage
             | Self::SetOnline
             | Self::GetAutoDownloadSettingsPresets
             | Self::GetAccountTtl

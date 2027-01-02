@@ -13,19 +13,19 @@ pub(super) use promo_particles::PromoParticles;
 use super::app::QiroApp;
 use super::chat_theme::fill_muted;
 use super::gift_backdrop::Place;
-use super::gift_owner_actions::{gift_action, gift_form};
+use super::gift_box_menu::{MenuOf, gift_menu};
+use super::gift_collections;
 use super::message_text::format_unix_date_time;
-use super::profile_gift_box::text_cell;
 use super::scroll_load::{loading_row, watch};
-use super::settings_window::rows;
 use super::shell::{DialogKind, QiroShell};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
+use gpui_kit::component::menu::ContextMenuExt;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
-use qiro::lang::{keys, tr, tr_with, trn};
+use qiro::lang::{keys, tr, tr_with};
 use qiro::local_path::sandboxed_display_path;
 use qiro::premium_hub::{PremiumHub, ReceivedGift, StarTx, TxFilter, group_digits};
 use qiro::state::Session;
@@ -35,8 +35,6 @@ use qiro::telegram::envelope::{
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
-
-const GRID_TILE_HEIGHT: f32 = 142.0;
 
 /// A gift/giveaway sticker (or a fallback glyph until it is downloaded).
 pub(in crate::ui) fn sticker_tile(
@@ -141,13 +139,6 @@ fn stars_header(balance: String, cx: &mut Context<QiroApp>) -> Div {
                     div().font_semibold().child(balance),
                 )),
         )
-}
-
-fn sender_name(session: &Session, sender: Option<MessageSender>) -> String {
-    match sender {
-        Some(sender) => session.sender_label(sender),
-        None => tr(keys::Q_MONEY_UNKNOWN).to_string(),
-    }
 }
 
 impl QiroApp {
@@ -372,12 +363,17 @@ impl QiroApp {
         if let Some(hub) = self.hub_mut() {
             hub.received.close();
         }
+        self.payments.gift_collections_reorder = false;
         cx.notify();
     }
 
     pub(in crate::ui) fn select_gift(&mut self, id: Option<String>, cx: &mut Context<Self>) {
         // The panel's convert confirmation and Upgrade or resale form are
         // part of the view: another gift's go with the selection.
+        if id.is_some() {
+            self.forget_clicked_gift();
+            self.open_box(DialogKind::ProfileGift);
+        }
         if let Some(hub) = self.hub_mut() {
             hub.received.view.select(id);
             hub.received.view.confirm_convert(None);
@@ -385,14 +381,14 @@ impl QiroApp {
         cx.notify();
     }
 
-    fn ask_convert_gift(&mut self, id: Option<String>, cx: &mut Context<Self>) {
+    pub(in crate::ui) fn ask_convert_gift(&mut self, id: Option<String>, cx: &mut Context<Self>) {
         if let Some(hub) = self.hub_mut() {
             hub.received.view.confirm_convert(id);
         }
         cx.notify();
     }
 
-    fn toggle_gift(&mut self, id: String, saved: bool, cx: &mut Context<Self>) {
+    pub(in crate::ui) fn toggle_gift(&mut self, id: String, saved: bool, cx: &mut Context<Self>) {
         let sent = self
             .live
             .as_mut()
@@ -405,7 +401,7 @@ impl QiroApp {
         cx.notify();
     }
 
-    fn convert_gift(&mut self, id: String, cx: &mut Context<Self>) {
+    pub(in crate::ui) fn convert_gift(&mut self, id: String, cx: &mut Context<Self>) {
         let sent = self
             .live
             .as_mut()
@@ -438,91 +434,53 @@ impl QiroApp {
             };
             let hub = &session.payments.hub;
             let mine = hub.gifts_are_mine(session.my_user_id);
-            let title = if mine {
-                tr(keys::Q_MONEY_MY_GIFTS).to_string()
+            let picking = hub.received.pick.is_some();
+            let title = tr(if picking {
+                keys::GIFT_COLLECTION_ADD_TITLE
             } else {
-                match hub.received.owner {
-                    Some(owner) => tr_with(
-                        keys::Q_MONEY_GIFTS_OF,
-                        &[("sender_label", &(session.sender_label(owner)).to_string())],
-                    ),
-                    None => tr(keys::Q_MONEY_GIFTS).to_string(),
-                }
-            };
-            let mut dialog = dialog
+                keys::PEER_GIFTS_TITLE
+            });
+            let dialog = dialog
                 .overlay(true)
-                .title(crate::ui::shell::dialog_title(title));
-            let muted = cx.theme().muted_foreground;
+                .w(px(crate::ui::profile_modal::MODAL_WIDTH))
+                .on_back(cx.listener(|this, _, _, cx| this.gifts_back(cx)))
+                .title(crate::ui::shell::dialog_title_with_action(
+                    crate::ui::shell::dialog_title(title),
+                    Some(gift_collections::gifts_menu_button(mine, cx)),
+                    true,
+                ));
             let mut body = div().flex().flex_col().gap_3();
-            if let Some(note) = session.payments.gifts_manage.note.as_ref() {
-                body = body.child(div().text_sm().child(note.clone()));
+            if !picking {
+                body = body.children(gift_collections::collection_tabs(this, session, mine, cx));
             }
-            if let Some(gift) = hub.selected_gift() {
-                let owner_actions =
-                    (mine || gift.can_delete(session.gifts_deletable())).then(|| {
-                        let typed = this.payments.gift_price_input.read(cx).value().to_string();
-                        super::gift_owner_actions::gift_owner_actions(
-                            session,
-                            gift,
-                            mine,
-                            &this.payments.gift_price_input,
-                            &typed,
-                            cx,
-                        )
-                    });
-                dialog = dialog.on_back(cx.listener(|this, _, _, cx| this.select_gift(None, cx)));
-                body = body.child(gift_details(
-                    this,
-                    session,
-                    gift,
-                    mine,
-                    owner_actions,
-                    &roots,
-                    cx,
+            if let Some(err) = hub.received.page.error().or(hub.received.notice.as_deref()) {
+                body = body.child(div().text_sm().child(err.to_string()));
+            }
+            if hub.received.rows.is_empty() && hub.received.page.is_loaded() {
+                body = body.child(gift_collections::empty_gifts(session, mine, cx));
+            }
+            let mut grid = crate::ui::gift_market_ui::collectible_grid();
+            for (ix, gift) in hub.received.rows.iter().enumerate() {
+                grid = grid.child(gift_tile(this, ix, gift, mine, &roots, cx));
+            }
+            if hub.received.page.is_loading() && hub.received.rows.is_empty() {
+                grid = grid.children(crate::ui::gift_send_ui::waiting_tiles(
+                    12,
+                    crate::ui::shared_media_profile::GIFT_TILE_H,
                 ));
-            } else {
-                body = body.child(super::gift_manage_ui::gift_collection_tabs(
-                    session,
-                    mine,
-                    &this.payments.gift_collection_input,
-                    cx,
-                ));
-                if let Some(err) = hub.received.page.error().or(hub.received.notice.as_deref()) {
-                    body = body.child(div().text_sm().child(err.to_string()));
-                }
-                if hub.received.rows.is_empty() && hub.received.page.is_loaded() {
-                    body = body.child(crate::ui::chrome::empty_state::empty_state(
-                        "gifts-empty",
-                        IconName::Gift,
-                        tr(keys::Q_MONEY_NO_GIFTS_YET),
-                        cx,
-                    ));
-                }
-                if hub.received.total > 0 {
-                    body = body.child(
-                        div()
-                            .text_xs()
-                            .text_color(muted)
-                            .child(trn(keys::Q_CORE_GIFTS_COUNT, hub.received.total)),
-                    );
-                }
-                let mut grid = crate::ui::gift_market_ui::collectible_grid();
-                for (ix, gift) in hub.received.rows.iter().enumerate() {
-                    grid = grid.child(gift_tile(this, ix, gift, mine, &roots, cx));
-                }
-                if hub.received.page.is_loading() && hub.received.rows.is_empty() {
-                    grid =
-                        grid.children(crate::ui::gift_send_ui::waiting_tiles(12, GRID_TILE_HEIGHT));
-                }
-                body = body.child(grid);
-                if !hub.received.offset.is_empty() && hub.received.page.is_loading() {
-                    body = body.child(loading_row("gifts-loading", cx));
-                }
+            }
+            body = body.child(grid);
+            if !hub.received.offset.is_empty() && hub.received.page.is_loading() {
+                body = body.child(loading_row("gifts-loading", cx));
+            }
+            if !picking {
                 body = body.children(super::gift_extras::gift_notifications_row(session, cx));
             }
+            let footer = gift_collections::pick_footer(&hub.received, cx);
             let scroll = this.payments.gifts_scroll.clone();
             let body = watch(body, cx, Self::gifts_more);
             dialog
+                .when_some(footer, |dialog, footer| dialog.footer(footer))
                 .content(crate::ui::shell::scrollable_dialog_content_tracked(
                     Some(scroll),
                     {
@@ -671,278 +629,65 @@ fn gift_tile(
     cx: &mut Context<QiroApp>,
 ) -> AnyElement {
     let id = gift.id.clone();
-    let look = app.gift_info_look(&gift.gift, cx);
-    let on_backdrop = look.is_some();
-    let plate = look
-        .as_ref()
-        .map_or(gpui_kit::black().opacity(0.35), |look| rgb(look.ink).into());
-    let bg = match look {
-        Some(look) => div().child(look.layer(Place::Tile, Corners::all(px(16.)))),
-        None => div().bg(fill_muted().opacity(0.35)),
-    };
-    bg.id(("gift-tile", ix as u64))
-        .relative()
-        .h(px(GRID_TILE_HEIGHT))
-        .rounded(px(16.))
-        .overflow_hidden()
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .gap_1()
+    let clicked = gift.clone();
+    let menu_of = MenuOf::Tile(id.clone());
+    let menu_app = cx.entity().downgrade();
+    let picked = app.session().and_then(|session| {
+        let pick = session.payments.hub.received.pick.as_ref()?;
+        Some(pick.is_picked(gift))
+    });
+    let drags = mine
+        && app
+            .session()
+            .is_some_and(|session| gift_collections::draggable(session, gift));
+    let tile = app
+        .small_gift_tile(
+            ("gift-tile-sticker", ix as u64),
+            gift,
+            mine && !gift.is_saved,
+            roots,
+            cx,
+        )
+        .id(("gift-tile", ix as u64))
         .cursor_pointer()
         .role(gpui_kit::Role::Button)
         .aria_label(tr_with(
             keys::Q_MONEY_GIFT,
-            &[("headline", &(gift.headline()).to_string())],
+            &[("headline", &gift.headline())],
         ))
         .tab_index(0)
         .on_click(cx.listener(move |this, _, _, cx| {
-            this.select_gift(Some(id.clone()), cx);
-        }))
-        .when(gift.is_pinned, |t| {
-            t.child(
-                div()
-                    .absolute()
-                    .top_1()
-                    .left_1()
-                    .size(px(24.))
-                    .rounded_full()
-                    .bg(plate)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(
-                        Icon::new(IconName::Pin)
-                            .size(px(14.))
-                            .text_color(gpui_kit::white()),
-                    ),
-            )
-        })
-        .when(mine && !gift.is_saved, |t| {
-            t.child(
-                div()
-                    .absolute()
-                    .top_1()
-                    .right_1()
-                    .px_1()
-                    .rounded_full()
-                    .bg(gpui_kit::black().opacity(0.5))
-                    .text_color(gpui_kit::white())
-                    .text_xs()
-                    .child(tr(keys::Q_MONEY_HIDDEN)),
-            )
-        })
-        .child(app.gift_sticker(
-            ("gift-tile-sticker", ix as u64),
-            gift.gift.sticker.as_ref(),
-            84.,
-            roots,
-            cx,
-        ))
-        .child(
-            div()
-                .text_xs()
-                .font_semibold()
-                .text_color(if on_backdrop {
-                    gpui_kit::white()
-                } else {
-                    cx.theme().foreground
-                })
-                .child(gift.headline()),
-        )
-        .into_any_element()
-}
-
-fn gift_details(
-    app: &QiroApp,
-    session: &Session,
-    gift: &ReceivedGift,
-    mine: bool,
-    owner_actions: Option<AnyElement>,
-    roots: &[PathBuf],
-    cx: &mut Context<QiroApp>,
-) -> AnyElement {
-    let hub = &session.payments.hub;
-    let busy = hub.received.op.is_mutating();
-    let head = div().relative().rounded(px(rows::CARD_RADIUS));
-    let head = match app.gift_info_look(&gift.gift, cx) {
-        Some(look) => head
-            .py(px(16.))
-            .text_color(gpui_kit::white())
-            .child(look.layer(Place::Card, Corners::all(px(rows::CARD_RADIUS)))),
-        None => head,
-    };
-    let mut col = div().flex().flex_col().gap(px(rows::CARD_GAP)).child(
-        head.flex()
-            .flex_col()
-            .items_center()
-            .gap_1()
-            .child(app.gift_sticker(
-                ("gift-detail-sticker", 0),
-                gift.gift.sticker.as_ref(),
-                128.,
-                roots,
-                cx,
-            ))
-            .child(div().text_lg().font_semibold().child(gift.headline())),
-    );
-    let mut table = match gift.gift.collectible.as_deref() {
-        Some(collectible) => app.collectible_rows(session, collectible, cx),
-        None => {
-            let from = if gift.is_private && !mine {
-                tr(keys::Q_MONEY_HIDDEN_SENDER).to_string()
+            if picked.is_some() {
+                this.toggle_picked_gift(&clicked, cx);
+            } else if id.is_empty() {
+                this.open_received_gift(clicked.clone(), cx);
             } else {
-                sender_name(session, gift.sender)
-            };
-            vec![
-                (tr(keys::Q_MONEY_FROM).to_string(), text_cell(from)),
-                (
-                    tr(keys::GIFT_RESALE_DATE).to_string(),
-                    text_cell(format_unix_date_time(i64::from(gift.date))),
-                ),
-            ]
-        }
-    };
-    if !gift.gift.upgraded && gift.gift.star_count > 0 {
-        table.push((
-            tr(keys::Q_MONEY_VALUE).to_string(),
-            crate::ui::earn::stars_label(13., group_digits(gift.gift.star_count))
-                .into_any_element(),
-        ));
-    }
-    if gift.was_refunded {
-        table.push((
-            tr(keys::Q_MONEY_STATUS).to_string(),
-            text_cell(tr(keys::Q_MONEY_REFUNDED).to_string()),
-        ));
-    }
-    col = col.child(super::profile_gift_box::gift_table(table));
-    col = col.children(super::gift_extras::original_details_card(
-        session, gift, mine, cx,
-    ));
-    if !mine {
-        col = col.children(super::gift_extras::gifted_upgrade_button(
-            gift,
-            hub.received.owner,
-            cx,
-        ));
-    }
-    if !gift.text.is_empty() {
-        col = col.child(
-            rows::card(cx)
-                .px(px(14.))
-                .py(px(10.))
-                .text_sm()
-                .child(gift.text.clone()),
-        );
-    }
-    if mine || owner_actions.is_some() {
-        let mut card = rows::card(cx).p(px(4.));
-        if mine {
-            let id = gift.id.clone();
-            let saved = gift.is_saved;
-            card = card.child(gift_action(
-                "gift-toggle-saved",
-                if saved {
-                    IconName::EyeOff
-                } else {
-                    IconName::Eye
-                },
-                if saved {
-                    tr(keys::Q_MONEY_HIDE_FROM_MY_PROFILE)
-                } else {
-                    tr(keys::Q_MONEY_SHOW_ON_MY_PROFILE)
-                },
-                false,
-                busy,
-                move |this, _, cx| this.toggle_gift(id.clone(), !saved, cx),
-                cx,
-            ));
-            if gift.can_convert() {
-                card = card.child(convert_part(gift, hub, busy, cx));
+                this.select_gift(Some(id.clone()), cx);
             }
-        }
-        col = col.child(card.children(owner_actions));
-        if mine {
-            col = col.child(rows::card_note(
-                if gift.is_saved {
-                    tr(keys::Q_MONEY_SHOWN_ON_YOUR_PROFILE)
-                } else {
-                    tr(keys::Q_MONEY_HIDDEN_FROM_YOUR_PROFILE)
-                },
-                cx,
-            ));
-        }
+        }));
+    if let Some(picked) = picked {
+        return tile
+            .relative()
+            .children(
+                gift_collections::pick_marks(picked, cx)
+                    .into_iter()
+                    .flatten(),
+            )
+            .into_any_element();
     }
-    if let Some(err) = hub.received.page.error().or(hub.received.notice.as_deref()) {
-        col = col.child(div().px_4().text_sm().child(err.to_string()));
-    }
-    col.into_any_element()
-}
-
-/// "Convert to Stars": the row, or its question with the two answers.
-fn convert_part(
-    gift: &ReceivedGift,
-    hub: &PremiumHub,
-    busy: bool,
-    cx: &mut Context<QiroApp>,
-) -> AnyElement {
-    let id = gift.id.clone();
-    if hub.received.view.confirming() != Some(gift.id.as_str()) {
-        return gift_action(
-            "gift-convert",
-            IconName::Star,
-            tr_with(
-                keys::Q_MONEY_CONVERT_TO_STARS,
-                &[("sell_star_count", &gift.sell_star_count.to_string())],
-            ),
-            false,
-            busy,
-            move |this, _, cx| this.ask_convert_gift(Some(id.clone()), cx),
-            cx,
-        );
-    }
-    gift_form()
-        .child(div().text_sm().child(crate::ui::earn::star_text(tr_with(
-            keys::Q_LEFTOVERS_CONVERT_GIFT_SURE,
-            &[("count", &gift.sell_star_count.to_string())],
-        ))))
-        .child(
-            div()
-                .flex()
-                .gap_2()
-                .child(
-                    Button::new("gift-convert-no")
-                        .label(tr(keys::Q_MONEY_KEEP_GIFT))
-                        .secondary()
-                        .h(px(44.))
-                        .flex_1()
-                        .rounded_full()
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.ask_convert_gift(None, cx);
-                        })),
-                )
-                .child(
-                    Button::new("gift-convert-yes")
-                        .label(tr(keys::Q_MONEY_CONVERT))
-                        .danger()
-                        .h(px(44.))
-                        .flex_1()
-                        .rounded_full()
-                        .disabled(busy)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.convert_gift(id.clone(), cx);
-                        })),
-                ),
-        )
+    let tile = if drags {
+        gift_collections::dragged_gift(tile, gift, cx)
+    } else {
+        tile
+    };
+    tile.context_menu(move |menu, window, cx| gift_menu(menu, &menu_app, &menu_of, window, cx))
         .into_any_element()
 }
 
 use crate::ui::status_note::StatusNote;
 pub(super) use gift_card::{card_look, gift_card_element, gift_card_of};
 mod feature_icons;
-mod gift_card;
+pub(super) mod gift_card;
 #[cfg(test)]
 #[cfg(feature = "demo-capture")]
 mod gift_flow_tests;

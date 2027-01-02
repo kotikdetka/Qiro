@@ -4,7 +4,7 @@
 
 use crate::ui::app::QiroApp;
 use crate::ui::keybindings::bind_keys;
-use crate::ui::photo_editor_profile::clipboard_image;
+use crate::ui::photo_editor_profile::clipboard_holds_picture;
 use crate::ui::profile_photo_sources::PhotoTarget;
 use crate::ui::screenshot_demo::ScreenshotDemo;
 use crate::ui::shell::{DialogKind, QiroShell};
@@ -167,9 +167,9 @@ fn a_copied_image_opens_the_crop(cx: &mut TestAppContext) {
     let vcx = &mut vcx;
     // Text on the clipboard: the menu leaves "From clipboard" out.
     vcx.write_to_clipboard(gpui_kit::ClipboardItem::new_string("hikes".into()));
-    assert!(vcx.update(|_, cx| clipboard_image(cx).is_none()));
+    assert!(vcx.update(|_, cx| !clipboard_holds_picture(cx)));
     copy_png(vcx, 400, 300);
-    assert!(vcx.update(|_, cx| clipboard_image(cx).is_some()));
+    assert!(vcx.update(|_, cx| clipboard_holds_picture(cx)));
     paste(&app, vcx);
     assert!(shell.read_with(vcx, |s, _| s.open_dialog
         == Some(DialogKind::ProfilePhotoCrop)));

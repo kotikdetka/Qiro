@@ -57,7 +57,8 @@ pub struct AnimationSize {
 /// What was read from one file.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct PreparedFile {
-    /// The path a photo goes out with: itself, or the scaled copy.
+    /// The path the file goes out with when it is not the picked one: a
+    /// scaled photo, or the video made from a `.gif`.
     pub send_path: Option<String>,
     /// A video sent as a video (alone, in an album or as paid media).
     pub video: Option<VideoProbe>,
@@ -133,6 +134,31 @@ impl PreparedMedia {
     }
 }
 
+/// What an animation goes out as: the soundless video made from a `.gif`
+/// file, or `None` for the file itself, and its size. Telegram takes a big
+/// `.gif` as a plain file, so it is always sent as a video (tdesktop
+/// `convertForGif`). Blocks (ffmpeg).
+pub fn prepare_animation(path: &Path) -> (Option<PathBuf>, AnimationSize) {
+    let video = super::is_gif_path(path)
+        .then(|| {
+            let source = crate::video_edit::probe_source(path)?;
+            let edits = crate::video_edit::VideoEdits {
+                gif: true,
+                ..crate::video_edit::VideoEdits::full(source.duration_ms)
+            };
+            crate::video_edit::render_edited(path, &edits, &source).ok()
+        })
+        .flatten();
+    let size = crate::video::probe_with_ffprobe(video.as_deref().unwrap_or(path), false)
+        .map(|probe| AnimationSize {
+            duration: probe.duration,
+            width: probe.width,
+            height: probe.height,
+        })
+        .unwrap_or_default();
+    (video, size)
+}
+
 fn prepare_file(
     attachment: &ComposerAttachment,
     media: MediaSendOptions,
@@ -145,15 +171,9 @@ fn prepare_file(
                 Some(send_path_scaled(attachment, media)?.ok_or(PrepareError::Unreadable)?);
         }
         AttachmentKind::Video if alone && attachment.extras.is_gif() => {
-            file.animation = Some(
-                crate::video::probe_with_ffprobe(&attachment.path, false)
-                    .map(|probe| AnimationSize {
-                        duration: probe.duration,
-                        width: probe.width,
-                        height: probe.height,
-                    })
-                    .unwrap_or_default(),
-            );
+            let (path, size) = prepare_animation(&attachment.path);
+            file.send_path = path.map(|path| path.to_string_lossy().into_owned());
+            file.animation = Some(size);
         }
         AttachmentKind::Video => {
             file.video = Some(
@@ -233,6 +253,43 @@ mod tests {
             assert_eq!(snapshot(attachment("a", kind)).needs_media_prep(), needs);
         }
         assert!(!ComposerSnapshot::capture(ChatId(1), ViewGeneration(0), "hi").needs_media_prep());
+    }
+
+    // `image` comes with the UI build.
+    #[cfg(feature = "ui")]
+    #[test]
+    fn a_gif_goes_out_as_a_soundless_video() {
+        // Skipped where ffmpeg isn't installed.
+        if !crate::media_tools::is_installed("ffmpeg") {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("qiro-gif-prep-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("odd.gif");
+        // Odd sides: H.264 takes even ones only.
+        let frames = (0..10u8).map(|step| {
+            image::Frame::from_parts(
+                image::RgbaImage::from_pixel(121, 81, image::Rgba([step * 20, 90, 200, 255])),
+                0,
+                0,
+                image::Delay::from_numer_denom_ms(100, 1),
+            )
+        });
+        image::codecs::gif::GifEncoder::new(std::fs::File::create(&path).unwrap())
+            .encode_frames(frames)
+            .unwrap();
+        let mut gif = attachment("odd.gif", AttachmentKind::Video);
+        gif.path = path.clone();
+        gif.extras.set_gif(true);
+        let prepared = PreparedMedia::prepare(&snapshot(gif), Instant::now()).unwrap();
+        let file = prepared.file(&path).unwrap();
+        let sent = PathBuf::from(file.send_path.as_deref().unwrap());
+        assert_eq!(sent.extension().unwrap(), "mp4");
+        let size = file.animation.unwrap();
+        assert_eq!((size.width, size.height), (120, 80));
+        assert_eq!(size.duration, 1);
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_file(sent);
     }
 
     #[test]

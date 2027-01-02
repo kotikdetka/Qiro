@@ -612,6 +612,15 @@ impl ChatUi {
 /// are `HistoryUi`'s and `RecordingUi`'s.
 impl super::on_screen::Farewell for ChatUi {}
 
+/// The way back once `from` is left for `to`: back to a place on it drops
+/// what came after, a new place keeps `from`.
+pub(super) fn step_onto<T: Copy + PartialEq>(back: &mut Vec<T>, from: T, to: T) {
+    match back.iter().position(|place| *place == to) {
+        Some(at) => back.truncate(at),
+        None => back.push(from),
+    }
+}
+
 impl QiroApp {
     /// The view in place now shows `chat`: what was open for another chat
     /// goes, as one value. A reply aimed at `chat` from the chat before
@@ -632,6 +641,11 @@ impl QiroApp {
         self.dismiss_forward_for_view(chat);
         if self.chat_ui.chat == Some(chat) {
             return;
+        }
+        if let Some(left) = self.chat_ui.chat
+            && self.windows.scope.is_none()
+        {
+            step_onto(&mut self.screen.chat_list.back_chats, left, chat);
         }
         self.end_leftovers_of_left_chat(chat, cx);
         let mut next = ChatUi::for_topic(chat, self.open_topic_id(chat));
@@ -760,6 +774,9 @@ impl QiroApp {
             if self.session().is_some() && self.chat_ui.chat.is_some() {
                 self.close_ttl_picker_of_left_chat(None);
                 self.leave_chat_ui();
+                if self.windows.scope.is_none() {
+                    self.screen.chat_list.back_chats.clear();
+                }
             }
             return;
         };

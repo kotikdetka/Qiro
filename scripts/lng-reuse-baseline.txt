@@ -144,7 +144,6 @@ qro_media_sticker
 qro_media_sticker_noun
 qro_media_stickers_2
 qro_media_story_privacy_contacts
-qro_media_unpin
 qro_media_video_message
 qro_media_voice_message
 qro_misc_all
@@ -192,7 +191,6 @@ qro_misc_stickers
 qro_misc_stop_sharing
 qro_misc_topics
 qro_misc_trending
-qro_misc_undo
 qro_misc_unmute
 qro_misc_unpin
 qro_misc_video_message
@@ -216,8 +214,6 @@ qro_money_decline
 qro_money_failed
 qro_money_free
 qro_money_from
-qro_money_gifts
-qro_money_hidden
 qro_money_incoming
 qro_money_learn_more_2
 qro_money_loading
@@ -253,7 +249,6 @@ qro_money_tx_all
 qro_money_tx_gift_offer
 qro_money_tx_messages
 qro_money_tx_telegram_premium
-qro_money_value
 qro_money_warning
 qro_money_your_balance
 qro_ops_active

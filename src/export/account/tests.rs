@@ -637,6 +637,25 @@ fn only_the_chosen_sections_are_fetched() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The date range reaches every chat of a full export, and nothing else.
+#[test]
+fn the_date_range_limits_the_chats() {
+    let (dir, td, mut account) = setup("dates");
+    let mut settings = everything(&dir);
+    // Every message of the fixture is from 14.11.2023.
+    settings.from = 1_800_000_000;
+    let run = export(&mut account, &settings, &td);
+    run.result.unwrap();
+    let root = &run.root;
+    assert!(
+        !root
+            .join("chats/chat_1/photos/photo_1@14-11-2023_22-18-20.jpg")
+            .exists()
+    );
+    assert!(root.join("lists/contacts.html").exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn json_only_writes_no_pages() {
     let (dir, td, mut account) = setup("json");

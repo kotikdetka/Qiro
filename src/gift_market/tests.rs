@@ -99,7 +99,7 @@ fn resale_filter_json_tab_labels_and_toggles() {
     ))
     .unwrap();
     assert_eq!(json["@type"], "searchGiftsForResale");
-    assert_eq!(json["gift_id"], "55");
+    assert_eq!(json["gift_ids"], serde_json::json!(["55"]));
     assert_eq!(json["order"]["@type"], "giftForResaleOrderNumber");
     assert_eq!(json["for_stars"], true);
     assert_eq!(

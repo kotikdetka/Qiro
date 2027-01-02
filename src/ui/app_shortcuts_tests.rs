@@ -147,6 +147,22 @@ fn shortcuts_survive_settings_closing_in_classic(cx: &mut TestAppContext) {
 
 /// Every app-wide shortcut a window reaches in Classic it reaches in
 /// Floating too, through the same Settings round trip.
+/// A box opened from a menu gives the keyboard back to that menu, which is
+/// gone by then: the window takes it, or Ctrl+Z after a delete did nothing.
+#[gpui_kit::test]
+fn shortcuts_survive_a_focus_given_back_to_a_closed_menu(cx: &mut TestAppContext) {
+    let (app, mut vcx) = new_app(cx, LayoutStyle::Classic);
+    let vcx = &mut vcx;
+    let actions = app_wide_actions(vcx);
+    let before = reachable(vcx, &actions);
+    vcx.update(|window, cx| window.blur(cx));
+    frames(vcx);
+    let menu = app.read_with(vcx, |app, _| app.frame.menu.focus.clone());
+    vcx.update(|window, cx| window.focus(&menu, cx));
+    frames(vcx);
+    assert_eq!(reachable(vcx, &actions), before);
+}
+
 #[gpui_kit::test]
 fn floating_reaches_the_shortcuts_classic_does(cx: &mut TestAppContext) {
     let _prefs = own_appearance_prefs("qiro-shortcuts-floating");

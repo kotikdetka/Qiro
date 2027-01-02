@@ -30,3 +30,4 @@
 "lng_disable_sharing_unlock" = "Unlock with Telegram Premium";
 "lng_disable_sharing_button" = "Disable Sharing";
 "lng_info_personal_channel_label" = "Channel";
+"lng_settings_channel_menu_remove" = "Remove Personal Channel";

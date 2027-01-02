@@ -5,16 +5,18 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::app::QiroApp;
+use super::edit_peer_parts::{
+    EditItem, description_card, edit_box, edit_button, edit_cards, edit_error, edit_footer,
+    identity_row,
+};
 use super::group_edit_box::{management_row, photo::PHOTO_PX};
 use super::pressable::profile_row;
 use super::profile_photo_sources::{ChosenPhoto, PhotoSources, PhotoTarget};
 use super::shell::{DialogKind, QiroShell};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
-use gpui_kit::component::form::{field, v_form};
-use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
+use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::component::*;
 use gpui_kit::*;
 use qiro::lang::{keys, tr, tr_with};
@@ -23,7 +25,7 @@ use qiro::state::{BotSave, DeepLinkAction};
 
 pub(super) struct BotEditDialog {
     pub(super) bot_id: i64,
-    name: Entity<InputState>,
+    pub(super) name: Entity<InputState>,
     about: Entity<TextareaState>,
     /// The photo a source made, sent on Save.
     pub(super) photo: Option<ChosenPhoto>,
@@ -137,7 +139,7 @@ impl QiroApp {
         let about = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .placeholder(tr(keys::CREATE_GROUP_DESCRIPTION))
-                .auto_grow(2, 5)
+                .auto_grow(2, 8)
                 .submit_on_enter(false)
         });
         self.dialogs.bot_edit_dialog = Some(BotEditDialog {
@@ -150,6 +152,14 @@ impl QiroApp {
             stage: EditStage::Loading { asked },
         });
         self.open_box(DialogKind::BotEdit);
+        if let Some(name) = self
+            .dialogs
+            .bot_edit_dialog
+            .as_ref()
+            .map(|d| d.name.clone())
+        {
+            name.update(cx, |name, cx| name.focus(window, cx));
+        }
         cx.notify();
     }
 
@@ -215,6 +225,9 @@ impl QiroApp {
     }
 
     pub(super) fn close_bot_edit(&mut self, cx: &mut Context<Self>) {
+        if self.dialogs.bot_edit_dialog.is_some() {
+            self.close_group_title_emoji(cx);
+        }
         if self.dialogs.bot_edit_dialog.take().is_some()
             && let Some(live) = self.live.as_mut()
         {
@@ -320,7 +333,7 @@ impl QiroApp {
             .unwrap_or_default()
     }
 
-    /// The photo with its change badge and sources menu.
+    /// The photo with its sources menu.
     fn bot_edit_photo(&self, dialog: &BotEditDialog, cx: &mut Context<Self>) -> AnyElement {
         let name = self
             .session()
@@ -333,24 +346,23 @@ impl QiroApp {
             dialog.photo.as_ref(),
             fallback,
             PhotoTarget::Bot(dialog.bot_id),
-            dialog.photo_note.clone(),
-            true,
+            None,
             cx,
         )
     }
 
     /// The rows that open @BotFather and the note under them; none for a
     /// bot without a username.
-    fn bot_manager_rows(&self, bot_id: i64, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn bot_manager_rows(&self, bot_id: i64, cx: &mut Context<Self>) -> Vec<EditItem> {
         if self.bot_username(bot_id).is_empty() {
             return Vec::new();
         }
-        let mut rows: Vec<AnyElement> = ManagerScreen::ALL
+        let mut rows: Vec<EditItem> = ManagerScreen::ALL
             .into_iter()
             .map(|screen| {
                 let (id, icon) = match screen {
                     ManagerScreen::Intro => ("bot-edit-intro", IconName::Pencil),
-                    ManagerScreen::Commands => ("bot-edit-commands", IconName::SquareTerminal),
+                    ManagerScreen::Commands => ("bot-edit-commands", IconName::SlidersHorizontal),
                     ManagerScreen::Settings => ("bot-edit-settings", IconName::Settings),
                 };
                 management_row(
@@ -382,38 +394,22 @@ impl QiroApp {
                 this.open_bot_manager(bot_id, None, window, cx);
             });
         });
-        rows.push(
-            div()
-                .px_2()
-                .pb_2()
-                .text_size(px(13.))
-                .text_color(cx.theme().muted_foreground)
-                .child(note)
-                .into_any_element(),
-        );
+        rows.push(EditItem::Note(note.into_any_element()));
         rows
     }
 
-    /// The box's body: the photo, the two texts with their errors, then the
-    /// rows on one line (tdesktop `Controller::createContent`, bot branch).
-    fn bot_edit_body(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// The box's body: the photo and the name, the about text, then the
+    /// rows (tdesktop `Controller::createContent`, bot branch).
+    fn bot_edit_body(&mut self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let emoji = self.group_title_emoji_toggle(window, cx);
         if let Some(panel) = self.photo_sources_panel(cx) {
-            return Some(panel);
+            return Some(div().px_4().child(panel).into_any_element());
         }
         let state = self.dialogs.bot_edit_dialog.as_ref()?;
         let bot_id = state.bot_id;
         let edit = self.session().and_then(|s| s.bots.owned.edit.as_ref());
-        let muted = cx.theme().muted_foreground;
-        let danger = cx.theme().danger;
-        let error_line = |text: String| {
-            div()
-                .text_size(px(13.))
-                .text_color(danger)
-                .child(text)
-                .into_any_element()
-        };
         let refused = |save: Option<&BotSave>| match save {
-            Some(BotSave::Failed(reason)) => Some(error_line(reason.clone())),
+            Some(BotSave::Failed(reason)) => Some(edit_error(reason.clone(), cx)),
             _ => None,
         };
         let typed_name = state.name.read(cx).value().to_string();
@@ -422,61 +418,43 @@ impl QiroApp {
             EditStage::Editing(check) => check.problem_for(&typed_name, &typed_about),
             EditStage::Loading { .. } => None,
         };
-        let counter = |id: &'static str, max: usize, typed: &str| {
-            let left = max as i64 - typed.chars().count() as i64;
-            div()
-                .id(id)
-                .flex()
-                .justify_end()
-                .text_size(px(13.))
-                .text_color(if left < 0 { danger } else { muted })
-                .child(left.to_string())
-        };
-        let column = || div().flex().flex_col().gap_1();
-        let form = v_form()
-            .child(
-                field().label(tr(keys::DLG_NEW_BOT_NAME)).child(
-                    column()
-                        .child(Input::new(&state.name).aria_label(tr(keys::DLG_NEW_BOT_NAME)))
-                        .child(counter("bot-edit-name-counter", NAME_MAX, &typed_name))
-                        .children(problem.map(|text| error_line(text.to_string())))
-                        .children(refused(edit.map(|e| &e.name_save))),
-                ),
-            )
-            .child(
-                field().label(tr(keys::CREATE_GROUP_DESCRIPTION)).child(
-                    column()
-                        .child(
-                            Textarea::new(&state.about)
-                                .aria_label(tr(keys::CREATE_GROUP_DESCRIPTION)),
-                        )
-                        .child(counter("bot-edit-about-counter", ABOUT_MAX, &typed_about))
-                        .children(refused(edit.map(|e| &e.about_save))),
-                ),
-            );
+        let left = |max: usize, typed: &str| max as i64 - typed.chars().count() as i64;
         let load_failed = edit
             .is_some_and(|e| e.load_failed())
-            .then(|| error_line(tr(keys::Q_MEDIA_COULD_NOT_LOAD_THE_BOTS).to_string()));
+            .then(|| edit_error(tr(keys::Q_MEDIA_COULD_NOT_LOAD_THE_BOTS), cx));
         let photo_refused = refused(edit.map(|e| &e.photo_save));
+        let name_refused = refused(edit.map(|e| &e.name_save));
+        let about_refused = refused(edit.map(|e| &e.about_save));
+        let mut items: Vec<EditItem> = self.bot_usernames_row(bot_id, cx).into_iter().collect();
+        items.extend(self.bot_edit_earn_rows(bot_id, cx));
+        items.extend(self.bot_manager_rows(bot_id, cx));
+        items.extend(self.bot_edit_verify_row(bot_id, cx));
+        items.extend(self.community_manage_items(bot_id, cx));
         Some(
             div()
                 .id("bot-edit-box")
                 .flex()
                 .flex_col()
-                .gap_4()
-                .child(self.bot_edit_photo(state, cx))
+                .gap(px(10.))
+                .child(identity_row(
+                    self.bot_edit_photo(state, cx),
+                    tr(keys::DLG_NEW_BOT_NAME),
+                    &state.name,
+                    emoji,
+                    left(NAME_MAX, &typed_name),
+                    window,
+                    cx,
+                ))
+                .children(state.photo_note.clone().map(|note| edit_error(note, cx)))
                 .children(photo_refused)
-                .child(form)
-                .children(load_failed)
+                .children(problem.map(|text| edit_error(text, cx)))
+                .children(name_refused)
                 .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .children(self.bot_edit_earn_rows(bot_id, cx))
-                        .children(self.bot_manager_rows(bot_id, cx))
-                        .children(self.community_manage_section(bot_id, cx)),
+                    description_card(&state.about, left(ABOUT_MAX, &typed_about), cx).pt(px(10.)),
                 )
+                .children(about_refused)
+                .children(load_failed)
+                .child(edit_cards(items, cx))
                 .into_any_element(),
         )
     }
@@ -516,24 +494,17 @@ impl QiroApp {
                 .session()
                 .and_then(|s| s.bots.owned.edit.as_ref())
                 .is_some_and(|e| e.load_failed());
-            let footer = div()
-                .flex()
-                .justify_end()
-                .gap_2()
-                .flex_wrap_reverse()
+            let footer = edit_footer()
                 .child(
-                    Button::new("bot-edit-cancel")
-                        .label(tr(keys::CANCEL))
-                        .ghost()
-                        .on_click(cx.listener(|this, _, window, cx| {
+                    edit_button("bot-edit-cancel", tr(keys::CANCEL), cx).on_click(cx.listener(
+                        |this, _, window, cx| {
                             this.close_bot_edit(cx);
                             this.close_kit_dialog_if_done(DialogKind::BotEdit, window, cx);
-                        })),
+                        },
+                    )),
                 )
                 .child(
-                    Button::new("bot-edit-save")
-                        .label(tr(keys::SETTINGS_SAVE))
-                        .primary()
+                    edit_button("bot-edit-save", tr(keys::SETTINGS_SAVE), cx)
                         .loading(!ready && !load_failed)
                         .disabled(!ready || too_long || state.sources.is_open())
                         .on_click(cx.listener(|this, _, window, cx| {
@@ -542,13 +513,11 @@ impl QiroApp {
                         })),
                 );
             let body_app = cx.entity();
-            dialog
-                .overlay(true)
-                .title(crate::ui::shell::dialog_title(tr(keys::EDIT_BOT_TITLE)))
+            edit_box(dialog, tr(keys::EDIT_BOT_TITLE))
                 .content(crate::ui::shell::scrollable_dialog_content(
-                    move |content, _, cx| {
+                    move |content, window, cx| {
                         let body = body_app
-                            .update(cx, |this, cx| this.bot_edit_body(cx))
+                            .update(cx, |this, cx| this.bot_edit_body(window, cx))
                             .unwrap_or_else(|| div().into_any_element());
                         content.child(body)
                     },

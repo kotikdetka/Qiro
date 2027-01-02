@@ -250,7 +250,25 @@ impl<S: JsonSender> ConnectDriver<S> {
                 sent.push(extra);
             }
         }
-        first_error.map_or(Ok(sent), Err)
+        if let Some(err) = first_error {
+            return Err(err);
+        }
+        // TDLib's own round comes about once a day: a lower limit cleans now.
+        if size.is_some() || keep.is_some() {
+            let _ = self.trim_storage();
+        }
+        Ok(sent)
+    }
+
+    /// Delete what is over the account's limits. TDLib's own round waits up
+    /// to a day, so an app opened for a few hours a day would never clean:
+    /// every start and every new limit asks for one.
+    pub(crate) fn trim_storage(&mut self) -> Result<(), ConnectSendError> {
+        let extra = self.session.request(RequestPurpose::TrimStorage, None);
+        let json = optimize_storage(extra, &OptimizeStorage::by_limits());
+        self.sender.send_json(&json).inspect_err(|_| {
+            self.session.requests.take(extra);
+        })
     }
 
     /// TDLib keeps every cached file until the optimizer runs, and it only

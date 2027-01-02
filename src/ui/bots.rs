@@ -924,6 +924,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.links.callback_password_dialog.is_some(),
         QiroApp::build_callback_password_dialog,
     )
+    .narrow()
     .close(|app, _, cx| app.close_callback_password_dialog(cx)),
 
     LoginUrlConfirm => DialogSpec::new(
@@ -931,6 +932,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.links.login_url_confirm.is_some(),
         QiroApp::build_login_url_confirm_dialog,
     )
+    .narrow()
 
     .close(|app, _, cx| { app.links.login_url_confirm = None; cx.notify(); }),
 }

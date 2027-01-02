@@ -428,6 +428,10 @@ pub(crate) struct ChatListUi {
     pub(super) pending_close_secret_chat: Option<ChatId>,
     /// A file drag over the rows.
     pub(super) drop_on_row: super::chat_list::DropOnRow,
+    /// The chats left for the open one by a link, a profile or a
+    /// notification, oldest first: Escape goes back through them. A chat
+    /// chosen in the list starts afresh (tdesktop `Way::ClearStack`).
+    pub(super) back_chats: Vec<ChatId>,
     /// A drop on a forum row waiting for its topic (`DialogKind::DropTopic`).
     pub(super) drop_topic: Option<super::chat_list::DropTopic>,
     /// The keyboard selection in the list and in its search results.
@@ -472,6 +476,7 @@ impl ChatListUi {
             tab: SidebarTab::Chats,
             pending_close_secret_chat: None,
             drop_on_row: Default::default(),
+            back_chats: Vec::new(),
             drop_topic: None,
             keys: Default::default(),
             keep_top: None,

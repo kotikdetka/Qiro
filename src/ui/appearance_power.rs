@@ -272,7 +272,7 @@ impl QiroApp {
                     .absolute()
                     .inset_0()
                     .cursor_pointer()
-                    .occlude()
+                    .block_mouse_except_scroll()
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.set_status_note(StatusNote::silent(forced_message()), cx);
                     })),

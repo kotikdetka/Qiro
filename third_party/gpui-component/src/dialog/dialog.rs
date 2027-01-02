@@ -615,6 +615,11 @@ impl Dialog {
         self
     }
 
+    /// Qiro: the width the box asked for, before the window clamps it.
+    pub fn own_width(&self) -> Pixels {
+        self.props.width
+    }
+
     /// Whether this is a bare question: no ✕ and exactly `width` wide.
     pub fn is_bare(&self, width: Pixels) -> bool {
         !self.props.close_button && self.props.width == width
@@ -1032,8 +1037,12 @@ impl RenderOnce for Dialog {
                                             v_flex()
                                                 .flex_1()
                                                 .overflow_hidden()
-                                                .py(FOCUS_RING_WIDTH)
-                                                .my(-FOCUS_RING_WIDTH)
+                                                // qiro: above, room for the round button of a
+                                                // title, taller than its line.
+                                                .pt(px(8.))
+                                                .mt(px(-8.))
+                                                .pb(FOCUS_RING_WIDTH)
+                                                .mb(-FOCUS_RING_WIDTH)
                                                 .gap_y_2()
                                                 .when_some(self.header, |this, header| {
                                                     this.child(
@@ -2203,6 +2212,26 @@ pub(crate) mod tests {
             assert!(chosen.is_focused(window));
             assert!(!first.is_focused(window));
         });
+    }
+
+    /// qiro: a field focused before its dialog is mounted keeps the focus,
+    /// even when another control comes first.
+    #[gpui::test]
+    fn opening_keeps_a_field_focused_beforehand(cx: &mut TestAppContext) {
+        let cx = window(cx, size(px(1000.), px(800.)));
+        let chosen = cx.update(|window, cx| {
+            let chosen = cx.focus_handle();
+            chosen.focus(window, cx);
+            chosen
+        });
+        let button = chosen.clone();
+        open(cx, move |dialog, _, _| {
+            dialog
+                .title("Edit")
+                .child(Button::new("first").label("First"))
+                .footer(Button::new("chosen").label("Chosen").track_focus(&button))
+        });
+        cx.update(|window, _| assert!(chosen.is_focused(window)));
     }
 
     /// A dialog with nothing focusable keeps focus on itself, so Escape and

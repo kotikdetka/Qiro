@@ -1,7 +1,7 @@
 //! What the story page does when the mutation it waits on is answered
-//! (`PageWait`): the create form clears, the picker closes, a deleted
-//! album's or a new album's page goes. A refused, failed or lost call changes nothing but
-//! the status line, so the ticked stories and the typed name survive.
+//! (`PageWait`): a saved picker goes back to the profile. A refused, failed
+//! or lost call changes nothing but the status line, so the ticked stories
+//! survive.
 #![deny(clippy::indexing_slicing)]
 
 use super::*;
@@ -41,81 +41,41 @@ pub(super) fn answer(ops: &StoryPageOps, requests: &[RequestId]) -> Option<Answe
 impl QiroApp {
     /// Per frame: settle the page's wait once its calls are answered.
     /// main-only: the story page is the main window's overlay.
-    pub(in crate::ui) fn story_page_upkeep(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(page) = self.stories.page.as_ref() else {
+    pub(in crate::ui) fn story_page_upkeep(&mut self, cx: &mut Context<Self>) {
+        let Some((page, session)) = self.stories.page.as_ref().zip(self.session()) else {
             return;
         };
-        let deleting = page.view.deleting();
         let requests = match &page.wait {
-            PageWait::Idle => Vec::new(),
-            PageWait::Creating(request) => vec![*request],
+            PageWait::Idle => return,
             PageWait::SavingPicker { requests, .. }
-            | PageWait::SavingPickerPartly { requests, .. } => requests.clone(),
+            | PageWait::SavingPickerPartly { requests, .. } => requests,
         };
-        let waits = !matches!(page.wait, PageWait::Idle);
-        let Some(session) = self.session() else {
-            return;
-        };
-        let delete_answer = deleting.map(|request| answer(&session.stories.page_ops, &[request]));
-        let answered = waits.then(|| answer(&session.stories.page_ops, &requests));
         // A call still out answers nothing: no redraw asks for the next frame.
-        if delete_answer.flatten().is_none() && answered.flatten().is_none() {
+        let Some(answered) = answer(&session.stories.page_ops, requests) else {
             return;
-        }
+        };
         let Some(page) = self.stories.page.as_mut() else {
             return;
         };
-        match delete_answer.flatten() {
-            // The album was opened from the profile: back to it.
-            Some(Answer::Succeeded) => {
+        let wait = std::mem::replace(&mut page.wait, PageWait::Idle);
+        // What the answer acts on is what asked: a picker the user has moved
+        // on from is left as it is.
+        let picking = page.picker.as_ref().map(|picker| picker.album);
+        match wait {
+            PageWait::SavingPicker { album_id, .. }
+                if answered == Answer::Succeeded && picking == Some(album_id) =>
+            {
                 self.close_story_page(cx);
                 return;
             }
-            Some(Answer::Refused) => {
-                page.view = page
-                    .view
-                    .open_album()
-                    .map_or(AlbumView::Archive, AlbumView::album);
-            }
-            None => {}
-        }
-        if let Some(answered) = answered.flatten() {
-            let wait = std::mem::replace(&mut page.wait, PageWait::Idle);
-            if answered == Answer::Succeeded {
-                // What the answer acts on is what asked: a picker the user
-                // has moved on from is left as it is.
-                let picker_target = page.picker.as_ref().map(|picker| picker.target);
-                match wait {
-                    PageWait::Idle => {}
-                    PageWait::Creating(_) if page.view == AlbumView::New => {
-                        self.close_story_page(cx);
-                        return;
-                    }
-                    PageWait::Creating(_) => {
-                        if picker_target == Some(AlbumPickerTarget::NewAlbum) {
-                            page.picker = None;
-                        }
-                        page.new_album_name
-                            .update(cx, |input, cx| input.set_value("", window, cx));
-                    }
-                    PageWait::SavingPicker { album_id, .. } => {
-                        if picker_target == Some(AlbumPickerTarget::Album(album_id)) {
-                            page.picker = None;
-                        }
-                    }
-                    PageWait::SavingPickerPartly {
-                        album_id, added, ..
-                    } => {
-                        if let Some(picker) = page
-                            .picker
-                            .as_mut()
-                            .filter(|picker| picker.target == AlbumPickerTarget::Album(album_id))
-                        {
-                            picker.album_holds(&added);
-                        }
-                    }
+            PageWait::SavingPickerPartly {
+                album_id, added, ..
+            } if answered == Answer::Succeeded && picking == Some(album_id) => {
+                if let Some(picker) = page.picker.as_mut() {
+                    picker.album_holds(&added);
                 }
             }
+            _ => {}
         }
         cx.notify();
     }

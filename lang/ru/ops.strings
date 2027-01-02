@@ -56,7 +56,6 @@
 "qro_ops_brazil" = "Бразилия";
 "qro_ops_business_hours" = "Рабочие часы";
 "qro_ops_business_hours_2" = "рабочие часы";
-"qro_ops_buy_for_and_send_to" = "Купить за {label} и отправить {recipient_name}";
 "qro_ops_call" = "Позвонить";
 "qro_ops_call_again" = "Позвонить снова";
 "qro_ops_call_device_camera" = "call-device-Camera";
@@ -101,7 +100,6 @@
 "qro_ops_checking_the_video" = "Проверяем видео…";
 "qro_ops_choose_a_chat_to_forward" = "Выберите чат для пересылки";
 "qro_ops_choose_a_folder_every_time" = "Выбирать папку каждый раз при сохранении фото, видео или файла.";
-"qro_ops_choose_a_private_chat_or" = "Выберите личный чат или канал и введите правильное имя коллекционного подарка. Дождитесь завершения ожидающих запросов подарков, прежде чем перезагружать.";
 "qro_ops_choose_folder" = "Выбрать папку…";
 "qro_ops_choose_sticker" = "Выбрать стикер";
 "qro_ops_choose_the_date" = "Выберите дату ({to_lowercase})";
@@ -119,10 +117,7 @@
 "qro_ops_close_shared_media" = "Закрыть общие медиа";
 "qro_ops_close_this_secret_chat" = "Закрыть этот секретный чат?";
 "qro_ops_closing_secret_chat" = "Закрываем секретный чат…";
-"qro_ops_collectible_gift_name" = "Название коллекционного подарка";
 "qro_ops_comment" = "Комментарий";
-"qro_ops_comment_and_sender_receiver_only" = "Комментарий и отправитель: видит только получатель";
-"qro_ops_comment_limit_unavailable_reload_the" = "Лимит комментария недоступен. Перезагрузите подарок, прежде чем отправлять комментарий.";
 "qro_ops_communities" = "Сообщества";
 "qro_ops_community_not_found" = "Сообщество не найдено";
 "qro_ops_confirm_call" = "Подтвердить звонок";
@@ -378,18 +373,14 @@
 "qro_ops_link_name_optional" = "Название ссылки (необязательно)";
 "qro_ops_links_by" = "Ссылки от {name}";
 "qro_ops_live_location_sharing" = "Передача геопозиции в реальном времени";
-"qro_ops_load_a_collectible_by_its" = "Загрузите коллекционный подарок по его названию в Telegram, затем проверьте получателя и цену перед покупкой.";
-"qro_ops_load_gift" = "Загрузить подарок";
 "qro_ops_load_more" = "Загрузить ещё";
 "qro_ops_load_more_shared_media" = "Загрузить больше общих медиа";
 "qro_ops_load_more_tracks" = "Загрузить больше треков";
-"qro_ops_load_the_newly_entered_gift" = "Загрузите только что введённый подарок перед покупкой.";
 "qro_ops_loading" = "Загрузка…";
 "qro_ops_location" = "геопозиция";
 "qro_ops_loading_secret_chat" = "Открываем секретный чат…";
 "qro_ops_log_out" = "Выйти";
 "qro_ops_make_paid" = "Сделать платным";
-"qro_ops_marketplace_collectible_gift" = "Коллекционный подарок с маркетплейса";
 "qro_ops_media" = "Медиа";
 "qro_ops_media_size_limit" = "Ограничение размера медиа";
 "qro_ops_members" = "Участники";
@@ -466,12 +457,10 @@
 "qro_ops_people_will_have_to_transfer" = "Чтобы посмотреть это медиа, людям придётся перевести на ваш канал указанное количество звёзд.";
 "qro_ops_performed_an_action" = "выполнил(а) действие";
 "qro_ops_period" = "Период";
-"qro_ops_personal_comment" = "Личный комментарий";
 "qro_ops_phone_number" = "Номер телефона";
 "qro_ops_please_enter_your_two_step" = "Введите пароль двухэтапной проверки, чтобы завершить передачу.";
 "qro_ops_poll_results_dark_mode_wins" = "Результаты опроса: тёмная тема побеждает с большим отрывом.";
 "qro_ops_preset_message" = "Заготовленное сообщение";
-"qro_ops_purchase_refused_review_the_quote" = "Покупка отклонена. Проверьте цену и длину комментария, затем повторите.";
 "qro_ops_quick_replies_are_a_telegram" = "Быстрые ответы — функция Telegram Premium.";
 "qro_ops_quick_replies_need_a_live" = "Быстрым ответам нужно подключение к Telegram.";
 "qro_ops_quick_reply_message" = "Сообщение быстрого ответа";
@@ -488,7 +477,6 @@
 "qro_ops_recent" = "Недавние";
 "qro_ops_recent_actions_need_a_live" = "Недавним действиям нужно активное подключение (демо)";
 "qro_ops_recent_calls" = "Недавние звонки";
-"qro_ops_recipient" = "Получатель: {recipient_name}";
 "qro_ops_reconnecting_audio" = "Переподключаем аудио…";
 "qro_ops_refresh" = "Обновить";
 "qro_ops_release_notes" = "Примечания к выпуску";
@@ -650,7 +638,6 @@
 "qro_ops_unknown_error" = "неизвестная ошибка";
 "qro_ops_unlock_for_stars" = "Цена: {stars} ⭐";
 "qro_ops_unrestrict" = "Снять ограничения";
-"qro_ops_up_to_characters_paid_message" = "До {l} символов. Получателям платных сообщений может потребоваться пустой комментарий.";
 "qro_ops_upload_call_log" = "Отправить журнал звонков";
 "qro_ops_upload_diagnostics" = "Отправить диагностику";
 "qro_ops_use_as_download_folder" = "Использовать как папку загрузок";

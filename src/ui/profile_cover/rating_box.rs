@@ -138,7 +138,7 @@ impl QiroApp {
             );
             let body = Rc::new(Cell::new(Some(body)));
             dialog
-                .width(px(370.))
+                .width(px(364.))
                 .overlay(true)
                 .content(crate::ui::shell::scrollable_dialog_content(
                     move |content, _, _| {

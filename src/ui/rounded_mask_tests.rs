@@ -82,13 +82,18 @@ fn rule_4_a_contained_shape_wins_exactly() {
 }
 
 #[test]
-fn rule_5_crossing_shapes_keep_the_inner_and_say_so() {
-    // Flush with the card's corner but with a smaller radius: the inner
-    // shape pokes out of the card's rounding.
-    let crossing = ContentMask::rounded(rect(0.0, 0.0, 200.0, 200.0), radius(4.0));
-    let (nested, nesting) = crossing.nest_in(&card());
+fn rule_5_crossing_shapes_keep_the_rounder_and_say_so() {
+    // Flush with the card's corner with a much smaller radius: the card's
+    // rounding stays, so the tile never pokes out of it.
+    let tile = ContentMask::rounded(rect(0.0, 0.0, 200.0, 200.0), radius(4.0));
+    let (nested, nesting) = tile.nest_in(&card());
     assert_eq!(nesting, Nesting::Inexact);
-    assert_eq!(nested.rounded, crossing.rounded);
+    assert_eq!(nested.rounded, card().rounded);
+    // A round picture there stays round.
+    let round = ContentMask::rounded(rect(0.0, 0.0, 40.0, 40.0), radius(20.0));
+    let (nested, nesting) = round.nest_in(&card());
+    assert_eq!(nesting, Nesting::Inexact);
+    assert_eq!(nested.rounded, round.rounded);
 }
 
 #[test]

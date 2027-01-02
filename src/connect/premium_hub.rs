@@ -5,6 +5,7 @@ use super::*;
 use crate::ids::RequestId;
 use crate::lang::{keys, tr};
 use crate::premium_hub::TxFilter;
+use crate::premium_hub::lists::GiftsFrom;
 use crate::premium_hub::page_stage::{PageKind, PageStage};
 use crate::premium_limits::PremiumLimitKind;
 use crate::state::PaymentsPurpose;
@@ -167,8 +168,14 @@ impl<S: JsonSender> ConnectDriver<S> {
             request: extra,
             kind,
         };
-        let collection = self.session.payments.gifts_manage.active_collection;
-        let json = get_received_gifts_in(extra, owner, collection, &offset, GIFT_PAGE);
+        let received = &self.session.payments.hub.received;
+        // Gifts for a collection are picked from all of them.
+        let collection = match received.pick {
+            Some(_) => 0,
+            None => self.session.payments.gifts_manage.active_collection,
+        };
+        let filter = received.filter;
+        let json = get_received_gifts_in(extra, owner, collection, filter, &offset, GIFT_PAGE);
         if let Err(err) = self.send_json_request(extra, &json) {
             let hub = &mut self.session.payments.hub;
             hub.received.page = PageStage::Failed {
@@ -185,7 +192,12 @@ impl<S: JsonSender> ConnectDriver<S> {
     pub fn refresh_received_gifts_if_stale(
         &mut self,
     ) -> Result<Option<RequestId>, ConnectSendError> {
-        let hub = &self.session.payments.hub;
+        let hub = &mut self.session.payments.hub;
+        // One gift's box has no list to fetch again: it closes with the
+        // change, as tdesktop's does.
+        if hub.received.op.is_stale() && hub.received.from != GiftsFrom::List {
+            hub.received.close();
+        }
         // A page already out settles first (its answer is not the refetch);
         // the list stays stale until a first page answers or fails.
         if !hub.received.op.is_stale()
@@ -226,9 +238,9 @@ impl<S: JsonSender> ConnectDriver<S> {
         {
             return Err(ConnectSendError::InvalidRequest);
         }
-        let extra = self.session.request(
+        let extra = self.session.request_for_subject(
             RequestPurpose::Payments(PaymentsPurpose::ToggleGiftSaved { saved }),
-            None,
+            received_gift_id,
         );
         self.session.payments.hub.received.op.begin(extra);
         self.session.payments.hub.received.notice = None;

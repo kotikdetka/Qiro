@@ -800,7 +800,7 @@ impl MetalRenderer {
                 viewport_size,
                 &mut surface_textures,
                 glass.as_ref(),
-                self.frame_clear(),
+                self.frame_clear(scene),
             )
             .inspect_err(|_| self.lens.forget())?;
 
@@ -1137,12 +1137,12 @@ impl MetalRenderer {
 
     /// QIRO: what a frame's target is cleared to: black, opaque when the
     /// window is.
-    fn frame_clear(&self) -> MTLClearColor {
+    fn frame_clear(&self, scene: &Scene) -> MTLClearColor {
         MTLClearColor {
             red: 0.,
             green: 0.,
             blue: 0.,
-            alpha: if self.opaque { 1. } else { 0. },
+            alpha: if self.opaque && !scene.cutout { 1. } else { 0. },
         }
     }
 

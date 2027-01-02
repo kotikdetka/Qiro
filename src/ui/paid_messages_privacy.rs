@@ -229,7 +229,7 @@ impl QiroApp {
                     )
                     .child(
                         Button::new("privacy-new-chat-change-price")
-                            .label(tr(keys::Q_MONEY_CHANGE_PRICE))
+                            .label(tr(keys::GIFT_TRANSFER_UPDATE))
                             .ghost()
                             .small()
                             .on_click(cx.listener(|this, _, _, cx| this.open_charge_draft(cx))),

@@ -37,6 +37,8 @@ pub(super) enum PanelTab {
     Emoji,
     Stickers,
     Gifs,
+    /// The photo editor's mask sets.
+    Masks,
 }
 
 /// Where a sticker cell's item lives (rows keep references, not clones).
@@ -44,6 +46,8 @@ pub(super) enum PanelTab {
 pub(super) enum StickerSource {
     /// `Session::media_library` set contents.
     Set(i64),
+    /// `Session::stickers.masks` set contents.
+    Mask(i64),
     Recent,
     Favorites,
     Found,
@@ -81,13 +85,15 @@ pub(super) enum PanelRow {
         cells: Vec<PanelCell>,
         sticker: bool,
     },
+    /// The editor's "Photo" button over its stickers.
+    AddPhoto,
 }
 
 #[derive(Clone, Debug)]
 pub(super) enum SectionIcon {
     Glyph(gpui_kit::assets::IconName),
-    /// A set's first item (once loaded).
-    Set(i64),
+    /// The first item of a set (once loaded).
+    Set(StickerSource),
 }
 
 #[derive(Clone, Debug)]
@@ -236,32 +242,27 @@ impl QiroApp {
             let _ = live.driver.open_media_panel();
         }
         self.sync_gif_downloads();
-        self.sync_panel_placeholders(cx);
         cx.notify();
     }
 
-    /// The panel's searches are built before the language pack loads (as the
-    /// sidebar search, `window_upkeep`), so their hints are set on open.
-    fn sync_panel_placeholders(&self, cx: &mut Context<Self>) {
-        let Some(window) = cx.active_window() else {
-            return;
-        };
-        let emoji = self.pickers.emoji_search_input.clone();
-        let stickers = self.pickers.sticker_search_input.clone();
-        let gifs = self.pickers.gif_search_input.clone();
-        // Deferred: a click handler runs inside the window's own update.
-        cx.defer(move |cx| {
-            let _ = window.update(cx, |_, window, cx| {
-                emoji.update(cx, |input, cx| {
-                    input.set_placeholder(tr(keys::Q_MISC_SEARCH_EMOJI), window, cx)
-                });
-                stickers.update(cx, |input, cx| {
-                    input.set_placeholder(tr(keys::Q_MISC_SEARCH_STICKERS_AND_SETS), window, cx)
-                });
-                gifs.update(cx, |input, cx| {
-                    input.set_placeholder(tr(keys::GIFS_SEARCH), window, cx)
-                });
-            });
+    /// The panel's, the chat's and the share box's fields live as long as the
+    /// window: their hints follow a language chosen later.
+    pub(super) fn relabel_panel_searches(&self, window: &mut Window, cx: &mut Context<Self>) {
+        for (input, hint) in [
+            (&self.pickers.emoji_search_input, keys::Q_MISC_SEARCH_EMOJI),
+            (
+                &self.pickers.sticker_search_input,
+                keys::Q_MISC_SEARCH_STICKERS_AND_SETS,
+            ),
+            (&self.search_ui.chat_input, keys::Q_MISC_SEARCH_IN_CHAT),
+            (&self.search_ui.member_input, keys::Q_CHAT_SEARCH_MEMBERS),
+            (&self.share.search_input, keys::PARTICIPANT_FILTER),
+            (&self.share.comment_input, keys::Q_OPS_ADD_A_COMMENT),
+        ] {
+            input.update(cx, |input, cx| input.set_placeholder(tr(hint), window, cx));
+        }
+        self.pickers.gif_search_input.update(cx, |input, cx| {
+            input.set_placeholder(tr(keys::GIFS_SEARCH), window, cx);
         });
     }
 
@@ -347,6 +348,7 @@ impl QiroApp {
         let session = self.session()?;
         match source {
             StickerSource::Set(id) => session.media.media_library.get(&id)?.get(ix),
+            StickerSource::Mask(id) => session.stickers.masks.set_stickers(id).get(ix),
             StickerSource::Recent => session.stickers.stickers.recent.get(ix),
             StickerSource::Favorites => session.stickers.stickers.favorites.get(ix),
             StickerSource::Found => session.stickers.stickers.search.stickers.get(ix),
@@ -378,7 +380,7 @@ impl QiroApp {
                 .value()
                 .trim()
                 .to_string(),
-            PanelTab::Stickers => self
+            PanelTab::Stickers | PanelTab::Masks => self
                 .pickers
                 .sticker_search_input
                 .read(cx)
@@ -427,6 +429,7 @@ impl QiroApp {
             PanelTab::Emoji if key.usage == PanelUse::Status => self.build_status_rows(&query),
             PanelTab::Emoji => self.build_emoji_rows(&query),
             PanelTab::Stickers => self.build_sticker_rows(&query),
+            PanelTab::Masks => self.build_mask_rows(&query),
             PanelTab::Gifs => (Vec::new(), Vec::new()),
         };
         let top = self.pickers.media_panel.list.logical_scroll_top();
@@ -625,6 +628,7 @@ impl QiroApp {
             );
             return (rows, sections);
         }
+        self.push_add_photo(&mut rows);
         for (source, label, icon, len) in [
             (
                 StickerSource::Favorites,
@@ -669,7 +673,7 @@ impl QiroApp {
             };
             sections.push(PanelSection {
                 label: title.clone(),
-                icon: SectionIcon::Set(set.id),
+                icon: SectionIcon::Set(StickerSource::Set(set.id)),
                 first_row: rows.len(),
             });
             rows.push(PanelRow::Header {
@@ -785,6 +789,7 @@ impl QiroApp {
                                     id,
                                     item,
                                     matches!(source, StickerSource::Recent),
+                                    &inks,
                                     cx,
                                 )
                             }
@@ -799,6 +804,7 @@ impl QiroApp {
                 }
                 line.into_any_element()
             }
+            PanelRow::AddPhoto => self.editor_photo_button(&inks, cx),
         };
         if !need_sets.is_empty() || !need_files.is_empty() || !need_outlines.is_empty() {
             self.defer_screen(cx, move |this, _| {
@@ -833,7 +839,18 @@ pub(in crate::ui) fn segment_pill(
     selected: bool,
     theme: &gpui_kit::component::theme::Theme,
 ) -> Stateful<Div> {
-    let hover = theme.foreground;
+    let inks = (theme.muted_foreground, theme.foreground);
+    segment_pill_inked(id, label, selected, inks, theme)
+}
+
+/// [`segment_pill`] in the inks (at rest, hovered) of the panel it is on.
+fn segment_pill_inked(
+    id: impl Into<ElementId>,
+    label: SharedString,
+    selected: bool,
+    (rest, hover): (Hsla, Hsla),
+    theme: &gpui_kit::component::theme::Theme,
+) -> Stateful<Div> {
     div()
         .id(id)
         .h_full()
@@ -844,7 +861,7 @@ pub(in crate::ui) fn segment_pill(
         .text_sm()
         .font_medium()
         .cursor_pointer()
-        .text_color(theme.muted_foreground)
+        .text_color(rest)
         .when(selected, |this| {
             this.bg(theme.primary).text_color(theme.primary_foreground)
         })
@@ -923,6 +940,7 @@ mod background;
 use background::PanelInks;
 mod categories;
 mod custom_emoji_cell;
+mod editor_panel;
 mod gif_gate;
 mod grid_rows;
 use grid_rows::{push_custom_packs, push_grid};

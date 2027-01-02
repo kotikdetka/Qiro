@@ -63,7 +63,7 @@ impl QiroApp {
         let mut names = rows::card(cx).p_1();
         for (name, is_active) in rows {
             let editable = name == facts.editable;
-            names = names.child(self.username_row(chat_id, name, editable, is_active, cx));
+            names = names.child(self.group_username_row(chat_id, name, editable, is_active, cx));
         }
         list = list.child(names);
         if let Some(error) = self.username_toggle_error(chat_id) {
@@ -80,7 +80,7 @@ impl QiroApp {
         )
     }
 
-    fn username_row(
+    fn group_username_row(
         &self,
         chat_id: ChatId,
         name: String,
@@ -88,29 +88,15 @@ impl QiroApp {
         is_active: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let theme = cx.theme();
-        let (fg, muted) = (theme.foreground, theme.muted_foreground);
-        let id = SharedString::from(format!("group-type-username-{name}"));
-        let owner = cx.entity().downgrade();
-        let copy_name = name.clone();
         let click_name = name.clone();
         let drop_name = name.clone();
-        let drag = UsernameDrag { name: name.clone() };
-        let status = tr(username_row_status(editable, is_active));
-        action_row(id, None, format!("@{name}"), false, cx)
-            .text_color(if is_active { fg } else { muted })
-            .child(div().flex_1())
-            .child(div().text_size(px(13.)).text_color(muted).child(status))
-            .when(is_active, |row| {
-                row.cursor_move()
-                    .on_drag(drag, |drag: &UsernameDrag, _, _, cx| {
-                        cx.new(|_| drag.clone())
-                    })
-                    .on_drop(cx.listener(move |this, drag: &UsernameDrag, _, cx| {
-                        this.drop_group_type_username(&drag.name, &drop_name, cx);
-                    }))
-            })
-            .on_click(cx.listener(move |this, _, window, cx| {
+        username_row(
+            "group-type-username",
+            name,
+            tr(username_row_status(editable, is_active)),
+            is_active,
+            move |this, dragged, cx| this.drop_group_type_username(dragged, &drop_name, cx),
+            move |this, window, cx| {
                 if editable {
                     if let Some(type_box) = this.group_type_box() {
                         type_box
@@ -126,20 +112,9 @@ impl QiroApp {
                         cx,
                     );
                 }
-            }))
-            .context_menu(move |menu, _, _| {
-                let owner = owner.clone();
-                let name = copy_name.clone();
-                menu.item(
-                    PopupMenuItem::new(tr(keys::GROUP_INVITE_CONTEXT_COPY)).on_click(
-                        move |_, _, cx| {
-                            let _ = owner
-                                .update(cx, |this, cx| this.copy_group_type_username(&name, cx));
-                        },
-                    ),
-                )
-            })
-            .into_any_element()
+            },
+            cx,
+        )
     }
 
     fn drop_group_type_username(&mut self, dragged: &str, onto: &str, cx: &mut Context<Self>) {
@@ -168,29 +143,13 @@ impl QiroApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let app = cx.entity().downgrade();
-        window.open_alert_dialog(cx, move |alert, _, _| {
-            let app = app.clone();
-            let name = name.clone();
-            alert
-                .description(tr(if show {
-                    keys::CHANNEL_USERNAMES_ACTIVATE_DESCRIPTION
-                } else {
-                    keys::CHANNEL_USERNAMES_DEACTIVATE_DESCRIPTION
-                }))
-                .ok_text(tr(if show {
-                    keys::USERNAMES_ACTIVATE_CONFIRM
-                } else {
-                    keys::USERNAMES_DEACTIVATE_CONFIRM
-                }))
-                .cancel_text(tr(keys::CANCEL))
-                .show_cancel(true)
-                .on_ok(move |_, _, cx| {
-                    let _ = app.update(cx, |this, cx| {
-                        this.toggle_group_type_username(chat_id, &name, show, cx);
-                    });
-                    true
-                })
+        let text = tr(if show {
+            keys::CHANNEL_USERNAMES_ACTIVATE_DESCRIPTION
+        } else {
+            keys::CHANNEL_USERNAMES_DEACTIVATE_DESCRIPTION
+        });
+        confirm_username_toggle(text, show, window, cx, move |this, cx| {
+            this.toggle_group_type_username(chat_id, &name, show, cx);
         });
     }
 
@@ -229,17 +188,91 @@ impl QiroApp {
 
     fn username_toggle_error(&self, chat_id: ChatId) -> Option<String> {
         let (chat, error) = self.session()?.groups.group_type.toggle_error?;
-        if chat != chat_id {
-            return None;
+        (chat == chat_id).then(|| toggle_error_text(error))
+    }
+}
+
+/// One username of a list: its state at the end, a click on it, a drag to
+/// another place while it is active, and its link in the context menu.
+pub(in crate::ui) fn username_row(
+    id: &str,
+    name: String,
+    status: &'static str,
+    is_active: bool,
+    on_drop: impl Fn(&mut QiroApp, &str, &mut Context<QiroApp>) + 'static,
+    on_click: impl Fn(&mut QiroApp, &mut Window, &mut Context<QiroApp>) + 'static,
+    cx: &mut Context<QiroApp>,
+) -> AnyElement {
+    let theme = cx.theme();
+    let (fg, muted) = (theme.foreground, theme.muted_foreground);
+    let owner = cx.entity().downgrade();
+    let drag = UsernameDrag { name: name.clone() };
+    action_row(
+        SharedString::from(format!("{id}-{name}")),
+        None,
+        format!("@{name}"),
+        false,
+        cx,
+    )
+    .text_color(if is_active { fg } else { muted })
+    .child(div().flex_1())
+    .child(div().text_size(px(13.)).text_color(muted).child(status))
+    .when(is_active, |row| {
+        row.cursor_move()
+            .on_drag(drag, |drag: &UsernameDrag, _, _, cx| {
+                cx.new(|_| drag.clone())
+            })
+            .on_drop(cx.listener(move |this, drag: &UsernameDrag, _, cx| {
+                on_drop(this, &drag.name, cx);
+            }))
+    })
+    .on_click(cx.listener(move |this, _, window, cx| on_click(this, window, cx)))
+    .context_menu(move |menu, _, _| {
+        let owner = owner.clone();
+        let name = name.clone();
+        menu.item(
+            PopupMenuItem::new(tr(keys::GROUP_INVITE_CONTEXT_COPY)).on_click(move |_, _, cx| {
+                let _ = owner.update(cx, |this, cx| this.copy_group_type_username(&name, cx));
+            }),
+        )
+    })
+    .into_any_element()
+}
+
+/// The question before a link is shown or hidden.
+pub(in crate::ui) fn confirm_username_toggle(
+    text: &'static str,
+    show: bool,
+    window: &mut Window,
+    cx: &mut Context<QiroApp>,
+    confirmed: impl Fn(&mut QiroApp, &mut Context<QiroApp>) + Clone + 'static,
+) {
+    let app = cx.entity().downgrade();
+    window.open_alert_dialog(cx, move |alert, _, _| {
+        let app = app.clone();
+        let confirmed = confirmed.clone();
+        alert
+            .description(text)
+            .ok_text(tr(if show {
+                keys::USERNAMES_ACTIVATE_CONFIRM
+            } else {
+                keys::USERNAMES_DEACTIVATE_CONFIRM
+            }))
+            .cancel_text(tr(keys::CANCEL))
+            .show_cancel(true)
+            .on_ok(move |_, _, cx| {
+                let _ = app.update(cx, |this, cx| confirmed(this, cx));
+                true
+            })
+    });
+}
+
+pub(in crate::ui) fn toggle_error_text(error: UsernameToggleError) -> String {
+    match error {
+        UsernameToggleError::TooMany => {
+            trn(keys::USERNAMES_ACTIVATE_ERROR, ACTIVE_USERNAMES_MAX).replace("**", "")
         }
-        Some(match error {
-            UsernameToggleError::TooMany => {
-                trn(keys::USERNAMES_ACTIVATE_ERROR, ACTIVE_USERNAMES_MAX).replace("**", "")
-            }
-            UsernameToggleError::Flood => tr(keys::FLOOD_ERROR).to_string(),
-            UsernameToggleError::Other => {
-                tr(keys::Q_PEOPLE_COULDNT_SEND_THE_CHANGE_TRY).to_string()
-            }
-        })
+        UsernameToggleError::Flood => tr(keys::FLOOD_ERROR).to_string(),
+        UsernameToggleError::Other => tr(keys::Q_PEOPLE_COULDNT_SEND_THE_CHANGE_TRY).to_string(),
     }
 }

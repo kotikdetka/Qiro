@@ -68,15 +68,15 @@ impl QiroApp {
     }
 
     /// Back from the conversation (Escape, the header's back button): the
-    /// pinned page first, then the topic list in a one-column forum, else
-    /// the chat list.
+    /// pinned page first, then the topic list in a one-column forum, then
+    /// the chat this one was opened from, else the chat list.
     pub(in crate::ui) fn step_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.leave_pinned_page(window, cx) {
             return;
         }
         if self.shell_input().back_to_topics() {
             self.deselect_topic_ui(cx);
-        } else {
+        } else if !self.back_to_last_chat(window, cx) {
             self.back_to_chat_list(window, cx);
         }
     }

@@ -267,18 +267,10 @@ impl HistoryMessage {
             .is_some_and(|left| left > 0)
     }
 
-    /// Phase B4: countdown chip label for `message.auto_delete_in`
-    /// (schema 1.8.67 line 3148) — "🗑 59m left".
-    pub fn auto_delete_chip(&self, now_ms: u64) -> Option<String> {
-        self.auto_delete.as_ref().map(|ad| ad.chip_label(now_ms))
-    }
-
-    /// Phase B4: whether the row has a live auto-delete countdown —
-    /// joins the same 1-second render tick as the self-destruct badge.
-    pub fn has_live_auto_delete(&self, now_ms: u64) -> bool {
-        self.auto_delete
-            .as_ref()
-            .is_some_and(|ad| ad.remaining_secs(now_ms) > 0)
+    /// "Auto-deletes in 23 hours" for the message's menu, while the chat's
+    /// timer runs (`message.auto_delete_in`).
+    pub fn auto_delete_label(&self, now_ms: u64) -> Option<String> {
+        self.auto_delete.as_ref()?.label(now_ms)
     }
 }
 

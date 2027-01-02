@@ -11,6 +11,7 @@ use super::shell::{DialogKind, QiroShell};
 use super::*;
 use crate::ui::settings_window::rows;
 use crate::ui::status_note::StatusNote;
+use crate::ui::undo::restricted_note;
 use crate::ui::wall_clock::WallClock;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
@@ -42,7 +43,11 @@ pub(in crate::ui) enum MemberChangeKind {
     /// picker that sent it (its stage waits for this request) closes when
     /// the ban is answered, and no other (another group's, or another kind
     /// opened since).
-    Kick,
+    Kick {
+        chat: ChatId,
+        user: i64,
+        previous: Option<qiro::telegram::envelope::MemberRestriction>,
+    },
 }
 
 /// What the admin dialog's Submit sends.
@@ -297,9 +302,9 @@ impl QiroApp {
         };
         let current = existing.map_or(defaults, |r| r.permissions);
         let until = existing.map(|r| initial_until(r.until_date, WallClock::of(cx).now()));
-        self.admin.restrict_dialog = Some(RestrictDialog::new(
-            window, cx, chat_id, user_id, ban, current, until,
-        ));
+        let mut dialog = RestrictDialog::new(window, cx, chat_id, user_id, ban, current, until);
+        dialog.previous = existing;
+        self.admin.restrict_dialog = Some(dialog);
         self.open_box(DialogKind::Restrict);
         cx.notify();
     }
@@ -431,10 +436,9 @@ impl QiroApp {
         match restrict {
             Some(SubmitView::Done) => {
                 let done = self.admin.restrict_dialog.take();
-                let ban = done.as_ref().is_some_and(|d| d.ban);
                 // The picker the restriction came from closes with it; the
                 // picker of another group stays.
-                if let Some(done) = done
+                if let Some(done) = done.as_ref()
                     && self
                         .admin
                         .add_special
@@ -443,11 +447,14 @@ impl QiroApp {
                 {
                     self.admin.add_special = None;
                 }
-                self.set_note(StatusNote::silent(tr(if ban {
-                    keys::Q_PEOPLE_MEMBER_BANNED
-                } else {
-                    keys::Q_PEOPLE_MEMBER_RESTRICTED
-                })));
+                if let Some(done) = done {
+                    self.set_note(restricted_note(
+                        done.chat_id,
+                        done.user_id,
+                        done.ban,
+                        done.previous,
+                    ));
+                }
                 cx.notify();
             }
             Some(SubmitView::Failed(reason)) => {
@@ -515,16 +522,23 @@ impl QiroApp {
                 (MemberChangeKind::Unban, SubmitView::Failed(_)) => {
                     StatusNote::error(tr(keys::Q_PEOPLE_COULD_NOT_UNBAN_MEMBER))
                 }
-                (MemberChangeKind::Kick, SubmitView::Failed(_)) => {
+                (MemberChangeKind::Kick { .. }, SubmitView::Failed(_)) => {
                     self.reopen_special_picker(change.request);
                     StatusNote::error(tr(keys::Q_PEOPLE_COULD_NOT_UPDATE_MEMBER_STATUS))
                 }
                 (MemberChangeKind::Unban, _) => {
                     StatusNote::silent(tr(keys::Q_PEOPLE_MEMBER_UNBANNED))
                 }
-                (MemberChangeKind::Kick, _) => {
+                (
+                    MemberChangeKind::Kick {
+                        chat,
+                        user,
+                        previous,
+                    },
+                    _,
+                ) => {
                     self.close_special_picker_of(change.request);
-                    StatusNote::silent(tr(keys::Q_PEOPLE_MEMBER_BANNED))
+                    restricted_note(chat, user, true, previous)
                 }
             };
             self.set_note(note);

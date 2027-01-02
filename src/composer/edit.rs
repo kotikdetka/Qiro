@@ -89,6 +89,8 @@ enum AlbumType {
 pub enum EditMediaKind {
     Photo,
     Video,
+    /// A `.gif` file, sent as the soundless video made from it.
+    Animation,
     Document,
     Audio,
 }
@@ -102,7 +104,7 @@ pub enum EditMediaKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReplacementProbe {
     NotNeeded,
-    /// A video just staged or re-cut; `probe_edit_replacement` starts its
+    /// A video or GIF just staged or re-cut; `probe_edit_replacement` starts its
     /// probe in the same call that staged it.
     Staged,
     /// The probe runs under this job, which owns its task. An answer
@@ -118,7 +120,7 @@ pub enum ReplacementProbe {
 impl ReplacementProbe {
     /// The stage of a file of `kind` that was just staged or replaced.
     pub fn for_kind(kind: EditMediaKind) -> Self {
-        if kind == EditMediaKind::Video {
+        if matches!(kind, EditMediaKind::Video | EditMediaKind::Animation) {
             Self::Staged
         } else {
             Self::NotNeeded
@@ -150,7 +152,7 @@ pub struct EditMediaReplacement {
     /// What the video editor did to this replacement video: the file it
     /// started from, the edits and the cover frame (`start_timestamp`).
     pub video_extras: AttachmentExtras,
-    /// The video's probe, for a replacement of kind `Video`.
+    /// The probe of a replacement of kind `Video` or `Animation`.
     pub probe: ReplacementProbe,
 }
 
@@ -313,6 +315,7 @@ impl ComposerEdit {
             match (media, as_file) {
                 (Some(AttachmentKind::Photo), false) => EditMediaKind::Photo,
                 (Some(AttachmentKind::Video), false) => EditMediaKind::Video,
+                (None, false) if super::is_gif_path(&path) => EditMediaKind::Animation,
                 _ => EditMediaKind::Document,
             }
         };
@@ -336,7 +339,10 @@ impl ComposerEdit {
     /// (tdesktop `CanToggleCompressed`: outside albums, for photo/video files).
     pub fn can_toggle_as_file(&self, replacement: &EditMediaReplacement) -> bool {
         !self.media_edit.in_album
-            && replacement.kind != EditMediaKind::Audio
+            && !matches!(
+                replacement.kind,
+                EditMediaKind::Audio | EditMediaKind::Animation
+            )
             && direct_media_kind_for(&replacement.path).is_some()
     }
 
@@ -353,7 +359,10 @@ impl ComposerEdit {
     /// Whether the (possibly replaced) media carries the caption-position flag.
     pub fn caption_position_applies(&self) -> bool {
         match self.media_edit.replacement.as_ref() {
-            Some(rep) => matches!(rep.kind, EditMediaKind::Photo | EditMediaKind::Video),
+            Some(rep) => matches!(
+                rep.kind,
+                EditMediaKind::Photo | EditMediaKind::Video | EditMediaKind::Animation
+            ),
             None => self
                 .media_edit
                 .media
@@ -642,6 +651,15 @@ mod tests {
             edit_with(None, false).replacement_for(&temp_file("e.png"), false),
             Err(edit_media_invalid_file())
         );
+    }
+
+    #[test]
+    fn a_gif_replaces_media_as_an_animation() {
+        let edit = edit_with(Some(EditableMedia::Photo), false);
+        let gif = edit.replacement_for(&temp_file("g.gif"), false).unwrap();
+        assert_eq!(gif.kind, EditMediaKind::Animation);
+        assert!(gif.probe.is_pending(), "it is made into a video first");
+        assert!(!edit.can_toggle_as_file(&gif));
     }
 
     #[test]

@@ -586,5 +586,5 @@ mod send_sticker_pick;
 mod suggest_panel;
 mod text_limit;
 pub(in crate::ui) use send_sticker_pick::LinkBar;
-pub(in crate::ui) use suggest_panel::{suggest_panel, suggest_row, typed_name};
+pub(in crate::ui) use suggest_panel::{suggest_panel, suggest_row, suggest_surface, typed_name};
 pub(in crate::ui) use text_limit::TextLimitMemo;

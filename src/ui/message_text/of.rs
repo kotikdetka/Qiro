@@ -15,7 +15,7 @@ impl FooterMeta {
             views,
             signature,
             edited: message.extras.edit_date > 0,
-            deleted: qiro::kept_history::is_ghost(message.chat_id.0, message.id.0),
+            deleted: qiro::kept_history::is_ghost(message.chat_id.0, message.id.0, message.date),
             pinned: message.is_pinned,
             imported: message.extras.import_info.is_some(),
             tooltip: with_earlier_versions(
@@ -112,7 +112,7 @@ fn with_earlier_versions(
     tooltip: Option<String>,
     message: &qiro::state::HistoryMessage,
 ) -> Option<String> {
-    let versions = qiro::kept_history::edits_of(message.chat_id.0, message.id.0);
+    let versions = qiro::kept_history::edits_of(message.chat_id.0, message.id.0, message.date);
     if versions.is_empty() {
         return tooltip;
     }

@@ -93,7 +93,6 @@
 "qro_notes_failed_story_albums" = "Couldn't load the story albums.";
 "qro_notes_failed_chat_page_stories" = "Couldn't load the stories.";
 "qro_notes_failed_archived_stories" = "Couldn't load the archived stories.";
-"qro_notes_failed_album_stories" = "Couldn't load the album stories.";
 "qro_notes_failed_translate" = "Couldn't translate the text.";
 "qro_notes_failed_set_wallpaper" = "Couldn't set the wallpaper.";
 "qro_notes_failed_save_folder" = "Couldn't save the folder.";

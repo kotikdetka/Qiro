@@ -40,7 +40,7 @@ fn placement_from(value: Option<&Value>) -> Placement {
         return Placement::centered(
             super::CANVAS_WIDTH / 2.0,
             super::CANVAS_HEIGHT / 2.0,
-            super::geometry::default_item_width(),
+            super::geometry::default_item_width(super::Canvas::default()),
             1.0,
             0.0,
         );
@@ -285,6 +285,7 @@ fn item_from(object: &Map<String, Value>, files: &[String]) -> Option<Item> {
             set_hash: i64_of(object, "setHash"),
         }),
         "text" => ItemKind::Text(TextItem {
+            wrap: super::CANVAS_WIDTH,
             text: str_of(object, "text"),
             color: color_of(object, "color", Rgba::WHITE),
             font_size: f64_of(object, "size", 72.0).max(1.0),

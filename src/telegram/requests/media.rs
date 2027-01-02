@@ -419,7 +419,7 @@ pub fn input_message_audio(path: &str, caption: &str, strip_blockquote: bool) ->
 }
 
 /// B5: the `inputMessage*` content for one `editMessageMedia` replacement.
-/// `video` is required for `EditMediaKind::Video`. Spoilers apply to
+/// `video` is required for `EditMediaKind::Video` and `Animation`. Spoilers apply to
 /// photos and videos only; secret chats force the caption below.
 pub fn edit_media_content(
     replacement: &crate::composer::EditMediaReplacement,
@@ -436,6 +436,20 @@ pub fn edit_media_content(
         }
         EditMediaKind::Video => {
             input_message_video(path, video?, caption, caption_above, strip_blockquote)
+        }
+        EditMediaKind::Animation => {
+            let video = video?;
+            super::input_message_animation_local(
+                path,
+                &super::LocalAnimation {
+                    duration: video.duration,
+                    width: video.width,
+                    height: video.height,
+                },
+                caption,
+                caption_above,
+                strip_blockquote,
+            )
         }
         EditMediaKind::Document => input_message_document(path, None, caption, strip_blockquote),
         EditMediaKind::Audio => input_message_audio(path, caption, strip_blockquote),

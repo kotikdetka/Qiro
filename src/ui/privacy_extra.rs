@@ -977,6 +977,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.privacy.extra.file_open.is_some(),
         QiroApp::build_file_open_dialog,
     )
+    .narrow()
     .close(|app, _, cx| { app.privacy.extra.file_open = None; cx.notify(); }),
 }
 

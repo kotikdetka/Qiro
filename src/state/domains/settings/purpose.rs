@@ -205,6 +205,10 @@ pub enum SettingsPurpose {
     /// the cached usage stats are dropped and refetched so the screen
     /// shows the post-clear numbers.
     OptimizeStorage,
+    /// The automatic clean-up: `optimizeStorage` by the account's own
+    /// limits. Nobody waits for it; a usage page that is open gets fresh
+    /// numbers.
+    TrimStorage,
     /// Batch 6: a `setOption` for a storage limit (`storage_max_*`,
     /// `use_storage_optimizer`). Response is `ok`; TDLib echoes the new
     /// value as `updateOption`.
@@ -337,6 +341,7 @@ flat_purposes!(Settings(SettingsPurpose) {
     GetDefaultAutoDelete,
     GetStorageStatistics,
     OptimizeStorage,
+    TrimStorage,
     SetStorageOption,
     SetOnline,
     AcceptTermsOfService,

@@ -102,9 +102,10 @@ impl OriginalDetails {
 }
 
 impl GiftManageInfo {
-    /// Read the fields off one `receivedGift` object.
-    pub fn parse(received: &Value) -> Self {
-        let inner = received.get("gift").and_then(|g| g.get("gift"));
+    /// Read the fields off one `receivedGift` object (or the message about
+    /// one) and the `gift` or `upgradedGift` in it.
+    pub fn parse(received: &Value, gift: &Value) -> Self {
+        let inner = Some(gift);
         let resale = inner.and_then(|g| g.get("resale_parameters"));
         Self {
             can_be_transferred: flag(received, "can_be_transferred"),

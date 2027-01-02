@@ -2,7 +2,7 @@
 
 Pinned toolchain: **Rust 1.100.1** (`rust-toolchain.toml`; also the MSRV, since Qiro uses 1.100 std APIs).  
 UI: **gpui-kit 0.8.1**.  
-TDLib schema/runtime: **1.8.71** at `d18edaa2992e9caf2968d44b5fb8bec52ebd1e66`.
+TDLib schema/runtime: **1.8.73** at `ee3379b451a1abcbaec374481991b5edcb3e412f`.
 
 ## Developer (synthetic UI, no Telegram login)
 

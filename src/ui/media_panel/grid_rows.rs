@@ -63,7 +63,7 @@ pub(super) fn push_custom_packs(
         }
         sections.push(PanelSection {
             label: title.clone(),
-            icon: SectionIcon::Set(set.id),
+            icon: SectionIcon::Set(StickerSource::Set(set.id)),
             first_row: rows.len(),
         });
         rows.push(PanelRow::Header {

@@ -191,8 +191,12 @@ impl QiroApp {
         }
         self.show_settings_page(target.page(), cx);
         if let Target::Entry(entry) = target {
-            if entry.experimental {
-                self.show_settings_sub(super::SubPage::Experimental, cx);
+            let sub = entry.screen.map(|screen| match screen {
+                settings_catalog::Screen::Experimental => super::SubPage::Experimental,
+                settings_catalog::Screen::QiroChats => super::SubPage::ExtrasChats,
+            });
+            if let Some(sub) = sub {
+                self.show_settings_sub(sub, cx);
             }
             self.settings.arrival = Some(super::Arrival::new(
                 entry.id,

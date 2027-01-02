@@ -764,7 +764,7 @@ impl QiroApp {
     ) -> Dialog {
         dialog
             .title(crate::ui::shell::dialog_title(tr(title)))
-            .width(px(360.))
+            .width(px(364.))
             .content(crate::ui::shell::scrollable_dialog_content(
                 super::passkeys::once(body),
             ))

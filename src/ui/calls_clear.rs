@@ -137,6 +137,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.chat_list.global.clear_calls.is_some(),
         QiroApp::build_clear_calls_dialog,
     )
+    .narrow()
     .close(|app, _, cx| {
             app.chat_list.global.clear_calls = None;
             cx.notify();

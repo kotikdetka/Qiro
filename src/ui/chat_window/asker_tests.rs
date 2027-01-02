@@ -251,7 +251,9 @@ fn a_share_pick_is_the_windows_that_picked(cx: &mut TestAppContext) {
     let _chat_window = h.open_in_new_window(OTHER, cx);
     h.app.update(cx, |app, cx| {
         app.note_window_press(Some(OTHER));
-        app.share.link_text = Some("https://example.com".into());
+        app.share.choosing = Some(crate::ui::share_state::ShareChoice::Text(
+            "https://example.com".into(),
+        ));
         app.choose_share_chat(OTHER, cx);
         assert_eq!(
             app.links.resolved.as_ref().and_then(|link| link.window),
@@ -702,9 +704,9 @@ fn a_qr_share_opens_the_chooser_in_the_window_that_pressed(cx: &mut TestAppConte
     cx.run_until_parked();
     h.app.update(cx, |app, _| {
         app.set_window_scope(None);
-        assert_eq!(app.share.link_text, None, "not the main window's chooser");
+        assert_eq!(app.share.choosing, None, "not the main window's chooser");
         app.set_window_scope(Some(maya));
-        assert!(app.share.link_text.is_some(), "the chat window's chooser");
+        assert!(app.share.choosing.is_some(), "the chat window's chooser");
         app.set_window_scope(None);
     });
 }

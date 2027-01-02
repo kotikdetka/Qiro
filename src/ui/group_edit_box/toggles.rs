@@ -8,6 +8,7 @@
 use super::manage::{divider_text, management_toggle_row, value_row};
 use crate::ui::app::QiroApp;
 use crate::ui::earn_state::{AskBoost, AskBoostReason};
+use crate::ui::edit_peer_parts::EditItem;
 use gpui_kit::assets::IconName as I;
 use gpui_kit::*;
 use qiro::connect::ConnectSendError;
@@ -74,7 +75,7 @@ impl QiroApp {
         chat_id: ChatId,
         rows: &ManageRows,
         cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
+    ) -> Option<EditItem> {
         let state = self.edit_box_auto_translate(rows)?;
         Some(management_toggle_row(
             "tr-toggle-auto-translate",
@@ -130,8 +131,10 @@ impl QiroApp {
         &self,
         rows: &ManageRows,
         cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        let state = self.edit_box_signatures(rows)?;
+    ) -> Vec<EditItem> {
+        let Some(state) = self.edit_box_signatures(rows) else {
+            return Vec::new();
+        };
         let set = |next: Signatures| {
             move |this: &mut QiroApp, _: &ClickEvent, _: &mut Window, cx: &mut Context<QiroApp>| {
                 if let Some(edit) = this.group_edit_box_mut() {
@@ -140,22 +143,17 @@ impl QiroApp {
                 cx.notify();
             }
         };
-        let mut column = div()
-            .flex()
-            .flex_col()
-            .w_full()
-            .gap_1()
-            .child(management_toggle_row(
-                "g2-toggle-sign-messages",
-                I::PenLine,
-                tr(keys::EDIT_SIGN_MESSAGES),
-                state.sign,
-                false,
-                cx.listener(set(state.toggle_sign())),
-                cx,
-            ));
+        let mut items = vec![management_toggle_row(
+            "g2-toggle-sign-messages",
+            I::PenLine,
+            tr(keys::EDIT_SIGN_MESSAGES),
+            state.sign,
+            false,
+            cx.listener(set(state.toggle_sign())),
+            cx,
+        )];
         if state.shows_profiles() {
-            column = column.child(management_toggle_row(
+            items.push(management_toggle_row(
                 "g2-toggle-show-authors",
                 I::CircleUser,
                 tr(keys::EDIT_SIGN_PROFILES),
@@ -165,11 +163,8 @@ impl QiroApp {
                 cx,
             ));
         }
-        Some(
-            column
-                .child(divider_text(tr(state.about()), cx))
-                .into_any_element(),
-        )
+        items.push(divider_text(tr(state.about()), cx));
+        items
     }
 
     /// "Chat history for new members" with "Visible" or "Hidden"; hidden
@@ -178,7 +173,7 @@ impl QiroApp {
         &self,
         chat_id: ChatId,
         cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
+    ) -> Option<EditItem> {
         let control = self.session()?.group_admin_controls(chat_id).history?;
         let edit = self.group_edit_box()?;
         if edit

@@ -4,7 +4,7 @@
 //! in Paint), and the menus they open.
 #![deny(clippy::indexing_slicing)]
 
-use super::paint::{Brush, PALETTE};
+use super::tools::history_button;
 use super::{Mode, PaintTool, Panel, Stage, StoryEditor, TextEdit};
 use crate::ui::app::QiroApp;
 use crate::ui::media_panel::PanelTab;
@@ -21,30 +21,79 @@ use qiro::story_scene::{Alignment, ShapeKind, TextStyle, Typeface};
 /// tdesktop `photoEditorBar`: 48 high, at most 422 wide, pill shaped.
 pub(super) const BAR_HEIGHT: f32 = 48.0;
 pub(super) const BAR_MAX_WIDTH: f32 = 422.0;
-/// Brush sizes offered (tdesktop's slider runs 0.1 to 1).
-const SIZE_STEPS: [f32; 5] = [0.1, 0.3, 0.5, 0.7, 0.9];
 
-/// A quiet button on the editor's dark layer: white in both themes.
-fn on_layer(cx: &App) -> ButtonCustomVariant {
+/// What is chosen on the bars, and Done (tdesktop `mediaviewTextLinkFg`).
+pub(in crate::ui) fn picks_blue() -> Hsla {
+    gpui_kit::rgb(0x4db8ff).into()
+}
+
+/// A quiet button on the editor's dark layer, in `ink` in both themes.
+pub(super) fn ink_on_layer(ink: Hsla, cx: &App) -> ButtonCustomVariant {
     ButtonCustomVariant::new(cx)
-        .foreground(gpui_kit::white())
+        .foreground(ink)
         .hover(gpui_kit::white().opacity(0.12))
         .active(gpui_kit::white().opacity(0.2))
         .shadow(false)
 }
 
-fn bar() -> Div {
+fn on_layer(cx: &App) -> ButtonCustomVariant {
+    ink_on_layer(gpui_kit::white(), cx)
+}
+
+/// The pill the editor's buttons sit in.
+pub(in crate::ui) fn bar() -> Div {
     div()
         .h(px(BAR_HEIGHT))
         .max_w(px(BAR_MAX_WIDTH))
         .w_full()
-        .px_2()
+        .px(px(2.))
         .flex()
         .items_center()
         .justify_between()
         .rounded_full()
-        .bg(gpui_kit::black().opacity(0.55))
+        .bg(gpui_kit::black().opacity(0.4))
         .text_color(gpui_kit::white())
+}
+
+/// A word at the bar's end: Cancel, Done.
+pub(in crate::ui) fn edge_button(
+    id: &'static str,
+    label: &'static str,
+    ink: Hsla,
+    cx: &App,
+) -> Button {
+    Button::new(id)
+        .label(label)
+        .custom(ink_on_layer(ink, cx))
+        .h(px(40.))
+        .px(px(22.))
+        .mx(px(2.))
+        .rounded_full()
+        .text_size(px(14.))
+        .font_semibold()
+}
+
+/// An icon of the bar, blue while what it opens is on.
+pub(in crate::ui) fn bar_icon(
+    id: &'static str,
+    icon: &'static str,
+    size: f32,
+    label: &'static str,
+    active: bool,
+    cx: &App,
+) -> Button {
+    let ink = if active {
+        picks_blue()
+    } else {
+        gpui_kit::white().opacity(0.85)
+    };
+    Button::new(id)
+        .icon(Icon::empty().path(icon).size(px(size)).text_color(ink))
+        .custom(ink_on_layer(ink, cx))
+        .size(px(40.))
+        .rounded_full()
+        .tooltip(label)
+        .accessibility_label(label)
 }
 
 pub(super) fn style_name(style: TextStyle) -> &'static str {
@@ -76,23 +125,17 @@ pub(super) fn shape_name(shape: ShapeKind) -> &'static str {
     }
 }
 
-fn shape_icon(shape: ShapeKind) -> IconName {
-    match shape {
-        ShapeKind::Circle => IconName::Circle,
-        ShapeKind::Rectangle => IconName::RectangleHorizontal,
-        ShapeKind::Star => IconName::Star,
-        ShapeKind::Bubble => IconName::MessageSquare,
-        ShapeKind::Arrow => IconName::MoveUpRight,
-    }
-}
-
-fn brush_icon(brush: Brush) -> (IconName, &'static str) {
-    match brush {
-        Brush::Pen => (IconName::Pen, tr(keys::Q_STORY_EDITOR_PEN)),
-        Brush::Arrow => (IconName::MoveUpRight, tr(keys::PHOTO_EDITOR_SHAPE_ARROW)),
-        Brush::Marker => (IconName::Highlighter, tr(keys::Q_STORY_EDITOR_MARKER)),
-        Brush::Blur => (IconName::Droplet, tr(keys::Q_STORY_EDITOR_BLUR)),
-        Brush::Eraser => (IconName::Eraser, tr(keys::Q_STORY_EDITOR_ERASER)),
+fn shape_icon(shape: ShapeKind, fill: bool) -> &'static str {
+    match (shape, fill) {
+        (ShapeKind::Circle, false) => "icons/editor/shape_circle.svg",
+        (ShapeKind::Circle, true) => "icons/editor/shape_circle_fill.svg",
+        (ShapeKind::Rectangle, false) => "icons/editor/shape_rectangle.svg",
+        (ShapeKind::Rectangle, true) => "icons/editor/shape_rectangle_fill.svg",
+        (ShapeKind::Star, false) => "icons/editor/shape_star.svg",
+        (ShapeKind::Star, true) => "icons/editor/shape_star_fill.svg",
+        (ShapeKind::Bubble, false) => "icons/editor/shape_bubble.svg",
+        (ShapeKind::Bubble, true) => "icons/editor/shape_bubble_fill.svg",
+        (ShapeKind::Arrow, _) => "icons/editor/shape_arrow.svg",
     }
 }
 
@@ -109,25 +152,17 @@ pub(super) fn period_hours(expiry: StoryExpiry) -> i64 {
 }
 
 impl QiroApp {
-    fn edit_story(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut StoryEditor)) {
-        if let Some(editor) = self.stories.editor.as_deref_mut() {
+    pub(super) fn edit_story(
+        &mut self,
+        cx: &mut Context<Self>,
+        change: impl FnOnce(&mut StoryEditor),
+    ) {
+        let was = self.photo_is_painting();
+        if let Some(editor) = self.scene_editor_mut() {
             change(editor);
             cx.notify();
         }
-    }
-
-    fn tool_button(
-        &self,
-        id: &'static str,
-        icon: IconName,
-        label: &'static str,
-        cx: &mut Context<Self>,
-    ) -> Button {
-        Button::new(id)
-            .icon(icon)
-            .custom(on_layer(cx))
-            .tooltip(label)
-            .accessibility_label(label)
+        self.photo_paint_left(was, cx);
     }
 
     /// The bottom bar of the mode the editor is in.
@@ -137,27 +172,34 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let busy = !matches!(editor.stage, Stage::Editing);
-        let cancel = Button::new("story-editor-cancel")
-            .label(tr(keys::CANCEL))
-            .custom(on_layer(cx))
-            .disabled(busy);
-        match &editor.mode {
-            Mode::Transform => bar()
+        let cancel = edge_button(
+            "story-editor-cancel",
+            tr(keys::CANCEL),
+            gpui_kit::white(),
+            cx,
+        )
+        .disabled(busy);
+        let Mode::Paint { tool, .. } = &editor.mode else {
+            return bar()
                 .child(cancel.on_click(cx.listener(|this, _, _, cx| this.story_editor_cancel(cx))))
                 .child(
-                    self.tool_button(
+                    bar_icon(
                         "story-editor-flip",
-                        IconName::FlipHorizontal2,
+                        "icons/editor/flip.svg",
+                        24.,
                         tr(keys::PHOTO_EDITOR_MENU_FLIP),
+                        editor.scene.edits.flipped,
                         cx,
                     )
                     .on_click(cx.listener(|this, _, _, cx| this.edit_story(cx, StoryEditor::flip))),
                 )
                 .child(
-                    self.tool_button(
+                    bar_icon(
                         "story-editor-rotate",
-                        IconName::RotateCw,
+                        "icons/editor/rotate.svg",
+                        24.,
                         tr(keys::Q_MISC_ROTATE),
+                        false,
                         cx,
                     )
                     .on_click(
@@ -165,10 +207,12 @@ impl QiroApp {
                     ),
                 )
                 .child(
-                    self.tool_button(
+                    bar_icon(
                         "story-editor-paint",
-                        IconName::Brush,
+                        "icons/editor/paint.svg",
+                        24.,
                         tr(keys::Q_MISC_DRAW),
+                        false,
                         cx,
                     )
                     .on_click(
@@ -176,122 +220,129 @@ impl QiroApp {
                     ),
                 )
                 .child(
-                    self.tool_button(
+                    bar_icon(
                         "story-editor-save",
-                        IconName::Download,
+                        "icons/editor/download.svg",
+                        24.,
                         tr(keys::STORY_SAVE_FILE),
+                        false,
                         cx,
                     )
                     .disabled(busy)
                     .on_click(cx.listener(|this, _, _, cx| this.story_editor_save(cx))),
                 )
                 .child(
-                    Button::new("story-editor-next")
-                        .label(tr(keys::INTRO_NEXT))
-                        .primary()
+                    edge_button("story-editor-next", tr(keys::INTRO_NEXT), picks_blue(), cx)
                         .loading(matches!(editor.stage, Stage::Composing { .. }))
                         .disabled(busy)
                         .on_click(cx.listener(|this, _, _, cx| this.story_editor_next(cx))),
                 )
-                .into_any_element(),
-            Mode::Paint { tool, .. } => {
-                let typing = !matches!(editor.text, TextEdit::None);
-                let shapes_open =
-                    editor.panel == Panel::Shapes || matches!(tool, PaintTool::Shape { .. });
-                bar()
-                    .child(cancel.on_click(cx.listener(|this, _, window, cx| {
-                        this.story_editor_end_text(false, window, cx);
-                        this.edit_story(cx, StoryEditor::cancel_paint);
-                    })))
-                    .child(
-                        self.tool_button(
-                            "story-editor-brush",
-                            IconName::Brush,
-                            tr(keys::Q_MISC_DRAW),
-                            cx,
-                        )
-                        .selected(matches!(tool, PaintTool::Draw) && !typing)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.edit_story(cx, |editor| {
-                                if let Mode::Paint { tool, .. } = &mut editor.mode {
-                                    *tool = PaintTool::Draw;
-                                }
-                            });
-                        })),
-                    )
-                    .child(
-                        self.tool_button(
-                            "story-editor-stickers",
-                            IconName::Sticker,
-                            tr(keys::Q_MISC_STICKERS),
-                            cx,
-                        )
-                        .selected(self.story_editor_panel_active() && !typing)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.toggle_story_editor_panel(PanelTab::Stickers, cx);
-                        })),
-                    )
-                    .child(if typing {
-                        // While a text is typed the "A" button gives emoji
-                        // for it (tdesktop's text button turns into the
-                        // emoji toggle).
-                        self.tool_button(
-                            "story-editor-text-emoji",
-                            IconName::FaceSlightlySmiling,
-                            tr(keys::PHOTO_EDITOR_TEXT_PLACEHOLDER),
-                            cx,
-                        )
-                        .selected(self.story_editor_panel_active())
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.toggle_story_editor_panel(PanelTab::Emoji, cx);
-                        }))
-                    } else {
-                        self.tool_button(
-                            "story-editor-text",
-                            IconName::Type,
-                            tr(keys::PHOTO_EDITOR_TEXT_PLACEHOLDER),
-                            cx,
-                        )
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.story_editor_new_text(window, cx);
-                        }))
-                    })
-                    .child(
-                        self.tool_button(
-                            "story-editor-shapes",
-                            IconName::Shapes,
-                            tr(keys::PHOTO_EDITOR_KEYS_SHAPES),
-                            cx,
-                        )
-                        .selected(shapes_open)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.edit_story(cx, |editor| {
-                                editor.panel = if editor.panel == Panel::Shapes {
-                                    Panel::None
-                                } else {
-                                    Panel::Shapes
-                                };
-                            });
-                        })),
-                    )
-                    .child(
-                        Button::new("story-editor-done")
-                            .label(tr(keys::BOX_DONE))
-                            .primary()
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.story_editor_end_text(true, window, cx);
-                                this.edit_story(cx, StoryEditor::keep_paint);
-                            })),
-                    )
-                    .into_any_element()
-            }
-        }
+                .into_any_element();
+        };
+        let typing = !matches!(editor.text, TextEdit::None);
+        let shapes_open = editor.panel == Panel::Shapes || matches!(tool, PaintTool::Shape { .. });
+        let panel_open = self.story_editor_panel_active();
+        bar()
+            .child(cancel.on_click(cx.listener(|this, _, window, cx| {
+                this.story_editor_end_text(false, window, cx);
+                this.edit_story(cx, StoryEditor::cancel_paint);
+            })))
+            .child(
+                bar_icon(
+                    "story-editor-brush",
+                    "icons/editor/paint.svg",
+                    24.,
+                    tr(keys::Q_MISC_DRAW),
+                    matches!(tool, PaintTool::Draw) && !typing,
+                    cx,
+                )
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.story_editor_end_text(true, window, cx);
+                    this.edit_story(cx, |editor| {
+                        if let Mode::Paint { tool, .. } = &mut editor.mode {
+                            *tool = PaintTool::Draw;
+                        }
+                    });
+                })),
+            )
+            .child(
+                bar_icon(
+                    "story-editor-stickers",
+                    "icons/editor/stickers.svg",
+                    24.,
+                    tr(keys::Q_MISC_STICKERS),
+                    panel_open && !typing,
+                    cx,
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.toggle_story_editor_panel(PanelTab::Stickers, cx);
+                })),
+            )
+            .child(if typing {
+                // While a text is typed the "A" button gives emoji for it
+                // (tdesktop's text button turns into the emoji toggle).
+                bar_icon(
+                    "story-editor-text-emoji",
+                    "icons/editor/emoji.svg",
+                    28.,
+                    tr(keys::PHOTO_EDITOR_TEXT_PLACEHOLDER),
+                    panel_open,
+                    cx,
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.toggle_story_editor_panel(PanelTab::Emoji, cx);
+                }))
+            } else {
+                let label = tr(keys::PHOTO_EDITOR_TEXT_PLACEHOLDER);
+                Button::new("story-editor-text")
+                    .label("A")
+                    .custom(ink_on_layer(gpui_kit::white().opacity(0.85), cx))
+                    .size(px(40.))
+                    .rounded_full()
+                    .text_size(px(20.))
+                    .font_semibold()
+                    .tooltip(label)
+                    .accessibility_label(label)
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.story_editor_new_text(window, cx);
+                    }))
+            })
+            .child(
+                bar_icon(
+                    "story-editor-shapes",
+                    "icons/editor/shapes.svg",
+                    28.,
+                    tr(keys::PHOTO_EDITOR_KEYS_SHAPES),
+                    shapes_open,
+                    cx,
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.edit_story(cx, |editor| {
+                        editor.panel = if editor.panel == Panel::Shapes {
+                            Panel::None
+                        } else {
+                            Panel::Shapes
+                        };
+                    });
+                })),
+            )
+            .child(
+                edge_button("story-editor-done", tr(keys::BOX_DONE), picks_blue(), cx).on_click(
+                    cx.listener(|this, _, window, cx| {
+                        this.story_editor_end_text(true, window, cx);
+                        this.edit_story(cx, StoryEditor::keep_paint);
+                    }),
+                ),
+            )
+            .into_any_element()
     }
 
-    /// Paint's bar above the bottom one: undo, the tool's options, redo.
+    /// Paint's bar above the bottom one: undo, the colour, the brushes (or
+    /// the text's look), redo. The palette opens in place of the middle.
     pub(super) fn story_editor_paint_bar(
         &self,
         editor: &StoryEditor,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let typing = !matches!(editor.text, TextEdit::None);
@@ -302,90 +353,44 @@ impl QiroApp {
                     Some(qiro::story_scene::ItemKind::Text(_))
                 )
             });
-        let middle = if text_look {
-            self.story_editor_text_controls(editor, cx)
+        let middle = if editor.panel == Panel::Palette {
+            self.story_editor_palette(editor, window, cx)
         } else {
-            self.story_editor_brush_controls(editor, cx)
+            let tools = if text_look {
+                self.story_editor_text_controls(editor, cx)
+            } else {
+                self.story_editor_brushes(editor, window, cx)
+            };
+            div()
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .children(self.story_editor_color_button(editor, cx))
+                .child(tools)
+                .into_any_element()
         };
         bar()
-            .max_w(px(BAR_MAX_WIDTH + 140.0))
             .child(
-                self.tool_button(
+                history_button(
                     "story-editor-undo",
-                    IconName::Undo2,
+                    "icons/editor/undo.svg",
                     tr(keys::PHOTO_EDITOR_KEYS_CANVAS_UNDO),
+                    typing || !editor.scene.can_undo(),
                     cx,
                 )
-                .disabled(typing || !editor.scene.can_undo())
                 .on_click(cx.listener(|this, _, _, cx| this.edit_story(cx, StoryEditor::undo))),
             )
+            .child(middle)
             .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .gap_1()
-                    .child(middle)
-                    .child(self.story_editor_palette(editor, cx)),
-            )
-            .child(
-                self.tool_button(
+                history_button(
                     "story-editor-redo",
-                    IconName::Redo2,
+                    "icons/editor/redo.svg",
                     tr(keys::Q_PREFS_REDO),
+                    typing || !editor.scene.can_redo(),
                     cx,
                 )
-                .disabled(typing || !editor.scene.can_redo())
                 .on_click(cx.listener(|this, _, _, cx| this.edit_story(cx, StoryEditor::redo))),
             )
-            .into_any_element()
-    }
-
-    fn story_editor_brush_controls(
-        &self,
-        editor: &StoryEditor,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let current = editor.brushes.tool;
-        let ratio = editor.brushes.size_ratio();
-        div()
-            .flex()
-            .items_center()
-            .children(Brush::ALL.into_iter().map(|brush| {
-                let (icon, label) = brush_icon(brush);
-                Button::new(("story-editor-tool", brush as u64))
-                    .icon(icon)
-                    .small()
-                    .custom(on_layer(cx))
-                    .tooltip(label)
-                    .accessibility_label(label)
-                    .selected(brush == current)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.edit_story(cx, |editor| editor.brushes.tool = brush);
-                    }))
-            }))
-            .child(div().w(px(6.)))
-            .children(SIZE_STEPS.into_iter().enumerate().map(|(index, step)| {
-                let dot = 4.0 + index as f32 * 3.0;
-                let chosen = (ratio - step).abs() < 0.1;
-                div()
-                    .id(("story-editor-size", index as u64))
-                    .role(gpui_kit::Role::Button)
-                    .aria_label(tr(keys::Q_STORY_EDITOR_BRUSH_SIZE))
-                    .size(px(22.))
-                    .rounded_full()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .cursor_pointer()
-                    .when(chosen, |this| this.bg(gpui_kit::white().opacity(0.18)))
-                    .child(div().size(px(dot)).rounded_full().bg(gpui_kit::white()))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.edit_story(cx, |editor| editor.brushes.set_size_ratio(step));
-                    }))
-            }))
             .into_any_element()
     }
 
@@ -449,63 +454,6 @@ impl QiroApp {
             .into_any_element()
     }
 
-    fn story_editor_palette(&self, editor: &StoryEditor, cx: &mut Context<Self>) -> AnyElement {
-        let colored = matches!(editor.text, TextEdit::Typing { .. })
-            || !editor.selected().is_empty()
-            || editor.brushes.tool.colored();
-        if !colored {
-            return div().into_any_element();
-        }
-        let current = match &editor.text {
-            TextEdit::Typing { item, .. } => item.color,
-            TextEdit::None => editor
-                .selected()
-                .into_iter()
-                .find_map(|number| match &editor.scene.item(number)?.kind {
-                    qiro::story_scene::ItemKind::Text(text) => Some(text.color),
-                    qiro::story_scene::ItemKind::Shape(shape) => Some(shape.color),
-                    _ => None,
-                })
-                .unwrap_or(editor.brushes.color()),
-        };
-        div()
-            .flex()
-            .items_center()
-            .gap(px(6.))
-            .children(PALETTE.iter().enumerate().map(|(index, color)| {
-                let color = *color;
-                let swatch: Hsla = gpui_kit::Rgba {
-                    r: f32::from(color.r) / 255.,
-                    g: f32::from(color.g) / 255.,
-                    b: f32::from(color.b) / 255.,
-                    a: 1.,
-                }
-                .into();
-                let number = (index + 1).to_string();
-                div()
-                    .id(("story-editor-color", index as u64))
-                    .role(gpui_kit::Role::Button)
-                    .aria_label(qiro::lang::tr_with(
-                        keys::Q_STORY_EDITOR_COLOR,
-                        &[("number", &number)],
-                    ))
-                    .size(px(20.))
-                    .rounded_full()
-                    .bg(swatch)
-                    .border_2()
-                    .border_color(if color == current {
-                        gpui_kit::white()
-                    } else {
-                        gpui_kit::white().opacity(0.2)
-                    })
-                    .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.edit_story(cx, |editor| editor.set_color(color));
-                    }))
-            }))
-            .into_any_element()
-    }
-
     /// Transform's caption bar: the caption field and the period button
     /// (tdesktop `CaptionBar`).
     pub(super) fn story_editor_caption_bar(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -520,7 +468,7 @@ impl QiroApp {
             .items_center()
             .gap_2()
             .rounded(px(21.))
-            .bg(gpui_kit::black().opacity(0.55))
+            .bg(gpui_kit::black().opacity(0.4))
             .child(
                 div().flex_1().min_w_0().child(
                     Textarea::new(&self.stories.composer_caption)
@@ -599,58 +547,146 @@ impl QiroApp {
             .into_any_element()
     }
 
-    /// The Shapes menu: each shape, outlined or filled (tdesktop
-    /// `ShapesMenu`). A pick arms it for the next drag on the canvas.
-    pub(super) fn story_editor_shapes_menu(&self, cx: &mut Context<Self>) -> AnyElement {
-        let row = |fill: bool, cx: &mut Context<Self>| {
-            div().flex().gap_1().children(
-                ShapeKind::ALL
-                    .into_iter()
-                    .filter(|shape| !(fill && *shape == ShapeKind::Arrow))
-                    .map(|shape| {
-                        let label = if fill {
-                            format!(
-                                "{} ({})",
-                                shape_name(shape),
-                                tr(keys::PHOTO_EDITOR_SHAPE_FILLED)
-                            )
-                        } else {
-                            shape_name(shape).to_owned()
-                        };
-                        Button::new(("story-editor-shape", shape as u64 * 2 + u64::from(fill)))
-                            .icon(shape_icon(shape))
-                            .custom(on_layer(cx))
-                            .tooltip(label.clone())
-                            .accessibility_label(label)
-                            .when(fill, |this| this.outline())
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.edit_story(cx, |editor| {
-                                    if let Mode::Paint { tool, .. } = &mut editor.mode {
-                                        *tool = PaintTool::Shape { kind: shape, fill };
-                                    }
-                                    editor.selection.clear();
-                                    editor.panel = Panel::None;
-                                });
-                            }))
-                    }),
-            )
-        };
+    /// The Shapes menu: a row for each shape, and "Filled" that turns them
+    /// all (tdesktop `showShapesMenu`). A pick arms the shape for the next
+    /// drag on the canvas.
+    pub(super) fn story_editor_shapes_menu(
+        &self,
+        editor: &StoryEditor,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let fill = editor.shapes_filled;
         menu_card()
-            .gap_1()
-            .child(row(false, cx))
-            .child(row(true, cx))
+            .p(px(4.))
+            .min_w(px(180.))
+            .children(ShapeKind::ALL.into_iter().map(|shape| {
+                menu_row(
+                    ("story-editor-shape", shape as u64),
+                    shape_picture(shape, fill),
+                    shape_name(shape),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.edit_story(cx, |editor| {
+                        let fill = editor.shapes_filled;
+                        if let Mode::Paint { tool, .. } = &mut editor.mode {
+                            *tool = PaintTool::Shape { kind: shape, fill };
+                        }
+                        editor.selection.clear();
+                        editor.panel = Panel::None;
+                    });
+                }))
+            }))
+            .child(menu_line())
+            .child(
+                menu_row(
+                    "story-editor-shapes-filled",
+                    round_check(fill),
+                    tr(keys::PHOTO_EDITOR_SHAPE_FILLED),
+                )
+                .aria_selected(fill)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.edit_story(cx, |editor| editor.shapes_filled = !editor.shapes_filled);
+                })),
+            )
             .into_any_element()
     }
 }
 
-/// A dark floating card for the editor's menus.
-pub(super) fn menu_card() -> Div {
+/// How long "Filled" takes to fill the shapes (`photoEditorShapeFillDuration`).
+const FILL_TIME: std::time::Duration = std::time::Duration::from_millis(160);
+
+/// A shape's outline, its filled picture growing over it or going away.
+fn shape_picture(shape: ShapeKind, fill: bool) -> AnyElement {
+    let icon = |fill| Icon::empty().path(shape_icon(shape, fill)).size(px(24.));
     div()
+        .relative()
+        .size(px(24.))
+        .child(icon(false))
+        .child(div().absolute().inset_0().child(icon(true)).with_animation(
+            (
+                "story-editor-shape-fill",
+                shape as u64 * 2 + u64::from(fill),
+            ),
+            Animation::new(FILL_TIME),
+            move |this, shown| this.opacity(if fill { shown } else { 1. - shown }),
+        ))
+        .into_any_element()
+}
+
+/// The round tick at the start of a menu row.
+fn round_check(on: bool) -> AnyElement {
+    div()
+        .size(px(24.))
         .flex()
-        .flex_col()
-        .p_2()
+        .items_center()
+        .justify_center()
+        .child(
+            div()
+                .size(px(18.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_full()
+                .border_2()
+                .border_color(if on {
+                    picks_blue()
+                } else {
+                    gpui_kit::white().opacity(0.5)
+                })
+                .when(on, |this| {
+                    this.bg(picks_blue()).child(
+                        Icon::new(IconName::Check)
+                            .size(px(12.))
+                            .text_color(gpui_kit::white()),
+                    )
+                }),
+        )
+        .into_any_element()
+}
+
+/// The dark card the editor's menus and panels lie on.
+pub(in crate::ui) fn on_menu_card<E: Styled>(element: E) -> E {
+    element
         .rounded(px(crate::ui::chrome::menu_shape::MENU_RADIUS))
         .bg(gpui_kit::rgb(0x1f1f1f))
         .text_color(gpui_kit::white())
         .shadow_lg()
+}
+
+/// A row of an editor menu: its picture and its name.
+pub(in crate::ui) fn menu_row(
+    id: impl Into<ElementId>,
+    icon: AnyElement,
+    label: &'static str,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .h(px(36.))
+        .px(px(10.))
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .rounded(px(crate::ui::chrome::menu_shape::MENU_RADIUS - 4.))
+        .hover(|style| style.bg(gpui_kit::white().opacity(0.1)))
+        .cursor_pointer()
+        .text_sm()
+        .tab_index(0)
+        .role(gpui_kit::Role::MenuItem)
+        .aria_label(label)
+        .child(icon)
+        .child(label)
+}
+
+/// The line between two parts of an editor menu.
+pub(in crate::ui) fn menu_line() -> Div {
+    div()
+        .mx(px(10.))
+        .my(px(4.))
+        .h(px(1.))
+        .bg(gpui_kit::white().opacity(0.1))
+}
+
+/// A dark floating card for the editor's menus.
+pub(in crate::ui) fn menu_card() -> Div {
+    on_menu_card(div().flex().flex_col().p_2())
 }

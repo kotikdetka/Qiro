@@ -106,6 +106,7 @@ impl Session {
             .get(&chat_id.0)
             .map(|topics| topics.iter().collect())
             .unwrap_or_default();
+        topics.retain(|topic| !self.withheld.hides_topic(chat_id, topic.forum_topic_id));
         topics.sort_by(|a, b| b.order.cmp(&a.order).then(a.name.cmp(&b.name)));
         topics
     }

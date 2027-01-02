@@ -4,6 +4,7 @@ use super::*;
 use crate::ui::chrome::bars::BarLine;
 use crate::ui::status_note::StatusNote;
 use crate::ui::surface_reveal::{self, PinnedShown};
+use crate::ui::undo::unpinned_note;
 use qiro::ids::AccountChat;
 use qiro::lang::{keys, tr, tr_with};
 
@@ -47,7 +48,7 @@ impl QiroApp {
         if let Some(live) = self.live.as_mut() {
             let result = live.driver.unpin_chat_message(chat_id, message_id);
             self.set_note(match result {
-                Ok(_) => StatusNote::silent(tr(keys::Q_CHAT_UNPINNING)),
+                Ok(_) => unpinned_note(chat_id, vec![message_id]),
                 Err(_) => StatusNote::error(tr(keys::Q_CHAT_COULD_NOT_UNPIN)),
             });
             cx.notify();
@@ -64,6 +65,7 @@ impl QiroApp {
                     session.apply(owned);
                 }
             }
+            self.set_note(unpinned_note(chat_id, vec![message_id]));
             cx.notify();
         }
     }

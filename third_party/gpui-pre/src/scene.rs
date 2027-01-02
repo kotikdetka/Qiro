@@ -128,6 +128,9 @@ pub struct Scene {
     /// QIRO: how many masks were nested this frame with a loss of the outer
     /// mask's rounding (rule 5 of docs/decisions/rounded-content-masks.md).
     pub inexact_rounded_masks: u32,
+    /// Qiro: what the scene leaves bare is clear, in an opaque window too
+    /// (`Window::capture_painted`).
+    pub cutout: bool,
 }
 
 #[expect(missing_docs)]

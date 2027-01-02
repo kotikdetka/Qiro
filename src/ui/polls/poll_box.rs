@@ -12,7 +12,7 @@ use gpui_kit::*;
 use qiro::lang::{keys, tr};
 
 /// tdesktop `boxWideWidth`.
-const WIDE_WIDTH: f32 = 420.;
+const WIDE_WIDTH: f32 = 440.;
 
 impl QiroApp {
     fn poll_box_title(&self) -> &'static str {

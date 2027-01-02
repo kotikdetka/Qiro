@@ -7,7 +7,6 @@
 "qro_chatlist_archive" = "Архив";
 "qro_chatlist_archive_chat" = "Архивировать чат";
 "qro_chatlist_archive_moved_to_the_main" = "Архив перемещён в главное меню. Откройте «Меню» → «Переместить архив в список чатов», чтобы вернуть его.";
-"qro_chatlist_archiving" = "Архивирование…";
 "qro_chatlist_authorization" = "Авторизация";
 "qro_chatlist_chat" = "Чат {id}";
 "qro_chatlist_chat_2" = "Чат";

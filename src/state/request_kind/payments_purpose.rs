@@ -12,7 +12,6 @@ impl PaymentsPurpose {
             Self::SuggestedPost(inner) => inner.kind(),
             Self::GiftMarket(inner) => inner.kind(),
             Self::GetPaymentForm
-            | Self::GetMarketplaceGift
             | Self::GetGiftTextLimit
             | Self::GetPaymentReceipt
             | Self::GetStarSubscriptions { .. }
@@ -27,6 +26,7 @@ impl PaymentsPurpose {
             | Self::GetCollectibleInfo
             | Self::GetGiftValueInfo
             | Self::GetWornGift
+            | Self::GetMessageGift
             | Self::GetProfileLookGift
             | Self::GetTonExplorerUrl
             | Self::GetGiveawayInfo
@@ -41,9 +41,9 @@ impl PaymentsPurpose {
             | Self::GetAvailableGifts
             | Self::GetPremiumGiftOptions
             | Self::CanSendGift
+            | Self::GetMyCollectibles
             | Self::GetAwardMembers { .. } => RequestKind::Lookup,
-            Self::SendMarketplaceGift
-            | Self::ValidateOrderInfo
+            Self::ValidateOrderInfo
             | Self::SendPaymentForm
             | Self::EditStarSubscription
             | Self::ReuseStarSubscription
@@ -63,8 +63,10 @@ impl PaymentsPurpose {
             | Self::GiftExportTempPassword
             | Self::GiftExportUrl
             | Self::SetGiftResalePrice
+            | Self::CreateGiftCollection { .. }
             | Self::ChangeGiftCollection
-            | Self::DeleteGiftCollection
+            | Self::DeleteGiftCollection { .. }
+            | Self::ReorderGiftCollectionGifts
             | Self::ReorderGiftCollections
             | Self::DropGiftDetails
             | Self::BuyGiftUpgrade

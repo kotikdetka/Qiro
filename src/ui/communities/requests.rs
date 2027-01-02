@@ -453,7 +453,7 @@ impl QiroApp {
                 this.flush_and_close_community_box(cx)
             });
         app.update(cx, |this, cx| {
-            let dialog = dialog.overlay(true).w(px(420.));
+            let dialog = dialog.overlay(true).w(px(364.));
             let Some(CommunityBox::Requests { community_id, undo }) =
                 this.admin.community.flow.open.as_ref()
             else {

@@ -119,7 +119,8 @@ impl QiroApp {
             can_view_revenue: full_info.is_some_and(|info| {
                 info.admin.can_get_revenue_statistics || info.admin.can_get_star_revenue_statistics
             }),
-            can_edit_stories: is_owner || is_self,
+            can_edit_stories: is_owner,
+            has_story_drafts: self.any_own_story_drafts(),
             can_manage: self.profile_can_manage(target),
             can_set_personal_channel: is_owner && is_public && !has_personal_channel,
             has_discussion: target
@@ -129,7 +130,13 @@ impl QiroApp {
             exportable: live
                 && target
                     .chat
-                    .is_some_and(|id| !is_self && !session.chat_has_protected_content(id)),
+                    .is_some_and(|id| !session.chat_has_protected_content(id)),
+            keeps_history: target.chat.is_some()
+                && (self.chat_prefs.history.save_deleted || self.chat_prefs.history.save_edited),
+            ghost_read: target
+                .chat
+                .filter(|_| self.chat_prefs.ghost.may_hide_read())
+                .map(|id| self.chat_prefs.ghost.read_chats.contains(&id.0)),
             sharing_disabled: target
                 .chat
                 .and_then(|id| session.private_sharing_disabled(id)),
@@ -246,11 +253,18 @@ impl QiroApp {
                 }
             }
             E::StoryArchive => {
-                // Your own stories live in the chat with yourself (its id is yours).
-                if let Some(id) = chat.or(user.map(ChatId)) {
+                if let Some(id) = chat {
                     self.open_story_page(id, window, cx);
                 }
             }
+            E::PostStory => {
+                // Your own stories live in the chat with yourself (its id is yours).
+                if let Some(id) = user {
+                    self.dismiss_profile_modal();
+                    self.start_new_story(ChatId(id), None, window, cx);
+                }
+            }
+            E::StoryDrafts => self.open_story_drafts(cx),
             E::Manage(_) => self.open_profile_manage(target, window, cx),
             E::SetPersonalChannel => {
                 if let Some(id) = chat {
@@ -267,6 +281,16 @@ impl QiroApp {
             E::Export => {
                 if let Some(id) = chat {
                     self.start_chat_export(id, cx);
+                }
+            }
+            E::KeptHistory => {
+                if let Some(id) = chat {
+                    self.open_kept_box(id, window, cx);
+                }
+            }
+            E::GhostRead { .. } => {
+                if let Some(id) = chat {
+                    self.set_chat_prefs(cx, |c| c.ghost.toggle_read_chat(id.0));
                 }
             }
             E::ToggleSharing { disabled } => {
@@ -400,6 +424,8 @@ fn entry_label(entry: ProfileMenuEntry) -> (&'static str, IconName) {
         E::BoostChat { group: true } => (tr(keys::BOOST_GROUP_BUTTON), IconName::Zap),
         E::Monetization => (tr(keys::CHANNEL_EARN_TITLE), IconName::CircleDollarSign),
         E::StoryArchive => (tr(keys::STORIES_ARCHIVE_BUTTON), IconName::Archive),
+        E::PostStory => (tr(keys::STORY_POST_BUTTON), IconName::CirclePlus),
+        E::StoryDrafts => (tr(keys::STORY_DRAFTS_BUTTON), IconName::Pencil),
         E::Manage(ManageLabel::Bot) => (tr(keys::MANAGE_BOT_TITLE), IconName::Settings),
         E::Manage(ManageLabel::Group) => (tr(keys::MANAGE_GROUP_TITLE), IconName::Settings),
         E::Manage(ManageLabel::Channel) => (tr(keys::MANAGE_CHANNEL_TITLE), IconName::Settings),
@@ -410,6 +436,11 @@ fn entry_label(entry: ProfileMenuEntry) -> (&'static str, IconName) {
         E::ViewDiscussion => (tr(keys::PROFILE_VIEW_DISCUSSION), IconName::MessagesSquare),
         E::DirectMessages => (tr(keys::PROFILE_DIRECT_MESSAGES), IconName::MessageCircle),
         E::Export => (tr(keys::PROFILE_EXPORT_CHAT), IconName::Download),
+        E::KeptHistory => (tr(keys::Q_EXTRAS_KEPT_HISTORY), IconName::RotateCcwClock),
+        E::GhostRead { excepted: true } => {
+            (tr(keys::Q_EXTRAS_GHOST_HIDE_READ_HERE), IconName::EyeOff)
+        }
+        E::GhostRead { excepted: false } => (tr(keys::Q_EXTRAS_GHOST_READ_HERE), IconName::EyeOff),
         E::ToggleSharing { disabled: false } => (tr(keys::DISABLE_SHARING), IconName::EyeOff),
         E::ToggleSharing { disabled: true } => (tr(keys::ENABLE_SHARING), IconName::Share2),
         E::AddToFolder => (tr(keys::FILTERS_MENU_ADD), IconName::Folder),

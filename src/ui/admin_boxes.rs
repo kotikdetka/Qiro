@@ -18,7 +18,7 @@ use qiro::lang::{keys, tr, tr_with};
 use qiro::state::Submit;
 
 /// tdesktop `boxWideWidth`: two columns of rights checkboxes.
-const BOX_WIDTH: f32 = 440.;
+const BOX_WIDTH: f32 = 364.;
 
 fn admin_kind(app: &QiroApp) -> Option<&AdminDialogKind> {
     app.admin.admin_dialog.as_ref().map(|dialog| &dialog.kind)

@@ -23,7 +23,7 @@ impl<S: JsonSender> ConnectDriver<S> {
                 }
             )
         });
-        if !is_channel {
+        if !is_channel || crate::extras::hides_sponsored() {
             return Ok(None);
         }
         if self

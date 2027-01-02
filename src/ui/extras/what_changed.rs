@@ -70,10 +70,12 @@ impl QiroApp {
         message_id: MessageId,
         cx: &mut Context<Self>,
     ) {
-        let copies = qiro::kept_history::edits_of(chat_id.0, message_id.0);
-        let current = self
-            .session()
-            .and_then(|session| session.loaded_message(chat_id, message_id))
+        let Some(session) = self.session() else {
+            return;
+        };
+        let copies = session.earlier_versions(chat_id, message_id);
+        let current = session
+            .loaded_message(chat_id, message_id)
             .map(|message| qiro::state::kept_text(&message.content));
         let Some(current) = current.filter(|_| !copies.is_empty()) else {
             return;

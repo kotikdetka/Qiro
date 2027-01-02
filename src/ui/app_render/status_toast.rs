@@ -10,7 +10,9 @@ use crate::ui::status_note::{NoteClick, NoteKind, StatusNote};
 use crate::ui::surface_reveal;
 use gpui_kit::TestSupportExt;
 use gpui_kit::component::live_region::LiveRegion;
+use gpui_kit::component::progress::ProgressCircle;
 use qiro::ids::ChatId;
+use qiro::lang::{keys, tr};
 
 /// The pill's widest line, so a long failure wraps instead of stretching.
 const TOAST_MAX_WIDTH: f32 = 440.;
@@ -116,6 +118,14 @@ impl QiroApp {
         };
         if moving {
             self.request_animation_tick(60, cx);
+        } else if self
+            .connection
+            .toasts
+            .undo_left(std::time::Instant::now())
+            .is_some()
+        {
+            // The countdown: the ring runs, or only its number changes.
+            self.request_animation_tick(if animate { 30 } else { 4 }, cx);
         }
         let drawn = drawn?;
         self.frame.surfaces.toast_shown.set(drawn.shown);
@@ -202,6 +212,19 @@ impl QiroApp {
         // How far in the toast is (`status_toast_in`): it rises the last
         // `TOAST_RISE` px while it fades in.
         let shown = self.frame.surfaces.toast_shown.get();
+        let undo = note.click().is_undo().then(|| {
+            let (share, seconds) = self
+                .connection
+                .toasts
+                .undo_left(std::time::Instant::now())
+                .unwrap_or_default();
+            ProgressCircle::new("status-toast-countdown")
+                .value(share * 100.)
+                .color(cx.theme().link)
+                .size(px(22.))
+                .child(div().text_size(px(11.)).child(seconds.to_string()))
+        });
+        let undoes = undo.is_some();
         div()
             .absolute()
             .left(left)
@@ -240,10 +263,23 @@ impl QiroApp {
                         this.hover_status_toast(*hovered, cx);
                     }))
                     .on_click(cx.listener(|this, _, _, cx| this.dismiss_status_toast(cx)))
-                    .child({
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .children(undo)
+                    .child(div().min_w_0().child({
                         let text = LiveRegion::new("status-toast-text", note.text().to_string())
                             .line_clamp(TOAST_MAX_LINES);
                         if error { text.assertive() } else { text }
+                    }))
+                    .when(undoes, |this| {
+                        this.child(
+                            div()
+                                .flex_none()
+                                .font_semibold()
+                                .text_color(cx.theme().link)
+                                .child(tr(keys::UNDO_ACTION)),
+                        )
                     }),
             )
     }
@@ -259,7 +295,7 @@ impl QiroApp {
     /// A click on the toast sends it away and brings the next one; a
     /// "saved" toast first shows its file in the file manager, an emoji
     /// status toast first undoes its change, a published video's opens it.
-    fn dismiss_status_toast(&mut self, cx: &mut Context<Self>) {
+    pub(in crate::ui) fn dismiss_status_toast(&mut self, cx: &mut Context<Self>) {
         let click = self
             .connection
             .toasts
@@ -271,6 +307,7 @@ impl QiroApp {
         match click {
             Some(NoteClick::Reveal(path)) => self.reveal_in_folder(&path, cx),
             Some(NoteClick::UndoEmojiStatus(undo)) => self.undo_emoji_status(undo, cx),
+            Some(NoteClick::Undo(undo)) => self.undo(undo, cx),
             Some(NoteClick::OpenMessage {
                 chat_id,
                 message_id,

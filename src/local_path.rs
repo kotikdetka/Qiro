@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, RwLock};
+use std::time::{Duration, Instant};
 
 /// Canonicalize `candidate` and return it only if it is an existing file under an allowed root.
 ///
@@ -164,9 +165,24 @@ fn sandboxed_display_path_uncached(candidate: &str, allowed_roots: &[PathBuf]) -
 static ENSURED_DIRS: LazyLock<Mutex<HashSet<PathBuf>>> =
     LazyLock::new(|| Mutex::new(HashSet::new()));
 
+/// [`ensure_private_dir`] for a path asked about in every frame: the disk is
+/// read at most once a second.
+pub fn ensure_private_dir_each_frame(path: &Path) {
+    static CHECKED: LazyLock<Mutex<HashMap<PathBuf, Instant>>> =
+        LazyLock::new(|| Mutex::new(HashMap::new()));
+    let now = Instant::now();
+    let fresh = CHECKED
+        .lock_or_recover()
+        .get(path)
+        .is_some_and(|at| now.duration_since(*at) < Duration::from_secs(1));
+    if !fresh {
+        ensure_private_dir(path);
+        CHECKED.lock_or_recover().insert(path.to_path_buf(), now);
+    }
+}
+
 /// [`secure_create_dir`] once per process (and again after
-/// [`sweep_media_caches`] removes the caches). Render paths call this for
-/// the frame-cache roots every frame.
+/// [`sweep_media_caches`] removes the caches).
 pub fn ensure_private_dir(path: &Path) {
     if ENSURED_DIRS.lock_or_recover().contains(path) {
         // The OS temp cleaner may have removed it since: one `lstat`, and

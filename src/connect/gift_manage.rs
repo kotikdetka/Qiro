@@ -73,7 +73,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         Ok(extra)
     }
 
-    fn can_pay(&self, stars: i64) -> bool {
+    pub(super) fn can_pay(&self, stars: i64) -> bool {
         stars <= 0
             || self
                 .session
@@ -172,20 +172,6 @@ impl<S: JsonSender> ConnectDriver<S> {
         self.fetch_gift_collections(owner).map(Some)
     }
 
-    /// Retry under the collection tabs after a failed fetch: asks again.
-    pub fn retry_gift_collections(&mut self) -> Result<(), ConnectSendError> {
-        let manage = &self.session.payments.gifts_manage;
-        let owner = self.session.payments.hub.received.owner;
-        let (true, true, Some(owner)) = (
-            manage.collections_fetch.is_failed(),
-            self.chats_path_active(),
-            owner,
-        ) else {
-            return Err(ConnectSendError::InvalidRequest);
-        };
-        self.fetch_gift_collections(owner).map(|_| ())
-    }
-
     /// Switch the open gifts list to a collection (`0` = all gifts).
     pub fn select_gift_collection(
         &mut self,
@@ -210,6 +196,120 @@ impl<S: JsonSender> ConnectDriver<S> {
         self.fetch_received_gifts_page(false).map(Some)
     }
 
+    /// Ask for the open gifts list sorted and filtered another way.
+    pub fn set_gift_filter(
+        &mut self,
+        filter: crate::premium_hub::GiftFilter,
+    ) -> Result<Option<RequestId>, ConnectSendError> {
+        let received = &mut self.session.payments.hub.received;
+        if received.owner.is_none() {
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        if received.filter == filter {
+            return Ok(None);
+        }
+        received.filter = filter;
+        received.restart();
+        self.fetch_received_gifts_page(false).map(Some)
+    }
+
+    /// Open "Add Gifts" of a collection: every gift, to pick from.
+    pub fn begin_gift_pick(&mut self, collection_id: i32) -> Result<RequestId, ConnectSendError> {
+        self.gifts_owner_if_mine()?;
+        if self
+            .session
+            .payments
+            .gifts_manage
+            .collection(collection_id)
+            .is_none()
+        {
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        self.session.payments.hub.received.begin_pick(collection_id);
+        self.fetch_received_gifts_page(false)
+    }
+
+    /// Leave "Add Gifts" without a change.
+    pub fn cancel_gift_pick(&mut self) -> Result<RequestId, ConnectSendError> {
+        self.session.payments.hub.received.end_pick();
+        self.fetch_received_gifts_page(false)
+    }
+
+    /// Put the picked gifts into the collection and take the unpicked out.
+    pub fn save_gift_pick(&mut self) -> Result<(), ConnectSendError> {
+        let owner = self.gifts_owner_if_mine()?;
+        let pick = self
+            .session
+            .payments
+            .hub
+            .received
+            .end_pick()
+            .ok_or(ConnectSendError::InvalidRequest)?;
+        let mut sent = Ok(());
+        for (ids, add) in [(&pick.added, true), (&pick.removed, false)] {
+            if ids.is_empty() || sent.is_err() {
+                continue;
+            }
+            sent = self
+                .send_gift_mutation(
+                    owner,
+                    PaymentsPurpose::ChangeGiftCollection,
+                    None,
+                    |extra, owner| {
+                        rq::change_gift_collection_gifts(extra, owner, pick.collection, ids, add)
+                    },
+                )
+                .map(|_| ());
+        }
+        // The collection, read again once more when the changes land.
+        self.fetch_received_gifts_page(false)?;
+        sent
+    }
+
+    /// A gift dropped on another takes its place: in the open collection,
+    /// or among the pinned ones.
+    pub fn move_gift(&mut self, moved: &str, over: &str) -> Result<RequestId, ConnectSendError> {
+        let collection = self.session.payments.gifts_manage.active_collection;
+        let received = &self.session.payments.hub.received;
+        // `setPinnedGifts` unpins what it does not name.
+        if collection == 0 && received.filter.skips_something() {
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        let rows = &received.rows;
+        let mut order: Vec<String> = if collection == 0 {
+            pinned_ids(rows)
+        } else {
+            rows.iter().map(|gift| gift.id.clone()).collect()
+        };
+        let at = |id: &str| order.iter().position(|known| known == id);
+        let (Some(from), Some(to)) = (at(moved), at(over)) else {
+            return Err(ConnectSendError::InvalidRequest);
+        };
+        if from == to {
+            return Err(ConnectSendError::InvalidRequest);
+        }
+        let id = order.remove(from);
+        order.insert(to.min(order.len()), id);
+        let sent = if collection == 0 {
+            self.mutate_own_gifts(PaymentsPurpose::SetPinnedGifts, |extra, owner| {
+                rq::set_pinned_gifts(extra, owner, &order)
+            })
+        } else {
+            self.mutate_own_gifts(
+                PaymentsPurpose::ReorderGiftCollectionGifts,
+                |extra, owner| rq::reorder_gift_collection_gifts(extra, owner, collection, &order),
+            )
+        }?;
+        // Where it was dropped, until the list is read again.
+        self.session.payments.hub.received.rows.sort_by_key(|gift| {
+            order
+                .iter()
+                .position(|id| *id == gift.id)
+                .unwrap_or(usize::MAX)
+        });
+        Ok(sent)
+    }
+
     /// Pin or unpin an upgraded gift (`setPinnedGifts` with the whole order).
     pub fn set_gift_pinned(
         &mut self,
@@ -219,7 +319,7 @@ impl<S: JsonSender> ConnectDriver<S> {
         let gift = self.own_gift(id)?;
         let hub = &self.session.payments.hub;
         let manage = &self.session.payments.gifts_manage;
-        if manage.active_collection != 0 {
+        if manage.active_collection != 0 || hub.received.filter.skips_something() {
             return Err(ConnectSendError::InvalidRequest);
         }
         let current = pinned_ids(&hub.received.rows);
@@ -496,16 +596,11 @@ impl<S: JsonSender> ConnectDriver<S> {
             return Err(ConnectSendError::InvalidRequest);
         }
         let name = name.trim().to_string();
-        let extra = self
-            .mutate_own_gifts(PaymentsPurpose::ChangeGiftCollection, |extra, owner| {
-                rq::create_gift_collection(extra, owner, &name, &[])
-            })?;
-        // The New form is the one its answer closes.
-        self.session
-            .payments
-            .gifts_manage
-            .flow_sent(FlowForm::New, extra);
-        Ok(extra)
+        let owner = self.gifts_owner_if_mine()?;
+        self.mutate_own_gifts(
+            PaymentsPurpose::CreateGiftCollection { owner },
+            |extra, owner| rq::create_gift_collection(extra, owner, &name, &[]),
+        )
     }
 
     pub fn rename_gift_collection(
@@ -519,32 +614,19 @@ impl<S: JsonSender> ConnectDriver<S> {
             return Err(ConnectSendError::InvalidRequest);
         }
         let name = name.trim().to_string();
-        let extra = self
-            .mutate_own_gifts(PaymentsPurpose::ChangeGiftCollection, |extra, owner| {
-                rq::set_gift_collection_name(extra, owner, id, &name)
-            })?;
-        // The Rename form of this collection is the one its answer closes.
-        self.session
-            .payments
-            .gifts_manage
-            .flow_sent(FlowForm::Rename(id), extra);
-        Ok(extra)
+        self.mutate_own_gifts(PaymentsPurpose::ChangeGiftCollection, |extra, owner| {
+            rq::set_gift_collection_name(extra, owner, id, &name)
+        })
     }
 
     pub fn delete_gift_collection(&mut self, id: i32) -> Result<RequestId, ConnectSendError> {
         if self.session.payments.gifts_manage.collection(id).is_none() {
             return Err(ConnectSendError::InvalidRequest);
         }
-        let extra = self
-            .mutate_own_gifts(PaymentsPurpose::DeleteGiftCollection, |extra, owner| {
-                rq::delete_gift_collection(extra, owner, id)
-            })?;
-        // The Delete form of this collection is the one its answer closes.
-        self.session
-            .payments
-            .gifts_manage
-            .flow_sent(FlowForm::Delete(id), extra);
-        Ok(extra)
+        self.mutate_own_gifts(
+            PaymentsPurpose::DeleteGiftCollection { id },
+            |extra, owner| rq::delete_gift_collection(extra, owner, id),
+        )
     }
 
     /// `reorderGiftCollections`: `order` must hold every collection once.
@@ -707,7 +789,8 @@ impl<S: JsonSender> ConnectDriver<S> {
             return Err(ConnectSendError::InvalidRequest);
         }
         let recipient = recipient.ok_or(ConnectSendError::InvalidRequest)?;
-        let with_premium = !recipient.is_self && !recipient.is_channel;
+        let to_self = recipient.is_self;
+        let with_premium = !to_self && !recipient.is_channel;
         let send = &mut self.session.payments.gifts_manage.send;
         // A `sendGift` is out: its answer belongs to this dialog. Reopening
         // for the same recipient shows that stage again; another recipient
@@ -725,10 +808,26 @@ impl<S: JsonSender> ConnectDriver<S> {
         if with_premium {
             self.ask_premium_gift_options();
         }
+        if !to_self {
+            self.ask_my_collectibles("");
+        }
         self.ask_gift_text_limit();
         // The balance arrives with the first Stars history page.
         let _ = self.maybe_fetch_star_transactions();
         Ok(())
+    }
+
+    /// `getOption gift_text_length_max` unless it is known or on its way.
+    pub(in crate::connect) fn ask_gift_text_limit(&mut self) {
+        let purpose = RequestPurpose::GetGiftTextLimit;
+        if self.session.payments.gift_text_length_max.is_some()
+            || self.asked.is_out(&self.session.requests, purpose)
+        {
+            return;
+        }
+        let extra = self.session.request(purpose, None);
+        self.asked.sent(&self.session.requests, purpose, extra);
+        let _ = self.send_json_request(extra, &serde_json::json!({"@type":"getOption","@extra":extra.as_extra(),"name":"gift_text_length_max"}).to_string());
     }
 
     fn ask_send_gifts(&mut self) {
@@ -789,13 +888,18 @@ impl<S: JsonSender> ConnectDriver<S> {
         self.session.payments.gifts_manage.send.close();
     }
 
-    pub fn select_send_gift(&mut self, id: Option<i64>) {
+    pub fn pick_send_gift(&mut self, pick: Option<SendPick>) {
         let send = &mut self.session.payments.gifts_manage.send;
         if send.sending() {
             return;
         }
-        let picked = id.filter(|id| send.gifts().iter().any(|g| g.id == *id));
-        send.select(picked);
+        send.set_pick(pick.filter(|pick| match pick {
+            SendPick::Gift(id) => send.gifts().iter().any(|gift| gift.id == *id),
+            SendPick::Premium(months) => {
+                let mut options = send.premium_options().iter();
+                options.any(|option| option.month_count == *months)
+            }
+        }));
         if send.is_open() {
             send.set_step(SendStep::Idle);
         }

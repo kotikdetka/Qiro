@@ -155,6 +155,16 @@ impl QiroApp {
             .into_any_element()
     }
 
+    /// Qiro settings → Chats: the user's own messages on the right at any
+    /// width, so neither left-column layout may be on.
+    pub(super) fn set_own_messages_right(&mut self, right: bool, cx: &mut Context<Self>) {
+        self.set_appearance(cx, |a| {
+            a.messages_left = !right;
+            a.adaptive_for_wide &= !right;
+        });
+        self.history.invalidate_rows();
+    }
+
     pub(super) fn adaptive_wide_checkbox(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         (self.history.measure.get().layout() == ChatLayout::Wide).then(|| {
             Checkbox::new("appearance-adaptive-wide")

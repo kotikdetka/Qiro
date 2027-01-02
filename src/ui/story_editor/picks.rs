@@ -6,25 +6,28 @@
 use super::paint::new_scene_file;
 use super::{Panel, StoryEditor, TextEdit};
 use crate::ui::app::QiroApp;
-use crate::ui::media_panel::PanelTab;
+use crate::ui::media_panel::{PanelMode, PanelTab};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::*;
 use image::RgbaImage;
 use qiro::lang::{keys, tr};
-use qiro::story_scene::geometry::media_item_width;
+use qiro::story_scene::geometry::{default_item_width, media_item_width};
 use qiro::story_scene::{ImageItem, ItemKind, StickerItem as SceneSticker};
 use qiro::telegram::envelope::StickerItem;
 use std::sync::Arc;
 
 /// Emoji are drawn this many pixels wide.
 const EMOJI_EDGE: f64 = 256.0;
+/// A longer picture is not placed (tdesktop `kMaxImageRatio`).
+const PHOTO_MAX_RATIO: u32 = 4;
 
 impl StoryEditor {
     /// A picture placed as a new item, half the canvas wide at most.
     fn place_picture(&mut self, kind: ItemKind, pixels: &RgbaImage) {
         let (w, h) = pixels.dimensions();
         let aspect = f64::from(h.max(1)) / f64::from(w.max(1));
-        let width = media_item_width(aspect).min(qiro::story_scene::geometry::default_item_width());
+        let width =
+            media_item_width(self.scene.canvas, aspect).min(default_item_width(self.scene.canvas));
         self.add_centered(kind, aspect, width);
         self.trim_cache();
     }
@@ -35,6 +38,20 @@ impl StoryEditor {
         let kind = ItemKind::Image(ImageItem { file: file.clone() });
         self.place_picture(kind, &pixels);
         self.keep_file(file, pixels);
+    }
+
+    /// A photo from the computer. `false` when it is too long to place.
+    pub(in crate::ui) fn place_photo(&mut self, pixels: RgbaImage) -> bool {
+        let (w, h) = pixels.dimensions();
+        if w.min(h) == 0 || w.max(h) > w.min(h) * PHOTO_MAX_RATIO {
+            return false;
+        }
+        let pixels = super::enhance::preview_pixels(&pixels);
+        let file = new_scene_file(&self.work_dir, "photo");
+        let kind = ItemKind::Image(ImageItem { file: file.clone() });
+        self.place_picture(kind, &pixels);
+        self.keep_file(file, pixels);
+        true
     }
 
     /// A sticker's still picture placed as a sticker item.
@@ -56,6 +73,7 @@ fn emoji_pixels(emoji: &str) -> Option<RgbaImage> {
             style: qiro::story_scene::TextStyle::Plain,
             typeface: qiro::story_scene::Typeface::Default,
             align: qiro::story_scene::Alignment::Center,
+            wrap: EMOJI_EDGE * 4.0,
         };
         super::raster::pixmap_to_rgba(&super::text_draw::draw_text(&text, 1.0)?)
     })
@@ -66,9 +84,7 @@ impl QiroApp {
     pub(in crate::ui) fn story_editor_panel_active(&self) -> bool {
         self.story_editor_in_front()
             && self
-                .stories
-                .editor
-                .as_ref()
+                .scene_editor()
                 .is_some_and(|editor| editor.panel == Panel::Media)
             && self.pickers.media_panel.is_open()
             && self.pickers.media_panel.reaction().is_none()
@@ -82,16 +98,33 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) {
         if self.story_editor_panel_active() {
-            if let Some(editor) = self.stories.editor.as_deref_mut() {
+            if let Some(editor) = self.scene_editor_mut() {
                 editor.panel = Panel::None;
             }
             self.close_media_panel(cx);
             return;
         }
-        if let Some(editor) = self.stories.editor.as_deref_mut() {
+        if let Some(editor) = self.scene_editor_mut() {
             editor.panel = Panel::Media;
         }
         self.open_media_panel(tab, cx);
+        self.set_media_panel_mode(PanelMode::Editor);
+        if let Some(live) = self.live.as_mut() {
+            let _ = live.driver.fetch_editor_stickers();
+            let _ = live.driver.load_editor_masks();
+        }
+    }
+
+    /// The editor's panel goes: a pick, a press on the canvas, a text begun
+    /// or ended.
+    pub(in crate::ui) fn close_editor_panel(&mut self, cx: &mut Context<Self>) {
+        if !self.story_editor_panel_active() {
+            return;
+        }
+        if let Some(editor) = self.scene_editor_mut() {
+            editor.panel = Panel::None;
+        }
+        self.close_media_panel(cx);
     }
 
     /// An emoji picked in the panel. `true` when it went to the editor.
@@ -105,9 +138,7 @@ impl QiroApp {
             return false;
         }
         let typing = self
-            .stories
-            .editor
-            .as_ref()
+            .scene_editor()
             .is_some_and(|editor| !matches!(editor.text, TextEdit::None));
         if typing {
             self.stories.editor_text.update(cx, |input, cx| {
@@ -118,7 +149,7 @@ impl QiroApp {
         }
         match emoji_pixels(emoji) {
             Some(pixels) => {
-                if let Some(editor) = self.stories.editor.as_deref_mut() {
+                if let Some(editor) = self.scene_editor_mut() {
                     editor.place_emoji(pixels);
                     editor.panel = Panel::None;
                 }
@@ -168,8 +199,10 @@ impl QiroApp {
             set_hash: 0,
         };
         let format = item.format;
-        let asked = self.stories.composer.id;
-        if let Some(editor) = self.stories.editor.as_deref_mut() {
+        let Some(asked) = self.scene_editor().map(|editor| editor.composer_id) else {
+            return false;
+        };
+        if let Some(editor) = self.scene_editor_mut() {
             editor.panel = Panel::None;
         }
         self.close_media_panel(cx);
@@ -177,9 +210,7 @@ impl QiroApp {
             move || crate::ui::editor_art::sticker_pixels(std::path::Path::new(&path), format),
             move |this, pixels, cx| {
                 let editor = this
-                    .stories
-                    .editor
-                    .as_deref_mut()
+                    .scene_editor_mut()
                     .filter(|editor| editor.composer_id == asked);
                 match (editor, pixels) {
                     (Some(editor), Some(pixels)) => editor.place_sticker(sticker, pixels),

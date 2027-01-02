@@ -8,8 +8,7 @@
 use super::text_draw::{AUTO_SHRINK_HEIGHT, DEFAULT_FONT_DIVISOR, MIN_FONT_DIVISOR, text_size};
 use super::{StoryEditor, TextEdit};
 use qiro::story_scene::{
-    Alignment, CANVAS_HEIGHT, CANVAS_WIDTH, EntryNumber, Item, ItemKind, Placement, Rgba, TextItem,
-    TextStyle, Typeface,
+    Alignment, Canvas, EntryNumber, Item, ItemKind, Placement, Rgba, TextItem, TextStyle, Typeface,
 };
 
 /// What a new text starts with: the last used look (tdesktop
@@ -36,8 +35,8 @@ impl Default for TextPrefs {
     }
 }
 
-fn short_side() -> f64 {
-    CANVAS_WIDTH.min(CANVAS_HEIGHT)
+fn short_side(canvas: Canvas) -> f64 {
+    canvas.w.min(canvas.h)
 }
 
 /// The placement that fits `text` at `center`, turned `rotation`.
@@ -56,15 +55,17 @@ impl StoryEditor {
         self.enter_paint();
         self.selection.clear();
         let prefs = self.text_prefs;
+        let canvas = self.scene.canvas;
         let item = TextItem {
             text: String::new(),
             color: prefs.color,
-            font_size: (prefs.size_ratio * short_side()).max(1.0),
+            font_size: (prefs.size_ratio * short_side(canvas)).max(1.0),
             style: prefs.style,
             typeface: prefs.typeface,
             align: prefs.align,
+            wrap: canvas.w,
         };
-        let placement = fitted(&item, (CANVAS_WIDTH / 2.0, CANVAS_HEIGHT / 2.0), 0.0, 0.0);
+        let placement = fitted(&item, (canvas.w / 2.0, canvas.h / 2.0), 0.0, 0.0);
         self.text = TextEdit::Typing {
             target: None,
             item,
@@ -105,10 +106,9 @@ impl StoryEditor {
             return;
         }
         item.text = value.to_owned();
-        let floor = short_side() / MIN_FONT_DIVISOR;
-        while text_size(item).1 > CANVAS_HEIGHT * AUTO_SHRINK_HEIGHT
-            && item.font_size * 0.9 >= floor
-        {
+        let canvas = self.scene.canvas;
+        let floor = short_side(canvas) / MIN_FONT_DIVISOR;
+        while text_size(item).1 > canvas.h * AUTO_SHRINK_HEIGHT && item.font_size * 0.9 >= floor {
             item.font_size *= 0.9;
         }
         *placement = fitted(
@@ -175,7 +175,7 @@ impl StoryEditor {
     fn note_text_prefs(&mut self, item: &TextItem) {
         self.text_prefs = TextPrefs {
             color: item.color,
-            size_ratio: item.font_size / short_side(),
+            size_ratio: item.font_size / short_side(self.scene.canvas),
             style: item.style,
             typeface: item.typeface,
             align: item.align,
@@ -223,7 +223,7 @@ impl StoryEditor {
         if let TextEdit::Typing { item, .. } = &self.text {
             return TextPrefs {
                 color: item.color,
-                size_ratio: item.font_size / short_side(),
+                size_ratio: item.font_size / short_side(self.scene.canvas),
                 style: item.style,
                 typeface: item.typeface,
                 align: item.align,
@@ -234,7 +234,7 @@ impl StoryEditor {
             .find_map(|number| match &self.scene.item(number)?.kind {
                 ItemKind::Text(text) => Some(TextPrefs {
                     color: text.color,
-                    size_ratio: text.font_size / short_side(),
+                    size_ratio: text.font_size / short_side(self.scene.canvas),
                     style: text.style,
                     typeface: text.typeface,
                     align: text.align,

@@ -6,11 +6,13 @@
 #![deny(clippy::indexing_slicing)]
 
 use super::*;
+use crate::ui::profile_photo_sources::{PhotoTarget, photo_sources_menu};
 use crate::ui::shell::{DialogKind, QiroShell};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::Input;
+use gpui_kit::component::menu::DropdownMenu as _;
 use gpui_kit::component::*;
 
 /// tdesktop `defaultUserpicButton` size.
@@ -79,45 +81,24 @@ impl QiroApp {
         );
     }
 
-    /// The userpic button: pick an image for the new community.
-    fn choose_new_community_photo(&mut self, cx: &mut Context<Self>) {
-        // The picture belongs to the draft that asked: its name field is the
-        // draft's identity, so another Create box opened meanwhile (its own
-        // name field) takes nothing from this picker.
-        let Some(CommunityBox::Create { draft, .. }) = self.admin.community.flow.open.as_ref()
-        else {
-            return;
-        };
-        let asked_for = draft.name.entity_id();
-        let picker = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: Some(tr(keys::COMMUNITY_CREATE_TITLE).into()),
-        });
-        // A picker answered after an account switch sets nothing.
-        let asked_on = self.session().map(|session| session.account.clone());
-        self.spawn_screen(cx, async move |this, cx| {
-            if let Ok(Ok(Some(paths))) = picker.await
-                && let Some(path) = paths.into_iter().next()
-            {
-                let _ = this.update(cx, |this, cx| {
-                    if this.session().map(|session| &session.account) != asked_on.as_ref() {
-                        return;
-                    }
-                    if !qiro::profile_forms::is_profile_photo_file(&path) {
-                        this.set_note(StatusNote::silent(tr(keys::Q_PEOPLE_CHOOSE_A_JPEG_PNG_OR)));
-                    } else if let Some(CommunityBox::Create { draft, .. }) =
-                        this.admin.community.flow.open.as_mut()
-                        && draft.name.entity_id() == asked_for
-                    {
-                        draft.photo = Some(path);
-                    }
-                    cx.notify();
-                });
+    /// The Create box whose name field is `name` still shows: the field is
+    /// the draft's identity, so another Create box takes nothing of its.
+    pub(in crate::ui) fn new_community_open(&self, name: EntityId) -> bool {
+        matches!(
+            self.admin.community.flow.open.as_ref(),
+            Some(CommunityBox::Create { draft, .. }) if draft.name.entity_id() == name
+        )
+    }
+
+    /// The cropped picture of the community being created in that box.
+    pub(in crate::ui) fn take_new_community_photo(&mut self, name: EntityId, path: &str) -> bool {
+        match self.admin.community.flow.open.as_mut() {
+            Some(CommunityBox::Create { draft, .. }) if draft.name.entity_id() == name => {
+                draft.photo = Some(path.into());
+                true
             }
-        })
-        .detach();
+            _ => false,
+        }
     }
 
     /// Next: an empty name stays (tdesktop focuses the field and shakes
@@ -231,7 +212,7 @@ impl QiroApp {
                 this.flush_and_close_community_box(cx)
             });
         app.update(cx, |this, cx| {
-            let dialog = dialog.overlay(true).w(px(420.));
+            let dialog = dialog.overlay(true).w(px(364.));
             let Some(CommunityBox::Create { chat_id, draft, .. }) = &this.admin.community.flow.open
             else {
                 return dialog.on_close(on_close);
@@ -241,19 +222,22 @@ impl QiroApp {
                 Some(path) => super::row::photo_tile(path, USERPIC),
                 None => camera_tile(USERPIC),
             };
-            let userpic = div()
-                .id("community-create-photo")
+            let owner = cx.entity().downgrade();
+            let target = PhotoTarget::NewCommunity(draft.name.entity_id());
+            let userpic = Button::new("community-create-photo")
+                .ghost()
                 .flex_none()
-                .cursor_pointer()
-                .role(Role::Button)
-                .aria_label(tr(keys::COMMUNITY_CREATE_TITLE))
-                .on_click(cx.listener(|this, _, _, cx| this.choose_new_community_photo(cx)))
+                .h_auto()
+                .p_0()
+                .rounded(ButtonRounded::Size(px(16.)))
+                .accessibility_label(tr(keys::COMMUNITY_CREATE_TITLE))
                 .child(super::row::with_cards(
                     tile,
                     USERPIC,
                     cx.theme().background,
                     cx,
-                ));
+                ))
+                .dropdown_menu(move |menu, _, cx| photo_sources_menu(menu, &owner, target, cx));
             let body = div()
                 .flex()
                 .items_center()

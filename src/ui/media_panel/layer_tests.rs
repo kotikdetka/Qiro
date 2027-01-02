@@ -58,7 +58,7 @@ fn custom_cells(app: &QiroApp) -> usize {
     let rows = app.pickers.media_panel.rows.iter();
     let cells = rows.filter_map(|row| match row {
         PanelRow::Cells { cells, .. } => Some(cells),
-        PanelRow::Header { .. } => None,
+        PanelRow::Header { .. } | PanelRow::AddPhoto => None,
     });
     cells
         .flatten()

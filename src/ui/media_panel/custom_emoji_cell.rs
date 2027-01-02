@@ -197,6 +197,7 @@ impl QiroApp {
         id: u64,
         item: StickerItem,
         recent_section: bool,
+        inks: &PanelInks,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let hovered = self.pickers.media_panel.hovered == Some(item.file_id);
@@ -256,7 +257,7 @@ impl QiroApp {
             .justify_center()
             .rounded(px(16.))
             .cursor_pointer()
-            .hover(|style| style.bg(cx.theme().accent))
+            .hover(|style| style.bg(inks.hover))
             .role(gpui_kit::Role::Button)
             .aria_label(tr_with(
                 keys::Q_MEDIA_SEND_STICKER,
@@ -501,6 +502,8 @@ impl QiroApp {
             let sections = self.pickers.media_panel.sections.clone();
             let active = self.pickers.media_panel.active_section;
             let on_backdrop = self.panel_on_backdrop();
+            let in_editor = self.pickers.media_panel.for_editor();
+            let tinted = on_backdrop || in_editor;
             let field = if self.pickers.media_panel.status().is_some() {
                 &self.pickers.status_search_input
             } else if self.pickers.media_panel.reaction().is_some() {
@@ -511,7 +514,7 @@ impl QiroApp {
                 &self.pickers.sticker_search_input
             };
             field.update(cx, |field, _| {
-                field.set_placeholder_color(on_backdrop.then_some(inks.weak));
+                field.set_placeholder_color(tinted.then_some(inks.weak));
             });
             let search = div().px_2().pt_2().child(panel_search_plate(
                 Textarea::new(field)
@@ -532,10 +535,12 @@ impl QiroApp {
             let mut icon_sets = Vec::new();
             let mut icon_files = Vec::new();
             for section in &sections {
-                if let SectionIcon::Set(set_id) = section.icon {
-                    match self.panel_item(StickerSource::Set(set_id), 0) {
-                        None => icon_sets.push(set_id),
-                        Some(item) => icon_files.extend(item.display_file_id()),
+                if let SectionIcon::Set(source) = section.icon {
+                    match (self.panel_item(source, 0), source) {
+                        (Some(item), _) => icon_files.extend(item.display_file_id()),
+                        (None, StickerSource::Set(set_id)) => icon_sets.push(set_id),
+                        // Mask sets load with the tab (`load_editor_masks`).
+                        (None, _) => {}
                     }
                 }
             }
@@ -590,8 +595,8 @@ impl QiroApp {
                         SectionIcon::Glyph(icon) => {
                             Icon::new(icon).size(px(20.)).into_any_element()
                         }
-                        SectionIcon::Set(set_id) => self
-                            .panel_item(StickerSource::Set(set_id), 0)
+                        SectionIcon::Set(source) => self
+                            .panel_item(source, 0)
                             .and_then(|item| self.panel_still(item))
                             .map(|path| {
                                 img(path)
@@ -614,21 +619,26 @@ impl QiroApp {
                         section.label,
                         true,
                         index == active,
+                        if tinted {
+                            inks.hover
+                        } else {
+                            cx.theme().accent
+                        },
                         cx.listener(move |this, _, _, cx| {
                             this.jump_to_panel_section(index, cx);
                         }),
                         cx,
                     )
-                    .when(on_backdrop, |chip| {
+                    .when(tinted, |chip| {
                         chip.rounded(px(16.))
                             .text_color(inks.weak)
                             .when(index == active, |chip| {
                                 chip.bg(inks.chosen).text_color(inks.text)
                             })
-                            .hover(|chip| chip.bg(inks.hover))
                     })
                     .map(|chip| crate::ui::chrome::dropdown::footer_chip(chip, metrics))
-                }));
+                }))
+                .children((tab == PanelTab::Masks).then(|| self.manage_masks_chip(&inks, cx)));
             // On the backdrop the strip stands on top (Telegram Desktop's
             // drop-down selector).
             let (above, below) = if on_backdrop {
@@ -675,30 +685,47 @@ impl QiroApp {
         // A live story comment takes emoji only (tdesktop's video stream
         // field has no sticker or GIF tabs).
         // The send box's caption too (tdesktop `SendFilesBox`).
+        // While a text is typed in the editor too: the emoji go into it.
         let emoji_only = (self.live_story_shown().is_some() && self.story_reply_panel_active())
             || self.text_field_emoji_active()
-            || self.send_box_shown();
+            || self.send_box_shown()
+            || self.scene_text_wants_emoji();
         // The business start page takes a sticker (`Mode::ChatIntro`).
         let sticker_only = self.start_page_sticker_active();
+        let in_editor = self.pickers.media_panel.for_editor();
+        let inks = self.panel_inks(cx);
         // One rounded track across the panel, three equal segments; the
         // shown tab filled with the accent.
         let tabs = super::segment_track(cx.theme())
             .flex_1()
             .min_w_0()
+            .when(in_editor, |track| track.bg(inks.hover))
             .children(
                 [
                     (PanelTab::Emoji, tr(keys::SWITCH_EMOJI)),
                     (PanelTab::Stickers, tr(keys::Q_MEDIA_STICKERS_2)),
                     (PanelTab::Gifs, tr(keys::MEDIA_ANIMATION_TITLE)),
+                    (PanelTab::Masks, tr(keys::SWITCH_MASKS)),
                 ]
                 .into_iter()
                 .filter(|(value, _)| !emoji_only || *value == PanelTab::Emoji)
                 .filter(|(value, _)| !sticker_only || *value == PanelTab::Stickers)
+                .filter(|(value, _)| match value {
+                    PanelTab::Masks => in_editor,
+                    PanelTab::Emoji => !in_editor || emoji_only,
+                    PanelTab::Gifs => !in_editor,
+                    PanelTab::Stickers => true,
+                })
                 .map(|(value, label)| {
-                    super::segment_pill(
+                    super::segment_pill_inked(
                         SharedString::from(format!("panel-tab-{label}")),
                         label.into(),
                         tab == value,
+                        if in_editor {
+                            (inks.weak, inks.text)
+                        } else {
+                            (cx.theme().muted_foreground, cx.theme().foreground)
+                        },
                         cx.theme(),
                     )
                     .flex_1()
@@ -736,6 +763,15 @@ impl QiroApp {
                     .icon(gpui_kit::assets::IconName::X)
                     .ghost()
                     .small()
+                    .when(in_editor, |close| {
+                        close.custom(
+                            ButtonCustomVariant::new(cx)
+                                .foreground(inks.weak)
+                                .hover(inks.hover)
+                                .active(inks.chosen)
+                                .shadow(false),
+                        )
+                    })
                     .tooltip(tr(keys::CLOSE))
                     .accessibility_label(tr(keys::CLOSE))
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -756,12 +792,17 @@ impl QiroApp {
             .flex_col()
             .map(|this| crate::ui::chrome::dropdown::corners(this, metrics))
             // mokaGram's panel has no outline, only its shadow.
-            .glass_or(GlassRole::Panel, cx, |this| {
-                crate::ui::chrome::dropdown::shadow(
-                    this.bg(cx.theme().popover),
-                    metrics,
-                    cx.theme(),
-                )
+            .map(|this| {
+                if in_editor {
+                    return crate::ui::story_editor::on_menu_card(this);
+                }
+                this.glass_or(GlassRole::Panel, cx, |this| {
+                    crate::ui::chrome::dropdown::shadow(
+                        this.bg(cx.theme().popover),
+                        metrics,
+                        cx.theme(),
+                    )
+                })
             })
             .overflow_hidden()
             .child(header)
@@ -803,6 +844,7 @@ pub(in crate::ui) fn section_chip(
     label: SharedString,
     tooltip: bool,
     selected: bool,
+    hover: Hsla,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     cx: &App,
 ) -> Stateful<Div> {
@@ -821,7 +863,7 @@ pub(in crate::ui) fn section_chip(
         .when(selected, |this| {
             this.bg(cx.theme().accent).text_color(cx.theme().primary)
         })
-        .hover(|style| style.bg(cx.theme().accent))
+        .hover(move |style| style.bg(hover))
         .role(gpui_kit::Role::Button)
         .aria_label(label.clone())
         .aria_selected(selected)

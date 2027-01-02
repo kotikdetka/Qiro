@@ -69,18 +69,6 @@ impl PaymentNotice {
     }
 }
 
-/// The notice for a Marketplace purchase answered with its box closed.
-pub(crate) fn boxless_notice(answer: crate::marketplace::BoxlessAnswer) -> PaymentNotice {
-    match answer {
-        crate::marketplace::BoxlessAnswer::Bought(line) => {
-            PaymentNotice::new(NoticeKind::Info, line)
-        }
-        crate::marketplace::BoxlessAnswer::Refused(line) => {
-            PaymentNotice::new(NoticeKind::Error, line)
-        }
-    }
-}
-
 /// The receipt dialog's stage.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub enum ReceiptStage {
@@ -176,7 +164,6 @@ pub struct PaymentsState {
     /// `sendPaymentForm` — the UI takes it on the next poll and opens it
     /// in the OS browser (3-D Secure and similar).
     pub verification_url: Option<PaymentVerification>,
-    pub marketplace_gift: Option<crate::marketplace::GiftPurchase>,
     pub gift_text_length_max: Option<usize>,
     /// TDLib `poll_country_count_max`: countries a poll may be limited to.
     pub poll_countries_max: Option<usize>,
@@ -417,7 +404,6 @@ impl PaymentsState {
             notices: Vec::new(),
             receipt_error: None,
             verification_url: None,
-            marketplace_gift: None,
             gift_text_length_max: None,
             poll_countries_max: None,
             poll_open_period_max: None,

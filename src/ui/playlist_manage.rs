@@ -629,6 +629,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.playback.playlist.remove().is_some(),
         QiroApp::build_remove_playlist_track_dialog,
     )
+    .narrow()
     .close(|app, _, cx| {
             app.playback.playlist.clear_remove();
             cx.notify();

@@ -81,6 +81,17 @@ impl OptimizeStorage<'_> {
             chat_limit,
         }
     }
+
+    /// What is over the limits TDLib's own storage options hold.
+    pub fn by_limits() -> Self {
+        OptimizeStorage {
+            size: -1,
+            ttl: -1,
+            count: -1,
+            immunity_delay: -1,
+            ..Self::everything(0)
+        }
+    }
 }
 
 /// Batch 6: `optimizeStorage` — deletes cached files and returns the

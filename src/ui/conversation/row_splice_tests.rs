@@ -634,7 +634,7 @@ fn a_dissolve_keeps_the_rows_key_until_it_moves_on(cx: &mut TestAppContext) {
         }
         (first, builds)
     };
-    // The message is among the rows, being cut away.
+    // The message's closing gap is among the rows.
     let (rows, builds) = frames_at(&app, vcx, 0.05);
     assert!(rows.is_some(), "the dissolve runs");
     assert_eq!(
@@ -693,9 +693,9 @@ fn only_the_closing_gap_is_remeasured_by_list_index(cx: &mut TestAppContext) {
         })
     };
     let (before, _) = closing(&app, vcx, 0.05);
-    assert!(before.is_empty(), "not while the row is cut away");
+    assert_eq!(before.len(), 1, "the gap closes from the start");
     for _ in 0..3 {
-        let (rows, list_ix) = closing(&app, vcx, 0.6);
+        let (rows, list_ix) = closing(&app, vcx, 0.3);
         let list_ix = list_ix.expect("the ghost's row is among the rows");
         assert_eq!(rows, vec![list_ix], "its list index, every frame");
         assert_ne!(list_ix, 5, "a list index, not the history index");
@@ -723,10 +723,9 @@ fn two_reads_in_one_round_see_the_same_phase(cx: &mut TestAppContext) {
         &[&delete(&[5])],
         Expect::Build,
     );
-    // Shortly before the end of the row phase (1.05s: wipe plus a 0.6s
-    // collapse). The clock set also pins its instant.
+    // Shortly before the end of the row phase (a 0.6s collapse). The clock set also pins its instant.
     let (first, second, later) = app.update(vcx, |app, _| {
-        app.set_vanishing_clock(1.00);
+        app.set_vanishing_clock(0.55);
         let first = app.vanish_rows_hash();
         // Time passes inside the round and crosses the boundary: the
         // pinned instant holds.

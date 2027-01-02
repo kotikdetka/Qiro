@@ -21,7 +21,6 @@
 "qro_rest_got_it" = "Понятно";
 "qro_rest_items_bought" = "Купленные товары";
 "qro_rest_language_links_need_a_signed" = "Для языковых ссылок нужно войти в аккаунт";
-"qro_rest_left_after" = " (осталось {max})";
 "qro_rest_open_gift_link" = "Открыть ссылку на подарок";
 "qro_rest_open_picture_file" = "Открыть файл изображения {name}";
 "qro_rest_picture" = "Изображение";

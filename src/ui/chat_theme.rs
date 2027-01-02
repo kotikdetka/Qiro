@@ -26,7 +26,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use gpui_kit::component::{Theme, ThemeMode};
-use gpui_kit::{App, Rgba, Window};
+use gpui_kit::{App, Hsla, Rgba, Window};
 use qiro::app_theme::PaletteKey as K;
 use std::time::Duration;
 const fn hex(hex: u32) -> Rgba {
@@ -580,10 +580,27 @@ pub fn bg_bubble_incoming() -> Rgba {
 pub fn bg_bubble_incoming_selected() -> Rgba {
     pick(0x2f6fd1, 0xc2dcf2, Some(0x2f6fd1))
 }
-/// A selected outgoing bubble (Qiro night `msgOutBgSelected`).
-#[inline]
-pub fn bg_bubble_outgoing_selected() -> Rgba {
-    pick(0x1f4f9f, 0x1f4f9f, Some(0x1f4f9f))
+/// A selected outgoing bubble (`msgOutBgSelected`): its own `fill`, whatever
+/// the theme, in a clearly deeper shade. A light fill carries dark text, so
+/// it goes down less.
+pub fn bg_bubble_outgoing_selected(fill: Rgba) -> Rgba {
+    let light = super::chrome::luminance(fill.into()) > 0.4;
+    let keep = if light { 0.78 } else { 0.55 };
+    Rgba {
+        r: fill.r * keep,
+        g: fill.g * keep,
+        b: fill.b * keep,
+        a: fill.a,
+    }
+}
+/// Selected text. On an outgoing bubble (`on_outgoing`) the accent would sink
+/// into the fill, so the fill goes deeper there, as in the selected bubble.
+pub fn bg_text_selected(on_outgoing: bool) -> Hsla {
+    if on_outgoing {
+        gpui_kit::black().opacity(0.38)
+    } else {
+        Hsla::from(accent()).opacity(0.35)
+    }
 }
 /// The fill of an unread counter or dot (`dialogsUnreadBg`, grey for muted
 /// chats): deeper than the accent, so the white number reads.
@@ -639,6 +656,22 @@ mod tests {
         let (got, want) = (header_bars_bg(hex(0x212121)), hex(0x181818));
         for (got, want) in [(got.r, want.r), (got.g, want.g), (got.b, want.b)] {
             assert!((got - want).abs() < 1. / 255.);
+        }
+    }
+
+    #[test]
+    fn a_selected_own_bubble_stands_out_on_any_fill() {
+        use super::super::chrome::luminance;
+        for fill in [0x3e88f7, 0x2b5278, 0xe3f2fd, 0xeeffde] {
+            let fill = hex(fill);
+            let (rest, picked) = (
+                luminance(fill.into()),
+                luminance(bg_bubble_outgoing_selected(fill).into()),
+            );
+            assert!(
+                qiro::layout_style::contrast_ratio(rest, picked) > 1.3,
+                "{fill:?}"
+            );
         }
     }
 

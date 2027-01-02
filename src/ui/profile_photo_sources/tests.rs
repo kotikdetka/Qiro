@@ -4,6 +4,7 @@
 use crate::ui::app::QiroApp;
 use crate::ui::dialogs::edit_profile::EditProfileDialog;
 use crate::ui::keybindings::bind_keys;
+use crate::ui::profile_photo_sources::PhotoTarget;
 use crate::ui::screenshot_demo::ScreenshotDemo;
 use crate::ui::shell::{DialogKind, QiroShell};
 use crate::ui::video_editor::EditorTarget;
@@ -42,7 +43,7 @@ fn edit_avatar(app: &Entity<QiroApp>, vcx: &mut VisualTestContext, info: VideoSo
     vcx.update(|window, cx| {
         app.update(cx, |app, cx| {
             app.open_video_editor(
-                EditorTarget::Avatar,
+                EditorTarget::Avatar(PhotoTarget::Profile),
                 std::env::temp_dir().join("qiro-test-avatar.mp4"),
                 None,
                 window,

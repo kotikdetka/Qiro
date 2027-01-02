@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::ui::profile_panels::action_row::ProfilePeer;
+use crate::ui::profile_photo_sources::cover_photo_menu;
 use gpui_kit::TestSupportExt;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::premium_hub::premium_box::StatusOf;
@@ -28,8 +29,17 @@ impl QiroApp {
             .session()
             .and_then(|s| s.chats.get(&chat_id.0))
             .is_some_and(|chat| chat.photo_file_id.is_some());
+        let owner = cx.entity().downgrade();
+        let changes = self.chat_cover_photo(chat_id);
         if !has_photo {
-            return avatar.into_any_element();
+            return match changes {
+                Some(cover) => div()
+                    .id(("info-panel-chat-photo-change", chat_id.0 as u64))
+                    .child(avatar)
+                    .context_menu(move |menu, _, cx| cover_photo_menu(menu, &owner, cover, cx))
+                    .into_any_element(),
+                None => avatar.into_any_element(),
+            };
         }
         div()
             .id(("info-panel-chat-photo-open", chat_id.0 as u64))
@@ -42,6 +52,10 @@ impl QiroApp {
             }))
             .child(avatar)
             .test_support()
+            .context_menu(move |menu, _, cx| match changes {
+                Some(cover) => cover_photo_menu(menu, &owner, cover, cx),
+                None => menu,
+            })
             .into_any_element()
     }
 
@@ -326,13 +340,13 @@ impl QiroApp {
             body = body.child(rows);
         }
         let groups_in_common = info.as_ref().map_or(0, |i| i.extras.groups_in_common);
-        if let Some(section) = self.media_counts_section(
-            groups_in_common,
-            info.as_ref().map_or(0, |i| i.extras.gift_count),
-            cx,
-        ) {
-            body = body.child(section);
-        }
+        let gifts = info.as_ref().map_or(0, |i| i.extras.gift_count);
+        // Yours has its own three rows and no shared media.
+        body = body.children(if is_self {
+            self.own_profile_rows(user_id, gifts, cx)
+        } else {
+            self.media_counts_section(groups_in_common, gifts, cx)
+        });
         body = body.children(self.profile_stories_section(cx));
         // Share, Edit and Delete contact, then Block, one card after the
         // media (tdesktop `ActionsFiller::fillUserActions`); a bot's Report

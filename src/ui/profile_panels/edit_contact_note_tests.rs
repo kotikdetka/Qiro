@@ -199,16 +199,3 @@ fn replacing_a_saving_edit_contact_box_drops_its_wait(cx: &mut TestAppContext) {
         ));
     });
 }
-
-#[test]
-fn a_box_is_found_again_by_its_kind_and_person() {
-    use qiro::profile_forms::PersonalPhotoMode;
-    let photo = |user_id| ProfileDialog::PersonalPhoto {
-        user_id,
-        mode: PersonalPhotoMode::Set,
-        path: None,
-    };
-    assert_eq!(photo(1).owner(), photo(1).owner());
-    assert_ne!(photo(1).owner(), photo(2).owner(), "another person's box");
-    assert_ne!(photo(1).owner(), ProfileDialog::ChangePhone.owner());
-}

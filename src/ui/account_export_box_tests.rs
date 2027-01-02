@@ -166,3 +166,34 @@ fn a_folder_pick_goes_to_the_draft_that_asked(cx: &mut TestAppContext) {
         assert_eq!(draft.settings.dir, picked);
     });
 }
+
+/// The chats' date range: its calendar opens in the same box, a day goes
+/// back to the options, and the draft keeps the day for the export.
+#[gpui_kit::test]
+fn the_chats_get_a_date_range(cx: &mut TestAppContext) {
+    use crate::ui::export_box::{DateField, ExportPage};
+    let (app, _shell, mut vcx) = new_app(cx);
+    app.update(&mut vcx, |app, cx| app.open_account_export(cx));
+    vcx.run_until_parked();
+    vcx.update(|window, _| window.refresh());
+    vcx.run_until_parked();
+    app.update(&mut vcx, |app, cx| {
+        let (page, from, _) = super::AccountExportDraft::range(app).unwrap();
+        *page = ExportPage::Calendar {
+            field: DateField::From,
+            month: qiro::search_filters::YearMonth::of(1_700_000_000),
+        };
+        *from = 1_700_000_000;
+        cx.notify();
+    });
+    vcx.run_until_parked();
+    app.update(&mut vcx, |app, cx| {
+        let (page, from, _) = super::AccountExportDraft::range(app).unwrap();
+        assert!(matches!(page, ExportPage::Calendar { .. }));
+        assert_eq!(*from, 1_700_000_000);
+        *page = ExportPage::Options;
+        cx.notify();
+    });
+    vcx.run_until_parked();
+    assert!(app.read_with(&vcx, |app, _| app.dialogs.account_export.is_options()));
+}

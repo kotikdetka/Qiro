@@ -43,7 +43,7 @@ impl QiroApp {
             let length = input.read(cx).value().trim().chars().count();
             dialog
                 .overlay(true)
-                .w(px(380.))
+                .w(px(320.))
                 .title(shell::dialog_title(tr(keys::STICKERS_BOX_EDIT_NAME_TITLE)))
                 .content(move |content, _, _| {
                     content.child(
@@ -342,7 +342,7 @@ impl QiroApp {
             let body = Rc::new(Cell::new(Some(body)));
             dialog
                 .overlay(true)
-                .w(px(420.))
+                .w(px(364.))
                 .title(shell::dialog_title(kind.create_title()))
                 .content(shell::scrollable_dialog_content(move |content, _, _| {
                     let body = body.take().unwrap_or_else(|| div().into_any_element());
@@ -488,7 +488,7 @@ impl QiroApp {
             let body = Rc::new(Cell::new(Some((cells, gifs))));
             dialog
                 .overlay(true)
-                .w(px(400.))
+                .w(px(364.))
                 .title(shell::dialog_title(title))
                 .content(shell::scrollable_dialog_content(move |content, _, _| {
                     let (cells, gifs) = body.take().unwrap_or_default();

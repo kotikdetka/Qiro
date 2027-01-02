@@ -903,6 +903,34 @@ fn the_first_ready_sets_tdesktops_cache_limits_once() {
 }
 
 #[test]
+fn new_limits_clean_the_cache_at_once_and_ask_for_numbers_only_when_shown() {
+    let mut f = fixture();
+    f.2.sent.lock().unwrap().clear();
+    f.1.set_storage_limits(None, None).unwrap();
+    assert!(requests_of(&f.2, "optimizeStorage").is_empty(), "no limit");
+    f.1.set_storage_limits(Some(1 << 30), None).unwrap();
+    let trim = requests_of(&f.2, "optimizeStorage");
+    assert_eq!(trim.len(), 1);
+    // -1 is "the account's own limit", never "everything".
+    for field in ["size", "ttl", "count", "immunity_delay"] {
+        assert_eq!(trim[0][field], -1, "{field}");
+    }
+    assert!(!f.1.session.settings.storage_clear.is_clearing());
+    let extra = trim[0]["@extra"].as_str().unwrap().to_string();
+    ingest(
+        &mut f.1,
+        &f.4,
+        &f.3,
+        &format!(
+            r#"{{"@type":"storageStatistics","size":"4096","count":1,"by_chat":[],"@extra":"{extra}"}}"#
+        ),
+    );
+    assert!(f.1.session.settings.storage_clear.freed().is_none());
+    assert!(requests_of(&f.2, "getStorageStatistics").is_empty());
+    cleanup(f);
+}
+
+#[test]
 fn limits_tdlib_never_took_are_sent_again_on_the_next_ready() {
     let mut f = fixture();
     assert!(

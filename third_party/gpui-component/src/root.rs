@@ -298,7 +298,12 @@ impl WindowState {
                 closing: active_dialog.closing,
             });
             if !active_dialog.closing && active_dialog.initial_focus_pending.replace(false) {
-                Self::schedule_initial_focus(active_dialog.focus_handle.clone(), window, cx);
+                Self::schedule_initial_focus(
+                    active_dialog.focus_handle.clone(),
+                    active_dialog.previous_focused_handle.clone(),
+                    window,
+                    cx,
+                );
             }
 
             rendered.push((index, dialog));
@@ -378,9 +383,22 @@ impl WindowState {
     /// container still holds focus after that frame, focus moves to its first
     /// tab stop. A control the application focused itself, while opening or
     /// while building the dialog, keeps focus.
-    fn schedule_initial_focus(container: FocusHandle, window: &mut Window, cx: &mut App) {
+    fn schedule_initial_focus(
+        container: FocusHandle,
+        chosen: Option<WeakFocusHandle>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         window.defer(cx, move |window, cx| {
             if !container.is_focused(window) {
+                return;
+            }
+            // The opener focused one of the dialog's own fields before the
+            // dialog was mounted: that field keeps the focus.
+            if let Some(chosen) = chosen.and_then(|handle| handle.upgrade())
+                && container.contains(&chosen, window)
+            {
+                chosen.focus(window, cx);
                 return;
             }
             // The container comes before its children in the tab order, so the

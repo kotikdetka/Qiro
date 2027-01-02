@@ -205,17 +205,22 @@ impl ComposerAttachment {
     /// sent: it is a GIF and goes alone (one file, separate messages, or a
     /// video whose sound was taken out, which leaves the album).
     pub fn sends_as_animation(&self, tray_len: usize, grouped: bool) -> bool {
-        self.extras.is_gif() && (tray_len == 1 || !grouped || self.extras.sound_removed())
+        self.extras.is_gif() && (tray_len == 1 || !grouped || self.goes_alone())
+    }
+
+    /// An animation that is never part of an album: a `.gif` file, or a
+    /// video whose sound was taken out.
+    fn goes_alone(&self) -> bool {
+        self.extras.sound_removed() || (self.extras.is_gif() && is_gif_path(&self.path))
     }
 
     /// The album this attachment can share (tdesktop `GroupTypeForFile`):
     /// photos and videos, files, or audio files, which TDLib does not mix
-    /// with other files. `None` goes alone: a video note, and a video
-    /// turned into a GIF.
+    /// with other files. `None` goes alone: a video note and a GIF.
     fn album_type(&self) -> Option<AlbumType> {
         match self.kind {
             AttachmentKind::VideoNote => None,
-            _ if self.extras.sound_removed() => None,
+            _ if self.goes_alone() => None,
             AttachmentKind::Photo | AttachmentKind::Video => Some(AlbumType::PhotoVideo),
             AttachmentKind::Document if is_audio_path(&self.path) => Some(AlbumType::Music),
             AttachmentKind::Document => Some(AlbumType::File),
@@ -268,41 +273,17 @@ impl ComposerAttachment {
             return Ok(0);
         }
         let as_files = Self::sends_as_files(list);
-        // A lone `.gif` goes out as a GIF (an animation, with a caption
-        // like any media); next to other files it stays a file.
-        let gif_alone =
-            list.is_empty() && paths.len() == 1 && paths.first().is_some_and(|p| is_gif_path(p));
         let planned: Vec<(PathBuf, AttachmentKind)> = paths
             .iter()
             .map(|path| {
-                let kind = if gif_alone {
-                    AttachmentKind::Video
-                } else {
-                    media_kind_for(path)
-                        .filter(|_| !as_files)
-                        .unwrap_or(AttachmentKind::Document)
-                };
+                let kind = media_kind_for(path)
+                    .or(is_gif_path(path).then_some(AttachmentKind::Video))
+                    .filter(|_| !as_files)
+                    .unwrap_or(AttachmentKind::Document);
                 (path.clone(), kind)
             })
             .collect();
-        let had_gif = list
-            .iter()
-            .any(|att| is_gif_path(&att.path) && att.extras.is_gif());
-        let added = Self::append_planned(list, &planned)?;
-        if gif_alone && let Some(first) = list.first_mut() {
-            first.extras.set_gif(true);
-        }
-        if had_gif {
-            // An animated `.gif` file is only sent alone: next to other files it is a file.
-            for att in list
-                .iter_mut()
-                .filter(|att| is_gif_path(&att.path) && att.extras.is_gif())
-            {
-                att.kind = AttachmentKind::Document;
-                att.extras.set_gif(false);
-            }
-        }
-        Ok(added)
+        Self::append_planned(list, &planned)
     }
 
     /// Append files whose kind was already chosen, for example by the drop
@@ -333,13 +314,16 @@ impl ComposerAttachment {
             .and_then(|n| n.to_str())
             .unwrap_or("file")
             .to_string();
+        let mut extras = AttachmentExtras::default();
+        // A `.gif` file is an animation, with a caption like any media.
+        extras.set_gif(kind == AttachmentKind::Video && is_gif_path(&path));
         Some(Self {
             id: AttachmentId::fresh(),
             path,
             kind,
             file_name,
             spoiler: false,
-            extras: AttachmentExtras::default(),
+            extras,
         })
     }
 
@@ -570,7 +554,7 @@ mod tests {
     }
 
     #[test]
-    fn a_lone_gif_is_a_gif_and_loses_that_next_to_other_files() {
+    fn a_gif_file_is_a_gif_alone_and_next_to_other_files() {
         let root = scratch("gif-drop");
         let (gif, photo) = (root.join("fun.gif"), root.join("a.png"));
         for path in [&gif, &photo] {
@@ -588,16 +572,18 @@ mod tests {
         ComposerAttachment::set_send_as_files(&mut list, false);
         assert_eq!(list[0].kind, AttachmentKind::Video);
         assert!(list[0].extras.is_gif());
-        // Another file turns the GIF into a file; the photo stays a photo.
+        // Next to other files it is still a GIF, in a message of its own.
         ComposerAttachment::append_dropped_files(&mut list, std::slice::from_ref(&photo)).unwrap();
         let kinds: Vec<_> = list.iter().map(|att| att.kind).collect();
-        assert_eq!(kinds, [AttachmentKind::Document, AttachmentKind::Photo]);
-        assert!(list.iter().all(|att| !att.extras.is_gif()));
-        // Dropped together with a photo, it is a file too.
+        assert_eq!(kinds, [AttachmentKind::Video, AttachmentKind::Photo]);
+        assert!(list[0].sends_as_animation(2, true));
+        assert_eq!(ComposerAttachment::split_for_send(&list, true).len(), 2);
+        // Dropped together with a photo too.
         let mut both = Vec::new();
         ComposerAttachment::append_dropped_files(&mut both, &[gif, photo]).unwrap();
         let kinds: Vec<_> = both.iter().map(|att| att.kind).collect();
-        assert_eq!(kinds, [AttachmentKind::Document, AttachmentKind::Photo]);
+        assert_eq!(kinds, [AttachmentKind::Video, AttachmentKind::Photo]);
+        assert!(both[0].extras.is_gif());
         let _ = fs::remove_dir_all(&root);
     }
 

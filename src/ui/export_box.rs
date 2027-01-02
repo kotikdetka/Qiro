@@ -20,7 +20,8 @@ use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use qiro::export::settings::{
-    SIZE_STEPS, date_label, size_index_for, size_limit_by_index, size_limit_label,
+    SIZE_STEPS, date_label, end_range, size_index_for, size_limit_by_index, size_limit_label,
+    start_range,
 };
 use qiro::export::{ExportFormat, ExportSettings, MediaKind};
 use qiro::ids::ChatId;
@@ -71,10 +72,166 @@ pub(super) struct ChatExportDraft {
     folder: FolderPick,
 }
 
+impl ChatExportDraft {
+    /// The page and the date range of the draft on screen.
+    fn range(app: &mut QiroApp) -> Option<(&mut ExportPage, &mut i64, &mut i64)> {
+        let draft = app.dialogs.chat_export.draft_mut()?;
+        Some((
+            &mut draft.page,
+            &mut draft.settings.from,
+            &mut draft.settings.till,
+        ))
+    }
+}
+
 pub(super) fn default_folder() -> PathBuf {
     qiro::file_prefs::configured_download_dir()
         .or_else(|| directories::UserDirs::new().and_then(|d| d.download_dir().map(PathBuf::from)))
         .unwrap_or_else(std::env::temp_dir)
+}
+
+/// Where a box keeps its page and the two ends of its range; `None` once
+/// the box is gone.
+type RangeOf = fn(&mut QiroApp) -> Option<(&mut ExportPage, &mut i64, &mut i64)>;
+
+/// The day a row or the calendar shows for one end (`till` is exclusive).
+fn shown_day(field: DateField, (from, till): (i64, i64)) -> Option<i64> {
+    let at = match field {
+        DateField::From => from,
+        DateField::Till => till - 1,
+    };
+    (at > 0).then_some(at)
+}
+
+/// One end of the export's date range: its day, and a way to drop it.
+pub(super) fn date_row(
+    id: &'static str,
+    field: DateField,
+    range: (i64, i64),
+    of: RangeOf,
+    cx: &Context<QiroApp>,
+) -> Div {
+    let (label, empty) = match field {
+        DateField::From => (tr(keys::Q_OPS_FROM), tr(keys::Q_OPS_BEGINNING)),
+        DateField::Till => (tr(keys::Q_OPS_TO), tr(keys::Q_OPS_NOW)),
+    };
+    let shown = shown_day(field, range);
+    div()
+        .flex()
+        .items_center()
+        .gap_2()
+        .child(
+            div()
+                .w(px(48.))
+                .text_sm()
+                .text_color(cx.theme().muted_foreground)
+                .child(label),
+        )
+        .child(
+            Button::new((SharedString::from(format!("{id}-date")), field as usize))
+                .label(shown.map_or_else(|| empty.to_string(), date_label))
+                .outline()
+                .small()
+                .accessibility_label(tr_with(
+                    keys::Q_OPS_CHOOSE_THE_DATE,
+                    &[("to_lowercase", &label.to_lowercase())],
+                ))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some((page, from, till)) = of(this) {
+                        let shown = shown_day(field, (*from, *till));
+                        *page = ExportPage::Calendar {
+                            field,
+                            month: YearMonth::of(shown.unwrap_or_else(now_unix)),
+                        };
+                    }
+                    cx.notify();
+                })),
+        )
+        .when(shown.is_some(), |row| {
+            row.child(
+                Button::new((
+                    SharedString::from(format!("{id}-date-clear")),
+                    field as usize,
+                ))
+                .label(tr(keys::Q_OPS_CLEAR))
+                .ghost()
+                .small()
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some((_, from, till)) = of(this) {
+                        match field {
+                            DateField::From => *from = 0,
+                            DateField::Till => *till = 0,
+                        }
+                    }
+                    cx.notify();
+                })),
+            )
+        })
+}
+
+/// The month grid for choosing one end of the date range: the box's title,
+/// body and footer while it is open.
+pub(super) fn export_calendar(
+    id: &'static str,
+    field: DateField,
+    month: YearMonth,
+    range: (i64, i64),
+    of: RangeOf,
+    cx: &Context<QiroApp>,
+) -> (String, AnyElement, AnyElement) {
+    let app = cx.entity().downgrade();
+    let by_day = app.clone();
+    let body = MonthCalendar {
+        id: "export-calendar",
+        month,
+        chosen: shown_day(field, range).map(local_day_number),
+        marked: Default::default(),
+        days: super::month_calendar::past_days(),
+        on_month: Rc::new(move |month, _, cx| {
+            let _ = app.update(cx, |this, cx| {
+                if let Some((page, ..)) = of(this) {
+                    *page = ExportPage::Calendar { field, month };
+                }
+                cx.notify();
+            });
+        }),
+        on_day: Rc::new(move |day, _, cx| {
+            let _ = by_day.update(cx, |this, cx| {
+                if let Some((page, from, till)) = of(this) {
+                    match field {
+                        DateField::From => start_range(from, till, day),
+                        DateField::Till => end_range(from, till, day),
+                    }
+                    *page = ExportPage::Options;
+                }
+                cx.notify();
+            });
+        }),
+        on_title: None,
+        selecting: None,
+    };
+    // The calendar has its own side margins.
+    let body = div().mx_auto().child(body);
+    let footer = div().flex().justify_end().child(
+        Button::new(SharedString::from(format!("{id}-calendar-back")))
+            .label(tr(keys::Q_OPS_BACK))
+            .ghost()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if let Some((page, ..)) = of(this) {
+                    *page = ExportPage::Options;
+                }
+                cx.notify();
+            })),
+    );
+    let title = match field {
+        DateField::From => tr(keys::Q_OPS_EXPORT_FROM),
+        DateField::Till => tr(keys::Q_OPS_EXPORT_UNTIL),
+    };
+    (
+        title.into(),
+        body.into_any_element(),
+        footer.into_any_element(),
+    )
 }
 
 impl QiroApp {
@@ -204,7 +361,15 @@ impl QiroApp {
             };
             let (title, body, footer) = match draft.page {
                 ExportPage::Calendar { field, month } => {
-                    this.chat_export_calendar(&draft, field, month, cx)
+                    let range = (draft.settings.from, draft.settings.till);
+                    export_calendar(
+                        "chat-export",
+                        field,
+                        month,
+                        range,
+                        ChatExportDraft::range,
+                        cx,
+                    )
                 }
                 ExportPage::Options => this.chat_export_options(&draft, cx),
             };
@@ -277,66 +442,6 @@ impl QiroApp {
                 }
                 cx.notify();
             }));
-        let date_row = |field: DateField, label: &'static str, value: i64, empty: &'static str| {
-            let text = if value > 0 {
-                date_label(if field == DateField::Till {
-                    value - 1
-                } else {
-                    value
-                })
-            } else {
-                empty.to_string()
-            };
-            div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .child(div().w(px(48.)).text_sm().text_color(muted).child(label))
-                .child(
-                    Button::new(("chat-export-date", field as usize))
-                        .label(text)
-                        .outline()
-                        .small()
-                        .accessibility_label(tr_with(
-                            keys::Q_OPS_CHOOSE_THE_DATE,
-                            &[("to_lowercase", &(label.to_lowercase()).to_string())],
-                        ))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            if let Some(draft) = this.dialogs.chat_export.draft_mut() {
-                                let shown = match field {
-                                    DateField::From => draft.settings.from,
-                                    DateField::Till => draft.settings.till - 1,
-                                };
-                                draft.page = ExportPage::Calendar {
-                                    field,
-                                    month: YearMonth::of(if shown > 0 {
-                                        shown
-                                    } else {
-                                        now_unix()
-                                    }),
-                                };
-                            }
-                            cx.notify();
-                        })),
-                )
-                .when(value > 0, |row| {
-                    row.child(
-                        Button::new(("chat-export-date-clear", field as usize))
-                            .label(tr(keys::Q_OPS_CLEAR))
-                            .ghost()
-                            .small()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if let Some(draft) = this.dialogs.chat_export.draft_mut() {
-                                    match field {
-                                        DateField::From => draft.settings.from = 0,
-                                        DateField::Till => draft.settings.till = 0,
-                                    }
-                                }
-                                cx.notify();
-                            })),
-                    )
-                })
-        };
         let only_mine = div()
             .flex()
             .items_center()
@@ -395,18 +500,15 @@ impl QiroApp {
             .child(heading(tr(keys::Q_OPS_FOLDER)))
             .child(folder)
             .child(heading(tr(keys::Q_OPS_PERIOD)))
-            .child(date_row(
-                DateField::From,
-                tr(keys::Q_OPS_FROM),
-                settings.from,
-                tr(keys::Q_OPS_BEGINNING),
-            ))
-            .child(date_row(
-                DateField::Till,
-                tr(keys::Q_OPS_TO),
-                settings.till,
-                tr(keys::Q_OPS_NOW),
-            ))
+            .children([DateField::From, DateField::Till].map(|field| {
+                date_row(
+                    "chat-export",
+                    field,
+                    (settings.from, settings.till),
+                    ChatExportDraft::range,
+                    cx,
+                )
+            }))
             .child(only_mine);
         if let Some(error) = &draft.error {
             body = body.child(
@@ -441,73 +543,6 @@ impl QiroApp {
             );
         (
             tr(keys::PROFILE_EXPORT_CHAT).into(),
-            body.into_any_element(),
-            footer.into_any_element(),
-        )
-    }
-
-    /// The month grid for choosing one end of the date range.
-    fn chat_export_calendar(
-        &self,
-        draft: &ChatExportDraft,
-        field: DateField,
-        month: YearMonth,
-        cx: &mut Context<Self>,
-    ) -> (String, AnyElement, AnyElement) {
-        let selected = match field {
-            DateField::From => draft.settings.from,
-            DateField::Till => draft.settings.till - 1,
-        };
-        let app = cx.entity().downgrade();
-        let by_day = app.clone();
-        let body = MonthCalendar {
-            id: "chat-export-calendar",
-            month,
-            chosen: (selected > 0).then(|| local_day_number(selected)),
-            marked: Default::default(),
-            days: super::month_calendar::past_days(),
-            on_month: Rc::new(move |month, _, cx| {
-                let _ = app.update(cx, |this, cx| {
-                    if let Some(draft) = this.dialogs.chat_export.draft_mut() {
-                        draft.page = ExportPage::Calendar { field, month };
-                    }
-                    cx.notify();
-                });
-            }),
-            on_day: Rc::new(move |day, _, cx| {
-                let _ = by_day.update(cx, |this, cx| {
-                    if let Some(draft) = this.dialogs.chat_export.draft_mut() {
-                        match field {
-                            DateField::From => draft.settings.set_from_day(day),
-                            DateField::Till => draft.settings.set_till_day(day),
-                        }
-                        draft.page = ExportPage::Options;
-                    }
-                    cx.notify();
-                });
-            }),
-            on_title: None,
-            selecting: None,
-        };
-        // The calendar has its own side margins.
-        let body = div().mx_auto().child(body);
-        let footer = div().flex().justify_end().child(
-            Button::new("chat-export-calendar-back")
-                .label(tr(keys::Q_OPS_BACK))
-                .ghost()
-                .on_click(cx.listener(|this, _, _, cx| {
-                    if let Some(draft) = this.dialogs.chat_export.draft_mut() {
-                        draft.page = ExportPage::Options;
-                    }
-                    cx.notify();
-                })),
-        );
-        let title = match field {
-            DateField::From => tr(keys::Q_OPS_EXPORT_FROM),
-            DateField::Till => tr(keys::Q_OPS_EXPORT_UNTIL),
-        };
-        (
-            title.into(),
             body.into_any_element(),
             footer.into_any_element(),
         )

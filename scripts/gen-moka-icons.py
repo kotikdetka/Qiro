@@ -97,6 +97,9 @@ PREFER = {
     "rotate-ccw": "stock/Resources/icons/menu/restore.png",
     "rotate-ccw-clock": "stock/Resources/icons/menu/reschedule.png",
     "star-off": "stock/Resources/icons/menu/unfavorite.png",
+    # Your profile's stories rows; no Lucide name, used by path.
+    "stories-archive": "stock/Resources/icons/info/info_stories_archive.png",
+    "stories-recent": "stock/Resources/icons/info/info_stories_recent.png",
     "upload": "stock/Resources/icons/menu/export_theme.png",
     "shopping-bag": "stock/Resources/icons/menu/shop.png",
     "flip-horizontal-2": "stock/Resources/icons/menu/flip.png",
@@ -107,6 +110,9 @@ PREFER = {
     # The profile's buttons (`infoProfileTopBarAction*`), used by path.
     "profile-more": "stock/Resources/icons/profile/profile_more.png",
     "profile-manage": "stock/Resources/icons/profile/profile_manage.png",
+    # A gift's ⋮ menu (`menuIconNftTakeOff`, `menuIconReplace`), used by path.
+    "nft-takeoff": "stock/Resources/icons/menu/nft_takeoff.png",
+    "input-replace": "stock/Resources/icons/chat/input_replace.png",
     # «/» in the composer (`historyBotCommandStart`).
     "composer-command": "stock/Resources/icons/chat/input_bot_command.png",
 }
@@ -169,6 +175,7 @@ for name, (p, scale, stock) in sorted(chosen.items()):
 
 # The rest of the profile's buttons are vector in tdesktop already.
 VECTOR = {
+    "craft-start": "menu/craft_start",
     "profile-message": "profile/message", "profile-mute": "profile/mute",
     "profile-unmute": "profile/unmute", "profile-call": "profile/call",
     "profile-gift": "profile/gift", "profile-join": "profile/join",

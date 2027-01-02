@@ -55,7 +55,7 @@ impl QiroApp {
         // whichever window's editor is in Stickers mode.
         self.sync_editor_masks();
         // main-only: the story page is the main window's overlay.
-        self.story_page_upkeep(window, cx);
+        self.story_page_upkeep(cx);
         // main-only: the sign-in screen is the main window's.
         self.sync_signin(window, cx);
         // main-only: the sign-in forms are the main window's.

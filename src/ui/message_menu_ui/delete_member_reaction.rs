@@ -103,9 +103,15 @@ impl QiroApp {
                         );
                         if let (true, Some(user_id), Some(live)) =
                             (sent, banned, this.live.as_mut())
-                            && live.driver.ban_chat_member(chat_id, user_id, 0).is_err()
                         {
-                            this.set_note(StatusNote::error(tr(keys::Q_CORE_NOT_CONNECTED)));
+                            let note = match live.driver.ban_chat_member(chat_id, user_id, 0) {
+                                Ok(Some(_)) => {
+                                    crate::ui::undo::restricted_note(chat_id, user_id, true, None)
+                                }
+                                Ok(None) => return,
+                                Err(_) => StatusNote::error(tr(keys::Q_CORE_NOT_CONNECTED)),
+                            };
+                            this.set_note(note);
                         }
                     });
                     true

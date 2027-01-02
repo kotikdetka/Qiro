@@ -6,6 +6,9 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+/// How long an Undo stays (tdesktop `kToastDuration`).
+pub(crate) const UNDO_TIME: Duration = Duration::from_secs(5);
+
 /// How a note is presented.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum NoteKind {
@@ -31,6 +34,8 @@ pub(crate) enum NoteClick {
     /// Put back the emoji status a change replaced (tdesktop's "Emoji
     /// status set. Undo").
     UndoEmojiStatus(qiro::emoji_status_selector::StatusUndo),
+    /// Turn back what was just removed.
+    Undo(super::undo::Undo),
     /// Open this message in its chat ("Video Published. View").
     OpenMessage {
         chat_id: qiro::ids::ChatId,
@@ -41,7 +46,12 @@ pub(crate) enum NoteClick {
 impl NoteClick {
     /// The click undoes a change.
     pub(crate) fn is_undo(&self) -> bool {
-        matches!(self, Self::UndoEmojiStatus(_))
+        matches!(self, Self::UndoEmojiStatus(_) | Self::Undo(_))
+    }
+
+    /// The undo of something not sent yet: its time does not stop.
+    pub(crate) fn is_held(&self) -> bool {
+        matches!(self, Self::Undo(super::undo::Undo::Held(_)))
     }
 }
 
@@ -106,12 +116,13 @@ impl StatusNote {
     }
 
     /// How long the toast stays: failures longer than confirmations.
-    /// An Undo toast stays 5 s (tdesktop `kToastDuration`).
     pub(crate) fn toast_duration(&self) -> Duration {
-        Duration::from_millis(match (self.kind, &self.click) {
-            (NoteKind::Error, _) => 6000,
-            (_, NoteClick::UndoEmojiStatus(_)) => 5000,
-            (NoteKind::Info | NoteKind::Silent, _) => 3000,
+        if self.click.is_undo() {
+            return UNDO_TIME;
+        }
+        Duration::from_millis(match self.kind {
+            NoteKind::Error => 6000,
+            NoteKind::Info | NoteKind::Silent => 3000,
         })
     }
 }

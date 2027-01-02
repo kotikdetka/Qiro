@@ -567,8 +567,8 @@ fn the_later_pick_wins_when_the_earlier_decode_lands_last(cx: &mut TestAppContex
     let shown = app.read_with(vcx, |app, _| {
         app.viewer.photo_editor.as_ref().and_then(|editor| {
             editor
-                .placed
-                .first()
+                .base
+                .as_ref()
                 .map(|(item, _)| item.image.dimensions())
         })
     });

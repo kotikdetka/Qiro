@@ -136,6 +136,34 @@ fn the_profile_screenshot_makes_a_moving_gif(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_click_on_a_used_emoji_takes_it_off(cx: &mut TestAppContext) {
+    use qiro::peer_qr::state::QrAction;
+    use qiro::peer_qr::theme::ThemeEmoji;
+    let (app, _shell, mut vcx) = demo_app("ready-profile-screenshot", cx);
+    let vcx = &mut vcx;
+    frames(vcx);
+    let picks = |app: &Entity<QiroApp>, vcx: &mut VisualTestContext| {
+        app.read_with(vcx, |app, _| {
+            app.peer_qr
+                .open
+                .as_ref()
+                .map(|open| open.state.emoji().to_vec())
+        })
+        .expect("open")
+    };
+    let all = picks(&app, vcx).len();
+    for emoji in ["🌸", "🔥"] {
+        let pick = QrAction::ToggleEmoji(ThemeEmoji::Plain(emoji.into()));
+        app.update(vcx, |app, cx| app.qr_act(pick, cx));
+    }
+    click(vcx, "peer-qr-emoji");
+    let before = picks(&app, vcx);
+    assert!(before.len() > all);
+    click(vcx, "peer-qr-pick-0");
+    assert_eq!(picks(&app, vcx), before[1..], "the first one went");
+}
+
+#[gpui_kit::test]
 fn the_demo_opens_your_own_box_with_colors_and_emoji(cx: &mut TestAppContext) {
     let (app, shell, mut vcx) = new_app(cx);
     let vcx = &mut vcx;
@@ -650,7 +678,7 @@ fn a_share_finishing_in_a_reopened_box_is_dropped(cx: &mut TestAppContext) {
     });
     frames(vcx);
     app.read_with(vcx, |app, _| {
-        assert_eq!(app.share.link_text, None, "the new box shared nothing");
+        assert_eq!(app.share.choosing, None, "the new box shared nothing");
         let open = app.peer_qr.open.as_ref().expect("the new box");
         assert_eq!(open.share.image(), None);
     });
@@ -691,7 +719,7 @@ fn share_hides_the_box_under_the_chat_chooser_until_cancelled(cx: &mut TestAppCo
     frames(vcx);
     app.read_with(vcx, |app, _| {
         assert_eq!(
-            app.share.link_text.as_deref(),
+            app.share.choosing.as_ref().and_then(|c| c.text()),
             Some("https://t.me/averystone")
         );
         let card = app

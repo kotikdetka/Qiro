@@ -67,7 +67,7 @@ pub(super) struct ProfileModal {
     pub(super) target: InfoPanelTarget,
     /// What the info column showed before the modal took it over: the
     /// modal's close puts it back.
-    previous: Option<InfoPanelTarget>,
+    pub(super) previous: Option<InfoPanelTarget>,
     /// The profiles the modal came through (a group, then its member), the
     /// latest last: Back and Escape return to them.
     back: Vec<InfoPanelTarget>,
@@ -117,6 +117,12 @@ impl QiroApp {
             app.open_profile_modal_target(target, window, cx);
         }) {
             return;
+        }
+        // Your More menu offers Drafts when there are some: read them now.
+        if matches!(target, InfoPanelTarget::User(id)
+            if self.session().and_then(|session| session.my_user_id) == Some(id))
+        {
+            self.has_story_drafts(None);
         }
         let now = Instant::now();
         let mut glide = Glide::settled(0., now, ease_out_circ);
@@ -247,7 +253,10 @@ impl QiroApp {
             return;
         };
         if !self.defer_in_main_window(cx, move |this, window, cx| {
+            // The column shows its page again, with the same way back.
+            let back = std::mem::take(&mut this.dialogs.info_back);
             this.open_info_panel_target(previous, window, cx);
+            this.dialogs.info_back = back;
         }) {
             self.close_info_panel(cx);
         }
@@ -479,7 +488,13 @@ impl QiroApp {
             .id("profile-modal-card")
             .relative()
             .top(px((1. - shown) * RISE))
-            .opacity(shown)
+            // Under the archive's page, which covers it whole, nothing of it
+            // shows along the rounded edge.
+            .opacity(if self.stories.page.is_some() {
+                0.
+            } else {
+                shown
+            })
             .w(px(MODAL_WIDTH.min(
                 f32::from(window.viewport_size().width) - 2. * MODAL_MARGIN,
             )))

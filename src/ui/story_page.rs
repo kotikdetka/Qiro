@@ -1,34 +1,24 @@
-//! Phase 9.7 story-page UI state: the `StoryPage` overlay struct and the
-//! `ReadyStoryAlbums` screenshot-demo seeder. Split out of `ui/mod.rs` per
-//! the file-size directive — `ui/mod.rs` keeps the `QiroApp` field, the
-//! `QiroApp` methods, and the render wiring.
+//! Phase 9.7 story-page UI state: the `StoryPage` overlay struct. Split out
+//! of `ui/mod.rs` per the file-size directive — `ui/mod.rs` keeps the
+//! `QiroApp` field, the `QiroApp` methods, and the render wiring.
 #![deny(clippy::indexing_slicing)]
 
 use super::QiroApp;
-use gpui_kit::AppContext;
-use gpui_kit::component::input::TextareaState;
-use gpui_kit::gpui::{Context, Entity, ScrollHandle, Window};
+use gpui_kit::gpui::{Context, ScrollHandle, Window};
 use qiro::ids::ChatId;
-use qiro::lang::{keys, tr};
 use qiro::story_album_picker::AlbumPicker;
-/// Phase 9.7: the chat story page overlay — the story archive, a new album,
-/// or one album (rename, delete, add/remove/reorder stories) of one chat;
-/// the posted stories and the albums themselves are on the profile
-/// (`profile_stories.rs`). All mutations round-trip through TDLib; the honest
-/// Checking/Sending/Succeeded/Failed states live in
-/// `Session::story_page_ops` and render as the page's status line.
+
+/// A page over the profile: the story archive of one chat, or the stories
+/// to pick for one of its albums. The posted stories and the albums
+/// themselves are on the profile (`profile_stories.rs`). All mutations
+/// round-trip through TDLib; the honest Checking/Sending/Succeeded/Failed
+/// states live in `Session::story_page_ops` and render as the page's status
+/// line.
 pub(crate) struct StoryPage {
     pub(crate) chat_id: ChatId,
-    /// The archive, the new album form, or one opened album and where its delete stands.
-    pub(crate) view: AlbumView,
     /// The mutation the page waits on and what its answer does.
     pub(crate) wait: PageWait,
-    /// "New album" form inputs.
-    pub(crate) new_album_name: Entity<TextareaState>,
-    /// Rename input on the opened album.
-    pub(crate) rename_input: Entity<TextareaState>,
-    /// The story picker (add to an album, or choose a new album's
-    /// stories), while it is open.
+    /// The story picker of an album; the archive shows without it.
     pub(crate) picker: Option<AlbumPicker>,
     /// Scroll of the picker's grid: the next page loads near its end.
     pub(crate) picker_scroll: ScrollHandle,
@@ -41,91 +31,12 @@ pub(crate) struct StoryPage {
     pub(crate) thumbs_asked: crate::ui::scroll_load::Asked,
 }
 
-/// What the story page shows below its header.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum AlbumView {
-    /// The story archive.
-    Archive,
-    /// The "Create a new album" form.
-    New,
-    Album {
-        id: i32,
-        delete: AlbumDelete,
-    },
-}
-
-/// The two-click album delete: the first click arms it, the second sends
-/// it and waits for the answer. Part of the album view, so leaving the view
-/// (back, the picker, an answer) ends the stage and its request with it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum AlbumDelete {
-    Idle,
-    Armed,
-    /// `deleteStoryAlbum` sent: the album view goes once it is deleted.
-    Deleting(qiro::ids::RequestId),
-}
-
-impl AlbumView {
-    pub(crate) fn album(id: i32) -> Self {
-        Self::Album {
-            id,
-            delete: AlbumDelete::Idle,
-        }
-    }
-
-    /// The opened album, if any.
-    pub(crate) fn open_album(self) -> Option<i32> {
-        match self {
-            Self::Archive | Self::New => None,
-            Self::Album { id, .. } => Some(id),
-        }
-    }
-
-    /// Whether the delete of album `album_id` waits for its second click.
-    pub(crate) fn delete_armed(self, album_id: i32) -> bool {
-        matches!(
-            self,
-            Self::Album { id, delete: AlbumDelete::Armed } if id == album_id
-        )
-    }
-
-    /// Something else was pressed: a delete armed before does not carry on
-    /// (one already sent stays until its answer).
-    pub(crate) fn disarm(&mut self) {
-        if let Self::Album { delete, .. } = self
-            && *delete == AlbumDelete::Armed
-        {
-            *delete = AlbumDelete::Idle;
-        }
-    }
-
-    /// The delete request the view waits on.
-    pub(crate) fn deleting(self) -> Option<qiro::ids::RequestId> {
-        match self {
-            Self::Album {
-                delete: AlbumDelete::Deleting(request),
-                ..
-            } => Some(request),
-            _ => None,
-        }
-    }
-
-    /// The delete was sent as `request`.
-    pub(crate) fn delete_sent(&mut self, request: qiro::ids::RequestId) {
-        if let Self::Album { delete, .. } = self {
-            *delete = AlbumDelete::Deleting(request);
-        }
-    }
-}
-
 /// The one mutation of the page still on its way. It ends with its answer:
 /// `Succeeded` runs the follow-up, a failure or a lost call leaves the page
 /// as it was, with the failure on the status line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum PageWait {
     Idle,
-    /// `createStoryAlbum`: the name and the picker go once it is made.
-    Creating(qiro::ids::RequestId),
     /// The picker's adds and removes on album `album_id`.
     SavingPicker {
         album_id: i32,
@@ -142,21 +53,10 @@ pub(crate) enum PageWait {
 }
 
 impl StoryPage {
-    pub(crate) fn new(chat_id: ChatId, window: &mut Window, cx: &mut Context<QiroApp>) -> Self {
-        let mut input = |placeholder: &str| {
-            cx.new(|cx| {
-                TextareaState::new(window, cx)
-                    .placeholder(placeholder)
-                    .auto_grow(1, 1)
-                    .submit_on_enter(false)
-            })
-        };
+    pub(crate) fn new(chat_id: ChatId, _window: &mut Window, _cx: &mut Context<QiroApp>) -> Self {
         Self {
             chat_id,
-            view: AlbumView::Archive,
             wait: PageWait::Idle,
-            new_album_name: input(tr(keys::Q_MEDIA_ALBUM_NAME_1_12_CHARACTERS)),
-            rename_input: input(tr(keys::Q_MEDIA_ALBUM_NAME_1_12_CHARACTERS)),
             picker: None,
             picker_scroll: ScrollHandle::new(),
             archive_scroll: ScrollHandle::new(),

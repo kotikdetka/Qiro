@@ -641,8 +641,8 @@ impl QiroApp {
 }
 
 crate::ui::shell::register_dialogs! {
-    // Lower wins, so this sits after the video editor (5442) and the
-    // photo crop (5444): they show over it and hand the photo back.
+    // Lower wins, so this sits after the video editor (5402) and the
+    // photo crop (5404): they show over it and hand the photo back.
     CreateChat => DialogSpec::new(
         5450,
         |app| app.new_chat_dialog().is_some(),

@@ -1,8 +1,9 @@
 //! Release checks run off the UI thread. One button carries the update
 //! through its steps (`UpdateControl`): Check for updates, Update Qiro,
-//! the download, Restart to update. It sits in Settings and, while there is
-//! an update to act on, in the title bar beside search (`update_pill`). Qiro checks at launch and every few hours, and downloads a
-//! new release without a click; a downloaded update also installs the next
+//! the download, Restart to update. It sits in Settings (About Qiro and
+//! System) and, while there is an update to act on, in the title bar beside
+//! search (`update_pill`). Qiro checks at launch and every hour, and
+//! downloads a new release without a click; a downloaded update also installs the next
 //! time Qiro starts (`update_install::apply_on_start`). Qiro never
 //! restarts itself.
 #![deny(clippy::indexing_slicing)]
@@ -26,7 +27,23 @@ use std::time::Duration;
 const RESTART_GIVE_UP: Duration = Duration::from_secs(30);
 
 /// How often a running Qiro looks for a new release.
-const RECHECK_EVERY: Duration = Duration::from_secs(4 * 60 * 60);
+const RECHECK_EVERY: Duration = Duration::from_secs(60 * 60);
+
+/// After a check that could not reach the release server.
+const RECHECK_FAILED: Duration = Duration::from_secs(5 * 60);
+
+/// After a download that failed. Longer than a check's, because a package
+/// that fails its checksum is downloaded whole again.
+const RECHECK_DOWNLOAD: Duration = Duration::from_secs(30 * 60);
+
+/// When the timer looks again, by what the last try ended in.
+fn recheck_after(state: &UpdateState) -> Duration {
+    match state {
+        UpdateState::Failed(_) => RECHECK_FAILED,
+        UpdateState::DownloadFailed(..) => RECHECK_DOWNLOAD,
+        _ => RECHECK_EVERY,
+    }
+}
 
 impl QiroApp {
     /// "Updated to Qiro X" stays until the user has seen the changelog
@@ -93,7 +110,8 @@ impl QiroApp {
         }
     }
 
-    /// Checks at launch, then every few hours while Qiro runs (tdesktop's
+    /// Checks at launch, then every hour while Qiro runs, sooner after a
+    /// failure (`recheck_after`) (tdesktop's
     /// updater rechecks on a timer too). There is no launch check when the
     /// session opens on "Updated to Qiro X"; a check only starts when
     /// nothing is in flight (`check_for_updates`).
@@ -108,7 +126,9 @@ impl QiroApp {
     /// replacing it (each recheck arms the next) or dropping the app ends
     /// it.
     fn arm_update_recheck(&mut self, cx: &mut Context<Self>) {
-        let timer = cx.background_executor().timer(RECHECK_EVERY);
+        let timer = cx
+            .background_executor()
+            .timer(recheck_after(&self.preferences.update_state));
         self.preferences.update_recheck = Some(cx.spawn(async move |this, cx| {
             timer.await;
             let _ = this.update(cx, |this, cx| {
@@ -122,6 +142,7 @@ impl QiroApp {
     /// can install starts downloading at once.
     pub(super) fn apply_check_result(&mut self, state: UpdateState, cx: &mut Context<Self>) {
         self.preferences.update_state = state;
+        self.arm_update_recheck(cx);
         self.auto_download_update(cx);
         cx.notify();
     }
@@ -163,6 +184,7 @@ impl QiroApp {
         if held {
             self.auto_download_update(cx);
         }
+        self.arm_update_recheck(cx);
         cx.notify();
     }
 
@@ -364,6 +386,7 @@ impl QiroApp {
                         &["system.check_updates"],
                         div()
                             .flex()
+                            .flex_wrap()
                             .gap_2()
                             // While it downloads the status line above says so.
                             .when(
@@ -428,14 +451,16 @@ impl QiroApp {
         }
     }
 
-    /// "View release on GitHub" beside the button, unless the button is
-    /// that link already.
+    /// "View release on GitHub", only for a copy that cannot install the
+    /// release itself, unless the button is that link already.
     fn release_page_button(
         &self,
         control: &UpdateControl,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        if matches!(control, UpdateControl::OpenRelease(_)) {
+        if matches!(control, UpdateControl::OpenRelease(_))
+            || qiro::update_install::self_update_available()
+        {
             return None;
         }
         let url = self.known_release()?.url.clone();
@@ -598,6 +623,9 @@ impl QiroApp {
             .flex_col()
             .gap(px(crate::ui::settings_window::rows::CARD_GAP))
             .child(hero)
+            .children(crate::ui::settings_window::pages::cards([
+                self.update_settings_section(cx)
+            ]))
             .child(group(None, rows))
             .into_any_element()
     }

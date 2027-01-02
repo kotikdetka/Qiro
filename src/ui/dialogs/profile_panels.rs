@@ -121,11 +121,9 @@ pub enum ProfileDialog {
         user_id: i64,
         step: ChatStep,
     },
-    /// Confirm setting, suggesting or resetting a contact's photo.
-    PersonalPhoto {
+    /// Confirm resetting a contact's photo to their own.
+    ResetPhoto {
         user_id: i64,
-        mode: qiro::profile_forms::PersonalPhotoMode,
-        path: Option<String>,
     },
     /// Pick why a profile, group or channel photo (`file_id`) is reported.
     ReportPhoto {
@@ -185,22 +183,6 @@ impl AddBotStep {
             Self::Pick => None,
             Self::Confirm { target, .. } => Some(*target),
         }
-    }
-}
-
-impl ProfileDialog {
-    /// Which box this is, for a continuation that must find its own box
-    /// again: the kind and the person it is about. Two Edit contact boxes
-    /// for different people are different boxes.
-    pub(crate) fn owner(&self) -> (std::mem::Discriminant<Self>, Option<i64>) {
-        let user = match self {
-            Self::EditContact(dialog) => Some(dialog.user_id),
-            Self::ShareContact { user_id, .. } | Self::PersonalPhoto { user_id, .. } => {
-                Some(*user_id)
-            }
-            _ => None,
-        };
-        (std::mem::discriminant(self), user)
     }
 }
 

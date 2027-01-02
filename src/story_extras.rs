@@ -192,7 +192,7 @@ pub fn profile_label(posted: bool) -> &'static str {
     if posted {
         tr(keys::Q_CORE_REMOVE_FROM_PROFILE)
     } else {
-        tr(keys::Q_CORE_POST_TO_PROFILE)
+        tr(keys::MEDIAVIEW_SAVE_TO_PROFILE)
     }
 }
 
@@ -287,7 +287,7 @@ mod tests {
     fn labels_flip() {
         assert_eq!(hide_label(false), "Hide stories");
         assert_eq!(hide_label(true), "Unhide stories");
-        assert_eq!(profile_label(false), "Post to profile");
+        assert_eq!(profile_label(false), "Post to Profile");
         assert_eq!(profile_label(true), "Remove from profile");
     }
 }

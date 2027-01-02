@@ -29,8 +29,8 @@ const TILE: f32 = 96.;
 /// Qiro's profile Gifts grid (`credits.style` `giftBoxGiftSmall`,
 /// `giftBoxGiftRadius`, `giftBoxStickerSize`, `giftBoxUserpicSize`,
 /// `giftBoxGiftSkip`, `giftBoxPadding`): three tiles stretched across.
-const GIFT_TILE_H: f32 = 108.;
-const GIFT_RADIUS: f32 = 16.;
+pub(super) const GIFT_TILE_H: f32 = 108.;
+pub(super) const GIFT_RADIUS: f32 = 16.;
 const GIFT_STICKER: f32 = 80.;
 const GIFT_USERPIC: f32 = 24.;
 const GIFT_GAP: f32 = 12.;
@@ -321,12 +321,7 @@ impl QiroApp {
         cx: &mut Context<Self>,
     ) -> Div {
         let files = &self.session().map(|s| &s.media.files);
-        let base = div()
-            .relative()
-            .size(px(TILE))
-            .flex_none()
-            .rounded_lg()
-            .clip_rounded();
+        let base = div().relative().size(px(TILE)).flex_none().rounded_lg();
         match &item.visual {
             SharedMediaVisual::Story {
                 thumbs,
@@ -347,6 +342,7 @@ impl QiroApp {
                             super::image_budget::Fit::Cover,
                         ))
                         .size(px(TILE))
+                        .rounded_lg()
                         .object_fit(ObjectFit::Cover),
                     ),
                     None => base.flex().items_center().justify_center().child(
@@ -356,76 +352,95 @@ impl QiroApp {
                     ),
                 }
             }
-            SharedMediaVisual::Gift(gift) => {
-                let base = div()
-                    .relative()
-                    .w_full()
-                    .h(px(GIFT_TILE_H))
-                    .rounded(px(GIFT_RADIUS))
-                    .overflow_hidden();
-                let look = self.gift_info_look(&gift.gift, cx);
-                let corners = Corners::all(px(GIFT_RADIUS));
-                let ribbon = look
-                    .as_ref()
-                    .filter(|_| gift.gift.number > 0)
-                    .map(|look| look.ribbon(gift.gift.number, corners));
-                let plate = look
-                    .as_ref()
-                    .map_or(gpui_kit::black().opacity(0.35), |look| rgb(look.ink).into());
-                let backdrop = match look {
-                    Some(look) => base.child(look.layer(Place::Tile, corners)),
-                    None => base.bg(cx.theme().secondary.opacity(0.6)),
-                };
-                // Qiro (`GiftButton::Mode::Minimal`): the sticker alone,
-                // centred, no price; a plain gift shows who sent it in the
-                // corner, a collectible its number, a pinned gift a pin.
-                let sender = (!gift.gift.upgraded && !gift.is_pinned)
-                    .then_some(gift.sender)
-                    .flatten()
-                    .zip(self.session());
-                backdrop
+            SharedMediaVisual::Gift(gift) => self.small_gift_tile(
+                ("shared-media-gift-sticker", index as u64),
+                gift,
+                false,
+                roots,
+                cx,
+            ),
+            SharedMediaVisual::None => base.child(item.label.clone()),
+        }
+    }
+
+    /// A received gift in a list of three to a row (mokaGram's
+    /// `GiftButton::Mode::Minimal`): the sticker alone, no price; a plain
+    /// gift shows who sent it in the corner, a collectible its number, a
+    /// pinned gift a pin, one `hidden` from the profile the crossed eye.
+    pub(super) fn small_gift_tile(
+        &self,
+        sticker_id: (&'static str, u64),
+        gift: &qiro::premium_hub::ReceivedGift,
+        hidden: bool,
+        roots: &[std::path::PathBuf],
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let corners = Corners::all(px(GIFT_RADIUS));
+        let look = self.gift_info_look(&gift.gift, cx);
+        let ribbon = look
+            .as_ref()
+            .filter(|_| gift.gift.number > 0)
+            .map(|look| look.ribbon(gift.gift.number, corners));
+        let plate: Hsla = look
+            .as_ref()
+            .map_or(gpui_kit::black().opacity(0.35), |look| rgb(look.ink).into());
+        let sender = (!gift.gift.upgraded && !gift.is_pinned)
+            .then_some(gift.sender)
+            .flatten()
+            .zip(self.session());
+        let badge = |side: f32, icon: IconName, icon_side: f32| {
+            div()
+                .size(px(side))
+                .rounded_full()
+                .bg(plate)
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(
+                    Icon::new(icon)
+                        .size(px(icon_side))
+                        .text_color(gpui_kit::white()),
+                )
+        };
+        let corner = || div().absolute().top(px(4.)).left(px(4.));
+        let tile = div()
+            .relative()
+            .w_full()
+            .h(px(GIFT_TILE_H))
+            .rounded(px(GIFT_RADIUS))
+            .overflow_hidden()
+            .flex()
+            .items_center()
+            .justify_center();
+        match look {
+            Some(look) => tile.child(look.layer(Place::Tile, corners)),
+            None => tile.bg(cx.theme().secondary.opacity(0.6)),
+        }
+        .child(self.gift_sticker(
+            sticker_id,
+            gift.gift.sticker.as_ref(),
+            GIFT_STICKER,
+            roots,
+            cx,
+        ))
+        .when_some(sender, |tile, (sender, session)| {
+            tile.child(corner().child(gift_sender_avatar(session, sender)))
+        })
+        .children(ribbon)
+        .when(gift.is_pinned, |tile| {
+            tile.child(corner().child(badge(24., IconName::Pin, 14.)))
+        })
+        .when(hidden, |tile| {
+            tile.child(
+                div()
+                    .absolute()
+                    .inset_0()
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(self.gift_sticker(
-                        ("shared-media-gift-sticker", index as u64),
-                        gift.gift.sticker.as_ref(),
-                        GIFT_STICKER,
-                        roots,
-                        cx,
-                    ))
-                    .when_some(sender, |this, (sender, session)| {
-                        this.child(
-                            div()
-                                .absolute()
-                                .top(px(4.))
-                                .left(px(4.))
-                                .child(gift_sender_avatar(session, sender)),
-                        )
-                    })
-                    .children(ribbon)
-                    .when(gift.is_pinned, |this| {
-                        this.child(
-                            div()
-                                .absolute()
-                                .top(px(4.))
-                                .left(px(4.))
-                                .size(px(24.))
-                                .rounded_full()
-                                .bg(plate)
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .child(
-                                    Icon::new(IconName::Pin)
-                                        .size(px(14.))
-                                        .text_color(gpui_kit::white()),
-                                ),
-                        )
-                    })
-            }
-            SharedMediaVisual::None => base.child(item.label.clone()),
-        }
+                    .child(badge(28., IconName::EyeOff, 20.)),
+            )
+        })
     }
 
     pub(super) fn shared_media_load_more(
@@ -519,7 +534,7 @@ impl QiroApp {
                 .role(gpui_kit::Role::Button)
                 .aria_label(label)
                 .on_click(
-                    cx.listener(move |this, _, _, cx| this.open_received_gift(gift.clone(), cx)),
+                    cx.listener(move |this, _, _, cx| this.open_profile_tile(gift.clone(), cx)),
                 )
                 .when_some(glow, |this, color| {
                     // `CreateTopBgGradient`: the backdrop's centre fading out.

@@ -15,3 +15,9 @@ bus or cause a panic. Local, Linux only; nothing leaks.
 
 Verified 2026-12-31: `cargo check` passes on Windows and for Linux (types only,
 with a stub C compiler; nothing was linked or run on Linux).
+
+## 2027-01-02: zbus 5.19.3
+
+RUSTSEC-2026-0752: a deadlock can stop a D-Bus service from answering calls
+(Linux only). `zbus` 5 moves from 5.19.2 to 5.19.3, the oldest fixed version,
+taken on purpose 32 hours after it came out. Nothing else in the lock moves.

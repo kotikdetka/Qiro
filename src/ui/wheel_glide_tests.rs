@@ -101,6 +101,8 @@ struct StripPage {
     page: ScrollHandle,
     strip: ScrollHandle,
     cells: usize,
+    /// What stands over the strip.
+    above: Pixels,
 }
 
 impl Render for StripPage {
@@ -111,6 +113,7 @@ impl Render for StripPage {
             .h(px(400.))
             .overflow_y_scroll()
             .track_scroll(&self.page)
+            .child(div().w_full().h(self.above))
             .child(
                 div()
                     .id("strip")
@@ -130,7 +133,12 @@ fn wheel_over_strip(cx: &mut TestAppContext, cells: usize, delta: ScrollDelta) -
     let (page, strip) = (ScrollHandle::new(), ScrollHandle::new());
     let vcx = open(cx, {
         let (page, strip) = (page.clone(), strip.clone());
-        move || StripPage { page, strip, cells }
+        move || StripPage {
+            page,
+            strip,
+            cells,
+            above: px(0.),
+        }
     });
     wheel(vcx, delta);
     frame(vcx, WHEEL_GLIDE_DURATION);
@@ -149,6 +157,39 @@ fn a_strip_keeps_the_wheel_from_its_page(cx: &mut TestAppContext) {
     let (page, strip) = wheel_over_strip(cx, 1, notch(-3.));
     assert!(page < px(0.), "the page moved: {page:?}");
     assert_eq!(strip, px(0.));
+}
+
+#[gpui_kit::test]
+fn a_strip_sliding_under_the_pointer_leaves_the_wheel_to_the_page(cx: &mut TestAppContext) {
+    let (page, strip) = (ScrollHandle::new(), ScrollHandle::new());
+    let vcx = open(cx, {
+        let (page, strip) = (page.clone(), strip.clone());
+        move || StripPage {
+            page,
+            strip,
+            cells: 10,
+            above: px(110.),
+        }
+    });
+    notch(vcx, -3.);
+    frame(vcx, ms(500));
+    let first = page.offset().y;
+    assert!(
+        first < px(-10.),
+        "the strip is under the pointer: {first:?}"
+    );
+    // The page is still being scrolled: it goes on past the strip.
+    notch(vcx, -1.);
+    frame(vcx, ms(500));
+    let second = page.offset().y;
+    assert!(second < first, "the page went on: {second:?}");
+    assert_eq!(strip.offset().x, px(0.));
+    // Once the wheel rested, the strip under the pointer takes it.
+    frame(vcx, ms(600));
+    notch(vcx, -1.);
+    frame(vcx, ms(500));
+    assert_eq!(page.offset().y, second);
+    assert!(strip.offset().x < px(0.));
 }
 
 #[gpui_kit::test]

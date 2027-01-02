@@ -8,7 +8,7 @@ use super::StoryEditor;
 use super::enhance::apply_edits;
 use super::raster::{Assets, content, draw_placed, pixmap_to_rgba, rgba_to_pixmap, skia};
 use image::RgbaImage;
-use qiro::story_scene::{Background, CANVAS_HEIGHT, CANVAS_WIDTH, Item, MediaEdits, Rect};
+use qiro::story_scene::{Background, Canvas, Item, MediaEdits, Rect};
 use std::sync::Arc;
 use tiny_skia::{
     FilterQuality, GradientStop, LinearGradient, Paint, Pixmap, PixmapPaint, Point, SpreadMode,
@@ -23,6 +23,7 @@ const JPEG_QUALITY: u8 = 90;
 /// Everything the picture is drawn from, owned, so it can be drawn off the
 /// UI thread.
 pub(super) struct ComposeJob {
+    canvas: Canvas,
     photo: Arc<RgbaImage>,
     edits: MediaEdits,
     rect: Rect,
@@ -44,9 +45,10 @@ impl ComposeJob {
 
     /// The story at `width` pixels wide.
     pub(super) fn draw(&self, width: u32) -> Option<RgbaImage> {
-        let scale = width as f32 / CANVAS_WIDTH as f32;
+        let scale = width as f32 / self.canvas.w as f32;
         let edited = apply_edits(&self.photo, &self.edits);
         let pixmap = draw_scene(
+            self.canvas,
             scale,
             &edited,
             self.rect,
@@ -60,6 +62,7 @@ impl ComposeJob {
 
 /// The canvas drawn at `scale` output pixels per canvas pixel.
 fn draw_scene(
+    canvas: Canvas,
     scale: f32,
     photo: &RgbaImage,
     rect: Rect,
@@ -67,8 +70,8 @@ fn draw_scene(
     items: &[Item],
     assets: &Assets,
 ) -> Option<Pixmap> {
-    let width = (CANVAS_WIDTH as f32 * scale).round().max(1.0) as u32;
-    let height = (CANVAS_HEIGHT as f32 * scale).round().max(1.0) as u32;
+    let width = (canvas.w as f32 * scale).round().max(1.0) as u32;
+    let height = (canvas.h as f32 * scale).round().max(1.0) as u32;
     let mut target = Pixmap::new(width, height)?;
     let mut fill = Paint::default();
     if let Some(shader) = LinearGradient::new(
@@ -103,33 +106,70 @@ fn draw_scene(
             None,
         );
     }
+    draw_items(&mut target, items, assets, scale);
+    Some(target)
+}
+
+fn draw_items(target: &mut Pixmap, items: &[Item], assets: &Assets, scale: f32) {
     let to_target = Transform::from_scale(scale, scale);
     for item in items.iter().filter(|item| item.kind.bakes()) {
         if let Some(drawn) = content(item, assets, scale) {
-            draw_placed(&mut target, &drawn, &item.placement, to_target, 1.0);
+            draw_placed(target, &drawn, &item.placement, to_target, 1.0);
         }
     }
-    Some(target)
+}
+
+/// What was painted on a photo, owned, so it can be drawn over the full
+/// picture off the UI thread.
+pub(in crate::ui) struct PaintLayer {
+    canvas: Canvas,
+    items: Vec<Item>,
+    assets: Assets,
+}
+
+impl PaintLayer {
+    pub(in crate::ui) fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+
+    /// The picture with everything painted on it, at the picture's size.
+    pub(in crate::ui) fn draw_over(&self, picture: RgbaImage) -> RgbaImage {
+        if self.is_empty() {
+            return picture;
+        }
+        let scale = picture.width() as f32 / self.canvas.w.max(1.0) as f32;
+        let drawn = rgba_to_pixmap(&picture).and_then(|mut target| {
+            draw_items(&mut target, &self.items, &self.assets, scale);
+            pixmap_to_rgba(&target)
+        });
+        drawn.unwrap_or(picture)
+    }
 }
 
 impl StoryEditor {
     /// What "Next" and Save to File draw.
     pub(super) fn compose_job(&self) -> ComposeJob {
         ComposeJob {
+            canvas: self.scene.canvas,
             photo: self.photo.pixels.clone(),
             edits: self.scene.edits,
             rect: self.media_rect(),
             background: self.scene.background,
-            items: self
-                .scene
-                .items()
-                .into_iter()
-                .map(|(_, item)| item.clone())
-                .collect(),
-            assets: Assets {
-                files: self.assets.files.clone(),
-                stickers: self.assets.stickers.clone(),
-            },
+            items: self.shown_items(),
+            assets: self.assets.clone(),
+        }
+    }
+
+    fn shown_items(&self) -> Vec<Item> {
+        let items = self.scene.items().into_iter();
+        items.map(|(_, item)| item.clone()).collect()
+    }
+
+    pub(in crate::ui) fn paint_layer(&self) -> PaintLayer {
+        PaintLayer {
+            canvas: self.scene.canvas,
+            items: self.shown_items(),
+            assets: self.assets.clone(),
         }
     }
 
@@ -137,18 +177,13 @@ impl StoryEditor {
     /// `scale` (the blur brush samples it at 1).
     pub(super) fn render_canvas(&self, scale: f32) -> Option<Pixmap> {
         let edited = apply_edits(&self.photo.preview, &self.scene.edits);
-        let items: Vec<Item> = self
-            .scene
-            .items()
-            .into_iter()
-            .map(|(_, item)| item.clone())
-            .collect();
         draw_scene(
+            self.scene.canvas,
             scale,
             &edited,
             self.media_rect(),
             self.scene.background,
-            &items,
+            &self.shown_items(),
             &self.assets,
         )
     }

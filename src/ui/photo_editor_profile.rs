@@ -19,6 +19,7 @@ use gpui_kit::component::dialog::Dialog;
 use gpui_kit::*;
 use image::RgbaImage;
 use qiro::lang::{keys, tr};
+use qiro::profile_forms::PersonalPhotoMode;
 use qiro::profile_photo_sources::ChatPhotoInput;
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
@@ -37,14 +38,16 @@ fn ratio_is_bad(width: u32, height: u32) -> bool {
         || u64::from(height) > 10 * u64::from(width)
 }
 
-/// The centered square of the shorter side, in normalized coordinates.
-fn centered_square(width: u32, height: u32) -> CropRect {
+/// The largest centered crop of `ratio` (width over height), in normalized
+/// coordinates.
+fn centered_crop((width, height): (u32, u32), ratio: f32) -> CropRect {
     if width == 0 || height == 0 {
         return CropRect::FULL;
     }
-    let side = width.min(height) as f32;
-    let w = side / width as f32;
-    let h = side / height as f32;
+    // With the height scaled by the ratio, the crop is a square.
+    let (width, height) = (width as f32, height as f32 * ratio);
+    let side = width.min(height);
+    let (w, h) = (side / width, side / height);
     CropRect {
         x: (1.0 - w) / 2.0,
         y: (1.0 - h) / 2.0,
@@ -53,19 +56,20 @@ fn centered_square(width: u32, height: u32) -> CropRect {
     }
 }
 
-/// A corner drag that keeps the crop square in pixels: the opposite
+/// A corner drag that keeps the crop's `ratio` in pixels: the opposite
 /// corner stays put and the side follows the farther of the pointer's two
 /// distances, kept inside the image. Corners as in `CropDrag::Corner`.
-fn square_corner(
+fn ratio_corner(
     crop: CropRect,
     corner: usize,
     (x, y): (f32, f32),
     (width, height): (u32, u32),
+    ratio: f32,
 ) -> CropRect {
     if width == 0 || height == 0 {
         return crop;
     }
-    let (width, height) = (width as f32, height as f32);
+    let (width, height) = (width as f32, height as f32 * ratio);
     let right = matches!(corner, 1 | 2);
     let bottom = matches!(corner, 2 | 3);
     let anchor_x = if right { crop.x } else { crop.x + crop.w };
@@ -124,40 +128,87 @@ fn looks_like_image(path: &Path) -> bool {
 }
 
 impl PhotoEditor {
+    /// The confirming button (tdesktop `EditorData::confirm`).
+    pub(super) fn done_label(&self) -> &'static str {
+        match self.purpose {
+            EditorPurpose::Profile(PhotoTarget::Contact { mode, .. }) => mode.button(),
+            EditorPurpose::Profile(_) => tr(keys::PROFILE_SET_PHOTO_BUTTON),
+            _ => tr(keys::BOX_DONE),
+        }
+    }
+
+    /// Whose photo this sets or suggests, when it is another person's: the
+    /// line over the picture says it.
+    pub(super) fn contact_photo(&self) -> Option<(i64, PersonalPhotoMode)> {
+        match self.purpose {
+            EditorPurpose::Profile(PhotoTarget::Contact { user_id, mode }) => Some((user_id, mode)),
+            _ => None,
+        }
+    }
+
     pub(super) fn is_profile(&self) -> bool {
         matches!(self.purpose, EditorPurpose::Profile(_))
     }
 
-    /// A profile photo keeps its crop square.
-    pub(super) fn square_crop(&self) -> bool {
-        self.is_profile()
+    /// The ratio the crop keeps (a profile photo's is always square).
+    pub(super) fn crop_ratio(&self) -> Option<f32> {
+        self.ratio
     }
 
-    /// The crop the editor opens with (and "Reset" goes back to).
-    pub(super) fn initial_crop(&self) -> CropRect {
-        if self.square_crop() {
-            let (width, height) = self.dimensions();
-            centered_square(width, height)
-        } else {
-            CropRect::FULL
+    /// Keep the crop at `ratio`: the largest centered one. A free crop
+    /// stays where it is.
+    pub(super) fn set_crop_ratio(&mut self, ratio: Option<f32>) {
+        self.ratio = ratio;
+        if let Some(ratio) = ratio {
+            self.crop = centered_crop(self.dimensions(), ratio);
         }
     }
 
-    pub(super) fn square_corner_drag(&self, corner: usize, point: (f32, f32)) -> CropRect {
-        square_corner(self.crop, corner, point, self.dimensions())
+    /// Where a corner drag puts a crop that keeps its ratio.
+    pub(super) fn ratio_corner_drag(&self, corner: usize, point: (f32, f32)) -> Option<CropRect> {
+        let ratio = self.ratio?;
+        Some(ratio_corner(
+            self.crop,
+            corner,
+            point,
+            self.dimensions(),
+            ratio,
+        ))
     }
 }
 
-/// The image on the clipboard, if it holds one (GPUI reads PNG, JPEG,
-/// TIFF and the rest on macOS, the image MIME types on X11 and Wayland, and
-/// the PNG / DIB formats on Windows).
-pub(super) fn clipboard_image(cx: &App) -> Option<Image> {
+/// The picture that was copied last.
+enum CopiedPicture {
+    /// Its pixels: a screenshot, "Copy image" (GPUI reads PNG, JPEG, TIFF
+    /// and the rest on macOS, the image MIME types on X11 and Wayland, and
+    /// the PNG / DIB formats on Windows).
+    Image(Image),
+    /// Its file, copied in the file manager.
+    File(PathBuf),
+}
+
+fn copied_picture(cx: &App) -> Option<CopiedPicture> {
+    let picture_file = |paths: Vec<PathBuf>| match <[PathBuf; 1]>::try_from(paths) {
+        Ok([path]) if looks_like_image(&path) => Some(CopiedPicture::File(path)),
+        _ => None,
+    };
+    if let Some(file) = picture_file(super::clipboard_files::copied_file_paths()) {
+        return Some(file);
+    }
     cx.read_from_clipboard()?
         .into_entries()
         .find_map(|entry| match entry {
-            ClipboardEntry::Image(image) => Some(image),
-            _ => None,
+            ClipboardEntry::Image(image) => Some(CopiedPicture::Image(image)),
+            ClipboardEntry::ExternalPaths(paths) => picture_file(paths.paths().to_vec()),
+            ClipboardEntry::String(text) => {
+                picture_file(super::clipboard_files::paths_from_text(text.text()))
+            }
         })
+}
+
+/// Whether "From clipboard" has a picture to offer.
+pub(super) fn clipboard_holds_picture(cx: &App) -> bool {
+    copied_picture(cx).is_some()
 }
 
 impl QiroApp {
@@ -183,7 +234,7 @@ impl QiroApp {
             };
             let Some(path) = path else {
                 // Cancelled: the sources stop waiting for the pick.
-                let _ = this.update(cx, |this, _| this.end_photo_pick());
+                let _ = this.update(cx, |this, _| this.end_photo_pick(target));
                 return;
             };
             let read = path.clone();
@@ -207,17 +258,24 @@ impl QiroApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(image) = clipboard_image(cx) else {
+        let Some(picture) = copied_picture(cx) else {
             self.photo_target_note(target, tr(keys::BAD_PHOTO), cx);
             return;
         };
         let pick = self.spawn_scoped_in(window, cx, async move |this, cx| {
             let decoded = cx
                 .background_executor()
-                .spawn(async move { decode_image(&image.bytes, None, DecodeSize::FULL) })
+                .spawn(async move {
+                    match picture {
+                        CopiedPicture::Image(image) => {
+                            decode_image(&image.bytes, None, DecodeSize::FULL)
+                        }
+                        CopiedPicture::File(path) => decode_file(&path, DecodeSize::FULL),
+                    }
+                })
                 .await;
             let _ = this.update(cx, |this, cx| {
-                if !this.end_photo_pick() {
+                if !this.end_photo_pick(target) {
                     return;
                 }
                 match decoded {
@@ -239,15 +297,15 @@ impl QiroApp {
     ) {
         // The box or dialog the photo was for closed meanwhile (its sources
         // held the pick, and went with it).
-        if !self.end_photo_pick() {
+        if !self.end_photo_pick(target) {
             return;
         }
         match decoded {
             Ok(pixels) => self.open_profile_photo_crop(target, pixels, cx),
-            Err(_) if looks_like_image(&path) => {
+            Err(_) if looks_like_image(&path) || !target.takes_video() => {
                 self.photo_target_note(target, tr(keys::BAD_PHOTO), cx);
             }
-            Err(_) => self.open_video_editor(EditorTarget::Avatar, path, None, window, cx),
+            Err(_) => self.open_video_editor(EditorTarget::Avatar(target), path, None, window, cx),
         }
     }
 
@@ -264,7 +322,7 @@ impl QiroApp {
             return;
         }
         let mut editor = PhotoEditor::new(EditorPurpose::Profile(target), pixels);
-        editor.crop = editor.initial_crop();
+        editor.set_crop_ratio(Some(1.));
         self.viewer.photo_editor.open(editor);
         cx.notify();
     }
@@ -281,7 +339,7 @@ impl QiroApp {
         let pick = self.run_off_ui_scoped_task(
             move || decode_file(&path, DecodeSize::FULL),
             move |this, decoded, cx| {
-                if !this.end_photo_pick() {
+                if !this.end_photo_pick(target) {
                     return;
                 }
                 match decoded {
@@ -313,7 +371,7 @@ impl QiroApp {
                     edit.photo_note = Some(text.into());
                 }
             }
-            PhotoTarget::Profile => self.set_note(StatusNote::error(text)),
+            _ => self.set_note(StatusNote::error(text)),
         }
         cx.notify();
     }
@@ -343,7 +401,7 @@ impl QiroApp {
                 // The box that asked may have closed while the square
                 // rendered (its sources held this render and went with
                 // it): its photo is not set on whatever opened since.
-                if !this.end_photo_pick() {
+                if !this.end_photo_pick(target) {
                     return;
                 }
                 let Some((saved, preview)) = done else {
@@ -388,17 +446,32 @@ impl QiroApp {
             QiroShell::on_close_kind(app, shell, DialogKind::ProfilePhotoCrop, |this, _, cx| {
                 this.close_photo_editor(cx);
             });
-        let body = app.update(cx, |this, cx| this.photo_editor_overlay_body(cx));
+        let (painting, body) = app.update(cx, |this, cx| {
+            (this.photo_is_painting(), this.photo_editor_overlay_body(cx))
+        });
+        let app = app.clone();
         let body = Rc::new(Cell::new(body));
         dialog
             .overlay(true)
             .close_button(false)
+            // Escape in Paint steps back in it (`story_editor_layer`).
+            .keyboard(!painting)
             .full_window()
             .p_0()
-            .bg(gpui_kit::black())
-            .content(move |content, window, _| {
+            // The editor paints its own backdrop from what lies under it.
+            .bg(gpui_kit::transparent_black())
+            .content(move |content, window, cx| {
                 let height = window.viewport_size().height;
-                let body = body.take().unwrap_or_else(|| div().into_any_element());
+                let body = body
+                    .take()
+                    .or_else(|| {
+                        app.update(cx, |this, cx| {
+                            this.photo_is_painting()
+                                .then(|| this.story_editor_layer(window, cx))
+                                .flatten()
+                        })
+                    })
+                    .unwrap_or_else(|| div().into_any_element());
                 content.child(div().relative().h(height).w_full().child(body))
             })
             .on_close(on_close)
@@ -407,7 +480,7 @@ impl QiroApp {
 
 crate::ui::shell::register_dialogs! {
     ProfilePhotoCrop => DialogSpec::new(
-        5444,
+        5404,
         |app| app.viewer.photo_editor.as_ref().is_some_and(PhotoEditor::is_profile),
         QiroApp::build_profile_photo_crop_dialog,
     )
@@ -422,7 +495,7 @@ mod ui_tests;
 
 #[cfg(test)]
 mod tests {
-    use super::{centered_square, finish_square, looks_like_image, ratio_is_bad, square_corner};
+    use super::{centered_crop, finish_square, looks_like_image, ratio_corner, ratio_is_bad};
     use crate::ui::photo_edit::CropRect;
     use std::path::Path;
 
@@ -432,30 +505,36 @@ mod tests {
 
     #[test]
     fn the_crop_opens_on_the_centered_square() {
-        let crop = centered_square(400, 200);
+        let crop = centered_crop((400, 200), 1.);
         assert!(near(crop.w, 0.5) && near(crop.h, 1.0));
         assert!(near(crop.x, 0.25) && near(crop.y, 0.0));
-        let crop = centered_square(100, 300);
+        let crop = centered_crop((100, 300), 1.);
         assert!(near(crop.w * 100.0, crop.h * 300.0));
+        let crop = centered_crop((400, 200), 16. / 9.);
+        assert!(near(crop.w * 400.0 / (crop.h * 200.0), 16. / 9.));
+        assert!(near(crop.h, 1.0));
     }
 
     #[test]
     fn a_corner_drag_stays_square_and_inside() {
         let (w, h) = (400u32, 200u32);
-        let start = centered_square(w, h);
+        let start = centered_crop((w, h), 1.);
         // Bottom-right pulled far out: limited by the image's height.
-        let crop = square_corner(start, 2, (1.0, 1.0), (w, h));
+        let crop = ratio_corner(start, 2, (1.0, 1.0), (w, h), 1.);
         assert!(near(crop.w * w as f32, crop.h * h as f32));
         assert!(crop.x + crop.w <= 1.0 + 1e-4 && crop.y + crop.h <= 1.0 + 1e-4);
         assert!(near(crop.x, start.x) && near(crop.y, start.y));
         // Top-left pulled in: the bottom-right corner stays put.
-        let crop = square_corner(start, 0, (0.5, 0.5), (w, h));
+        let crop = ratio_corner(start, 0, (0.5, 0.5), (w, h), 1.);
         assert!(near(crop.x + crop.w, start.x + start.w));
         assert!(near(crop.y + crop.h, start.y + start.h));
         assert!(near(crop.w * w as f32, crop.h * h as f32));
         // Never smaller than the minimum side.
-        let crop = square_corner(start, 0, (0.75, 1.0), (w, h));
+        let crop = ratio_corner(start, 0, (0.75, 1.0), (w, h), 1.);
         assert!(crop.h >= CropRect::MIN_SIDE - 1e-4);
+        // Any other ratio is kept the same way.
+        let crop = ratio_corner(CropRect::FULL, 2, (0.5, 0.3), (w, h), 1.5);
+        assert!(near(crop.w * w as f32, crop.h * h as f32 * 1.5));
     }
 
     #[test]

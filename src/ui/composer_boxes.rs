@@ -13,7 +13,7 @@ use gpui_kit::*;
 use qiro::lang::{keys, tr};
 
 /// tdesktop `boxWidth`.
-const BOX_WIDTH: f32 = 380.;
+const BOX_WIDTH: f32 = 320.;
 
 impl QiroApp {
     fn build_composer_link_dialog(

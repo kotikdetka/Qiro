@@ -379,7 +379,7 @@ fn overview(
         .children(tabs.iter().map(|tab| {
             Tab::new().label(match tab {
                 MoneyTab::Transactions => tr(keys::Q_MONEY_TRANSACTIONS),
-                MoneyTab::Collectibles => tr(keys::Q_MONEY_COLLECTIBLES),
+                MoneyTab::Collectibles => tr(keys::GIFT_STARS_TABS_COLLECTIBLES),
             })
         }))
         .selected_index(tabs.iter().position(|tab| *tab == money.tab).unwrap_or(0))

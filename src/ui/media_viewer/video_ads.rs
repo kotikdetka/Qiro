@@ -82,7 +82,11 @@ impl QiroApp {
         self.sync_video_ad(chat_id, before, cx);
     }
 
+    /// Hiding ads in Qiro settings takes the one on screen away too.
     fn shown_video_ad(&self, chat_id: ChatId) -> Option<(VideoAd, i64)> {
+        if qiro::extras::hides_sponsored() {
+            return None;
+        }
         self.session()?
             .video_ad(chat_id)
             .map(|shown| (shown.ad.clone(), shown.shown_ms))

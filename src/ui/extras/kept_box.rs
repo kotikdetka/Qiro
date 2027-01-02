@@ -100,7 +100,12 @@ impl QiroApp {
                     copies
                 }
             };
-            copies.retain(|copy| query.is_empty() || holds(copy, &query));
+            copies.retain(|copy| {
+                (query.is_empty() || holds(copy, &query))
+                    && this
+                        .session()
+                        .is_some_and(|session| session.owns_copy(copy))
+            });
             let more = copies.len() > listed;
             let empty = copies.is_empty();
             let cards: Vec<_> = copies

@@ -100,7 +100,7 @@ fn masks_dialog_requests_mask_lists_and_serializes_changes() {
 }
 
 #[test]
-fn editor_strip_loads_the_first_mask_sets_once() {
+fn the_editor_loads_every_mask_set_once() {
     let (_dir, prepared) = prepared_tmp(&MemorySecretStore::new());
     let sink: Arc<dyn DiagnosticSink> = Arc::new(MemorySink::new());
     let recorder = Arc::new(RecordingSender::new());
@@ -116,10 +116,10 @@ fn editor_strip_loads_the_first_mask_sets_once() {
     driver
         .ingest(copy_and_parse(&answer, &seq, &sink).unwrap())
         .unwrap();
-    // Four sets are loaded for the strip, each asked for once.
-    assert_eq!(count_sent(&recorder, "getStickerSet"), 4);
+    // Every set is loaded for the Masks tab, each asked for once.
+    assert_eq!(count_sent(&recorder, "getStickerSet"), 6);
     driver.load_editor_masks().unwrap();
-    assert_eq!(count_sent(&recorder, "getStickerSet"), 4);
+    assert_eq!(count_sent(&recorder, "getStickerSet"), 6);
 
     driver.release_editor_masks();
     assert!(!driver.session.stickers.masks.strip_wanted());

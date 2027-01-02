@@ -325,7 +325,7 @@ fn size_label(editor: &VideoEditorDialog) -> Option<String> {
     let (bytes, estimate) = match editor.target {
         // A sticker's encoder fits the set's byte cap whatever the clip.
         EditorTarget::Set { .. } => return None,
-        EditorTarget::Avatar => (
+        EditorTarget::Avatar(_) => (
             qiro::profile_photo_video::estimated_size(&editor.edits()),
             true,
         ),

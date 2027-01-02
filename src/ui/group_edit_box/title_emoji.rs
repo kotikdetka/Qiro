@@ -7,16 +7,40 @@ use crate::ui::app::QiroApp;
 use crate::ui::media_panel::{PanelMode, PanelTab};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
+use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::component::{Selectable, Sizable};
 use gpui_kit::*;
 use qiro::lang::{keys, tr};
 
+/// A field of a box that takes emoji from the shared panel.
+enum EmojiField {
+    Name(Entity<InputState>),
+    Text(Entity<TextareaState>),
+}
+
 impl QiroApp {
-    /// The emoji panel is open for the Edit box's name field. Only the
+    /// The field the panel writes to: the gift message's, over the bot
+    /// box's name, over the group box's.
+    fn title_emoji_field(&self) -> Option<EmojiField> {
+        let sends_gift = self
+            .session()
+            .is_some_and(|s| s.payments.gifts_manage.send.pick().is_some());
+        if sends_gift {
+            return Some(EmojiField::Text(self.payments.gift_message_input.clone()));
+        }
+        self.dialogs
+            .bot_edit_dialog
+            .as_ref()
+            .map(|dialog| dialog.name.clone())
+            .or_else(|| self.group_edit_box().map(|edit| edit.title_input.clone()))
+            .map(EmojiField::Name)
+    }
+
+    /// The emoji panel is open for an Edit box's name field. Only the
     /// main window draws the box, so a chat window's panel is never its.
     pub(in crate::ui) fn group_title_emoji_active(&self) -> bool {
         !self.windows.in_window()
-            && self.group_edit_box().is_some()
+            && self.title_emoji_field().is_some()
             && self.pickers.media_panel.for_group_title()
     }
 
@@ -25,14 +49,14 @@ impl QiroApp {
             self.close_group_title_emoji(cx);
             return;
         }
-        if self.group_edit_box().is_none() {
+        if self.title_emoji_field().is_none() {
             return;
         }
         self.open_media_panel(PanelTab::Emoji, cx);
         self.set_media_panel_mode(PanelMode::GroupTitle);
     }
 
-    pub(super) fn close_group_title_emoji(&mut self, cx: &mut Context<Self>) {
+    pub(in crate::ui) fn close_group_title_emoji(&mut self, cx: &mut Context<Self>) {
         if self.group_title_emoji_active() {
             self.close_media_panel(cx);
         }
@@ -48,20 +72,26 @@ impl QiroApp {
         if !self.group_title_emoji_active() {
             return false;
         }
-        let Some(field) = self.group_edit_box().map(|edit| edit.title_input.clone()) else {
+        let Some(field) = self.title_emoji_field() else {
             return false;
         };
-        field.update(cx, |input, cx| {
-            input.replace(emoji.to_string(), window, cx);
-            input.focus(window, cx);
-        });
+        match field {
+            EmojiField::Name(field) => field.update(cx, |input, cx| {
+                input.replace(emoji.to_string(), window, cx);
+                input.focus(window, cx);
+            }),
+            EmojiField::Text(field) => field.update(cx, |input, cx| {
+                input.replace(emoji.to_string(), window, cx);
+                input.focus(window, cx);
+            }),
+        }
         cx.notify();
         true
     }
 
     /// The toggle drawn inside the name field, with the open panel
     /// hanging from its bottom-right corner.
-    pub(super) fn group_title_emoji_toggle(
+    pub(in crate::ui) fn group_title_emoji_toggle(
         &mut self,
         window: &Window,
         cx: &mut Context<Self>,

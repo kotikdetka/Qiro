@@ -142,7 +142,7 @@ impl QiroApp {
             .filter_map(|gift| self.status_cell(gift.model_custom_emoji_id))
             .collect();
         if !collectibles.is_empty() {
-            let label: SharedString = tr(keys::Q_EMOJI_STATUS_COLLECTIBLES).into();
+            let label: SharedString = tr(keys::GIFT_STARS_TABS_COLLECTIBLES).into();
             sections.push(PanelSection {
                 label: label.clone(),
                 icon: SectionIcon::Glyph(IconName::Star),

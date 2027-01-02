@@ -586,7 +586,6 @@ impl QiroApp {
     /// restart fails the status line says so and the poll loop (which
     /// breaks on `live.is_none()`) stops.
     pub(super) fn restart_live_connection(&mut self, cx: &mut Context<Self>) {
-        self.payments.marketplace.forget();
         let account = self.session().map(|session| session.account.clone());
         self.close_screen_client(cx);
         // D2 fix-up: the warning promises "Downloaded media will be

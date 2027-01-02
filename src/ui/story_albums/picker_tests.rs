@@ -10,7 +10,6 @@ use crate::ui::story_page::StoryPage;
 use gpui_kit::component::Root;
 use gpui_kit::{AppContext, Entity, Focusable, TestAppContext, VisualTestContext, px, size};
 use qiro::ids::ChatId;
-use qiro::story_album_picker::AlbumPickerTarget;
 
 fn new_app(cx: &mut TestAppContext) -> (Entity<QiroApp>, VisualTestContext) {
     new_app_with(cx, "ready-chats")
@@ -44,28 +43,23 @@ fn ticking_stories_tracks_the_album_edit(cx: &mut TestAppContext) {
     let vcx = &mut vcx;
     app.update_in(vcx, |app, window, cx| {
         app.stories.page = Some(StoryPage::new(ChatId(1), window, cx));
-        app.open_album_picker(AlbumPickerTarget::Album(3), cx);
+        app.open_album_picker(3, cx);
         app.toggle_picker_story(11, cx);
         app.toggle_picker_story(12, cx);
         app.toggle_picker_story(11, cx);
     });
-    let (count, added) = app.read_with(vcx, |app, _| {
+    let added = app.read_with(vcx, |app, _| {
         let picker = app
             .stories
             .page
             .as_ref()
             .and_then(|page| page.picker.as_ref())
             .expect("the picker is open");
-        (picker.count(), picker.added())
+        picker.added()
     });
-    assert_eq!((count, added), (1, vec![12]));
-    app.update_in(vcx, |app, _, cx| app.close_album_picker(cx));
-    assert!(app.read_with(vcx, |app, _| {
-        app.stories
-            .page
-            .as_ref()
-            .is_some_and(|page| page.picker.is_none())
-    }));
+    assert_eq!(added, vec![12]);
+    app.update_in(vcx, |app, _, cx| app.close_story_page(cx));
+    assert!(app.read_with(vcx, |app, _| { app.stories.page.is_none() }));
 }
 
 #[gpui_kit::test]

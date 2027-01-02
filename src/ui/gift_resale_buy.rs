@@ -115,7 +115,6 @@ impl QiroApp {
     }
 
     pub(super) fn resale_buy_box(&mut self, cx: &mut Context<Self>) -> BoxView {
-        let roots = self.media_display_roots();
         let Some(session) = self.session() else {
             return BoxView::new(tr(keys::Q_REST_BUY), div());
         };
@@ -274,10 +273,9 @@ impl QiroApp {
             // The gift's own card with the price on its button.
             let app = cx.entity();
             let cover = self.gift_cover(
-                Some(gift),
+                gift,
                 gift.model.sticker.as_ref(),
-                String::new(),
-                &roots,
+                super::gift_box_menu::MenuOf::Sale(std::rc::Rc::new(gift.clone())),
                 move |_, window, cx| {
                     app.update(cx, |this, cx| {
                         this.market_back(cx);

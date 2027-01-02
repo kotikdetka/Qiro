@@ -49,7 +49,7 @@ impl DragEntry {
         Self {
             is_dir: path.is_dir(),
             // A GIF goes as media too (tdesktop `DetectNameType`).
-            media: media_kind_for(path).or(is_gif_path(path).then_some(AttachmentKind::Video)),
+            media: sent_as(path),
         }
     }
 }
@@ -190,6 +190,11 @@ pub enum ArchiveSource {
     Files(Vec<PathBuf>),
 }
 
+/// The media `path` goes as; a `.gif` file is an animation.
+fn sent_as(path: &Path) -> Option<AttachmentKind> {
+    media_kind_for(path).or(is_gif_path(path).then_some(AttachmentKind::Video))
+}
+
 /// Resolve a drop on a zone. `paths` are the dropped paths and `folder_files`
 /// the result of [`folder_files_for_sending`] when the drop was a folder
 /// sent as separate files (the caller reads the folder, this stays pure).
@@ -197,12 +202,9 @@ pub fn plan_drop(action: DropAction, paths: &[PathBuf], folder_files: &[PathBuf]
     match action {
         DropAction::AsDocuments => attach_all(paths, |_| AttachmentKind::Document),
         DropAction::AsMedia => {
-            if paths
-                .iter()
-                .all(|path| media_kind_for(path).is_some() || is_gif_path(path))
-            {
+            if paths.iter().all(|path| sent_as(path).is_some()) {
                 attach_all(paths, |path| {
-                    media_kind_for(path).unwrap_or(AttachmentKind::Document)
+                    sent_as(path).unwrap_or(AttachmentKind::Document)
                 })
             } else {
                 DropPlan::Reject(tr(keys::Q_CORE_ONLY_PHOTOS_AND_VIDEOS_CAN_BE_SENT))
@@ -214,12 +216,10 @@ pub fn plan_drop(action: DropAction, paths: &[PathBuf], folder_files: &[PathBuf]
             } else {
                 // Like a plain drop: all-media goes as an album, anything else
                 // as documents (an album cannot mix them).
-                let all_media = folder_files
-                    .iter()
-                    .all(|path| media_kind_for(path).is_some());
+                let all_media = folder_files.iter().all(|path| sent_as(path).is_some());
                 attach_all(folder_files, |path| {
                     if all_media {
-                        media_kind_for(path).unwrap_or(AttachmentKind::Document)
+                        sent_as(path).unwrap_or(AttachmentKind::Document)
                     } else {
                         AttachmentKind::Document
                     }
@@ -317,10 +317,10 @@ mod tests {
         assert_eq!(classify(&[heic]), Some(DragState::PhotoFiles));
         let gif = DragEntry::probe(Path::new("/a/b.gif"));
         assert_eq!(classify(&[gif]), Some(DragState::MediaFiles));
-        assert!(matches!(
+        assert_eq!(
             plan_drop(DropAction::AsMedia, &[PathBuf::from("/a/b.gif")], &[]),
-            DropPlan::Attach(_)
-        ));
+            DropPlan::Attach(vec![(PathBuf::from("/a/b.gif"), AttachmentKind::Video)])
+        );
     }
 
     #[test]

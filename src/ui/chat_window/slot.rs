@@ -201,9 +201,10 @@ impl super::ChatWindows {
     pub(in crate::ui) fn slot_edits_stickers(&self) -> bool {
         self.slots().any(|slot| {
             slot.try_borrow().is_ok_and(|slot| {
-                slot.viewer.photo_editor.as_ref().is_some_and(|editor| {
-                    editor.mode == crate::ui::photo_editor::EditorMode::Stickers
-                })
+                slot.viewer
+                    .photo_editor
+                    .as_ref()
+                    .is_some_and(|editor| editor.is_painting())
             })
         })
     }

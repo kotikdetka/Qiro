@@ -943,6 +943,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.folders.delete_confirm.is_some(),
         QiroApp::build_folder_delete_dialog,
     )
+    .narrow()
     .close(|app, _, cx| {
             app.folders.delete_confirm = None;
             cx.notify();

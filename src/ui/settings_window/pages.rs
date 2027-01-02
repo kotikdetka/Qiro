@@ -14,7 +14,7 @@ use qiro::settings_catalog::Page;
 /// Older settings sections, each with its own heading: one card per
 /// section, as Qiro puts one meaning in one card.
 /// No surface when there is nothing to show (no tray, say).
-pub(super) fn cards(sections: impl IntoIterator<Item = AnyElement>) -> Option<AnyElement> {
+pub(in crate::ui) fn cards(sections: impl IntoIterator<Item = AnyElement>) -> Option<AnyElement> {
     let sections: Vec<AnyElement> = sections.into_iter().collect();
     (!sections.is_empty()).then(|| {
         div()

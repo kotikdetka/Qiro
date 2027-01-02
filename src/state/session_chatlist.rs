@@ -407,7 +407,7 @@ impl Session {
         self.main_order
             .iter()
             .filter_map(|id| self.chats.get(&id.0))
-            .filter(|chat| chat.in_main_list())
+            .filter(|chat| chat.in_main_list() && !self.withheld.hides_chat(chat.id))
             .collect()
     }
 
@@ -417,7 +417,7 @@ impl Session {
         self.archive_order
             .iter()
             .filter_map(|id| self.chats.get(&id.0))
-            .any(|chat| chat.in_archive())
+            .any(|chat| chat.in_archive() && !self.withheld.hides_chat(chat.id))
     }
 
     /// Chats in `chatListArchive`, highest TDLib order first (same as main).
@@ -425,7 +425,7 @@ impl Session {
         self.archive_order
             .iter()
             .filter_map(|id| self.chats.get(&id.0))
-            .filter(|chat| chat.in_archive())
+            .filter(|chat| chat.in_archive() && !self.withheld.hides_chat(chat.id))
             .collect()
     }
 

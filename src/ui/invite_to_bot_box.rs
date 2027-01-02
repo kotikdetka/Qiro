@@ -18,7 +18,7 @@ use qiro::state::Answer;
 use qiro::telegram::envelope::ChatKind;
 
 /// tdesktop `boxWidth`.
-const BOX_WIDTH: f32 = 380.;
+const BOX_WIDTH: f32 = 320.;
 /// People listed at most; the chat list's order puts the recent ones first.
 const LISTED: usize = 200;
 

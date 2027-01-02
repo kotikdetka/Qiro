@@ -69,7 +69,6 @@ impl QiroApp {
         let accounts = &mut self.account.accounts;
         accounts.add_return = None;
         let duplicate = accounts.duplicate_signed_out.as_ref() == Some(&gone);
-        self.payments.marketplace.forget();
         self.clear_device_qr();
         crate::ui::spoiler_fx::forget_reveals();
         self.close_all_notify_windows(cx);

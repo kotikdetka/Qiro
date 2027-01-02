@@ -9,7 +9,9 @@
 use super::app::QiroApp;
 use super::danger;
 use super::dialogs::GroupSettingsView;
-use super::pressable::{PressableDiv, action_row};
+use super::edit_peer_parts::EditItem;
+use super::group_edit_box::management_row;
+use super::pressable::PressableDiv;
 use super::shell::{DialogKind, QiroShell};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
@@ -185,31 +187,19 @@ impl QiroApp {
         &self,
         chat_id: ChatId,
         cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
+    ) -> Option<EditItem> {
         self.chat_appearance_kind(chat_id)?;
         if !self.session()?.chat_can_change_info(chat_id) {
             return None;
         }
-        let muted = cx.theme().muted_foreground;
-        Some(
-            action_row(
-                "gl-appearance",
-                Some(IconName::Palette),
-                tr(keys::Q_MISC_APPEARANCE),
-                false,
-                cx,
-            )
-            .child(div().flex_1())
-            .child(
-                Icon::new(IconName::ChevronRight)
-                    .size(px(16.))
-                    .text_color(muted),
-            )
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.open_chat_appearance_dialog(chat_id, cx);
-            }))
-            .into_any_element(),
-        )
+        Some(management_row(
+            "gl-appearance",
+            IconName::Palette,
+            tr(keys::Q_MISC_APPEARANCE),
+            false,
+            cx.listener(move |this, _, _, cx| this.open_chat_appearance_dialog(chat_id, cx)),
+            cx,
+        ))
     }
 
     pub(super) fn open_chat_appearance_dialog(&mut self, chat_id: ChatId, cx: &mut Context<Self>) {

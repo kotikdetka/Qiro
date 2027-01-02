@@ -1393,9 +1393,14 @@ pub struct Window {
     focus_listeners: SingleSubscriberSet<AnyWindowFocusListener>,
     pub(crate) focus_lost_listeners: SingleSubscriberSet<AnyObserver>,
     focus_lost_path: SmallVec<[FocusId; 8]>,
+    /// Qiro: the focus as of the last draw, so a focus moved to an element that
+    /// is not drawn is reported lost once.
+    drawn_focus: Option<FocusId>,
     default_prevented: bool,
     mouse_position: Point<Pixels>,
     mouse_hit_test: HitTest,
+    /// Qiro: whose the mouse wheel is over a sideways strip.
+    pub(crate) page_wheel: crate::wheel_glide::PageWheel,
     /// Qiro: the mouse position the drag ghost was last painted for.
     drag_painted_at: Option<Point<Pixels>>,
     /// QIRO: the boxes of the hitboxes under the pointer in the last frame
@@ -2572,9 +2577,11 @@ impl Window {
             focus_listeners: SingleSubscriberSet::new(),
             focus_lost_listeners: SingleSubscriberSet::new(),
             focus_lost_path: SmallVec::new(),
+            drawn_focus: None,
             default_prevented: true,
             mouse_position,
             mouse_hit_test: HitTest::default(),
+            page_wheel: Default::default(),
             drag_painted_at: None,
             drag_hovered: None,
             drag_target_moved: false,
@@ -4207,11 +4214,19 @@ impl Window {
         let current_focus_path = self.rendered_frame.focus_path();
         let current_window_active = self.rendered_frame.window_active;
         let mut focus_before_listeners = self.focus;
+        // Qiro: a closed dialog gives the focus back to what opened it, and
+        // that (a menu) may be gone: nothing was focused the frame before, so
+        // the two empty paths alone do not show the loss.
+        let focus_is_new = self.focus.is_some() && self.focus != self.drawn_focus;
+        self.drawn_focus = self.focus;
+        let focus_lost =
+            current_focus_path.is_empty() && (!previous_focus_path.is_empty() || focus_is_new);
 
-        if previous_focus_path != current_focus_path
+        if focus_lost
+            || previous_focus_path != current_focus_path
             || previous_window_active != current_window_active
         {
-            if !previous_focus_path.is_empty() && current_focus_path.is_empty() {
+            if focus_lost {
                 self.focus_lost_path = previous_focus_path.clone();
                 self.focus_lost_listeners
                     .clone()
@@ -6599,6 +6614,26 @@ impl Window {
         self.platform_window.capture_image(self.shown_scene())
     }
 
+    /// Qiro, paint-time: how far the frame's painting has got. What an
+    /// element paints lies between the marks taken before and after it.
+    pub fn paint_mark(&self) -> usize {
+        self.next_frame.scene.len()
+    }
+
+    /// Qiro, paint-time: what this frame painted between each pair of
+    /// marks, and nothing else, read back as [`Self::capture_frame`] does:
+    /// the whole window in device pixels, premultiplied, clear where the
+    /// marked elements painted nothing.
+    pub fn capture_painted(&self, marks: &[Range<usize>]) -> anyhow::Result<image::RgbaImage> {
+        let mut scene = Scene::default();
+        scene.cutout = true;
+        for marked in marks {
+            scene.replay(marked.clone(), &self.next_frame.scene);
+        }
+        scene.finish();
+        self.platform_window.capture_image(&scene)
+    }
+
     /// Qiro, paint-time: the element that owns tooltip `id` is being
     /// painted. Under a paint filter, keep the tag stack above it, so the
     /// tooltip is filtered as its owner is (it is drawn later, at the
@@ -7315,6 +7350,10 @@ impl Window {
         }
 
         let mut mouse_listeners = mem::take(&mut self.rendered_frame.mouse_listeners);
+        let wheel = event.is::<crate::ScrollEvent>();
+        if wheel {
+            self.page_wheel.turned(self.mouse_position);
+        }
 
         // Capture phase, events bubble from back to front. Handlers for this phase are used for
         // special purposes, such as detecting events outside of a given Bounds.
@@ -7338,6 +7377,9 @@ impl Window {
         }
 
         self.rendered_frame.mouse_listeners = mouse_listeners;
+        if wheel {
+            self.page_wheel.settle(cx.background_executor().now());
+        }
 
         if cx.has_active_drag() {
             if event.is::<MouseMoveEvent>() {

@@ -154,6 +154,12 @@ pub(crate) fn get(path: &str) -> Option<&'static [u8]> {
         "icons/star.svg" => include_bytes!("../assets/icons/moka/star.svg"),
         "icons/star-off.svg" => include_bytes!("../assets/icons/moka/star-off.svg"),
         "icons/sticker.svg" => include_bytes!("../assets/icons/moka/sticker.svg"),
+        "icons/stories-archive.svg" => {
+            include_bytes!("../assets/icons/moka/stories-archive.svg")
+        }
+        "icons/stories-recent.svg" => {
+            include_bytes!("../assets/icons/moka/stories-recent.svg")
+        }
         "icons/sun.svg" => include_bytes!("../assets/icons/moka/sun.svg"),
         "icons/tag.svg" => include_bytes!("../assets/icons/moka/tag.svg"),
         "icons/tag-x.svg" => include_bytes!("../assets/icons/moka/tag-x.svg"),
@@ -192,6 +198,9 @@ pub(crate) fn get(path: &str) -> Option<&'static [u8]> {
         "icons/volume-x.svg" => include_bytes!("../assets/icons/moka/volume-x.svg"),
         "icons/media-stories.svg" => include_bytes!("../assets/icons/moka/media-stories.svg"),
         "icons/all-media.svg" => include_bytes!("../assets/icons/moka/all-media.svg"),
+        "icons/craft-start.svg" => include_bytes!("../assets/icons/moka/craft-start.svg"),
+        "icons/input-replace.svg" => include_bytes!("../assets/icons/moka/input-replace.svg"),
+        "icons/nft-takeoff.svg" => include_bytes!("../assets/icons/moka/nft-takeoff.svg"),
         "icons/earn.svg" => include_bytes!("../assets/icons/moka/earn.svg"),
         "icons/order-price.svg" => include_bytes!("../assets/icons/moka/order-price.svg"),
         "icons/ton-gem.svg" => include_bytes!("../assets/icons/moka/ton-gem.svg"),
@@ -287,6 +296,42 @@ pub(crate) fn get(path: &str) -> Option<&'static [u8]> {
         }
         "icons/record-once.svg" => include_bytes!("../assets/icons/moka/record-once.svg"),
         "icons/zap.svg" => include_bytes!("../assets/icons/moka/zap.svg"),
+        "icons/editor/camera.svg" => include_bytes!("../assets/icons/editor/camera.svg"),
+        "icons/editor/corners.svg" => include_bytes!("../assets/icons/editor/corners.svg"),
+        "icons/editor/download.svg" => include_bytes!("../assets/icons/editor/download.svg"),
+        "icons/editor/emoji.svg" => include_bytes!("../assets/icons/editor/emoji.svg"),
+        "icons/editor/flip.svg" => include_bytes!("../assets/icons/editor/flip.svg"),
+        "icons/editor/keyboard.svg" => include_bytes!("../assets/icons/editor/keyboard.svg"),
+        "icons/editor/paint.svg" => include_bytes!("../assets/icons/editor/paint.svg"),
+        "icons/editor/ratio.svg" => include_bytes!("../assets/icons/editor/ratio.svg"),
+        "icons/editor/redo.svg" => include_bytes!("../assets/icons/editor/redo.svg"),
+        "icons/editor/rotate.svg" => include_bytes!("../assets/icons/editor/rotate.svg"),
+        "icons/editor/shape_arrow.svg" => include_bytes!("../assets/icons/editor/shape_arrow.svg"),
+        "icons/editor/shape_bubble.svg" => {
+            include_bytes!("../assets/icons/editor/shape_bubble.svg")
+        }
+        "icons/editor/shape_bubble_fill.svg" => {
+            include_bytes!("../assets/icons/editor/shape_bubble_fill.svg")
+        }
+        "icons/editor/shape_circle.svg" => {
+            include_bytes!("../assets/icons/editor/shape_circle.svg")
+        }
+        "icons/editor/shape_circle_fill.svg" => {
+            include_bytes!("../assets/icons/editor/shape_circle_fill.svg")
+        }
+        "icons/editor/shape_rectangle.svg" => {
+            include_bytes!("../assets/icons/editor/shape_rectangle.svg")
+        }
+        "icons/editor/shape_rectangle_fill.svg" => {
+            include_bytes!("../assets/icons/editor/shape_rectangle_fill.svg")
+        }
+        "icons/editor/shape_star.svg" => include_bytes!("../assets/icons/editor/shape_star.svg"),
+        "icons/editor/shape_star_fill.svg" => {
+            include_bytes!("../assets/icons/editor/shape_star_fill.svg")
+        }
+        "icons/editor/shapes.svg" => include_bytes!("../assets/icons/editor/shapes.svg"),
+        "icons/editor/stickers.svg" => include_bytes!("../assets/icons/editor/stickers.svg"),
+        "icons/editor/undo.svg" => include_bytes!("../assets/icons/editor/undo.svg"),
         _ => return None,
     };
     Some(bytes)

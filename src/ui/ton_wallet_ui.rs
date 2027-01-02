@@ -329,7 +329,7 @@ pub(super) fn transfer_card(
     let received = transfer.is_received();
     let amount = signed_gram_amount(transfer.amount, received);
     let peer = if message.chat_id.0 == SERVICE_NOTIFICATIONS_CHAT_ID {
-        tr(keys::Q_MONEY_UNKNOWN_USER).to_string()
+        tr(keys::CREDITS_BOX_HISTORY_ENTRY_ANONYMOUS).to_string()
     } else {
         session
             .and_then(|session| session.chats.get(&message.chat_id.0))

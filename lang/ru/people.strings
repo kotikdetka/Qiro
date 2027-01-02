@@ -7,13 +7,11 @@
 "qro_people_abort" = "Прервать";
 "qro_people_about_copied" = "Описание скопировано в буфер обмена";
 "qro_people_action_failed" = "Не удалось выполнить действие";
-"qro_people_add_a_personal_channel" = "Добавить личный канал";
 "qro_people_add_contact" = "Добавить контакт";
 "qro_people_add_link_previews" = "Добавить предпросмотр ссылок";
 "qro_people_add_member_s" = "Добавить участников ({len})";
 "qro_people_add_members" = "▾ Добавить участников";
 "qro_people_add_name" = "Добавить имя";
-"qro_people_add_your_birthday" = "Добавить день рождения";
 "qro_people_adding_members" = "Добавление участников";
 "qro_people_adding_members_needs_a_live" = "Для добавления участников нужно подключение (демо)";
 "qro_people_address_copied_to_clipboard" = "Адрес скопирован в буфер обмена";
@@ -68,13 +66,11 @@
 "qro_people_check_availability_first_the_text" = "Сначала проверьте доступность — текст изменился с момента последней проверки.";
 "qro_people_checking" = "Проверка…";
 "qro_people_checking_channel_membership" = "Проверка участия в канале…";
-"qro_people_choose_a_jpeg_png_or" = "Выберите изображение JPEG, PNG или WebP.";
 "qro_people_choose_where_to_send_s" = "Выберите, куда отправить контакт {name}.";
 "qro_people_choose_who_can_see_your" = "Выберите, кто видит ваш день рождения";
 "qro_people_clear" = "Очистить";
 "qro_people_clear_saved_payment_info" = "Очистить сохранённые платёжные данные";
 "qro_people_clear_this_bots_chat_history" = "Очистить историю чата с этим ботом и снова отправить /start? Это нельзя отменить.";
-"qro_people_clearing_history" = "Очистка истории…";
 "qro_people_clearing_saved_payment_info" = "Очистка сохранённых платёжных данных…";
 "qro_people_close_information_panel" = "Закрыть панель информации";
 "qro_people_close_panel" = "Закрыть панель";
@@ -272,9 +268,7 @@
 "qro_people_maya" = "Майя";
 "qro_people_member_actions" = "Действия с участником";
 "qro_people_member_actions_need_a_live" = "Для действий с участником нужно подключение (демо)";
-"qro_people_member_banned" = "Участник заблокирован";
 "qro_people_member_promoted" = "Участник назначен администратором";
-"qro_people_member_restricted" = "Участник ограничен";
 "qro_people_member_s_could_not_be" = "Не удалось добавить участников: {failed}";
 "qro_people_member_search_needs_a_live" = "Для поиска участников нужно подключение (демо)";
 "qro_people_member_unbanned" = "Участник разблокирован";
@@ -354,7 +348,6 @@
 "qro_people_remove_from_the_group" = "Удалить {name} из группы?";
 "qro_people_remove_member" = "Удалить участника";
 "qro_people_remove_pack" = "Удалить набор";
-"qro_people_remove_personal_channel" = "Удалить личный канал";
 "qro_people_remove_photo" = "Удалить фото";
 "qro_people_remove_saved_gif" = "Удалить сохранённый GIF";
 "qro_people_remove_tag" = "Удалить тег";
@@ -472,7 +465,6 @@
 "qro_people_username_copied_to_clipboard" = "Имя пользователя скопировано в буфер обмена";
 "qro_people_username_update_requested" = "Запрос на изменение имени пользователя отправлен.";
 "qro_people_uses" = "{member_count}/{member_limit} использований";
-"qro_people_video_2" = "Видео…";
 "qro_people_video_avatars" = "Видеоаватары";
 "qro_people_view_photos" = "Посмотреть фото";
 "qro_people_view_profile_photos" = "Посмотреть фото профиля";

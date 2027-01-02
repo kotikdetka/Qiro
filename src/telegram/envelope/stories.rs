@@ -1,6 +1,6 @@
 use super::*;
 use crate::ids::FileId;
-use crate::lang::{keys, tr, tr_with};
+use crate::lang::{keys, tr, tr_with, trn};
 use crate::telegram::story_areas::StoryAreaView;
 use crate::telegram::story_areas::parse_story_areas;
 use crate::text::TextEntity;
@@ -85,11 +85,17 @@ pub(crate) fn format_retry_after(seconds: i32) -> String {
     let (hours, rem) = (rem / 3600, rem % 3600);
     let minutes = rem / 60;
     if days > 0 {
-        format!("{days}d")
+        trn(keys::DAYS_TINY, days)
     } else if hours > 0 {
-        format!("{hours}h {minutes}m")
+        tr_with(
+            keys::Q_CORE_HOURS_MINUTES,
+            &[
+                ("hours", &hours.to_string()),
+                ("minutes", &minutes.to_string()),
+            ],
+        )
     } else {
-        format!("{minutes}m")
+        trn(keys::MINUTES_TINY, minutes)
     }
 }
 

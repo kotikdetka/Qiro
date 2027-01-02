@@ -201,7 +201,7 @@ impl BubbleLook {
 }
 
 /// `a` faded toward `b` by `t` (`0..=1`).
-fn mix_rgba(a: Rgba, b: Rgba, t: f32) -> Rgba {
+pub(super) fn mix_rgba(a: Rgba, b: Rgba, t: f32) -> Rgba {
     let t = t.clamp(0., 1.);
     let m = |x: f32, y: f32| x + (y - x) * t;
     Rgba {
@@ -598,7 +598,12 @@ fn message_bubble_with_quote(
         .out_fill
         .filter(|_| row.outgoing && !look.plain && !bubbleless)
         .and_then(|fill| {
-            super::bubble_theme::gradient_layer(fill, look.joined_above, look.joined_below)
+            super::bubble_theme::gradient_layer(
+                fill,
+                look.joined_above,
+                look.joined_below,
+                look.selected,
+            )
         });
     let bubble_content = component::bubble::BubbleContent::new()
         .relative()
@@ -610,10 +615,8 @@ fn message_bubble_with_quote(
         )))
         .when(!look.plain && !bubbleless, |this| {
             let (fill, picked) = if row.outgoing {
-                (
-                    look.outgoing_fill(),
-                    super::chat_theme::bg_bubble_outgoing_selected(),
-                )
+                let fill = look.outgoing_fill();
+                (fill, super::chat_theme::bg_bubble_outgoing_selected(fill))
             } else {
                 (
                     bg_bubble_incoming(),

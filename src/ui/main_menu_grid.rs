@@ -889,6 +889,7 @@ crate::ui::screenshot_demo::register_demos![
         #[cfg(feature = "demo-capture")]
         if let Some(me) = app.session().and_then(|session| session.my_user_id) {
             app.demo_profile_stories(me, true);
+            app.demo_own_gifts(me);
         }
         app.activate_main_menu(Entry::MyProfile, window, cx);
         match std::env::var("QIRO_DEMO_STORIES").as_deref() {
@@ -898,6 +899,8 @@ crate::ui::screenshot_demo::register_demos![
                 }
             }
             Ok("end") => app.inline_members.scroll.scroll_to_bottom(),
+            #[cfg(feature = "demo-capture")]
+            Ok(page @ ("gifts" | "collection" | "pick")) => app.demo_open_own_gifts(page, cx),
             _ => {}
         }
     }),

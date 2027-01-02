@@ -2,20 +2,6 @@
 
 use crate::lang::{keys, tr, tr_with, trn};
 
-/// Compact duration for countdown labels: 45 → "45s", 90 → "2m",
-/// 3600 → "1h", 90000 → "1d". Rounds up like the self-destruct badge.
-pub fn format_countdown_secs(secs: u64) -> String {
-    if secs < 60 {
-        format!("{secs}s")
-    } else if secs < 3600 {
-        format!("{}m", secs.div_ceil(60))
-    } else if secs < 86400 {
-        format!("{}h", secs.div_ceil(3600))
-    } else {
-        format!("{}d", secs.div_ceil(86400))
-    }
-}
-
 /// An auto-delete or self-destruct timer in words, as Telegram's
 /// `Ui::FormatTTL` writes it: "5 seconds", "1 day", "4 weeks 2 days".
 pub fn format_ttl_setting(secs: i32) -> String {

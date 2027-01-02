@@ -184,3 +184,65 @@ fn the_story_renders_at_the_posted_size() {
     let image = job.draw(720);
     assert_eq!(image.map(|image| image.dimensions()), Some((720, 1280)));
 }
+
+/// A red line painted on a photo.
+fn painted(photo: &RgbaImage) -> StoryEditor {
+    let mut editor = StoryEditor::for_photo(photo.clone(), photo.dimensions());
+    editor.enter_paint();
+    editor.press(at(200.0, 150.0));
+    for step in 1..20 {
+        editor.drag(at(200.0 + f64::from(step) * 40.0, 150.0));
+    }
+    editor.release(at(1000.0, 150.0));
+    editor
+}
+
+/// How many pixels look different.
+fn differing(a: &RgbaImage, b: &RgbaImage) -> usize {
+    assert_eq!(a.dimensions(), b.dimensions());
+    a.pixels()
+        .zip(b.pixels())
+        .filter(|(a, b)| a.0.iter().zip(b.0).any(|(a, b)| a.abs_diff(b) > 96))
+        .count()
+}
+
+#[test]
+fn a_painting_turns_with_its_photo() {
+    use qiro::story_scene::turn::SceneTurn;
+    let photo = RgbaImage::from_pixel(400, 200, image::Rgba([40, 80, 120, 255]));
+    let drawn = painted(&photo).paint_layer().draw_over(photo.clone());
+    let line = differing(&drawn, &photo);
+    assert!(line > 100, "the line shows: {line} pixels");
+    for turn in [SceneTurn::Quarter, SceneTurn::Flip] {
+        let turned = |image: &RgbaImage| match turn {
+            SceneTurn::Quarter => image::imageops::rotate270(image),
+            SceneTurn::Flip => image::imageops::flip_horizontal(image),
+        };
+        let mut editor = painted(&photo);
+        editor.turn_photo(turn);
+        let result = editor.paint_layer().draw_over(turned(&photo));
+        let off = differing(&result, &turned(&drawn));
+        assert!(off * 10 < line, "{turn:?}: {off} of {line} pixels moved");
+    }
+}
+
+#[test]
+fn the_wheel_zooms_a_photo_around_the_pointer() {
+    use gpui_kit::{Bounds, point, px, size};
+    let bounds = Bounds::new(point(px(100.0), px(50.0)), size(px(400.0), px(200.0)));
+    let mut view = PhotoView::default();
+    view.zoom_at(point(px(100.0), px(50.0)), bounds, 120.0, false);
+    assert!((view.factor() - 1.15).abs() < 0.001);
+    view.zoom_at(bounds.center(), bounds, 12_000.0, false);
+    assert!((view.factor() - 8.0).abs() < 0.001, "8 times at most");
+    view.zoom_at(bounds.center(), bounds, -12_000.0, false);
+    assert_eq!(view, PhotoView::default(), "and back to the whole photo");
+}
+
+#[test]
+fn a_photo_too_long_to_place_is_refused() {
+    let mut editor = editor();
+    assert!(!editor.place_photo(RgbaImage::new(50, 10)));
+    assert!(editor.place_photo(RgbaImage::new(40, 10)));
+    assert_eq!(editor.scene.items().len(), 1);
+}

@@ -186,7 +186,8 @@ impl QiroApp {
             && session
                 .and_then(|session| session.histories.get(&chat.0))
                 .is_some_and(|history| history.messages.contains_key(&message.0));
-        let known = session.is_some_and(|session| session.chats.contains_key(&chat.0));
+        let known = session
+            .is_some_and(|session| session.chats.contains_key(&chat.0) && session.owns_copy(&copy));
         let who = if copy.sender_name.is_empty() {
             copy.chat_title.clone()
         } else {
@@ -198,8 +199,8 @@ impl QiroApp {
         let gone = short_date_time(&clock.civil(i64::from(copy.at)), &clock.civil(clock.now()));
         let muted = cx.theme().muted_foreground;
         let hover = cx.theme().secondary_hover;
-        let text = copy.text;
-        let (weak, copied) = (cx.weak_entity(), text.clone());
+        let text = copy.text.clone();
+        let copied = (cx.weak_entity(), copy.clone());
         card(cx)
             .id(SharedString::from(format!(
                 "extras-kept-{}-{}-{}",
@@ -286,7 +287,8 @@ impl QiroApp {
                     }))
             })
             .context_menu(move |menu, _, _| {
-                let (weak, text) = (weak.clone(), copied.clone());
+                let (weak, copy) = copied.clone();
+                let text = copy.text.clone();
                 let menu = menu.item(
                     PopupMenuItem::new(tr(keys::CONTEXT_COPY_TEXT))
                         .icon(IconName::Copy)
@@ -302,9 +304,9 @@ impl QiroApp {
                         .icon(IconName::Trash)
                         .on_click(move |_, _, cx| {
                             let _ = weak.update(cx, |this, cx| {
-                                qiro::kept_history::remove_deleted(chat.0, message.0, now());
+                                qiro::kept_history::remove_deleted(&copy, now());
                                 if let Some(session) = this.session_mut() {
-                                    session.drop_kept_row(chat, message);
+                                    session.drop_kept_row(&copy);
                                 }
                                 cx.notify();
                             });

@@ -308,7 +308,7 @@ impl EarnPanel {
                 ..
             } => tr(keys::CHANNEL_EARN_TITLE),
             Self::Revenue { .. } => tr(keys::Q_MONEY_EARN_STARS_BALANCE),
-            Self::Setup { .. } => tr(keys::Q_MONEY_EARN_AFFILIATE_PROGRAM),
+            Self::Setup { .. } => tr(keys::MANAGE_PEER_BOT_STAR_REF),
             Self::Join { .. } => tr(keys::Q_MONEY_EARN_AFFILIATE_PROGRAMS),
         }
     }

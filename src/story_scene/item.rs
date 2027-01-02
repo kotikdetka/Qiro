@@ -166,6 +166,9 @@ pub struct TextItem {
     pub style: TextStyle,
     pub typeface: Typeface,
     pub align: Alignment,
+    /// Width of the canvas the text was written on: lines wrap to it, and
+    /// keep their breaks when the canvas is turned.
+    pub wrap: f64,
 }
 
 /// A sticker or custom emoji, by its document (tdesktop stores the id and

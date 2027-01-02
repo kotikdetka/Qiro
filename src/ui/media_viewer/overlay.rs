@@ -570,7 +570,7 @@ impl QiroApp {
                     .occlude()
                     .absolute()
                     .inset_0()
-                    .bg(gpui_kit::black())
+                    .bg(self.viewer_backdrop())
                     .on_mouse_move(cx.listener(|this, _: &MouseMoveEvent, _, cx| {
                         this.viewer_note_pointer(false, cx);
                     }))

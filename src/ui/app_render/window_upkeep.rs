@@ -72,16 +72,17 @@ impl QiroApp {
         self.apply_compose_after_open(window, cx);
         self.adopt_remote_draft(window, cx);
         self.sync_composer_placeholder(window, cx);
-        // The sidebar search is built before the language pack loads.
+        // Fields made once keep their hints when the language changes.
         let search_ph = tr(keys::Q_MISC_SEARCH);
         // The string's address changes with the language (as in
         // `sync_composer_placeholder`).
         let lang = search_ph.as_ptr() as usize;
-        if std::mem::replace(&mut self.search_ui.placeholder_lang, lang) != lang {
+        if std::mem::replace(&mut self.pickers.placeholder_lang, lang) != lang {
             self.search_ui
                 .input
                 .update(cx, |input, cx| input.set_placeholder(search_ph, window, cx));
             self.stories.relabel(window, cx);
+            self.relabel_panel_searches(window, cx);
         }
         // MED4b: debounced `getLinkPreview` prefetch for this window's
         // detected-URL chip (at most one timer per new URL; the session
@@ -295,7 +296,7 @@ impl QiroApp {
         // gifts box they started from (a delete opens no transfer box).
         if self
             .windows
-            .window_of_box_or(DialogKind::GiftTransfer, DialogKind::ReceivedGifts)
+            .window_of_box_or(DialogKind::GiftTransfer, DialogKind::ProfileGift)
             == here
         {
             self.gift_transfer_frame_upkeep(window, cx);

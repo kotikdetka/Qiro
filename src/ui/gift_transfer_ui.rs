@@ -19,6 +19,7 @@ use super::app::QiroApp;
 use super::gift_manage_ui::{hint, stars};
 use super::gift_transfer_view::{StageView, stage_view};
 use super::shell::{DialogKind, QiroShell};
+use super::status_note::StatusNote;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::*;
@@ -26,8 +27,10 @@ use gpui_kit::*;
 use qiro::gift_manage::{
     GiftEvent, ProbeOutcome, TransferPicker, TransferStage, fragment_gift_url,
 };
+use qiro::ids::ChatId;
 use qiro::lang::{keys, tr, tr_with};
 use qiro::local_time::now_unix;
+use qiro::telegram::envelope::MessageSender;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -53,7 +56,7 @@ impl QiroApp {
             let _ = live.driver.fetch_contacts();
         }
         if let Some(manage) = self.gift_manage_mut() {
-            manage.flow = Some(qiro::gift_manage::GiftFlow::Transfer(picker));
+            manage.flow = Some(picker);
         }
         self.open_box(crate::ui::shell::DialogKind::GiftTransfer);
         cx.notify();
@@ -254,6 +257,10 @@ impl QiroApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if let Some(note) = self.gift_manage_mut().and_then(|m| m.note.take()) {
+            self.set_note(StatusNote::info(note));
+            cx.notify();
+        }
         let (events, in_password) = match self.gift_manage_mut() {
             Some(manage) => {
                 let in_password = matches!(
@@ -271,6 +278,14 @@ impl QiroApp {
                 GiftEvent::Transferred(found) => done = Some(found),
                 GiftEvent::Deleted => deleted = true,
                 GiftEvent::PasswordReady => ready = true,
+                // tdesktop `SendGiftBox`: the recipient's chat.
+                GiftEvent::Sent(to) if self.live.is_some() => match to.sender {
+                    MessageSender::User { user_id } => self.open_user_chat(user_id, window, cx),
+                    MessageSender::Chat { chat_id } => {
+                        self.select_chat_with(ChatId(chat_id), false, window, cx);
+                    }
+                },
+                GiftEvent::Sent(_) => {}
                 // Telegram Desktop `CheckMaybeGiftLocked`.
                 GiftEvent::Locked(reason) => cx.defer_in(window, move |_, window, cx| {
                     window.open_alert_dialog(cx, move |alert, _, _| {
@@ -353,7 +368,7 @@ impl QiroApp {
                 return dialog.overlay(true).on_close(on_close);
             };
             let body = Rc::new(Cell::new(Some(body)));
-            let dialog = dialog.overlay(true).w(px(420.));
+            let dialog = dialog.overlay(true).w(px(364.));
             let dialog = match title {
                 Some(title) => dialog.title(crate::ui::shell::dialog_title(title)),
                 None => dialog,

@@ -51,6 +51,7 @@ impl BotsPurpose {
             | Self::SetBotName { .. }
             | Self::SetBotAbout { .. }
             | Self::SetBotPhoto { .. }
+            | Self::ChangeBotUsernames
             | Self::CheckBotUsername
             | Self::CreateBot
             | Self::CheckOauthMatchCode

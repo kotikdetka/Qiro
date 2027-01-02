@@ -215,6 +215,7 @@ mod story_types;
 mod story_uploads;
 mod thread_types;
 mod topic_window;
+mod undo;
 mod updates_sync;
 mod web_app_types;
 
@@ -324,6 +325,7 @@ pub use submit::{Submit, SubmitView};
 pub use supergroup_facts::*;
 pub use thread_types::*;
 pub use topic_history::*;
+pub use undo::{ChatExit, Removal, Settled, Withheld};
 pub use updates_sync::*;
 pub use video_ads::*;
 pub use view_book::{ViewBook, ViewStage};

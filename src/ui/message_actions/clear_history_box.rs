@@ -4,8 +4,6 @@
 //! the box shows, this opens it and sends `deleteChatHistory`.
 
 use super::*;
-use crate::ui::status_note::StatusNote;
-use crate::ui::vanish::Deletion;
 use gpui_kit::component::checkbox::Checkbox;
 use qiro::clear_history::{ClearHistoryPlan, ClearTarget, Revoke, plan};
 use qiro::lang::{keys, tr_with};
@@ -133,49 +131,9 @@ impl QiroApp {
     }
 
     /// `deleteChatHistory` keeping the chat in the list (`revoke` clears it
-    /// for everyone). TDLib answers asynchronously; a refusal surfaces
-    /// through `Session::chat_action_error`.
+    /// for everyone), once its undo time is up.
     fn clear_history_now(&mut self, chat_id: ChatId, revoke: bool, cx: &mut Context<Self>) {
-        let sent = self
-            .live
-            .as_mut()
-            .map(|live| live.driver.clear_chat_history(chat_id, revoke));
-        // The black hole opens only once the history is gone, so a refusal
-        // leaves the messages where they are.
-        if let Some(Ok(Some(request))) = sent
-            && self.begin_black_hole(chat_id, Deletion::Sent(request))
-            && let Some(live) = self.live.as_mut()
-        {
-            live.driver.session.acks.expect(request);
-        }
-        #[cfg(feature = "demo-capture")]
-        if sent.is_none() {
-            self.demo_clear_history(chat_id);
-        }
-        let note = match sent {
-            Some(sent) => match sent {
-                Ok(Some(_)) => tr(keys::Q_PEOPLE_CLEARING_HISTORY).to_string(),
-                Ok(None) => tr(keys::Q_PEOPLE_REQUEST_ALREADY_IN_FLIGHT).to_string(),
-                Err(_) => tr(keys::Q_PEOPLE_ACTION_FAILED).to_string(),
-            },
-            None => tr(keys::Q_PEOPLE_CHAT_ACTIONS_NEED_A_LIVE).to_string(),
-        };
-        self.set_note(StatusNote::info(note));
-        cx.notify();
-    }
-
-    #[cfg(feature = "demo-capture")]
-    fn demo_clear_history(&mut self, chat_id: ChatId) {
-        qiro::kept_history::note_own_clear(chat_id.0);
-        self.begin_black_hole(chat_id, Deletion::Local);
-        let ids: Vec<_> = self
-            .session()
-            .and_then(|session| session.histories.get(&chat_id.0))
-            .map(|history| history.messages.values().map(|m| m.id).collect())
-            .unwrap_or_default();
-        for id in ids {
-            self.apply_demo_delete(chat_id, id);
-        }
+        self.hold_history(chat_id, revoke, cx);
     }
 }
 

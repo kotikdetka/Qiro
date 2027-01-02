@@ -136,6 +136,20 @@ fn only_playlists_made_here_change() {
     assert_eq!(library.recent.len(), 1);
 }
 
+#[test]
+fn a_song_nobody_played_for_a_month_leaves_the_cache() {
+    let dir = crate::scratch::unique_dir("qiro-soundcloud-trim");
+    let day = std::time::Duration::from_secs(86_400);
+    for (name, days) in [("new.m4a", 1), ("old.m4a", 40), ("playing.m4a", 40)] {
+        let file = std::fs::File::create(dir.join(name)).unwrap();
+        file.set_modified(std::time::SystemTime::now() - day * days)
+            .unwrap();
+    }
+    super::stream::trim(&dir, Some(&dir.join("playing.m4a")));
+    let left = |name: &str| dir.join(name).exists();
+    assert!(left("new.m4a") && left("playing.m4a") && !left("old.m4a"));
+}
+
 /// Asks the real site; run by hand: `--ignored soundcloud_answers`.
 #[test]
 #[ignore = "network"]

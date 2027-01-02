@@ -71,8 +71,10 @@
 "qro_extras_short_edited_about" = "Instead of “edited” on edited messages.";
 "qro_extras_reveal_spoilers" = "Reveal spoilers at once";
 "qro_extras_reveal_spoilers_about" = "Hidden text and media show without a click.";
-"qro_extras_hide_sponsored" = "Hide sponsored messages";
-"qro_extras_hide_sponsored_about" = "Channel ads are not shown.";
+"qro_extras_own_right" = "Own messages on the right";
+"qro_extras_own_right_about" = "Others on the left, as on a phone.";
+"qro_extras_hide_sponsored" = "Turn off Telegram ads";
+"qro_extras_hide_sponsored_about" = "In channels, over videos and in search.";
 "qro_extras_edited_short" = "edit.";
 "qro_extras_profile_screenshot" = "Profile screenshot";
 "qro_extras_picture_copied" = "Picture copied";
@@ -117,7 +119,6 @@
 "qro_extras_chats_profile" = "Profile";
 "qro_extras_show_reg_date" = "Sign-up date";
 "qro_extras_show_reg_date_about" = "A rough date, worked out from the account number.";
-"qro_extras_reg_date" = "Signed up";
 "qro_extras_reg_about" = "about {month} {year}";
 "qro_extras_reg_not_before" = "not before {month} {year}";
 "qro_extras_reg_not_after" = "not after {month} {year}";
@@ -200,3 +201,9 @@
 "qro_extras_shot_saved" = "Saved: {path}";
 "qro_extras_shot_not_saved" = "Couldn't save the picture";
 "qro_extras_shot_failed" = "Couldn't make the screenshot";
+"qro_extras_id_copied" = "ID copied";
+"qro_extras_id" = "ID";
+"qro_extras_id_copy" = "Copy ID";
+"qro_extras_dc" = "DC{dc}, {city}";
+"qro_extras_dc_unknown" = "DC unknown (the account has no photo)";
+"qro_extras_reg_line" = "Signed up: {date}";

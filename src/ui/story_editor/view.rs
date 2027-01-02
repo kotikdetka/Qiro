@@ -4,9 +4,10 @@
 //! tool types into.
 #![deny(clippy::indexing_slicing)]
 
-use super::bars::{BAR_HEIGHT, menu_card};
+use super::bars::{BAR_HEIGHT, BAR_MAX_WIDTH, menu_card};
 use super::canvas::canvas_element;
 use super::{EnhanceLabel, Mode, Panel, Stage};
+use crate::ui::actions::CancelSearch;
 use crate::ui::app::QiroApp;
 use gpui_kit::component::button::*;
 use gpui_kit::component::input::Textarea;
@@ -17,10 +18,11 @@ use qiro::lang::{keys, tr, tr_with};
 use std::time::{Duration, Instant};
 
 /// tdesktop `photoEditorContentMargins`.
-const MARGIN: f32 = 20.0;
-const MARGIN_BOTTOM: f32 = 146.0;
+pub(in crate::ui) const MARGIN: f32 = 20.0;
+pub(in crate::ui) const MARGIN_BOTTOM: f32 = 146.0;
 /// Room for the window's title-bar buttons over the layer.
-const TITLE_ROOM: f32 = 16.0;
+pub(in crate::ui) const TITLE_ROOM: f32 = 16.0;
+
 /// Enhance's label: shown 600 ms after the last change, then a 350 ms fade.
 const ENHANCE_SHOWN: Duration = Duration::from_millis(600);
 const ENHANCE_FADE: Duration = Duration::from_millis(350);
@@ -126,7 +128,7 @@ impl QiroApp {
                 .get(..input.cursor().min(value.len()))
                 .map_or(0, |before| before.chars().count())
         };
-        let editor = self.stories.editor.as_deref_mut()?;
+        let editor = self.scene_editor_mut()?;
         editor.text_cursor = text_cursor;
         // The screen copies are drawn for the canvas as it was last laid
         // out, in device pixels, in 1/16 steps so a resize does not redraw
@@ -134,12 +136,17 @@ impl QiroApp {
         let zoom = editor
             .canvas_bounds
             .get()
-            .map(|bounds| f32::from(bounds.size.width) / qiro::story_scene::CANVAS_WIDTH as f32)
+            .map(|bounds| f32::from(bounds.size.width) / editor.scene.canvas.w as f32)
             .unwrap_or_else(|| {
                 let viewport = window.viewport_size();
                 (f32::from(viewport.height) - MARGIN - MARGIN_BOTTOM - TITLE_ROOM)
-                    / qiro::story_scene::CANVAS_HEIGHT as f32
+                    / editor.scene.canvas.h as f32
             });
+        // A photo zoomed in shows the pixels it will be sent with.
+        let zoom = match editor.view {
+            Some(view) => zoom.min((zoom / view.factor()).max(1.0)),
+            None => zoom,
+        };
         let scale = ((zoom * window.scale_factor() * 16.0).ceil() / 16.0).max(1.0 / 16.0);
         let frame = editor.prepare_frame(scale);
         let now = Instant::now();
@@ -154,26 +161,32 @@ impl QiroApp {
         if in_front && !focus.contains_focused(window, cx) {
             window.focus(&focus, cx);
         }
-        let editor = self.stories.editor.as_deref()?;
+        let editor = self.scene_editor()?;
         let paint = editor.mode.is_paint();
         let panel = editor.panel;
         let note = editor.note.clone();
-        let busy = matches!(editor.stage, Stage::Composing { .. } | Stage::Saving { .. });
+        let busy = matches!(
+            editor.stage,
+            Stage::Composing { .. } | Stage::Saving { .. } | Stage::PickingPhoto { .. }
+        );
         let above = if paint {
-            self.story_editor_paint_bar(editor, cx)
+            self.story_editor_paint_bar(editor, window, cx)
         } else {
             self.story_editor_caption_bar(cx)
         };
         let main_bar = self.story_editor_main_bar(editor, cx);
+        let size_slider = (paint && matches!(editor.text, super::TextEdit::None))
+            .then(|| self.story_editor_size_slider(editor, window, cx));
         let canvas = canvas_element(frame, bounds_cell, cx.entity().downgrade());
-        let media_panel = self
-            .story_editor_panel_active()
-            .then(|| crate::ui::anim_layer::occluder(self.media_panel(cx)));
+        let backdrop = editor.backdrop.element();
         let menu = match panel {
-            Panel::Shapes if paint => Some(self.story_editor_shapes_menu(cx)),
+            Panel::Shapes if paint => Some(self.story_editor_shapes_menu(editor, cx)),
             Panel::Period if !paint => Some(self.story_editor_period_menu(cx)),
             _ => None,
         };
+        let media_panel = self
+            .story_editor_panel_active()
+            .then(|| crate::ui::anim_layer::occluder(self.media_panel(cx)));
         let layer = div()
             .id("story-editor")
             .absolute()
@@ -181,6 +194,11 @@ impl QiroApp {
             .occlude()
             .track_focus(&focus)
             .key_context("StoryEditor")
+            // In a dialog of its own (a profile photo) the app's layers do
+            // not see Escape.
+            .on_action(cx.listener(|this, _: &CancelSearch, window, cx| {
+                this.story_editor_escape(window, cx);
+            }))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 if this.stories.editor_focus.is_focused(window)
                     && event.keystroke.key != "escape"
@@ -189,8 +207,8 @@ impl QiroApp {
                     cx.stop_propagation();
                 }
             }))
-            .bg(gpui_kit::rgb(0x0b0b0c))
             .text_color(gpui_kit::white())
+            .child(backdrop)
             .child(
                 div()
                     .absolute()
@@ -216,6 +234,19 @@ impl QiroApp {
                         )
                     }),
             )
+            .when_some(size_slider, |this, slider| {
+                this.child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .top(px(MARGIN + TITLE_ROOM))
+                        .bottom(px(MARGIN_BOTTOM))
+                        .flex()
+                        .flex_col()
+                        .justify_center()
+                        .child(slider),
+                )
+            })
             .child(
                 div()
                     .absolute()
@@ -232,7 +263,7 @@ impl QiroApp {
             .child(
                 div().absolute().left(px(16.)).bottom(px(MARGIN)).child(
                     Button::new("story-editor-keys")
-                        .icon(gpui_kit::assets::IconName::Keyboard)
+                        .icon(Icon::empty().path("icons/editor/keyboard.svg"))
                         .custom(
                             ButtonCustomVariant::new(cx)
                                 .foreground(gpui_kit::white().opacity(0.7))
@@ -242,7 +273,7 @@ impl QiroApp {
                         .tooltip(tr(keys::Q_PREFS_KEYBOARD_SHORTCUTS))
                         .accessibility_label(tr(keys::Q_PREFS_KEYBOARD_SHORTCUTS))
                         .on_click(cx.listener(|this, _, _, cx| {
-                            if let Some(editor) = this.stories.editor.as_deref_mut() {
+                            if let Some(editor) = this.scene_editor_mut() {
                                 editor.panel = if editor.panel == Panel::Keys {
                                     Panel::None
                                 } else {
@@ -282,15 +313,25 @@ impl QiroApp {
                         .bottom(px(MARGIN + BAR_HEIGHT * 2.0 + 12.0))
                         .flex()
                         .justify_center()
-                        .child(menu),
+                        .child(
+                            div()
+                                .w_full()
+                                .max_w(px(BAR_MAX_WIDTH))
+                                .flex()
+                                .justify_end()
+                                .child(menu),
+                        ),
                 )
             })
             .when_some(media_panel, |this, panel| {
                 this.child(
                     div()
                         .absolute()
-                        .right(px(MARGIN))
+                        .left_0()
+                        .right_0()
                         .bottom(px(MARGIN_BOTTOM))
+                        .flex()
+                        .justify_center()
                         .child(panel),
                 )
             })
@@ -413,7 +454,8 @@ impl QiroApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(editor) = self.stories.editor.as_deref_mut() else {
+        let painting_photo = self.photo_is_painting();
+        let Some(editor) = self.scene_editor_mut() else {
             return;
         };
         if !matches!(editor.text, super::TextEdit::None) {
@@ -425,6 +467,7 @@ impl QiroApp {
             if media {
                 self.close_media_panel(cx);
             }
+            self.photo_paint_left(painting_photo, cx);
             cx.notify();
             return;
         }

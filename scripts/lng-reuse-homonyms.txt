@@ -81,3 +81,11 @@ qro_money_auction_view opens an auction; lng_scheduled_video_view shows a messag
 qro_people_change_info a permission switch; the lng_admin_log_* text is a noun in a list of changed rights.
 qro_people_send_photos a permission switch; the lng_admin_log_* text is a noun in a list of changed rights.
 qro_people_send_polls a permission switch; the lng_admin_log_* text is a noun in a list of changed rights.
+qro_chat_create AI menu action that writes a text from the prompt; the lng_* keys create a named thing (a bot, a folder, a link).
+qro_chat_fix AI menu action, a verb; lng_ai_compose_tab_fix is a tab title, a noun in Russian.
+qro_people_convert turning a group into a broadcast group; lng_gift_convert_sure exchanges a gift for Stars
+qro_people_edit_short the verb on the profile button; lng_manage_peer_bot_edit_info is the row "Info" of a bot
+qro_media_title field label of a checklist's title; the lng_* keys name a collection or an album.
+qro_ops_title field label of a business start page's title; the lng_* keys name a collection or an album.
+qro_money_resale_sort_by_date the chosen order of gifts on sale; lng_peer_gifts_filter_by_date is a menu switch and reads "By date" in other languages.
+qro_money_gift_send_sold_out a whole message when a gift cannot be sent; lng_gift_stars_sold_out is the lower-case ribbon on a gift's tile.

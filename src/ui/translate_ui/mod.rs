@@ -592,7 +592,7 @@ impl QiroApp {
             };
             dialog
                 .overlay(true)
-                .width(px(480.))
+                .width(px(364.))
                 .title(crate::ui::shell::dialog_title(title))
                 .content(crate::ui::shell::one_shot_dialog_content(body))
                 .footer(footer)

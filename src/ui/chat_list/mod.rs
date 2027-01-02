@@ -12,6 +12,7 @@ use super::notifications::notification_settings_json;
 use super::*;
 use crate::ui::chat_list_state::SidebarTab;
 use crate::ui::status_note::StatusNote;
+use crate::ui::undo::archived_note;
 use crate::ui::user_error::user_error_for;
 use gpui_kit::component::button::*;
 use gpui_kit::component::input::Textarea;
@@ -257,6 +258,8 @@ impl QiroApp {
                 Some(target) => self.open_info_panel_target(target, window, cx),
                 None => self.close_info_panel(cx),
             }
+            // The pages led through belonged to the chat left.
+            self.dialogs.info_back.clear();
         }
         if let Some(topic) = topic {
             self.select_topic_ui(topic, cx);
@@ -544,10 +547,15 @@ impl QiroApp {
             })
             .collect();
         let archive_all = chats.iter().any(|(_, archived)| !archived);
-        for (id, archived) in chats {
-            if archived != archive_all {
-                self.toggle_archive(id, cx);
-            }
+        let changed: Vec<ChatId> = chats
+            .into_iter()
+            .filter_map(|(id, archived)| (archived != archive_all).then_some(id))
+            .collect();
+        for id in &changed {
+            self.toggle_archive(*id, cx);
+        }
+        if let (true, [_, _, ..]) = (archive_all, changed.as_slice()) {
+            self.set_note(archived_note(changed));
         }
         self.chat_list.selected.clear();
         cx.notify();
@@ -878,7 +886,7 @@ impl QiroApp {
             };
             self.set_note(match result {
                 Ok(_) if archived => StatusNote::silent(tr(keys::Q_CHATLIST_UNARCHIVING)),
-                Ok(_) => StatusNote::silent(tr(keys::Q_CHATLIST_ARCHIVING)),
+                Ok(_) => archived_note(vec![chat_id]),
                 Err(_) => StatusNote::error(tr(keys::Q_CHATLIST_COULD_NOT_CHANGE_ARCHIVE)),
             });
             cx.notify();
@@ -889,7 +897,7 @@ impl QiroApp {
             self.set_note(if archived {
                 StatusNote::info(tr(keys::ARCHIVED_REMOVED))
             } else {
-                StatusNote::info(tr(keys::ARCHIVED_ADDED))
+                archived_note(vec![chat_id])
             });
             cx.notify();
         }

@@ -10,7 +10,7 @@ mod avatar_camera;
 mod log_out;
 mod nav;
 mod notifications;
-mod pages;
+pub(in crate::ui) mod pages;
 mod privacy;
 pub(in crate::ui) mod rows;
 mod search;
@@ -135,7 +135,8 @@ pub(in crate::ui) fn as_nested_box(
     cx: &App,
 ) -> gpui_kit::component::dialog::Dialog {
     let (_, room) = window_place(window, cx);
-    let w = card_width - px(2. * BOX_INSET);
+    // A narrower box keeps its own width.
+    let w = dialog.own_width().min(card_width - px(2. * BOX_INSET));
     dialog
         .w(w)
         .max_w(w)

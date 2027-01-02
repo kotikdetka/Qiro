@@ -137,6 +137,10 @@ actions!(
         AiComposeApply,
         ArchiveOpenChat,
         ShowAdminLog,
+        /// Cmd/Ctrl+Shift+I / O: the microphone and the camera of the
+        /// call or voice chat you are in (tdesktop `ToggleCallMicrophone`).
+        ToggleCallMicrophone,
+        ToggleCallCamera,
         /// Cmd/Ctrl+Shift+T: bring back the chat window closed last.
         ReopenClosedWindow,
         /// Hide or show the chat list column (`sidebar_reveal`): Cmd+Ctrl+S

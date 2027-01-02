@@ -10033,9 +10033,9 @@ SOFTWARE.
 ### MIT License
 
 Used by:
-- [zbus 5.19.2](https://github.com/z-galaxy/zbus/)
+- [zbus 5.19.3](https://github.com/z-galaxy/zbus/)
 - [zbus 6.10.0](https://github.com/z-galaxy/zbus/)
-- [zbus_macros 5.19.2](https://github.com/z-galaxy/zbus/)
+- [zbus_macros 5.19.3](https://github.com/z-galaxy/zbus/)
 - [zbus_macros 6.10.0](https://github.com/z-galaxy/zbus/)
 - [zbus_names 4.3.5](https://github.com/z-galaxy/zbus/)
 - [zbus_utils 6.2.1](https://github.com/z-galaxy/zbus/)

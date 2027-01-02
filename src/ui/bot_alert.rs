@@ -53,5 +53,6 @@ crate::ui::shell::register_dialogs! {
         |app| app.links.bot_alert.is_some(),
         QiroApp::build_bot_alert_dialog,
     )
+    .narrow()
     .close(|app, _, cx| app.close_bot_alert(cx)),
 }

@@ -221,6 +221,8 @@
 "lng_settings_use_native_notifications" = "Use native notifications";
 "lng_settings_use_windows" = "Use Windows notifications";
 "lng_shortcuts_admin_log" = "Group/Channel Recent Actions";
+"lng_shortcuts_call_microphone" = "Mute or unmute microphone";
+"lng_shortcuts_call_camera" = "Turn camera on or off";
 "lng_shortcuts_read_chat" = "Mark chat as read";
 "lng_signin_recover_desc" = "Please enter the code from the email\n{email}";
 "lng_signin_try_password" = "Unable to access your email?";

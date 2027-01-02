@@ -168,6 +168,7 @@ impl QiroApp {
                     image_budget::Fit::Cover,
                 ))
                 .size_full()
+                .rounded(px(8.))
                 .object_fit(ObjectFit::Cover),
             )
         });
@@ -176,7 +177,6 @@ impl QiroApp {
             .w_full()
             .aspect_ratio(TILE_RATIO)
             .rounded(px(8.))
-            .clip_rounded()
             .bg(cx.theme().secondary)
             .children(picture)
             .children(content.and_then(length).map(|length| {
@@ -189,7 +189,7 @@ impl QiroApp {
     }
 
     /// The best thumbnail on disk.
-    fn media_tile_path(&self, content: &StoryContentView) -> Option<PathBuf> {
+    pub(super) fn media_tile_path(&self, content: &StoryContentView) -> Option<PathBuf> {
         let session = self.session()?;
         let roots = self.media_display_roots();
         story_thumbs(content).0.iter().find_map(|thumb| {
@@ -752,7 +752,7 @@ impl QiroApp {
 
 fn reorder_item(app: &WeakEntity<QiroApp>, bot: i64) -> PopupMenuItem {
     let app = app.clone();
-    PopupMenuItem::new(tr(keys::Q_MEDIA_REORDER))
+    PopupMenuItem::new(tr(keys::GIFT_COLLECTION_REORDER))
         .icon(Icon::empty().path("icons/reorder.svg"))
         .on_click(move |_, _, cx| {
             let _ = app.update(cx, |this, cx| {

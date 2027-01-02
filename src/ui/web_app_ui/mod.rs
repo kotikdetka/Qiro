@@ -894,6 +894,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.mini_apps.flow.confirm().is_some(),
         QiroApp::build_web_app_confirm_dialog,
     )
+    .narrow()
     .close(|app, _, cx| { app.mini_apps.flow.clear_confirm(); cx.notify(); }),
 }
 

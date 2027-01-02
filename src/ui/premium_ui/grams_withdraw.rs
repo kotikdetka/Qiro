@@ -195,7 +195,7 @@ impl QiroApp {
                 this.cancel_grams_withdraw(window, cx);
             });
         app.update(cx, |this, cx| {
-            let dialog = dialog.overlay(true).w(px(420.));
+            let dialog = dialog.overlay(true).w(px(364.));
             let (Some(session), Some(withdraw)) = (this.session(), this.grams_withdraw()) else {
                 return dialog.on_close(on_close);
             };

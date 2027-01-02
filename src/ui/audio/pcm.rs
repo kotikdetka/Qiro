@@ -4,6 +4,7 @@
 
 use super::{AudioError, open_decoded};
 use qiro::resample::Resampler;
+use qiro::video_decode::Soundtrack;
 use rodio::Source;
 use std::path::Path;
 use std::sync::Arc;
@@ -24,9 +25,19 @@ fn read(
     max_secs: f64,
     cancelled: &Arc<AtomicBool>,
 ) -> Result<Option<Vec<f32>>, AudioError> {
+    let most = (max_secs * f64::from(qiro::speech::RATE)) as usize;
+    // rodio hands the picture track of a video to the sound decoder.
+    let is_video = path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("mp4"));
+    if let Some(track) = is_video
+        .then(|| Soundtrack::open(path, cancelled))
+        .flatten()
+    {
+        return Ok(read_video(track, most, cancelled));
+    }
     let (mut source, _) = open_decoded(path, cancelled)?;
     let channels = usize::from(source.channels().get());
-    let most = (max_secs * f64::from(qiro::speech::RATE)) as usize;
     let mut resampler = Resampler::new(source.sample_rate().get(), qiro::speech::RATE);
     let mut sound = Vec::new();
     let mut mono = Vec::new();
@@ -47,10 +58,42 @@ fn read(
     }
 }
 
+fn read_video(track: Soundtrack, most: usize, cancelled: &AtomicBool) -> Option<Vec<f32>> {
+    let channels = usize::from(track.channels);
+    let mut resampler = Resampler::new(track.sample_rate, qiro::speech::RATE);
+    let mut sound = Vec::new();
+    for chunk in track {
+        if cancelled.load(Ordering::Relaxed) || sound.len() > most {
+            return None;
+        }
+        let mono: Vec<f32> = chunk
+            .samples
+            .chunks(channels)
+            .map(|frame| frame.iter().sum::<f32>() / channels as f32)
+            .collect();
+        resampler.process(&mono, &mut sound);
+    }
+    // A cancelled download ends the track early.
+    (!cancelled.load(Ordering::Relaxed) && sound.len() <= most).then_some(sound)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::ui::audio::engine::test_support::track_at;
+
+    #[test]
+    fn a_video_gives_its_sound_and_not_its_pictures() {
+        if let Some(reason) = qiro::video_decode::unavailable_reason() {
+            eprintln!("no video decoder: {reason}");
+            return;
+        }
+        let clip = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/clip-h264-aac.mp4");
+        let sound = speech_sound(&clip, 10., &Arc::default()).expect("sound");
+        let seconds = sound.len() as f64 / f64::from(qiro::speech::RATE);
+        assert!(seconds > 0.9, "{seconds}");
+        assert!(sound.iter().any(|sample| sample.abs() > 0.01));
+    }
 
     #[test]
     fn sound_comes_mono_at_the_recognizers_rate() {

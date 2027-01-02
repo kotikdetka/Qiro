@@ -203,7 +203,7 @@ impl QiroApp {
         );
         let owner = app.clone();
         app.update(cx, |this, cx| {
-            let dialog = dialog.overlay(true).w(px(400.));
+            let dialog = dialog.overlay(true).w(px(364.));
             let Some(CommunityBox::ChooseChat {
                 community_id,
                 search,
@@ -367,7 +367,7 @@ impl QiroApp {
             |this, _, cx| this.back_to_community_requests(cx),
         );
         app.update(cx, |this, cx| {
-            let dialog = dialog.overlay(true).w(px(340.));
+            let dialog = dialog.overlay(true).w(px(320.));
             let Some(CommunityBox::HiddenChat {
                 chat_id,
                 owner_user_id,

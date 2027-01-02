@@ -135,16 +135,16 @@ impl QiroApp {
         revoke: bool,
         cx: &mut Context<Self>,
     ) {
-        let note = match self.live.as_mut() {
-            Some(live) => match live.driver.delete_chat_days(chat_id, days, revoke) {
-                Ok(Some(_)) => return,
-                Ok(None) => tr(keys::Q_PEOPLE_REQUEST_ALREADY_IN_FLIGHT),
-                Err(_) => tr(keys::Q_PEOPLE_ACTION_FAILED),
+        let count = days.1.saturating_sub(days.0).saturating_add(1);
+        self.hold_removal(
+            qiro::state::Removal::Days {
+                chat: chat_id,
+                days,
+                revoke,
             },
-            None => tr(keys::Q_PEOPLE_CHAT_ACTIONS_NEED_A_LIVE),
-        };
-        self.set_note(StatusNote::info(note.to_string()));
-        cx.notify();
+            trn(keys::UNDO_DATES_DELETED, count),
+            cx,
+        );
     }
 
     fn jump_date_pick(&mut self, day: i64, cx: &mut Context<Self>) {

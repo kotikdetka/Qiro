@@ -20,11 +20,14 @@ const KEEP: usize = 4000;
 /// New messages between two writes; quitting writes the rest.
 const BATCH: usize = 64;
 
+/// The account (0 where the numbers are shared), the chat and the message.
+type SeenKey = (i64, i64, i64);
+
 #[derive(Default)]
 struct Seen {
     /// Oldest first; every key of `copies` once.
-    order: VecDeque<(i64, i64)>,
-    copies: HashMap<(i64, i64), KeptCopy>,
+    order: VecDeque<SeenKey>,
+    copies: HashMap<SeenKey, KeptCopy>,
     unsaved: usize,
 }
 
@@ -32,7 +35,7 @@ static SEEN: Mutex<Option<Seen>> = Mutex::new(None);
 
 impl Seen {
     fn note(&mut self, copy: KeptCopy, cap: usize) {
-        let key = (copy.chat_id, copy.message_id);
+        let key = (copy.account, copy.chat_id, copy.message_id);
         match self.copies.insert(key, copy) {
             Some(old) if self.copies.get(&key) == Some(&old) => return,
             Some(_) => {}
@@ -124,11 +127,11 @@ pub(crate) fn note(copy: KeptCopy) {
     }
 }
 
-/// What was seen of a message, if it is still remembered.
-pub(crate) fn find(chat_id: i64, message_id: i64) -> Option<KeptCopy> {
+/// What `account` saw of a message, if it is still remembered.
+pub(crate) fn find(account: i64, chat_id: i64, message_id: i64) -> Option<KeptCopy> {
     loaded(&mut lock_or_recover(&SEEN))?
         .copies
-        .get(&(chat_id, message_id))
+        .get(&(account, chat_id, message_id))
         .cloned()
 }
 
@@ -177,5 +180,16 @@ mod tests {
             .map(|copy| (copy.message_id, copy.text.as_str()))
             .collect();
         assert_eq!(texts, [(2, "a"), (3, "b"), (4, "a")]);
+        // Another account has its own message under the same number.
+        let mut other = Seen::default();
+        other.note(copy(1, "mine"), 3);
+        other.note(
+            KeptCopy {
+                account: 7,
+                ..copy(1, "theirs")
+            },
+            3,
+        );
+        assert_eq!(other.in_order().len(), 2);
     }
 }

@@ -593,15 +593,17 @@ impl MessageAutoDelete {
         }
     }
 
-    /// Countdown chip label for message rows, e.g. "🗑 59m left".
-    pub fn chip_label(&self, now_ms: u64) -> String {
-        tr_with(
-            keys::Q_CORE_LEFT,
-            &[(
-                "now_ms",
-                &(format_countdown_secs(self.remaining_secs(now_ms))).to_string(),
-            )],
-        )
+    /// "Auto-deletes in 23 hours", `None` once the time is up. Above a
+    /// minute the seconds are not told.
+    pub fn label(&self, now_ms: u64) -> Option<String> {
+        let left = self.remaining_secs(now_ms);
+        let left = if left > 60 {
+            left.div_ceil(60).saturating_mul(60)
+        } else {
+            left
+        };
+        let left = i32::try_from(left).unwrap_or(i32::MAX);
+        (left > 0).then(|| tr_with(keys::Q_CORE_LEFT, &[("time", &format_ttl_setting(left))]))
     }
 }
 

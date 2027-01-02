@@ -1,4 +1,4 @@
-//! Payments and the gift marketplace.
+//! Payments and gifts.
 #![deny(clippy::indexing_slicing)]
 
 use super::*;
@@ -33,15 +33,10 @@ pub(crate) struct PaymentUi {
     /// renders from the session's `payment_form`; this holds the live
     /// text fields.
     pub(super) dialog: Option<PaymentDialog>,
-    /// "Buy a collectible by name": closed, or open for the chat it buys
-    /// for (`super::marketplace_box`).
-    pub(super) marketplace: super::marketplace_box::MarketplaceBox,
-    pub(super) marketplace_name_input: Entity<TextareaState>,
-    pub(super) marketplace_comment_input: Entity<TextareaState>,
     /// Resale price of a collectible in the gift view (`gift_manage_ui`).
     pub(super) gift_price_input: Entity<InputState>,
-    /// Name of a new or renamed gift collection.
-    pub(super) gift_collection_input: Entity<InputState>,
+    /// Whether the tabs of your gift collections can be dragged.
+    pub(super) gift_collections_reorder: bool,
     /// The comment sent with a gift (`gift_send_ui`).
     pub(super) gift_message_input: Entity<TextareaState>,
     /// The choices beside that comment; replaced whole when a send or buy
@@ -212,26 +207,12 @@ impl PaymentUi {
         .detach();
         Self {
             dialog: None,
-            marketplace: Default::default(),
-            marketplace_name_input: cx.new(|cx| {
-                TextareaState::new(window, cx)
-                    .placeholder(tr(keys::Q_MONEY_COLLECTIBLE_GIFT_NAME_E_G))
-            }),
-            marketplace_comment_input: cx.new(|cx| {
-                TextareaState::new(window, cx)
-                    .placeholder(tr(keys::Q_MONEY_PERSONAL_COMMENT))
-                    .submit_on_enter(false)
-            }),
             gift_price_input: cx.new(|cx| {
                 InputState::new(window, cx)
                     .placeholder(tr(keys::Q_MONEY_PRICE_IN_STARS))
                     .submit_on_enter(false)
             }),
-            gift_collection_input: cx.new(|cx| {
-                InputState::new(window, cx)
-                    .placeholder(tr(keys::Q_MONEY_COLLECTION_NAME))
-                    .submit_on_enter(false)
-            }),
+            gift_collections_reorder: false,
             gift_message_input: cx.new(|cx| {
                 TextareaState::new(window, cx)
                     .placeholder(tr(keys::Q_MONEY_ADD_A_MESSAGE_OPTIONAL))

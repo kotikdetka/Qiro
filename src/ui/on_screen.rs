@@ -130,8 +130,11 @@ on_screen_fields! {
     /// Where the screen stands with its client.
     client: ScreenClient,
     ;
+    /// What was removed and can still be undone (`ui/undo.rs`). First: it
+    /// goes out before the chat leave.
+    undo: super::undo::UndoUi,
     /// Mini apps: the helper window, its launch and the open box
-    /// (`ui/web_app_ui.rs`, `DialogKind::WebAppConfirm`). First: its
+    /// (`ui/web_app_ui.rs`, `DialogKind::WebAppConfirm`): its
     /// `closeWebApp` goes before the chat leave.
     mini_apps: super::web_app_ui::MiniApps,
     /// Message history: rows, window, scroll probes, highlights and pinned bar (`ui/history_state.rs`).
@@ -177,7 +180,7 @@ on_screen_fields! {
     dialogs: Box<super::dialogs_state::DialogUi>,
     /// Group and channel management boxes: invite links, admins, members, permissions (`ui/admin_state.rs`).
     admin: Box<super::admin_state::AdminUi>,
-    /// Payments and the gift marketplace (`ui/payments_state.rs`).
+    /// Payments and gifts (`ui/payments_state.rs`).
     payments: super::payments_state::PaymentUi,
     /// Revenue pages, withdrawals and affiliate programs (`ui/earn_state.rs`).
     earn: super::earn_state::EarnUi,
@@ -339,6 +342,7 @@ impl OnScreen {
         Self {
             epoch,
             client: ScreenClient::Empty,
+            undo: Default::default(),
             mini_apps: Default::default(),
             history,
             recording: super::recording_state::RecordingUi::new(),

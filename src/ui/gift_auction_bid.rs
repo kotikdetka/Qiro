@@ -20,7 +20,7 @@ use qiro::gift_market::{
     AuctionState, BID_SLIDER_STEPS, BidAction, BidKind, BidSlider, MAX_CUSTOM_BID, TopBid,
     bid_subtitle, bid_title, nice_countdown, seconds_left, short_stars,
 };
-use qiro::lang::{keys, tr, tr_with};
+use qiro::lang::{keys, tr, tr_with, trn_decimal};
 use qiro::local_time::now_unix;
 use qiro::premium_hub::group_digits;
 use qiro::state::Session;
@@ -41,32 +41,41 @@ fn stars_text(n: i64) -> String {
     format!("\u{2605}{}", group_digits(n))
 }
 
-/// One of the three blocks under the slider: a value and its caption.
-fn info_block(icon: Option<AnyElement>, value: String, caption: &'static str, cx: &App) -> Div {
+/// One of the three blocks under the slider: a value and its caption
+/// (tdesktop `MakeStarSelectInfoBlock`).
+fn info_block(
+    icon: Option<AnyElement>,
+    value: String,
+    caption: impl Into<SharedString>,
+    cx: &App,
+) -> Div {
     div()
         .flex_1()
         .flex()
         .flex_col()
         .items_center()
-        .gap_0p5()
-        .py_2()
-        .rounded_lg()
+        .px(px(4.))
+        .py(px(8.))
+        .rounded(px(22.))
         .bg(cx.theme().secondary)
         .child(
             div()
                 .flex()
                 .items_center()
                 .gap_1()
-                .text_sm()
+                .text_size(px(18.))
+                .line_height(px(22.))
                 .font_semibold()
+                .whitespace_nowrap()
                 .children(icon)
                 .child(value),
         )
         .child(
             div()
-                .text_xs()
-                .text_color(cx.theme().muted_foreground)
-                .child(caption),
+                .text_size(px(10.))
+                .line_height(px(13.))
+                .whitespace_nowrap()
+                .child(caption.into()),
         )
 }
 
@@ -88,7 +97,8 @@ fn bidder_row(
     div()
         .flex()
         .items_center()
-        .gap_2()
+        .gap(px(10.))
+        .h(px(36.))
         .text_sm()
         .child(
             div()
@@ -96,17 +106,25 @@ fn bidder_row(
                 .flex_none()
                 .text_center()
                 .font_semibold()
+                .text_color(cx.theme().primary)
                 .child(place),
         )
         .child(super::chat_row::chat_avatar(&name, photo.as_deref(), 28.))
-        .child(div().flex_1().min_w_0().truncate().child(name))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .font_semibold()
+                .child(name),
+        )
         .child(
             div()
                 .flex()
                 .items_center()
                 .gap_1()
-                .font_semibold()
-                .child(super::earn::star_icon(12.))
+                .text_color(cx.theme().muted_foreground)
+                .child(super::earn::star_icon(14.))
                 .child(group_digits(stars)),
         )
         .text_color(cx.theme().foreground)
@@ -175,7 +193,8 @@ impl QiroApp {
     ) {
         let chosen = self.gift_market.bid(gift_id).map_or(0, |ui| ui.chosen);
         let input = cx.new(|cx| {
-            let mut input = InputState::new(window, cx).placeholder(tr(keys::Q_MONEY_STARS));
+            let mut input =
+                InputState::new(window, cx).placeholder(tr(keys::MANAGE_PEER_BOT_BALANCE_CREDITS));
             input.set_value(chosen.to_string(), window, cx);
             input
         });
@@ -347,7 +366,8 @@ impl QiroApp {
         let muted = cx.theme().muted_foreground;
         let mut body = div().flex().flex_col().gap_3().child(
             div()
-                .text_sm()
+                .text_size(px(10.))
+                .line_height(px(13.))
                 .text_center()
                 .text_color(muted)
                 .child(bid_subtitle(state.per_round())),
@@ -444,7 +464,7 @@ impl QiroApp {
                         .flex_col()
                         .gap_2()
                         .p_3()
-                        .rounded_lg()
+                        .rounded(px(22.))
                         .bg(cx.theme().secondary)
                         .child(
                             div()
@@ -516,7 +536,7 @@ impl QiroApp {
                             this.set_bid_amount(gift_id, least, window, cx);
                         }))
                         .child(info_block(
-                            Some(super::earn::star_icon(14.)),
+                            Some(super::earn::star_icon(18.)),
                             short_stars(least),
                             tr(keys::Q_MONEY_MINIMUM_BID),
                             cx,
@@ -526,7 +546,7 @@ impl QiroApp {
                 .child(info_block(
                     None,
                     format!("\u{1F381} {}", short_stars(i64::from(left))),
-                    "left",
+                    trn_decimal(keys::AUCTION_BID_LEFT, i64::from(left)),
                     cx,
                 )),
         );
@@ -566,9 +586,10 @@ impl QiroApp {
                     .child(tr(keys::AUCTION_BID_WINNERS_TITLE)),
             );
             let medals = ["\u{1F947}", "\u{1F948}", "\u{1F949}"];
+            let mut winners = div().flex().flex_col();
             for (top, medal) in rows.top.iter().zip(medals) {
                 let TopBid { user_id, stars, .. } = *top;
-                body = body.child(bidder_row(
+                winners = winners.child(bidder_row(
                     medal.to_string(),
                     MessageSender::User { user_id },
                     stars,
@@ -577,6 +598,7 @@ impl QiroApp {
                     cx,
                 ));
             }
+            body = body.child(winners);
         }
         if let Some(balance) = session.payments.hub.balance {
             body = body.child(
@@ -603,9 +625,8 @@ impl QiroApp {
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.submit_auction_bid(gift_id, window, cx);
             }));
-        let view = BoxView::new(bid_title(started), body)
-            .wide()
-            .footer(div().flex().justify_end().child(button));
+        let view =
+            BoxView::new(bid_title(started), body).footer(div().flex().justify_end().child(button));
         match self.auction_menu(state, cx) {
             Some(menu) => view.title_action(menu),
             None => view,

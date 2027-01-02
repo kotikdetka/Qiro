@@ -120,7 +120,19 @@ impl QiroApp {
         };
         let probe = cx.background_executor().spawn({
             let path = path.clone();
-            async move { qiro::video::probe_local_video(&path) }
+            async move {
+                if !qiro::composer::is_gif_path(&path) {
+                    return qiro::video::probe_local_video(&path).map(|probe| (None, probe));
+                }
+                let (video, size) = qiro::composer::prepare_animation(&path);
+                let probe = qiro::video::VideoProbe {
+                    duration: size.duration,
+                    width: size.width,
+                    height: size.height,
+                    supports_streaming: false,
+                };
+                Ok((video, probe))
+            }
         });
         let token = qiro::composer::RenderToken::new();
         let task = self.spawn_scoped(cx, {
@@ -147,7 +159,7 @@ impl QiroApp {
         &mut self,
         path: &std::path::Path,
         token: &qiro::composer::RenderToken,
-        result: Result<qiro::video::VideoProbe, String>,
+        result: Result<(Option<PathBuf>, qiro::video::VideoProbe), String>,
         cx: &mut Context<Self>,
     ) {
         let Some(edit) = self.chat_ui.pending_edit_mut() else {
@@ -162,7 +174,12 @@ impl QiroApp {
             return;
         };
         match result {
-            Ok(probe) => replacement.probe = qiro::composer::ReplacementProbe::Ready(probe),
+            Ok((made, probe)) => {
+                replacement.probe = qiro::composer::ReplacementProbe::Ready(probe);
+                if let Some(made) = made {
+                    replacement.path = made;
+                }
+            }
             Err(reason) => {
                 edit.media_edit.replacement = None;
                 self.set_note(StatusNote::error(reason));
@@ -480,6 +497,9 @@ impl QiroApp {
         confirm: qiro::composer::DeleteConfirm,
         cx: &mut Context<Self>,
     ) {
+        if self.hold_messages(confirm.chat_id, &[confirm.message_id], confirm.revoke, cx) {
+            return;
+        }
         if let Some(live) = self.live.as_mut() {
             let result = live.driver.delete_confirmed(&confirm);
             // The message dissolves only once the delete went out: a refused

@@ -15,8 +15,10 @@ mod worn_gift_pill;
 use super::app::QiroApp;
 use super::chat_row::saved_messages_avatar;
 use super::profile_panels::action_row::ProfilePeer;
+use super::profile_photo_sources::cover_photo_menu;
 use super::video_avatar::COVER_SIZE;
 use gpui_kit::component::button::*;
+use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -91,8 +93,17 @@ impl QiroApp {
             None => still,
         };
         let opens_story = ring.is_some() && story.is_some();
+        let owner = cx.entity().downgrade();
+        let changes = self.user_cover_photo(user_id);
         if !opens_story && !has_photo {
-            return avatar;
+            return match changes {
+                Some(cover) => div()
+                    .id(("info-panel-photo-change", user_id as u64))
+                    .child(avatar)
+                    .context_menu(move |menu, _, cx| cover_photo_menu(menu, &owner, cover, cx))
+                    .into_any_element(),
+                None => avatar,
+            };
         }
         let label = if opens_story {
             tr(keys::VIEW_BUTTON_STORY)
@@ -116,6 +127,10 @@ impl QiroApp {
                 _ => this.open_peer_photos(PhotoOwner::User(user_id), cx),
             }))
             .child(avatar)
+            .context_menu(move |menu, _, cx| match changes {
+                Some(cover) => cover_photo_menu(menu, &owner, cover, cx),
+                None => menu,
+            })
             .into_any_element()
     }
 

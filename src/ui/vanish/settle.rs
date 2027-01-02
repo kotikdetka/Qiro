@@ -99,7 +99,7 @@ impl QiroApp {
                 return true;
             };
             let chat = ghost.message.chat_id;
-            if Some(chat) == shown || !session.message_deleted(chat, ghost.message.id) {
+            if Some(chat) == shown || !ghost.is_gone(Some(session)) {
                 return true;
             }
             if let Deletion::Sent(request) = deletion {

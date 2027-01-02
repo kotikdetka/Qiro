@@ -8,10 +8,9 @@
 
 use crate::ui::app::QiroApp;
 use crate::ui::dialogs::{GroupSettingsAction, GroupSettingsView, MemberTab};
-use crate::ui::pressable::action_row;
+use crate::ui::edit_peer_parts::{EditItem, edit_cards, edit_row, edit_toggle, edit_value};
 use gpui_kit::assets::IconName as I;
 use gpui_kit::component::*;
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use qiro::group_manage::{ReactionsValue, positive_count};
 use qiro::group_type::type_row_value;
@@ -39,45 +38,50 @@ impl QiroApp {
             .map(|s| s.group_admin_controls(chat_id))
             .unwrap_or_default();
         let rows = session.map(|s| s.manage_rows(chat_id)).unwrap_or_default();
-        let mut section = div().flex().flex_col().w_full().gap_1();
+        let mut items = Vec::new();
         if is_owner {
-            section = section.child(self.group_type_row(chat_id, is_channel, cx));
+            items.extend(self.group_type_row(chat_id, is_channel, cx));
         }
         if let Some(discussion) = controls.discussion {
-            section = section.child(self.discussion_row(chat_id, discussion, cx));
+            items.push(self.discussion_row(chat_id, discussion, cx));
         }
-        section = section.children(self.direct_messages_settings_row(chat_id, cx));
-        section = section.children(self.group_history_row(chat_id, cx));
+        items.extend(self.direct_messages_settings_row(chat_id, cx));
+        items.extend(self.group_history_row(chat_id, cx));
         if let Some(topics) = controls.topics {
-            let about = match topics.locked {
-                Some(TopicsLock::TooFewMembers) => tr_with(
+            let note = match topics.locked {
+                Some(TopicsLock::TooFewMembers) => Some(tr_with(
                     keys::Q_PEOPLE_ONLY_GROUPS_WITH_MORE_THAN,
                     &[("forum_min_members", &FORUM_MIN_MEMBERS.to_string())],
-                ),
-                Some(TopicsLock::LinkedDiscussion) => tr(keys::FORUM_TOPICS_NO_DISCUSSION).into(),
-                None if topics.needs_upgrade => tr(keys::Q_PEOPLE_THE_GROUP_CHAT_WILL_BE).into(),
-                None => tr(keys::EDIT_TOPICS_ABOUT).into(),
+                )),
+                Some(TopicsLock::LinkedDiscussion) => {
+                    Some(tr(keys::FORUM_TOPICS_NO_DISCUSSION).to_string())
+                }
+                None if topics.needs_upgrade => {
+                    Some(tr(keys::Q_PEOPLE_THE_GROUP_CHAT_WILL_BE).to_string())
+                }
+                None => None,
             };
             let busy = session.is_some_and(|s| s.group_admin_busy(chat_id));
-            section = section.child(self.settings_switch(
+            items.push(self.settings_toggle(
                 chat_id,
                 "b7-topics",
                 I::MessagesSquare,
                 tr(keys::ADMIN_LOG_FILTER_TOPICS),
                 topics.enabled,
                 !busy && (topics.enabled || topics.locked.is_none()),
-                about,
                 GroupSettingsAction::Topics(!topics.enabled),
                 cx,
             ));
+            items.extend(note.map(|note| divider_text(note, cx)));
         }
-        section = section.children(self.chat_appearance_row(chat_id, cx));
-        section = section.children(self.auto_translate_row(chat_id, &rows, cx));
-        section = section.children(self.signature_rows(&rows, cx));
-        section = section.child(self.count_rows(chat_id, is_channel, &rows, cx));
-        section = section.children(self.channel_affiliate_row(chat_id, cx));
-        section = section.child(self.qiro_manage_rows(chat_id, is_channel, is_basic_group, cx));
-        section.into_any_element()
+        items.extend(self.chat_appearance_row(chat_id, cx));
+        items.extend(self.auto_translate_row(chat_id, &rows, cx));
+        items.extend(self.signature_rows(&rows, cx));
+        items.push(EditItem::Gap);
+        items.extend(self.count_rows(chat_id, is_channel, &rows, cx));
+        items.extend(self.channel_affiliate_row(chat_id, cx));
+        items.extend(self.qiro_manage_rows(chat_id, is_channel, is_basic_group, cx));
+        edit_cards(items, cx)
     }
 
     /// Reactions through Recent actions: the rows tdesktop draws with
@@ -88,20 +92,20 @@ impl QiroApp {
         is_channel: bool,
         rows: &ManageRows,
         cx: &mut Context<Self>,
-    ) -> AnyElement {
+    ) -> Vec<EditItem> {
         let page = |view: GroupSettingsView| {
             move |this: &mut QiroApp, _: &ClickEvent, _: &mut Window, cx: &mut Context<QiroApp>| {
                 this.open_group_settings_view(chat_id, view.clone(), cx);
             }
         };
-        let mut section = div().flex().flex_col().w_full().gap_1();
+        let mut items = Vec::new();
         if let Some(value) = rows.reactions {
             let value = value.map(|value| match value {
                 ReactionsValue::All => tr(keys::MANAGE_PEER_REACTIONS_ON).to_string(),
                 ReactionsValue::Off => tr(keys::MANAGE_PEER_REACTIONS_OFF).to_string(),
                 ReactionsValue::Count(count) => count.to_string(),
             });
-            section = section.child(value_row(
+            items.push(value_row(
                 "b7-reactions",
                 I::Heart,
                 tr(keys::MANAGE_PEER_REACTIONS),
@@ -110,9 +114,9 @@ impl QiroApp {
                 cx,
             ));
         }
-        section = section.children(self.welcome_row(chat_id, cx));
+        items.extend(self.welcome_row(chat_id, cx));
         if let Some((on, all)) = rows.permissions {
-            section = section.child(value_row(
+            items.push(value_row(
                 "g1-open-permissions",
                 I::Shield,
                 tr(keys::MANAGE_PEER_PERMISSIONS),
@@ -122,7 +126,7 @@ impl QiroApp {
             ));
         }
         if let Some(count) = rows.invite_links {
-            section = section.child(value_row(
+            items.push(value_row(
                 "g1-invite-links",
                 I::Link,
                 tr(keys::MANAGE_PEER_INVITE_LINKS),
@@ -132,7 +136,7 @@ impl QiroApp {
             ));
         }
         if let Some(count) = rows.administrators {
-            section = section.child(value_row(
+            items.push(value_row(
                 "g1-administrators",
                 I::ShieldCheck,
                 tr(keys::MANAGE_PEER_ADMINISTRATORS),
@@ -142,7 +146,7 @@ impl QiroApp {
             ));
         }
         if let Some(count) = rows.members {
-            section = section.child(value_row(
+            items.push(value_row(
                 "g1-open-members",
                 I::Users,
                 if is_channel {
@@ -158,7 +162,7 @@ impl QiroApp {
             ));
         }
         if rows.join_requests > 0 {
-            section = section.child(value_row(
+            items.push(value_row(
                 "g1-join-requests",
                 I::UserPlus,
                 if is_channel {
@@ -172,7 +176,7 @@ impl QiroApp {
             ));
         }
         if let Some(count) = rows.removed_users {
-            section = section.child(value_row(
+            items.push(value_row(
                 "g1-removed-users",
                 I::UserX,
                 tr(keys::MANAGE_PEER_REMOVED_USERS),
@@ -185,7 +189,7 @@ impl QiroApp {
             ));
         }
         if rows.recent_actions {
-            section = section.child(value_row(
+            items.push(value_row(
                 "g1-recent-actions",
                 I::ListClock,
                 tr(keys::MANAGE_PEER_RECENT_ACTIONS),
@@ -197,7 +201,7 @@ impl QiroApp {
                 cx,
             ));
         }
-        section.into_any_element()
+        items
     }
 
     /// "Discussion" with the linked group (or "Add a group") in a channel,
@@ -207,7 +211,7 @@ impl QiroApp {
         chat_id: ChatId,
         discussion: DiscussionControl,
         cx: &mut Context<Self>,
-    ) -> AnyElement {
+    ) -> EditItem {
         let session = self.session();
         let title = |id: ChatId| {
             session
@@ -241,7 +245,7 @@ impl QiroApp {
     }
 
     /// "Welcome Message", "On" while one is set.
-    fn welcome_row(&self, chat_id: ChatId, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn welcome_row(&self, chat_id: ChatId, cx: &mut Context<Self>) -> Option<EditItem> {
         let session = self.session()?;
         if !session.chat_can_send_welcome_messages(chat_id) {
             return None;
@@ -266,7 +270,7 @@ impl QiroApp {
         chat_id: ChatId,
         is_channel: bool,
         cx: &mut Context<Self>,
-    ) -> AnyElement {
+    ) -> Vec<EditItem> {
         let session = self.session();
         let edit = self.group_edit_box();
         let chosen = edit
@@ -285,28 +289,49 @@ impl QiroApp {
         } else {
             tr(keys::MANAGE_PEER_GROUP_TYPE)
         };
-        div()
-            .flex()
-            .flex_col()
-            .child(value_row(
-                "group-edit-type",
-                I::Globe,
-                label,
-                Some(value.to_string()),
-                cx.listener(|this, _, window, cx| this.open_group_type_box(window, cx)),
-                cx,
-            ))
-            .children(failure.map(|reason| {
+        let mut items = vec![value_row(
+            "group-edit-type",
+            I::Globe,
+            label,
+            Some(value.to_string()),
+            cx.listener(|this, _, window, cx| this.open_group_type_box(window, cx)),
+            cx,
+        )];
+        items.extend(failure.map(|reason| {
+            EditItem::Note(
                 div()
-                    .px_2()
-                    .text_size(px(13.))
                     .text_color(danger)
                     .child(tr_with(
                         keys::Q_PEOPLE_COULDNT_SAVE_REASON,
                         &[("reason", &reason)],
                     ))
+                    .into_any_element(),
+            )
+        }));
+        items
+    }
+
+    /// A switch that changes the chat at once; dimmed while it can't.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn settings_toggle(
+        &self,
+        chat_id: ChatId,
+        id: &'static str,
+        icon: I,
+        label: &'static str,
+        on: bool,
+        enabled: bool,
+        action: GroupSettingsAction,
+        cx: &mut Context<Self>,
+    ) -> EditItem {
+        let row = edit_toggle(id, icon, label, on, false, cx);
+        EditItem::row(if enabled {
+            row.on_click(cx.listener(move |this, _, _, cx| {
+                this.group_chat_action(chat_id, action.clone(), cx);
             }))
-            .into_any_element()
+        } else {
+            row.opacity(0.5).cursor_default()
+        })
     }
 }
 
@@ -319,18 +344,15 @@ pub(super) fn value_row(
     value: Option<String>,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     cx: &App,
-) -> AnyElement {
-    let muted = cx.theme().muted_foreground;
-    action_row(id, Some(icon), label, false, cx)
-        .child(div().flex_1())
-        .when_some(value, |row, value| {
-            row.child(div().text_sm().text_color(muted).child(value))
-        })
-        .on_click(on_click)
-        .into_any_element()
+) -> EditItem {
+    EditItem::row(
+        edit_row(id, icon, label, false, cx)
+            .children(value.map(|value| edit_value(value, cx)))
+            .on_click(on_click),
+    )
 }
 
-/// One action of the manage section (`action_row` plus its handler).
+/// One action of the manage section (`edit_row` plus its handler).
 pub(in crate::ui) fn management_row(
     id: &'static str,
     icon: I,
@@ -338,15 +360,12 @@ pub(in crate::ui) fn management_row(
     destructive: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     cx: &App,
-) -> AnyElement {
-    action_row(id, Some(icon), label, destructive, cx)
-        .on_click(on_click)
-        .into_any_element()
+) -> EditItem {
+    EditItem::row(edit_row(id, icon, label, destructive, cx).on_click(on_click))
 }
 
-/// An on/off setting of the manage section: the row toggles it; the
-/// trailing switch shows the state (it carries no handler of its own, so
-/// the click reaches the row). A locked switch shows a lock before it.
+/// An on/off setting of the manage section. A locked switch shows a lock
+/// before it.
 pub(super) fn management_toggle_row(
     id: &'static str,
     icon: I,
@@ -355,31 +374,11 @@ pub(super) fn management_toggle_row(
     locked: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     cx: &App,
-) -> AnyElement {
-    let label = label.into();
-    let muted = cx.theme().muted_foreground;
-    action_row(id, Some(icon), label.clone(), false, cx)
-        .aria_selected(on)
-        .child(div().flex_1())
-        .when(locked, |row| {
-            row.child(Icon::new(I::Lock).size(px(16.)).text_color(muted))
-        })
-        .child(
-            gpui_kit::component::switch::Switch::new((id, 1u64))
-                .checked(on)
-                .accessibility_label(label),
-        )
-        .on_click(on_click)
-        .into_any_element()
+) -> EditItem {
+    EditItem::row(edit_toggle(id, icon, label, on, locked, cx).on_click(on_click))
 }
 
 /// Gray text under a group of rows (tdesktop `AddDividerText`).
-pub(super) fn divider_text(text: impl Into<SharedString>, cx: &App) -> AnyElement {
-    div()
-        .px_2()
-        .pb_2()
-        .text_size(px(13.))
-        .text_color(cx.theme().muted_foreground)
-        .child(text.into())
-        .into_any_element()
+pub(super) fn divider_text(text: impl Into<SharedString>, _: &App) -> EditItem {
+    EditItem::Note(text.into().into_any_element())
 }

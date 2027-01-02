@@ -12,6 +12,7 @@
 #![deny(clippy::indexing_slicing)]
 
 mod areas_draw;
+mod backdrop;
 mod bars;
 mod canvas;
 mod compose;
@@ -21,15 +22,18 @@ pub(super) mod enhance;
 mod flow;
 mod input;
 mod paint;
+mod photo;
 mod picks;
 mod raster;
 mod text_draw;
 mod text_edit;
+mod tools;
 mod view;
 
 #[cfg(test)]
 mod tests;
 
+use self::canvas::PhotoView;
 use self::paint::{Brushes, LiveStroke};
 use self::raster::{Assets, DisplayCache};
 use gpui_kit::Task;
@@ -41,7 +45,13 @@ use qiro::story_scene::{
 use std::path::PathBuf;
 use std::sync::Arc;
 
+pub(super) use self::backdrop::Backdrop;
+pub(super) use self::bars::{
+    bar, bar_icon, edge_button, menu_card, menu_line, menu_row, on_menu_card, picks_blue,
+};
+pub(super) use self::compose::PaintLayer;
 pub(super) use self::text_edit::TextPrefs;
+pub(super) use self::view::{MARGIN, MARGIN_BOTTOM, TITLE_ROOM};
 
 /// The photo the story is made from, and its screen copy with the
 /// Transform edits applied.
@@ -144,6 +154,10 @@ pub(super) enum Stage {
     /// The send box is up with the rendered story; the editor stays behind
     /// it so Back returns to the same edit.
     Sending,
+    /// The sticker panel's Photo button: a picture is being picked and read.
+    PickingPhoto {
+        task: Task<()>,
+    },
     /// Save to File: a path is being asked for and the file written.
     Saving {
         task: Task<()>,
@@ -156,6 +170,8 @@ pub(super) enum Panel {
     None,
     /// The shared emoji / sticker / GIF panel, its picks landing here.
     Media,
+    /// The colours, in place of the brushes.
+    Palette,
     /// The Shapes menu.
     Shapes,
     /// The keyboard shortcuts legend.
@@ -194,6 +210,10 @@ pub(super) struct StoryEditor {
     brushes: Brushes,
     pub(super) guides: Vec<Guide>,
     pub(super) panel: Panel,
+    /// "Filled" in the Shapes menu, kept between its openings.
+    pub(super) shapes_filled: bool,
+    /// How a photo is zoomed while it is painted; a story is always whole.
+    pub(super) view: Option<PhotoView>,
     pub(super) stage: Stage,
     pub(super) enhance_label: EnhanceLabel,
     /// Strokes and emoji pictures made here are written under it.
@@ -201,6 +221,7 @@ pub(super) struct StoryEditor {
     /// Where the canvas was drawn last frame, for the pointer.
     pub(super) canvas_bounds:
         std::rc::Rc<std::cell::Cell<Option<gpui_kit::Bounds<gpui_kit::Pixels>>>>,
+    pub(super) backdrop: Backdrop,
     /// The last press, for double-click.
     pub(super) last_press: Option<(std::time::Instant, EntryNumber)>,
     /// A line under the canvas: a failed render or save.
@@ -233,10 +254,13 @@ impl StoryEditor {
             brushes: Brushes::default(),
             guides: Vec::new(),
             panel: Panel::None,
+            shapes_filled: false,
+            view: None,
             stage: Stage::Editing,
             enhance_label: EnhanceLabel::Hidden,
             work_dir: qiro::scratch::temp_work_dir("qiro-story-editor"),
             canvas_bounds: std::rc::Rc::new(std::cell::Cell::new(None)),
+            backdrop: Backdrop::default(),
             last_press: None,
             note: None,
         }
@@ -262,7 +286,7 @@ impl StoryEditor {
 
     pub(super) fn fitted_rect(&self) -> Rect {
         let (w, h) = self.turned_size();
-        qiro::story_scene::geometry::fitted_media_rect(w, h)
+        qiro::story_scene::geometry::fitted_media_rect(self.scene.canvas, w, h)
     }
 
     /// Anything to lose on Cancel: the scene, the photo's edits or the
@@ -312,7 +336,21 @@ impl StoryEditor {
         self.end_paint_state();
     }
 
+    /// A text is being typed.
+    pub(super) fn is_typing(&self) -> bool {
+        !matches!(self.text, TextEdit::None)
+    }
+
+    /// The picture that was asked for is picked, or none is coming.
+    pub(super) fn picking_ended(&mut self) {
+        if let Stage::PickingPhoto { task } = std::mem::replace(&mut self.stage, Stage::Editing) {
+            // This task is the one running this call: let it end.
+            task.detach();
+        }
+    }
+
     fn end_paint_state(&mut self) {
+        self.view = self.view.map(|_| PhotoView::default());
         self.gesture = Gesture::Idle;
         self.selection.clear();
         self.guides.clear();
@@ -342,8 +380,8 @@ impl StoryEditor {
         self.enter_paint();
         let rect = self.media_rect();
         let center = (
-            (rect.x + rect.w / 2.0).clamp(0.0, qiro::story_scene::CANVAS_WIDTH),
-            (rect.y + rect.h / 2.0).clamp(0.0, qiro::story_scene::CANVAS_HEIGHT),
+            (rect.x + rect.w / 2.0).clamp(0.0, self.scene.canvas.w),
+            (rect.y + rect.h / 2.0).clamp(0.0, self.scene.canvas.h),
         );
         let placement = Placement::centered(center.0, center.1, width, aspect, 0.0);
         let number = self.scene.add(Item { placement, kind });

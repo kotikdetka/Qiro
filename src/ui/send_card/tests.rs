@@ -388,7 +388,7 @@ fn the_photo_editor_takes_the_window_and_the_box_comes_back(cx: &mut TestAppCont
     let (app, mut vcx) = open_app(cx);
     let vcx = &mut vcx;
     show_tray(&app, vcx, &[PHOTO, PHOTO]);
-    app.update_in(vcx, |app, _, cx| app.open_photo_editor(0, cx));
+    click(vcx, "send-card-tile-0");
     frames(vcx);
     app.read_with(vcx, |app, _| {
         assert!(app.viewer.photo_editor.is_some(), "the editor opened");

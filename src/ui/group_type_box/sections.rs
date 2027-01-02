@@ -409,12 +409,12 @@ impl QiroApp {
 
     /// Share Link: the chat chooser with the link as the message.
     fn share_group_type_link(&mut self, link: String, cx: &mut Context<Self>) {
-        self.share.link_text = Some(link);
+        self.share.choosing = Some(crate::ui::share_state::ShareChoice::Text(link));
         cx.notify();
     }
 
     /// Copy one of the usernames' t.me links.
-    pub(super) fn copy_group_type_username(&mut self, name: &str, cx: &mut Context<Self>) {
+    pub(in crate::ui) fn copy_group_type_username(&mut self, name: &str, cx: &mut Context<Self>) {
         cx.write_to_clipboard(ClipboardItem::new_string(format!("https://t.me/{name}")));
         self.set_note(StatusNote::info(tr(keys::CREATE_CHANNEL_LINK_COPIED)));
         cx.notify();

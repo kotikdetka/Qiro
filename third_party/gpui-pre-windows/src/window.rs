@@ -1198,7 +1198,14 @@ impl PlatformWindow for WindowsWindow {
             .renderer
             .try_borrow_mut()
             .map_err(|_| anyhow::anyhow!("the renderer is busy drawing"))?
-            .render_to_image(scene, self.state.background_appearance.get())
+            .render_to_image(
+                scene,
+                if scene.cutout {
+                    WindowBackgroundAppearance::Transparent
+                } else {
+                    self.state.background_appearance.get()
+                },
+            )
     }
 
     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {

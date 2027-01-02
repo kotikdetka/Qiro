@@ -117,6 +117,25 @@ impl QiroApp {
     }
 
     /// The bot's default description, what each pick's field starts with.
+    /// The same row in the bot's edit box.
+    pub(super) fn bot_edit_verify_row(
+        &self,
+        bot_id: i64,
+        cx: &mut Context<Self>,
+    ) -> Option<super::edit_peer_parts::EditItem> {
+        let params = self.session()?.bot_verification_parameters(bot_id)?;
+        qiro::bot_verification::offers_verify_accounts(Some(params)).then(|| {
+            super::group_edit_box::management_row(
+                "bot-edit-verify",
+                IconName::BadgeCheck,
+                tr(keys::MANAGE_PEER_BOT_VERIFY),
+                false,
+                cx.listener(move |this, _, window, cx| this.open_bot_verify(bot_id, window, cx)),
+                cx,
+            )
+        })
+    }
+
     fn bot_verify_default_description(&self, bot_id: i64) -> String {
         self.session()
             .and_then(|s| s.bot_verification_parameters(bot_id))

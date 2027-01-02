@@ -46,15 +46,10 @@ pub(crate) fn parse_payments_payload(
     let payload = match type_name {
         // Slice P1: payment answers (TDLib 1.8.67, `schema/td_api.tl:4734` /
         // `:4737` / `:4740` / `:4765`).
-        "upgradedGift" => Ok(EnvelopePayload::Payments(
-            PaymentsPayload::MarketplaceGift {
-                quote: crate::marketplace::GiftQuote::parse(value),
-                gift: crate::premium_hub::parse_received_gift(
-                    &serde_json::json!({"gift": {"gift": value}}),
-                )
+        "upgradedGift" => Ok(EnvelopePayload::Payments(PaymentsPayload::CollectibleGift(
+            crate::premium_hub::parse_received_gift(&serde_json::json!({"gift": {"gift": value}}))
                 .map(Box::new),
-            },
-        )),
+        ))),
         "optionValueInteger" => Ok(EnvelopePayload::Payments(PaymentsPayload::GiftTextLimit(
             int53_or_zero(value.get("value")),
         ))),
@@ -105,6 +100,9 @@ pub(crate) fn parse_payments_payload(
         "starTransactions" => Ok(EnvelopePayload::Payments(
             PaymentsPayload::StarTransactions(crate::premium_hub::parse_star_transactions(value)),
         )),
+        "receivedGift" => crate::premium_hub::parse_received_gift(value)
+            .map(|gift| EnvelopePayload::Payments(PaymentsPayload::ReceivedGift(Box::new(gift))))
+            .ok_or(ParseError::MissingField),
         "receivedGifts" => Ok(EnvelopePayload::Payments(PaymentsPayload::ReceivedGifts(
             crate::premium_hub::parse_received_gifts(value),
         ))),

@@ -626,7 +626,7 @@ impl QiroApp {
                 .child(confirm);
             dialog
                 .overlay(true)
-                .width(px(380.))
+                .width(px(364.))
                 .when_some(title, |dialog, title| {
                     dialog.title(crate::ui::shell::dialog_title(title))
                 })

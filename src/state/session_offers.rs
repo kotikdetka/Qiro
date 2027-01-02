@@ -22,11 +22,7 @@ impl Session {
     /// tdesktop `Menu::HasRateTranscribeItem`: the message carries a
     /// transcript nobody here rated yet.
     pub fn can_rate_transcription(&self, key: ChatMessage) -> bool {
-        let Some(message) = self
-            .histories
-            .get(&key.chat.0)
-            .and_then(|history| history.messages.get(&key.message.0))
-        else {
+        let Some(message) = self.loaded_message(key.chat, key.message) else {
             return false;
         };
         let transcript = match effective_content(&message.content, message.ephemeral.as_ref()) {

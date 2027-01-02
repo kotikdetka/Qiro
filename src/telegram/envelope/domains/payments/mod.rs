@@ -11,11 +11,10 @@ pub enum PaymentsPayload {
     /// Slice P1: `paymentForm` — the `getPaymentForm` answer after a Buy
     /// button press (schema/td_api.tl:4734).
     PaymentForm(PaymentFormData),
-    /// `upgradedGift`: what it costs, and the gift itself for its box.
-    MarketplaceGift {
-        quote: Option<crate::marketplace::GiftQuote>,
-        gift: Option<Box<crate::premium_hub::ReceivedGift>>,
-    },
+    /// `upgradedGift`: a collectible looked up by its name.
+    CollectibleGift(Option<Box<crate::premium_hub::ReceivedGift>>),
+    /// `receivedGift`: the gift of a chat message.
+    ReceivedGift(Box<crate::premium_hub::ReceivedGift>),
     GiftTextLimit(i64),
     GiftPurchaseResult(crate::marketplace::GiftPurchaseResult),
     /// Slice P1: `validatedOrderInfo` — the `validateOrderInfo` answer

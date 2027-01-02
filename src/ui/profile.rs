@@ -4,6 +4,7 @@
 use super::app::QiroApp;
 use super::shell::{DialogKind, QiroShell};
 use super::*;
+use crate::ui::profile_photo_sources::{PhotoTarget, photo_sources_menu};
 use crate::ui::settings_window::rows;
 use crate::ui::status_note::StatusNote;
 use crate::ui::user_error::user_error_for;
@@ -11,6 +12,7 @@ use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::form::{field, v_form};
 use gpui_kit::component::input::Textarea;
+use gpui_kit::component::menu::DropdownMenu as _;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::switch_row::SwitchRowExt as _;
 use gpui_kit::component::*;
@@ -87,7 +89,7 @@ impl QiroApp {
                     Some(ProfileField::Photo) => keys::PROFILE_SET_PHOTO_BUTTON,
                 })));
             let dialog = if focus.is_some() {
-                dialog.w(px(400.))
+                dialog.w(px(364.))
             } else {
                 dialog
             };
@@ -206,6 +208,10 @@ impl QiroApp {
 
     /// Qiro: the account page's name, bio and username rows each open
     /// a small box with only that field.
+    pub(super) fn editing_profile(&self) -> bool {
+        self.dialogs.edit_profile_dialog.is_some()
+    }
+
     pub(super) fn open_profile_field(
         &mut self,
         field: ProfileField,
@@ -808,6 +814,7 @@ impl QiroApp {
         if let Some(error) = error.or(refused) {
             panel = panel.child(div().text_sm().text_color(danger()).child(error));
         }
+        let owner = cx.entity().downgrade();
         panel = panel
             .child(
                 div()
@@ -823,13 +830,9 @@ impl QiroApp {
                             .child(
                                 Button::new("edit-profile-set-photo")
                                     .label(tr(keys::PROFILE_SET_PHOTO_BUTTON))
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.choose_photo_or_video(
-                                            crate::ui::profile_photo_sources::PhotoTarget::Profile,
-                                            window,
-                                            cx,
-                                        );
-                                    })),
+                                    .dropdown_menu(move |menu, _, cx| {
+                                        photo_sources_menu(menu, &owner, PhotoTarget::Profile, cx)
+                                    }),
                             )
                             .when(has_photo, |this| {
                                 // No photo: nothing to remove (TGX shows no
@@ -843,8 +846,7 @@ impl QiroApp {
                                         })),
                                 )
                             }),
-                    )
-                    .child(self.photo_source_buttons(cx)),
+                    ),
             )
             .child(
                 v_form()

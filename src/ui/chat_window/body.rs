@@ -108,6 +108,10 @@ impl QiroApp {
                 .children(effects)
                 .test_support()
         });
+        // Only a photo painted in this window: a story is the main window's.
+        let photo_paint = (self.photo_is_painting() && !self.paints_profile_photo())
+            .then(|| self.story_editor_layer(window, cx))
+            .flatten();
         div()
             .id("chat-window-body")
             .relative()
@@ -129,6 +133,7 @@ impl QiroApp {
             .children(body_toast)
             .children(self.custom_emoji_card(cx))
             .children(self.photo_editor_overlay(cx))
+            .children(photo_paint)
             // M1: right-click message context menu.
             .when_some(self.message_ui.menu.at(), |this, menu| {
                 this.child(self.message_menu_overlay(menu, cx))

@@ -159,8 +159,16 @@ pub struct Entry {
     /// Extra English words people search with ("dark" for night mode).
     pub keywords: &'static [&'static str],
     pub platforms: Platforms,
-    /// The row sits on the Experimental screen of its page.
-    pub experimental: bool,
+    /// The screen of its page the row sits on, if not the page itself.
+    pub screen: Option<Screen>,
+}
+
+/// A screen opened from a page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Screen {
+    Experimental,
+    /// "Qiro Settings" → Chats.
+    QiroChats,
 }
 
 impl Entry {
@@ -172,7 +180,7 @@ impl Entry {
             title,
             keywords: &[],
             platforms: Platforms::ALL,
-            experimental: false,
+            screen: None,
         }
     }
 
@@ -191,8 +199,8 @@ impl Entry {
         self
     }
 
-    pub const fn experimental(mut self) -> Entry {
-        self.experimental = true;
+    pub const fn screen(mut self, screen: Screen) -> Entry {
+        self.screen = Some(screen);
         self
     }
 

@@ -6,9 +6,9 @@
 
 use super::app::QiroApp;
 use super::chat_theme::{danger, text_muted};
+use super::edit_peer_parts::{EditItem, edit_row, edit_value};
 use super::paid_messages_privacy::price_slider;
 use super::paid_messages_state::{DirectMessagesBox, PriceSlider, PriceSource};
-use super::pressable::action_row;
 use super::shell::{DialogKind, QiroShell};
 use crate::ui::status_note::StatusNote;
 use gpui_kit::assets::IconName;
@@ -62,7 +62,7 @@ impl QiroApp {
         &self,
         chat_id: ChatId,
         cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
+    ) -> Option<EditItem> {
         let session = self.session()?;
         let chat = session.chats.get(&chat_id.0)?;
         let channel = matches!(
@@ -81,27 +81,19 @@ impl QiroApp {
             stars: state.price.unwrap_or(0),
         }
         .summary();
-        let muted = cx.theme().muted_foreground;
-        Some(
-            action_row(
+        Some(EditItem::row(
+            edit_row(
                 "direct-messages-row",
-                Some(IconName::MessagesSquare),
+                IconName::MessagesSquare,
                 tr(keys::PROFILE_DIRECT_MESSAGES),
                 false,
                 cx,
             )
-            .child(div().flex_1())
-            .child(div().text_sm().text_color(muted).child(summary))
-            .child(
-                Icon::new(IconName::ChevronRight)
-                    .size(px(16.))
-                    .text_color(muted),
-            )
+            .child(edit_value(summary, cx))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.open_direct_messages(chat_id, cx);
-            }))
-            .into_any_element(),
-        )
+            })),
+        ))
     }
 
     pub(super) fn open_direct_messages(&mut self, chat_id: ChatId, cx: &mut Context<Self>) {

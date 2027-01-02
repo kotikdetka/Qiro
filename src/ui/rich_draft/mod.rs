@@ -9,6 +9,7 @@
 mod dialogs;
 mod paste;
 mod preview;
+mod toolbar;
 
 #[cfg(feature = "demo-capture")]
 mod demo;

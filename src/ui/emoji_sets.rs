@@ -475,6 +475,7 @@ crate::ui::shell::register_dialogs! {
         |app| app.session().is_some_and(|s| s.stickers.emoji.open),
         QiroApp::build_emoji_sets_dialog,
     )
+    .narrow()
     .close(|app, _, cx| app.close_emoji_sets(cx)),
 }
 

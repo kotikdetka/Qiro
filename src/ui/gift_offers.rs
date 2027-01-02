@@ -785,7 +785,7 @@ impl QiroApp {
                 return dialog.overlay(true).on_close(on_close);
             };
             let body = Rc::new(Cell::new(Some(body)));
-            let dialog = dialog.overlay(true).w(px(420.));
+            let dialog = dialog.overlay(true).w(px(364.));
             let dialog = match title {
                 Some(title) => dialog.title(crate::ui::shell::dialog_title(title)),
                 None => dialog,

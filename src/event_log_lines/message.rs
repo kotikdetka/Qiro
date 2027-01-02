@@ -7,7 +7,7 @@ use crate::telegram::envelope::{EventMessage, MessageContent};
 use crate::text::{TextEntity, TextEntityKind};
 
 /// The caption of media that can have one; `None` for anything else.
-fn caption(content: &MessageContent) -> Option<(&str, &[TextEntity])> {
+pub(crate) fn caption(content: &MessageContent) -> Option<(&str, &[TextEntity])> {
     use MessageContent as C;
     let (text, entities) = match content {
         C::Photo(media) => (&media.caption, &media.caption_entities),

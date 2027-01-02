@@ -4,24 +4,19 @@
 //! zoomable item on a transparent square canvas, the crop is the whole
 //! canvas (or the image's own ratio with "Keep original aspect ratio"), and
 //! a menu picks how round the corners come out. The pixels are in
-//! `qiro::sticker_image`; this is the editor state and its tools.
+//! `qiro::sticker_image`; this is the editor state.
 #![deny(clippy::indexing_slicing)]
 
-use super::app::QiroApp;
-use super::photo_edit::{CropRect, Orientation, Placed, Stroke, overlay_item, render};
+use super::photo_edit::{CropRect, Orientation, Placed, overlay_item, render};
 use super::photo_editor::{
     EditorPurpose, Gesture, HANDLE_GRAB, KeepRatio, PhotoEditor, SetEdit, preview_of,
 };
 use super::photo_editor_items::ItemDrag;
-use gpui_kit::component::button::*;
-use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
-use gpui_kit::component::*;
-use gpui_kit::*;
+use super::story_editor::PaintLayer;
+use gpui_kit::px;
 use image::RgbaImage;
-use qiro::lang::{keys, tr, tr_with};
 use qiro::sticker_image::{
-    CANVAS_SIDE, Corners, accepts_image, corners_about, fitted_width, keep_ratio_crop,
-    keep_ratio_label, original_ratio,
+    CANVAS_SIDE, Corners, accepts_image, fitted_width, keep_ratio_crop, original_ratio,
 };
 use qiro::sticker_set_box::SetKind;
 
@@ -57,7 +52,7 @@ impl PhotoEditor {
         };
         let mut editor = Self::on_canvas(EditorPurpose::Set { set_id, kind, edit }, canvas);
         let preview = preview_of(&image);
-        editor.placed.push((
+        editor.base = Some((
             Placed {
                 width: fitted_width(width, height),
                 image,
@@ -107,11 +102,6 @@ impl PhotoEditor {
         )
     }
 
-    /// `index` is the picked image of the Set mode.
-    pub(super) fn is_base(&self, index: usize) -> bool {
-        self.is_set() && index == 0
-    }
-
     /// The menu offers "Keep original aspect ratio".
     pub(super) fn offers_keep_ratio(&self) -> bool {
         matches!(
@@ -156,17 +146,16 @@ impl PhotoEditor {
         if !self.is_set() || !delta_px.is_finite() {
             return;
         }
-        if let Some((item, _)) = self.placed.first_mut() {
+        if let Some((item, _)) = self.base.as_mut() {
             let factor = (1.0 + delta_px * ZOOM_PER_PX).clamp(0.5, 2.0);
             item.width = (item.width * factor).clamp(BASE_MIN_WIDTH, BASE_MAX_WIDTH);
         }
     }
 
-    /// A press on the canvas in Crop mode moves or resizes the picked
-    /// image only (its handle is the bottom-right corner); stickers over
-    /// it are left to the Stickers mode.
+    /// A press on the canvas moves or resizes the picked image (its handle
+    /// is the bottom-right corner).
     pub(super) fn press_base(&mut self, (x, y): (f32, f32)) {
-        let (Some(bounds), Some((base, _))) = (self.image_bounds.get(), self.placed.first()) else {
+        let (Some(bounds), Some((base, _))) = (self.image_bounds.get(), self.base.as_ref()) else {
             return;
         };
         let (scale_x, scale_y) = (bounds.size.width / px(1.), bounds.size.height / px(1.));
@@ -188,56 +177,44 @@ impl PhotoEditor {
         } else {
             None
         };
-        self.selected = drag.is_some().then_some(0);
-        self.gesture = drag.map_or(Gesture::None, |drag| Gesture::Item { index: 0, drag });
+        self.base_selected = drag.is_some();
+        self.gesture = drag.map_or(Gesture::None, Gesture::Base);
     }
 
     /// What "Done" renders, without the editor's UI handles, taken out of
     /// the editor so the full-size canvas turns off the UI thread.
-    pub(super) fn into_set_render_job(self) -> SetRenderJob {
-        let (base, rest) = self.set_items();
+    pub(super) fn into_set_render_job(mut self) -> SetRenderJob {
         SetRenderJob {
+            paint: self.take_paint(),
             working: self.working,
             orientation: self.orientation,
-            base,
-            rest,
-            strokes: self.strokes,
+            base: self.base.map(|(base, _)| base),
             crop: self.crop,
         }
     }
 
-    /// The picked image (when it is still the base) and the other items.
-    fn set_items(&self) -> (Option<Placed>, Vec<Placed>) {
-        let mut items = self.placed.iter().map(|(item, _)| item.clone());
-        let base = self.is_set().then(|| items.next()).flatten();
-        (base, items.collect())
-    }
-
     /// The result: the picked image drawn on the canvas first, then the
-    /// strokes and the other items, cropped.
+    /// painting, cropped.
     #[cfg(test)]
     pub(super) fn render_set_image(&self) -> RgbaImage {
-        let (base, rest) = self.set_items();
         SetRenderJob {
             working: self.working.clone(),
             orientation: self.orientation,
-            base,
-            rest,
-            strokes: self.strokes.clone(),
+            base: self.base.as_ref().map(|(base, _)| base.clone()),
+            paint: self.scene().map(|scene| scene.paint_layer()),
             crop: self.crop,
         }
         .render()
     }
 }
 
-/// The Set mode's canvas, its pending turns, items and strokes, ready to
-/// render anywhere.
+/// The Set mode's canvas, its pending turns, the picked image and the
+/// painting, ready to render anywhere.
 pub(super) struct SetRenderJob {
     working: RgbaImage,
     orientation: Orientation,
     base: Option<Placed>,
-    rest: Vec<Placed>,
-    strokes: Vec<Stroke>,
+    paint: Option<PaintLayer>,
     crop: CropRect,
 }
 
@@ -247,85 +224,10 @@ impl SetRenderJob {
         if let Some(base) = &self.base {
             overlay_item(&mut canvas, base);
         }
-        render(&canvas, self.crop, &self.strokes, &self.rest)
-    }
-}
-
-impl QiroApp {
-    /// Crop-mode tools of the Set mode: Rotate, Flip and the corners menu
-    /// (`lng_photo_editor_corners_*`, plus "Keep original aspect ratio"
-    /// when the image isn't square).
-    pub(super) fn photo_editor_set_tools(
-        &self,
-        editor: &PhotoEditor,
-        cx: &mut Context<Self>,
-    ) -> Div {
-        let owner = cx.entity().downgrade();
-        let current = editor.corners();
-        let keep_ratio = editor.keeps_ratio();
-        let offers_keep_ratio = editor.offers_keep_ratio();
-        let corners_button = Button::new("photo-editor-corners")
-            .label(tr_with(
-                keys::Q_MISC_CORNERS,
-                &[("label", (current.label()))],
-            ))
-            .small()
-            .ghost()
-            .tooltip(corners_about())
-            .dropdown_menu(move |mut menu, _, _| {
-                menu = menu
-                    .item(PopupMenuItem::label(corners_about()))
-                    .item(PopupMenuItem::separator());
-                for corners in Corners::ALL {
-                    let owner = owner.clone();
-                    menu = menu.item(
-                        PopupMenuItem::new(corners.label())
-                            .checked(corners == current)
-                            .on_click(move |_, _, cx| {
-                                let _ = owner.update(cx, |this, cx| {
-                                    this.photo_editor_mut(|editor| editor.set_corners(corners), cx);
-                                });
-                            }),
-                    );
-                }
-                if offers_keep_ratio {
-                    let owner = owner.clone();
-                    menu = menu.item(PopupMenuItem::separator()).item(
-                        PopupMenuItem::new(keep_ratio_label())
-                            .checked(keep_ratio)
-                            .on_click(move |_, _, cx| {
-                                let _ = owner.update(cx, |this, cx| {
-                                    this.photo_editor_mut(PhotoEditor::toggle_keep_ratio, cx);
-                                });
-                            }),
-                    );
-                }
-                menu
-            });
-        div()
-            .flex()
-            .items_center()
-            .gap_2()
-            .child(
-                Button::new("photo-editor-rotate")
-                    .icon(gpui_kit::assets::IconName::RotateCcw)
-                    .label(tr(keys::Q_MISC_ROTATE))
-                    .small()
-                    .ghost()
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.photo_editor_mut(PhotoEditor::rotate, cx);
-                    })),
-            )
-            .child(
-                Button::new("photo-editor-flip")
-                    .label(tr(keys::PHOTO_EDITOR_MENU_FLIP))
-                    .small()
-                    .ghost()
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.photo_editor_mut(PhotoEditor::flip, cx);
-                    })),
-            )
-            .child(corners_button)
+        if let Some(paint) = &self.paint {
+            canvas = paint.draw_over(canvas);
+        }
+        render(&canvas, self.crop)
     }
 }
 
@@ -346,14 +248,14 @@ mod tests {
         let wide = editor(400, 200, SetKind::Stickers);
         assert_eq!(wide.working.dimensions(), (512, 512));
         assert_eq!(wide.working.get_pixel(0, 0)[3], 0);
-        let (base, _) = wide.placed.first().expect("base item");
+        let (base, _) = wide.base.as_ref().expect("base item");
         assert_eq!(base.center, (0.5, 0.5));
         assert_eq!(base.width, 1.0);
-        assert!(wide.fixed_crop() && wide.is_base(0) && !wide.is_base(1));
+        assert!(wide.fixed_crop());
         assert!(wide.offers_keep_ratio());
 
         let tall = editor(200, 400, SetKind::Stickers);
-        assert_eq!(tall.placed.first().map(|(item, _)| item.width), Some(0.5));
+        assert_eq!(tall.base.as_ref().map(|(item, _)| item.width), Some(0.5));
 
         let emoji = editor(400, 200, SetKind::Emoji);
         assert!(!emoji.offers_keep_ratio(), "emoji keep no ratio");
@@ -420,8 +322,8 @@ mod tests {
         let mut square = editor(300, 300, SetKind::Stickers);
         square.zoom_base(100.0);
         let width = square
-            .placed
-            .first()
+            .base
+            .as_ref()
             .map(|(item, _)| item.width)
             .unwrap_or(0.0);
         assert!(width > 1.0 && width <= 1.2);
@@ -429,14 +331,14 @@ mod tests {
             square.zoom_base(400.0);
         }
         assert_eq!(
-            square.placed.first().map(|(item, _)| item.width),
+            square.base.as_ref().map(|(item, _)| item.width),
             Some(super::BASE_MAX_WIDTH)
         );
         for _ in 0..400 {
             square.zoom_base(-400.0);
         }
         assert_eq!(
-            square.placed.first().map(|(item, _)| item.width),
+            square.base.as_ref().map(|(item, _)| item.width),
             Some(super::BASE_MIN_WIDTH)
         );
         square.set_corners(Corners::None);

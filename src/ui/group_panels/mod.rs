@@ -84,7 +84,16 @@ impl QiroApp {
         if !keeps_scroll {
             self.inline_members.scroll.set_offset(Point::default());
         }
+        let column = match self.dialogs.profile_modal.as_ref() {
+            Some(modal) => modal.previous,
+            None => self.open_info_target(),
+        };
         self.profile_modal_replaced_by(target);
+        if self.dialogs.profile_modal.is_none()
+            && let Some(left) = column.filter(|left| *left != target)
+        {
+            super::chat_ui_state::step_onto(&mut self.dialogs.info_back, left, target);
+        }
         self.forget_emoji_access_shown();
         if let InfoPanelTarget::CommonGroups(user_id) = target {
             self.reset_common_groups_search(user_id, window, cx);
@@ -290,7 +299,16 @@ impl QiroApp {
         cx.notify();
     }
 
+    /// Escape in the info column: the page it was led here from, else out.
+    pub(super) fn info_panel_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.dialogs.info_back.last().copied() {
+            Some(target) => self.open_info_panel_target(target, window, cx),
+            None => self.close_info_panel(cx),
+        }
+    }
+
     pub(super) fn close_info_panel(&mut self, cx: &mut Context<Self>) {
+        self.dialogs.info_back.clear();
         if let Some(live) = self.live.as_mut() {
             live.driver.set_info_panel(None);
         } else if let Some(session) = self.demo_session.as_mut() {
@@ -769,10 +787,11 @@ mod main_tab;
 mod user_info_panel;
 
 /// The info panel title of a person (`Info::Profile::Widget::title`):
-/// Bot Info for a bot, else User Info, yourself included (Saved Messages
-/// titles only the Saved Messages chat's info).
+/// My Profile for yourself, Bot Info for a bot, else User Info.
 pub(super) fn person_info_title(session: &Session, user_id: i64) -> qiro::lang::Key {
-    if session
+    if session.my_user_id == Some(user_id) {
+        keys::MENU_MY_PROFILE
+    } else if session
         .user(user_id)
         .is_some_and(|u| u.is_bot && !u.is_support)
     {

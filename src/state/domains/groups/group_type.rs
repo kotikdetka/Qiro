@@ -130,6 +130,18 @@ pub enum UsernameToggleError {
     Other,
 }
 
+impl UsernameToggleError {
+    pub(crate) fn of(err: &TdError) -> Self {
+        if err.server_type.as_deref() == Some("USERNAMES_ACTIVE_TOO_MUCH") {
+            Self::TooMany
+        } else if err.is_flood() {
+            Self::Flood
+        } else {
+            Self::Other
+        }
+    }
+}
+
 /// The rest of an Edit box save that waits for a basic group to become a
 /// supergroup (tdesktop `saveUsername` migrates first).
 #[derive(Debug, Clone, PartialEq)]
@@ -393,14 +405,7 @@ impl Session {
             && pending.purpose == RequestPurpose::ToggleSupergroupUsername
             && let Some(chat_id) = pending.chat_id
         {
-            let why = if err.server_type.as_deref() == Some("USERNAMES_ACTIVE_TOO_MUCH") {
-                UsernameToggleError::TooMany
-            } else if err.is_flood() {
-                UsernameToggleError::Flood
-            } else {
-                UsernameToggleError::Other
-            };
-            self.groups.group_type.toggle_error = Some((chat_id, why));
+            self.groups.group_type.toggle_error = Some((chat_id, UsernameToggleError::of(err)));
         }
         self.settle_public_link_revoke(pending, true);
     }

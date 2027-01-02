@@ -260,7 +260,9 @@ pub(super) fn inline_paragraph(
     .bidi(bidi_source.0, bidi_source.1)
     .when(fill, |this| this.fill_width())
     .source_map(source)
-    .selection_color(accent().opacity(0.35).into())
+    .selection_color(bg_text_selected(
+        crate::ui::chat_palette::painting_outgoing(),
+    ))
     .message(msg_key)
     // Messages read top to bottom by id; paragraphs within one in order.
     .document_order(

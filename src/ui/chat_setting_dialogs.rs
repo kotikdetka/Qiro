@@ -11,9 +11,9 @@ use gpui_kit::*;
 use qiro::lang::{keys, tr};
 
 /// tdesktop `boxWidth`.
-const BOX_WIDTH: f32 = 380.;
+const BOX_WIDTH: f32 = 320.;
 /// tdesktop `boxWideWidth`, for the notification settings.
-const WIDE_WIDTH: f32 = 420.;
+const WIDE_WIDTH: f32 = 364.;
 
 /// A dialog that shows `body` from the app on every frame.
 fn chat_setting_dialog(

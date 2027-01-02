@@ -89,7 +89,7 @@ fn the_picker_opens_over_the_gift_and_walks_its_steps(cx: &mut TestAppContext) {
     app.update_in(vcx, |app, window, cx| app.close_gift_transfer(window, cx));
     vcx.run_until_parked();
     shell.read_with(vcx, |shell, _| {
-        assert_eq!(shell.open_dialog, Some(DialogKind::ReceivedGifts));
+        assert_eq!(shell.open_dialog, Some(DialogKind::ProfileGift));
     });
     app.read_with(vcx, |app, _| {
         let hub = app.session().map(|s| &s.payments.hub);
